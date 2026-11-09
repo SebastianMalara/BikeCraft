@@ -315,6 +315,8 @@ export const french = {
   "bakfiets.study.open": "Ouvrir le document cargo",
   "bakfiets.study.save": "Enregistrer le document cargo",
   "bakfiets.study.current": "Cadre de l’étude : projet actuel.",
+  "bakfiets.study.noBucket": "CAO : aucun caisson physique.",
+  "bakfiets.study.bucket": "CAO : caisson ouvert nominal, parois et fond de {wall} mm ; fixations et résistance non vérifiées.",
   "bakfiets.study.loaded": "Cadre de l’étude chargé : {name}.",
   "bakfiets.study.invalid": "Document cargo invalide ou non pris en charge. Vérifiez le fichier et réessayez.",
   "bakfiets.study.changed": "Le projet actuel a changé. Fermez et rouvrez l’étude ou chargez un document cargo.",

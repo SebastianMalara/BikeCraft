@@ -91,6 +91,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   let buildReady = false;
   let pending = false;
   let snapshot;
+  let studyWall;
   let currentAtOpen;
   let result;
   let dirty = false;
@@ -169,6 +170,8 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   entry.addEventListener("click", () => {
     if (!ready) return;
     ticket++; pending = false;
+    studyWall = undefined;
+    bindMessage(get("bucket-profile"), "bakfiets.study.noBucket");
     snapshot = currentDocument();
     currentAtOpen = snapshot;
     bindMessage(get("study-source"), "bakfiets.study.current");
@@ -200,6 +203,8 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
       if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
       const solved = await request({document:study.document, configuration:study.configuration, handlebar_deg:study.handlebar_deg});
       if (mine !== ticket || !dialog.open || main !== currentDocument()) return;
+      studyWall = study.bucket_wall_mm;
+      bindMessage(get("bucket-profile"), studyWall == null ? "bakfiets.study.noBucket" : "bakfiets.study.bucket", {wall:studyWall});
       snapshot = study.document; currentAtOpen = main; result = solved; configured = true; dirty = false;
       angle.value = solved.handlebar_deg;
       for (const [key,input] of fields) input.value = solved.configuration[key];
@@ -214,7 +219,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     const mine = ++ticket, frame = snapshot, main = currentDocument();
     pending = true; bindMessage(get("error"), ""); sync();
     try {
-      const {study} = await validateStudy({document:frame, configuration:result.configuration, handlebar_deg:result.handlebar_deg});
+      const {study} = await validateStudy({document:frame, configuration:result.configuration, handlebar_deg:result.handlebar_deg, ...(studyWall == null ? {} : {bucket_wall_mm:studyWall})});
       if (mine !== ticket || !dialog.open || frame !== snapshot || main !== currentDocument()) return;
       download(JSON.stringify(study,null,2)+"\n", "application/json", "bikecraft-cargo-study.json");
     } catch (error) {
@@ -225,7 +230,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     download(JSON.stringify(result.configuration,null,2) + "\n","application/json","studio-bakfiets.json"));
   get("build").addEventListener("click", () => {
     dialog.close();
-    build({configuration:result.configuration, handlebar_deg:result.handlebar_deg}, snapshot);
+    build({configuration:result.configuration, handlebar_deg:result.handlebar_deg, ...(studyWall == null ? {} : {bucket_wall_mm:studyWall})}, snapshot);
   });
   return {
     setReady(value) { ready = value; sync(); },

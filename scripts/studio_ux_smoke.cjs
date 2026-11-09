@@ -4372,7 +4372,8 @@ async function exerciseTandemStudyDocument(page) {
 async function exerciseBakfietsStudyDocument(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
-  const fixture = JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/bakfiets-study-document.json'),'utf8'));
+  const physical = process.argv.includes('--bakfiets-bucket-only');
+  const fixture = JSON.parse(await fs.readFile(path.resolve(__dirname,physical ? '../examples/bakfiets-bucket-study-document.json' : '../examples/bakfiets-study-document.json'),'utf8'));
   await editAndReadPreview(page, () => page.locator('#field-reach').fill('400'));
   const current = await page.evaluate(() => window.__lastPreview.document);
   const undo = await page.locator('#undo-edit').isEnabled();
@@ -4406,6 +4407,7 @@ async function exerciseBakfietsStudyDocument(page) {
   await input.setInputFiles({name:'cargo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
   await dialog.locator('#bakfiets-study-source').filter({hasText:'Telaio dello studio caricato'}).waitFor();
   assert.equal(await dialog.locator('#bakfiets-angle').inputValue(),'32');
+  if (physical) assert.match(await dialog.locator('#bakfiets-bucket-profile').innerText(), /cassone aperto nominale.*5 mm/);
   assert.equal(await dialog.locator('#bakfiets-error').innerText(),'');
   const [file]=await Promise.all([page.waitForEvent('download'),dialog.locator('#bakfiets-study-save').press('Enter')]);
   assert.equal(file.suggestedFilename(),'bikecraft-cargo-study.json');
@@ -4423,6 +4425,7 @@ async function exerciseBakfietsStudyDocument(page) {
   assert.deepEqual(payload.document,fixture.document);
   assert.deepEqual(payload.study.configuration,fixture.configuration);
   assert.equal(payload.study.handlebar_deg,32);
+  if (physical) assert.equal(payload.study.bucket_wall_mm,5);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
   assert.equal(await page.locator('#undo-edit').isEnabled(),undo);
   assert.notDeepEqual(payload.document,current);
@@ -10801,6 +10804,7 @@ async function run() {
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
+      : process.argv.includes('--bakfiets-bucket-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-only') ? exerciseTandem

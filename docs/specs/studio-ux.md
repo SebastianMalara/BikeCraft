@@ -1236,3 +1236,12 @@ due piastre e l'asse solido dai soli datum astratti e riporta gli estremi
 dichiarati. L'avviso conserva visibili i limiti su contatto completo, ruota e
 giunzioni. La prova comprende recupero da file errato, passaggio fra i due
 profili, build reale, tastiera, 390 e 720 px, desktop e zoom Chrome al 200%.
+
+### Cassone nello studio cargo
+
+Il documento cargo opzionale con cassone mostra nel dialogo lo spessore
+nominale e i limiti su fissaggi e resistenza. Aprire, ricalcolare, salvare e
+avviare la build conserva il profilo senza alterare il progetto corrente.
+Il valore è dichiarato alla creazione del documento da CLI o MCP. Verificati
+recupero da errore, tastiera e reflow desktop, 390 e 720 px; screen reader
+non verificato.

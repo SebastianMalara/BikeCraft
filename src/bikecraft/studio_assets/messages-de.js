@@ -315,6 +315,8 @@ export const german = {
   "bakfiets.study.open": "Lastenrad-Dokument öffnen",
   "bakfiets.study.save": "Lastenrad-Dokument speichern",
   "bakfiets.study.current": "Studienrahmen: aktuelles Projekt.",
+  "bakfiets.study.noBucket": "CAD: kein physischer Ladekasten.",
+  "bakfiets.study.bucket": "CAD: offener nominaler Ladekasten, Wand und Boden {wall} mm; Befestigung und Festigkeit ungeprüft.",
   "bakfiets.study.loaded": "Geladener Studienrahmen: {name}.",
   "bakfiets.study.invalid": "Ungültiges oder nicht unterstütztes Lastenrad-Dokument. Datei prüfen und erneut versuchen.",
   "bakfiets.study.changed": "Das aktuelle Projekt wurde geändert. Studie schließen und erneut öffnen oder ein Lastenrad-Dokument laden.",

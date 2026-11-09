@@ -68,3 +68,40 @@ bikecraft bakfiets-document-build studio-cargo.json
 ```
 
 In Studio, apri **Documento dello studio** nel dialogo cargo per aprire o salvare il file. Uno studio aperto conserva una copia separata del telaio; il CAD usa questa copia e la posa calcolata, senza modificare il progetto corrente o la sua cronologia. Se il progetto corrente cambia durante lo studio, riapri lo studio prima di continuare. Il lavoro CAD mantiene le limitazioni geometriche e costruttive sopra indicate.
+
+### Cassone aperto nominale
+
+Il [documento con cassone](../../examples/bakfiets-bucket-study-document.json)
+usa il profilo aggiuntivo `nominal-long-john-bucket-v1` e dichiara
+`bucket_wall_mm`: crea un corpo cavo, aperto superiormente, con pareti e
+fondo di uguale spessore, collocato entro i limiti già risolti per il cassone.
+Il vecchio profilo resta invariato. Esempio CLI:
+
+```sh
+bikecraft bakfiets-document-create examples/step-through-study.json \
+  --configuration examples/bakfiets-long-john-study.json --angle-deg 32 \
+  --bucket-wall-mm 5 > cargo-con-cassone.json
+bikecraft bakfiets-document-build cargo-con-cassone.json
+```
+
+MCP `bakfiets_document_create` accetta `bucket_wall_mm` opzionale. Studio apre,
+salva e costruisce questo profilo, conservandone lo spessore; il valore si
+sceglie alla creazione tramite CLI o MCP. Il corpo non contiene fissaggi,
+materiale, rinforzi o coperchio e non è verificato contro interferenze,
+carichi o resistenza. Perni e giunti del rinvio restano schematici.
+
+La fixture usa 670 × 520 × 340 mm e spessore 5 mm. A 0° e 32° i file nativi e
+STEP sono riaperti e verificati; la lettura indipendente con FreeCAD 1.1.4
+misura volume 5.695.000 mm³, verifica quattro pareti, fondo e cavità con
+punti interni e conferma che il cassone rimane fisso nelle due pose. Per
+ripetere, avendo generato le due cartelle di build `POSA0` e `POSA32`:
+
+```sh
+PYTHONHOME=/Applications/FreeCAD.app/Contents/Resources \
+PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCAD.app/Contents/Resources/Mod \
+/Applications/FreeCAD.app/Contents/Resources/bin/python \
+  docs/harnesses/bakfiets-bucket-freecad.py POSA0 POSA32
+```
+
+Il controllo è una verifica geometrica circoscritta, non una prova di
+fissaggio, sicurezza, tolleranze o costruibilità.

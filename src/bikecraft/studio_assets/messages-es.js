@@ -315,6 +315,8 @@ export const spanish = {
   "bakfiets.study.open": "Abrir documento de carga",
   "bakfiets.study.save": "Guardar documento de carga",
   "bakfiets.study.current": "Cuadro del estudio: proyecto actual.",
+  "bakfiets.study.noBucket": "CAD: sin caja física de carga.",
+  "bakfiets.study.bucket": "CAD: caja abierta nominal, pared y fondo de {wall} mm; fijaciones y resistencia sin verificar.",
   "bakfiets.study.loaded": "Cuadro del estudio cargado: {name}.",
   "bakfiets.study.invalid": "Documento de carga no válido o incompatible. Compruebe el archivo e inténtelo de nuevo.",
   "bakfiets.study.changed": "El proyecto actual ha cambiado. Cierre y vuelva a abrir el estudio o cargue un documento de carga.",

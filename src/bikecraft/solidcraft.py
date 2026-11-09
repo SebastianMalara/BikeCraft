@@ -375,7 +375,7 @@ async def build_tandem(document, configuration=None, *, root=None):
     return await build_plan(source.geometry, plan, source, root=root)
 
 
-def compile_bakfiets(document, configuration=None, handlebar_deg=0):
+def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_mm=None):
     """Build a nominal two-axis long-john from the resolved linkage pose.
 
     Cargo tubes, arms and fork are assumed circular hollow envelopes. This is
@@ -422,21 +422,44 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0):
         plan['commands'] += round_tube(name,start,end,diameter,profile)
         geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
             'profile':profile,'volume_mm3':math.pi*(diameter*wall-wall*wall)*length}
+    if bucket_wall_mm is not None:
+        if type(bucket_wall_mm) not in (int, float) or not math.isfinite(bucket_wall_mm) or not 0.5 <= bucket_wall_mm <= 30:
+            raise ValueError('Cargo bucket wall must be a finite thickness between 0.5 and 30 mm')
+        lower, upper = neutral['bucket_min_mm'], neutral['bucket_max_mm']
+        length, width, height = [b-a for a,b in zip(lower,upper)]
+        wall = float(bucket_wall_mm)
+        if 2*wall >= min(length,width) or wall >= height:
+            raise ValueError('Cargo bucket wall leaves no interior')
+        center = [(a+b)/2 for a,b in zip(lower,upper)]
+        primitive = {'center_mm':center,'x_axis':[1,0,0],'y_axis':[0,1,0],'z_axis':[0,0,1],
+                     'dimensions_mm':[length,width,height]}
+        plan['commands'] += compile_oriented_box('bakfiets_bucket', primitive)
+        x,y,z = lower
+        sketch='bakfiets_bucket_inside'
+        plan['commands'] += [
+            command('sketch.create', name=sketch, plane={'origin':[0,0,upper[2]],'x_dir':[1,0,0],'y_dir':[0,1,0]}),
+            command('sketch.line', points=[[x+wall,y+wall],[upper[0]-wall,y+wall],[upper[0]-wall,upper[1]-wall],[x+wall,upper[1]-wall]], closed=True, infer=False),
+            command('sketch.constraint.fix', entities=['l1','l2','l3','l4'], fixed=True),
+            command('sketch.finish'),
+            command('solid.extrude', sketch=sketch, profiles=[0], distance=height-wall,
+                    direction='negative', operation='cut', targets=['bakfiets_bucket'], name='bakfiets_bucket_cavity')]
+        plan['bakfiets_bucket'] = {'min_mm':lower,'max_mm':upper,'wall_mm':wall,
+            'volume_mm3':length*width*height-(length-2*wall)*(width-2*wall)*(height-wall)}
     plan['bakfiets'] = study
     plan['limitations'] = [item for item in plan['limitations']
                            if not item.startswith('Cockpit, wheels, fork and existing cage')]
     plan['limitations'] += [
         'Nominal long-john study: front head, connecting tubes, linkage arms, tie rod and central fork proxy are assumed hollow circular sections at the chosen solved pose.',
-        'The input and output pivot axes are distinct. No bearings, pins, rod ends, stops, wheels, bucket, structural joints or manufacturing qualification are modeled.',
+        'The input and output pivot axes are distinct. No bearings, pins, rod ends, stops, wheels, structural joints or manufacturing qualification are modeled.' + (' The open bucket is a nominal separate solid with no mounts.' if bucket_wall_mm is not None else ' No bucket is modeled.'),
         'Unmitered bodies overlap without welds; fork proxy is a single central tube, not a complete fork. Steering motion, loaded clearances and fabrication are not certified.'
     ]
     return plan
 
 
-async def build_bakfiets(document, configuration=None, handlebar_deg=0, *, root=None):
+async def build_bakfiets(document, configuration=None, handlebar_deg=0, *, root=None, bucket_wall_mm=None):
     from .assembly import load_project
     source = load_project(document)
-    plan = compile_bakfiets(source.model_dump(mode='json'), configuration, handlebar_deg)
+    plan = compile_bakfiets(source.model_dump(mode='json'), configuration, handlebar_deg, bucket_wall_mm)
     return await build_plan(source.geometry, plan, source, root=root)
 
 def decode_result(result):
@@ -1239,6 +1262,16 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                         rear_checks.extend(validate_dropout_openings(plan['geometry']['rear_triangle'], topologies))
                     frame_checks = validate_frame_bounds(spec, plan['geometry'], measurements, miter_bounds=miter_bounds,
                                                         include_bb='power_unit' not in plan)
+                    bucket_check = None
+                    if bucket := plan.get('bakfiets_bucket'):
+                        body = next((b for b in measurements['bodies'] if b['name'] == 'bakfiets_bucket'), None)
+                        if not body or not body['closed']:
+                            raise BuildValidationError('Cargo bucket is missing or not closed')
+                        err = max(abs(a-b) for edge, expected in (('min',bucket['min_mm']),('max',bucket['max_mm'])) for a,b in zip(body['bbox'][edge],expected))
+                        rel = abs(body['volume_mm3']-bucket['volume_mm3'])/bucket['volume_mm3']
+                        if not math.isfinite(err) or err > .1 or not math.isfinite(rel) or rel > .001:
+                            raise BuildValidationError('Cargo bucket bounds or volume differ')
+                        bucket_check = {'body':'bakfiets_bucket','max_error_mm':err,'relative_volume_error':rel,'passed':True}
                     power_unit_checks = _validate_mechanical_bounds(plan, measurements, 'power_unit')
                     wheel_checks = validate_wheel_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
                     front_end_checks = validate_front_end_bounds(plan['assembly'], measurements) if 'assembly' in plan else []
@@ -1262,6 +1295,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     single_shell_bodies = {tubing_cad.body_name(role) for role in plan['geometry'].get('tubing', {})}
                     single_shell_bodies.update(miter_cuts)
                     single_shell_bodies.update(sleeves)
+                    if bucket_check: single_shell_bodies.add('bakfiets_bucket')
                     if tapered_head:
                         single_shell_bodies.add('Head_tube_PROXY')
                     if miter_cuts:
@@ -1304,6 +1338,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                             raise
                         step_check = await verify_roundtrip(reopened, volume_proofs=proofs)
                     validation = {'tube_checks':checks,'frame_datum_checks':frame_checks,'step_roundtrip':step_check,'native_roundtrip':native_check,'limitations':plan['limitations']}
+                    if bucket_check: validation['bakfiets_bucket_check'] = bucket_check
                     if miter_cuts:
                         validation['miter_joints'] = plan['miter_joints']
                     if rear_checks:

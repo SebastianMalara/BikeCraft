@@ -495,8 +495,8 @@ def make_server(document, port, shared_archive_relay=None):
                     from .bakfiets_document import create_bakfiets_document, load_bakfiets_document
                     if set(payload) == {'study'}:
                         source, _ = load_bakfiets_document(payload['study'])
-                    elif set(payload) == {'document', 'configuration', 'handlebar_deg'}:
-                        source = create_bakfiets_document(payload['document'], payload['configuration'], payload['handlebar_deg'])
+                    elif set(payload) in ({'document', 'configuration', 'handlebar_deg'}, {'document', 'configuration', 'handlebar_deg', 'bucket_wall_mm'}):
+                        source = create_bakfiets_document(payload['document'], payload['configuration'], payload['handlebar_deg'], payload.get('bucket_wall_mm'))
                     else:
                         raise ValueError('Documento cargo non valido.')
                     self.reply(200, {'study':source.model_dump(mode='json')})

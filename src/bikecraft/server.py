@@ -628,10 +628,10 @@ async def beam_document_build(study: dict) -> dict:
 
 
 @mcp.tool()
-def bakfiets_document_create(document: dict, handlebar_deg: float, configuration: dict | None = None) -> dict:
+def bakfiets_document_create(document: dict, handlebar_deg: float, configuration: dict | None = None, bucket_wall_mm: float | None = None) -> dict:
     """Capture a portable cargo study with resolved settings and explicit pose."""
     from .bakfiets_document import create_bakfiets_document
-    return create_bakfiets_document(document, configuration, handlebar_deg).model_dump(mode='json')
+    return create_bakfiets_document(document, configuration, handlebar_deg, bucket_wall_mm).model_dump(mode='json')
 
 
 @mcp.tool()

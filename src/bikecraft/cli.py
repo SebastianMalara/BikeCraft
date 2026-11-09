@@ -364,6 +364,7 @@ def _main():
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path)
     p.add_argument('--angle-deg', type=float, required=True)
+    p.add_argument('--bucket-wall-mm', type=float, help='Optional thickness of a nominal open bucket')
     p=sub.add_parser('bakfiets-document-load', help='Validate and normalize a portable cargo study')
     p.add_argument('study', type=Path)
     p=sub.add_parser('bakfiets-document-solve', help='Validate and solve a portable cargo study')
@@ -1090,7 +1091,7 @@ def _main():
     elif args.command=='bakfiets-document-create':
         from .bakfiets_document import create_bakfiets_document
         configuration = json.loads(args.configuration.read_text()) if args.configuration else None
-        result = create_bakfiets_document(json.loads(args.spec.read_text()), configuration, args.angle_deg).model_dump(mode='json')
+        result = create_bakfiets_document(json.loads(args.spec.read_text()), configuration, args.angle_deg, args.bucket_wall_mm).model_dump(mode='json')
     elif args.command=='bakfiets-document-load':
         from .bakfiets_document import load_bakfiets_document
         source, _ = load_bakfiets_document(json.loads(args.study.read_text()))

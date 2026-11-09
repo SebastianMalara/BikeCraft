@@ -315,6 +315,8 @@ export const messages = {
   "bakfiets.study.open": {"it": "Apri documento cargo", "en": "Open cargo document"},
   "bakfiets.study.save": {"it": "Salva documento cargo", "en": "Save cargo document"},
   "bakfiets.study.current": {"it": "Telaio dello studio: progetto corrente.", "en": "Study frame: current project."},
+  "bakfiets.study.noBucket": {"it":"CAD: nessun cassone fisico.","en":"CAD: no physical cargo box."},
+  "bakfiets.study.bucket": {"it":"CAD: cassone aperto nominale, parete e fondo {wall} mm; fissaggi e resistenza non verificati.","en":"CAD: nominal open cargo box, wall and floor {wall} mm; mounts and strength are not verified."},
   "bakfiets.study.loaded": {"it": "Telaio dello studio caricato: {name}.", "en": "Loaded study frame: {name}."},
   "bakfiets.study.invalid": {"it": "Documento cargo non valido o non supportato. Controlla il file e riprova.", "en": "Invalid or unsupported cargo document. Check the file and try again."},
   "bakfiets.study.changed": {"it": "Il progetto corrente è cambiato. Chiudi e riapri lo studio o carica un documento cargo.", "en": "The current project changed. Close and reopen the study or load a cargo document."},

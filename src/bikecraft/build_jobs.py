@@ -48,18 +48,24 @@ def _normalize_study(document, study):
     if not isinstance(study, dict) or study.get('kind') not in ('tandem', 'bakfiets'):
         raise ValueError('Studio CAD non valido.')
     kind = study['kind']
-    allowed = {'kind', 'configuration'} | ({'handlebar_deg'} if kind == 'bakfiets' else set())
+    allowed = {'kind', 'configuration'} | ({'handlebar_deg', 'bucket_wall_mm'} if kind == 'bakfiets' else set())
     if set(study) - allowed or not isinstance(document, SpecDocument):
         raise ValueError('Lo studio CAD richiede un documento telaio e opzioni compatibili.')
     resolved = native_runtime.run('project.' + kind, {
         'document': document.model_dump(mode='json'),
-        **{key: value for key, value in study.items() if key != 'kind'},
+        **{key: value for key, value in study.items() if key not in ('kind', 'bucket_wall_mm')},
     })
     normalized = {'kind': kind, 'configuration': resolved['configuration']}
     if kind == 'bakfiets':
         if resolved['state'] != 'solved' or resolved['pose'] is None:
             raise ValueError('La posa cargo è irraggiungibile o singolare.')
         normalized['handlebar_deg'] = resolved['handlebar_deg']
+        if 'bucket_wall_mm' in study:
+            if study['bucket_wall_mm'] is None:
+                raise ValueError('Lo spessore del cassone deve essere esplicito.')
+            from .solidcraft import compile_bakfiets
+            compile_bakfiets(document.model_dump(mode='json'), resolved['configuration'], resolved['handlebar_deg'], study['bucket_wall_mm'])
+            normalized['bucket_wall_mm'] = float(study['bucket_wall_mm'])
     return normalized
 
 
@@ -169,7 +175,11 @@ class BuildJobs:
             study = job.get('study')
             if manifest.get('study') != study: return False
             if study and any(plan[study['kind']].get(key) != value
-                             for key, value in study.items() if key != 'kind'): return False
+                             for key, value in study.items() if key not in ('kind', 'bucket_wall_mm')): return False
+            if study and study.get('kind') == 'bakfiets':
+                bucket = plan.get('bakfiets_bucket')
+                if ('bucket_wall_mm' in study) != (bucket is not None): return False
+                if bucket is not None and bucket.get('wall_mm') != study['bucket_wall_mm']: return False
             mass = plan.get('assembly', {}).get('mass_properties')
             if mass is not None:
                 required |= {'mass-report.json','BOM.csv'}
@@ -421,7 +431,7 @@ class BuildJobs:
                 options = {'miter_joints':job['miter_joints']} if job.get('miter_joints') else {}
                 study = job.get('study')
                 if study and study['kind'] == 'bakfiets':
-                    result = await build_bakfiets(snapshot, study['configuration'], study['handlebar_deg'], root=attempt_root)
+                    result = await build_bakfiets(snapshot, study['configuration'], study['handlebar_deg'], root=attempt_root, bucket_wall_mm=study.get('bucket_wall_mm'))
                 elif study:
                     result = await build_tandem(snapshot, study['configuration'], root=attempt_root)
                 elif isinstance(document, AssemblyDocument): result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle, **options)
