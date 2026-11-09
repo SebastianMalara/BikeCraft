@@ -389,6 +389,14 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       const intervals = envelope.intervals_mm.map(([from, to]) => mm(from) + "–" + mm(to)).join(text("rear.envelope.and"));
       envelopeStatus.textContent += " " + text("rear.envelope.review", {intervals});
     }
+    const witness = stay?.self_intersection_witness;
+    const wallStatus = byId("rear-wall-witness");
+    wallStatus.hidden = stay?.self_intersection_status !== "overlap" ||
+      !Array.isArray(witness?.stations_mm) || witness.stations_mm.length !== 2 ||
+      !witness.stations_mm.every(Number.isFinite);
+    wallStatus.textContent = wallStatus.hidden ? "" : text("rear.wallOverlap", {
+      first:mm(witness.stations_mm[0]), second:mm(witness.stations_mm[1]),
+    });
     const report = rear?.clearance ?? result?.rear_clearance;
     const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
     byId("rear-clearance-details").hidden = !rows.length;

@@ -8023,12 +8023,41 @@ async function exerciseRearEnvelope(page) {
   const member = page.locator('#rear-member');
   const status = page.locator('#rear-envelope-status');
   await member.selectOption('chain_left');
+  await member.focus();
+  assert.equal(await member.evaluate(el => el === document.activeElement),true);
   assert.equal(solved.rear_triangle.stays.chain_left.continuous_envelope.status,'inconclusive');
+  assert.equal(solved.rear_triangle.stays.chain_left.self_intersection_status,'overlap');
   assert.match(await status.textContent(),/inconcludente.*Tratti da controllare/);
+  const witness = page.locator('#rear-wall-witness');
+  await witness.getByText(/Sovrapposizione dimostrata della parete analitica/).waitFor();
+  assert.match(await witness.textContent(),/stazioni .* mm e .* mm.*loft CAD non è verificato/i);
+  assert.equal(await page.locator('#rear-triangle-selection').evaluate(el => el.scrollWidth <= el.clientWidth),true);
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await witness.getByText(/Analytic wall overlap proven/).waitFor();
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('it');
+  await page.locator('#preferences-save').press('Enter');
+  await witness.getByText(/Sovrapposizione dimostrata/).waitFor();
   await assertNoHorizontalOverflow(page);
   await page.locator('#rear-triangle-selection').screenshot({path:path.join(artifacts,'bikecraft-ux-rear-envelope.png')});
   await member.selectOption('chain_drive');
+  assert.equal(await member.inputValue(),'chain_drive');
   assert.match(await status.textContent(),/Modello analitico senza auto-intersezioni/);
+  assert.equal(await witness.isHidden(),true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),solved.document);
+
+  const thin = structuredClone(document);
+  thin.geometry.rear_triangle.stays.chain_left.wall_mm = 0.000001;
+  const uncertain = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'carro-incerto.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(thin)),
+  }));
+  if (await page.locator('#panel-tubes').getAttribute('open') === null) await openPanel(page,'panel-tubes','Enter');
+  await member.selectOption('chain_left');
+  assert.equal(uncertain.rear_triangle.stays.chain_left.self_intersection_status,'not_certified');
+  assert.match(await status.textContent(),/inconcludente/);
+  assert.equal(await witness.isHidden(),true);
 
   const driven = JSON.parse(execFileSync(python,
     ['-m','bikecraft.cli','drivetrain',path.join(root,'road.json')]));
