@@ -207,3 +207,11 @@ Conserva posizione, numero e interasse dei boss e convive con il preset della
 gabbia o borraccia. Il foro nominale di 5 mm è parte fissa del modello;
 filettatura, montaggio e compatibilità fisica non sono verificati. La
 risoluzione controlla che i boss rimangano entro il tratto utile del tubo.
+
+Il preset `disc_caliper` trasferisce soltanto l'inviluppo parametrico generico
+`caliper_envelope` a un freno a disco già presente, separatamente dal preset
+rotore. La posa, le quote e la famiglia dell'attacco, il rotore e l'adattatore
+restano invariati. In assenza del gruppo opzionale, i documenti storici usano
+le quote implicite 16 × 6 × 34 mm senza aggiungere campi al JSON normalizzato.
+Le guance e il ponte sono una semplificazione di studio: non descrivono una
+pinza commerciale e non verificano montaggio, interfaccia o compatibilità.

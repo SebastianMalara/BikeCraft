@@ -1074,3 +1074,26 @@ def test_accessory_boss_preset_preserves_pattern_and_cage_binding(engine):
     assert all(b['status']=='missing_target' for b in call(engine,'component.inspect',{'document':stale})['bindings'])
     removed=call(engine,'assembly.accessories',{'document':result,'mounts':[mounts[1]]})['document']
     assert slot not in removed.get('component_presets',{}) and 'accessory_cage:main' not in removed.get('component_presets',{})
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('side',['front','rear'])
+def test_disc_caliper_preserves_legacy_geometry_and_rotor_binding(engine,side):
+    source=call(engine,'assembly.brakes',{'document':frame(),'changes':{side:{'rotor_diameter_mm':180,'caliper_angle_deg':50,'mount_family':'post_mount','adapter':True}}})['document']
+    assert 'caliper_envelope' not in source['brakes'][side]
+    assert 'caliper_envelope' not in call(engine,'document.normalize',{'document':source})['document']['brakes'][side]
+    source=call(engine,'component.apply',{'document':source,'slot':'brake_'+side,'preset':preset('disc_brake')})['document']
+    before=copy.deepcopy(source); old=call(engine,'assembly.solve',{'document':source})['brakes']
+    item=preset('disc_caliper');slot='caliper_'+side
+    result=call(engine,'component.apply',{'document':source,'slot':slot,'preset':item})['document']
+    assert source==before and result['component_presets']['brake_'+side]==before['component_presets']['brake_'+side]
+    assert call(engine,'assembly.solve',{'document':result})['brakes']==old
+    assert call(engine,'component.extract',{'document':result,'slot':slot,'id':'copy','name':'Copy'})['preset']['parameters']==item['parameters']
+    changed=copy.deepcopy(item);changed['parameters']['caliper_envelope'].update(radial_length_mm=20,cheek_thickness_mm=8,tangential_width_mm=40)
+    updated=call(engine,'component.apply',{'document':source,'slot':slot,'preset':changed})['document']
+    assert updated['brakes'][side]['mount_family']=='post_mount' and updated['brakes'][side]['adapter']
+    parts=call(engine,'assembly.solve',{'document':updated})['brakes']['primitives']
+    cheek=next(p for p in parts if p['id']==side+'_caliper_outboard')
+    assert cheek['dimensions_mm']==[20,8,40]
+    bad=copy.deepcopy(item);bad['parameters']['caliper_envelope']['radial_length_mm']=9
+    call(engine,'component.apply',{'document':source,'slot':slot,'preset':bad},ok=False)
+    call(engine,'component.apply',{'document':frame(),'slot':slot,'preset':item},ok=False)

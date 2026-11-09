@@ -287,6 +287,7 @@ export function bindBrakes(parent, editSide) {
     dimensionGrid.className = "input-grid";
     const inputs = new Map();
     const rimInputs = new Map();
+    const caliperInputs = new Map();
     function field(container, key, title, input, target = inputs) {
       input.id = `brake-${side}-${target === rimInputs ? "rim-" : ""}${key}`;
       const label = document.createElement("label");
@@ -312,6 +313,14 @@ export function bindBrakes(parent, editSide) {
     }
     numbers(grid, primary, inputs);
     numbers(dimensionGrid, advanced, inputs);
+    const caliperDetails = disclosure("brake.caliperEnvelope");
+    const caliperGrid = document.createElement("div");
+    caliperGrid.className = "input-grid";
+    numbers(caliperGrid, [["radial_length_mm", "brake.caliperRadial", 10, 50], ["cheek_thickness_mm", "brake.caliperCheek", 2, 20], ["tangential_width_mm", "brake.caliperWidth", 10, 100]], caliperInputs);
+    const caliperHelp = document.createElement("p");
+    bindMessage(caliperHelp, "brake.caliperEnvelopeHelp");
+    caliperDetails.append(caliperGrid, caliperHelp);
+    dimensionGrid.append(caliperDetails);
     const mount = document.createElement("select");
     for (const [value, text] of options) {
       if (value !== "flat_thru" || side === "front") mount.add(new Option(text, value));
@@ -358,7 +367,7 @@ export function bindBrakes(parent, editSide) {
     actions.append(button);
     details.append(editor, rimEditor, actions);
     panel.append(details);
-    const record = {details, dimensions, rimDimensions, button, kind, inputs, rimInputs, metric, rimMetric, bridgeMount, current: null};
+    const record = {details, dimensions, rimDimensions, button, kind, inputs, rimInputs, caliperInputs, metric, rimMetric, bridgeMount, current: null};
     const spacing = rimInputs.get("boss_spacing_mm");
     function availability() {
       const active = record.current && (record.current.kind ?? "disc") === kind.value;
@@ -366,6 +375,7 @@ export function bindBrakes(parent, editSide) {
       rimEditor.hidden = !active || kind.value !== "rim";
       for (const input of inputs.values()) input.disabled = editor.hidden;
       for (const input of rimInputs.values()) input.disabled = rimEditor.hidden;
+      for (const input of caliperInputs.values()) input.disabled = editor.hidden;
       spacing.parentElement.hidden = rimMount.value !== "cantilever";
       spacing.disabled ||= spacing.parentElement.hidden;
       for (const key of ["mount_radius_mm","mount_setback_mm","angle_deg"]) {
@@ -404,6 +414,11 @@ export function bindBrakes(parent, editSide) {
           const value = String(current?.[key] ?? "");
           if (input.value !== value || input.validity.badInput) input.value = value;
         }
+        const caliper = current?.caliper_envelope ?? {radial_length_mm:16, cheek_thickness_mm:6, tangential_width_mm:34};
+        for (const [key, input] of record.caliperInputs) {
+          const value = String(caliper[key]);
+          if (input.value !== value || input.validity.badInput) input.value = value;
+        }
         record.availability();
         const solved = resolved?.sides[side];
         record.bridgeMount?.sync(current?.bridge_mount, solved?.bridge_mount,
@@ -426,6 +441,11 @@ export function bindBrakes(parent, editSide) {
         if (record.kind.value !== currentKind) {
           changes[side] = {kind: record.kind.value};
           continue;
+        }
+        if (currentKind === "disc") {
+          const previous = record.current.caliper_envelope ?? {radial_length_mm:16, cheek_thickness_mm:6, tangential_width_mm:34};
+          const next = Object.fromEntries([...record.caliperInputs].map(([key,input]) => [key,input.valueAsNumber]));
+          if (Object.keys(next).some(key => next[key] !== previous[key])) (changes[side] ??= {}).caliper_envelope = next;
         }
         const active = currentKind === "rim" ? record.rimInputs : record.inputs;
         for (const [key, input] of active) {

@@ -488,7 +488,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let brakes: crate::brakes::Brakes = parse(json!({"front": pad}))?;
             model_error(brakes.validate())?;
         }
-        "disc_brake" => {
+        "disc_brake" | "disc_caliper" => {
             let brakes: crate::brakes::Brakes =
                 parse(json!({"front":value["parameters"], "rear":null}))?;
             model_error(brakes.validate())?;
@@ -677,8 +677,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             return error("Component slot is not a rim brake");
         }
         brake
-    } else if name == "disc_brake" {
-        let side = slot.strip_prefix("brake_").unwrap();
+    } else if name == "disc_brake" || name == "disc_caliper" {
+        let side = slot.split_once('_').unwrap().1;
         let brake = &document["brakes"][side];
         if brake.is_null() || brake["kind"] == "rim" {
             return error("Component slot is not a disc brake");
@@ -703,7 +703,14 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         } else {
             &data[key]
         };
-        result.insert(key.into(), value.clone());
+        if name == "disc_caliper" && key == "caliper_envelope" && value.is_null() {
+            result.insert(
+                key.into(),
+                json!({"radial_length_mm":16.,"cheek_thickness_mm":6.,"tangential_width_mm":34.}),
+            );
+        } else {
+            result.insert(key.into(), value.clone());
+        }
     }
     Ok(Value::Object(result))
 }
@@ -999,6 +1006,9 @@ pub fn apply(
             warnings.push("Added generic rim brake installation assumptions; mounting dimensions require review.");
         }
     }
+    if family == "disc_caliper" {
+        parameters(&doc, slot)?;
+    }
     if family == "disc_brake" {
         let side = slot.strip_prefix("brake_").unwrap();
         if doc["brakes"][side]["kind"] == "rim" {
@@ -1075,8 +1085,8 @@ pub fn apply(
         let side = slot.split_once('_').unwrap().1;
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
-    } else if family == "disc_brake" {
-        let side = slot.strip_prefix("brake_").unwrap();
+    } else if family == "disc_brake" || family == "disc_caliper" {
+        let side = slot.split_once('_').unwrap().1;
         edits["brake_changes"] = json!({(side): component.clone()});
     } else if family == "front_derailleur" {
         let mut pose = doc["drivetrain"]["front_derailleur"]
@@ -1285,6 +1295,11 @@ pub fn apply(
     }
     if family == "rear_derailleur" {
         warnings.push("Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.");
+    }
+    if family == "disc_caliper" {
+        warnings.push(
+            "Generic caliper envelope only; shape, mounting and compatibility are not verified.",
+        );
     }
     if family == "disc_brake" {
         warnings.push("Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.");

@@ -26,6 +26,23 @@ enum MountFamily {
 
 #[derive(Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+struct CaliperEnvelope {
+    radial_length_mm: f64,
+    cheek_thickness_mm: f64,
+    tangential_width_mm: f64,
+}
+impl Default for CaliperEnvelope {
+    fn default() -> Self {
+        Self {
+            radial_length_mm: 16.,
+            cheek_thickness_mm: 6.,
+            tangential_width_mm: 34.,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 struct DiscBrake {
     rotor_diameter_mm: f64,
     rotor_thickness_mm: f64,
@@ -36,6 +53,8 @@ struct DiscBrake {
     mount_radius_mm: f64,
     mount_inset_mm: f64,
     adapter: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    caliper_envelope: Option<CaliperEnvelope>,
 }
 
 impl Default for DiscBrake {
@@ -50,6 +69,7 @@ impl Default for DiscBrake {
             mount_radius_mm: 65.,
             mount_inset_mm: 8.,
             adapter: false,
+            caliper_envelope: None,
         }
     }
 }
@@ -139,6 +159,16 @@ impl Brakes {
                     continue;
                 }
             };
+            if let Some(c) = &b.caliper_envelope {
+                if !(10. ..=50.).contains(&c.radial_length_mm)
+                    || !(2. ..=20.).contains(&c.cheek_thickness_mm)
+                    || !(10. ..=100.).contains(&c.tangential_width_mm)
+                {
+                    return Err(CoreError::validation(
+                        "Disc brake dimensions are out of bounds",
+                    ));
+                }
+            }
             if [
                 (b.rotor_diameter_mm, 120., 240.),
                 (b.rotor_thickness_mm, 1., 4.),
@@ -280,20 +310,36 @@ impl Brakes {
                     "center_mm":center,"x_axis":radial,"y_axis":lateral,"z_axis":tangent,"dimensions_mm":dimensions}));
             };
             let gap = b.rotor_thickness_mm + 2.;
+            let default_caliper = CaliperEnvelope::default();
+            let caliper = b.caliper_envelope.as_ref().unwrap_or(&default_caliper);
             envelope(
                 "caliper_outboard",
-                point(radius - 3., rotor_y + gap / 2. + 3.),
-                [16., 6., 34.],
+                point(
+                    radius + 5. - caliper.radial_length_mm / 2.,
+                    rotor_y + gap / 2. + caliper.cheek_thickness_mm / 2.,
+                ),
+                [
+                    caliper.radial_length_mm,
+                    caliper.cheek_thickness_mm,
+                    caliper.tangential_width_mm,
+                ],
             );
             envelope(
                 "caliper_inboard",
-                point(radius - 3., rotor_y - gap / 2. - 3.),
-                [16., 6., 34.],
+                point(
+                    radius + 5. - caliper.radial_length_mm / 2.,
+                    rotor_y - gap / 2. - caliper.cheek_thickness_mm / 2.,
+                ),
+                [
+                    caliper.radial_length_mm,
+                    caliper.cheek_thickness_mm,
+                    caliper.tangential_width_mm,
+                ],
             );
             envelope(
                 "caliper_bridge",
                 point(radius + 5., rotor_y),
-                [6., gap, 34.],
+                [6., gap, caliper.tangential_width_mm],
             );
 
             let pitch = match b.mount_family {
@@ -306,7 +352,8 @@ impl Brakes {
             let bolt_centers = [-1., 1.].map(|sign| add(mount, scale(tangent, sign * pitch / 2.)));
             envelope("mount", mount, [8., 6., pitch + 12.]);
             if b.adapter {
-                let cheek_y = rotor_y + (gap / 2. + 3.).copysign(mount_y - rotor_y);
+                let cheek_y = rotor_y
+                    + (gap / 2. + caliper.cheek_thickness_mm / 2.).copysign(mount_y - rotor_y);
                 envelope(
                     "adapter",
                     point(

@@ -190,6 +190,18 @@
       "generator_version": "drivetrain-0.1.0"
     },
     {
+      "family": "disc_caliper",
+      "label": "Pinza disco generica",
+      "slots": [
+        "caliper_front",
+        "caliper_rear"
+      ],
+      "parameter_fields": [
+        "caliper_envelope"
+      ],
+      "generator_version": "brakes-0.1.0"
+    },
+    {
       "family": "disc_brake",
       "label": "Freno a disco · rotore",
       "slots": [
@@ -1377,6 +1389,39 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-disc-caliper",
+      "revision": 1,
+      "name": "Pinza disco generica",
+      "family": "disc_caliper",
+      "generator_version": "brakes-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "caliper_envelope": {
+          "radial_length_mm": 16.0,
+          "cheek_thickness_mm": 6.0,
+          "tangential_width_mm": 34.0
+        }
+      },
+      "evidence": {
+        "/parameters/caliper_envelope/radial_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic caliper envelope only; shape, mounting and compatibility are not verified."
+        },
+        "/parameters/caliper_envelope/cheek_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic caliper envelope only; shape, mounting and compatibility are not verified."
+        },
+        "/parameters/caliper_envelope/tangential_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic caliper envelope only; shape, mounting and compatibility are not verified."
         }
       }
     },

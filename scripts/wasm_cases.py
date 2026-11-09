@@ -433,6 +433,10 @@ def main():
             add('library-guide-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
             narrow_guide=copy.deepcopy(preset);narrow_guide['parameters']['width_mm']=2
             add('library-guide-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_guide})
+        elif preset['family'] == 'disc_caliper':
+            target = execute({'contract_version':1,'operation':'assembly.brakes','payload':{'document':road,'changes':{'front':{}}}})['result']['document']
+            add('library-caliper-extract', 'component.extract', {'document':target,'slot':slot,'id':'caliper-copy','name':'Caliper copy'})
+            add('library-caliper-no-brake', 'component.apply', {'document':road,'slot':slot,'preset':preset})
         elif preset['family'] == 'accessory_boss':
             target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'boss-a','equipment':'bosses'}]}})['result']['document']
             add('library-boss-extract', 'component.extract', {'document':target,'slot':slot,'id':'boss-copy','name':'Boss copy'})

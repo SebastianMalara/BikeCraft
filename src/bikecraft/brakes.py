@@ -2,13 +2,19 @@
 import math
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, model_serializer
 
 from .geometry import add, scale
 from .models import StrictModel
 from .rim_brakes import RimBrake, resolve_rim_brake
 
 PATTERN_SOURCE = "SRAM GEN.0000000005232 Rev V, pp. 6–7"
+
+
+class CaliperEnvelope(StrictModel):
+    radial_length_mm: float = Field(default=16, ge=10, le=50)
+    cheek_thickness_mm: float = Field(default=6, ge=2, le=20)
+    tangential_width_mm: float = Field(default=34, ge=10, le=100)
 
 
 class DiscBrake(StrictModel):
@@ -21,6 +27,14 @@ class DiscBrake(StrictModel):
     mount_radius_mm: float = Field(default=65, ge=25, le=180)
     mount_inset_mm: float = Field(default=8, ge=0, le=40)
     adapter: bool = Field(default=False, strict=True)
+    caliper_envelope: CaliperEnvelope | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_implicit_caliper(self, handler):
+        data = handler(self)
+        if self.caliper_envelope is None:
+            data.pop("caliper_envelope", None)
+        return data
 
 
 class Brakes(StrictModel):
@@ -105,9 +119,10 @@ def resolve_brakes(brakes, geometry, wheels):
                                outer_radius_mm=radius, inner_radius_mm=radius-brake.track_width_mm,
                                thickness_mm=brake.rotor_thickness_mm))
         gap = brake.rotor_thickness_mm + 2
+        caliper = brake.caliper_envelope or CaliperEnvelope()
         for sign, cheek in ((1, "outboard"), (-1, "inboard")):
-            box("caliper_" + cheek, point(radius-3, rotor_y + sign*(gap/2 + 3)), [16, 6, 34])
-        box("caliper_bridge", point(radius+5, rotor_y), [6, gap, 34])
+            box("caliper_" + cheek, point(radius+5-caliper.radial_length_mm/2, rotor_y + sign*(gap/2 + caliper.cheek_thickness_mm/2)), [caliper.radial_length_mm, caliper.cheek_thickness_mm, caliper.tangential_width_mm])
+        box("caliper_bridge", point(radius+5, rotor_y), [6, gap, caliper.tangential_width_mm])
 
         pitch = {"flat_mount": 70 if side == "front" else 34,
                  "flat_thru": 34, "post_mount": 74, "is_mount": 51}[brake.mount_family]
@@ -115,7 +130,7 @@ def resolve_brakes(brakes, geometry, wheels):
         bolt_centers = [add(mount, scale(tangent, sign*pitch/2)) for sign in (-1, 1)]
         box("mount", mount, [8, 6, pitch+12])
         if brake.adapter:
-            cheek_y = rotor_y + math.copysign(gap/2 + 3, mount_y - rotor_y)
+            cheek_y = rotor_y + math.copysign(gap/2 + caliper.cheek_thickness_mm/2, mount_y - rotor_y)
             box("adapter", point((radius+5+brake.mount_radius_mm)/2, (cheek_y+mount_y)/2),
                 [abs(radius+5-brake.mount_radius_mm)+6, abs(cheek_y-mount_y)+4, 30])
         parts[side] = {
