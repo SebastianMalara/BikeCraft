@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "bikecraft",
+  "project_id": "edcbcd4f-2861-4a3b-9bfd-35dc240b0524"
+}
