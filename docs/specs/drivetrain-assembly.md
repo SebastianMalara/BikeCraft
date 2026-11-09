@@ -32,7 +32,7 @@ La linea catena selezionata usa i due elementi effettivamente scelti; quella med
 
 ## Diametro esterno per la luce dal carro
 
-In **Trasmissione → Corone della guarnitura** o **Pignoni della cassetta**, apri **Ingombro esterno** sull’elemento interessato. Inserisci il diametro massimo attorno al suo asse, includendo i denti. Per l’ingombro assiale, lo spessore della stessa voce deve coprire entrambe le facce rispetto al piano di linea catena. Il risolutore controlla che il diametro copra la circonferenza primitiva. Lascia il campo vuoto per usare la sola rappresentazione primitiva.
+Sotto il disegno, in **Trasmissione → Quote di studio degli elementi attivi**, apri **Ingombro esterno** sulla corona o sul pignone attivo (le griglie scelgono quale). Inserisci il diametro massimo attorno al suo asse, includendo i denti. Per l’ingombro assiale, lo spessore della stessa voce deve coprire entrambe le facce rispetto al piano di linea catena. Il risolutore controlla che il diametro copra la circonferenza primitiva. Lascia il campo vuoto per usare la sola rappresentazione primitiva.
 
 Il diametro facoltativo `outer_diameter_mm` vive nella voce di `chainrings` o `cassette`. L’analisi crea un cilindro pieno separato attorno al relativo asse. Per una corona verifica i foderi bassi. Per un pignone verifica anche i foderi alti. I risultati compaiono in **Carro e forcellini → Ingombri di studio**, accanto alla verifica primitiva dove disponibile. Una sovrapposizione può comprendere zone vuote della ruota dentata. Per una stima di separazione contano la qualità delle quote inserite e il profilo del fodero. Catena, spider, bulloni e deformazioni richiedono verifiche dedicate. Rapporti e disegni mantengono la geometria primitiva.
 
@@ -40,7 +40,7 @@ La CLI accetta il campo in `drivetrain --changes` e restituisce il report con `a
 
 ## Teste dei bulloni della corona
 
-In **Trasmissione → Corone della guarnitura**, apri **Teste dei bulloni** sulla corona che porta le teste e attiva **Modella teste lato telaio**. Sostituisci i valori di studio con le quote del componente. Il giro bulloni è il diametro fra i centri delle teste. Il modello dispone da due a otto teste identiche ed equidistanti. La prima testa segue la pedivella destra più l’angolo impostato, positivo verso l’alto quando la pedivella punta in avanti. La sporgenza parte dalla faccia interna della corona, a `Y = −chainline_mm + thickness_mm/2`, e procede verso +Y.
+Sotto il disegno, in **Trasmissione → Quote di studio degli elementi attivi**, apri **Teste dei bulloni** sulla corona attiva che porta le teste e attiva **Modella teste lato telaio**. Sostituisci i valori di studio con le quote del componente. Il giro bulloni è il diametro fra i centri delle teste. Il modello dispone da due a otto teste identiche ed equidistanti. La prima testa segue la pedivella destra più l’angolo impostato, positivo verso l’alto quando la pedivella punta in avanti. La sporgenza parte dalla faccia interna della corona, a `Y = −chainline_mm + thickness_mm/2`, e procede verso +Y.
 
 Studio e il CAD mostrano cilindri separati nella fase corrente. In **Carro e forcellini → Ingombri di studio** l’anello percorso dalle teste in un giro completo è valutato contro ciascun fodero basso. Il risultato è indipendente dalla fase. L’anello ha raggio interno pari a metà della differenza tra diametro del giro e diametro testa e raggio esterno pari a metà della somma. Le teste a contatto o sovrapposte sono rifiutate. Restano sedi, spider, filetti e geometrie con posizioni non equidistanti. [Prove geometriche](../../tests/test_rear_clearance.py) · [Prova CAD](../../tests/test_solidcraft_integration.py)
 
@@ -127,3 +127,14 @@ bikecraft drivetrain progetto.json --changes '{"selected_chainring":1,"selected_
 ```
 
 La CLI restituisce il documento JSON aggiornato. Il tool MCP `assembly_drivetrain(document, changes?)` aggiunge anche i dati risolti. Lo strumento `core_execute` espone l’operazione versionata `assembly.drivetrain`; `assembly.solve` risolve poi l’assieme completo. [Esempio](../../examples/gravel-drivetrain.json).
+
+## Griglie di corone e pignoni
+
+Le dentature si compongono sotto il disegno con due barre a griglia fissa (issue #115). Il contratto è nel client e non cambia il modello: ogni gesto produce una sola operazione `assembly.drivetrain` con `changes.chainrings` o `changes.cassette` e l’indice attivo, quindi lo stesso Worker, le stesse validazioni e lo stesso annulla/ripristina delle altre modifiche. L’accesso MCP non cambia.
+
+- Scala: una cella per ogni numero intero di denti da 8 a 100, 24 px per cella. La scala non dipende dai pezzi presenti; la barra scorre dentro se stessa. Pulsanti ‹ ›, indicatori dei pezzi fuori vista e scorrimento automatico durante il trascinamento portano alle celle non visibili.
+- Il conteggio (`1× 50`, `2× 50/42`) deriva dai pezzi posizionati. Limiti del modello: da 1 a 3 corone e da 1 a 14 pignoni. L’ultimo elemento non si rimuove; **Svuota** azzera solo la barra (nessun cambio al documento) e il primo elemento posizionato sostituisce l’intera lista in un unico passo.
+- Posizioni uniche: una cella occupata rifiuta il gesto e lascia il documento intatto.
+- Aggiunta: una corona o un pignone nuovo prende una linea catena libera che mantiene l’ordine fisico (corona più grande verso l’esterno, pignone più piccolo verso l’esterno), con spessori 3 mm e 2 mm. Un elemento spostato conserva linea catena, spessore e bulloni; il diametro esterno si cancella solo se non copre più la circonferenza primitiva. Le liste si riordinano per denti (corone decrescenti, cassetta crescente) e l’indice attivo segue l’elemento. Se non c’è spazio, il gesto è rifiutato con un messaggio e il documento non cambia.
+- Progetti esistenti: restano invariati finché non si compie un gesto; un gesto riscrive solo la barra interessata. Linee catena, spessori, ingombri esterni, bulloni, pedivelle, deragliatori e dimensionamento si conservano. Un elenco non ordinato viene ordinato al primo gesto sulla sua barra.
+- Preset: cinque per le corone e quattro per la cassetta, separati. Un preset sostituisce i denti per rango e li conserva modificabili; gli elementi in più ottengono una linea catena libera.

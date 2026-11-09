@@ -1,5 +1,5 @@
 import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
-import {bindQuickDrivetrain} from "./quick-drivetrain.js";
+import {bindDrivetrainGrid} from "./drivetrain-grid.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -266,9 +266,14 @@ const steering = bindSteering({
     }
   },
   openShoes: () => {
-    openInspector("panel-drivetrain");
-    if (documentState.drivetrain) selectDrivetrain("pedals", true);
-    else attachDrivetrain.focus();
+    if (documentState.drivetrain) {
+      openInspector("panel-drivetrain");
+      selectDrivetrain("pedals", true);
+    } else {
+      openInspector("panel-drivetrain");
+      attachDrivetrain.scrollIntoView({block: "nearest"});
+      attachDrivetrain.focus();
+    }
   },
 });
 function freecadRequest(document, format) {
@@ -488,6 +493,7 @@ const lean = bindLean({
   },
   openDrivetrain: () => {
     openInspector("panel-drivetrain");
+    attachDrivetrain.scrollIntoView({block: "nearest"});
     attachDrivetrain.focus();
   },
 });
@@ -687,9 +693,18 @@ const taskButtons = [...studioTasks.querySelectorAll("[data-studio-task]")];
 let lastEditorControl;
 let invalidGeometryControl;
 
-fields.addEventListener("focusin", ({target}) => {
-  if (target.matches("input, select, textarea")) lastEditorControl = target;
-});
+// The drivetrain study dimensions sit under the grids, outside the sidebar form, and follow the same rules.
+const driveDimensions = $("#drive-dimension-fields");
+for (const root of [fields, driveDimensions]) {
+  root.addEventListener("focusin", ({target}) => {
+    if (target.matches("input, select, textarea")) lastEditorControl = target;
+  });
+}
+const clearInvalidControls = () => {
+  for (const input of [...fields.querySelectorAll("[aria-invalid]"), ...driveDimensions.querySelectorAll("[aria-invalid]")]) {
+    input.removeAttribute("aria-invalid");
+  }
+};
 $("#focus-drawing").addEventListener("click", () => drawing.focus());
 $("#resume-editor").addEventListener("click", () => {
   if (lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled")) {
@@ -826,9 +841,10 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
-const quickDrivetrain = bindQuickDrivetrain({
-  commit: (changes, success, failure) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}, success, failure),
-  advanced: () => { openInspector("panel-drivetrain"); if (documentState.drivetrain) selectDrivetrain("crankset", true); $("#drivetrain-panel").focus(); },
+const driveGrid = bindDrivetrainGrid({
+  root: $("#drive-grid"),
+  commit: (changes) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}),
+  advanced: () => { openInspector("panel-drivetrain"); $("#drivetrain-panel").focus(); },
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
@@ -1808,9 +1824,11 @@ $("#seating-fit-restore").addEventListener("click", () => {
     {id:"seat.independentRestored"}, () => $("#seating-fit-apply").focus());
 });
 
+// Tooth counts and the active gear are edited only on the drivetrain grids; these
+// rows keep the optional study dimensions of the active ring and sprocket.
 const drivetrainParts = {
-  chainrings: {component: "crankset", title: "drive.ring", remove: "drive.removeRing", selection: "selected_chainring", limit: 3, thickness: 3, rows: []},
-  cassette: {component: "cassette", title: "drive.cog", remove: "drive.removeCog", selection: "selected_cog", limit: 14, thickness: 2, rows: []},
+  chainrings: {component: "crankset", title: "drive.ring", selection: "selected_chainring", rows: []},
+  cassette: {component: "cassette", title: "drive.cog", selection: "selected_cog", rows: []},
 };
 
 function drivetrainField(key, copy, input) {
@@ -1825,7 +1843,6 @@ function drivetrainField(key, copy, input) {
 
 for (const [container, entries] of [
   ["primary", [
-    "selected_chainring", "selected_cog",
     "crank_length_mm", "q_factor_mm",
     "cadence_rpm",
   ]],
@@ -1840,8 +1857,8 @@ for (const [container, entries] of [
   ]],
 ]) {
   for (const key of entries) {
-    const input = document.createElement(key.startsWith("selected_") ? "select" : "input");
-    if (input.tagName === "INPUT") input.type = "number";
+    const input = document.createElement("input");
+    input.type = "number";
     input.disabled = true;
     drivetrainInputs.set(key, input);
     $("#drivetrain-" + container).append(drivetrainField(key, "drive." + key, input));
@@ -1862,13 +1879,15 @@ function selectDrivetrain(component, reveal = false) {
   for (const element of drawing.querySelectorAll("[data-drivetrain]")) {
     element.classList.toggle("selected-drivetrain", element.dataset.drivetrain === component);
   }
-  if (reveal) {
-    openInspector("panel-drivetrain");
-    const part = component === "crankset" ? "chainrings" : component;
-    const section = $("#drivetrain-" + part);
-    section.open = true;
-    if (component.endsWith("-derailleur") || component === "pedals") section.querySelector(":scope > summary").focus();
+  if (!reveal) return;
+  if (component === "crankset" || component === "cassette") {
+    driveGrid.focusBar(component === "crankset" ? "chainrings" : "cassette");
+    return;
   }
+  openInspector("panel-drivetrain");
+  const section = $("#drivetrain-" + component);
+  section.open = true;
+  section.querySelector(":scope > summary").focus();
 }
 
 for (const component of ["rear-derailleur", "front-derailleur", "pedals"]) {
@@ -1878,49 +1897,6 @@ for (const component of ["rear-derailleur", "front-derailleur", "pedals"]) {
 }
 for (const button of drivetrainDetails.querySelectorAll("[data-select-drivetrain]")) {
   button.addEventListener("click", () => selectDrivetrain(button.dataset.selectDrivetrain, true));
-}
-
-function adjustDrivetrainRows(key, removed) {
-  const part = drivetrainParts[key];
-  const current = documentState.drivetrain;
-  const rows = [...current[key]];
-  let selected = current[part.selection];
-  if (removed === undefined) {
-    const last = rows.at(-1);
-    const thickness = part.thickness;
-    const candidates = [
-      last.chainline_mm - (last.thickness_mm + thickness) / 2 - 1,
-      0,
-      ...rows.map((row) => row.chainline_mm + (row.thickness_mm + thickness) / 2 + 0.001),
-    ];
-    const chainline = candidates.find((value) => value >= 0 && value < 150 && rows.every((row) =>
-      Math.abs(row.chainline_mm - value) >= (row.thickness_mm + thickness) / 2));
-    if (chainline === undefined) {
-      const message = text("drive.noSpace");
-      setDrivetrainError(message);
-      status(message, true);
-      return;
-    }
-    rows.push({teeth: last.teeth <= 98 ? last.teeth + 2 : last.teeth - 2, chainline_mm: chainline, thickness_mm: thickness});
-  } else {
-    rows.splice(removed, 1);
-    selected = Math.min(selected - Number(removed < selected), rows.length - 1);
-  }
-  const nextRow = removed === undefined ? rows.length - 1 : Math.min(removed, rows.length - 1);
-  const change = {[key]: rows, [part.selection]: selected};
-  commitProjectEdit("project.geometry", {drivetrain_changes: change}, {id:"drive.updated"}, () => {
-    selectDrivetrain(part.component, true);
-    part.rows[nextRow].controls.teeth.focus();
-  });
-}
-
-for (const [key, part] of Object.entries(drivetrainParts)) {
-  const section = $("#drivetrain-" + key);
-  section.dataset.drivetrainPart = part.component;
-  section.addEventListener("toggle", () => {
-    if (section.open) selectDrivetrain(part.component);
-  });
-  section.querySelector("[data-add-drivetrain]").addEventListener("click", () => adjustDrivetrainRows(key));
 }
 
 function chainringBoltFields(index) {
@@ -1991,19 +1967,13 @@ function syncDrivetrainRows(key, items) {
       const group = document.createElement("fieldset");
       group.className = "drivetrain-row";
       const legend = document.createElement("legend");
-      bindMessage(legend, "drive.row", () => ({part:text(part.title), index:index + 1}));
       const grid = document.createElement("div");
       grid.className = "input-grid";
       const controls = {};
-      for (const field of ["teeth", "chainline_mm", "thickness_mm"]) {
+      for (const field of ["chainline_mm", "thickness_mm"]) {
         const input = document.createElement("input");
         input.type = "number";
         grid.append(drivetrainField(key + "-" + index + "-" + field, "drive." + field, input));
-        if (field === "teeth") {
-          input.min = "8";
-          input.max = "100";
-          input.step = "1";
-        }
         controls[field] = input;
       }
       const envelope = document.createElement("details");
@@ -2019,22 +1989,18 @@ function syncDrivetrainRows(key, items) {
       diameter.max = "1200";
       controls.outer_diameter_mm = diameter;
       envelope.append(summary, help, field);
-      const remove = document.createElement("button");
-      remove.type = "button";
-      bindMessage(remove, "sheet.remove");
-      remove.dataset.removeDrivetrain = key;
-      bindAriaLabel(remove, part.remove, {index:index + 1});
-      remove.addEventListener("click", () => adjustDrivetrainRows(key, index));
       const bolts = key === "chainrings" ? chainringBoltFields(index) : null;
       group.append(legend, grid, envelope);
       if (bolts) group.append(bolts.panel);
-      group.append(remove);
       container.append(group);
-      return {controls, bolts};
+      return {controls, bolts, group, legend};
     });
   }
   for (const [index, item] of items.entries()) {
-    const {controls, bolts} = part.rows[index];
+    const {controls, bolts, group, legend} = part.rows[index];
+    group.hidden = index !== documentState.drivetrain[part.selection];
+    // Rebound on every sync: the tooth count can change while the row count stays the same.
+    bindMessage(legend, "driveGrid.rowLegend", () => ({part:text(part.title), count:item.teeth}));
     bolts?.sync(item.bolt_heads);
     for (const [key, input] of Object.entries(controls)) {
       const value = input.value === "" ? undefined : input.valueAsNumber;
@@ -2084,22 +2050,13 @@ function showDrivetrainGears(drivetrain, metrics) {
 
 function syncDrivetrain(resolved, resetInputs) {
   const drivetrain = documentState.drivetrain;
-  attachDrivetrain.hidden = Boolean(drivetrain);
   drivetrainDetails.hidden = !drivetrain;
+  $("#drivetrain-missing").hidden = Boolean(drivetrain);
   if (resetInputs || !drivetrain) {
-    for (const details of drivetrainDetails.querySelectorAll("details")) details.open = false;
+    for (const details of [...drivetrainDetails.querySelectorAll("details"), $(".drive-dimensions")]) details.open = false;
   }
   for (const [key, part] of Object.entries(drivetrainParts)) {
     const items = drivetrain?.[key] ?? [];
-    const select = drivetrainInputs.get(part.selection);
-    if (select.options.length !== items.length || items.some((item, index) =>
-      String(item.teeth) !== select.options[index].dataset.teeth)) {
-      select.replaceChildren(...items.map((item, index) => {
-        const option = localizedOption("drive.gearOption", index, {index:index + 1, count:item.teeth});
-        option.dataset.teeth = item.teeth;
-        return option;
-      }));
-    }
     syncDrivetrainRows(key, items);
   }
   for (const [key, input] of drivetrainInputs) {
@@ -2138,10 +2095,11 @@ function drivetrainChanges() {
     .map(([key, input]) => [key, Number(input.value)])
     .filter(([key, value]) => value !== current[key]));
   for (const [key, part] of Object.entries(drivetrainParts)) {
-    const rows = part.rows.map(({controls, bolts}) => {
+    const rows = part.rows.map(({controls, bolts}, index) => {
       const row = Object.fromEntries(Object.entries(controls)
         .filter(([, input]) => input.required || input.value !== "")
         .map(([name, input]) => [name, input.valueAsNumber]));
+      row.teeth = current[key][index].teeth;
       const heads = bolts?.read();
       if (heads) row.bolt_heads = heads;
       return row;
@@ -3248,7 +3206,7 @@ function syncControls() {
   const locked = replacing || coreState !== "ready" || !documentState;
   const ready = !locked && !drag && previewState === "ready";
   const canReplace = !locked && !drag && previewState !== "pending";
-  fields.disabled = locked || Boolean(drag);
+  fields.disabled = driveDimensions.disabled = locked || Boolean(drag);
   retryCore.hidden = !retryCoreAction;
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
@@ -3257,7 +3215,7 @@ function syncControls() {
   $("#seating-fit-restore").disabled = !ready || !documentState.seating;
   seatingPositionMode.disabled = !ready || !documentState.seating || Boolean(documentState.seating.independent_fit_datum);
   attachDrivetrain.disabled = !ready;
-  quickDrivetrain.setReady(ready);
+  driveGrid.setReady(ready);
   brakes.setReady(ready);
   accessories.setReady(ready);
   bossAccess.setReady(ready);
@@ -3299,13 +3257,6 @@ function syncControls() {
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
-  for (const [key, part] of Object.entries(drivetrainParts)) {
-    const count = documentState?.drivetrain?.[key]?.length ?? 0;
-    $("[data-add-drivetrain='" + key + "']").disabled = !ready || !count || count >= part.limit;
-    for (const button of drivetrainDetails.querySelectorAll("[data-remove-drivetrain='" + key + "']")) {
-      button.disabled = !ready || count <= 1;
-    }
-  }
   undoEdit.disabled = !ready || undoHistory.length === 0;
   redoEdit.disabled = !ready || redoHistory.length === 0;
   for (const {select} of modeSelectors.values()) select.disabled = !ready;
@@ -3624,7 +3575,7 @@ function syncProjectChecks(result, reset) {
 
 function render(result, resetInputs) {
   const previousControls = lastResult?.controls;
-  for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
+  clearInvalidControls();
   documentState = result.document;
   lastResult = result;
   constraints = result.constraints ?? (documentState.frame ?? documentState).constraints ?? defaultConstraints;
@@ -3662,7 +3613,7 @@ function render(result, resetInputs) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
-  quickDrivetrain.render(documentState);
+  driveGrid.render(documentState);
   syncPlanChainline(result.drivetrain?.metrics, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
@@ -3878,6 +3829,11 @@ document.addEventListener("keydown", (event) => {
   else restoreHistory(undoHistory, redoHistory, {id: "geometry.undone"});
 });
 
+function editPanelOf(control) {
+  const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel, #drive-grid");
+  return panel?.id === "drive-grid" ? drivetrainPanel : panel;
+}
+
 function invalidPreview(error, editPanel, control) {
   control = error.control ?? control;
   revealControl(control);
@@ -3886,7 +3842,7 @@ function invalidPreview(error, editPanel, control) {
   previewState = "invalid";
   view = renderedView;
   syncControls();
-  const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel") ?? editPanel;
+  const panel = editPanelOf(control) ?? editPanel;
   const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
   $("#geometry-recovery-message").textContent = message;
   status(message, true);
@@ -3931,8 +3887,8 @@ function scheduleUpdate(changed, control = null) {
   setSeatingError();
   setDrivetrainError();
   brakes.setError();
-  for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
-  const editPanel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel");
+  clearInvalidControls();
+  const editPanel = editPanelOf(control);
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
@@ -4036,11 +3992,7 @@ attachSeating.addEventListener("click", () => {
 });
 attachDrivetrain.addEventListener("click", () => {
   setDrivetrainError();
-  commitProjectEdit("assembly.drivetrain", {}, {id:"drive.added"}, () => {
-    openInspector("panel-drivetrain");
-    selectDrivetrain("crankset");
-    $("[data-select-drivetrain='crankset']").focus();
-  });
+  commitProjectEdit("assembly.drivetrain", {}, {id:"drive.added"}, () => driveGrid.focusBar("chainrings"));
 });
 attachMass.addEventListener("click", () => {
   commitMassChanges({}, {id:"mass.enabled"}, () => {
@@ -4130,7 +4082,7 @@ $("#restore-geometry").addEventListener("click", () => {
   if (document.activeElement !== invalidGeometryControl) $("#geometry-title").focus();
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
-fields.addEventListener("input", event => {
+function onFieldInput(event) {
   if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
@@ -4147,7 +4099,9 @@ fields.addEventListener("input", event => {
   if (!event.target.closest(".control-mode") && event.target.type !== "checkbox") {
     scheduleUpdate(true, event.target);
   }
-});
+}
+fields.addEventListener("input", onFieldInput);
+driveDimensions.addEventListener("input", onFieldInput);
 drawing.addEventListener("click", event => {
   const load = event.target.closest("[data-cargo]");
   if (load) {

@@ -186,23 +186,24 @@
           <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
           <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
         </div>
-        <section id="quick-drive" class="quick-drive" aria-label="Trasmissione" data-l10n-aria-label="quickDrive.title">
-          <h2 data-l10n="quickDrive.title">Trasmissione</h2>
-          <button id="quick-drive-add" type="button" data-l10n="drive.attach" disabled>Aggiungi trasmissione</button>
-          <div id="quick-drive-controls" hidden>
-            <div class="quick-drive-slider"><label for="quick-drive-ring" data-l10n="quickDrive.ring">Corona</label><input id="quick-drive-ring" type="range" min="0" max="0" step="1"><output id="quick-drive-ring-value"></output></div>
-            <p id="quick-drive-single" hidden data-l10n="quickDrive.single">Corona fissa · 1×</p>
-            <div class="quick-drive-slider"><label for="quick-drive-cog" data-l10n="quickDrive.cog">Pignone</label><input id="quick-drive-cog" type="range" min="0" max="0" step="1"><output id="quick-drive-cog-value"></output></div>
-            <p id="quick-drive-ratio" role="status"></p>
+        <section id="drive-grid" class="drive-grid" aria-labelledby="drive-grid-title">
+          <h2 id="drive-grid-title" data-l10n="quickDrive.title">Trasmissione</h2>
+          <button id="attach-drivetrain" type="button" data-drive-attach disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
+          <div data-drive-body hidden>
+            <p class="drive-ratio" data-drive-ratio role="status" aria-live="polite"></p>
+            <div class="drive-bars" data-drive-bars></div>
+            <p class="drive-status" data-drive-status role="status" aria-live="polite"></p>
+            <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
+            <details class="advanced-controls drive-dimensions">
+              <summary data-l10n="driveGrid.dimensions">Quote di studio degli elementi attivi</summary>
+              <p data-l10n="driveGrid.dimensionsHelp">Linea catena, spessore, ingombro esterno e bulloni dell’ultima corona e dell’ultimo pignone selezionati. Le posizioni dei denti si cambiano solo nelle griglie.</p>
+              <fieldset id="drive-dimension-fields" class="drive-dimension-fields" disabled>
+                <div id="drivetrain-chainrings" data-drivetrain-part="crankset"><div class="drivetrain-rows"></div></div>
+                <div id="drivetrain-cassette" data-drivetrain-part="cassette"><div class="drivetrain-rows"></div></div>
+              </fieldset>
+            </details>
+            <button type="button" data-drive-more data-l10n="driveGrid.more">Pedivelle, deragliatori, pedali e altre regolazioni</button>
           </div>
-          <details class="advanced-controls"><summary data-l10n="quickDrive.presets">Preset generici</summary>
-            <label for="quick-drive-preset" data-l10n="quickDrive.choose">Punto di partenza</label>
-            <select id="quick-drive-preset"><option value="gravel" data-l10n="quickDrive.gravel">1× gravel</option><option value="mtb" data-l10n="quickDrive.mtb">1× MTB</option><option value="road" data-l10n="quickDrive.road">2× strada</option></select>
-            <p id="quick-drive-preview" aria-live="polite"></p><p data-l10n="quickDrive.help">Quote generiche: le sagome e i bulloni delle dentature modificate vengono rimossi. Verifica compatibilità.</p>
-            <button id="quick-drive-apply" type="button" data-l10n="quickDrive.apply">Applica preset</button>
-          </details>
-          <button id="quick-drive-advanced" type="button" data-l10n="quickDrive.advanced">Regolazioni avanzate</button>
-          <p id="quick-drive-error" role="alert" hidden></p>
         </section>
         <dl class="metrics">
           <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
@@ -432,13 +433,11 @@
               <p id="seating-error" class="dialog-error" hidden></p>
             </section>
             <section class="group drivetrain-panel" id="drivetrain-panel" tabindex="-1" aria-label="Componenti e rapporti della trasmissione" data-l10n-aria-label="drive.region">
-              <button id="attach-drivetrain" type="button" disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
+              <p id="drivetrain-missing" data-l10n="driveGrid.missing">La trasmissione si configura sotto il disegno. Aggiungila lì per vedere pedivelle, pedali e deragliatori.</p>
               <div id="drivetrain-details" hidden>
                 <p data-l10n="drive.intro">Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
                 <div class="actions" role="group" aria-label="Componenti della trasmissione" data-l10n-aria-label="drive.components">
-                  <button type="button" data-select-drivetrain="crankset" aria-controls="drivetrain-chainrings" data-l10n="drive.crankset">Guarnitura</button>
                   <button type="button" data-select-drivetrain="pedals" aria-controls="drivetrain-pedals" data-l10n="drive.pedals">Pedali</button>
-                  <button type="button" data-select-drivetrain="cassette" aria-controls="drivetrain-cassette" data-l10n="drive.cassette">Cassetta</button>
                   <button type="button" data-select-drivetrain="rear-derailleur" aria-controls="drivetrain-rear-derailleur" data-l10n="drive.rearDerailleur">Cambio posteriore</button>
                   <button type="button" data-select-drivetrain="front-derailleur" aria-controls="drivetrain-front-derailleur" data-l10n="drive.frontDerailleur">Cambio anteriore</button>
                 </div>
@@ -451,16 +450,6 @@
                   <dt id="drivetrain-speed-label" data-l10n="drive.speed">Velocità</dt><dd id="drivetrain-speed">—</dd>
                 </dl>
                 <p id="drivetrain-chainline"></p>
-                <details id="drivetrain-chainrings" class="advanced-controls" name="drivetrain-parts">
-                  <summary data-l10n="drive.chainrings">Corone della guarnitura</summary>
-                  <div class="drivetrain-rows"></div>
-                  <button type="button" data-add-drivetrain="chainrings" data-l10n="drive.addRing">Aggiungi corona</button>
-                </details>
-                <details id="drivetrain-cassette" class="advanced-controls" name="drivetrain-parts">
-                  <summary data-l10n="drive.sprockets">Pignoni della cassetta</summary>
-                  <div class="drivetrain-rows"></div>
-                  <button type="button" data-add-drivetrain="cassette" data-l10n="drive.addSprocket">Aggiungi pignone</button>
-                </details>
                 <details id="drivetrain-rear-derailleur" class="advanced-controls" name="drivetrain-parts" data-drivetrain-part="rear-derailleur">
                   <summary data-l10n="drive.rearDerailleurTitle">Deragliatore posteriore</summary>
                   <label for="rear-derailleur-type" data-l10n="drive.rearMounted">Deragliatore nel progetto</label>
@@ -596,7 +585,6 @@
                   </div>
                 </details>
               </div>
-              <p id="drivetrain-error" class="dialog-error" hidden></p>
             </section>
             <section class="group mass-panel" id="mass-panel" aria-label="Distinta, masse e carichi" data-l10n-aria-label="mass.panel">
               <button id="attach-mass" type="button" disabled data-l10n="mass.enable">Attiva analisi masse</button>

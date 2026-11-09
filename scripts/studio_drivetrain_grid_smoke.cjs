@@ -1,0 +1,408 @@
+#!/usr/bin/env node
+// Drivetrain grids (issue #115): fixed tooth scale, drag/move/remove, presets,
+// undo/redo, save/reopen, legacy projects, keyboard, touch and Chrome 200% zoom.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || os.tmpdir();
+const CELL = 24, PAD = 12, MIN = 8;
+
+const rings = (doc) => doc.drivetrain.chainrings.map((row) => row.teeth);
+const cogs = (doc) => doc.drivetrain.cassette.map((row) => row.teeth);
+
+async function changed(page, action) {
+  const before = await page.evaluate(() => window.__gridCount);
+  await action();
+  try {
+    await page.waitForFunction((count) => window.__gridCount > count, before, {timeout: 8000});
+  } catch (error) {
+    const state = await page.evaluate(() => ({status: document.querySelector('[data-drive-status]').textContent,
+      error: document.querySelector('#drivetrain-error').textContent, app: document.querySelector('#status').textContent, busy: document.querySelector('#drive-grid').hasAttribute('aria-busy'),
+      chips: [...document.querySelectorAll('.drive-chip')].map((node) => node.dataset.teeth)}));
+    throw new Error(`Gesture produced no edit: ${JSON.stringify(state)}`, {cause: error});
+  }
+  await settled(page);
+  return page.evaluate(() => window.__grid.document);
+}
+
+async function unchanged(page, action, expectedText) {
+  const before = await page.evaluate(() => window.__gridCount);
+  await action();
+  if (expectedText) await page.locator('[data-drive-status]').filter({hasText: expectedText}).waitFor();
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.__gridCount), before, 'A refused gesture must not touch the document');
+}
+
+async function settled(page) {
+  await page.waitForFunction(() => !document.querySelector('#drive-grid').hasAttribute('aria-busy') &&
+    !document.querySelector('#save').disabled);
+}
+
+const bar = (page, key) => page.locator(`[data-drive-bar="${key}"]`);
+const chips = (page, key) => bar(page, key).locator('.drive-chip');
+const chip = (page, key, teeth) => bar(page, key).locator(`.drive-chip[data-teeth="${teeth}"]`);
+
+// Scroll the fixed ruler (as a person would) only when `teeth` is out of view, then return its viewport centre.
+async function cell(page, key, teeth) {
+  await bar(page, key).evaluate((node) => node.scrollIntoView({block: 'center'}));
+  return page.evaluate(([name, count, cellWidth, pad, min]) => {
+    const track = document.querySelector(`[data-drive-bar="${name}"] .drive-track`);
+    const centre = pad + (count - min) * cellWidth + cellWidth / 2;
+    if (centre < track.scrollLeft + 2 * cellWidth || centre > track.scrollLeft + track.clientWidth - 2 * cellWidth) {
+      track.scrollLeft = Math.max(0, centre - track.clientWidth / 2);
+    }
+    const box = track.getBoundingClientRect();
+    return {x: box.left + centre - track.scrollLeft, y: box.top + box.height / 2};
+  }, [key, teeth, CELL, PAD, MIN]);
+}
+
+async function centre(locator) {
+  await locator.evaluate((node) => node.closest('[data-drive-bar]').scrollIntoView({block: 'center'}));
+  const box = await locator.boundingBox();
+  return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+}
+
+async function mouseDrag(page, from, to) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, {steps: 5});
+  await page.mouse.move(to.x, to.y, {steps: 5});
+  await page.mouse.up();
+}
+
+async function touchDrag(page, from, to) {
+  const session = await page.context().newCDPSession(page);
+  const touch = (x, y) => [{x, y, id: 1}];
+  await session.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: touch(from.x, from.y)});
+  for (let step = 1; step <= 10; step++) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: touch(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10),
+    });
+  }
+  await session.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await session.detach();
+}
+
+// The target cell is resolved first: scrolling the ruler to reach it must not move the grabbed part.
+async function dragChip(page, drag, key, from, to) {
+  const target = await cell(page, key, to);
+  const start = await centre(chip(page, key, from));
+  return drag(page, start, target);
+}
+
+async function dragNew(page, drag, source, key, teeth) {
+  const target = await cell(page, key, teeth);
+  return drag(page, await centre(source), target);
+}
+
+async function witness(page, mode) {
+  const touch = mode === 'mobile';
+  const drag = touch ? touchDrag : mouseDrag;
+  const undo = page.locator('#undo-edit'), redo = page.locator('#redo-edit');
+  const status = page.locator('[data-drive-status]');
+  const shot = async (name) => {
+    const file = path.join(artifacts, `drivetrain-grid-${name}-${mode}.png`);
+    if (mode !== 'zoom') return page.locator('#drive-grid').screenshot({path: file, animations: 'disabled'});
+    // Element screenshots ignore the browser zoom factor; capture the real 200% viewport instead.
+    await bar(page, 'chainrings').evaluate((node) => node.scrollIntoView({block: 'center'}));
+    await page.waitForTimeout(300);
+    const session = await page.context().newCDPSession(page);
+    const {data} = await session.send('Page.captureScreenshot', {format: 'png'});
+    await session.detach();
+    return fs.writeFileSync(file, Buffer.from(data, 'base64'));
+  };
+
+  // Mounting uses the generic default; both bars are populated from the document.
+  let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  assert.deepEqual(rings(doc), [40, 24]);
+  assert.equal(doc.drivetrain.cassette.length, 10);
+  const original = doc;
+
+  // The sidebar no longer edits tooth counts, the active gear, or the parts list.
+  const sidebar = await page.evaluate(() => ({
+    buttons: [...document.querySelectorAll('#panel-drivetrain button')].map((button) => button.textContent.trim()),
+    editors: document.querySelectorAll('#panel-drivetrain .drive-bar, #panel-drivetrain [data-add-drivetrain], #panel-drivetrain [id^="drivetrain-chainrings"], #panel-drivetrain [id^="drivetrain-cassette"], #panel-drivetrain #drivetrain-selected_chainring, #panel-drivetrain #drivetrain-selected_cog').length,
+  }));
+  assert.equal(sidebar.editors, 0);
+  assert.equal(sidebar.buttons.some((label) => /Aggiungi (corona|pignone|trasmissione)|Rimuovi (corona|pignone)|Guarnitura|Cassetta/.test(label)), false, sidebar.buttons.join('|'));
+  assert.equal(await page.locator('#drive-grid [data-drive-bar]').count(), 2);
+
+  // Fixed scale: a part's cell does not move when other parts come and go.
+  const left40 = await chip(page, 'chainrings', 40).evaluate((node) => node.style.left);
+  const rulerWidth = await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width);
+  assert.equal(left40, `${PAD + (40 - MIN) * CELL}px`);
+
+  // Parts outside the visible stretch: an indicator names the nearest one per side and brings it into view.
+  const visibleTeeth = () => chips(page, 'chainrings').evaluateAll((nodes) => {
+    const view = nodes[0].closest('.drive-track').getBoundingClientRect();
+    return nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return {teeth: Number(node.dataset.teeth), inside: box.left >= view.left - 1 && box.right <= view.right + 1};
+    });
+  });
+  const hidden = (await visibleTeeth()).filter((part) => !part.inside);
+  const indicators = bar(page, 'chainrings').locator('.drive-jump:not([hidden])');
+  assert.equal(await indicators.count(), hidden.length ? 1 : 0, 'Exactly the sides with hidden parts offer a jump');
+  if (hidden.length) {
+    await indicators.first().click();
+    await page.waitForFunction(([teeth]) => {
+      const node = document.querySelector(`[data-drive-bar="chainrings"] .drive-chip[data-teeth="${teeth}"]`);
+      const view = node.closest('.drive-track').getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      return box.left >= view.left - 1 && box.right <= view.right + 1;
+    }, [hidden[0].teeth]);
+  }
+  const scrollRight = bar(page, 'chainrings').getByRole('button', {name: 'Scorri la griglia a destra'});
+  const trackNode = bar(page, 'chainrings').locator('.drive-track');
+  const beforeScroll = await trackNode.evaluate((node) => node.scrollLeft);
+  await scrollRight.click();
+  await page.waitForFunction((before) => document.querySelector('[data-drive-bar="chainrings"] .drive-track').scrollLeft > before, beforeScroll);
+  assert.match(await bar(page, 'chainrings').innerText(), /La griglia scorre/);
+
+  // Explicit reset: the bar empties without touching the document; the first drop replaces the rings.
+  // Acceptance: from the emptied bar, drag a chainring to 50 (1× 50), then another to 42 (2× 50/42).
+  await bar(page, 'chainrings').getByRole('button', {name: 'Svuota corone'}).click();
+  assert.equal(await chips(page, 'chainrings').count(), 0);
+  assert.deepEqual(rings(await page.evaluate(() => window.__grid.document)), [40, 24]);
+  const source = bar(page, 'chainrings').locator('.drive-source');
+  doc = await changed(page, async () => dragNew(page, drag, source, 'chainrings', 50));
+  assert.deepEqual(rings(doc), [50]);
+  assert.match(await bar(page, 'chainrings').locator('.drive-count').innerText(), /1× 50/);
+  assert.equal(await chip(page, 'chainrings', 50).getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.drivetrain.selected_chainring, 0);
+  doc = await changed(page, async () => dragNew(page, drag, source, 'chainrings', 42));
+  assert.deepEqual(rings(doc), [50, 42]);
+  assert.match(await bar(page, 'chainrings').locator('.drive-count').innerText(), /2× 50\/42/);
+  assert.equal(await chip(page, 'chainrings', 50).evaluate((node) => node.style.left), `${PAD + (50 - MIN) * CELL}px`);
+  assert.equal(await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width), rulerWidth);
+  await shot('two-rings');
+  const twoRings = doc;
+
+  // One gesture is one undo step.
+  doc = await changed(page, () => undo.press('Enter'));
+  assert.deepEqual(rings(doc), [50]);
+  doc = await changed(page, () => redo.press('Enter'));
+  assert.deepEqual(doc, twoRings);
+
+  // Move with a drag; a taken cell is refused and leaves the document untouched.
+  doc = await changed(page, async () => dragChip(page, drag, 'chainrings', 42, 44));
+  assert.deepEqual(rings(doc), [50, 44]);
+  await unchanged(page, async () => dragChip(page, drag, 'chainrings', 44, 50), 'già occupata');
+  assert.deepEqual(rings(await page.evaluate(() => window.__grid.document)), [50, 44]);
+
+  // Keyboard: arrows move one tooth, Shift moves five, Delete removes, and focus follows the part.
+  await chip(page, 'chainrings', 44).focus();
+  doc = await changed(page, () => page.keyboard.press('ArrowLeft'));
+  assert.deepEqual(rings(doc), [50, 43]);
+  assert.equal(await chip(page, 'chainrings', 43).evaluate((node) => node === document.activeElement), true);
+  doc = await changed(page, () => page.keyboard.press('Shift+ArrowLeft'));
+  assert.deepEqual(rings(doc), [50, 38]);
+  // Undo/redo shortcuts pressed on a part keep the focus on a part of the same bar.
+  const focusedChip = (teeth) => page.waitForFunction((count) => {
+    const node = document.activeElement;
+    return node?.classList.contains('drive-chip') && node.dataset.teeth === String(count) &&
+      node.closest('[data-drive-bar]').dataset.driveBar === 'chainrings';
+  }, teeth);
+  doc = await changed(page, () => page.keyboard.press('Control+z'));
+  assert.deepEqual(rings(doc), [50, 43]);
+  await focusedChip(43);
+  doc = await changed(page, () => page.keyboard.press('Control+Shift+z'));
+  assert.deepEqual(rings(doc), [50, 38]);
+  await focusedChip(38);
+  const keptRow = doc.drivetrain.chainrings[0];
+  doc = await changed(page, () => page.keyboard.press('Delete'));
+  assert.deepEqual(rings(doc), [50]);
+  assert.deepEqual(doc.drivetrain.chainrings[0], keptRow);
+  // The last ring cannot be removed: a drivetrain needs one.
+  assert.equal(await bar(page, 'chainrings').getByRole('button', {name: /^Rimuovi la corona/}).isDisabled(), true);
+  await unchanged(page, () => chip(page, 'chainrings', 50).press('Delete'), 'Serve almeno una corona');
+  doc = await changed(page, () => undo.press('Enter'));
+  assert.deepEqual(rings(doc), [50, 38]);
+  doc = await changed(page, () => redo.press('Enter'));
+  assert.deepEqual(rings(doc), [50]);
+
+  // Removal by dragging a part off the bar (two rings first).
+  doc = await changed(page, async () => dragNew(page, drag, source, 'chainrings', 42));
+  assert.deepEqual(rings(doc), [50, 42]);
+  const trackBox = await bar(page, 'chainrings').locator('.drive-track').boundingBox();
+  const out = {x: trackBox.x + trackBox.width / 2, y: trackBox.y - 90};
+  doc = await changed(page, async () => drag(page, await centre(chip(page, 'chainrings', 42)), out));
+  assert.deepEqual(rings(doc), [50]);
+
+  // Touch and keyboard alternative without dragging: choose the teeth, then place.
+  await source.press('Enter');
+  const place = bar(page, 'chainrings').locator('.drive-place input');
+  await place.waitFor();
+  await place.fill('50');
+  await page.locator('[data-drive-bar="chainrings"] .drive-form-state').filter({hasText: 'occupata'}).waitFor();
+  await place.fill('36');
+  doc = await changed(page, () => place.press('Enter'));
+  assert.deepEqual(rings(doc), [50, 36]);
+  assert.equal(await chip(page, 'chainrings', 36).evaluate((node) => node === document.activeElement), true);
+  await source.press('Space');
+  await place.press('Escape');
+  assert.equal(await source.evaluate((node) => node === document.activeElement), true);
+  // −/+ buttons move the active part (50) one tooth: a non-drag path for touch.
+  doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /verso destra/}).click());
+  assert.deepEqual(rings(doc), [51, 36]);
+  doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /verso sinistra/}).click());
+  assert.deepEqual(rings(doc), [50, 36]);
+
+  // Ring limit.
+  doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /3× 48/}).click());
+  assert.deepEqual(rings(doc), [48, 36, 26]);
+  assert.equal(await source.isDisabled(), true);
+  assert.equal((await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width)), rulerWidth);
+
+  // Cassette: same mechanism, count derived from the placed parts.
+  const cogSource = bar(page, 'cassette').locator('.drive-source');
+  await bar(page, 'cassette').getByRole('button', {name: 'Svuota cassetta'}).click();
+  assert.equal(await chips(page, 'cassette').count(), 0);
+  for (const teeth of [11, 13, 15]) {
+    doc = await changed(page, async () => dragNew(page, drag, cogSource, 'cassette', teeth));
+  }
+  assert.deepEqual(cogs(doc), [11, 13, 15]);
+  assert.match(await bar(page, 'cassette').locator('.drive-count').innerText(), /Pignoni: 3 · 11–15/);
+  const chainlines = doc.drivetrain.cassette.map((row) => row.chainline_mm);
+  assert.ok(chainlines[0] > chainlines[1] && chainlines[1] > chainlines[2], 'smaller sprockets sit further out');
+  await cogSource.press('Enter');
+  const cogInput = bar(page, 'cassette').locator('.drive-place input');
+  await cogInput.fill('17');
+  doc = await changed(page, () => cogInput.press('Enter'));
+  assert.deepEqual(cogs(doc), [11, 13, 15, 17]);
+  // A tap on the ruler places the part while the placement form is open (touch path).
+  await cogSource.click();
+  await cogInput.fill('19');
+  const tap = await cell(page, 'cassette', 19);
+  doc = await changed(page, () => page.mouse.click(tap.x, tap.y));
+  assert.deepEqual(cogs(doc), [11, 13, 15, 17, 19]);
+  await shot('cassette');
+
+  // Presets are separate per bar, reachable without opening anything, and editable afterwards.
+  doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /2× 50\/34/}).click());
+  assert.deepEqual(rings(doc), [50, 34]);
+  doc = await changed(page, () => bar(page, 'cassette').getByRole('button', {name: /11–42 gravel/}).click());
+  assert.deepEqual(cogs(doc), [11, 13, 15, 17, 19, 21, 24, 28, 32, 36, 42]);
+  assert.deepEqual(rings(doc), [50, 34]);
+  await chip(page, 'cassette', 42).focus();
+  doc = await changed(page, () => page.keyboard.press('ArrowRight'));
+  assert.deepEqual(cogs(doc).slice(-2), [36, 43]);
+  doc = await changed(page, async () => dragChip(page, drag, 'chainrings', 34, 32));
+  assert.deepEqual(rings(doc), [50, 32]);
+  await shot('presets');
+
+  // Selecting a part sets the active gear and the ratio line follows.
+  doc = await changed(page, () => chip(page, 'cassette', 13).click());
+  assert.equal(doc.drivetrain.selected_cog, 1);
+  doc = await changed(page, () => chip(page, 'chainrings', 32).click());
+  assert.equal(doc.drivetrain.selected_chainring, 1);
+  assert.match(await page.locator('[data-drive-ratio]').innerText(), /32 \/ 13/);
+  assert.equal(await page.locator('#drivetrain-gears').count(), 1);
+
+  // Study dimensions of the active parts live with the grids, not in the sidebar.
+  await page.locator('.drive-dimensions > summary').press('Enter');
+  const line = page.locator('#drivetrain-chainrings-1-chainline_mm');
+  assert.equal(await line.isVisible(), true);
+  assert.equal(await page.locator('#drivetrain-chainrings-0-chainline_mm').isVisible(), false);
+  assert.equal(await page.locator('#drivetrain-chainrings-1-teeth').count(), 0);
+  // The legend of the visible row follows the tooth count even when the row count is unchanged.
+  const legend = page.locator('#drivetrain-chainrings fieldset:not([hidden]) legend');
+  assert.match(await legend.textContent(), /32 denti/);
+  doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /2× 46\/30/}).click());
+  assert.deepEqual(rings(doc), [46, 30]);
+  assert.match(await legend.textContent(), /30 denti/);
+  doc = await changed(page, () => undo.press('Enter'));
+  assert.deepEqual(rings(doc), [50, 32]);
+  assert.match(await legend.textContent(), /32 denti/);
+
+  // Save and reopen keep ratios, chainlines and every other setting.
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const saved = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+  assert.deepEqual(saved, doc);
+  await changed(page, () => page.locator('#file').setInputFiles({name: 'bike.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original))}));
+  assert.deepEqual(rings(await page.evaluate(() => window.__grid.document)), [40, 24]);
+  doc = await changed(page, () => page.locator('#file').setInputFiles({name: 'bike.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved))}));
+  assert.deepEqual(doc, saved);
+  assert.match(await page.locator('#drivetrain-chainrings fieldset:not([hidden]) legend').textContent(), /32 denti/, 'Reopen with the same row count updates the legend');
+  assert.deepEqual(await chips(page, 'chainrings').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.teeth))), [32, 50]);
+
+  // Legacy project: unsorted rows, custom chain lines, envelopes and bolt heads survive an unrelated gesture.
+  const legacy = structuredClone(saved);
+  legacy.drivetrain.chainrings = [
+    {teeth: 36, chainline_mm: 52, thickness_mm: 3, outer_diameter_mm: 160, bolt_heads: {count: 4, bolt_circle_mm: 64, head_diameter_mm: 10, inward_projection_mm: 3, phase_offset_deg: 0}},
+    {teeth: 24, chainline_mm: 40, thickness_mm: 3},
+  ];
+  legacy.drivetrain.selected_chainring = 0;
+  doc = await changed(page, () => page.locator('#file').setInputFiles({name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy))}));
+  assert.deepEqual(doc.drivetrain.chainrings, legacy.drivetrain.chainrings);
+  doc = await changed(page, () => bar(page, 'cassette').getByRole('button', {name: /11–32 strada/}).click());
+  assert.deepEqual(doc.drivetrain.chainrings, legacy.drivetrain.chainrings, 'Untouched bar must be byte-identical');
+  doc = await changed(page, async () => dragNew(page, drag, bar(page, 'chainrings').locator('.drive-source'), 'chainrings', 30));
+  assert.deepEqual(rings(doc), [36, 30, 24]);
+  assert.deepEqual(doc.drivetrain.chainrings[0], legacy.drivetrain.chainrings[0]);
+  assert.deepEqual(doc.drivetrain.chainrings[2], legacy.drivetrain.chainrings[1]);
+  assert.equal(doc.drivetrain.selected_chainring, 0);
+  for (const key of ['crank_length_mm', 'q_factor_mm', 'cadence_rpm', 'chain_pitch_mm', 'sizing', 'rear_derailleur', 'front_derailleur', 'pedal_fit']) {
+    assert.deepEqual(doc.drivetrain[key], legacy.drivetrain[key]);
+  }
+
+  // Dense legacy layout: an impossible placement is refused with a message and recovered by reopening.
+  const dense = structuredClone(saved);
+  dense.drivetrain.cassette = Array.from({length: 10}, (_, index) => ({teeth: 11 + index, chainline_mm: 7 + index * 15, thickness_mm: 14}));
+  dense.drivetrain.selected_cog = 0;
+  doc = await changed(page, () => page.locator('#file').setInputFiles({name: 'dense.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(dense))}));
+  await unchanged(page, async () => dragNew(page, drag, cogSource, 'cassette', 30), 'spazio per le linee catena');
+  assert.deepEqual(await page.evaluate(() => window.__grid.document), doc);
+  doc = await changed(page, () => page.locator('#file').setInputFiles({name: 'bike.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved))}));
+  assert.equal(await status.innerText().then((value) => value.includes('spazio')), false);
+
+  // Layout: no page-level horizontal scroll and no clipped grid at this size.
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflows horizontally');
+  assert.ok(await page.locator('#drive-grid').evaluate((node) => node.scrollWidth <= node.clientWidth), 'grid section overflows');
+  // The tracks scroll inside themselves and are reachable from the keyboard.
+  assert.equal(await bar(page, 'chainrings').locator('.drive-track').getAttribute('tabindex'), '0');
+  // The advanced entry point opens the sidebar for crank, pedals and derailleurs only.
+  await page.locator('[data-drive-more]').press('Enter');
+  assert.equal(await page.locator('#panel-drivetrain').getAttribute('open'), '');
+  assert.equal(await page.locator('#drivetrain-panel').evaluate((node) => node === document.activeElement), true);
+}
+
+(async () => {
+  fs.mkdirSync(artifacts, {recursive: true});
+  for (const mode of (process.env.GRID_MODES || "desktop,mobile,zoom").split(",")) {
+    const zoom = mode === 'zoom';
+    const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-grid-')) : null;
+    const browser = zoom ? null : await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
+    const context = zoom
+      ? await chromium.launchPersistentContext(profile, {channel: 'chrome', viewport: null, args: ['--window-size=1440,1000']})
+      : await browser.newContext({viewport: {width: mode === 'mobile' ? 390 : 1100, height: 844}, hasTouch: mode === 'mobile'});
+    try {
+      const page = zoom ? context.pages()[0] : await context.newPage();
+      if (zoom) {
+        await page.goto('chrome://settings/');
+        await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function');
+        await page.evaluate(() => chrome.settingsPrivate.setDefaultZoom(2));
+      }
+      await page.addInitScript(() => document.addEventListener('bikecraft:preview', (event) => {
+        window.__grid = event.detail;
+        window.__gridCount = (window.__gridCount || 0) + 1;
+      }));
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('dialog', (dialog) => dialog.accept()); // Opening a file over unsaved edits asks before discarding.
+      await page.goto(base);
+      await page.waitForFunction(() => window.__grid && !document.querySelector('#save').disabled);
+      if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 2]);
+      await witness(page, mode);
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+      if (browser) await browser.close();
+      if (profile) fs.rmSync(profile, {recursive: true, force: true});
+    }
+  }
+  console.log('Drivetrain grids passed on desktop, 390 px touch and Chrome 200%.');
+})().catch((error) => { console.error(error); process.exitCode = 1; });
