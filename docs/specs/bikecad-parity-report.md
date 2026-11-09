@@ -518,9 +518,11 @@ P80 resta parziale nel report di implementazione. In pianta si possono separare 
 
 CLI e MCP collocano una gabbia o un adattatore STEP fornito in uno studio CAD
 separato con trasformazione rigida. Verificano impronta, unità, solido chiuso e
-quote dichiarate e conservano i byte sorgente. Due solidi sintetici verificano
-quote e volume nei file riaperti. Restano asset autorizzati di componenti
-esistenti e verifiche di accoppiamento.
+quote dichiarate e conservano i byte sorgente. Due solidi sintetici e due
+modelli STEP pubblicati dagli autori verificano quote e volume nei file
+riaperti. La prova sui modelli esistenti è locale. Accoppiamento e diritti di
+redistribuzione restano verifiche distinte.
+[Fonti, misure e perimetro](../harnesses/project-tasks.md#prova-locale-con-due-modelli-esistenti).
 
 La verifica della bulloneria può includere il piantone non ospite. Sono
 supportati il piantone tondo diritto e gli inviluppi conservativi dei profili
