@@ -100,6 +100,16 @@
       "reviewed_on": "2026-11-09",
       "url": "https://productinfo.shimano.com/index.html/spec/road-brake-caliper-brake",
       "redistribution": "Product information cited by link; no CAD or source page bundled"
+    },
+    {
+      "id": "growtac-equal-flat-clearance-20220928",
+      "title": "GROWTAC EQUAL Flat Mount Clearance Check Sheet, 28 September 2022, page 1",
+      "reviewed_on": "2026-11-09",
+      "url": "https://growtac.com/wp/wp-content/uploads/mdbc_fm_clearance_check_en_20220928.pdf#page=1",
+      "sha256": "8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e",
+      "filename": "mdbc_fm_clearance_check_en_20220928.pdf",
+      "page_numbering": "PDF page 1 of 2",
+      "redistribution": "Manufacturer drawing cited by link; no source PDF or CAD bundled"
     }
   ],
   "tubes": [
@@ -1015,7 +1025,32 @@
         "Reach and rim width range are manufacturer specifications; exact shape and fit are not established. Shimano Specifications 2025–2026 v3.3 (16 January 2026) lists the same values."
       ]
     }
-
+,
+    {
+      "id": "growtac-equal-flat-140-no-adapter-2022",
+      "kind": "disc_brake_caliper",
+      "brand": "GROWTAC",
+      "name": "EQUAL Flat Mount · Ø140 without adapter (2022 drawing)",
+      "source_ids": [
+        "growtac-equal-flat-clearance-20220928"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "mount_hole_spacing": 34
+      },
+      "field_sources": {
+        "dimensions_mm.mount_hole_spacing": [
+          "growtac-equal-flat-clearance-20220928"
+        ]
+      },
+      "notes": [
+        "The September 2022 clearance sheet page 1 shows 34 mm between mounting holes on the Ø140 configuration without adapter. It does not label this view front or rear. This dimension alone does not establish clearance, fit, current model equivalence or complete geometry."
+      ],
+      "compatibility_conditions": [
+        "Consult the manufacturer clearance sheet and current installation documentation for the specific frame, fork, rotor, adapter and caliper version."
+      ]
+    }
   ],
   "curation": {
     "tube_scope": "21 straight circular Zona / 29r / Cromor rows, PDF page 14; shaped variants excluded",

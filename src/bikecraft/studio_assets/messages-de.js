@@ -3247,6 +3247,7 @@ export const german = {
   "vendor.field.nominal_width": "Nennbreite",
   "vendor.field.offset": "Versatz",
   "vendor.field.plate_thickness": "Plattenstärke",
+  "vendor.field.mount_hole_spacing": "Abstand der Befestigungsbohrungen",
   "vendor.field.brake_reach": "Angegebene Bremsenreichweite",
   "vendor.field.rim_width_min": "Minimale Felgenbreite",
   "vendor.field.rim_width_max": "Maximale Felgenbreite",

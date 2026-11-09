@@ -3247,6 +3247,7 @@ export const french = {
   "vendor.field.nominal_width": "Largeur nominale",
   "vendor.field.offset": "Déport",
   "vendor.field.plate_thickness": "Épaisseur de plaque",
+  "vendor.field.mount_hole_spacing": "Entraxe des trous de fixation",
   "vendor.field.brake_reach": "Portée de frein déclarée",
   "vendor.field.rim_width_min": "Largeur minimale de jante",
   "vendor.field.rim_width_max": "Largeur maximale de jante",

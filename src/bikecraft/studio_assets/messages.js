@@ -3247,6 +3247,7 @@ export const messages = {
   "vendor.field.nominal_width": {"it": "Larghezza nominale", "en": "Nominal width"},
   "vendor.field.offset": {"it": "Offset", "en": "Offset"},
   "vendor.field.plate_thickness": {"it": "Spessore piastra", "en": "Plate thickness"},
+  "vendor.field.mount_hole_spacing": {"it": "Interasse fori di montaggio", "en": "Mounting hole spacing"},
   "vendor.field.brake_reach": {"it": "Sbraccio freno dichiarato", "en": "Declared brake reach"},
   "vendor.field.rim_width_min": {"it": "Larghezza cerchio minima", "en": "Minimum rim width"},
   "vendor.field.rim_width_max": {"it": "Larghezza cerchio massima", "en": "Maximum rim width"},

@@ -31,7 +31,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     declared = {component.id:component.geometry_quality for component in parsed.components
                 if component.geometry_quality is not None}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
-                        'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
+                        'growtac-equal-flat-140-no-adapter-2022':'dimensioned', 'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
                         **{f'shimano-rt-{model}-{diameter}':'dimensioned'
                            for model in ('6b750','cl750') for diameter in (200,220)}}
     assert load_catalog() == before

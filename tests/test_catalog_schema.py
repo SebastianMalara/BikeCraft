@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=13,tubes=23,sources=13)
+    assert catalog_validate(data)==dict(valid=True,components=14,tubes=23,sources=14)
     data['components'].clear()
-    assert len(load_catalog()['components'])==13
+    assert len(load_catalog()['components'])==14
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -130,3 +130,25 @@ async def test_shimano_rim_brake_dimensions_across_cli_mcp():
         assert 'asset' not in row and 'envelope_mm' not in row
         assert all(ids == ['shimano-road-caliper-specs'] for ids in row['field_sources'].values())
     assert search('BR-R9200', dimensions=[DimensionFilter(name='brake_reach',unit='mm',minimum=52)]) == []
+
+
+@pytest.mark.asyncio
+async def test_growtac_equal_clearance_reference_cli_mcp():
+    dim = {'name':'mount_hole_spacing','unit':'mm','minimum':34,'maximum':34}
+    filters = {'query':'EQUAL Flat Mount','kind':'disc_brake_caliper','geometry_quality':'dimensioned','dimensions':[dim]}
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','EQUAL Flat Mount','--kind','disc_brake_caliper','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read, write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            report=decode_result(await session.call_tool('catalog_search',filters))
+            sources=decode_result(await session.call_tool('catalog_sources',{}))['sources']
+    assert report['compatibility']=='not_evaluated' and report['records']==cli
+    row,=cli
+    assert row['dimensions_mm']=={'mount_hole_spacing':34}
+    assert row['field_sources']=={'dimensions_mm.mount_hole_spacing':['growtac-equal-flat-clearance-20220928']}
+    assert 'asset' not in row and 'envelope_mm' not in row
+    source,=[x for x in sources if x['id'] in row['source_ids']]
+    assert source['url'].endswith('20220928.pdf#page=1')
+    assert source['sha256']=='8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e'
+    assert search('EQUAL Flat Mount',dimensions=[DimensionFilter(name='mount_hole_spacing',unit='mm',minimum=35)])==[]

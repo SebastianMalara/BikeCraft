@@ -3247,6 +3247,7 @@ export const portuguese = {
   "vendor.field.nominal_width": "Largura nominal",
   "vendor.field.offset": "Desvio",
   "vendor.field.plate_thickness": "Espessura da chapa",
+  "vendor.field.mount_hole_spacing": "Distância entre furos de montagem",
   "vendor.field.brake_reach": "Alcance declarado do travão",
   "vendor.field.rim_width_min": "Largura mínima da jante",
   "vendor.field.rim_width_max": "Largura máxima da jante",

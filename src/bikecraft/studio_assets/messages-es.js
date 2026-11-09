@@ -3247,6 +3247,7 @@ export const spanish = {
   "vendor.field.nominal_width": "Anchura nominal",
   "vendor.field.offset": "Desplazamiento",
   "vendor.field.plate_thickness": "Grosor de placa",
+  "vendor.field.mount_hole_spacing": "Distancia entre orificios de montaje",
   "vendor.field.brake_reach": "Alcance declarado del freno",
   "vendor.field.rim_width_min": "Anchura mínima de la llanta",
   "vendor.field.rim_width_max": "Anchura máxima de la llanta",
