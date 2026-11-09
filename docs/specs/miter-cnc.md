@@ -162,6 +162,16 @@ rapido supera il limite positivo del controller. La prova richiede il
 messaggio di rifiuto sull'asse X e verifica la posizione dei quattro assi
 al momento del rifiuto. [Limiti macchina LinuxCNC](https://linuxcnc.org/docs/html/config/ini-config.html)
 
+Una prova distinta genera via CLI un programma di foratura con retrazione
+Z a +25 mm, ammessa dal profilo dichiarato ma oltre il limite +20 mm del
+controller virtuale. Dopo M0 e la ripresa, LinuxCNC rifiuta il primo rapido Z:
+la traccia HAL campionata mostra X, Z e A fermi; Y è fermo nelle posizioni
+iniziale, in pausa e al rifiuto, e il programma non comanda Y. Questa è una
+controllo del controller virtuale alla ripresa prima del movimento richiesto;
+non prova un arresto su finecorsa in movimento, un preflight del generatore né
+una garanzia per altri controller o macchine.
+
+
 Eseguire in un container Docker dedicato, senza device aggiunti e senza
 esporre il controller. Esempio provato su Debian 13 arm64:
 

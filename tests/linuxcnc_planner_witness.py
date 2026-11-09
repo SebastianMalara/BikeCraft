@@ -159,15 +159,22 @@ def run(directory, program):
         command.auto(linuxcnc.AUTO_RUN, 0)
         wait_until(lambda: poll(lambda: status.interp_state == linuxcnc.INTERP_PAUSED), 10)
         paused = status.actual_position[:4]
-        with trace_path.open('w') as trace, child(['halsampler', '-t'], trace) as sampler:
-            start = monotonic()
-            command.auto(linuxcnc.AUTO_RESUME)
-            wait_until(lambda: poll(lambda: status.interp_state == linuxcnc.INTERP_IDLE and status.inpos), 135)
-            elapsed = monotonic() - start
-            final = status.actual_position[:4]
-            sleep(.3)
-            if sampler.poll() is not None:
-                raise RuntimeError('HAL sampler exited before the run finished')
+        try:
+            with trace_path.open('w') as trace, child(['halsampler', '-t'], trace) as sampler:
+                # Capture the stationary state before resuming, even on immediate rejection.
+                sleep(.2)
+                start = monotonic()
+                command.auto(linuxcnc.AUTO_RESUME)
+                wait_until(lambda: poll(lambda: status.interp_state == linuxcnc.INTERP_IDLE and status.inpos), 135)
+                elapsed = monotonic() - start
+                final = status.actual_position[:4]
+                sleep(.3)
+                if sampler.poll() is not None:
+                    raise RuntimeError('HAL sampler exited before the run finished')
+        except ControllerError as error:
+            error.evidence = {'phase': 'after_resume', 'initial': initial, 'paused': paused,
+                              **summarize(trace_path)}
+            raise
     return {'initial':initial, 'paused':paused, 'final':final, 'seconds':elapsed, **summarize(trace_path)}
 
 
@@ -207,5 +214,6 @@ with TemporaryDirectory(prefix='bikecraft-motion-') as folder:
     try:
         print(json.dumps(run(directory, sys.stdin.read()), allow_nan=False))
     except ControllerError as error:
-        print(json.dumps({'rejected': str(error), 'position': error.position}, allow_nan=False))
+        print(json.dumps({'rejected': str(error), 'position': error.position,
+                          **getattr(error, 'evidence', {'phase': 'before_resume'})}, allow_nan=False))
         raise SystemExit(1) from None

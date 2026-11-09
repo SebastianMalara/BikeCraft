@@ -406,6 +406,33 @@ def test_linuxcnc_virtual_planner_rejects_profile_beyond_travel(tmp_path):
     assert report['position'] == [0., 0., 0., 0.]
 
 
+def test_linuxcnc_virtual_planner_rejects_drill_retract_beyond_z_travel(tmp_path):
+    python = os.environ.get('BIKECRAFT_LINUXCNC_SIMULATOR')
+    if not python:
+        pytest.skip('LinuxCNC virtual XYZA planner is optional')
+    machine = json.loads(DRILL_MACHINE.read_text())
+    machine['drill'].update(retract_z_mm=25, z_range_mm=[-10, 30])
+    profile = tmp_path / 'drill-exceeds-controller-z.json'
+    profile.write_text(json.dumps(machine))
+    program = subprocess.check_output(
+        [sys.executable, '-m', 'bikecraft.cli', 'miter-cnc', str(DRILL_DOCUMENT),
+         'top_seat', '--end-joint', 'top_head', '--machine', str(profile),
+         '--format', 'drill-gcode'], text=True,
+    )
+    assert re.search(r'^G0 Z25(?:\.0+)?$', program, re.MULTILINE)
+    witness = Path(__file__).with_name('linuxcnc_planner_witness.py').read_text()
+    result = subprocess.run([python, '-c', witness], input=program, text=True,
+                            capture_output=True, timeout=25)
+    assert result.returncode == 1 and result.stdout, result.stderr
+    report = json.loads(result.stdout)
+    assert re.search(r"(?:Z's|axis Z|joint 2(?:'s)?) positive limit",
+                     report['rejected'], re.IGNORECASE), report
+    assert report['phase'] == 'after_resume'
+    assert report['initial'] == report['paused'] == report['position'] == [0., 0., 0., 0.]
+    assert report['samples'] > 1
+    assert report['minimum_xza'] == report['maximum_xza'] == [0., 0., 0.]
+
+
 CANONICAL = """PROGRAM_STOP()
 STRAIGHT_TRAVERSE(2.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000)
 SET_FEED_RATE(5.0000)
