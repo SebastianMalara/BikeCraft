@@ -635,6 +635,16 @@
         "ritchey-beacon"
       ],
       "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "field_sources": {
+        "dimensions_mm.nominal_width": ["ritchey-beacon"],
+        "dimensions_mm.clamp_diameter": ["ritchey-beacon"],
+        "dimensions_mm.drop": ["ritchey-beacon"],
+        "dimensions_mm.reach": ["ritchey-beacon"],
+        "angles_deg.flare": ["ritchey-beacon"],
+        "angles_deg.flare_out": ["ritchey-beacon"],
+        "angles_deg.backsweep": ["ritchey-beacon"]
+      },
       "dimensions_mm": {
         "nominal_width": 460,
         "clamp_diameter": 31.8,

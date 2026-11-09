@@ -62,7 +62,7 @@ def test_interface_text_search_never_certifies_fit():
 
 
 @pytest.mark.asyncio
-async def test_rl726_is_a_sourced_interface_reference_in_cli_and_mcp():
+async def test_cockpit_catalog_references_declare_quality_in_cli_and_mcp():
     dimension = {'name': 'handlebar_mount_outer_diameter', 'unit': 'mm', 'minimum': 26, 'maximum': 26}
     filters = {'query': 'RL726', 'kind': 'brake_lever', 'interface': 'top-mount',
                'geometry_quality': 'metadata', 'dimensions': [dimension]}
@@ -71,12 +71,18 @@ async def test_rl726_is_a_sourced_interface_reference_in_cli_and_mcp():
         sys.executable, '-m', 'bikecraft.cli', 'catalog', 'RL726', '--kind', 'brake_lever',
         '--interface', 'top-mount', '--geometry-quality', 'metadata', '--dimension', json.dumps(dimension),
     ], env=environment))
+    beacon_filters = {'query':'Comp Beacon 46', 'kind':'handlebar', 'geometry_quality':'metadata'}
+    beacon_cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'catalog', 'Comp Beacon 46', '--kind', 'handlebar',
+        '--geometry-quality', 'metadata',
+    ], env=environment))
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             result = decode_result(await session.call_tool('catalog_search', filters))
             sources = decode_result(await session.call_tool('catalog_sources', {}))['sources']
+            beacon_report = decode_result(await session.call_tool('catalog_search', beacon_filters))
     assert result['compatibility'] == 'not_evaluated'
     assert result['records'] == cli
     lever, = cli
@@ -92,3 +98,14 @@ async def test_rl726_is_a_sourced_interface_reference_in_cli_and_mcp():
     assert search('RL726', geometry_quality='exact_asset') == []
     assert search('RL726', dimensions=[DimensionFilter.model_validate({**dimension, 'minimum': 31.8,
                                                                       'maximum': 31.8})]) == []
+
+    assert beacon_report['compatibility'] == 'not_evaluated'
+    assert beacon_report['records'] == beacon_cli
+    beacon, = beacon_cli
+    assert beacon['id'] == 'ritchey-comp-beacon-460'
+    assert beacon['geometry_status'] == 'published_dimensions_only'
+    assert beacon['geometry_quality'] == 'metadata' and 'asset' not in beacon
+    assert beacon['dimensions_mm'] == {'nominal_width':460, 'clamp_diameter':31.8, 'drop':80, 'reach':65}
+    expected_fields = {f'{kind}.{key}' for kind in ('dimensions_mm', 'angles_deg') for key in beacon[kind]}
+    assert set(beacon['field_sources']) == expected_fields
+    assert all(ids == ['ritchey-beacon'] for ids in beacon['field_sources'].values())

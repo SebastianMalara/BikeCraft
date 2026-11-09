@@ -102,7 +102,8 @@ profilo rastremato, compatibilità o confronto fotografico.
 ### Qualità geometrica di Comp Beacon 46 e RL726
 
 Il catalogo BikeCraft classifica il Ritchey Comp Beacon 46 cm come
-`published_dimensions_only`. Ritchey pubblica larghezza 460 mm, drop
+`published_dimensions_only` con qualità geometrica `metadata` e fonte per
+ogni quota. Ritchey pubblica larghezza 460 mm, drop
 80 mm, reach 65 mm, flare 36°, flare out 6°, backsweep 4,5° e diametro
 31,8 mm per attacco e zona accessori. Il disegno riporta anche 586 mm
 alla larghezza delle estremità dei drop. Queste quote identificano la
