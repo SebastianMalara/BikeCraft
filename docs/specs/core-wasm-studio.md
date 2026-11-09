@@ -32,7 +32,12 @@ generati in WASM. Il report include solo confronti completati con successo.
 La normalizzazione della fixture strada legacy è una verifica del
 contratto. Il runner di parità non prova la riapertura di file con
 l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
-La voce `studio.batch` è indicata come non confrontata da questo runner.
+Per `studio.batch` il runner riapre gli ZIP SVG e PDF con un lettore
+indipendente, confronta ordine, impronte delle tavole e valori del
+manifesto. Le richieste di rendering sono le stesse nel nativo e nel
+WASM. Entrambi rifiutano una raccolta vuota; il nativo
+valida la richiesta delle tavole, mentre nel browser il codificatore
+riceve le tavole già renderizzate.
 La prova del Worker `legacyProjectReplay` apre tre fixture JSON
 rappresentative in Studio, salva il progetto e riapre il file scaricato.
 Dopo il bootstrap il browser resta offline e la prova verifica che non

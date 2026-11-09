@@ -1281,6 +1281,21 @@ def main():
                   for case in pdf_cases],
         'base64':pdf_result['result']['content_base64'],
     }
+    batch_pages = [
+        {**next(case['payload'] for case in sheets if case['label'] == sheet), 'label': label}
+        for sheet, label in [('annotated-side-inches', 'Strada'), ('mounted-cockpit', 'Cockpit')]
+    ]
+    batches = []
+    for format in ('svg', 'pdf'):
+        native = native_execute({'contract_version':1,'operation':'studio.batch',
+                                 'payload':{'pages':batch_pages,'format':format}})
+        assert native['ok'], native
+        manifest = native['result']['manifest']
+        assert len(manifest['files']) == len(batch_pages)
+        batches.append({'format':format,'pages':batch_pages,'base64':native['result']['content_base64']})
+    empty_batch = native_execute({'contract_version':1,'operation':'studio.batch',
+                                  'payload':{'pages':[],'format':'svg'}})
+    assert not empty_batch['ok'] and empty_batch['errors'][0]['path'] == '/payload/pages'
     dxf = []
     for document, view, options in [(annotated, 'side', {}), (assembly, 'top', {}),
                                     (assembly, 'cockpit', {'language':'en'}),
@@ -1376,6 +1391,6 @@ def main():
     assert rider_gif['ok'] and rider_sequence['ok']
     rider_animation = {'payload':rider_payload,'settings':rider_settings,'native':rider_sequence,
                        'base64':rider_gif['result']['content_base64']}
-    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
+    print(json.dumps({'cases': requests, 'previews':previews, 'sheets':sheets, 'pdf':pdf, 'batches':batches, 'images':images, 'dxf':dxf, 'construction':construction, 'comparison':comparison, 'calibration':calibration, 'animation':animation, 'steering_animation':steering_animation, 'rider_animation':rider_animation, 'resources':{'tubes':json.loads(CATALOG.read_text())['tubes']}}, allow_nan=False))
 
 if __name__ == '__main__': main()

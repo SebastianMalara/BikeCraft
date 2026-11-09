@@ -40,6 +40,21 @@ function compare(a, b, p = []) {
     Object.entries(b).forEach(([k,v]) => compare(a[k],v,[...p,k]));
   } else if (a !== b) throw Error(`${where}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 }
+function readBatch(base64) {
+  const program = [
+    'import hashlib, io, json, sys, zipfile',
+    'with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:',
+    '    if archive.testzip() is not None:',
+    '        raise ValueError("Invalid ZIP member checksum")',
+    '    files = archive.namelist()',
+    '    assert files[-1] == "manifest.json"',
+    '    manifest = json.loads(archive.read(files[-1]))',
+    '    assert files[:-1] == [row["file"] for row in manifest["files"]]',
+    '    hashes = {name: hashlib.sha256(archive.read(name)).hexdigest() for name in files[:-1]}',
+    '    print(json.dumps(dict(manifest=manifest, files=files, hashes=hashes)))',
+  ].join('\n');
+  return JSON.parse(execFileSync(python, ['-c', program], {input:Buffer.from(base64,'base64'), encoding:'utf8'}));
+}
 function compareResponse(actual, reference, label) {
   if (actual.contract_version !== 1 || actual.engine?.id !== 'rust-wasm' || actual.engine?.version !== '0.1.0') throw Error(`${label}: wrong WASM identity`);
   if (actual.ok !== reference.ok || actual.request_id !== reference.request_id) throw Error(`${label}: envelope mismatch`);
@@ -94,7 +109,9 @@ function verifiedCoverage(inventory, cases, result) {
     ...['morph', 'steering', 'rider'].map(operation => ({
       operation:`studio.${operation}_gif`, comparison:'exact encoder bytes from WASM frames', cases:1,
     })),
-    {operation:'studio.batch', status:'not_compared'},
+    {operation:'studio.batch', comparison:'ZIP member order and bytes; manifest values from independently rendered WASM sheets',
+      witnesses:cases.batches.map(({format, pages}) => ({format, pages:pages.length, outcome:'success'})),
+      rejection:'empty archive rejected by native batch and WASM encoder'},
   ];
   return {
     core: [...core].sort(([left], [right]) => left.localeCompare(right)).map(([operation, witnesses]) => ({
@@ -184,6 +201,19 @@ async function main() {
       if (pdf.length !== referencePdf.length || !pdf.every((byte,i) => byte === referencePdf[i])) {
         throw Error('Native/WASM PDF bytes differ');
       }
+      const batches = cases.batches.map(fixture => {
+        const entries = fixture.pages.map(({label, ...payload}) => {
+          const rendered = JSON.parse(engine.sheet(JSON.stringify(payload)));
+          if (!rendered.ok) throw Error(JSON.stringify(rendered.errors));
+          const {svg, sheet} = rendered.result;
+          return {label, svg, sheet};
+        });
+        const bytes = pdfModule.encode_batch(JSON.stringify(entries), fixture.format);
+        return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+      });
+      let emptyBatchRejected = false;
+      try { pdfModule.encode_batch('[]', 'svg'); } catch { emptyBatchRejected = true; }
+      if (!emptyBatchRejected) throw Error('WASM accepted an empty batch');
       for (const image of cases.images) {
         const bytes = pdfModule.encode_raster(image.svg, JSON.stringify(image.settings));
         const reference = Uint8Array.from(atob(image.base64), c => c.charCodeAt(0));
@@ -239,7 +269,7 @@ async function main() {
       for (let i=0;i<10;i++) { solve(); render(); }
       const samples = {solve:[], preview:[]};
       for (let i=0;i<100;i++) for (const [name,fn] of [['solve',solve],['preview',render]]) { const t=performance.now(); fn(); samples[name].push(performance.now()-t); }
-      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
+      return {startup_ms, capabilities, responses, previews, svgErrors, sheets, batches, construction, constructionFields, comparison, calibration, morph, steeringAnimation, riderAnimation, samples, linear_memory_bytes:exports.memory.buffer.byteLength};
     }, {cases});
     for (let i=0;i<cases.cases.length;i++) {
       const c=cases.cases[i];
@@ -261,6 +291,9 @@ async function main() {
       if (actual.svgError) throw Error(`${c.label}: ${actual.svgError}`);
       compareResponse({...actual.response, request_id:actual.response.request_id ?? null},expected,c.label);
     }
+    cases.batches.forEach((fixture, index) => {
+      compare(readBatch(result.batches[index]), readBatch(fixture.base64), ['studio.batch',fixture.format]);
+    });
     compareResponse({...result.construction, request_id:null},cases.construction.native,'construction');
     compare(result.constructionFields.result,cases.construction.catalog,['construction-catalog']);
     const expectedComparison = structuredClone(cases.comparison.native);
