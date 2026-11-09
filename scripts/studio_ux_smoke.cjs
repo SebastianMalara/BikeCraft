@@ -10561,6 +10561,13 @@ async function run() {
     await waitUntilReady(rearHostPage);
     await exerciseRearChainHost(rearHostPage);
     await rearHostPage.close();
+    const nominalJointPage = await browser.newPage({viewport:{width:390,height:844}});
+    nominalJointPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(nominalJointPage);
+    await nominalJointPage.goto(studioUrl.href);
+    await waitUntilReady(nominalJointPage);
+    await exerciseNominalJointLoop(nominalJointPage);
+    await nominalJointPage.close();
     const cargoSteeringPage = await browser.newPage({viewport:{width:390,height:844}});
     cargoSteeringPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cargoSteeringPage);
