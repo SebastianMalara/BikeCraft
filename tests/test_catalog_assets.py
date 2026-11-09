@@ -30,7 +30,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     parsed = Catalog.model_validate(before)
     declared = {component.id:component.geometry_quality for component in parsed.components
                 if component.geometry_quality is not None}
-    assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
+    assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata', 'paul-duplex-lever':'dimensioned',
                         'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
                         'bfs-jbypm3019':'dimensioned',
                         'cane-creek-hellbender-70-baa1187r':'dimensioned',
