@@ -47,7 +47,13 @@ mozzo o telaio; verificare le specifiche dei componenti effettivamente scelti.
 
 Per uno yoke servono almeno: famiglia/materiale/processo, interfaccia scatola BB, estremi dei foderi, sezioni e spessori, posizione rispetto al BB, spazio pneumatico/corona e condizioni di chainline/Q-factor. Il kit JBYPM3019 è una prima scheda; non è lo yoke della Nordest.
 
-Per i forcellini: lato, OLD, asse/filetto, piano di appoggio mozzo, coordinate degli attacchi foderi, standard cambio e pinza, eventuale inserto e regolazione. Il record Paragon DR0079 punta al disegno: non è ancora una distinta acquistabile né una geometria certificata.
+Per i forcellini servono lato, OLD, asse e filetto, piano di appoggio mozzo,
+coordinate degli attacchi foderi, standard cambio e pinza, eventuale inserto e
+regolazione. La scheda Paragon DR0079 riporta cinque quote nominali e le
+interfacce UDH e Flat Mount. Il disco da 160 mm richiede un adattatore.
+Le boccole sono componenti separati e Firsthand ne prescrive la saldatura.
+OLD, datum locali e geometria completa rimangono da stabilire.
+[Scheda Firsthand DR0079](https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric).
 
 L’evoluzione utile del formato è un insieme di **interfacce con sistemi di riferimento** (`rear_axle`, `bb_axis`, `stay_socket_left`, ecc.), insieme a regole di compatibilità con condizioni. Questo permetterà a un agente di proporre una sostituzione senza confondere somiglianza visiva e accoppiamento corretto.
 

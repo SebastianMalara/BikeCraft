@@ -83,6 +83,12 @@
       "redistribution": "Drawing requires permission for reproduction; linked, not bundled"
     },
     {
+      "id": "firsthand-paragon-dr0079",
+      "url": "https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric",
+      "title": "Firsthand Framebuilding product specifications for Paragon DR0079",
+      "reviewed_on": "2026-11-09"
+    },
+    {
       "id": "openframe-v02-7d0f914",
       "title": "OpenFrame v0.2 experimental frame assembly, pinned source",
       "reviewed_on": "2026-11-08",
@@ -807,13 +813,44 @@
       "id": "paragon-dr0079",
       "kind": "dropout",
       "brand": "Paragon Machine Works",
-      "name": "Eccentric UDH / T-type dropout drawing DR0079",
+      "name": "DR0079 eccentric UDH dropout pair, Flat Mount 140/160",
+      "sku": "DR0079",
       "source_ids": [
+        "firsthand-paragon-dr0079",
         "paragon-dr0079"
       ],
-      "geometry_status": "metadata_only",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "body_od": 44.45,
+        "flange_width": 29.972,
+        "caliper_mount_thickness": 10,
+        "direct_rotor_diameter": 140,
+        "adapted_rotor_diameter": 160
+      },
+      "interfaces": {
+        "derailleur_mount": "SRAM UDH / Full Mount",
+        "brake_mount": "rear Flat Mount"
+      },
+      "material": "6/4 titanium",
+      "field_sources": {
+        "sku": ["firsthand-paragon-dr0079"],
+        "dimensions_mm.body_od": ["firsthand-paragon-dr0079"],
+        "dimensions_mm.flange_width": ["firsthand-paragon-dr0079"],
+        "dimensions_mm.caliper_mount_thickness": ["firsthand-paragon-dr0079"],
+        "dimensions_mm.direct_rotor_diameter": ["firsthand-paragon-dr0079"],
+        "dimensions_mm.adapted_rotor_diameter": ["firsthand-paragon-dr0079"],
+        "interfaces.derailleur_mount": ["firsthand-paragon-dr0079"],
+        "interfaces.brake_mount": ["firsthand-paragon-dr0079"],
+        "material": ["firsthand-paragon-dr0079"],
+        "compatibility_conditions": ["firsthand-paragon-dr0079"]
+      },
+      "compatibility_conditions": [
+        "The 160 mm rotor requires a separate adapter. The specified bushing and SRAM UDH are separate parts.",
+        "Bushing options are MS0081 (0 mm), MS0082 (0.5 mm) and MS0083 (1 mm). Firsthand specifies that the bushing is welded into the assembly."
+      ],
       "notes": [
-        "Drawing reference, not a verified orderable SKU. Exact geometry and compatibility require review of the drawing and matching inserts."
+        "The OD and flange width are conversions of 1-3/4 in and 1.180 in. These values do not establish OLD, local datums or exact geometry."
       ],
       "asset_license": "No redistribution permission established"
     },

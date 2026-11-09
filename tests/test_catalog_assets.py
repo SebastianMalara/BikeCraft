@@ -31,7 +31,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     declared = {component.id:component.geometry_quality for component in parsed.components
                 if component.geometry_quality is not None}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
-                        'seido-mgv410':'dimensioned',
+                        'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
                         'hope-pro5-front-100-cl-sp':'dimensioned', 'growtac-equal-flat-140-no-adapter-2022':'dimensioned', 'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
                         **{f'shimano-rt-{model}-{diameter}':'dimensioned'
                            for model in ('6b750','cl750') for diameter in (200,220)}}
@@ -52,6 +52,21 @@ def test_seido_fork_dimensions_reference_the_published_manual():
     }
     assert all(manual.id in fork.field_sources[f'dimensions_mm.{key}'] for key in fork.dimensions_mm)
     assert manual.id in fork.field_sources['mass_g']
+
+
+def test_paragon_dropout_keeps_direct_and_adapted_rotor_dimensions_separate():
+    catalog = Catalog.model_validate(load_catalog())
+    dropout = next(component for component in catalog.components if component.id == 'paragon-dr0079')
+    source = next(source for source in catalog.sources if source.id == 'firsthand-paragon-dr0079')
+    assert dropout.sku == 'DR0079'
+    assert dropout.geometry_quality == 'dimensioned'
+    assert dropout.asset is None
+    assert dropout.dimensions_mm == {
+        'body_od': 44.45, 'flange_width': 29.972, 'caliper_mount_thickness': 10,
+        'direct_rotor_diameter': 140, 'adapted_rotor_diameter': 160,
+    }
+    assert all(dropout.field_sources[f'dimensions_mm.{key}'] == [source.id] for key in dropout.dimensions_mm)
+    assert 'separate adapter' in dropout.compatibility_conditions[0]
 
 
 def test_quality_evidence_and_field_sources():
