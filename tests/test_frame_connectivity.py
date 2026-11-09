@@ -181,6 +181,12 @@ async def test_project_connectivity_cli_mcp_preserve_each_source_graph(tmp_path)
 
 def test_project_connectivity_unavailable_and_rejects_misrouted_options():
     step = json.loads(Path('examples/step-through-study.json').read_text())
+    # The supported step-through front frame has a tandem graph.
+    supported = native_runtime.run('project.connectivity', {'kind': 'tandem', 'document': step})
+    assert supported['state'] == 'available' and supported['graph']
+    # A rear-axle host would point at the original bicycle axle, not the
+    # relocated tandem axle, so that front frame stays out of scope.
+    step['topology']['extra_tubes'][0]['end']['tube'] = 'rear_axle'
     result = native_runtime.run('project.connectivity', {'kind': 'tandem', 'document': step})
     assert result == {'kind': 'tandem', 'state': 'unavailable', 'graph': None}
     for options, path in (
