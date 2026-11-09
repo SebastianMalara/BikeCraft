@@ -92,3 +92,54 @@ def test_job_rejects_explicit_null_thickness():
     with pytest.raises(ValueError):
         _normalize_study(SpecDocument.model_validate(study['document']),
             {'kind':'bakfiets','configuration':study['configuration'],'handlebar_deg':32,'bucket_wall_mm':None})
+
+
+@pytest.mark.asyncio
+async def test_bucket_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
+    """Saved bucket file -> generic project-connectivity on CLI and MCP.
+
+    The open bucket is a CAD body: the saved study keeps the same fixed
+    two-steerer subgraph and adds no bucket, linkage or low cross tube.
+    """
+    import os, subprocess, sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft import native_runtime
+    from bikecraft.solidcraft import decode_result
+    source=json.loads(FIXTURE.read_text())
+    payload={key:source[key] for key in ('document','configuration','handlebar_deg')}
+    expected=native_runtime.run('project.connectivity',{'kind':'bakfiets',**payload})
+    assert expected['state']=='available'
+    graph=expected['graph']
+    assert set(expected)=={'kind','state','graph'}
+    assert set(graph)=={'basis','anchors_mm','members'}
+    assert graph['basis']=='shared_nominal_centerline_datum'
+    assert set(graph['anchors_mm'])=={'middle_bottom','middle_top','front_bottom','front_top'}
+    assert graph['members']=={
+        'Head_tube_PROXY':['middle_bottom','middle_top'],
+        'bakfiets_front_head':['front_bottom','front_top'],
+        'bakfiets_upper_boom':['middle_top','front_top'],
+        'bakfiets_lower_boom':['middle_bottom','front_bottom']}
+    assert 'bucket' not in json.dumps(graph) and 'traverso' not in json.dumps(graph)
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    saved=tmp_path/'bucket-study.json';saved.write_text(json.dumps(source))
+    def cli(path,*options):
+        return subprocess.run([sys.executable,'-m','bikecraft.cli','project-connectivity',str(path),*options],env=env,text=True,capture_output=True)
+    run=cli(saved)
+    assert run.returncode==0 and json.loads(run.stdout)==expected
+    assert json.loads(cli(saved,'--kind','bakfiets').stdout)==expected
+    bad=cli(saved,'--kind','tandem')
+    assert bad.returncode==2 and 'does not match' in bad.stderr and not bad.stdout
+    loaded=tmp_path/'reloaded.json'
+    loaded.write_text(subprocess.check_output([sys.executable,'-m','bikecraft.cli','bakfiets-document-load',str(saved)],env=env,text=True))
+    assert json.loads(cli(loaded).stdout)==expected
+    params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        reply=await session.call_tool('project_connectivity',{'document':source})
+        assert not reply.isError and decode_result(reply)==expected
+        reply=await session.call_tool('project_connectivity',{'document':source,'kind':'bakfiets'})
+        assert not reply.isError and decode_result(reply)==expected
+        reply=await session.call_tool('project_connectivity',{'document':source,'kind':'tandem'})
+        assert reply.isError and 'does not match' in reply.content[0].text
+    assert source==json.loads(FIXTURE.read_text())

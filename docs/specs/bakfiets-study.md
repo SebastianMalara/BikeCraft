@@ -120,6 +120,15 @@ sceglie alla creazione tramite CLI o MCP. Il corpo non contiene fissaggi,
 materiale, rinforzi o coperchio e non è verificato contro interferenze,
 carichi o resistenza. Perni e giunti del rinvio restano schematici.
 
+Il file salvato `examples/bakfiets-bucket-study-document.json` è letto anche da
+`bikecraft project-connectivity` e da MCP `project_connectivity`: la prova
+`tests/test_bakfiets_bucket.py` confronta CLI, MCP, core nativo e file riaperto
+con `bakfiets-document-load`, e rifiuta un `kind` diverso. Il cassone non
+amplia il contratto del grafo: restano `basis`, `anchors_mm` e i quattro
+`members` del sottografo tra i due sterzi, senza cassone, rinvio, forcella o
+traverso basso. L'assenza è la limitazione dichiarata, non una prova di
+scollegamento.
+
 La fixture usa 670 × 520 × 340 mm e spessore 5 mm. A 0° e 32° i file nativi e
 STEP sono riaperti e verificati; la lettura indipendente con FreeCAD 1.1.4
 misura volume 5.695.000 mm³, verifica quattro pareti, fondo e cavità con
