@@ -207,6 +207,7 @@ const referenceFields = new Set([
   "head", "plate_bend", "seat", "upper_frame_bore_nominal", "lower_frame_bore_nominal",
   "upper_steerer_nominal", "crown_race_seat_nominal", "upper_bearing_od_nominal", "lower_bearing_od_nominal", "upper_stack_height",
   "lower_stack_height", "lower_insertion_bore_depth_required", "upper_shis", "lower_shis",
+  "chainline", "chainring_offset", "bottom_bracket", "chainring_mount", "drivetrain_configuration",
 ]);
 const referenceQualities = new Set(["metadata", "envelope", "dimensioned", "exact_asset"]);
 const referenceDimensionGroups = [["dimensions_mm", "mm"], ["angles_deg", "°"]];

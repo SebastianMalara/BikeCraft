@@ -41,6 +41,17 @@ separatamente dallo stack esterno. Il catalogo restituisce riferimenti
 nominali e le relative fonti. [Scheda Hellbender 70](https://www.canecreek.com/products/hellbender-70)
 · [Supporto EC44/40](https://support.canecreek.com/support/solutions/articles/62000202393-do-you-make-an-adapter-that-will-allow-me-to-use-a-tapered-fork-on-my-bike-)
 
+## Guarniture SRAM Road e Road Wide
+
+Force 1 Wide FC-FRC-1W-D2 dichiara 47,5 mm di linea catena e 6,5 mm di
+offset della corona. RED FC-RED-E1 2x dichiara 45 mm e offset zero.
+Il catalogo separa le due quote e le interfacce DUB Road e Road Wide.
+La massa RED da 545 g è riferita alla configurazione 172,5 mm con corone
+48/35. Per la Force, la pagina di servizio elenca più opzioni della scheda
+prodotto, quindi il record rimane al livello del modello. [Force 1 Wide](https://www.sram.com/en/sram/models/fc-frc-1w-d2)
+· [Servizio Force 1 Wide](https://www.sram.com/en/service/models/fc-frc-1w-d2)
+· [RED](https://www.sram.com/en/sram/models/fc-red-e1)
+
 ## Rotori Shimano con quote dichiarate
 
 Quattro record `brake_rotor` distinguono RT-6B750 a sei fori e RT-CL750

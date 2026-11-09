@@ -68,7 +68,7 @@ class AssetProvenance(StrictModel):
 
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset']
     brand: Name
     name: Name
     source_ids: list[Name] = Field(min_length=1)

@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=16,tubes=23,sources=20)
+    assert catalog_validate(data)==dict(valid=True,components=18,tubes=23,sources=23)
     data['components'].clear()
-    assert len(load_catalog()['components'])==16
+    assert len(load_catalog()['components'])==18
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -59,6 +59,20 @@ def test_interface_text_search_never_certifies_fit():
     assert [r['id'] for r in result['records']]==['nordest-albarda3-m']
     assert result['compatibility']=='not_evaluated'
     assert search(interface='BSA 68',kind='fork')==[]
+
+
+def test_sram_crankset_search_keeps_road_and_road_wide_dimensions_separate():
+    wide_line = DimensionFilter(name='chainline', unit='mm', minimum=47.5, maximum=47.5)
+    result = catalog_search(kind='crankset', interface='DUB Road Wide',
+                            geometry_quality='dimensioned', dimensions=[wide_line])
+    wide, = result['records']
+    assert wide['id'] == 'sram-force-1-wide-fc-frc-1w-d2'
+    assert wide['dimensions_mm']['chainring_offset'] == 6.5
+    assert len(wide['field_sources']['dimensions_mm.chainline']) == 2
+    assert result['compatibility'] == 'not_evaluated'
+    road, = search(kind='crankset', interface='2x')
+    assert road['dimensions_mm'] == {'chainline': 45, 'chainring_offset': 0}
+    assert road['mass_conditions'] == '172.5 mm crank arms and 48/35 chainrings'
 
 
 @pytest.mark.asyncio

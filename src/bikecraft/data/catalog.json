@@ -158,6 +158,24 @@
       "title": "Cane Creek support: EC44/40 insertion bore depth",
       "reviewed_on": "2026-11-09",
       "url": "https://support.canecreek.com/support/solutions/articles/62000202393-do-you-make-an-adapter-that-will-allow-me-to-use-a-tapered-fork-on-my-bike-"
+    },
+    {
+      "id": "sram-force-1-wide-d2-product",
+      "title": "SRAM Force 1 Wide FC-FRC-1W-D2 product specifications",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.sram.com/en/sram/models/fc-frc-1w-d2"
+    },
+    {
+      "id": "sram-force-1-wide-d2-service",
+      "title": "SRAM Force 1 Wide FC-FRC-1W-D2 service specifications",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.sram.com/en/service/models/fc-frc-1w-d2"
+    },
+    {
+      "id": "sram-red-e1-product",
+      "title": "SRAM RED FC-RED-E1 product specifications",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.sram.com/en/sram/models/fc-red-e1"
     }
   ],
   "tubes": [
@@ -1253,6 +1271,69 @@
       ],
       "notes": [
         "The published stack heights describe the named ZS upper and EC lower configuration. Fit, full cup shape and machining tolerances require additional data."
+      ]
+    },
+    {
+      "id": "sram-force-1-wide-fc-frc-1w-d2",
+      "kind": "crankset",
+      "brand": "SRAM",
+      "name": "Force 1 Wide FC-FRC-1W-D2",
+      "source_ids": ["sram-force-1-wide-d2-product", "sram-force-1-wide-d2-service"],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "chainline": 47.5,
+        "chainring_offset": 6.5
+      },
+      "interfaces": {
+        "bottom_bracket": "DUB Road Wide",
+        "chainring_mount": "8-bolt direct mount",
+        "drivetrain_configuration": "1x"
+      },
+      "field_sources": {
+        "dimensions_mm.chainline": ["sram-force-1-wide-d2-product", "sram-force-1-wide-d2-service"],
+        "dimensions_mm.chainring_offset": ["sram-force-1-wide-d2-product", "sram-force-1-wide-d2-service"],
+        "interfaces.bottom_bracket": ["sram-force-1-wide-d2-product"],
+        "interfaces.chainring_mount": ["sram-force-1-wide-d2-product"],
+        "interfaces.drivetrain_configuration": ["sram-force-1-wide-d2-product"]
+      },
+      "compatibility_conditions": [
+        "Verify the exact part number, compatible bottom bracket and spacer stack. SRAM excludes Ai on the product sheet."
+      ],
+      "notes": [
+        "The product summary shows a 40-tooth chainring and crank lengths through 175 mm. The service listing includes further options. Variant selection and the crank envelope require more data."
+      ]
+    },
+    {
+      "id": "sram-red-fc-red-e1",
+      "kind": "crankset",
+      "brand": "SRAM",
+      "name": "RED FC-RED-E1",
+      "source_ids": ["sram-red-e1-product"],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "chainline": 45,
+        "chainring_offset": 0
+      },
+      "interfaces": {
+        "bottom_bracket": "DUB Road",
+        "chainring_mount": "8-bolt direct mount",
+        "drivetrain_configuration": "2x"
+      },
+      "mass_g": 545,
+      "mass_conditions": "172.5 mm crank arms and 48/35 chainrings",
+      "field_sources": {
+        "dimensions_mm.chainline": ["sram-red-e1-product"],
+        "dimensions_mm.chainring_offset": ["sram-red-e1-product"],
+        "interfaces.bottom_bracket": ["sram-red-e1-product"],
+        "interfaces.chainring_mount": ["sram-red-e1-product"],
+        "interfaces.drivetrain_configuration": ["sram-red-e1-product"],
+        "mass_g": ["sram-red-e1-product"],
+        "mass_conditions": ["sram-red-e1-product"]
+      },
+      "compatibility_conditions": [
+        "Verify the selected crank and chainrings against the bottom bracket, spacer stack and frame."
       ]
     }
   ],
