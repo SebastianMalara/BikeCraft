@@ -528,6 +528,16 @@ Verificati a 390 px modifica della geometria, segnalazione fuori piano, ripristi
 
 A 390 px sono stati verificati rotazione, portapacchi assente, recupero, import e download. Al 200% reale sono stati verificati modifica, lettura del risultato e ritorno del focus. Resta la prova con screen reader. [Dialogo a 390 px](../images/power-unit-mobile.png) · [Zoom al 200%](../images/power-unit-zoom200.png)
 
+**Documento dello studio** parte chiuso. Il salvataggio si abilita dopo
+un calcolo aggiornato. La riapertura mostra il nome della bici incorporata
+e un file incompatibile lascia visibile lo studio valido. La prova Chrome
+apre il dettaglio da tastiera, salva e riapre un assieme con batteria sul
+portapacchi inclinato e recupera da un file privo del supporto richiesto.
+La bici corrente e la posa riaperta restano verificabili separatamente.
+Prove passate su desktop, 390 px, reflow a 720 px e Chrome 156 con zoom
+reale al 200%. Screen reader non verificato.
+[Formato portatile](power-unit-study.md#documento-portatile-dello-studio)
+
 ### Contratto BC-017 · GIF dello sterzo
 
 Il dettaglio **GIF dello sterzo** parte chiuso nello studio della sterzata. Usa l’analisi selezionata e conserva gli angoli, la posa e il rapporto già calcolati. Mostra avanzamento ed errori anche a dettaglio chiuso. L’animazione viene scaricata con un comando esplicito. [Contratto](drawing-morph.md#gif-dello-sterzo)

@@ -2,6 +2,35 @@
 
 In Studio apri **Forcella e cockpit**, **Motore e gearbox** e **Studia gruppo e batteria**. Seleziona il tipo, imposta la rotazione e modifica dimensioni e uscita nel dettaglio. Puoi posizionare la batteria sul lato interno o esterno dell’obliquo, su un portapacchi posteriore già presente nell’assieme o ometterla. **Scarica parametri JSON** salva la configurazione. **Carica parametri e punti di attacco** legge lo stesso formato. [Configurazione di esempio](../../examples/power-unit-study.json)
 
+## Documento portatile dello studio
+
+Nel dettaglio **Documento dello studio**, **Salva studio motore e batteria**
+scarica la bici di riferimento e la configurazione risolta. **Apri studio
+motore e batteria** riapre il file nello stesso dialogo e usa la bici
+incorporata. Il progetto aperto in Studio resta separato. La riapertura del
+dialogo parte dalla bici corrente. L’apertura e il salvataggio del documento
+richiedono il server Studio locale per la convalida.
+
+Il documento v1 usa `study_document_version: 1` e `kind: "power_unit"`.
+`document` contiene il telaio o l’assieme normalizzato, incluso il
+portapacchi se richiesto dalla batteria. `configuration` conserva tutti i
+parametri risolti, compresi posa della batteria, rotazione, fonte e punti
+dichiarati. La riapertura rifiuta parametri mancanti e supporti assenti.
+Il formato dei soli parametri resta disponibile. Questo documento
+descrive uno studio di inviluppi e non aggiunge uno slot alla libreria
+dei componenti dell’assieme.
+
+```sh
+bikecraft power-unit-document-create progetto.json --configuration examples/power-unit-study.json > studio.json
+bikecraft power-unit-document-load studio.json
+bikecraft power-unit-document-solve studio.json
+```
+
+MCP espone gli equivalenti `power_unit_document_create`,
+`power_unit_document_load` e `power_unit_document_solve`. Per il CAD di
+studio si usano il documento incorporato e la configurazione con
+`power-unit --build` o `power_unit_build`.
+
 ## Riferimenti e verifiche
 
 - L’asse pedivelle resta all’origine del movimento. X punta avanti, Y a sinistra e Z in alto. Il valore positivo di rotazione porta X verso Z. Il centro corpo e l’uscita sono dichiarati nel riferimento locale del gruppo. Il tipo etichetta lo studio e le dimensioni restano configurabili.

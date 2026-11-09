@@ -71,7 +71,7 @@ function draw(svg, result) {
   svg.replaceChildren(...nodes);
 }
 
-export function bindPowerUnit({entry, dialog, currentDocument, request, download}) {
+export function bindPowerUnit({entry, dialog, currentDocument, request, download, validateStudy}) {
   const get = id => dialog.querySelector("#power-unit-" + id);
   const form = dialog.querySelector("form");
   const fields = new Map([...form.querySelectorAll("[data-power-field]")].map(input=>[input.dataset.powerField,input]));
@@ -90,7 +90,8 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
   let ready = false;
   let pending = false;
   let ticket = 0;
-  let snapshot;
+  let snapshot, projectAtOpen;
+  let portable = false;
   let configuration;
   let stale = true;
 
@@ -98,6 +99,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     entry.disabled = !ready;
     get("calculate").disabled = !ready || pending;
     get("export").disabled = !configuration || pending || stale;
+    get("study-save").disabled = get("export").disabled;
     bindMessage(get("status"), pending ? "special.power.pending" : !ready ? "special.waiting" : "");
   }
 
@@ -134,6 +136,18 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       [key,input.type === "number" ? input.valueAsNumber : input.value]))};
   }
 
+  function present(result, populate) {
+    configuration = result.configuration;
+    if (populate) for (const [key,input] of fields) { input.value = configuration[key]; input.disabled = false; }
+    stale = false;
+    show(result);
+  }
+
+  function studyError(error) {
+    bindMessage(get("error"), error.status >= 500 || error instanceof TypeError || error.name === "TimeoutError"
+      ? "tandem.study.unavailable" : "power.study.invalid");
+  }
+
   async function calculate(options, populate = false) {
     const mine = ++ticket;
     pending = true;
@@ -142,10 +156,7 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     try {
       const result = await request({document:snapshot,...(options ? {configuration:options} : {})});
       if (mine !== ticket || !dialog.open) return;
-      configuration = result.configuration;
-      if (populate) for (const [key,input] of fields) { input.value = configuration[key]; input.disabled = false; }
-      stale = false;
-      show(result);
+      present(result, populate);
       if (populate && [dialog,document.body,get("calculate")].includes(document.activeElement)) fields.get("kind").focus();
     } catch (error) {
       if (mine === ticket && dialog.open) {
@@ -187,16 +198,68 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
       if (current === ticket && dialog.open) bindMessage(get("error"), "special.power.importError");
     }
   });
+  get("study-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || pending) return;
+    const mine = ++ticket, main = currentDocument();
+    const active = () => mine === ticket && dialog.open && main === currentDocument();
+    pending = true;
+    bindMessage(get("error"), "");
+    sync();
+    try {
+      if (file.size > 512_000) throw new Error("Study file too large");
+      const payload = JSON.parse(await file.text());
+      if (!active()) return;
+      const {study} = await validateStudy({study:payload});
+      if (!active()) return;
+      const result = await request({document:study.document, configuration:study.configuration});
+      if (!active()) return;
+      snapshot = study.document;
+      projectAtOpen = main;
+      portable = true;
+      const frame = snapshot.frame ?? snapshot;
+      bindMessage(get("study-source"), "power.study.loaded", {name:frame.geometry.name});
+      present(result, true);
+    } catch (error) {
+      if (active()) studyError(error);
+    } finally {
+      if (mine === ticket) { pending = false; sync(); }
+    }
+  });
+  get("study-save").addEventListener("click", async () => {
+    if (!configuration || pending || stale || projectAtOpen !== currentDocument()) return;
+    const mine = ++ticket, main = projectAtOpen;
+    const active = () => mine === ticket && dialog.open && main === currentDocument();
+    pending = true;
+    bindMessage(get("error"), "");
+    sync();
+    try {
+      const {study} = await validateStudy({document:snapshot, configuration});
+      if (active()) download(JSON.stringify(study,null,2)+"\n","application/json","bikecraft-power-unit-study.json");
+    } catch (error) {
+      if (active()) studyError(error);
+    } finally {
+      if (mine === ticket) { pending = false; sync(); }
+    }
+  });
   entry.addEventListener("click",()=>{
     if (!ready) return;
-    snapshot = currentDocument();
+    const main = currentDocument();
+    if (portable || snapshot !== main) {
+      configuration = undefined;
+      for (const input of fields.values()) input.disabled = true;
+    }
+    snapshot = projectAtOpen = main;
+    portable = false;
+    bindMessage(get("study-source"), "power.study.current");
     stale = true;
     get("result").hidden = true;
     bindMessage(get("error"), "");
     for (const group of dialog.querySelectorAll("details")) group.open = false;
     dialog.showModal();
     (configuration ? fields.get("kind") : get("calculate")).focus();
-    if (form.checkValidity()) calculate(configuration ? formConfiguration() : undefined,!configuration);
+    if (!configuration || form.checkValidity()) calculate(configuration ? formConfiguration() : undefined,!configuration);
   });
   get("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{ ticket++; pending = false; entry.focus(); });

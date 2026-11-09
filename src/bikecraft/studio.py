@@ -343,7 +343,12 @@ def make_server(document, port, shared_archive_relay=None):
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in _ARCHIVE_ROUTES and self.path not in {"/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview", "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end", "/api/tandem-document", "/api/bakfiets-document"}:
+            if self.path not in _ARCHIVE_ROUTES and self.path not in {
+                "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
+                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry",
+                "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end",
+                "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
+            }:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
@@ -378,6 +383,16 @@ def make_server(document, port, shared_archive_relay=None):
                     if payload.keys() - allowed or required - payload.keys():
                         raise ValueError('Richiesta archivio non valida.')
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
+                    return
+                if self.path == "/api/power-unit-document":
+                    from .power_unit_document import create_power_unit_document, load_power_unit_document
+                    if set(payload) == {'study'}:
+                        source, _ = load_power_unit_document(payload['study'])
+                    elif set(payload) == {'document', 'configuration'}:
+                        source = create_power_unit_document(payload['document'], payload['configuration'])
+                    else:
+                        raise ValueError('Documento motore e batteria non valido.')
+                    self.reply(200, {'study': source.model_dump(mode='json')})
                     return
                 if self.path == "/api/tandem-document":
                     from .tandem_document import create_tandem_document, load_tandem_document

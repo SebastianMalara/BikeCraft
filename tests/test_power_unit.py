@@ -93,3 +93,64 @@ async def test_power_unit_native_and_step_roundtrip(tmp_path):
     mapping = json.loads((folder/'semantic-map.json').read_text())
     assert 'BB_shell_PROXY' not in mapping['bodies']
     assert Path(result['step']).is_file() and Path(result['native']).is_file()
+
+
+@pytest.mark.asyncio
+async def test_portable_power_unit_cli_mcp_roundtrip_and_rejection(tmp_path):
+    rack = run('assembly.rack', {'document':DOCUMENT, 'changes':{'deck_pitch_deg':12}})['document']
+    options = {'kind':'motor_gearbox', 'rotation_deg':-25, 'battery_mount':'rear_rack',
+               'battery_station_pct':67, 'battery_gap_mm':14, 'battery_width_mm':84,
+               'source':'Dima misurata, campione A',
+               'mount_pairs':[{'unit_mm':[20,35,-10], 'frame_mm':[10,35,20]},
+                              {'unit_mm':[-32,35,15], 'frame_mm':[-15,35,-32]}]}
+    frame_file, config_file, study_file = (tmp_path / name for name in ('rack.json','options.json','study.json'))
+    frame_file.write_text(json.dumps(rack))
+    config_file.write_text(json.dumps(options))
+    env = {**os.environ,'PYTHONPATH':str(ROOT/'src')}
+
+    def cli(*args, check=True):
+        return subprocess.run([sys.executable,'-m','bikecraft.cli',*map(str,args)],
+                              check=check,capture_output=True,text=True,env=env)
+
+    saved = json.loads(cli('power-unit-document-create',frame_file,'--configuration',config_file).stdout)
+    assert saved['kind'] == 'power_unit' and saved['study_document_version'] == 1
+    assert saved['document'] == rack
+    assert all(saved['configuration'][name] == value for name,value in options.items())
+    study_file.write_text(json.dumps(saved))
+    assert json.loads(cli('power-unit-document-load',study_file).stdout) == saved
+    solved = json.loads(cli('power-unit-document-solve',study_file).stdout)
+    assert solved == json.loads(cli('power-unit',frame_file,'--configuration',config_file).stdout)
+    assert solved['primitives'][1]['id'] == 'battery'
+
+    # This is a physically different support and may not be supplied by
+    # the receiver's current project or by future default parameters.
+    no_rack = {**saved,'document':DOCUMENT}
+    incomplete = {**saved,'configuration':{
+        name:value for name,value in saved['configuration'].items() if name != 'battery_gap_mm'}}
+    for invalid in ({**saved,'study_document_version':True}, incomplete, no_rack):
+        study_file.write_text(json.dumps(invalid))
+        assert cli('power-unit-document-solve',study_file,check=False).returncode == 2
+        assert json.loads(study_file.read_text()) == invalid
+
+    parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(parameters) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            for tool, params, expected in [
+                ('power_unit_document_create', {'document':rack,'configuration':options}, saved),
+                ('power_unit_document_load', {'study':saved}, saved),
+                ('power_unit_document_solve', {'study':saved}, solved),
+            ]:
+                result = await session.call_tool(tool,params)
+                assert not result.isError
+                assert decode_result(result) == expected
+            assert (await session.call_tool('power_unit_document_load',{'study':no_rack})).isError
+
+
+def test_portable_power_unit_plain_frame_resolves_legacy_parameter_defaults():
+    from bikecraft.power_unit_document import create_power_unit_document, load_power_unit_document
+
+    portable = create_power_unit_document(DOCUMENT, {'rotation_deg':31})
+    source, solved = load_power_unit_document(portable.model_dump(mode='json'))
+    assert source == portable
+    assert solved == study(rotation_deg=31)

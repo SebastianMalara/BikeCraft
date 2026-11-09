@@ -448,6 +448,27 @@ async def power_unit_build(document: dict, configuration: dict | None = None) ->
 
 
 @mcp.tool()
+def power_unit_document_create(document: dict, configuration: dict | None = None) -> dict:
+    """Capture the frame or assembly and all resolved motor and battery study settings."""
+    from .power_unit_document import create_power_unit_document
+    return create_power_unit_document(document, configuration).model_dump(mode='json')
+
+
+@mcp.tool()
+def power_unit_document_load(study: dict) -> dict:
+    """Validate and normalize a portable motor and battery study."""
+    from .power_unit_document import load_power_unit_document
+    return load_power_unit_document(study)[0].model_dump(mode='json')
+
+
+@mcp.tool()
+def power_unit_document_solve(study: dict) -> dict:
+    """Solve a portable motor and battery study in its embedded bike context."""
+    from .power_unit_document import load_power_unit_document
+    return load_power_unit_document(study)[1]
+
+
+@mcp.tool()
 async def tandem_build(document: dict, configuration: dict | None = None) -> dict:
     """Build a nominal tandem frame study with separate bodies in SolidCraft and STEP."""
     return await build_tandem(document, configuration)

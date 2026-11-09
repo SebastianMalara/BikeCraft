@@ -301,6 +301,13 @@ def _main():
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional drive study parameters in JSON')
     p.add_argument('--build', action='store_true', help='Build a frame and housing study in SolidCraft and STEP')
+    p=sub.add_parser('power-unit-document-create', help='Capture a portable motor and battery study')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path)
+    p=sub.add_parser('power-unit-document-load', help='Validate and normalize a portable motor and battery study')
+    p.add_argument('study', type=Path)
+    p=sub.add_parser('power-unit-document-solve', help='Validate and solve a portable motor and battery study')
+    p.add_argument('study', type=Path)
     p=sub.add_parser('tandem', help='Study tandem fit, wheelbase and both chain circuits')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional tandem study parameters in JSON')
@@ -970,6 +977,14 @@ def _main():
             if configuration is not None:
                 payload['configuration'] = configuration
             result = native_runtime.run('project.power_unit',payload)
+    elif args.command=='power-unit-document-create':
+        from .power_unit_document import create_power_unit_document
+        configuration = json.loads(args.configuration.read_text()) if args.configuration else None
+        result = create_power_unit_document(json.loads(args.spec.read_text()), configuration).model_dump(mode='json')
+    elif args.command in ('power-unit-document-load', 'power-unit-document-solve'):
+        from .power_unit_document import load_power_unit_document
+        source, solved = load_power_unit_document(json.loads(args.study.read_text()))
+        result = source.model_dump(mode='json') if args.command.endswith('-load') else solved
     elif args.command=='tandem-document-create':
         from .tandem_document import create_tandem_document
         configuration = json.loads(args.configuration.read_text()) if args.configuration else None

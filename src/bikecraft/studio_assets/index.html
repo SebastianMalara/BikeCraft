@@ -1073,6 +1073,13 @@
         <label data-l10n="power.json">Configurazione JSON<input id="power-unit-import" type="file" accept=".json,application/json"></label>
         <p data-l10n="power.importHelp">Il file può includere punti corrispondenti sul gruppo e sul telaio, con fonte e tolleranza.</p>
       </details>
+      <details class="advanced-controls">
+        <summary data-l10n="power.study.title">Documento dello studio</summary>
+        <p data-l10n="power.study.help">Apri o salva lo studio con la bici di riferimento. Il progetto corrente non cambia.</p>
+        <label><span data-l10n="power.study.open">Apri studio motore e batteria</span><input id="power-unit-study-file" type="file" accept=".json,application/json"></label>
+        <p id="power-unit-study-source" role="status"></p>
+        <button id="power-unit-study-save" type="button" disabled data-l10n="power.study.save">Salva studio motore e batteria</button>
+      </details>
       <div class="actions"><button type="submit" id="power-unit-calculate" class="primary" data-l10n="power.calculate">Calcola ingombri</button></div>
       <p id="power-unit-status" role="status"></p>
       <p id="power-unit-error" role="alert" class="dialog-error"></p>

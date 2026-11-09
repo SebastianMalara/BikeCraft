@@ -311,6 +311,7 @@ bindMessage(powerUnitEntry.querySelector("summary"), "special.power.entry");
 bindMessage(powerUnitEntry.querySelector("button"), "special.power.open");
 const powerUnit = bindPowerUnit({
   entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
+  validateStudy: payload => api("/api/power-unit-document", payload),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.power_unit", payload, resultOnly:true});
@@ -3175,7 +3176,7 @@ async function api(path, payload) {
     options.body = JSON.stringify(payload);
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
-      || ["/api/tandem-document", "/api/bakfiets-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
+      || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();

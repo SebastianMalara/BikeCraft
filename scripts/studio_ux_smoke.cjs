@@ -3913,6 +3913,81 @@ async function exercisePowerUnit(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
 }
 
+async function exercisePowerUnitStudyDocument(page, label = "mobile") {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const rack = JSON.parse(await fs.readFile(fixture,'utf8'));
+  rack.frame.geometry.name = 'Bici studio batteria';
+  rack.rack = {deck_pitch_deg:12};
+  const load = document => editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'bike.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
+  }));
+  const rackBike = await load(rack);
+  const entry = page.locator('#open-power-unit');
+  const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
+  async function open() {
+    if (await page.locator('#panel-cockpit').getAttribute('open') === null) await openPanel(page,'panel-cockpit','Enter');
+    const group = page.getByText('Motore e gearbox',{exact:true});
+    if (!await entry.isVisible()) await group.press('Enter');
+    await entry.press('Enter');
+    await dialog.locator('#power-unit-plot').waitFor();
+  }
+  await open();
+  const disclosure = dialog.getByText('Documento dello studio',{exact:true});
+  const save = dialog.getByRole('button',{name:'Salva studio motore e batteria'});
+  const openFile = dialog.getByLabel('Apri studio motore e batteria');
+  const mount = dialog.getByLabel('Supporto batteria');
+  const angle = dialog.getByLabel('Rotazione gruppo (°)');
+  const battery = dialog.locator('#power-unit-plot .battery');
+  const importStudy = payload => openFile.setInputFiles({
+    name:'power-study.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload)),
+  });
+  const saveStudy = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download'),save.press('Enter')]);
+    assert.equal(file.suggestedFilename(),'bikecraft-power-unit-study.json');
+    return JSON.parse(await fs.readFile(await file.path(),'utf8'));
+  };
+  assert.equal(await save.isHidden(),true);
+  await dialog.getByText('Posizione e ingombro della batteria',{exact:true}).press('Enter');
+  await mount.selectOption('rear_rack');
+  await angle.fill('-25');
+  await disclosure.press('Space');
+  assert.equal(await save.isDisabled(),true);
+  await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
+  await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
+  const originalPose = await battery.getAttribute('points');
+  const saved = await saveStudy();
+  assert.deepEqual(saved.document,rackBike.document);
+  assert.equal(saved.study_document_version,1);
+  assert.equal(saved.kind,'power_unit');
+  assert.equal(saved.configuration.battery_mount,'rear_rack');
+  assert.equal(saved.configuration.rotation_deg,-25);
+
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
+  const road = JSON.parse(await fs.readFile(path.join(path.dirname(fixture),'road.json'),'utf8'));
+  const current = await load(road);
+  await open();
+  await disclosure.press('Enter');
+  const baselinePose = await battery.getAttribute('points');
+  await importStudy({...saved,document:road});
+  await dialog.getByRole('alert').filter({hasText:'Documento motore e batteria non valido'}).waitFor();
+  assert.equal(await battery.getAttribute('points'),baselinePose);
+  await importStudy(saved);
+  await dialog.getByText('Bici dello studio caricato: Bici studio batteria.',{exact:true}).waitFor();
+  assert.equal(await battery.getAttribute('points'),originalPose);
+  assert.equal(await mount.inputValue(),'rear_rack');
+  assert.equal(await angle.inputValue(),'-25');
+  assert.deepEqual(await saveStudy(),saved);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current.document);
+  await assertNoHorizontalOverflow(page);
+  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-power-study-${label}.png`)});
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.id==='open-power-unit');
+  await open();
+  assert.equal(await mount.inputValue(),'downtube_inner');
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseTandem(page) {
   await openPanel(page,'panel-cockpit','Enter');
   await page.getByText('Tandem',{exact:true}).press('Enter');
@@ -10206,8 +10281,10 @@ async function exerciseRearWheelGap(page) {
 
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
-  if (process.argv.includes('--boss-access-zoom')) {
-    const profile = await fs.mkdtemp(path.join(artifacts,'boss-access-chrome-'));
+  const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
+    : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument : null;
+  if (zoomStudy) {
+    const profile = await fs.mkdtemp(path.join(artifacts,'studio-zoom-chrome-'));
     let chrome;
     try {
       chrome = await chromium.launchPersistentContext(profile, {
@@ -10226,10 +10303,10 @@ async function run() {
       await waitUntilReady(page);
       const zoom = await page.evaluate(() => [innerWidth,devicePixelRatio]);
       assert.deepEqual(zoom, [Math.floor(normal[0]/2),normal[1]*2]);
-      await exerciseBossAccess(page,'zoom200');
+      await zoomStudy(page,'zoom200');
       assert.deepEqual(errors,[]);
       assert.deepEqual(serverCalculations,[]);
-      console.log(`Studio boss access passed at Chrome 200% (${normal.join('/')} → ${zoom.join('/')}).`);
+      console.log(`Studio ${zoomStudy.name} passed at Chrome 200% (${normal.join('/')} → ${zoom.join('/')}).`);
     } finally {
       await chrome?.close();
       await fs.rm(profile,{recursive:true,force:true});
@@ -10255,6 +10332,8 @@ async function run() {
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-only') ? exerciseTandem
+      : process.argv.includes('--power-unit-only') ? exercisePowerUnit
+      : process.argv.includes('--power-unit-document-only') ? exercisePowerUnitStudyDocument
       : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument
       : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci
@@ -10663,6 +10742,14 @@ async function run() {
     await waitUntilReady(powerUnitPage);
     await exercisePowerUnit(powerUnitPage);
     await powerUnitPage.close();
+
+    const powerStudyPage = await browser.newPage({viewport:{width:390,height:844}});
+    powerStudyPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(powerStudyPage);
+    await powerStudyPage.goto(studioUrl.href);
+    await waitUntilReady(powerStudyPage);
+    await exercisePowerUnitStudyDocument(powerStudyPage);
+    await powerStudyPage.close();
     const specialEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
     specialEnglishPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(specialEnglishPage);
