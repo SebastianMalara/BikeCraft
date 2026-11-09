@@ -978,3 +978,26 @@ ruota posteriore. Un elenco vuoto indica l’assenza di rilievi in questo
 insieme di controlli. La parità del rapporto viene verificata fra nativo e
 WebAssembly. Il riferimento Python storico resta fuori da questo nuovo
 contratto di presentazione.
+
+### Gruppo delle viste e bersagli delle preferenze
+
+Le viste del progetto formano un gruppo con nome accessibile. Le tre caselle
+delle preferenze occupano ciascuna 24 × 24 pixel CSS, anche quando il testo
+grande è attivo. Il test di Studio verifica il gruppo, le tre aree e il
+percorso da tastiera. Verificati 390, 720 e 1366 CSS px e zoom reale Chrome
+al 200%. [Dimensioni minime dei bersagli](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+
+Per ripetere l’audit automatico, avviare Studio, rendere Playwright
+disponibile a Node e passare il file locale `axe.min.js` di axe-core.
+La prova ha usato la versione 4.14.0.
+
+```sh
+BIKECRAFT_AXE_PATH=/percorso/axe.min.js node scripts/studio_accessibility_audit.cjs
+```
+
+Il rapporto `studio-accessibility.json` va nella cartella
+`BIKECRAFT_UX_ARTIFACTS` o in `/tmp`. L’audit ha trovato zero violazioni
+automatiche in dieci stati di editor, preferenze, export e riepilogo a
+390 e 1366 CSS px dopo le correzioni. Le verifiche manuali di contrasto
+segnalate dal motore e le prove con screen reader restano distinte.
+[Motore di audit](https://github.com/dequelabs/axe-core)

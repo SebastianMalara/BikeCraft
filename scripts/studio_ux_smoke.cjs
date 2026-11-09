@@ -2448,12 +2448,19 @@ async function exercisePreferences(page) {
   const beforeSize = await button.evaluate(el=>getComputedStyle(el).fontSize);
   const toolbarIcon = page.locator('#save .icon');
   const inspectorIcon = page.locator('#panel-geometry > summary .icon');
+  assert.equal(await page.getByRole('group',{name:'Viste del progetto'}).count(),1);
+  const assertCheckboxTarget = async id => {
+    const size = await dialog.locator('#' + id).boundingBox();
+    assert.ok(size && size.width >= 24 && size.height >= 24, id + ' target must be at least 24 × 24 CSS px');
+  };
   const iconWidth = icon => icon.evaluate(el => Number.parseFloat(getComputedStyle(el).width));
   const beforeIcons = await Promise.all([iconWidth(toolbarIcon),iconWidth(inspectorIcon)]);
   assert.equal(await toolbarIcon.getAttribute('aria-hidden'),'true');
   assert.equal(await inspectorIcon.getAttribute('aria-hidden'),'true');
   await open();
   assert.equal(await dialog.locator(':focus').getAttribute('id'),'preferences-start-view');
+  await assertCheckboxTarget('preferences-canvas-grid');
+  await assertCheckboxTarget('preferences-large-text');
   await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
   const importPreferences = data => dialog.locator('#preferences-file').setInputFiles({
     name:'preferenze.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
@@ -2466,6 +2473,7 @@ async function exercisePreferences(page) {
   await dialog.getByRole('status').filter({hasText:'caricate nella bozza'}).waitFor();
   await dialog.getByText('Impostazioni iniziali delle tavole',{exact:true}).press('Enter');
   assert.equal(await dialog.locator('#preferences-font').inputValue(),'mono');
+  await assertCheckboxTarget('preferences-sheet-grid');
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-preferences-mobile.png')});
   const [file] = await Promise.all([page.waitForEvent('download'),

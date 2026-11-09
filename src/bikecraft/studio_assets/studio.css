@@ -529,7 +529,7 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #drawing[data-pan-mode] * { cursor: inherit; }
 
 #preferences-dialog label.choice { display: flex; align-items: center; gap: 7px; }
-#preferences-dialog label.choice input { width: auto; }
+#preferences-dialog label.choice input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 #preferences-status:empty { display: none; }
 
 :root[data-large-text="true"] { --control-icon-size: 19px; --inspector-icon-size: 21px; }
