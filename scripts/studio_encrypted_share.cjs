@@ -37,7 +37,7 @@ async function exercise(page, context) {
   const exported=page.locator('#share-export-key');
   const [first] = await Promise.all([page.waitForEvent('download'),page.locator('#share-export').press('Enter')]);
   assert.equal(first.suggestedFilename(),'bikecraft.bikecraft-share');
-  const firstKey=await exported.inputValue();assert.match(firstKey,/^[A-Za-z0-9_-]{43}$/);
+  const firstKey=await exported.inputValue();assert.ok(/^[A-Za-z0-9_-]{43}$/.test(firstKey), 'Invalid sharing key format');
   const firstBytes=fs.readFileSync(await first.path());const firstProject=open(firstBytes,Buffer.from(firstKey,'base64url'));
   if (process.env.BIKECRAFT_SHARE_INTEROP_DIR) {
     fs.writeFileSync(path.join(process.env.BIKECRAFT_SHARE_INTEROP_DIR,'browser.bikecraft-share'),firstBytes);
@@ -48,7 +48,7 @@ async function exercise(page, context) {
   assert.equal(firstBytes.includes(Buffer.from(firstKey)),false);
   const [second] = await Promise.all([page.waitForEvent('download'),page.locator('#share-export').press('Enter')]);
   const secondKey=await exported.inputValue();const secondBytes=fs.readFileSync(await second.path());
-  assert.notEqual(firstKey,secondKey);assert.notDeepEqual(firstBytes.subarray(header.length,header.length+12),secondBytes.subarray(header.length,header.length+12));
+  assert.ok(firstKey!==secondKey, 'Sharing key was reused');assert.notDeepEqual(firstBytes.subarray(header.length,header.length+12),secondBytes.subarray(header.length,header.length+12));
   assert.deepEqual(open(secondBytes,Buffer.from(secondKey,'base64url')),firstProject);
   const interop=process.env.BIKECRAFT_SHARE_INTEROP_DIR;
   const key=interop ? Buffer.from(fs.readFileSync(path.join(interop,'host.key'),'utf8').trim(),'base64url') : crypto.randomBytes(32);
@@ -82,6 +82,10 @@ async function exercise(page, context) {
   assert.deepEqual(await page.evaluate(()=>window.__sharePreview.document),previous);
   await confirmOpen(true);await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>window.__sharePreview.document.geometry.name==='Copia cifrata indipendente');
+  if (interop) {
+    const expected=JSON.parse(fs.readFileSync(path.join(interop,'host-project.json'),'utf8'));
+    assert.deepEqual(await page.evaluate(()=>window.__sharePreview.document),expected);
+  }
   await page.waitForFunction(()=>!document.querySelector('#share-import-key').value && !document.querySelector('#share-export-key').value);
   assert.equal(await input.inputValue(),'');assert.equal(await exported.inputValue(),'');
   assert.equal((await page.evaluate(()=>JSON.stringify(localStorage))).includes(firstKey),false);

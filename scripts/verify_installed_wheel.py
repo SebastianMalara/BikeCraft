@@ -38,6 +38,15 @@ def installed_entry_points():
 
 
 async def check_studio(cli, working, env):
+    source = json.loads((SCRIPTS.parent / 'tests/fixtures/core_contract/v1/road.json').read_text())
+    source['geometry']['name'] = 'Copia cifrata indipendente'
+    (working / 'host-source.json').write_text(json.dumps(source), encoding='utf-8')
+    subprocess.run([cli, 'share-export', working / 'host-source.json', working / 'host.bikecraft-share',
+                    '--key-file', working / 'host.key'], cwd=working, env=env, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    subprocess.run([cli, 'share-open', working / 'host.bikecraft-share', '--key-file', working / 'host.key',
+                    '--output', working / 'host-project.json'], cwd=working, env=env, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
     studio = await asyncio.create_subprocess_exec(
         cli, "studio", "--port", "0", cwd=working, env=env,
         stdout=asyncio.subprocess.PIPE,
@@ -55,6 +64,13 @@ async def check_studio(cli, working, env):
         )
         if await runner.wait():
             raise RuntimeError("Installed Studio Worker recovery test failed.")
+        share = await asyncio.create_subprocess_exec(
+            'node', SCRIPTS / 'studio_encrypted_share.cjs', cwd=working,
+            env={**env, 'BIKECRAFT_STUDIO_URL': match[1], 'BIKECRAFT_SHARE_INTEROP_DIR': str(working)},
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+        )
+        if await share.wait():
+            raise RuntimeError('Installed Studio encrypted-sharing test failed.')
         return json.loads(witness.read_text(encoding="utf-8"))
     finally:
         if studio.returncode is None:
@@ -190,6 +206,39 @@ async def check_imports(cli, working, env, witnesses, session):
     return results
 
 
+async def check_sharing(cli, working, env, session):
+    async def open_mcp(data, key):
+        return await asyncio.wait_for(session.call_tool('project_share_open', {
+            'file_base64': base64.b64encode(data).decode('ascii'), 'key': key,
+        }), timeout=20)
+
+    for prefix in ('host', 'browser'):
+        data = (working / f'{prefix}.bikecraft-share').read_bytes()
+        key = (working / f'{prefix}.key').read_text().strip()
+        expected = json.loads((working / f'{prefix}-project.json').read_text())
+        response = await open_mcp(data, key)
+        assert not response.isError and decode_result(response)['document'] == expected, 'MCP share open failed'
+        cli_document = subprocess.check_output([cli, 'share-open', working / f'{prefix}.bikecraft-share',
+                                                '--key-file', working / f'{prefix}.key'],
+                                               cwd=working, env=env, timeout=20)
+        assert json.loads(cli_document) == expected, 'CLI share open failed'
+        wrong_key = ('A' if key[0] != 'A' else 'B') + key[1:]
+        changed = data[:-1] + bytes([data[-1] ^ 1])
+        assert (await open_mcp(data, wrong_key)).isError, 'MCP accepted wrong key'
+        assert (await open_mcp(changed, key)).isError, 'MCP accepted tampered share'
+
+    exported = await asyncio.wait_for(session.call_tool('project_share_export', {'document': expected}), timeout=20)
+    assert not exported.isError, 'MCP share export failed'
+    payload = decode_result(exported)
+    (working / 'mcp.bikecraft-share').write_bytes(base64.b64decode(payload['file_base64'], validate=True))
+    (working / 'mcp.key').write_text(payload['key'], encoding='ascii')
+    opened = subprocess.check_output([cli, 'share-open', working / 'mcp.bikecraft-share',
+                                      '--key-file', working / 'mcp.key'], cwd=working, env=env, timeout=20)
+    assert json.loads(opened) == expected, 'CLI could not open MCP share'
+    return {'cli_to_browser_mcp': True, 'browser_to_cli_mcp': True, 'mcp_to_cli': True,
+            'wrong_key_and_tamper_rejected': True}
+
+
 async def check_hosts(cli, mcp, working, env, witness):
     request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
     cli_reply = native_preview(cli, working, env, request)
@@ -203,6 +252,7 @@ async def check_hosts(cli, mcp, working, env, witness):
             legacy = await check_legacy(cli, working, env, witness["legacy"], session)
             imports = await check_imports(cli, working, env, witness["imports"], session)
             miter = await check_miter(cli, working, env, witness["legacy"], session)
+            sharing = await check_sharing(cli, working, env, session)
 
     assert cli_reply == mcp_reply, "Installed CLI and MCP responses differ"
     assert {row["fixture"] for row in legacy} == {
@@ -232,12 +282,14 @@ async def check_hosts(cli, mcp, working, env, witness):
         "legacy_browser_reopens": legacy,
         "host_import_replays": imports,
         "legacy_miter_pdf": miter,
+        "encrypted_sharing": sharing,
         "comparison_scope": {
             "cli_mcp_preview": "exact native response envelope for each listed fixture",
             "browser_preview": ["document", "controls.reach", "controls.stack", "metrics.wheelbase"],
             "host_import": "exact CLI/MCP imported document for each listed input and preset",
             "host_import_implementation": "Python host adapters",
             "miter": "legacy road top-head A4 PDF: exact CLI/MCP/WASM bytes and MCP/WASM source, target and export metadata",
+            "encrypted_sharing": "CLI share to offline Studio and MCP; Studio share to CLI and MCP; MCP share to CLI; wrong key and tamper rejected in Studio and MCP",
             "limits": ["Only the listed legacy and import fixtures are covered.",
                        "Browser comparison does not compare every preview field or every operation.",
                        "This report does not establish readiness to remove the Python reference solver."],

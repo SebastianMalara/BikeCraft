@@ -75,6 +75,12 @@ export restituiti da MCP e WASM. Un nome di giunto non valido viene rifiutato
 da tutti e tre; i meccanismi e i messaggi di errore possono differire. Questa
 prova non copre tutti i giunti, formati o progetti.
 
+La stessa verifica scambia una condivisione cifrata locale tra la CLI installata,
+Studio offline e gli strumenti MCP nominati: CLI verso Studio e MCP, Studio
+verso CLI e MCP, MCP verso CLI. Controlla anche il rifiuto di chiavi errate e
+file alterati in Studio e MCP. Il rapporto contiene solo gli esiti, non chiavi
+o file cifrati; i file temporanei sono eliminati al termine della verifica.
+
 Questa prova usa il binario incluso nella wheel. Il confronto delle altre
 operazioni e viste rimane
 nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).

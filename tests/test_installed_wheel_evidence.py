@@ -103,3 +103,18 @@ async def test_miter_witness_rejects_mismatched_export(monkeypatch, tmp_path):
     browser['result']['template_export'] = {'content_base64': base64.b64encode(b'%PDF-other').decode()}
     with pytest.raises(AssertionError, match='Miter PDFs differ'):
         await verifier.check_miter('cli', tmp_path, {}, witness, MiterSession())
+
+
+@pytest.mark.asyncio
+async def test_sharing_witness_rejects_mcp_accepting_bad_key(monkeypatch, tmp_path):
+    for prefix in ('host', 'browser'):
+        (tmp_path / f'{prefix}.bikecraft-share').write_bytes(b'ciphertext')
+        (tmp_path / f'{prefix}.key').write_text('A' * 43)
+        (tmp_path / f'{prefix}-project.json').write_text('{}')
+    class Session:
+        async def call_tool(self, name, payload):
+            return SimpleNamespace(isError=False, payload={'document': {}})
+    monkeypatch.setattr(verifier, 'decode_result', lambda response: response.payload)
+    monkeypatch.setattr(verifier.subprocess, 'check_output', lambda *args, **kwargs: b'{}')
+    with pytest.raises(AssertionError, match='accepted wrong key'):
+        await verifier.check_sharing('cli', tmp_path, {}, Session())
