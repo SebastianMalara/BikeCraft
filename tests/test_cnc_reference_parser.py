@@ -345,6 +345,17 @@ M2
         check_full_precision_xa(short_and_rotary, motions, {**machine, 'a_max_deg_min':899.9})
 
 
+def assert_y_still(report):
+    """Y must stay at zero in every sample of the contiguous HAL trace.
+
+    summarize() already rejects gaps and rows without exactly X, Y, Z, A, so
+    these extremes and the peak rate cover the whole trace, not only the
+    initial, paused and final checkpoints.
+    """
+    assert report['samples'] > 1
+    assert report['y'] == {'minimum': 0., 'maximum': 0., 'peak_rate': 0.}
+
+
 def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
     python = os.environ.get('BIKECRAFT_LINUXCNC_SIMULATOR')
     if not python:
@@ -359,6 +370,7 @@ def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
         report = json.loads(result.stdout)
         assert report['initial'] == report['paused'] == [0., 0., 0., 0.]
         assert report['samples'] > 1_000
+        assert_y_still(report)
         min_x, min_z, min_a = report['minimum_xza']
         max_x, max_z, max_a = report['maximum_xza']
         assert machine['x_range_mm'][0] <= min_x < max_x <= machine['x_range_mm'][1]
@@ -404,6 +416,7 @@ def test_linuxcnc_virtual_planner_rejects_profile_beyond_travel(tmp_path):
     assert re.search(r"(?:X's|axis X|joint 0(?:'s)?) positive limit",
                      report['rejected'], re.IGNORECASE), report
     assert report['position'] == [0., 0., 0., 0.]
+    assert_y_still(report)
 
 
 def test_linuxcnc_virtual_planner_rejects_drill_retract_beyond_z_travel(tmp_path):
@@ -431,6 +444,7 @@ def test_linuxcnc_virtual_planner_rejects_drill_retract_beyond_z_travel(tmp_path
     assert report['initial'] == report['paused'] == report['position'] == [0., 0., 0., 0.]
     assert report['samples'] > 1
     assert report['minimum_xza'] == report['maximum_xza'] == [0., 0., 0.]
+    assert_y_still(report)
 
 
 def test_real_cli_programs_never_command_y_and_decoders_reject_it(tmp_path):

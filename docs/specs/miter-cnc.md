@@ -152,8 +152,17 @@ ingresso virtuale. Il profilo non carica driver hardware e usa una tabella
 parametri nuova. La prova verifica l'arresto M0 prima di qualsiasi
 spostamento, l'arrivo a destinazione, i limiti dichiarati e la retrazione Z
 durante l'indicizzazione X/A. Il campionatore HAL registra X, Z e A nello
-stesso ciclo nominale da 1 ms. La prova respinge lacune nella traccia e usa
-una tolleranza di 0,001 mm sulla retrazione.
+stesso ciclo nominale da 1 ms, insieme a Y. La prova respinge lacune nella
+traccia e righe senza esattamente X, Y, Z, A, e usa una tolleranza di 0,001 mm
+sulla retrazione.
+
+Per tutti e tre i programmi (`chain-start`, `chain-end`, `top-drill`) e per i
+due rifiuti, minimo, massimo e velocità di picco di Y su **ogni campione**
+della traccia HAL contigua devono essere esattamente 0: non solo nelle posizioni
+iniziale, in pausa e finale. Un controllo di sensibilità manuale (programma
+`G1 Y5` dopo M0) ha dato Y massimo 5 e velocità di picco 5 mm/s.
+Il perimetro è il comando virtuale: il giunto Y è presente ma fermo; la prova
+non dice nulla su finecorsa Y, azionamenti o macchina reale.
 [Campionatore HAL](https://www.linuxcnc.org/docs/2.9/html/man/man9/sampler.9.html)
 
 Una seconda prova carica un programma generato con un profilo che

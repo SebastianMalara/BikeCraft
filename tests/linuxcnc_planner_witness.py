@@ -64,7 +64,7 @@ TOOL_TABLE = simulation.tbl
 """
     hal = """loadrt [KINS]KINEMATICS
 loadrt [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
-loadrt sampler depth=8192 cfg=fff
+loadrt sampler depth=8192 cfg=ffff
 addf motion-command-handler servo-thread
 addf motion-controller servo-thread
 addf sampler.0 servo-thread
@@ -79,7 +79,7 @@ net change iocontrol.0.tool-change => iocontrol.0.tool-changed
         ini += f'[AXIS_{axis}]\n{limits}[JOINT_{joint}]\nTYPE = {axis_type}\n{limits}'
         ini += 'HOME = 0\nFERROR = 1\nMIN_FERROR = 0.05\n'
         hal += f'net virtual-{axis} joint.{joint}.motor-pos-cmd => joint.{joint}.motor-pos-fb\n'
-    for index, axis in enumerate('XZA'):
+    for index, axis in enumerate('XYZA'):
         hal += f'net virtual-{axis} => sampler.0.pin.{index}\n'
     (directory / 'virtual.ini').write_text(ini)
     (directory / 'virtual.hal').write_text(hal)
@@ -179,29 +179,34 @@ def run(directory, program):
 
 
 def summarize(path):
+    """Summarize the HAL trace: columns are the sample index, then X, Y, Z, A."""
     with path.open() as trace:
         previous_index, *initial = map(float, next(trace).split())
+        if len(initial) != 4:
+            raise RuntimeError('HAL trace is incomplete')
         previous = initial
         minimum = initial.copy()
         maximum = initial.copy()
-        peak_rate = [0.] * 3
+        peak_rate = [0.] * 4
         indexing_z = None
         samples = 1
         for line in trace:
             index, *point = map(float, line.split())
-            if index != previous_index + 1 or len(point) != 3:
+            if index != previous_index + 1 or len(point) != 4:
                 raise RuntimeError('HAL trace is incomplete')
             rates = [abs(b - a) / SERVO_SECONDS for a, b in zip(previous, point, strict=True)]
             for axis, value in enumerate(point):
                 minimum[axis] = min(minimum[axis], value)
                 maximum[axis] = max(maximum[axis], value)
                 peak_rate[axis] = max(peak_rate[axis], rates[axis])
-            if rates[0] > .005 or rates[2] > .005:
-                indexing_z = point[1] if indexing_z is None else min(indexing_z, point[1])
+            if rates[0] > .005 or rates[3] > .005:
+                indexing_z = point[2] if indexing_z is None else min(indexing_z, point[2])
             previous, previous_index = point, index
             samples += 1
-    return dict(samples=samples, minimum_xza=minimum, maximum_xza=maximum,
-                peak_rate_xza=peak_rate, minimum_z_during_index=indexing_z)
+    pick = lambda values: [values[0], values[2], values[3]]
+    return dict(samples=samples, minimum_xza=pick(minimum), maximum_xza=pick(maximum),
+                peak_rate_xza=pick(peak_rate), minimum_z_during_index=indexing_z,
+                y=dict(minimum=minimum[1], maximum=maximum[1], peak_rate=peak_rate[1]))
 
 
 if not Path('/.dockerenv').is_file() or os.geteuid() == 0:
