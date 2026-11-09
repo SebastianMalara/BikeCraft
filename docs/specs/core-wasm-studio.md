@@ -48,8 +48,19 @@ stessa prova sugli asset della wheel e confronta documento salvato,
 reach, stack e interasse con l’anteprima Rust nativa delle fixture
 originali. Il confronto MCP riguarda il progetto modificato nella
 prova offline, mentre questa prova di riapertura riguarda solo i
-progetti JSON locali. Gli import BCAD/CSV e le build CAD passano per
-l’host e restano fuori da questa verifica.
+progetti JSON locali.
+
+La prova separata `hostImportReplay` usa gli endpoint HTTP locali per
+un BCAD 15.0 e per la seconda riga di un CSV con preset di mappatura v1.
+Controlla il rifiuto dei file malformati, l’impronta del file sorgente,
+l’origine del documento e la provenienza delle quote. Il parser è un
+adattatore Python dell’host. Dopo l’anteprima d’importazione il browser
+passa offline, conferma il documento normalizzato con il Worker WASM,
+lo salva e lo riapre senza richieste. Dalla wheel installata, le CLI
+`import-bcad` e `import-csv` rileggono gli stessi file. L’anteprima Rust
+nativa confronta il documento completo, reach, stack e interasse con
+quelli di Studio. La prova riguarda questi formati e preset, mentre
+le build CAD restano una verifica host separata.
 
 Il [report registrato](../research/core-wasm-baseline.json), rigenerabile in `build/wasm/parity-report.json`, conserva versioni, revisione e stato del checkout, impronte degli asset e degli input, campioni e ambiente. Le misure comprendono inizializzazione del modulo e del motore, p95 di solve e preview a caldo, dimensione dei corpi scaricati e memoria lineare WASM. Non rappresentano memoria totale del browser, rendering o latenza percepita dell'interfaccia; non dimostrano un'accelerazione rispetto a Python.
 

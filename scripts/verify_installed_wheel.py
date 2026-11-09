@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare an offline-edited project and representative legacy reopens in an installed wheel."""
+"""Verify offline editing, legacy reopens and host imports in an installed wheel."""
 import asyncio
 import hashlib
 import json
@@ -98,6 +98,35 @@ def check_legacy(cli, working, env, witnesses):
     return results
 
 
+def check_imports(cli, working, env, witnesses):
+    root = SCRIPTS.parent
+    results = []
+    for witness in witnesses:
+        kind = witness["format"]
+        source = root / witness["source"]
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == witness["sha256"], source
+        if kind == "bcad":
+            options = ["--preset", witness["preset"]]
+        else:
+            options = ["--preset", root / witness["preset"], "--row", "1"]
+        imported = json.loads(subprocess.check_output(
+            [cli, "import-" + kind, source, *options, "--document"],
+            cwd=working, env=env, text=True, timeout=20,
+        ))
+        request = preview_request(imported, "side", "installed-wheel-import-" + kind)
+        native = native_preview(cli, working, env, request)["result"]
+        compare_preview(native, witness, kind)
+        results.append({
+            "format": kind,
+            "source_sha256": witness["sha256"],
+            "origin_format": native["document"]["origin_format"],
+            "reach_reference": native["document"]["evidence"]["reach"]["reference"],
+            "reach_mm": native["controls"]["reach"],
+            "wheelbase_mm": native["metrics"]["wheelbase"],
+        })
+    return results
+
+
 async def check_hosts(cli, mcp, working, env, witness):
     request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
     cli_reply = native_preview(cli, working, env, request)
@@ -120,6 +149,7 @@ async def check_hosts(cli, mcp, working, env, witness):
         "stack_mm": native["controls"]["stack"],
         "wheelbase_mm": native["metrics"]["wheelbase"],
         "legacy_browser_reopens": check_legacy(cli, working, env, witness["legacy"]),
+        "host_import_replays": check_imports(cli, working, env, witness["imports"]),
     }, indent=2))
 
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Run against a local Studio server with Playwright available in NODE_PATH.
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -312,6 +313,29 @@ async function offlineEditing(browser) {
 }
 
 
+async function observeProjectPreview(page) {
+  await page.addInitScript(() => {
+    window.__projectPreviews = [];
+    document.addEventListener('bikecraft:preview', ({ detail: { document, controls, metrics } }) => {
+      window.__projectPreviews.push({ document, controls, metrics });
+    });
+  });
+}
+
+async function reopenProject(page, name, buffer) {
+  const count = await page.evaluate(() => window.__projectPreviews.length);
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('#open').press('Enter'),
+  ]);
+  await chooser.setFiles({ name, mimeType: 'application/json', buffer });
+  await page.waitForFunction((previous) => window.__projectPreviews.length > previous &&
+    document.querySelector('#status').textContent === 'Progetto aperto.', count);
+  await waitReady(page);
+  assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
+  return page.evaluate(() => window.__projectPreviews.at(-1));
+}
+
 async function legacyProjectReplay(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
   const fixtures = [
@@ -321,12 +345,7 @@ async function legacyProjectReplay(browser) {
   ];
   const cases = [];
   try {
-    await page.addInitScript(() => {
-      window.__legacyPreviews = [];
-      document.addEventListener('bikecraft:preview', ({ detail: { document, controls, metrics } }) => {
-        window.__legacyPreviews.push({ document, controls, metrics });
-      });
-    });
+    await observeProjectPreview(page);
     await page.goto(studioUrl.href);
     await waitReady(page);
     const attemptedRequests = [];
@@ -334,25 +353,11 @@ async function legacyProjectReplay(browser) {
     await page.context().setOffline(true);
     await page.context().route('**/*', (route) => route.abort());
 
-    async function open(name, buffer) {
-      const count = await page.evaluate(() => window.__legacyPreviews.length);
-      const [chooser] = await Promise.all([
-        page.waitForEvent('filechooser'),
-        page.locator('#open').press('Enter'),
-      ]);
-      await chooser.setFiles({ name, mimeType: 'application/json', buffer });
-      await page.waitForFunction((previous) => window.__legacyPreviews.length > previous &&
-        document.querySelector('#status').textContent === 'Progetto aperto.', count);
-      await waitReady(page);
-      assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
-      return page.evaluate(() => window.__legacyPreviews.at(-1));
-    }
-
     for (const fixture of fixtures) {
       const name = path.basename(fixture);
       const buffer = await fs.readFile(path.resolve(__dirname, fixture));
       const source = JSON.parse(buffer);
-      const preview = await open(name, buffer);
+      const preview = await reopenProject(page, name, buffer);
       const rendered = await drawing(page);
       const originalFrame = source.frame?.geometry ?? source;
       const savedFrame = preview.document.frame ?? preview.document;
@@ -377,7 +382,7 @@ async function legacyProjectReplay(browser) {
       const bytes = await fs.readFile(await download.path());
       const saved = JSON.parse(bytes);
       assert.deepEqual(saved, preview.document, name + ' download');
-      assert.deepEqual(await open(download.suggestedFilename(), bytes), preview, name + ' reopen');
+      assert.deepEqual(await reopenProject(page, download.suggestedFilename(), bytes), preview, name + ' reopen');
       assert.equal(await drawing(page), rendered, name + ' side drawing');
       cases.push({ name, source, saved, preview });
     }
@@ -386,6 +391,98 @@ async function legacyProjectReplay(browser) {
   } finally {
     await page.close();
   }
+}
+
+
+async function hostImportReplay(browser) {
+  const cases = [
+    { format: 'bcad', source: 'tests/fixtures/core_contract/v1/bcad_geometry.bcad', preset: 'road',
+      invalid: '<properties>', error: /XML non valido/, origin: 'bikecad_bcad', reach: 392.3 },
+    { format: 'csv', source: 'examples/geometry-table-multi.csv', preset: 'examples/import-presets/geometry-table-v1.json',
+      invalid: 'Reach,Stack\n402,600\n', error: /Mapped columns absent/, origin: 'tabular_csv', reach: 402 },
+  ];
+  const results = [];
+  for (const { format, source, preset, invalid, error, origin, reach } of cases) {
+    const page = await newPage(browser, { width: 390, height: 844 });
+    try {
+      await observeProjectPreview(page);
+      await page.goto(studioUrl.href);
+      await waitReady(page);
+      const count = await page.evaluate(() => window.__projectPreviews.length);
+      await page.locator('#open-csv').press('Enter');
+      const dialog = page.locator('#csv-dialog');
+      const file = dialog.locator('#csv-file');
+      await dialog.locator('#import-format').selectOption(format);
+      if (format === 'csv') {
+        await dialog.locator('#csv-preset').setInputFiles(path.resolve(__dirname, '..', preset));
+        await dialog.locator('#csv-row').fill('2');
+      } else {
+        await dialog.locator('#bcad-preset').selectOption(preset);
+      }
+      async function review(status) {
+        const [response] = await Promise.all([
+          page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/import-' + format &&
+            reply.request().method() === 'POST'),
+          dialog.getByRole('button', { name: 'Verifica importazione' }).press('Enter'),
+        ]);
+        assert.equal(response.status(), status, format);
+        return response.json();
+      }
+      const accept = dialog.locator('#accept-csv');
+      const bytes = await fs.readFile(path.resolve(__dirname, '..', source));
+      const mimeType = format === 'csv' ? 'text/csv' : 'application/xml';
+      const name = path.basename(source);
+      await file.setInputFiles({ name, mimeType, buffer: Buffer.from(invalid) });
+      await review(422);
+      await dialog.getByRole('alert').getByText(error).waitFor();
+      assert.equal(await accept.isVisible(), false);
+
+      await file.setInputFiles({ name, mimeType, buffer: bytes });
+      const host = await review(200);
+      await dialog.locator('#csv-review-title').waitFor();
+      assert.equal(await page.evaluate(() => window.__projectPreviews.length), count);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      assert.equal(host.import_report[format + '_sha256'], sha256);
+      if (format === 'bcad') {
+        assert.equal(host.import_report.source_version, '15.0');
+        assert.equal(host.import_report.preset, preset);
+        assert.equal(host.document.evidence.source_id.reference, 'bcad-sha256:' + sha256);
+        assert.equal(host.document.evidence.reach.reference,
+          'bcad-sha256:' + sha256 + ';property=FCD textfield;selector=Top tube front center measure style=3');
+      } else {
+        assert.equal(host.import_report.row, 1);
+        assert.match(host.import_report.preset_id, /^[0-9a-f]{64}$/);
+        assert.equal(host.document.evidence.reach.reference,
+          'csv-sha256:' + sha256 + ';row=1;column=Reach;preset-sha256:' + host.import_report.preset_id);
+      }
+      assert.equal(host.document.origin_format, origin);
+      assert.equal(host.document.evidence.reach.basis, 'imported');
+      assert.equal(host.document.geometry.reach, reach);
+
+      const attemptedRequests = [];
+      page.on('request', request => attemptedRequests.push(request.url()));
+      await page.context().setOffline(true);
+      await accept.press('Enter');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(previous => window.__projectPreviews.length > previous, count);
+      const preview = await page.evaluate(() => window.__projectPreviews.at(-1));
+      assert.deepEqual(preview.document, host.document, format + ' confirmed document');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#save').press('Enter'),
+      ]);
+      const downloaded = await fs.readFile(await download.path());
+      const saved = JSON.parse(downloaded);
+      assert.deepEqual(saved, preview.document, format + ' saved document');
+      assert.deepEqual(await reopenProject(page, download.suggestedFilename(), downloaded), preview,
+        format + ' reopened preview');
+      assert.deepEqual(attemptedRequests, []);
+      results.push({ format, source, preset, sha256, saved, preview });
+    } finally {
+      await page.close();
+    }
+  }
+  return results;
 }
 
 
@@ -437,11 +534,14 @@ async function run() {
   try {
     const outcomes = new Map();
     for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing,
-      englishRecovery, legacyProjectReplay]) {
+      englishRecovery, legacyProjectReplay, hostImportReplay]) {
       const outcome = await scenario(browser);
       outcomes.set(scenario, outcome);
       const report = { name: scenario.name, passed: true };
       if (scenario === legacyProjectReplay) report.fixtures = outcome.map(({ name }) => name);
+      if (scenario === hostImportReplay) {
+        report.fixtures = outcome.map(({ format, source, sha256 }) => ({ format, source, sha256 }));
+      }
       results.scenarios.push(report);
       console.log('Passed ' + scenario.name);
     }
@@ -449,7 +549,7 @@ async function run() {
     assert.deepEqual(pageErrors, []);
     if (installedWheelWitness) {
       await fs.writeFile(installedWheelWitness, JSON.stringify({
-        ...outcomes.get(offlineEditing), legacy: outcomes.get(legacyProjectReplay),
+        ...outcomes.get(offlineEditing), legacy: outcomes.get(legacyProjectReplay), imports: outcomes.get(hostImportReplay),
       }));
     }
   } finally {
