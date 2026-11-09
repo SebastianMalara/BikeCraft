@@ -288,3 +288,32 @@ NODE_PATH=/percorso/node_modules PLAYWRIGHT_BROWSERS_PATH=/percorso/browser \
 Questa procedura costruisce un candidato locale; la verifica reale su Debian,
 le sue librerie e le dipendenze nella wheelhouse è necessaria prima di
 attribuire supporto a quella piattaforma.
+
+### Matrice delle prove disponibili
+
+`scripts/core_readiness_matrix.py` riassume l'inventario e, quando disponibili,
+i report già generati dal confronto WASM e dalla verifica della wheel installata:
+
+```sh
+python scripts/core_readiness_matrix.py \
+  --parity build/wasm/parity-report.json \
+  --installed /percorso/installed-wheel-report.json \
+  --expected-revision COMMIT_COMPLETO \
+  --output build/readiness-matrix.json
+```
+
+I due report sono facoltativi. La matrice conserva per ogni operazione testimoni,
+esiti, confronto dichiarato, fixture e numero di casi confrontati anche con il
+riferimento Python; riporta separatamente presentazione, riaperture legacy e
+importazioni host. Le tolleranze e i campi dichiarati informativi provengono
+dall'inventario; i messaggi diagnostici possono differire anche quando codice e
+percorso del primo errore coincidono. Il riepilogo indica i report assenti,
+revisioni diverse o sporche, e confronta gli hash WASM dove entrambi i report
+li contengono. Il report wheel corrente non registra la revisione sorgente:
+hash uguali non dimostrano da soli provenienza comune. Gli SHA-256 degli input
+consentono di identificare i report riassunti, non di autenticarli.
+
+I casi registrati sono prove circoscritte, non una certificazione di parità
+complessiva o una decisione di rimuovere il riferimento Python. BCAD e CSV,
+catalogo, orchestrazione CAD e i percorsi host indicati restano Python; un
+flusso che passa anche dal core non elimina tale dipendenza.
