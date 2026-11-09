@@ -167,3 +167,73 @@ def test_cli_relay_roundtrip_and_revocation(tmp_path):
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+@pytest.mark.asyncio
+async def test_mcp_relay_explicit_roundtrip_and_revocation(tmp_path, capfd):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft import share_relay
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    owner, reader, key, encrypted, received, denied = (tmp_path/name for name in
+        ('owner', 'reader', 'key', 'encrypted', 'received', 'denied'))
+    relay.generate_token(owner)
+    source = Path('tests/fixtures/core_contract/v1/assembly_flat.json')
+    subprocess.run([sys.executable,'-m','bikecraft.cli','share-export',str(source),str(encrypted),
+                    '--key-file',str(key)],env=env,check=True,capture_output=True,timeout=30)
+    try:
+        server=share_relay.create_share_relay(tmp_path/'relay.sqlite',owner,0)
+    except PermissionError:
+        pytest.skip('Needs local HTTP loopback bind permission')
+    thread=threading.Thread(target=server.serve_forever,daemon=True)
+    thread.start()
+    try:
+        origin=f'http://127.0.0.1:{server.server_port}'
+        async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read,write):
+            async with ClientSession(read,write) as session:
+                await session.initialize()
+                tools={tool.name:tool for tool in (await session.list_tools()).tools}
+                assert {'project_share_publish','project_share_fetch','project_share_revoke'} <= tools.keys()
+                schema=tools['project_share_publish'].inputSchema['properties']
+                assert schema['origin']['type']=='string' and schema['owner_token_path']['type']=='string'
+                assert schema['ttl_seconds']['type']=='integer'
+                publish={'origin':origin,'share_path':str(encrypted),'owner_token_path':str(owner),
+                         'read_token_path':str(reader),'ttl_seconds':60}
+                bad=await session.call_tool('project_share_publish',{**publish,'origin':'http://example.com'})
+                assert bad.isError and not reader.exists()
+                plaintext=tmp_path/'plain.json';plaintext.write_text('{"project":true}')
+                bad=await session.call_tool('project_share_publish',{**publish,'share_path':str(plaintext)})
+                assert bad.isError and not reader.exists()
+                published=await session.call_tool('project_share_publish',publish)
+                assert not published.isError
+                record=decode_result(published);url=record['url']
+                assert record['expires_at'] > 0 and url.startswith(origin+'/v1/shares/')
+                assert reader.stat().st_mode & 0o777 == 0o600
+                secrets=[p.read_text().strip() for p in (owner,reader,key)]
+                assert all(secret not in published.model_dump_json() for secret in secrets)
+                for bad_args in ({**publish,'owner_token_path':secrets[0], 'read_token_path':str(tmp_path/'unused')},
+                                 {**publish,'ttl_seconds':[secrets[0]], 'read_token_path':str(tmp_path/'unused')},
+                                 {**publish,'origin':[secrets[0]], 'read_token_path':str(tmp_path/'unused')}):
+                    bad=await session.call_tool('project_share_publish',bad_args)
+                    assert bad.isError and all(secret not in bad.model_dump_json() for secret in secrets)
+                collision=await session.call_tool('project_share_publish',publish)
+                assert collision.isError and reader.exists()
+                assert all(secret not in collision.model_dump_json() for secret in secrets)
+                downloaded=await session.call_tool('project_share_fetch',{'url':url,'read_token_path':str(reader),
+                                                                          'destination':str(received)})
+                assert not downloaded.isError and decode_result(downloaded)=={'saved':True}
+                assert received.read_bytes()==encrypted.read_bytes()
+                assert private_share.open_share(received.read_bytes(),key.read_text()) == private_share.open_share(encrypted.read_bytes(),key.read_text())
+                revoked=await session.call_tool('project_share_revoke',{'url':url,'owner_token_path':str(owner)})
+                assert not revoked.isError and decode_result(revoked)=={'revoked':True}
+                rejected=await session.call_tool('project_share_fetch',{'url':url,'read_token_path':str(reader),
+                                                                         'destination':str(denied)})
+                assert rejected.isError and not denied.exists()
+                for response in (downloaded,revoked,rejected):
+                    assert all(secret not in response.model_dump_json() for secret in secrets)
+                captured=capfd.readouterr()
+                assert all(secret not in captured.out+captured.err for secret in secrets)
+    finally:
+        server.shutdown();thread.join(timeout=5);server.server_close()

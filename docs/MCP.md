@@ -39,6 +39,9 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_archive_get` | revision | Progetto archiviato completo dopo verifica dell’impronta. |
 | `project_share_export` | document | Cifra un progetto per la consegna offline. Restituisce file Base64 e chiave sensibile separati. [Contratto](specs/project-archive.md#condivisione-privata-offline) |
 | `project_share_open` | file_base64, key | Autentica e riapre un progetto cifrato. [Contratto](specs/project-archive.md#condivisione-privata-offline) |
+| `project_share_publish` | origin, share_path, owner_token_path, read_token_path, ttl_seconds facoltativo | Pubblica esplicitamente una busta locale; restituisce URL e scadenza, salva il token di lettura in un nuovo file privato. |
+| `project_share_fetch` | url, read_token_path, destination | Scarica la busta in un nuovo file locale senza decifrarla. |
+| `project_share_revoke` | url, owner_token_path | Revoca i download futuri della condivisione. |
 | `project_task_change_stem` | document, parameters, context, archive facoltativo | Propone il cambio di attacco manubrio e verifica lunghezza, angolo e spostamento del morsetto. |
 | `project_task_check_cage` | document, parameters, context, archive facoltativo | Verifica l’allineamento nominale di un portaborraccia rispetto agli attacchi. |
 | `project_task_import_yoke` | document, parameters, step_base64, context, archive facoltativo | Importa e misura uno yoke STEP in SolidCraft isolato. |

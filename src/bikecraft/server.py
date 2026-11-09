@@ -1,9 +1,9 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
 import tempfile
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
-from pydantic import StrictBool, StrictFloat
+from pydantic import Field, StrictBool, StrictFloat
 from .templates import TemplateKind
 from .catalog import load_catalog, search, export_sqlite
 from .catalog_schema import AssetDatum, Catalog, DimensionFilter
@@ -78,6 +78,63 @@ def project_share_open(file_base64: Any = None, key: Any = None) -> dict:
     if not isinstance(file_base64, str) or not isinstance(key, str):
         raise ValueError('Il file Base64 e la chiave devono essere testo.')
     return {'document': open_share_base64(file_base64, key)}
+
+
+RelayText = Annotated[Any, Field(json_schema_extra={'type':'string'})]
+RelayTTL = Annotated[Any, Field(json_schema_extra={'type':'integer'})]
+
+
+def _relay_path(value: Any) -> Path:
+    # Avoid Pydantic echoing accidental credentials in validation errors.
+    if not isinstance(value, str) or not value or len(value) > 4096 or '\x00' in value:
+        raise ValueError('Percorso locale non valido.')
+    return Path(value)
+
+
+def _relay_url(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError('Indirizzo del servizio non valido.')
+    return value
+
+
+@mcp.tool()
+def project_share_publish(origin: RelayText, share_path: RelayText, owner_token_path: RelayText,
+                          read_token_path: RelayText, ttl_seconds: RelayTTL = 86400) -> dict:
+    """Explicitly publish a local encrypted envelope to a user-selected relay.
+
+    Token paths are local files; their contents and the decryption key are not
+    returned. The read-token file must not already exist. A remote relay uses HTTPS.
+    """
+    from .share_relay_client import publish_share
+    if type(ttl_seconds) is not int:
+        raise ValueError('La durata deve essere un numero intero di secondi.')
+    try:
+        return publish_share(_relay_url(origin), _relay_path(share_path), _relay_path(owner_token_path),
+                             _relay_path(read_token_path), ttl_seconds)
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+
+
+@mcp.tool()
+def project_share_fetch(url: RelayText, read_token_path: RelayText, destination: RelayText) -> dict:
+    """Fetch an encrypted envelope to a new local file, without decrypting it."""
+    from .share_relay_client import fetch_share
+    try:
+        fetch_share(_relay_url(url), _relay_path(read_token_path), _relay_path(destination))
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+    return {'saved': True}
+
+
+@mcp.tool()
+def project_share_revoke(url: RelayText, owner_token_path: RelayText) -> dict:
+    """Explicitly revoke future downloads; already downloaded copies remain readable."""
+    from .share_relay_client import revoke_share
+    try:
+        revoke_share(_relay_url(url), _relay_path(owner_token_path))
+    except (OSError, UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+    return {'revoked': True}
 
 
 @mcp.tool()

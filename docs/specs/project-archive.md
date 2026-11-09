@@ -56,6 +56,18 @@ bikecraft share-revoke URL_RICEVUTO --owner-token-file owner.token
 
 Scadenza e revoca bloccano i download successivi. Una copia già scaricata resta apribile con la chiave. Le righe scadute vengono rimosse al successivo caricamento accettato. La gestione di copie di sicurezza, file di journal e log del proxy dipende da chi opera il relay.
 
+Gli stessi passaggi sono disponibili esplicitamente via MCP tramite
+`project_share_publish(origin, share_path, owner_token_path, read_token_path, ttl_seconds)`,
+`project_share_fetch(url, read_token_path, destination)` e
+`project_share_revoke(url, owner_token_path)`. I percorsi sono sul computer del
+server MCP; non contengono i token stessi. Il tool di pubblicazione restituisce
+solo URL e scadenza e crea il file del token di lettura senza sovrascrivere un
+file esistente. Il download crea un nuovo file e non decifra la busta. La chiave
+di decifratura resta separata e non viene inviata al relay. I controlli di formato
+e dimensione della busta non ne autenticano il contenuto; l'autenticazione avviene
+quando viene aperta con la chiave. Indirizzo e invio sono scelti esplicitamente
+dal chiamante; le stesse restrizioni HTTPS e loopback della CLI si applicano a MCP.
+
 ## Copertura
 
-P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente. Restano archivio pubblico, account e permessi di pubblicazione. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
+P88 è parziale. Sono disponibili archiviazione privata locale, ricerca, riapertura, scambio cifrato offline e distribuzione cifrata tramite relay privato gestito dall’utente via CLI e MCP. Restano archivio pubblico, account e permessi di pubblicazione. Il [registro dei confronti diretti](bikecad-parity-ledger-v1.md) rimane a 3/90. [Archivio online di BikeCAD Pro](https://www.bikecad.ca/opening_and_saving_online)
