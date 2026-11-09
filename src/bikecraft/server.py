@@ -63,10 +63,14 @@ def project_share_export(document: dict) -> dict:
 
 
 @mcp.tool()
-def project_share_open(file_base64: str, key: str) -> dict:
-    """Authenticate an offline project share and return its normalized document."""
+def project_share_open(file_base64: Any = None, key: Any = None) -> dict:
+    """Open an authenticated offline share from Base64 text and a separate text key."""
     from .private_share import open_share_base64
 
+    # Pydantic's standard type errors can echo inputs. Keep these two
+    # arguments out of that formatter and reject wrong types here.
+    if not isinstance(file_base64, str) or not isinstance(key, str):
+        raise ValueError('Il file Base64 e la chiave devono essere testo.')
     return {'document': open_share_base64(file_base64, key)}
 
 

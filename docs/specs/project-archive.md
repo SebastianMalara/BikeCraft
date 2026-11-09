@@ -26,10 +26,10 @@ L’esportazione genera un file `.bikecraft-share` e una chiave casuale separata
 
 ```sh
 bikecraft share-export bici.json progetto.bikecraft-share --key-file chiave.txt
-bikecraft share-open progetto.bikecraft-share --key-file chiave.txt > bici-ricevuta.json
+bikecraft share-open progetto.bikecraft-share --key-file chiave.txt --output bici-ricevuta.json
 ```
 
-I file creati dalla CLI usano permessi 0600 su POSIX e la CLI rifiuta destinazioni esistenti. MCP offre `project_share_export` e `project_share_open` con file Base64 e chiave come valori distinti. Il client MCP riceve la chiave come dato sensibile nel risultato. Usa un client locale di fiducia e tieni separati file e chiave nella consegna.
+L’esportazione e l’apertura con `--output` creano file con permessi 0600 su POSIX e rifiutano destinazioni esistenti. L’apertura scrive solo dopo autenticazione e convalida. Omettendo `--output`, il JSON in chiaro va allo standard output. MCP offre `project_share_export` e `project_share_open` con file Base64 e chiave come valori distinti. Il client MCP riceve la chiave come dato sensibile nel risultato. Usa un client locale di fiducia e tieni separati file e chiave nella consegna.
 
 Il formato v1 contiene i byte ASCII `BikeCraft share v1\n`, con LF finale, 12 byte casuali di nonce e il cifrato AES-256-GCM con tag da 16 byte. L’intestazione è autenticata come dato associato. La chiave è generata da 32 byte casuali e rappresentata in base64url senza padding. Il JSON UTF-8 è limitato a 512.000 byte. Prima di passare il contenuto al parser del progetto, l’apertura autentica tutto il cifrato. Sono verificati file alterati, chiave errata, output esistenti, interscambio CLI/MCP e WebCrypto in entrambi i sensi. [API AES-GCM](https://cryptography.io/en/stable/hazmat/primitives/aead/) · [Web Cryptography API](https://www.w3.org/TR/webcrypto-1/#aes-gcm)
 

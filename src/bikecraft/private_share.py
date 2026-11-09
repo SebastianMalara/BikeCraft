@@ -73,7 +73,14 @@ def open_share(raw: bytes, key: str) -> dict:
                                               raw[data_offset:], HEADER)
     except InvalidTag as exc:
         raise ValueError('Chiave errata o file di condivisione alterato.') from exc
-    return _normalize(json.loads(payload.decode('utf-8')))
+    try:
+        document = json.loads(payload.decode('utf-8'))
+    except (ValueError, RecursionError) as exc:
+        raise ValueError('Il contenuto autenticato non è un progetto JSON valido.') from exc
+    try:
+        return _normalize(document)
+    except RecursionError as exc:
+        raise ValueError('Il contenuto autenticato non è un progetto JSON valido.') from exc
 
 
 def open_share_base64(encoded: str, key: str) -> dict:
@@ -91,11 +98,21 @@ def write_share(document: dict, destination: Path, key_file: Path) -> None:
     if destination.resolve() == key_file.resolve():
         raise ValueError('Usa due percorsi distinti per il file e la chiave.')
     envelope, key = export_share(document)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
     with ExitStack() as cleanup:
-        for path, data in ((key_file, (key + '\n').encode('ascii')), (destination, envelope)):
-            fd = os.open(path, flags, 0o600)
-            cleanup.callback(path.unlink, missing_ok=True)
-            with os.fdopen(fd, 'wb') as stream:
-                stream.write(data)
+        _write_exclusive(key_file, (key + '\n').encode('ascii'), cleanup)
+        _write_exclusive(destination, envelope, cleanup)
         cleanup.pop_all()
+
+
+def write_opened_project(document: dict, destination: Path) -> None:
+    with ExitStack() as cleanup:
+        _write_exclusive(destination, _project_bytes(document) + b'\n', cleanup)
+        cleanup.pop_all()
+
+
+def _write_exclusive(path: Path, data: bytes, cleanup: ExitStack) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+    fd = os.open(path, flags, 0o600)
+    cleanup.callback(path.unlink, missing_ok=True)
+    with os.fdopen(fd, 'wb') as stream:
+        stream.write(data)

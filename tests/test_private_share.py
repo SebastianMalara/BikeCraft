@@ -79,6 +79,16 @@ async def test_cli_and_mcp_share_the_same_files(tmp_path):
         async with ClientSession(read, write) as session:
             await session.initialize()
             file_base64 = base64.b64encode(share.read_bytes()).decode('ascii')
+            secret = key.read_text().strip()
+            for invalid in [
+                {'file_base64': file_base64, 'key': [secret]},
+                {'file_base64': {'key': secret}, 'key': secret},
+                {'key': secret},
+            ]:
+                rejected = await session.call_tool('project_share_open', invalid)
+                assert rejected.isError
+                assert secret not in rejected.model_dump_json()
+                assert secret[:20] not in rejected.model_dump_json()
             opened = await session.call_tool('project_share_open',
                 {'file_base64': file_base64, 'key': key.read_text()})
             assert decode_result(opened)['document'] == expected
@@ -87,6 +97,29 @@ async def test_cli_and_mcp_share_the_same_files(tmp_path):
     key.write_text(exported['key'] + '\n')
     output = subprocess.check_output([*cli, 'share-open', str(share), '--key-file', str(key)], env=env)
     assert json.loads(output) == expected
+
+    opened = tmp_path / 'opened.json'
+    open_cli = [*cli, 'share-open', str(share), '--key-file', str(key), '--output', str(opened)]
+    subprocess.run(open_cli, env=env, check=True)
+    assert json.loads(opened.read_text()) == expected
+    assert stat.S_IMODE(opened.stat().st_mode) == 0o600
+    assert subprocess.run(open_cli, env=env, capture_output=True).returncode != 0
+    assert json.loads(opened.read_text()) == expected
+    key.write_text('A' * 43)
+    opened.unlink()
+    assert subprocess.run(open_cli, env=env, capture_output=True).returncode != 0
+    assert not opened.exists()
+
+
+def test_authenticated_malformed_json_has_a_safe_error():
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    key = bytes(32)
+    iv = bytes(12)
+    nested = b'{"nested":' + b'[' * 2000 + b'0' + b']' * 1999
+    payload = AESGCM(key).encrypt(iv, nested, private_share.HEADER)
+    with pytest.raises(ValueError, match='progetto JSON valido'):
+        private_share.open_share(private_share.HEADER + iv + payload, 'A' * 43)
 
 
 def test_share_is_interoperable_with_webcrypto():

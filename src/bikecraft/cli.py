@@ -244,6 +244,7 @@ def _main():
     share_open=sub.add_parser('share-open', help='Authenticate and open an encrypted project')
     share_open.add_argument('share', type=Path)
     share_open.add_argument('--key-file', type=Path, required=True)
+    share_open.add_argument('--output', type=Path, help='Write a new private JSON file after authentication')
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -643,7 +644,7 @@ def _main():
         write_share(json.loads(raw.decode('utf-8')), args.destination, args.key_file)
         return
     elif args.command == 'share-open':
-        from .private_share import MAX_SHARE_BYTES, open_share
+        from .private_share import MAX_SHARE_BYTES, open_share, write_opened_project
 
         with args.share.open('rb') as stream:
             raw = stream.read(MAX_SHARE_BYTES + 1)
@@ -652,6 +653,9 @@ def _main():
         if len(key) > 64:
             raise ValueError('Il file della chiave di condivisione non è valido.')
         result = open_share(raw, key)
+        if args.output is not None:
+            write_opened_project(result, args.output)
+            return
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':
