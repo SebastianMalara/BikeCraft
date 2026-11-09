@@ -22,6 +22,13 @@ La [scheda di avanzamento](progress-scorecard.md) distingue stato delle issue e 
 
 L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in esecuzione; censire un controllo non equivale a provarne il comportamento. Le novità fino alla **24.5** provengono dalle note ufficiali: la 24.5 non è stata eseguita per questo confronto. Sottoschede, varianti, export e calcoli richiedono prove dedicate. I test geometrici con valori indipendenti verificano proprietà di BikeCraft; il confronto Python/Rust verifica coerenza fra implementazioni BikeCraft. Nessuno dei due, da solo, dimostra corrispondenza completa con Pro. [Test geometrici](../../tests/test_geometry.py) · [test Python/Rust](../../tests/test_rust_core.py)
 
+## Ultimi incrementi verificabili in BikeCraft
+
+- **#7 e #10**. Studio, CLI e MCP studiano tutta la corsa della forcella all’angolo di sterzo scelto. I limiti riguardano gomma–obliquo e gomma–corona per quella posa di sterzo. La scansione di tutta la corsa per un intervallo di angoli resta aperta. [Contratto](steering-study.md#corsa-completa-della-forcella)
+- **#8 e #14**. CLI e MCP possono confrontare uno yoke STEP fornito con l’inviluppo esterno dichiarato di una corona, sul CAD di studio. Il corpo di verifica è un disco nominale e il risultato riguarda quella coppia. Denti reali, gomma e altri ingombri richiedono prove dedicate. [Contratto](../harnesses/project-tasks.md)
+- **#11**. Studio espone il calcolo delle guaine campionate già disponibile nel motore. Per ogni percorso riporta punti mobili, pose fattibili e limiti campionati. La continuità tra campioni e le collisioni restano da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
+- **#38**. Il confronto interno nativo/WASM registra le prove per operazione e distingue i confronti che includono il riferimento Python. Import e altre operazioni dell’host richiedono prove separate. [Rapporto di verifica del motore](core-wasm-studio.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
