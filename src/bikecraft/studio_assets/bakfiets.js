@@ -70,7 +70,7 @@ function draw(svg, result, plan) {
   }));
 }
 
-export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy}) {
+export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
   const connectivity = bindStudyConnectivity(get, "bakfiets.connectivity");
@@ -100,7 +100,14 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   let dirty = false;
   let configured = false;
 
+  const syncFreecad = bindFreecad({dialog, get, validateStudy, current: () => {
+    if (!ready || !result || snapshot?.assembly_version || currentAtOpen !== currentDocument()
+        || dirty || studyWall != null || result.state !== "solved") return null;
+    return {result, blocked:pending, payload:{document:snapshot, configuration:result.configuration, handlebar_deg:result.handlebar_deg}};
+  }});
+
   function sync() {
+    syncFreecad();
     entry.disabled = !ready;
     angle.disabled = !configured && pending;
     for (const input of fields.values()) input.disabled = !configured;
@@ -182,6 +189,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     bindMessage(get("study-source"), "bakfiets.study.current");
     get("details").open = false;
     get("connectivity").open = false;
+    get("freecad").open = false;
     get("result").hidden = true;
     result = undefined;
     dialog.showModal();

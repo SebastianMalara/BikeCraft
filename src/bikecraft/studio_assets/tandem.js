@@ -72,7 +72,7 @@ function draw(svg, result) {
   svg.replaceChildren(nodes.pop(),...nodes);
 }
 
-export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy}) {
+export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
   const connectivity = bindStudyConnectivity(get, "tandem.connectivity");
@@ -99,7 +99,14 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   let result;
   let stale = true;
 
+  const syncFreecad = bindFreecad({dialog, get, validateStudy, current: () => {
+    if (!ready || !result || snapshot?.assembly_version || currentAtOpen !== currentDocument()
+        || stale || !result.frame_connectivity) return null;
+    return {result, blocked:pending, payload:{document:snapshot, configuration:result.configuration}};
+  }});
+
   function sync() {
+    syncFreecad();
     entry.disabled = !ready;
     const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
     get("calculate").disabled = !ready || pending || changed;

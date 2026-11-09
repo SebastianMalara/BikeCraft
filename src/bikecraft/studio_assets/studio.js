@@ -270,6 +270,73 @@ const steering = bindSteering({
     else attachDrivetrain.focus();
   },
 });
+function bindStudyFreecad({dialog, get, current, validateStudy}) {
+  const group = get("freecad");
+  const button = get("freecad-build");
+  const status = get("freecad-status");
+  const alert = get("freecad-error");
+  const link = get("freecad-download");
+  let selected, pending = false, generation = 0;
+
+  function reset() {
+    ++generation;
+    pending = false;
+    if (document.activeElement === link || (!selected && document.activeElement === button)) {
+      group.querySelector("summary").focus();
+    }
+    link.hidden = true;
+    link.removeAttribute("href");
+    alert.hidden = true;
+    bindMessage(alert, "");
+    bindMessage(status, "");
+  }
+
+  function sync() {
+    const candidate = dialog.open ? current() : null;
+    if (candidate?.result !== selected) {
+      selected = candidate?.result;
+      reset();
+    }
+    button.disabled = !candidate || (candidate.blocked && !pending);
+    button.setAttribute("aria-disabled", String(button.disabled || pending));
+  }
+
+  dialog.addEventListener("close", () => { if (!dialog.open) sync(); });
+  button.addEventListener("click", async () => {
+    const candidate = current();
+    if (button.disabled || pending || !dialog.open || !candidate) return;
+    reset();
+    const mine = generation;
+    const active = () => mine === generation && dialog.open && current()?.result === candidate.result;
+    pending = true;
+    bindMessage(status, "freecad.pending");
+    sync();
+    try {
+      const {study} = await validateStudy(candidate.payload);
+      if (!active()) return;
+      const result = await api("/api/freecad-build", {document:study, core:coreResources.core});
+      if (!active()) return;
+      bindMessage(status, "freecad.ready", () => ({
+        version:result.freecad_version, revision:result.document_sha256.slice(0,12),
+        scope:text("freecad.profile." + result.profile),
+      }));
+      link.href = result.download;
+      link.hidden = false;
+    } catch (error) {
+      if (!active()) return;
+      bindMessage(status, "");
+      bindMessage(alert, freecadErrorMessage(error));
+      alert.hidden = false;
+    } finally {
+      if (active()) {
+        pending = false;
+        sync();
+      }
+    }
+  });
+  return sync;
+}
+
 const bakfietsEntry = document.createElement("details");
 bakfietsEntry.className = "advanced-controls";
 bakfietsEntry.innerHTML = '<summary data-l10n="special.bakfiets.entry">Cargo a passo lungo</summary><button type="button" id="open-bakfiets" data-l10n="special.bakfiets.open" disabled>Studia lo sterzo remoto</button>';
@@ -280,6 +347,7 @@ const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
   build: (options, snapshot) => startBuild(null, [], {kind:"bakfiets", ...options}, snapshot),
   validateStudy: payload => api("/api/bakfiets-document", payload),
+  bindFreecad: bindStudyFreecad,
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
@@ -299,6 +367,7 @@ const tandem = bindTandem({
   entry: $("#open-tandem"), dialog: $("#tandem-dialog"), currentDocument: () => documentState, download,
   build: (options, snapshot) => startBuild(null, [], {kind:"tandem", ...options}, snapshot),
   validateStudy: payload => api("/api/tandem-document", payload),
+  bindFreecad: bindStudyFreecad,
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
@@ -4951,6 +5020,15 @@ function startBuild(source = null, joints = source?.record.miter_joints ?? [], s
   runBuildCommand("/api/build/start", buildJob.payload);
 }
 
+function freecadErrorMessage(error) {
+  return error.code === "core_mismatch" ? "freecad.mismatch"
+      : error.code === "freecad_busy" ? "freecad.busy"
+      : error.code === "freecad_unavailable" ? "freecad.unavailable"
+      : error.message?.startsWith("FreeCAD requires tubular chainstays") ? "freecad.frameUnsupported"
+      : error.message?.startsWith("FreeCAD currently supports frame, wheel and front-end geometry") ? "freecad.assemblyUnsupported"
+      : "freecad.failed";
+}
+
 $("#freecad-build").addEventListener("click", async () => {
   if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
   const key = documentKey, snapshot = structuredClone(documentState);
@@ -4965,13 +5043,7 @@ $("#freecad-build").addEventListener("click", async () => {
     $("#freecad-download").href = result.download;
     $("#freecad-download").hidden = false;
   } catch (error) {
-    const id = error.code === "core_mismatch" ? "freecad.mismatch"
-      : error.code === "freecad_busy" ? "freecad.busy"
-      : error.code === "freecad_unavailable" ? "freecad.unavailable"
-      : error.message?.startsWith("FreeCAD requires tubular chainstays") ? "freecad.frameUnsupported"
-      : error.message?.startsWith("FreeCAD currently supports frame, wheel and front-end geometry") ? "freecad.assemblyUnsupported"
-      : "freecad.failed";
-    bindMessage($("#freecad-error"), id);
+    bindMessage($("#freecad-error"), freecadErrorMessage(error));
     $("#freecad-error").hidden = false;
     if (!freecadResult) bindMessage($("#freecad-status"), "");
   } finally {

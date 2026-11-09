@@ -4689,6 +4689,128 @@ async function exerciseBakfiets(page, layout = 'mobile') {
   await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
 }
 
+async function exerciseFreecadStudyExports(page, layout) {
+  const fixture = name => path.resolve(__dirname,'../examples',name);
+  const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
+  const original = await load('tandem-reference-frame.json');
+  async function open(kind, group) {
+    if (!await page.locator('#panel-cockpit').evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
+    const entry = page.locator(`#open-${kind}`);
+    if (!await entry.isVisible()) await page.getByText(group,{exact:true}).press('Enter');
+    await entry.press('Enter');
+    const dialog = page.locator(`#${kind}-dialog`);
+    await dialog.locator(`#${kind}-plot`).waitFor();
+    return dialog;
+  }
+  const calls = [];
+  let respond;
+  await page.route('**/api/freecad-build', async route => {
+    calls.push(route.request().postDataJSON());
+    await respond(route);
+  });
+  await page.route('**/download/study-test/freecad', route => route.fulfill({
+    headers:{'content-disposition':'attachment; filename="model.FCStd"'},
+    body:'mock FCStd',
+  }));
+  for (const [kind, group, profile, caption] of [
+    ['bakfiets','Cargo a passo lungo','nominal-long-john-v1','studio cargo a passo lungo'],
+    ['tandem','Tandem','nominal-planar-tandem-v1','studio tandem'],
+  ]) {
+    const dialog = await open(kind, group);
+    const detail = dialog.locator(`#${kind}-freecad`);
+    const summary = detail.locator('summary');
+    const action = detail.getByRole('button',{name:'Genera file FreeCAD'});
+    const status = detail.getByRole('status');
+    const download = detail.getByRole('link',{name:'Scarica FCStd'});
+    const solve = dialog.getByRole('button',{name:kind === 'tandem' ? 'Calcola tandem' : 'Calcola posa'});
+    const input = kind === 'tandem' ? dialog.getByLabel('Distanza orizzontale movimenti (mm)')
+      : dialog.locator('#bakfiets-angle');
+    const completed = {
+      download:'/download/study-test/freecad', profile, freecad_version:'1.1.4',
+      document_sha256:'d'.repeat(64), sha256:'a'.repeat(64),
+    };
+    assert.equal(await detail.evaluate(el => el.open),false);
+    await summary.press('Space');
+    respond = route => route.fulfill({status:503,json:{code:'freecad_unavailable',error:'unavailable'}});
+    await action.press('Enter');
+    await detail.getByRole('alert').filter({hasText:'FreeCAD non disponibile'}).waitFor();
+    assert.equal(await action.evaluate(el => el === document.activeElement),true);
+    respond = route => route.fulfill({json:completed});
+    await action.press('Enter');
+    await download.waitFor();
+    assert.match(await status.innerText(),new RegExp(caption));
+    if (layout !== 'zoom200') await detail.screenshot({path:path.join(artifacts,`bikecraft-ux-${kind}-freecad-${layout}.png`)});
+    const payload = calls.at(-1);
+    assert.deepEqual(Object.keys(payload).sort(),['core','document']);
+    assert.equal(payload.core.contract_version,1);
+    assert.equal(payload.document.kind,kind);
+    assert.equal(payload.document.study_document_version,1);
+    assert.equal(payload.document.document.geometry.name,original.document.geometry.name);
+    if (kind === 'bakfiets') assert.equal(payload.document.handlebar_deg,0);
+    const [file] = await Promise.all([page.waitForEvent('download'),download.press('Enter')]);
+    assert.equal(file.suggestedFilename(),'model.FCStd');
+    assert.equal(await fs.readFile(await file.path(),'utf8'),'mock FCStd');
+
+    // A new calculation after editing must discard a late artifact.
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    respond = async route => { await held; await route.fulfill({json:completed}); };
+    await Promise.all([page.waitForRequest('**/api/freecad-build'),action.press('Enter')]);
+    await status.filter({hasText:'Generazione FreeCAD in corso'}).waitFor();
+    assert.equal(await action.getAttribute('aria-disabled'),'true');
+    assert.equal(await action.evaluate(el => el === document.activeElement),true);
+    await input.evaluate((el, value) => {
+      el.value = value;
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+    }, kind === 'tandem' ? '805' : '15');
+    assert.equal(await action.isDisabled(),true);
+    assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+    const late = page.waitForResponse(response => response.url().endsWith('/api/freecad-build'));
+    release();
+    await late;
+    await solve.press('Enter');
+    await detail.locator('button:enabled').waitFor();
+    assert.equal(await download.isVisible(),false);
+    assert.equal(await status.innerText(),'');
+    assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+    await assertNoHorizontalOverflow(page);
+
+    const heldAfterClose = new Promise(resolve => { release = resolve; });
+    respond = async route => { await heldAfterClose; await route.fulfill({json:completed}); };
+    await Promise.all([page.waitForRequest('**/api/freecad-build'),action.press('Enter')]);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    const afterClose = page.waitForResponse(response => response.url().endsWith('/api/freecad-build'));
+    release();
+    await afterClose;
+    await open(kind, group);
+    assert.equal(await detail.evaluate(el => el.open),false);
+    await summary.press('Enter');
+    assert.equal(await download.isVisible(),false);
+    if (kind === 'bakfiets') {
+      await dialog.locator('#bakfiets-study-details > summary').press('Enter');
+      await dialog.locator('#bakfiets-study-file').setInputFiles(fixture('bakfiets-bucket-study-document.json'));
+      await dialog.locator('#bakfiets-bucket-profile').filter({hasText:'cassone aperto nominale'}).waitFor();
+      assert.equal(await action.isDisabled(),true);
+    }
+    await page.keyboard.press('Escape');
+  }
+  await load('step-through-study.json');
+  const tandem = await open('tandem','Tandem');
+  await tandem.locator('#tandem-freecad > summary').press('Enter');
+  assert.equal(await tandem.locator('#tandem-freecad-build').isDisabled(),true);
+  await page.keyboard.press('Escape');
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json')));
+  for (const [kind, group] of [['bakfiets','Cargo a passo lungo'],['tandem','Tandem']]) {
+    const dialog = await open(kind, group);
+    await dialog.locator(`#${kind}-freecad > summary`).press('Enter');
+    assert.equal(await dialog.locator(`#${kind}-freecad-build`).isDisabled(),true);
+    await page.keyboard.press('Escape');
+  }
+  assert.equal(calls.length,8);
+}
+
 async function exerciseSpecialCadJobs(page) {
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
@@ -11281,6 +11403,7 @@ async function run() {
     : process.argv.includes('--power-placement-zoom') ? exercisePowerUnit
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
+    : process.argv.includes('--freecad-study-zoom') ? exerciseFreecadStudyExports
     : process.argv.includes('--bakfiets-zoom') ? exerciseBakfiets
     : process.argv.includes('--tandem-connectivity-zoom') ? exerciseTandemConnectivity
     : process.argv.includes('--dropout-link-zoom') ? exerciseDropoutLink
@@ -11365,6 +11488,7 @@ async function run() {
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-bucket-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
+      : process.argv.includes('--freecad-study-only') ? exerciseFreecadStudyExports
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
       : process.argv.includes('--tandem-connectivity-only') ? exerciseTandemConnectivity
       : process.argv.includes('--tandem-only') ? exerciseTandem
