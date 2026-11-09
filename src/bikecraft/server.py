@@ -25,6 +25,7 @@ from .brake_evidence import (
     RearFlatMountHeightDatums, RearFlatMountRotor, rear_flat_mount_height,
     RearFlatMountThickness, RearFlatMountThicknessDatums, rear_flat_mount_thickness,
     RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_lateral,
+    RearISMountReportInput, rear_is_mount_interface_report,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -931,6 +932,18 @@ def brake_boss_spacing_check(spacing_mm: StrictFloat | None = None, uncertainty_
 
 
 @mcp.tool()
+def brake_paul_racer_reach_check(reach_mm: StrictFloat | None = None, uncertainty_mm: StrictFloat | None = None,
+                                 evidence: str | None = None) -> dict:
+    """Compare the declared Racer Center Mount diagonal reach with the product page.
+
+    Use the centre of the mounting bolt and the top of the pad. The scope
+    excludes other Racer variants and does not establish installation fit.
+    """
+    from .brake_evidence import paul_racer_center_mount_reach
+    return paul_racer_center_mount_reach(reach_mm, uncertainty_mm, evidence)
+
+
+@mcp.tool()
 def brake_bolt_projection_check(configuration: str | None = None, bolt_1: BoltProjection | None = None,
                                 bolt_2: BoltProjection | None = None) -> dict:
     """Screen declared projection for both SRAM rear direct Flat Mount bolts.
@@ -1017,6 +1030,17 @@ def brake_rear_flat_mount_report(request: RearFlatMountReportInput) -> dict:
     Returns per-dimension evidence and gaps, without an overall fit verdict.
     """
     return rear_flat_mount_interface_report(request)
+
+
+@mcp.tool()
+def brake_is_rear_mount_report(request: RearISMountReportInput) -> dict:
+    """Compare declared dimensions of Shimano C-074 rear IS mount lugs M and N.
+
+    Select the actual seat-stay or chainstay drawing and hub family. Supply
+    measured values, symmetric uncertainty, and evidence. This dimension
+    check does not establish caliper clearance or installation safety.
+    """
+    return rear_is_mount_interface_report(request)
 
 
 @mcp.tool()

@@ -46,6 +46,26 @@ def test_cli_matches_direct_check_without_modifying_project(tmp_path):
     assert json.loads(missing.stdout)['status'] == 'unknown'
 
 
+def test_paul_center_mount_uses_the_product_range_and_diagonal_datum():
+    from bikecraft.brake_evidence import paul_racer_center_mount_reach
+    from bikecraft.server import brake_paul_racer_reach_check
+
+    result = paul_racer_center_mount_reach(70, .1, 'Diagonal to the top edge')
+    assert result['status'] == 'within'
+    assert result['published_range_mm'] == [57, 72]
+    assert result['source']['revision'] is None
+    assert result['source']['product'] == 'Racer Center Mount'
+    assert 'top edge' in result['datum']
+    assert brake_paul_racer_reach_check(70, .1, 'Diagonal to the top edge') == result
+    assert paul_racer_center_mount_reach(72, .1, 'Diagonal')['status'] == 'unknown'
+    assert paul_racer_center_mount_reach(73, .1, 'Diagonal')['status'] == 'outside'
+    process = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'brake-paul-racer-reach-check',
+                              '--reach-mm', '70', '--uncertainty-mm', '.1', '--evidence', 'Diagonal to the top edge'],
+                             capture_output=True, text=True, check=True,
+                             env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+    assert json.loads(process.stdout) == result
+
+
 @pytest.mark.parametrize('first,second,configuration,states,overall', [
     (None, None, None, ('unknown', 'unknown'), 'unknown'),
     (6, 6, 'other_mount', ('unknown', 'unknown'), 'unknown'),

@@ -82,6 +82,29 @@ IS_FORK_SOURCE = {
 }
 IS_FORK_CONFIGURATION = 'sram_is_fork_mount'
 
+REAR_IS_SOURCE = {
+    'manufacturer': 'Shimano',
+    'title': '2020–2021 Technical Information',
+    'revision': '3.4, 2020-08-19',
+    'figure': 'C-074',
+    'host': 'Alex Meade Bikeworks, archived manufacturer pages',
+    'url': 'https://alexmeadetools.com/wp-content/uploads/2022/02/Website-Disc-Mount-Fixture-Instructions-with-Shimano-Drawings-2022-.pdf',
+    'pdf_sha256': '542278ea238c29f37b9176427b823b342e51ce943ffea2825d1736ee58784c58',
+}
+REAR_IS_HUB_OFFSET_MM = {
+    '135_qr': (Decimal('-0.3'), Decimal('1.3')),
+    '142_e_thru': (Decimal('2.2'), Decimal('3.8')),
+    '148_e_thru': (Decimal('2.2'), Decimal('3.8')),
+}
+PAUL_RACER_REACH_SOURCE = {
+    'manufacturer': 'Paul Component Engineering',
+    'product': 'Racer Center Mount',
+    'title': 'Racer product specification',
+    'revision': None,
+    'accessed': '2026-11-09',
+    'url': 'https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/',
+}
+
 
 FRONT_FLAT_MOUNT_BRACKET_SOURCE = {
     'manufacturer': 'SRAM',
@@ -138,6 +161,25 @@ class ForkMountDimension(BaseModel):
     value_mm: StrictFloat | None = Field(default=None, description='Measured interface dimension in mm.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying the measurement and setup.')
+
+
+class RearISMountLug(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    bore: ForkMountDimension | None = None
+    axle_radius: ForkMountDimension | None = None
+    thickness: ForkMountDimension | None = None
+    hub_face_offset: ForkMountDimension | None = None
+
+
+class RearISMountReportInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    mount: Literal['seat_stay', 'chainstay']
+    hub: Literal['135_qr', '142_e_thru', '148_e_thru']
+    spacing: ForkMountDimension | None = None
+    lug_m: RearISMountLug | None = None
+    lug_n: RearISMountLug | None = None
 
 
 class FrontFlatThruSlotDimensions(BaseModel):
@@ -363,6 +405,23 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
     }
 
 
+def paul_racer_center_mount_reach(reach_mm=None, uncertainty_mm=None, evidence=None):
+    """Compare a measured diagonal with the current Center Mount product range."""
+    interval = _measurement_interval('reach_mm', reach_mm, uncertainty_mm, evidence)
+    return {
+        'check': 'paul_racer_center_mount_reach',
+        'source': PAUL_RACER_REACH_SOURCE.copy(),
+        'datum': 'Diagonal from the centre of the mounting bolt to the top edge of the pad.',
+        'published_range_mm': [57.0, 72.0],
+        'measurement': {'reach_mm': reach_mm, 'uncertainty_mm': uncertainty_mm, 'evidence': evidence,
+                        'interval_mm': list(map(float, interval)) if interval else None},
+        'status': _classification(interval, evidence, 57, 72),
+        'scope': ('The current Racer Center Mount product page only. The older instruction drawing '
+                  'gives a different reach range. This checks neither that drawing nor Braze-On, '
+                  'Racer Medium, radial reach, clearance, fit or safe installation.'),
+    }
+
+
 def _complete_thread_depth(measurement, minimum, *, applicable=True):
     measured = (measurement or CompleteThreadDepth()).model_dump()
     interval = _measurement_interval(
@@ -431,6 +490,52 @@ def is_fork_hole_dimensions(configuration=None, spacing=None, upper_bore=None, l
         'status': _overall_status(dimensions),
         'scope': ('Comparison of declared hole spacing and bore diameters only. Axle-relative position, axes, '
                   'mount faces, adapter, rotor and caliper clearance, and installation safety are outside this check.'),
+    }
+
+
+def rear_is_mount_interface_report(request: RearISMountReportInput):
+    """Compare declared rear IS datums with the selected Shimano C-074 drawing."""
+    def row(measurement, bounds, datum, *, signed=False):
+        values = (measurement or ForkMountDimension()).model_dump()
+        interval = _measurement_interval('value_mm', **values, signed=signed)
+        return {
+            'datum': datum,
+            'published_range_mm': list(map(float, bounds)),
+            'measurement': {**values, 'interval_mm': list(map(float, interval)) if interval else None},
+            'status': _classification(interval, values['evidence'], *bounds),
+        }
+
+    def lug(measurement, radius):
+        values = measurement or RearISMountLug()
+        dimensions = {
+            'bore': row(values.bore, (Decimal('6.1'), Decimal('6.3')),
+                        'Through-bore diameter normal to its axis.'),
+            'axle_radius': row(values.axle_radius, radius,
+                               'Bore centre to rear axle centre in the mounting side view.'),
+            'thickness': row(values.thickness, (Decimal('7'), Decimal('8')),
+                             'Lug thickness along the bore axis.'),
+            'hub_face_offset': row(values.hub_face_offset, REAR_IS_HUB_OFFSET_MM[request.hub],
+                                   'Signed distance from hub-side datum K to caliper face J, '
+                                   'in the direction shown by C-074.', signed=True),
+        }
+        return {'dimensions': dimensions, 'status': _overall_status(dimensions)}
+
+    page = 7 if request.mount == 'seat_stay' else 8
+    dimensions = {
+        'spacing': row(request.spacing, (Decimal('50.9'), Decimal('51.1')),
+                       'Centre spacing between holes M and N in the mounting side view.'),
+        'lug_m': lug(request.lug_m, (Decimal('78.0'), Decimal('78.2'))),
+        'lug_n': lug(request.lug_n, (Decimal('39.8'), Decimal('40.0'))),
+    }
+    return {
+        'check': 'shimano_rear_is_mount_dimensions',
+        'source': {**REAR_IS_SOURCE, 'page': page, 'url': f'{REAR_IS_SOURCE["url"]}#page={page}'},
+        'mount': request.mount,
+        'hub': request.hub,
+        'dimensions': dimensions,
+        'status': _overall_status(dimensions),
+        'scope': ('Selected archived drawing dimensions and declared uncertainty only. Clocking, '
+                  'face flatness, caliper envelope, rotor, adapter and safe installation require separate checks.'),
     }
 
 

@@ -440,6 +440,38 @@ del rotore, non il piano mediano della pista frenante.
 Altri mozzi, Center Lock, orientamento delle superfici
 e allineamento della pinza restano fuori dal controllo.
 
+### Attacco IS posteriore secondo Shimano
+
+La tavola Shimano C-074 nelle *2020–2021 Technical Information*,
+revisione 3.4 del 19 agosto 2020, distingue montaggio sui foderi alti e
+sui foderi bassi. Le pagine 7 e 8 sono quelle della raccolta d’archivio
+pubblicata da Alex Meade Bikeworks. Il rapporto registra questa provenienza
+e l’hash della raccolta consultata. La guida ufficiale Magura conferma
+l’interasse nominale di 51 mm e distingue anteriore e posteriore.
+[Tavola Shimano](https://alexmeadetools.com/wp-content/uploads/2022/02/Website-Disc-Mount-Fixture-Instructions-with-Shimano-Drawings-2022-.pdf#page=7)
+· [Guida Magura](https://api.magura.com/medias/sys_master/maguracom-medias/he4/hc1/9603868917790/magura_mounting_guide_mt6_mt8/magura-mounting-guide-mt6-mt8.pdf)
+
+Per entrambe le configurazioni, la tavola indica interasse 51 ± 0,1 mm,
+fori Ø6,2 ± 0,1 mm, spessori 7–8 mm e distanze dall’asse di
+78,1 ± 0,1 mm per l’aletta M e 39,9 ± 0,1 mm per l’aletta N.
+La quota orientata K→J vale da −0,3 a 1,3 mm per la battuta QR da 135 mm
+e da 2,2 a 3,8 mm per E-Thru da 142 o 148 mm. Leggere M/N dalla tavola
+scelta e mantenere il verso di K→J mostrato in sezione.
+
+`bikecraft brake-is-rear-mount-report misure.json` e
+`brake_is_rear_mount_report` in MCP accettano `mount`
+(`seat_stay` o `chainstay`), `hub` (`135_qr`, `142_e_thru` o
+`148_e_thru`), `spacing`, `lug_m` e `lug_n`. Ogni aletta accetta
+`bore`, `axle_radius`, `thickness` e `hub_face_offset`.
+Ogni misura riporta `value_mm`, `uncertainty_mm` ed `evidence`.
+Il rapporto distingue intervallo entro i limiti, interamente fuori
+oppure incerto. I datumi devono provenire da un rilievo dichiarato.
+Orientamento attorno all’asse, planarità, volumi richiesti da ciascuna
+pinza, adattatore, rotore e sicurezza del montaggio richiedono prove separate.
+Due provini sintetici sono stati riaperti e misurati in FreeCAD da STEP.
+Con interasse 51 mm e battute a 3,5 mm, l’aletta N da 7,5 mm rientra
+nel disegno e quella da 8,3 mm è fuori quota.
+
 ### Fori dell’attacco IS della forcella secondo SRAM
 
 Il disegno SRAM *International Standard Fork Mount* a pagina 129
@@ -581,6 +613,23 @@ Le quote misurate del perno aggiungono un corpo cilindrico nominale a partire da
 In `bridge_mount.hardware.nut_shape` usa `head_height_mm`, `bore_diameter_mm` e `bore_kind` (`through` o `blind`). Il dado cieco richiede `nut_bore_depth_mm`; per quello passante il foro attraversa testa e corpo. Il risultato `hardware_geometry` indica quali corpi sono risolti. Il controllo dimensionale segnala anche quando il diametro interno dichiarato raggiunge o supera quello del perno.
 
 Il profilo nominale usa superfici lisce. I solidi possono sovrapporsi dove le filettature reali si accoppiano. Restano da verificare passo e profilo dei filetti, superficie di serraggio e compatibilità del componente. [Prove](../../tests/test_rim_brakes.py)
+
+### Portata del Paul Racer Center Mount
+
+La scheda prodotto Paul Racer Center Mount consultata il 9 novembre 2026
+indica 57–72 mm sulla diagonale dal centro del bullone al bordo superiore
+del pattino. Il valore di portata radiale mostrato nel modello Studio usa
+altri riferimenti. Il disegno nel foglio istruzioni indica 57–67 mm;
+il rapporto si riferisce esplicitamente alla scheda prodotto e non risolve
+la differenza per unità di produzione non identificate.
+[Scheda prodotto Paul](https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/)
+· [Foglio istruzioni Paul](https://www.paulcomp.com/wp-content/uploads/2015/08/racer_instructions.pdf)
+
+`bikecraft brake-paul-racer-reach-check --reach-mm 65 --uncertainty-mm 0.2
+--evidence 'Rilievo diagonale del pattino'` ed equivalente MCP
+`brake_paul_racer_reach_check` confrontano la misura dichiarata.
+Fissaggio, varianti Braze-On e Medium, compatibilità con cerchio e leva
+e spazio per il pneumatico richiedono verifiche separate.
 
 ### Interasse dei perni SRAM Shorty Ultimate
 

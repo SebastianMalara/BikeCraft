@@ -386,6 +386,10 @@ def _main():
     p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('brake-boss-check', help='Compare declared Shorty Ultimate brake boss spacing with the published range')
     p.add_argument('--spacing-mm', type=float); p.add_argument('--uncertainty-mm', type=float); p.add_argument('--evidence')
+    p=sub.add_parser('brake-paul-racer-reach-check', help='Compare the declared diagonal reach of a Paul Racer Center Mount')
+    p.add_argument('--reach-mm', type=float)
+    p.add_argument('--uncertainty-mm', type=float)
+    p.add_argument('--evidence')
     p=sub.add_parser('brake-bolt-projection-check', help='Compare both declared SRAM rear direct Flat Mount bolt projections')
     p.add_argument('--configuration', help='Select sram_rear_flat_mount_fd0 for the direct rear mount')
     p.add_argument('--bolt-1', type=json.loads, help='JSON with projection_mm, uncertainty_mm and evidence')
@@ -425,6 +429,8 @@ def _main():
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-rear-flat-mount-report', help='Summarize rear Flat Mount interface dimensions')
     p.add_argument('input', type=Path, help='JSON with shared datums and selected nominal dimensions')
+    p=sub.add_parser('brake-is-rear-mount-report', help='Compare rear IS mount dimensions with Shimano C-074')
+    p.add_argument('input', type=Path, help='JSON with mount, hub and measured dimensions')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
@@ -690,6 +696,9 @@ def _main():
     if args.command=='brake-boss-check':
         from .brake_evidence import shorty_boss_spacing
         result=shorty_boss_spacing(args.spacing_mm,args.uncertainty_mm,args.evidence)
+    elif args.command=='brake-paul-racer-reach-check':
+        from .brake_evidence import paul_racer_center_mount_reach
+        result = paul_racer_center_mount_reach(args.reach_mm, args.uncertainty_mm, args.evidence)
     elif args.command=='brake-bolt-projection-check':
         from .brake_evidence import BoltProjection, flat_mount_bolt_projection
         first = BoltProjection.model_validate(args.bolt_1) if args.bolt_1 is not None else None
@@ -757,6 +766,9 @@ def _main():
     elif args.command=='brake-rear-flat-mount-report':
         from .rear_flat_mount_report import RearFlatMountReportInput, rear_flat_mount_interface_report
         result = rear_flat_mount_interface_report(RearFlatMountReportInput.model_validate_json(args.input.read_text()))
+    elif args.command=='brake-is-rear-mount-report':
+        from .brake_evidence import RearISMountReportInput, rear_is_mount_interface_report
+        result = rear_is_mount_interface_report(RearISMountReportInput.model_validate_json(args.input.read_text()))
     elif args.command=='brake-is-fork-hole-check':
         from .brake_evidence import ForkMountDimension, is_fork_hole_dimensions
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None
