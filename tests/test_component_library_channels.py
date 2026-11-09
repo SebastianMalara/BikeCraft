@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 22
+    assert len(families) == 23
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -42,6 +42,8 @@ def test_registry_presets_validate_across_channels():
         project = server.project_new('gravel')['document']
         if preset['family'] == 'pannier':
             project = server.assembly_rack(project,{})['document']
+        if preset['family'] == 'seat_sleeve':
+            project = native_runtime.run('project.geometry', {'document':project,'changes':{'seat_sleeve':{'length_mm':60,'wall_mm':1}}})['document']
         if preset['family'] == 'rear_dropout':
             project = server.project_rear_triangle(project)['document']
         if preset['family'] == 'stay_bridge':
@@ -462,5 +464,27 @@ async def test_stay_bridge_preset_cli_mcp(tmp_path):
     project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
     preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
     cli_result=cli('component-apply',project_path,preset_path,'--slot','seat_bridge','--document')
+    assert cli_result.returncode==0,cli_result.stderr
+    assert json.loads(cli_result.stdout)==result['document']
+
+
+@pytest.mark.asyncio
+async def test_seat_sleeve_preset_cli_mcp(tmp_path):
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            async def call(name,payload):
+                result=await session.call_tool(name,payload)
+                assert not result.isError,result
+                return decode_result(result)
+            item=next(p for p in (await call('component_library',{}))['presets'] if p['family']=='seat_sleeve')
+            frame=(await call('project_new',{'preset':'road'}))['document']
+            target=(await call('project_geometry',{'document':frame,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}))['document']
+            result=await call('component_preset_apply',{'document':target,'slot':'seat_sleeve_lower','preset':item})
+            assert result['document']['frame']['geometry']['seat_sleeve_lower']['setback_mm']==8
+    project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
+    preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
+    cli_result=cli('component-apply',project_path,preset_path,'--slot','seat_sleeve_lower','--document')
     assert cli_result.returncode==0,cli_result.stderr
     assert json.loads(cli_result.stdout)==result['document']

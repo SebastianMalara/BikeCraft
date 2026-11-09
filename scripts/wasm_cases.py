@@ -364,7 +364,9 @@ def main():
     for preset in library['presets']:
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
-        if preset['family'] == 'stay_bridge':
+        if preset['family'] == 'seat_sleeve':
+            target = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve':{'length_mm':60,'wall_mm':1}}}})['result']['document']
+        elif preset['family'] == 'stay_bridge':
             target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
             triangle = copy.deepcopy(target['geometry']['rear_triangle'])
             triangle['bridges'] = {'chain_bridge':{'from_dropout_mm':100,'diameter_mm':14,'wall_mm':1}}
@@ -374,6 +376,11 @@ def main():
         else:
             target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
+    sleeve_preset = next(p for p in library['presets'] if p['id']=='generic-seat-sleeve')
+    sleeve_doc = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}})['result']['document']
+    add('library-sleeve-preserve-placement','component.apply',{'document':sleeve_doc,'slot':'seat_sleeve_lower','preset':sleeve_preset})
+    add('library-sleeve-extract','component.extract',{'document':sleeve_doc,'slot':'seat_sleeve_lower','id':'sleeve-copy','name':'Sleeve copy'})
+    add('library-sleeve-no-host','component.apply',{'document':road,'slot':'seat_sleeve_lower','preset':sleeve_preset})
     bridge_preset = next(p for p in library['presets'] if p['id']=='generic-stay-bridge')
     add('library-bridge-no-host','component.apply',{'document':road,'slot':'seat_bridge','preset':bridge_preset})
     bridge_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']

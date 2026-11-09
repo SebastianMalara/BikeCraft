@@ -283,6 +283,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "seat_sleeve" => {
+            let item: crate::seat_sleeve::SeatSleeve = parse(value["parameters"].clone())?;
+            model_error(item.validate())?;
+        }
         "stay_bridge" => {
             let mut component = value["parameters"].clone();
             component["from_dropout_mm"] = json!(100.);
@@ -425,6 +429,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
         &document["drivetrain"]["rear_derailleur"]
+    } else if name == "seat_sleeve" {
+        &document["frame"]["geometry"][slot]
     } else if name == "stay_bridge" {
         &document["frame"]["geometry"]["rear_triangle"]["bridges"][slot]
     } else if name == "rear_dropout" {
@@ -664,6 +670,9 @@ pub fn apply(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
     }
+    if family == "seat_sleeve" && doc["frame"]["geometry"][slot].is_null() {
+        return error("Configure the selected seat sleeve before applying a preset.");
+    }
     if family == "stay_bridge"
         && doc["frame"]["geometry"]["rear_triangle"]["bridges"][slot].is_null()
     {
@@ -758,7 +767,11 @@ pub fn apply(
         );
     }
     let mut edits = json!({"changes":geometry});
-    if family == "stay_bridge" {
+    if family == "seat_sleeve" {
+        let mut sleeve = doc["frame"]["geometry"][slot].clone();
+        sleeve.as_object_mut().unwrap().extend(component.clone());
+        edits["changes"][slot] = sleeve;
+    } else if family == "stay_bridge" {
         let mut triangle = doc["frame"]["geometry"]["rear_triangle"].clone();
         triangle["bridges"][slot]
             .as_object_mut()
@@ -884,6 +897,11 @@ pub fn apply(
     if family == "rim_brake_pad" {
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
+        );
+    }
+    if family == "seat_sleeve" {
+        warnings.push(
+            "Generic seat sleeve only; assembly, manufacturing and compatibility are not verified.",
         );
     }
     if family == "stay_bridge" {

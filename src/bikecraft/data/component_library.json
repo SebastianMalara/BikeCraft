@@ -191,6 +191,19 @@
       "generator_version": "brakes-0.1.0"
     },
     {
+      "family": "seat_sleeve",
+      "label": "Manicotto piantone",
+      "slots": [
+        "seat_sleeve",
+        "seat_sleeve_lower"
+      ],
+      "parameter_fields": [
+        "length_mm",
+        "wall_mm"
+      ],
+      "generator_version": "seat_sleeve-0.1.0"
+    },
+    {
       "family": "stay_bridge",
       "label": "Ponticello carro",
       "slots": [
@@ -1202,6 +1215,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-seat-sleeve",
+      "revision": 1,
+      "name": "Manicotto piantone generico",
+      "family": "seat_sleeve",
+      "generator_version": "seat_sleeve-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 50.0,
+        "wall_mm": 1.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic sleeve dimensions; not a vendor part or measured fit."
+        },
+        "/parameters/wall_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic sleeve dimensions; not a vendor part or measured fit."
         }
       }
     },

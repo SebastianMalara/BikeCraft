@@ -756,3 +756,36 @@ def test_stay_bridge_preset_preserves_installation_and_rejects_errors(engine,slo
     assert narrow_doc==original_narrow
     locked=copy.deepcopy(doc);locked['constraints']['frame_locked']=True;snapshot=copy.deepcopy(locked)
     assert call(engine,'component.apply',{'document':locked,'slot':slot,'preset':item},ok=False) and locked==snapshot
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('slot',['seat_sleeve','seat_sleeve_lower'])
+def test_seat_sleeve_preset_preserves_mount_and_rejects_invalid(engine,slot):
+    item=preset('seat_sleeve');empty=frame();before=copy.deepcopy(empty)
+    errors=call(engine,'component.apply',{'document':empty,'slot':slot,'preset':item},ok=False)
+    assert 'Configure the selected seat sleeve' in errors[0]['message'] and empty==before
+    target=call(engine,'project.geometry',{'document':empty,'changes':{slot:{
+        'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}})['document']
+    before=copy.deepcopy(target)
+    result=call(engine,'component.apply',{'document':target,'slot':slot,'preset':item})
+    assert target==before
+    sleeve=result['document']['frame']['geometry'][slot]
+    assert sleeve=={'length_mm':50,'wall_mm':1,'setback_mm':8,'radial_gap_mm':.2}
+    assert 'Generic seat sleeve only; assembly, manufacturing and compatibility are not verified.' in result['warnings']
+    copied=call(engine,'component.extract',{'document':result['document'],'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert copied['parameters']==item['parameters'] and copied['evidence']==item['evidence']
+    locked=copy.deepcopy(target);locked['constraints']['frame_locked']=True;snapshot=copy.deepcopy(locked)
+    assert call(engine,'component.apply',{'document':locked,'slot':slot,'preset':item},ok=False) and locked==snapshot
+    too_long=copy.deepcopy(item);too_long['parameters']['length_mm']=300
+    assert call(engine,'component.validate',{'preset':too_long})
+    short_target=call(engine,'project.geometry',{'document':empty,'changes':{
+        'seat_bend_offset':15,slot:{'length_mm':50,'wall_mm':1,'setback_mm':200 if slot=='seat_sleeve' else 8,'radial_gap_mm':.2}}})['document']
+    snapshot=copy.deepcopy(short_target)
+    assert call(engine,'component.apply',{'document':short_target,'slot':slot,'preset':too_long},ok=False)
+    assert short_target==snapshot
+    if slot=='seat_sleeve':
+        pair=call(engine,'project.geometry',{'document':empty,'changes':{'seat_length':440,'seat_bend_offset':0,
+            'seat_sleeve':{'length_mm':60,'wall_mm':1},'seat_sleeve_lower':{'length_mm':200,'wall_mm':1}}})['document']
+        before_pair=copy.deepcopy(pair)
+        assert call(engine,'component.apply',{'document':pair,'slot':slot,'preset':too_long},ok=False)
+        assert pair==before_pair

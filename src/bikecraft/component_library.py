@@ -97,6 +97,9 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='seat_sleeve':
+        from .models import SeatSleeve
+        SeatSleeve.model_validate(params)
     elif family=='stay_bridge':
         from .rear_triangle import Bridge
         Bridge.model_validate({'from_dropout_mm':100, **params})
@@ -149,6 +152,10 @@ def parameters(document,slot):
     elif family=='rear_derailleur':
         if document.drivetrain is None or document.drivetrain.rear_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.rear_derailleur.model_dump(mode='json')
+    elif family=='seat_sleeve':
+        sleeve=getattr(document.frame.geometry,slot)
+        if sleeve is None: raise ValueError('Component slot is not present')
+        data=sleeve.model_dump(mode='json')
     elif family=='stay_bridge':
         triangle=document.frame.geometry.rear_triangle
         if triangle is None or slot not in triangle.bridges: raise ValueError('Component slot is not present')
@@ -264,6 +271,8 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
+    if family=='seat_sleeve' and getattr(doc.frame.geometry,slot) is None:
+        raise ValueError('Configure the selected seat sleeve before applying a preset.')
     if family=='stay_bridge' and (doc.frame.geometry.rear_triangle is None or slot not in doc.frame.geometry.rear_triangle.bridges):
         raise ValueError('Configure the selected stay bridge before applying a preset.')
     if family=='rear_dropout' and doc.frame.geometry.rear_triangle is None:
@@ -298,7 +307,11 @@ def apply(document,slot,preset):
         current=doc.front_end.suspension
         group_changes['suspension']={'travel_mm':travel,'compression_mm':current.compression_mm if current else 0}
     kwargs={}
-    if family=='stay_bridge':
+    if family=='seat_sleeve':
+        sleeve=getattr(doc.frame.geometry,slot).model_dump(mode='json')
+        changes[slot]={**sleeve,**group_changes}
+        kwargs['wheel_changes']={}
+    elif family=='stay_bridge':
         triangle=doc.frame.geometry.rear_triangle.model_dump(mode='json')
         triangle['bridges'][slot].update(group_changes)
         changes['rear_triangle']=triangle
@@ -372,6 +385,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='seat_sleeve': warnings.append('Generic seat sleeve only; assembly, manufacturing and compatibility are not verified.')
     if family=='stay_bridge': warnings.append('Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.')
     if family=='rear_dropout': warnings.append('Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.')
     if family=='frame_bag': warnings.append('Generic frame bag envelope only; mounting and compatibility are not verified.')
