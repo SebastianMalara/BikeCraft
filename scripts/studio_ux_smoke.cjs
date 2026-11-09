@@ -6654,7 +6654,9 @@ async function exerciseSessionComparison(page) {
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(node => node === document.activeElement), true);
 
-  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  const undo = page.locator('#undo-edit:enabled');
+  await undo.waitFor();
+  const undone = await editAndReadPreview(page, () => undo.press('Enter'));
   assert.deepEqual(undone.document, first.document);
   await entry.press('Enter');
   await history.locator('summary').press('Enter');
@@ -6665,7 +6667,9 @@ async function exerciseSessionComparison(page) {
   await drop.filter({hasText:`${startingDrop} → ${startingDrop + 3} mm (+3)`}).waitFor();
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
-  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  const redo = page.locator('#redo-edit:enabled');
+  await redo.waitFor();
+  const redone = await editAndReadPreview(page, () => redo.press('Enter'));
   assert.deepEqual(redone.document, second.document);
 
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);

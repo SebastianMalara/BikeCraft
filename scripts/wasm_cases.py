@@ -30,6 +30,7 @@ def main():
     documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
     documents['no_downtube_study'] = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
     documents['rear_chain_braced'] = json.loads((ROOT / 'examples/rear-chain-braced-study.json').read_text())
+    documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
     reconnected = copy.deepcopy(isolated)
@@ -53,6 +54,7 @@ def main():
         'reconnected': reconnected,
         'axle-datum': axle_anchor,
         'explicit-rear': json.loads((FIXTURES / 'rear_miters.json').read_text()),
+        'open-branched': documents['open_branched_study'],
     }.items():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
     rear_host = documents['rear_chain_braced']
@@ -1276,6 +1278,7 @@ def main():
         'reconnected': 'nominal_connected',
         'axle-datum': 'nominal_disconnected',
         'explicit-rear': 'nominal_disconnected',
+        'open-branched': 'nominal_connected',
     }
     for label, expected in connectivity_statuses.items():
         result = by_label['connectivity-' + label]
