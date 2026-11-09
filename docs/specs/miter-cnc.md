@@ -172,6 +172,13 @@ non prova un arresto su finecorsa in movimento, un preflight del generatore né
 una garanzia per altri controller o macchine.
 
 
+Il test statico `test_real_cli_programs_never_command_y_and_decoders_reject_it`
+non richiede simulatore né controller. Genera via CLI i programmi `gcode`,
+`end-gcode` e `drill-gcode`, verifica che nessuna parola Y compaia e che i
+decodificatori indipendenti rifiutino una parola Y aggiunta a ciascun blocco
+G0/G1. Prova solo il contratto del postprocessor su X/Z/A; non prova il
+rifiuto di Y da parte di un controller né i limiti Y della macchina.
+
 Eseguire in un container Docker dedicato, senza device aggiunti e senza
 esporre il controller. Esempio provato su Debian 13 arm64:
 

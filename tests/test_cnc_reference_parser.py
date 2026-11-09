@@ -433,6 +433,43 @@ def test_linuxcnc_virtual_planner_rejects_drill_retract_beyond_z_travel(tmp_path
     assert report['minimum_xza'] == report['maximum_xza'] == [0., 0., 0.]
 
 
+def test_real_cli_programs_never_command_y_and_decoders_reject_it(tmp_path):
+    """Static Y-axis contract: no simulator, no controller, no machine limits.
+
+    The generator targets X/Z/A only. This proves that real CLI output has no
+    Y word and that the independent decoders reject a Y word injected into any
+    motion block. It does not prove how a controller reacts to Y.
+    """
+    y_word = re.compile(r'(?<![A-Z(])Y[-+0-9.]')
+    document_path = ROAD.with_name('dropout_miters.json')
+    machine = {**json.loads(MACHINE.read_text()), 'x_range_mm': [-30, 500]}
+    profile = tmp_path / 'machine.json'
+    profile.write_text(json.dumps(machine))
+    common = [sys.executable, '-m', 'bikecraft.cli', 'miter-cnc']
+    miter = [*common, str(document_path), 'chain_left_bb', '--end-joint', 'chain_left_dropout',
+             '--machine', str(profile)]
+    drill_args = [*common, str(DRILL_DOCUMENT), 'top_seat', '--end-joint', 'top_head',
+                  '--machine', str(DRILL_MACHINE), '--format', 'drill-gcode']
+    drill_machine = json.loads(DRILL_MACHINE.read_text())['drill']
+    programs = [(subprocess.check_output([*miter, '--format', form], text=True), None)
+                for form in ('gcode', 'end-gcode')]
+    programs.append((subprocess.check_output(drill_args, text=True), drill_machine))
+    for text, drill in programs:
+        assert text.count('\n') > 5 and not y_word.search(text.upper())
+        motion_lines = [i for i, line in enumerate(text.splitlines()) if re.match(r'G[01] ', line)]
+        assert motion_lines
+        for index in motion_lines:
+            lines = text.splitlines()
+            lines[index] += ' Y1'
+            corrupted = '\n'.join(lines) + '\n'
+            with pytest.raises(ProgramError, match='unsupported or duplicate address'):
+                if drill:
+                    decode_drill(corrupted, retract_z=Decimal(str(drill['retract_z_mm'])),
+                                 surface_z=Decimal(str(drill['surface_z_mm'])))
+                else:
+                    decode(corrupted)
+
+
 CANONICAL = """PROGRAM_STOP()
 STRAIGHT_TRAVERSE(2.0000, 0.0000, 0.0000, 0.0000, 0.0000, 0.0000)
 SET_FEED_RATE(5.0000)
