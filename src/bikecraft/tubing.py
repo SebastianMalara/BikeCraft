@@ -240,17 +240,25 @@ def _minimum_section_wall(stations):
     return min(bound(a['section'], b['section']) for a, b in zip(stations, stations[1:]))
 
 
+def _stock_cut_bounds(stock, length):
+    cut_end = stock.trim_start_mm + length
+    if stock.reverse:
+        return stock.stock_length_mm - cut_end, stock.stock_length_mm - stock.trim_start_mm
+    return stock.trim_start_mm, cut_end
+
+
+def _cut_has_constant_section(stock, length):
+    start, end = _stock_cut_bounds(stock, length)
+    return all((a.width_mm, a.height_mm, a.wall_mm) == (b.width_mm, b.height_mm, b.wall_mm)
+               for a, b in zip(stock.stations, stock.stations[1:]) if a.s_mm < end and b.s_mm > start)
+
+
 def _straight_oval_lateral_wall_bound(stock, length, sectional_bound, exact_section):
     if stock.bends or stock.stations[0].kind != 'oval':
         return None
     if exact_section is not None:
         return exact_section
-    cut_end = stock.trim_start_mm + length
-    if stock.reverse:
-        cut_start = stock.stock_length_mm - cut_end
-        cut_end = stock.stock_length_mm - stock.trim_start_mm
-    else:
-        cut_start = stock.trim_start_mm
+    cut_start, cut_end = _stock_cut_bounds(stock, length)
 
     # Equal azimuths bound displacement by the fastest inner semiaxis.
     # Use source knots even for intervals only partially inside the cut.
@@ -339,14 +347,18 @@ def resolve_tube(stock: TubeOverride,start,end):
     if within_stock and envelope['reason'] != 'non_planar_path':
         minimum_wall = _minimum_section_wall(material_sections)
         shapes = [station['section'] for station in material_sections]
-        if (shapes and all(section['kind'] in ('round', 'oval') and 'minimum_wall_exact_mm' in section
+        # Original intervals remain distinct if reversed cut coordinates round
+        # closely spaced source knots to the same resolved station.
+        if (_cut_has_constant_section(stock, length)
+                and all(section['kind'] in ('round', 'oval') and 'minimum_wall_exact_mm' in section
                            and all(section[k] == shapes[0][k] for k in ('kind', 'width_mm', 'height_mm', 'wall_mm'))
                            for section in shapes)):
             exact_wall = shapes[0]['minimum_wall_exact_mm']
     lateral_wall = None
-    if len(stock.bends) == 1 and envelope['reason'] is None:
-        # Every tangent supports its planar offset curve through a single
-        # turn. Cross-station separation cannot improve on the section gap.
+    if stock.bends and envelope['reason'] is None:
+        # Injective offsets on the tangent-ray extension are signed distances.
+        # The 1-Lipschitz planar distance and fixed lateral coordinate together
+        # give the same-section lower bound for every cross-station pair.
         lateral_wall = exact_wall
     elif within_stock and not stock.bends:
         lateral_wall = _straight_round_lateral_wall(material_sections)

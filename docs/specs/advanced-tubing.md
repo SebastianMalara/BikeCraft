@@ -62,24 +62,38 @@ di ciascuna sui segmenti dell’altra. Il valore è disponibile in Studio e
 in `frame.solve` tramite CLI, MCP e WASM. Il calcolo descrive la
 geometria analitica prima delle lavorazioni.
 
-Lo stesso campo restituisce il minimo esatto per un tubo piano con un
-solo raccordo circolare fra due tratti tangenti, interamente nel grezzo e
-a sezione tonda o ovale costante. Il raggio del raccordo deve superare
-l'ingombro radiale della sezione. Indichiamo con `v` l'offset nel piano
-di curvatura, positivo verso l'esterno, e con `u` l'offset lungo
-l'asse laterale comune. Ogni curva a offset `v` è formata da due rette
-tangenti e un arco di raggio `R+v`. Le tangenti ruotano in un solo
-verso per meno di 180° e ciascuna lascia l'intera curva dal lato interno.
-Per due punti a stazioni anche diverse, proiettiamo la loro differenza
-sulla normale uscente nel punto con offset `v` maggiore. La proiezione
-è almeno `|v₁−v₂|` e la componente laterale è `u₁−u₂`. La distanza
-non scende quindi sotto la corrispondente distanza nella stessa sezione.
-Il minimo è raggiunto nella stessa sezione e resta invariato con la
-rotazione costante del profilo. In Studio compare la stessa voce del
-minimo 3D analitico. Per più curve o per una sezione variabile sulla curva
-rimane disponibile solo la misura in sezione, quando calcolabile. Questa
-dimostrazione riguarda le superfici analitiche e lascia distinta la
-validità CAD.
+Lo stesso campo restituisce il minimo esatto per tubi curvi a sezione
+tonda o ovale costante e rotazione costante che superano il controllo
+continuo planare, comprese le curve a S. Ogni raggio deve superare
+l'ingombro radiale e il taglio deve rientrare nel grezzo. La costanza
+viene verificata anche sugli intervalli originali del grezzo che
+intersecano il taglio, così l'arrotondamento delle stazioni invertite
+non nasconde variazioni.
+
+Nel piano della curva, prolunghiamo la mezzeria con le semirette
+tangenti agli estremi. Ogni curva a offset normale `v` avanza lungo
+la corda e la sua coordinata longitudinale copre tutta la retta. A
+coordinata longitudinale fissa, la coordinata trasversale cresce
+strettamente con `v` nella fascia della sezione. La mappa normale
+estesa è quindi iniettiva. Il punto della mezzeria estesa più vicino
+a un punto della fascia esiste e il segmento che li unisce è normale
+alla mezzeria liscia. Il suo offset ha modulo al più `|v|`; per
+iniettività la stazione è quella originale. Anche il lato è coerente
+con il segno di `v`: per raggiungere il lato opposto la normale dovrebbe
+intersecare di nuovo la mezzeria. L'offset `v` è dunque la distanza firmata
+dalla mezzeria estesa.
+
+La distanza firmata da questo grafico è 1-Lipschitz. Sullo stesso
+lato vale la proprietà della distanza ordinaria e, tra lati opposti,
+il segmento attraversa il grafico. Combinando questa proprietà con la
+coordinata laterale comune `u`, la distanza 3D tra due punti a stazioni
+anche diverse è almeno `√((u₁−u₂)²+(v₁−v₂)²)`. Il minimo in sezione
+raggiunge questo limite alla stessa stazione. Il prolungamento serve
+solo alla dimostrazione e non aggiunge materiale. Studio mostra la
+stessa voce del minimo 3D analitico. Con sezione variabile sulla curva
+o controllo planare inconcludente, il minimo 3D resta indeterminato.
+Il risultato riguarda le superfici laterali analitiche e lascia
+distinta la validità CAD.
 
 Per un tubo ovale diritto nel piano, a rotazione di sezione costante e
 interamente ricavato dal grezzo, `frame.solve` espone anche

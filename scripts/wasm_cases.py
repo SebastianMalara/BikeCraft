@@ -1247,6 +1247,12 @@ def main():
     ], stock_length=900, trim_start_mm=12, reverse=True, roll_deg=37,
        bends=[{'fraction':.5, 'offset_mm':25, 'radius_mm':80}])}
     add('tubing-single-fillet-lateral-wall', 'frame.solve', {'document':curved_wall_document})
+    s_bend_document = copy.deepcopy(curved_wall_document)
+    s_bend_document['geometry']['tube_overrides']['top_tube']['bends'] = [
+        {'fraction':.3, 'offset_mm':25, 'radius_mm':80},
+        {'fraction':.65, 'offset_mm':-20, 'radius_mm':70},
+    ]
+    add('tubing-s-bend-lateral-wall', 'frame.solve', {'document':s_bend_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1405,6 +1411,10 @@ def main():
     if (curved['minimum_lateral_wall_mm'] != curved['minimum_section_wall_exact_mm']
             or abs(curved['minimum_lateral_wall_mm'] - .7889515769) > 1e-9):
         raise RuntimeError('The single-fillet oval distance differs from the independent section minimum')
+    s_bend = by_label['tubing-s-bend-lateral-wall']['result']['tubing']['top_tube']
+    if (s_bend['continuous_envelope']['status'] != 'separated'
+            or abs(s_bend['minimum_lateral_wall_mm'] - .7889515769) > 1e-9):
+        raise RuntimeError('The planar S-bend distance differs from the independent section minimum')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

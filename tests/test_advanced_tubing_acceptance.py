@@ -400,6 +400,68 @@ def test_single_fillet_exact_3d_gap_against_independent_sweep_points():
     assert opposite['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
 
 
+def test_monotone_s_bend_exact_gap_against_independent_sections_and_cross_station_pairs():
+    # Start and end tangents are horizontal. The middle tangent heads up
+    # by 30°, giving two opposite turns with a 70 mm centreline radius.
+    angle = math.pi / 6
+    radius = 70
+    dx, dz = 160 * math.cos(angle), 160 * math.sin(angle)
+    corners = [(100, 0), (100 + dx, dz)]
+    chord = math.hypot(400, dz)
+    bends = [dict(fraction=(400*x + dz*z) / chord**2,
+                  offset_mm=(dz*x - 400*z) / chord, radius_mm=radius)
+             for x, z in corners]
+    stations = [dict(s_mm=s, kind='oval', width_mm=36, height_mm=26, wall_mm=.8) for s in (0,600)]
+    profile = stock(length=600, trim=12, reverse=True, stations=stations, bends=bends)
+    profile.roll_deg = -28
+    tube = resolve_tube(profile, [0,0,0], [400,0,dz])
+    expected = _independent_ellipse_gap(36, 26, .8)
+    assert tube['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
+    assert tube['continuous_envelope']['status'] == 'separated'
+    arcs = [s for s in tube['path']['segments'] if s['kind'] == 'arc']
+    assert arcs[0]['normal'] == pytest.approx([0, -1, 0])
+    assert arcs[1]['normal'] == pytest.approx([0, 1, 0])
+
+    # Build both arc poses directly from the nominal tangent geometry.
+    trim = radius * math.tan(angle/2)
+    x1 = corners[0][0] - trim
+    x2 = corners[1][0] - trim*math.cos(angle) + radius*math.sin(angle)
+    z2 = dz - trim*math.sin(angle) - radius*math.cos(angle)
+    headings = (0, 1e-5, angle/2, angle-1e-5, angle)
+    first = [(x1 + radius*math.sin(h), radius*(1-math.cos(h)), h) for h in headings]
+    second = [(x2 - radius*math.sin(h), z2 + radius*math.cos(h), h) for h in reversed(headings)]
+    poses = [(0,0,0), *first, *second, (400,dz,0)]
+
+    def samples(pose, wall):
+        x, z, heading = pose
+        roll = math.radians(-28)
+        for i in range(64):
+            azimuth = i * math.tau / 64
+            a, b = (18-wall)*math.cos(azimuth), (13-wall)*math.sin(azimuth)
+            u = a*math.cos(roll) - b*math.sin(roll)
+            v = a*math.sin(roll) + b*math.cos(roll)
+            yield (x-v*math.sin(heading), u, z+v*math.cos(heading))
+
+    outside = [list(samples(pose, 0)) for pose in poses]
+    inside = [list(samples(pose, .8)) for pose in poses]
+    assert min(math.dist(a, b) for i, ring in enumerate(outside)
+               for j, other in enumerate(inside) if i != j for a in ring for b in other) > expected
+    assert min(math.dist(a, b) for a in outside[3] for b in inside[3]) == pytest.approx(expected, abs=.02)
+
+
+def test_rounded_reverse_knots_cannot_certify_a_constant_section():
+    bends = [dict(fraction=.3, offset_mm=15, radius_mm=70),
+             dict(fraction=.65, offset_mm=-10, radius_mm=80)]
+    endpoints = ([0,0,0], [400,0,0])
+    length = resolve_tube(stock(length=600, bends=bends), *endpoints)['path']['length_mm']
+    stations = [dict(s_mm=s, kind='round', width_mm=30, height_mm=30, wall_mm=wall)
+                for s, wall in [(0,1), (1e-16,.5), (2e-16,1), (length,1)]]
+    tube = resolve_tube(stock(length=length, reverse=True, stations=stations, bends=bends), *endpoints)
+    assert len(tube['stations']) == 2
+    assert tube['minimum_section_wall_exact_mm'] is None
+    assert tube['minimum_lateral_wall_mm'] is None
+
+
 def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
     import json
     from pathlib import Path

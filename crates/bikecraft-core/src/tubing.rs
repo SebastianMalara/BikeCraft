@@ -514,6 +514,29 @@ fn minimum_section_wall(stations: &[Value]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+fn stock_cut_bounds(stock: &TubeOverride, length: f64) -> (f64, f64) {
+    if stock.reverse {
+        (
+            stock.stock_length_mm - (stock.trim_start_mm + length),
+            stock.stock_length_mm - stock.trim_start_mm,
+        )
+    } else {
+        (stock.trim_start_mm, stock.trim_start_mm + length)
+    }
+}
+
+fn cut_has_constant_section(stock: &TubeOverride, length: f64) -> bool {
+    let (start, end) = stock_cut_bounds(stock, length);
+    stock
+        .stations
+        .windows(2)
+        .filter(|pair| pair[0].s_mm < end && pair[1].s_mm > start)
+        .all(|pair| {
+            let (a, b) = (&pair[0], &pair[1]);
+            a.width_mm == b.width_mm && a.height_mm == b.height_mm && a.wall_mm == b.wall_mm
+        })
+}
+
 fn straight_oval_lateral_wall_bound(
     stock: &TubeOverride,
     length: f64,
@@ -526,14 +549,7 @@ fn straight_oval_lateral_wall_bound(
     if let Some(gap) = exact_section {
         return Some(gap);
     }
-    let (cut_start, cut_end) = if stock.reverse {
-        (
-            stock.stock_length_mm - (stock.trim_start_mm + length),
-            stock.stock_length_mm - stock.trim_start_mm,
-        )
-    } else {
-        (stock.trim_start_mm, stock.trim_start_mm + length)
-    };
+    let (cut_start, cut_end) = stock_cut_bounds(stock, length);
     // Pairing equal azimuths bounds the inner ellipse's displacement by
     // its fastest semiaxis. Use source knots to avoid differencing short,
     // interpolated intervals at a cut boundary.
@@ -660,7 +676,12 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .collect::<CoreResult<Vec<_>>>()?;
     let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
         .then(|| minimum_section_wall(&station_values));
-    let exact_wall = if within_stock && envelope["reason"] != "non_planar_path" {
+    // Original intervals detect variation even when reversed cut coordinates
+    // round two very close material knots to the same resolved station.
+    let exact_wall = if within_stock
+        && envelope["reason"] != "non_planar_path"
+        && cut_has_constant_section(stock, length)
+    {
         let first = &station_values[0]["section"];
         let fields = ["kind", "width_mm", "height_mm", "wall_mm"];
         if first["minimum_wall_exact_mm"].is_number()
@@ -677,12 +698,11 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     } else {
         None
     };
-    // At each offset, a single planar fillet turns in one direction
-    // through less than pi. The section fits inside its bend radius, so
-    // offset tangents do not reverse. Each tangent supports the entire
-    // offset curve: projecting from the larger outward offset bounds any
-    // cross-station gap below by the corresponding same-section gap.
-    let lateral_wall = if stock.bends.len() == 1 && envelope["reason"].is_null() {
+    // Extend a separated planar sweep by tangent end rays. Injective
+    // normal offsets identify each point's signed distance to the extended
+    // centerline. That distance is 1-Lipschitz, so together with the fixed
+    // lateral coordinate it bounds cross-station pairs by the section gap.
+    let lateral_wall = if !stock.bends.is_empty() && envelope["reason"].is_null() {
         exact_wall
     } else if within_stock && stock.bends.is_empty() {
         straight_round_lateral_wall(&station_values)

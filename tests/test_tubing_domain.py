@@ -35,6 +35,7 @@ def test_native_reference_two_bend_tube_and_seat_axis(kind):
         'status':'separated','method':'monotone_planar_sweep','reason':None,
     }
     assert b['minimum_lateral_wall_bound_mm'] is a['minimum_lateral_wall_bound_mm'] is None
+    assert b['minimum_lateral_wall_mm'] is a['minimum_lateral_wall_mm'] is None
     assert b['minimum_section_wall_bound_mm'] == pytest.approx(a['minimum_section_wall_bound_mm'])
     assert 0 < b['minimum_section_wall_bound_mm'] <= min(s['section']['wall_mm'] for s in b['stations'])
     ref_axis=frame_interfaces(spec)['datums']['seatpost_axis']['z_axis']
@@ -156,7 +157,7 @@ def test_constant_straight_oval_uses_exact_section_gap_for_3d_bound():
         assert tube['minimum_lateral_wall_mm'] is None
 
 
-def test_lateral_wall_reports_constant_single_round_bend_but_omits_s_bend():
+def test_lateral_wall_reports_constant_round_single_bend_and_s_bend():
     one_bend = stock('round', [{'fraction':.5, 'offset_mm':15, 'radius_mm':70}])
     for station in one_bend['stations']:
         station['wall_mm'] = 1
@@ -169,7 +170,7 @@ def test_lateral_wall_reports_constant_single_round_bend_but_omits_s_bend():
     for result in (solve(spec), native):
         assert result['tubing']['top_tube']['minimum_lateral_wall_mm'] == pytest.approx(1)
         assert result['tubing']['down_tube']['minimum_section_wall_exact_mm'] == pytest.approx(1)
-        assert result['tubing']['down_tube']['minimum_lateral_wall_mm'] is None
+        assert result['tubing']['down_tube']['minimum_lateral_wall_mm'] == pytest.approx(1)
 
 
 def test_lateral_wall_omits_varying_bends_and_varying_straight_ovals():
