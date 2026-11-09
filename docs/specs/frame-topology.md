@@ -198,7 +198,10 @@ scostamenti sugli assi del telaio. Il rapporto di connettività espone il
 riferimento e lo scostamento nei relativi ancoraggi, senza aggiungere un arco
 al corpo scelto come riferimento.
 
-Un telaio beam privo di piantone fisico resta fuori perimetro. Occorre separare
+Un telaio beam privo di piantone fisico resta fuori dal documento telaio
+ordinario. Uno [studio CAD beam separato](beam-study.md) costruisce invece
+solo membri esplicitamente dichiarati. Per integrare l'omissione nel modello
+ordinario occorre separare
 il datum di posizione sella dal tubo materiale e aggiornare in modo coerente
 inserimento e foro del reggisella, manicotti, guide e accessori ospitati,
 disegno, distinta, CAD e analisi che richiedono quel tubo. Non basta nascondere

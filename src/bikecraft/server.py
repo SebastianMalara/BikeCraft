@@ -592,6 +592,34 @@ def project_tandem(document: dict, configuration: dict | None = None) -> dict:
 
 
 @mcp.tool()
+def beam_document_create(document: dict) -> dict:
+    """Capture an explicit beam CAD study with an independent saddle datum."""
+    from .beam_study import create_beam_document
+    return create_beam_document(document).model_dump(mode='json')
+
+
+@mcp.tool()
+def beam_document_load(study: dict) -> dict:
+    """Validate and normalize a portable beam study."""
+    from .beam_study import load_beam_document
+    return load_beam_document(study)[0].model_dump(mode='json')
+
+
+@mcp.tool()
+def beam_document_solve(study: dict) -> dict:
+    """Resolve declared beam members and abstract fit datums."""
+    from .beam_study import load_beam_document
+    return load_beam_document(study)[1]
+
+
+@mcp.tool()
+async def beam_document_build(study: dict) -> dict:
+    """Build only declared beam bodies in SolidCraft and STEP."""
+    from .beam_study import build_beam
+    return await build_beam(study)
+
+
+@mcp.tool()
 def bakfiets_document_create(document: dict, handlebar_deg: float, configuration: dict | None = None) -> dict:
     """Capture a portable cargo study with resolved settings and explicit pose."""
     from .bakfiets_document import create_bakfiets_document

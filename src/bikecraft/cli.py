@@ -345,6 +345,11 @@ def _main():
     p=sub.add_parser('tandem-document-build', help='Start a verified CAD job from a portable tandem study')
     p.add_argument('study', type=Path)
     p.add_argument('--key', help='Optional idempotency key')
+    p=sub.add_parser('beam-document-create', help='Capture an explicit nominal beam study')
+    p.add_argument('spec', type=Path, help='Reference assembly with independent saddle datum')
+    for action in ('load','solve','build'):
+        p=sub.add_parser('beam-document-'+action, help=action.capitalize()+' a portable nominal beam study')
+        p.add_argument('study', type=Path)
     p=sub.add_parser('bakfiets', help='Solve a two-axis cargo steering study')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
@@ -1082,6 +1087,16 @@ def _main():
     elif args.command=='bakfiets-document-build':
         from .bakfiets_document import start_bakfiets_document_job
         result = start_bakfiets_document_job(json.loads(args.study.read_text()), idempotency_key=args.key)
+    elif args.command=='beam-document-create':
+        from .beam_study import create_beam_document
+        result = create_beam_document(json.loads(args.spec.read_text())).model_dump(mode='json')
+    elif args.command in ('beam-document-load','beam-document-solve'):
+        from .beam_study import load_beam_document
+        study, solved = load_beam_document(json.loads(args.study.read_text()))
+        result = study.model_dump(mode='json') if args.command.endswith('load') else solved
+    elif args.command=='beam-document-build':
+        from .beam_study import build_beam
+        result = asyncio.run(build_beam(json.loads(args.study.read_text())))
     elif args.command=='bakfiets':
         payload = {'document':json.loads(args.spec.read_text()), 'handlebar_deg':args.angle_deg}
         if args.configuration is not None:

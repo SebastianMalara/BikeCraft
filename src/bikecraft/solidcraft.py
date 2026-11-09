@@ -1073,7 +1073,7 @@ def _revision():
         return {'head':None, 'dirty':None}
 
 
-async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | None = None):
+async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | None = None, interfaces_override=None):
     source = (cad_updates.verify_source(source_bundle, plan['engine_metadata'], backend_identity())
               if source_bundle is not None else None)
     root=(root or output_root()).resolve()
@@ -1084,7 +1084,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
     write('document.json',document.model_dump(mode='json'))
-    write('interfaces.json',native_runtime.run('frame.interfaces', {'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')}))
+    interfaces = interfaces_override if interfaces_override is not None else native_runtime.run('frame.interfaces', {'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')})
+    write('interfaces.json',interfaces)
     if _binary_identity() != plan['engine_metadata']['binary_sha256']:
         raise native_runtime.NativeCoreUnavailable('Il binario del motore è cambiato durante la preparazione CAD.')
     executable=os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
@@ -1120,6 +1121,22 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
                     if not measurements.get('bodies') or not all(b.get('closed') for b in measurements['bodies']):
                         raise BuildValidationError('One or more frame bodies are not closed')
                     checks=[]
+                    if 'beam' in plan:
+                        by_name = {body['name']: body for body in measurements['bodies']}
+                        lower, upper = spec.head_diameters
+                        head_volume = math.pi * spec.head_length * ((lower*lower + lower*upper + upper*upper)/12 - spec.head_id**2/4)
+                        bore = spec.bb_bore if spec.bb_bore is not None else spec.bb_od-4
+                        bb_volume = math.pi * spec.bb_width * (spec.bb_od**2-bore**2)/4
+                        for name, expected in [('Head_tube_PROXY', head_volume), ('BB_shell_PROXY', bb_volume)]:
+                            body = by_name.get(name)
+                            if not body or not body.get('closed') or expected <= 0:
+                                raise BuildValidationError(f'{name}: missing or open beam shell')
+                            actual = body['volume_mm3']
+                            relative_error = abs(actual-expected)/expected
+                            if not math.isfinite(relative_error) or relative_error > .001:
+                                raise BuildValidationError(f'{name}: beam shell volume differs by {relative_error:g}')
+                            checks.append({'body':name,'expected_volume_mm3':expected,'cad_volume_mm3':actual,
+                                           'relative_error':relative_error,'tolerance':.001,'closed':True,'passed':True})
                     miter_cuts = plan.get('miter_cuts', {})
                     miter_bounds = {name:miters_cad.stock_bounds(
                         plan['geometry']['tubes'][name], cuts, plan['geometry'].get('tubing', {}).get(name),
