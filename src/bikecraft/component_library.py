@@ -24,6 +24,7 @@ OVERLAPPING_WHEEL_SLOTS = {'tire_front':('wheel_front',), 'tire_rear':('wheel_re
 
 def slot_family(slot):
     import re
+    if isinstance(slot,str) and re.fullmatch(r'cable_stop:[a-z][a-z0-9-]{0,31}',slot): return 'cable_stop'
     if isinstance(slot,str) and re.fullmatch(r'cable_port:[a-z][a-z0-9-]{0,31}',slot): return 'cable_port'
     if isinstance(slot,str) and re.fullmatch(r'cable_guide:[a-z][a-z0-9-]{0,31}',slot): return 'cable_guide'
     if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
@@ -143,9 +144,9 @@ def validate_preset(value, *, allow_unsupported=False):
                 and 25 <= params['battery_width_mm'] <= 200
                 and 25 <= params['battery_height_mm'] <= 250):
             raise ValueError('Battery envelope dimensions are outside the study limits')
-    elif family in ('cable_guide','cable_port'):
+    elif family in ('cable_guide','cable_port','cable_stop'):
         from .cables import CableGuide
-        CableGuide.model_validate({'id':'preset','kind':'port' if family=='cable_port' else 'guide',**params})
+        CableGuide.model_validate({'id':'preset','kind':'stop' if family=='cable_stop' else 'port' if family=='cable_port' else 'guide',**params})
     elif family=='bottle':
         from .accessories import AccessoryMount
         AccessoryMount.model_validate({'id':'preset', **params})
@@ -197,7 +198,11 @@ def parameters(document,slot):
     if slot_family(slot) is None: raise ValueError('Unknown component slot')
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=slot_family(slot)
-    if family=='cable_port':
+    if family=='cable_stop':
+        item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_stop:') and g.kind=='stop'),None)
+        if item is None: raise ValueError('Configure the selected cable stop before applying a preset.')
+        data=item.model_dump(mode='json')
+    elif family=='cable_port':
         item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_port:') and g.kind=='port'),None)
         if item is None: raise ValueError('Configure the selected cable port before applying a preset.')
         data=item.model_dump(mode='json')
@@ -314,7 +319,7 @@ def inspect(document):
             if slot_family(slot) is None or normalized['family']!=slot_family(slot) or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
             else:
                 try: status='matching' if parameters(doc,slot)==normalized['parameters'] else 'modified'
-                except ValueError: status='missing_target' if slot.startswith(('accessory_mount:','cable_guide:','cable_port:')) else 'modified'
+                except ValueError: status='missing_target' if slot.startswith(('accessory_mount:','cable_guide:','cable_port:','cable_stop:')) else 'modified'
         except (ValueError,TypeError,KeyError): status='unsupported_generator'
         rows.append({'slot':slot,'preset':preset,'status':status})
     return {'bindings':rows}
@@ -345,7 +350,7 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
-    if family in ('cable_guide','cable_port'): parameters(doc,slot)
+    if family in ('cable_guide','cable_port','cable_stop'): parameters(doc,slot)
     if family=='bottle': parameters(doc,slot)
     if slot=='hub_rear' and doc.frame.geometry.rear_triangle is not None:
         hole=doc.frame.geometry.rear_triangle.dropouts.axle_diameter_mm
@@ -414,7 +419,7 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide','cable_port','bb_shell'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle','cable_guide','cable_port','cable_stop','bb_shell'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     if family in ('pannier','frame_bag'):
@@ -442,7 +447,7 @@ def apply(document,slot,preset):
         pump=FramePump.model_validate({**previous, **group_changes})
         doc=doc.model_copy(update={'pump':pump})
         resolve_assembly(doc)
-    if family in ('cable_guide','cable_port'):
+    if family in ('cable_guide','cable_port','cable_stop'):
         from .cables import CableLayout
         from .assembly import resolve_assembly
         layout=doc.cables.model_dump(mode='json')
@@ -484,6 +489,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='cable_stop': warnings.append('Generic cable housing stop envelope; mounting and compatibility are not verified.')
     if family=='cable_port': warnings.append('Generic cable port envelope; mounting and compatibility are not verified.')
     if family=='cable_guide': warnings.append('Generic cable guide envelope only; mounting and compatibility are not verified.')
     if family=='bottle': warnings.append('Generic bottle envelope only; mounting and compatibility are not verified.')

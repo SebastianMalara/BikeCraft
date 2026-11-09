@@ -3648,4 +3648,9 @@ export const german = {
   "library.cablePort.choose": "Durchführung wählen",
   "library.cablePort.noTarget": "Zuerst eine Kabeldurchführung konfigurieren",
   "library.warning.cablePort": "Generische Hülle. Der Schnitt hängt vom Wirtsrohr ab; Befestigung und Kompatibilität prüfen.",
+  "library.family.cable_stop": "Zughüllenanschlag",
+  "library.builtin.cableStop": "Generischer Zughüllenanschlag",
+  "library.cableStop.choose": "Zughüllenanschlag wählen",
+  "library.cableStop.noTarget": "Zuerst einen Zughüllenanschlag konfigurieren",
+  "library.warning.cableStop": "Generische Hülle des Zughüllenanschlags. Befestigung und Kompatibilität prüfen.",
 };

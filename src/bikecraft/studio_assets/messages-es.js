@@ -3648,4 +3648,9 @@ export const spanish = {
   "library.cablePort.choose": "Elegir un paso",
   "library.cablePort.noTarget": "Configurar primero un paso de cable",
   "library.warning.cablePort": "Envolvente genérica. El corte depende del tubo anfitrión; comprobar montaje y compatibilidad.",
+  "library.family.cable_stop": "Tope de funda",
+  "library.builtin.cableStop": "Tope de funda genérico",
+  "library.cableStop.choose": "Elegir un tope de funda",
+  "library.cableStop.noTarget": "Configurar primero un tope de funda",
+  "library.warning.cableStop": "Envolvente genérica del tope de funda. Comprobar montaje y compatibilidad.",
 };

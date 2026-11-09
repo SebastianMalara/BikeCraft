@@ -450,6 +450,17 @@
       ],
       "generator_version": "cables-0.1.0",
       "slot_pattern": "cable_port:<id>"
+    },
+    {
+      "family": "cable_stop",
+      "label": "Fermaguaina",
+      "slots": [],
+      "parameter_fields": [
+        "length_mm",
+        "width_mm"
+      ],
+      "generator_version": "cables-0.1.0",
+      "slot_pattern": "cable_stop:<id>"
     }
   ],
   "presets": [
@@ -1970,6 +1981,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic cable port envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-cable-stop",
+      "revision": 1,
+      "name": "Fermaguaina generico",
+      "family": "cable_stop",
+      "generator_version": "cables-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 12.0,
+        "width_mm": 5.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable housing stop envelope; mounting and compatibility are not verified."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable housing stop envelope; mounting and compatibility are not verified."
         }
       }
     }

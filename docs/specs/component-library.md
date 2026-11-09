@@ -172,3 +172,12 @@ destinazione mancante è segnalato come tale. L'inviluppo è generico e non
 certifica montaggio o compatibilità; la rappresentazione può essere soltanto un
 marcatore se il tubo ospite non supporta il taglio CAD. Studio, CLI e MCP usano
 lo stesso preset.
+
+### Fermaguaina riutilizzabile
+
+Il preset `cable_stop` applica lunghezza e larghezza a un fermaguaina esistente
+`cable_stop:<id>`, mantenendo tipo, posa, canali e percorsi. Il modello conserva
+la battuta nominale e distingue il passaggio del filo interno da quello della
+guaina in estremità. Una modifica incompatibile con i percorsi è rifiutata;
+rimozione e destinazione mancante seguono le regole degli altri attacchi per
+ID. Le quote sono generiche e non certificano montaggio o compatibilità.

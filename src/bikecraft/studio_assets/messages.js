@@ -3648,4 +3648,9 @@ export const messages = {
   "library.cablePort.choose": {"it": "Scegli un passaggio", "en": "Choose a port"},
   "library.cablePort.noTarget": {"it": "Configura prima un passaggio cavo", "en": "First configure a cable port"},
   "library.warning.cablePort": {"it": "Inviluppo generico. Il taglio dipende dal tubo ospite; verifica montaggio e compatibilità.", "en": "Generic envelope. Cutting depends on the host tube; check mounting and compatibility."},
+  "library.family.cable_stop": {"it": "Fermaguaina", "en": "Cable housing stop"},
+  "library.builtin.cableStop": {"it": "Fermaguaina generico", "en": "Generic cable housing stop"},
+  "library.cableStop.choose": {"it": "Scegli un fermaguaina", "en": "Choose a housing stop"},
+  "library.cableStop.noTarget": {"it": "Configura prima un fermaguaina", "en": "First configure a housing stop"},
+  "library.warning.cableStop": {"it": "Inviluppo generico del fermaguaina. Verifica montaggio e compatibilità.", "en": "Generic housing stop envelope. Check mounting and compatibility."},
 };

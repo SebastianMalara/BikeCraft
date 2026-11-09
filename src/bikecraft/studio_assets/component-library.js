@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -28,9 +28,10 @@ const fields = new Set([
   "accessories", "bottle_diameter_mm", "bottle_height_mm", "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
-const slotName = id => id.startsWith("cable_port:") ? id.slice("cable_port:".length) : id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
+const slotName = id => id.startsWith("cable_stop:") ? id.slice("cable_stop:".length) : id.startsWith("cable_port:") ? id.slice("cable_port:".length) : id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Generic cable housing stop envelope; mounting and compatibility are not verified.", "library.warning.cableStop"],
   ["Generic cable port envelope; mounting and compatibility are not verified.", "library.warning.cablePort"],
   ["Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.", "library.warning.hubRear"],
   ["The overlapping wheel or component preset bindings will be replaced.", "library.warning.hubBinding"],
@@ -76,6 +77,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Configure the selected cable stop before applying a preset.", "library.cableStop.noTarget"],
   ["Configure the selected cable port before applying a preset.", "library.cablePort.noTarget"],
   ["Front hub OLD differs from fork hub OLD", "library.error.hubFrontOld"],
   ["Front axle diameter differs from fork axle diameter", "library.error.hubFrontAxle"],
@@ -175,7 +177,7 @@ function reviewRow(path, description, evidence) {
   value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
-    const note = evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
+    const note = evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
       ? text("library.evidenceExtracted")
       : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         ? text("library.bbShell.note") : evidence.note;
@@ -464,6 +466,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     if (!personal && preset.id === "generic-bb-shell" && preset.revision === 1) return text("library.builtin.bbShell");
     if (!personal && preset.id === "generic-power-housing" && preset.revision === 1) return text("library.builtin.powerHousing");
     if (!personal && preset.id === "generic-battery" && preset.revision === 1) return text("library.builtin.battery");
+    if (!personal && preset.id === "generic-cable-stop" && preset.revision === 1) return text("library.builtin.cableStop");
     if (!personal && preset.id === "generic-cable-port" && preset.revision === 1) return text("library.builtin.cablePort");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
@@ -516,19 +519,19 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function updateFamily() {
     const current = catalog.families.find((item) => item.family === family.value);
-    const isGuide = current.family === "cable_guide", isPort = current.family === "cable_port";
-    const isCable = isGuide || isPort;
+    const isGuide = current.family === "cable_guide", isPort = current.family === "cable_port", isStop = current.family === "cable_stop";
+    const isCable = isGuide || isPort || isStop;
     const dynamic = current.family === "bottle" || isCable;
-    const mounts = isCable ? (currentDocument()?.cables?.guides || []).filter(g => g.kind === (isPort ? "port" : "guide"))
+    const mounts = isCable ? (currentDocument()?.cables?.guides || []).filter(g => g.kind === (isStop ? "stop" : isPort ? "port" : "guide"))
       : dynamic ? (currentDocument()?.accessories || []).filter(m => m.equipment === "bottle") : [];
-    const prefix = isPort ? "cable_port:" : isGuide ? "cable_guide:" : "accessory_mount:";
+    const prefix = isStop ? "cable_stop:" : isPort ? "cable_port:" : isGuide ? "cable_guide:" : "accessory_mount:";
     const slots = dynamic ? mounts.map(m => prefix + m.id) : current.slots;
     slot.replaceChildren(...(dynamic
       ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), prefix + m.id))
       : slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id))));
     if (current.study_slot) slot.append(new Option(text("library.battery.studyTarget"), ""));
     if (dynamic) {
-      slot.prepend(new Option(text(mounts.length ? (isPort ? "library.cablePort.choose" : isGuide ? "library.cableGuide.choose" : "library.bottle.choose") : (isPort ? "library.cablePort.noTarget" : isGuide ? "library.cableGuide.noTarget" : "library.bottle.noTarget")), ""));
+      slot.prepend(new Option(text(mounts.length ? (isStop ? "library.cableStop.choose" : isPort ? "library.cablePort.choose" : isGuide ? "library.cableGuide.choose" : "library.bottle.choose") : (isStop ? "library.cableStop.noTarget" : isPort ? "library.cablePort.noTarget" : isGuide ? "library.cableGuide.noTarget" : "library.bottle.noTarget")), ""));
       slot.value = "";
     }
     if (slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
@@ -672,7 +675,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       return item;
     }));
     warnings.hidden = !warnings.children.length;
-    const guideId = destination.startsWith("cable_guide:") || destination.startsWith("cable_port:") ? destination.split(":",2)[1] : null;
+    const guideId = destination.startsWith("cable_guide:") || destination.startsWith("cable_port:") || destination.startsWith("cable_stop:") ? destination.split(":",2)[1] : null;
     const beforeGuide = guideId && base.cables?.guides?.find(guide => guide.id === guideId);
     const afterGuide = guideId && result.document.cables?.guides?.find(guide => guide.id === guideId);
     const guideChanges = beforeGuide && afterGuide ? ["length_mm", "width_mm"]

@@ -335,7 +335,7 @@ def main():
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
     preset_collection = {'library_version': 1, 'presets': library['presets']}
-    slots = {row['family']: (row['slots'][0] if row['slots'] else 'cable_guide:guide-a' if row['family']=='cable_guide' else 'cable_port:port-a' if row['family']=='cable_port' else 'accessory_mount:bottle-a') for row in library['families']}
+    slots = {row['family']: (row['slots'][0] if row['slots'] else 'cable_guide:guide-a' if row['family']=='cable_guide' else 'cable_port:port-a' if row['family']=='cable_port' else 'cable_stop:stop-a' if row['family']=='cable_stop' else 'accessory_mount:bottle-a') for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
     tire_preset = next(preset for preset in library['presets'] if preset['family'] == 'tire')
@@ -411,7 +411,13 @@ def main():
             add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
             continue
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'hub_rear' if preset['id'] == 'generic-hub-rear' else slots[preset['family']]
-        if preset['family'] == 'cable_port':
+        if preset['family'] == 'cable_stop':
+            target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'stop-a','kind':'stop','width_mm':8}], 'routes':[{'id':'housing','diameter_mm':4,'waypoints':[{'guide':'stop-a','channel':1},[400,-100,400]]}]}}})['result']['document']
+            add('library-stop-extract','component.extract',{'document':target,'slot':slot,'id':'stop-copy','name':'Stop copy'})
+            add('library-stop-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
+            narrow_stop=copy.deepcopy(preset);narrow_stop['parameters']['width_mm']=2
+            add('library-stop-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_stop})
+        elif preset['family'] == 'cable_port':
             target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'port-a','kind':'port','width_mm':8}], 'routes':[{'id':'brake','diameter_mm':4,'waypoints':[[0,-100,0],{'guide':'port-a','channel':1},[400,-100,400]]}]}}})['result']['document']
             add('library-port-extract','component.extract',{'document':target,'slot':slot,'id':'port-copy','name':'Port copy'})
             add('library-port-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})

@@ -729,6 +729,7 @@ pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> C
         bindings.retain(|slot, _| {
             slot.strip_prefix("cable_guide:")
                 .or_else(|| slot.strip_prefix("cable_port:"))
+                .or_else(|| slot.strip_prefix("cable_stop:"))
                 .is_none_or(|id| ids.contains(id))
         });
     }

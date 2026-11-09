@@ -3648,4 +3648,9 @@ export const french = {
   "library.cablePort.choose": "Choisir un passage",
   "library.cablePort.noTarget": "Configurer d’abord un passage de câble",
   "library.warning.cablePort": "Enveloppe générique. La découpe dépend du tube hôte ; vérifier montage et compatibilité.",
+  "library.family.cable_stop": "Butée de gaine",
+  "library.builtin.cableStop": "Butée de gaine générique",
+  "library.cableStop.choose": "Choisir une butée de gaine",
+  "library.cableStop.noTarget": "Configurer d’abord une butée de gaine",
+  "library.warning.cableStop": "Enveloppe générique de la butée de gaine. Vérifier montage et compatibilité.",
 };

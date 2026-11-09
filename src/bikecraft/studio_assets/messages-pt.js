@@ -3648,4 +3648,9 @@ export const portuguese = {
   "library.cablePort.choose": "Escolher uma passagem",
   "library.cablePort.noTarget": "Configure primeiro uma passagem de cabo",
   "library.warning.cablePort": "Invólucro genérico. O corte depende do tubo anfitrião; verifique montagem e compatibilidade.",
+  "library.family.cable_stop": "Batente de bicha",
+  "library.builtin.cableStop": "Batente de bicha genérico",
+  "library.cableStop.choose": "Escolher um batente de bicha",
+  "library.cableStop.noTarget": "Configure primeiro um batente de bicha",
+  "library.warning.cableStop": "Invólucro genérico do batente de bicha. Verifique montagem e compatibilidade.",
 };

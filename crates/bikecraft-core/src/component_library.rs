@@ -23,6 +23,16 @@ fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|v| v["family"] == name)
 }
 fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
+    if let Some(id) = slot.strip_prefix("cable_stop:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "cable_stop");
+        }
+        return None;
+    }
     if let Some(id) = slot.strip_prefix("cable_port:") {
         let mut chars = id.bytes();
         if id.len() <= 32
@@ -394,11 +404,14 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 }
             }
         }
-        "cable_guide" | "cable_port" => {
+        "cable_guide" | "cable_port" | "cable_stop" => {
             let mut guide = value["parameters"].clone();
             guide["id"] = json!("preset");
             if name == "cable_port" {
                 guide["kind"] = json!("port");
+            }
+            if name == "cable_stop" {
+                guide["kind"] = json!("stop");
             }
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
@@ -549,7 +562,15 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         return error("Component slot is not present");
     }
     let name = row["family"].as_str().unwrap();
-    let data = if name == "cable_port" {
+    let data = if name == "cable_stop" {
+        let id = slot.strip_prefix("cable_stop:").unwrap();
+        document["cables"]["guides"]
+            .as_array()
+            .and_then(|guides| guides.iter().find(|g| g["id"] == id && g["kind"] == "stop"))
+            .ok_or_else(|| {
+                CoreError::geometry("Configure the selected cable stop before applying a preset.")
+            })?
+    } else if name == "cable_port" {
         let id = slot.strip_prefix("cable_port:").unwrap();
         document["cables"]["guides"]
             .as_array()
@@ -751,7 +772,8 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                         "unsupported_generator"
                     } else if (slot.starts_with("accessory_mount:")
                         || slot.starts_with("cable_guide:")
-                        || slot.starts_with("cable_port:"))
+                        || slot.starts_with("cable_port:")
+                        || slot.starts_with("cable_stop:"))
                         && parameters(&doc, slot).is_err()
                     {
                         "missing_target"
@@ -867,7 +889,7 @@ pub fn apply(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
     }
-    if family == "cable_guide" || family == "cable_port" {
+    if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
         parameters(&doc, slot)?;
     }
     if family == "bottle" {
@@ -1035,6 +1057,7 @@ pub fn apply(
     } else if family != "bb_shell"
         && family != "cable_guide"
         && family != "cable_port"
+        && family != "cable_stop"
         && family != "bottle"
         && family != "frame_bag"
         && family != "frame_pump"
@@ -1044,9 +1067,11 @@ pub fn apply(
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "cable_guide" || family == "cable_port" {
+    doc = if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
         let id = slot
-            .strip_prefix(if family == "cable_port" {
+            .strip_prefix(if family == "cable_stop" {
+                "cable_stop:"
+            } else if family == "cable_port" {
                 "cable_port:"
             } else {
                 "cable_guide:"
@@ -1157,6 +1182,11 @@ pub fn apply(
     if family == "rim_brake_pad" {
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
+        );
+    }
+    if family == "cable_stop" {
+        warnings.push(
+            "Generic cable housing stop envelope; mounting and compatibility are not verified.",
         );
     }
     if family == "cable_port" {

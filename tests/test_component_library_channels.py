@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 32
+    assert len(families) == 33
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -42,8 +42,10 @@ def test_registry_presets_validate_across_channels():
             assert not study_family['slots'] and study_family['study_slot'] == ('power_unit:battery' if preset['family'] == 'battery' else 'power_unit:housing')
             continue
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
-                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else 'cable_port:port-a' if preset['family'] == 'cable_port' else preset['family'])
+                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else 'cable_port:port-a' if preset['family'] == 'cable_port' else 'cable_stop:stop-a' if preset['family'] == 'cable_stop' else preset['family'])
         project = server.project_new('gravel')['document']
+        if preset['family'] == 'cable_stop':
+            project = server.assembly_cables(project,{'guides':[{'id':'stop-a','kind':'stop'}]})['document']
         if preset['family'] == 'cable_port':
             project = server.assembly_cables(project,{'guides':[{'id':'port-a','kind':'port'}]})['document']
         if preset['family'] == 'cable_guide':
@@ -737,4 +739,29 @@ async def test_cable_port_cli_mcp_reuses_and_rejects_invalid(tmp_path):
             assert (await session.call_tool('component_preset_apply',{**payload,'preset':invalid})).isError
             part.write_text(json.dumps(invalid))
             assert cli('component-apply',source,part,'--slot','cable_port:main').returncode==2
+    assert json.loads(source.read_text())==project
+
+
+@pytest.mark.asyncio
+async def test_cable_stop_cli_mcp_reuses_and_rejects_invalid(tmp_path):
+    from bikecraft.reference_engine import execute as reference
+    project=server.assembly_cables(server.project_new('road')['document'],{'guides':[{'id':'main','kind':'stop','width_mm':8,'length_mm':18,'clock_deg':45}], 'routes':[{'id':'brake','diameter_mm':4,'waypoints':[{'guide':'main','channel':1},[400,-100,400]]}]})['document']
+    item=next(p for p in server.component_library()['presets'] if p['id']=='generic-cable-stop')
+    source,part=tmp_path/'project.json',tmp_path/'port.json'
+    source.write_text(json.dumps(project));part.write_text(json.dumps(item))
+    output=cli('component-apply',source,part,'--slot','cable_stop:main')
+    assert output.returncode==0,output.stderr
+    expected=json.loads(output.stdout)
+    payload={'document':project,'slot':'cable_stop:main','preset':item}
+    result=reference({'contract_version':1,'operation':'component.apply','payload':payload})
+    assert result['ok'] and result['result']==expected
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env={**os.environ,'PYTHONPATH':str(Path('src').resolve())})) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply=await session.call_tool('component_preset_apply',payload)
+            assert not reply.isError and decode_result(reply)==expected
+            invalid=copy.deepcopy(item);invalid['parameters']['width_mm']=2
+            assert (await session.call_tool('component_preset_apply',{**payload,'preset':invalid})).isError
+            part.write_text(json.dumps(invalid))
+            assert cli('component-apply',source,part,'--slot','cable_stop:main').returncode==2
     assert json.loads(source.read_text())==project
