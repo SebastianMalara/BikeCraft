@@ -16,7 +16,7 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 
-OVERLAPPING_WHEEL_SLOTS = {'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
+OVERLAPPING_WHEEL_SLOTS = {'crank_arms':('crankset',), 'crankset':('crank_arms',), 'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
                            'rim_front':('wheel_front',), 'rim_rear':('wheel_rear',),
                            'hub_front':('wheel_front',), 'hub_rear':('wheel_rear',),
                            'wheel_front':('tire_front','rim_front','hub_front'), 'wheel_rear':('tire_rear','rim_rear','hub_rear')}
@@ -33,7 +33,7 @@ def slot_family(slot):
     return SLOTS.get(slot)
 
 FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack','bb_width','bb_od','bb_bore'}
-GROUPS={'fork':'front_end','suspension_fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
+GROUPS={'fork':'front_end','suspension_fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','crank_arms':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
 
 
 def _leaves(value,path='/parameters'):
@@ -354,7 +354,7 @@ def apply(document,slot,preset):
         warnings.append('The existing fork preset binding will be replaced.')
     overlap=OVERLAPPING_WHEEL_SLOTS.get(slot,())
     if any(other in existing_bindings for other in overlap):
-        warnings.append('The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
+        warnings.append('The existing crank or crankset preset binding will be replaced.' if slot in ('crank_arms','crankset') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -371,7 +371,8 @@ def apply(document,slot,preset):
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
     if family in ('cable_guide','cable_port','cable_stop'): parameters(doc,slot)
-    if family in ('bottle','bottle_cage','accessory_boss'): parameters(doc,slot)
+    if family=='crank_arms' and doc.drivetrain is None: raise ValueError('Configure a drivetrain before applying crank arms.')
+    if family in ('bottle','bottle_cage','accessory_boss','crank_arms'): parameters(doc,slot)
     if slot=='hub_rear' and doc.frame.geometry.rear_triangle is not None:
         hole=doc.frame.geometry.rear_triangle.dropouts.axle_diameter_mm
         if preset['parameters']['axle_diameter_mm'] > hole + 1e-6:
@@ -541,6 +542,7 @@ def apply(document,slot,preset):
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')
     if family=='rack_load': warnings.append('Generic rack load envelope only; restraint, capacity and compatibility are not verified.')
     if family=='pannier': warnings.append('Generic pannier envelope only; mounting, load capacity and compatibility are not verified.')
+    if family=='crank_arms': warnings.append('Generic crank envelope only; spindle interface, mounting and compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')
     def diff(a,b,path=''):

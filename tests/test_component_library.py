@@ -1097,3 +1097,25 @@ def test_disc_caliper_preserves_legacy_geometry_and_rotor_binding(engine,side):
     bad=copy.deepcopy(item);bad['parameters']['caliper_envelope']['radial_length_mm']=9
     call(engine,'component.apply',{'document':source,'slot':slot,'preset':bad},ok=False)
     call(engine,'component.apply',{'document':frame(),'slot':slot,'preset':item},ok=False)
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_crank_arms_preserve_chainrings_and_replace_overlapping_binding(engine):
+    item=preset('crank_arms'); call(engine,'component.apply',{'document':frame(),'slot':'crank_arms','preset':item},ok=False)
+    source=call(engine,'assembly.drivetrain',{'document':frame(),'changes':{'crank_phase_deg':35,'cadence_rpm':72,'selected_chainring':1,'selected_cog':2}})['document']
+    bound=call(engine,'component.apply',{'document':source,'slot':'crankset','preset':preset('crankset')})['document']
+    before=copy.deepcopy(bound)
+    outcome=call(engine,'component.apply',{'document':bound,'slot':'crank_arms','preset':item})
+    after=outcome['document']; assert bound==before
+    for k in ('chainrings','cassette','selected_chainring','selected_cog','chain_pitch_mm','crank_phase_deg','cadence_rpm','pedal_length_mm'):
+        assert after['drivetrain'][k]==before['drivetrain'][k]
+    assert 'crankset' not in after['component_presets'] and 'crank_arms' in after['component_presets']
+    assert 'The existing crank or crankset preset binding will be replaced.' in outcome['warnings']
+    extracted=call(engine,'component.extract',{'document':after,'slot':'crank_arms','id':'copy','name':'Copy'})['preset']
+    assert extracted['parameters']==item['parameters']
+    assert call(engine,'component.inspect',{'document':after})['bindings'][0]['status']=='matching'
+    bad=copy.deepcopy(item);bad['parameters']['q_factor_mm']=50;bad['parameters']['crank_arm_thickness_mm']=30
+    call(engine,'component.apply',{'document':after,'slot':'crank_arms','preset':bad},ok=False)
+    assert after['drivetrain']['q_factor_mm']==150
+    reverse=call(engine,'component.apply',{'document':after,'slot':'crankset','preset':preset('crankset')})
+    assert 'crank_arms' not in reverse['document']['component_presets']
+    assert 'The existing crank or crankset preset binding will be replaced.' in reverse['warnings']

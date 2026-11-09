@@ -215,3 +215,9 @@ restano invariati. In assenza del gruppo opzionale, i documenti storici usano
 le quote implicite 16 × 6 × 34 mm senza aggiungere campi al JSON normalizzato.
 Le guance e il ponte sono una semplificazione di studio: non descrivono una
 pinza commerciale e non verificano montaggio, interfaccia o compatibilità.
+
+Il preset `crank_arms` trasferisce soltanto lunghezza, Q, inviluppo dei bracci
+e diametro nominale del perno a una trasmissione già configurata. Conserva
+corone, cassetta, linee catena, rapporto selezionato e fase. Poiché condivide
+quote con `crankset`, applicare uno dei due sostituisce il legame dell'altro,
+se presente. L'inviluppo è generico e non verifica interfaccia o compatibilità.

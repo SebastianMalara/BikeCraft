@@ -433,6 +433,12 @@ def main():
             add('library-guide-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
             narrow_guide=copy.deepcopy(preset);narrow_guide['parameters']['width_mm']=2
             add('library-guide-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_guide})
+        elif preset['family'] == 'crank_arms':
+            target = execute({'contract_version':1,'operation':'assembly.drivetrain','payload':{'document':road,'changes':{'crank_phase_deg':35,'selected_chainring':1}}})['result']['document']
+            add('library-crank-arms-extract','component.extract',{'document':target,'slot':slot,'id':'crank-copy','name':'Crank copy'})
+            add('library-crank-arms-no-drive','component.apply',{'document':road,'slot':slot,'preset':preset})
+            invalid=copy.deepcopy(preset);invalid['parameters'].update(q_factor_mm=50,crank_arm_thickness_mm=30)
+            add('library-crank-arms-invalid','component.apply',{'document':target,'slot':slot,'preset':invalid})
         elif preset['family'] == 'disc_caliper':
             target = execute({'contract_version':1,'operation':'assembly.brakes','payload':{'document':road,'changes':{'front':{}}}})['result']['document']
             add('library-caliper-extract', 'component.extract', {'document':target,'slot':slot,'id':'caliper-copy','name':'Caliper copy'})

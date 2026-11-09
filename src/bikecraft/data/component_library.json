@@ -148,6 +148,21 @@
       "generator_version": "seating-0.3.0"
     },
     {
+      "family": "crank_arms",
+      "label": "Pedivelle e perno",
+      "slots": [
+        "crank_arms"
+      ],
+      "parameter_fields": [
+        "crank_length_mm",
+        "q_factor_mm",
+        "crank_arm_width_mm",
+        "crank_arm_thickness_mm",
+        "spindle_diameter_mm"
+      ],
+      "generator_version": "drivetrain-0.1.0"
+    },
+    {
       "family": "crankset",
       "label": "Guarnitura",
       "slots": [
@@ -1046,6 +1061,49 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-crank-arms",
+      "revision": 1,
+      "name": "Pedivelle generiche",
+      "family": "crank_arms",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "crank_length_mm": 170.0,
+        "q_factor_mm": 150.0,
+        "crank_arm_width_mm": 25.0,
+        "crank_arm_thickness_mm": 15.0,
+        "spindle_diameter_mm": 24.0
+      },
+      "evidence": {
+        "/parameters/crank_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic crank envelope only; spindle interface, mounting and compatibility are not verified."
+        },
+        "/parameters/q_factor_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic crank envelope only; spindle interface, mounting and compatibility are not verified."
+        },
+        "/parameters/crank_arm_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic crank envelope only; spindle interface, mounting and compatibility are not verified."
+        },
+        "/parameters/crank_arm_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic crank envelope only; spindle interface, mounting and compatibility are not verified."
+        },
+        "/parameters/spindle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic crank envelope only; spindle interface, mounting and compatibility are not verified."
         }
       }
     },

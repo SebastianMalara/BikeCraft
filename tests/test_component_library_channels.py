@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 37
+    assert len(families) == 38
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -44,6 +44,8 @@ def test_registry_presets_validate_across_channels():
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
                 if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'caliper_front' if preset['family'] == 'disc_caliper' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_boss:boss-a' if preset['family'] == 'accessory_boss' else 'accessory_cage:cage-a' if preset['family'] == 'bottle_cage' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else 'cable_port:port-a' if preset['family'] == 'cable_port' else 'cable_stop:stop-a' if preset['family'] == 'cable_stop' else preset['family'])
         project = server.project_new('gravel')['document']
+        if preset['family'] == 'crank_arms':
+            project = server.assembly_drivetrain(project,{})['document']
         if preset['family'] == 'disc_caliper':
             project = server.assembly_brakes(project,{'front':{}})['document']
         if preset['family'] == 'cable_stop':
@@ -860,5 +862,27 @@ async def test_disc_caliper_cli_and_named_mcp(tmp_path):
     project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
     preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
     outcome=cli('component-apply',project_path,preset_path,'--slot','caliper_front','--document')
+    assert outcome.returncode==0,outcome.stderr
+    assert json.loads(outcome.stdout)==result['document']
+
+@pytest.mark.asyncio
+async def test_crank_arms_cli_and_named_mcp(tmp_path):
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            async def call(name,payload):
+                response=await session.call_tool(name,payload)
+                assert not response.isError,response
+                return decode_result(response)
+            item=next(p for p in (await call('component_library',{}))['presets'] if p['family']=='crank_arms')
+            frame=(await call('project_new',{'preset':'road'}))['document']
+            target=(await call('assembly_drivetrain',{'document':frame,'changes':{'crank_phase_deg':35,'selected_chainring':1}}))['document']
+            result=await call('component_preset_apply',{'document':target,'slot':'crank_arms','preset':item})
+            assert result['document']['drivetrain']['chainrings']==target['drivetrain']['chainrings']
+            assert result['document']['drivetrain']['crank_phase_deg']==35
+    project=tmp_path/'project.json';project.write_text(json.dumps(target))
+    part=tmp_path/'part.json';part.write_text(json.dumps(item))
+    outcome=cli('component-apply',project,part,'--slot','crank_arms','--document')
     assert outcome.returncode==0,outcome.stderr
     assert json.loads(outcome.stdout)==result['document']

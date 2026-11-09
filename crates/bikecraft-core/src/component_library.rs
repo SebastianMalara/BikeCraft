@@ -91,6 +91,8 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
 }
 fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
+        "crank_arms" => &["crankset"],
+        "crankset" => &["crank_arms"],
         "tire_front" | "rim_front" | "hub_front" => &["wheel_front"],
         "tire_rear" | "rim_rear" | "hub_rear" => &["wheel_rear"],
         "wheel_front" => &["tire_front", "rim_front", "hub_front"],
@@ -153,9 +155,8 @@ fn group(family: &str) -> Option<&'static str> {
     match family {
         "fork" | "suspension_fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
         "seatpost" | "saddle" => Some("seating"),
-        "crankset" | "cassette" | "pedals" | "rear_derailleur" | "front_derailleur" => {
-            Some("drivetrain")
-        }
+        "crankset" | "crank_arms" | "cassette" | "pedals" | "rear_derailleur"
+        | "front_derailleur" => Some("drivetrain"),
         _ => None,
     }
 }
@@ -908,23 +909,23 @@ pub fn apply(
         .iter()
         .any(|other| original["component_presets"].get(*other).is_some())
     {
-        warnings.push(
-            if slot.starts_with("hub_")
-                || overlap.iter().any(|other| {
-                    other.starts_with("hub_") && original["component_presets"].get(*other).is_some()
-                })
-            {
-                "The overlapping wheel or component preset bindings will be replaced."
-            } else if slot.starts_with("rim_")
-                || overlap.iter().any(|other| {
-                    other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
-                })
-            {
-                "The overlapping wheel, tire or rim preset bindings will be replaced."
-            } else {
-                "The overlapping wheel or tire preset binding will be replaced."
-            },
-        );
+        warnings.push(if slot == "crank_arms" || slot == "crankset" {
+            "The existing crank or crankset preset binding will be replaced."
+        } else if slot.starts_with("hub_")
+            || overlap.iter().any(|other| {
+                other.starts_with("hub_") && original["component_presets"].get(*other).is_some()
+            })
+        {
+            "The overlapping wheel or component preset bindings will be replaced."
+        } else if slot.starts_with("rim_")
+            || overlap.iter().any(|other| {
+                other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
+            })
+        {
+            "The overlapping wheel, tire or rim preset bindings will be replaced."
+        } else {
+            "The overlapping wheel or tire preset binding will be replaced."
+        });
     }
     if original.get("assembly_version").is_none() {
         warnings.push("Promoted frame to assembly with generic wheel assumptions.");
@@ -943,6 +944,12 @@ pub fn apply(
         warnings.push(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
+    }
+    if family == "crank_arms" {
+        if doc["drivetrain"].is_null() {
+            return error("Configure a drivetrain before applying crank arms.");
+        }
+        parameters(&doc, slot)?;
     }
     if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
         parameters(&doc, slot)?;
@@ -1360,6 +1367,9 @@ pub fn apply(
     }
     if family == "rear_rack" {
         warnings.push("Generic rack envelope only; mounting, load capacity and compatibility are not verified.");
+    }
+    if family == "crank_arms" {
+        warnings.push("Generic crank envelope only; spindle interface, mounting and compatibility are not verified.");
     }
     if family == "crankset" || family == "cassette" {
         warnings.push("Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.");
