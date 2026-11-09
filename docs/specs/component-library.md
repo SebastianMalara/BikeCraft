@@ -6,7 +6,18 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende diciotto famiglie: ruota, forcella, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, borsa laterale e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per ventitré destinazioni complessive. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il registro comprende diciannove famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, borsa laterale e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per ventiquattro destinazioni complessive. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+
+La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
+Applicandola a una forcella già sospesa si conserva la compressione impostata;
+su una forcella rigida o assente la compressione iniziale è zero. Se la corsa o
+la lunghezza non consentono la posa esistente, l'applicazione è rifiutata senza
+modificare il progetto. Estrazione e riapplicazione conservano la corsa, non la
+compressione di installazione. `fork` mantiene il contratto storico e continua
+a lasciare invariata l'eventuale sospensione. I due slot rappresentano la stessa
+forcella: applicarne uno sostituisce il binding dell'altro e la proposta lo
+segnala prima della conferma. Il preset è un
+inviluppo generico; comportamento, compatibilità e sicurezza non sono verificati.
 
 Un preset contiene soltanto i parametri della famiglia, non la posa dell'intera bici. Per esempio, corsa e diametro appartengono al reggisella; esposizione, inserimento e compressione installati restano nel progetto. Analogamente, posizione e inclinazione installate della sella non vengono salvate come forma della sella. Applicare un preset produce una proposta con documento, differenze e avvisi; rispetta vincoli e impostazioni di installazione. Le incompatibilità validate rifiutano la transazione. I controlli nominali non dimostrano la compatibilità generale: un asse non specificato resta sconosciuto e il rapporto lo segnala.
 

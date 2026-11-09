@@ -609,3 +609,54 @@ def test_front_derailleur_defaults_hidden_single_ring_and_atomic_invalid(engine)
         call(engine,'component.validate',{'preset':bad},ok=False)
         call(engine,'component.apply',{'document':source,'slot':'front_derailleur','preset':bad},ok=False)
         assert source==saved
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_suspension_fork_preserves_compression_and_replaces_binding(engine):
+    source=call(engine,'assembly.front_end',{'document':frame(), 'changes':{
+        'suspension':{'travel_mm':120,'compression_mm':35}, 'spacer_stack_mm':18}})['document']
+    old=preset('fork')
+    source=call(engine,'component.apply',{'document':source,'slot':'fork','preset':old})['document']
+    item=preset('suspension_fork')
+    original=copy.deepcopy(source)
+    result=call(engine,'component.apply',{'document':source,'slot':'suspension_fork','preset':item})
+    assert source==original
+    assert 'The existing fork preset binding will be replaced.' in result['warnings']
+    doc=result['document']
+    assert doc['frame']['geometry']['fork_length']==520
+    assert doc['front_end']['suspension']=={'travel_mm':100,'compression_mm':35}
+    assert doc['front_end']['spacer_stack_mm']==18
+    resolved=call(engine,'assembly.solve',{'document':doc})
+    assert resolved['front_end']['suspension']['travel_mm']==100
+    assert resolved['front_end']['suspension']['compression_mm']==35
+    assert resolved['front_end']['suspension']['extended_crown_to_axle_mm'] > resolved['front_end']['suspension']['crown_to_axle_mm']
+    assert any(part['id']=='fork_stanchion_left' for part in resolved['front_end']['primitives'])
+    assert 'fork' not in doc['component_presets'] and doc['component_presets']['suspension_fork']==item
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':doc,'slot':'suspension_fork','id':'copy','name':'Copy'})['preset']
+    assert extracted['parameters']==item['parameters'] and extracted['evidence']==item['evidence']
+    changed=call(engine,'assembly.front_end',{'document':doc,'changes':{
+        'suspension':{'travel_mm':110,'compression_mm':35}}})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='modified'
+    extracted=call(engine,'component.extract',{'document':changed,'slot':'suspension_fork','id':'changed','name':'Changed'})['preset']
+    assert extracted['parameters']['suspension_travel_mm']==110
+    assert extracted['evidence']['/parameters/suspension_travel_mm']['basis']=='assumed'
+    returned=call(engine,'component.apply',{'document':doc,'slot':'fork','preset':old})
+    assert 'The existing fork preset binding will be replaced.' in returned['warnings']
+    reverted=returned['document']
+    assert reverted['front_end']['suspension']=={'travel_mm':100,'compression_mm':35}
+    assert 'suspension_fork' not in reverted['component_presets'] and 'fork' in reverted['component_presets']
+    incompatible=call(engine,'assembly.front_end',{'document':frame(), 'changes':{
+        'suspension':{'travel_mm':140,'compression_mm':110}}})['document']
+    before=copy.deepcopy(incompatible)
+    call(engine,'component.apply',{'document':incompatible,'slot':'suspension_fork','preset':item},ok=False)
+    assert incompatible==before
+    locked=copy.deepcopy(source)
+    locked['frame']['constraints']['locked_fields']=['fork_length']
+    before=copy.deepcopy(locked)
+    call(engine,'component.apply',{'document':locked,'slot':'suspension_fork','preset':item},ok=False)
+    assert locked==before
+    rigid=call(engine,'assembly.front_end',{'document':frame()})['document']
+    call(engine,'component.extract',{'document':rigid,'slot':'suspension_fork','id':'bad','name':'Bad'},ok=False)
+    promoted=call(engine,'component.apply',{'document':frame(),'slot':'suspension_fork','preset':item})['document']
+    assert promoted['front_end']['suspension']=={'travel_mm':100,'compression_mm':0}

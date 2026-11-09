@@ -42,6 +42,23 @@
       "generator_version": "front_end-0.2.0"
     },
     {
+      "family": "suspension_fork",
+      "label": "Forcella sospesa",
+      "slots": [
+        "suspension_fork"
+      ],
+      "parameter_fields": [
+        "fork_length",
+        "fork_offset",
+        "steerer_diameter_mm",
+        "fork_blade_diameter_mm",
+        "fork_hub_old_mm",
+        "fork_axle_diameter_mm",
+        "suspension_travel_mm"
+      ],
+      "generator_version": "front_end-0.2.0"
+    },
+    {
       "family": "headset",
       "label": "Serie sterzo",
       "slots": [
@@ -494,6 +511,61 @@
           "note": "Dimensioni generiche di studio."
         },
         "/parameters/fork_axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-suspension-fork",
+      "revision": 1,
+      "name": "Forcella sospesa generica",
+      "family": "suspension_fork",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "fork_length": 520.0,
+        "fork_offset": 44.0,
+        "steerer_diameter_mm": 28.6,
+        "fork_blade_diameter_mm": 32.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null,
+        "suspension_travel_mm": 100.0
+      },
+      "evidence": {
+        "/parameters/fork_length": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_offset": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/steerer_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_blade_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/fork_axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Dimensioni generiche di studio."
+        },
+        "/parameters/suspension_travel_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."

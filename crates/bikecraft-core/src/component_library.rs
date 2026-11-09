@@ -74,7 +74,7 @@ fn combined(base: Value, params: &Value, exclude_frame: bool) -> Value {
 const FRAME_FIELDS: &[&str] = &["fork_length", "fork_offset", "lower_headset_stack"];
 fn group(family: &str) -> Option<&'static str> {
     match family {
-        "fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
+        "fork" | "suspension_fork" | "headset" | "stem" | "handlebar" => Some("front_end"),
         "seatpost" | "saddle" => Some("seating"),
         "crankset" | "cassette" | "pedals" | "rear_derailleur" | "front_derailleur" => {
             Some("drivetrain")
@@ -238,9 +238,17 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let wheel: assembly::Wheel = parse(value["parameters"].clone())?;
             model_error(wheel.validate())?;
         }
-        "fork" | "headset" | "stem" | "handlebar" => {
+        "fork" | "suspension_fork" | "headset" | "stem" | "handlebar" => {
             let mut front = combined(json!(FrontEnd::default()), &value["parameters"], true);
-            if name == "fork" {
+            if name == "suspension_fork" {
+                front
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("suspension_travel_mm");
+                front["suspension"] =
+                    json!({"travel_mm":params["suspension_travel_mm"], "compression_mm":0});
+            }
+            if name == "fork" || name == "suspension_fork" {
                 front["stem_steerer_clamp_diameter_mm"] = front["steerer_diameter_mm"].clone();
             }
             if name == "stem" {
@@ -258,7 +266,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                     frame.insert((*key).into(), v.clone());
                 }
             }
-            model_error(models::frame_spec(&Value::Object(frame)))?;
+            let spec = model_error(models::frame_spec(&Value::Object(frame)))?;
+            if let Some(suspension) = &item.suspension {
+                suspension.mounted_length(&spec)?;
+            }
         }
         "front_derailleur" => {
             let mut drive = json!(Drivetrain::default());
@@ -428,10 +439,15 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
     if data.is_null() {
         return error("Component slot is not present");
     }
+    if name == "suspension_fork" && data["suspension"].is_null() {
+        return error("Component slot is not a suspension fork");
+    }
     let mut result = Map::new();
     for v in row["parameter_fields"].as_array().unwrap() {
         let key = v.as_str().unwrap();
-        let value = if FRAME_FIELDS.contains(&key) {
+        let value = if key == "suspension_travel_mm" {
+            &data["suspension"]["travel_mm"]
+        } else if FRAME_FIELDS.contains(&key) {
             &document["frame"]["geometry"][key]
         } else {
             &data[key]
@@ -607,6 +623,14 @@ pub fn apply(
     }
     let mut warnings = vec![];
     let mut doc = assembly::promote_document(&original)?;
+    if (slot == "fork"
+        && original["component_presets"]
+            .get("suspension_fork")
+            .is_some())
+        || (slot == "suspension_fork" && original["component_presets"].get("fork").is_some())
+    {
+        warnings.push("The existing fork preset binding will be replaced.");
+    }
     if original.get("assembly_version").is_none() {
         warnings.push("Promoted frame to assembly with generic wheel assumptions.");
     }
@@ -697,6 +721,16 @@ pub fn apply(
             component.insert(k.clone(), v.clone());
         }
     }
+    if family == "suspension_fork" {
+        let travel = component.remove("suspension_travel_mm").unwrap();
+        let compression = doc["front_end"]["suspension"]["compression_mm"]
+            .as_f64()
+            .unwrap_or(0.);
+        component.insert(
+            "suspension".into(),
+            json!({"travel_mm":travel, "compression_mm":compression}),
+        );
+    }
     let mut edits = json!({"changes":geometry});
     if family == "wheel" {
         let side = slot.strip_prefix("wheel_").unwrap();
@@ -760,11 +794,22 @@ pub fn apply(
     if doc.get("component_presets").is_none() {
         doc["component_presets"] = json!({});
     }
+    if family == "fork" || family == "suspension_fork" {
+        let other = if family == "fork" {
+            "suspension_fork"
+        } else {
+            "fork"
+        };
+        doc["component_presets"]
+            .as_object_mut()
+            .unwrap()
+            .remove(other);
+    }
     doc["component_presets"][slot] = preset.clone();
     doc = assembly::normalize(&doc)?;
     let spec = models::frame_spec(&assembly::effective_geometry(&doc)?)?;
     crate::geometry::solve(&spec, resources)?;
-    if slot == "fork" || slot == "wheel_front" {
+    if slot == "fork" || slot == "suspension_fork" || slot == "wheel_front" {
         if doc["front_end"].is_null() {
             warnings.push("Front hub fit is not evaluated without a fork.");
         } else if doc["front_end"]["fork_axle_diameter_mm"].is_null() {
@@ -774,6 +819,9 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "suspension_fork" {
+        warnings.push("Generic suspension fork envelope only; mounting, damping and compatibility are not verified.");
     }
     if family == "front_derailleur" {
         warnings.push("Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.");

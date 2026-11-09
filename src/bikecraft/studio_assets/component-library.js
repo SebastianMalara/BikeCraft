@@ -4,12 +4,12 @@ import {localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
   "hub_old_mm", "axle_diameter_mm", "tire_basis", "measurement_reference", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm",
-  "hub_diameter_mm", "fork_length", "fork_offset", "steerer_diameter_mm", "fork_blade_diameter_mm", "fork_hub_old_mm", "fork_axle_diameter_mm",
+  "hub_diameter_mm", "suspension", "suspension_travel_mm", "fork_length", "fork_offset", "steerer_diameter_mm", "fork_blade_diameter_mm", "fork_hub_old_mm", "fork_axle_diameter_mm",
   "lower_headset_stack", "upper_headset_stack_mm", "stem_steerer_clamp_diameter_mm", "stem_clamp_height_mm", "stem_length_mm", "stem_angle_deg", "stem_bar_clamp_diameter_mm",
   "handlebar_clamp_diameter_mm", "handlebar_kind", "drop_width_mm", "drop_reach_mm", "drop_depth_mm", "drop_flare_deg", "drop_tail_mm",
   "handlebar_width_mm", "handlebar_sweep_deg", "handlebar_rise_mm", "post_kind", "post_diameter_mm", "minimum_insertion_mm", "dropper_travel_mm",
@@ -29,6 +29,8 @@ const fields = new Set([
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["The existing fork preset binding will be replaced.", "library.warning.forkBinding"],
+  ["Generic suspension fork envelope only; mounting, damping and compatibility are not verified.", "library.warning.suspensionFork"],
   ["Added generic front derailleur pose assumptions; mounting dimensions require review.", "library.warning.frontDerailleurDefaults"],
   ["Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.", "library.warning.frontDerailleur"],
   ["The front derailleur cage remains hidden in this project.", "library.warning.frontDerailleurHidden"],
@@ -60,6 +62,9 @@ const errorMessages = new Map([
   ["Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.", "library.error.derailleurPulleys"],
   ["Rack cargo requires a configured rear rack.", "library.error.pannierRack"],
   ["Remove the existing disc brake before applying a rim brake pad preset.", "library.error.rimPadDisc"],
+  ["Component slot is not a suspension fork", "library.error.suspensionFork"],
+  ["Fork travel must be positive and compression must be within the declared travel", "geometry.error.forkCompression"],
+  ["Fork travel exceeds the supported crown-to-axle length at full compression", "geometry.error.forkTravel"],
   ["Component slot is not a rim brake", "library.error.rimPadSlot"],
   ["Rear rack support needs a nonzero length.", "library.error.rackSupport"],
   ["front fender stay must meet the shell within its angular span.", "library.error.fenderStay"],

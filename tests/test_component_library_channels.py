@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 18
+    assert len(families) == 19
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -347,3 +347,43 @@ def test_front_derailleur_preset_reaches_existing_cad_plan():
     plan=compile_assembly(AssemblyDocument.model_validate(doc))
     for part in ('front_derailleur_inner','front_derailleur_outer','front_derailleur_bridge'):
         assert 'drivetrain_'+part in json.dumps(plan['commands'])
+
+
+@pytest.mark.asyncio
+async def test_suspension_fork_cli_mcp_preserves_compression(tmp_path):
+    from bikecraft import native_runtime
+    item=next(p for p in server.component_library()['presets'] if p['family']=='suspension_fork')
+    source=server.assembly_front_end(server.project_new('road')['document'],
+        {'suspension':{'travel_mm':120,'compression_mm':35},'spacer_stack_mm':18})['document']
+    project=tmp_path/'project.json'; project.write_text(json.dumps(source))
+    part=tmp_path/'fork.json';part.write_text(json.dumps(item))
+    output=cli('component-apply',project,part,'--slot','suspension_fork','--document')
+    assert output.returncode == 0, output.stderr
+    expected=json.loads(output.stdout)
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply=await session.call_tool('component_preset_apply',{'document':source,'slot':'suspension_fork','preset':item})
+            assert not reply.isError
+            assert decode_result(reply)['document']==expected
+    assert expected['front_end']['suspension']=={'travel_mm':100,'compression_mm':35}
+    assert expected['front_end']['spacer_stack_mm']==18
+    assert native_runtime.run('component.inspect',{'document':expected})['bindings'][0]['status']=='matching'
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_suspension_fork_preset_builds_reopened_study(tmp_path):
+    from bikecraft.assembly import load_project
+    from bikecraft.solidcraft import build_assembly
+    item=next(p for p in server.component_library()['presets'] if p['family']=='suspension_fork')
+    source=server.assembly_front_end(server.project_new('road')['document'],
+        {'suspension':{'travel_mm':120,'compression_mm':35}})['document']
+    document=server.component_preset_apply(source,'suspension_fork',item)['document']
+    result=await build_assembly(load_project(document),root=tmp_path)
+    validation=json.loads((Path(result['directory'])/'validation.json').read_text())
+    checks=validation['front_end_checks']
+    assert all(row['passed'] for row in checks)
+    assert any('fork_stanchion_left' in row['body'] for row in checks)
+    assert Path(result['step']).read_bytes().startswith(b'ISO-10303-21')

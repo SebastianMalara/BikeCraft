@@ -269,6 +269,27 @@ def main():
     slots = {row['family']: row['slots'][0] for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
+    suspension_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-suspension-fork')
+    for label, compression in [('preserve',35), ('incompatible',110)]:
+        installed = execute({'contract_version':1, 'operation':'assembly.front_end', 'payload':{
+            'document':road, 'changes':{'suspension':{'travel_mm':140,'compression_mm':compression}}}})
+        if not installed['ok']:
+            raise RuntimeError('Suspension fork witness could not be created')
+        add('library-suspension-' + label, 'component.apply',
+            {'document':installed['result']['document'],'slot':'suspension_fork','preset':suspension_preset})
+    add('library-suspension-extract', 'component.extract', {'document':installed['result']['document'],
+        'slot':'suspension_fork','id':'suspension-copy','name':'Suspension copy'})
+    previous_fork = next(preset for preset in library['presets'] if preset['id'] == 'generic-fork')
+    prior_suspension = execute({'contract_version':1, 'operation':'assembly.front_end', 'payload':{
+        'document':road, 'changes':{'suspension':{'travel_mm':140,'compression_mm':35}}}})
+    if not prior_suspension['ok']:
+        raise RuntimeError('Previous suspension witness could not be created')
+    previous_binding = execute({'contract_version':1, 'operation':'component.apply', 'payload':{
+        'document':prior_suspension['result']['document'], 'slot':'fork', 'preset':previous_fork}})
+    if not previous_binding['ok']:
+        raise RuntimeError('Previous fork binding witness could not be created')
+    add('library-suspension-replace-binding', 'component.apply',
+        {'document':previous_binding['result']['document'], 'slot':'suspension_fork', 'preset':suspension_preset})
     front_derailleur_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-front-derailleur')
     installed_front = execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{
         'document':road,'changes':{'selected_chainring':1,'front_derailleur':{
@@ -1188,6 +1209,11 @@ def main():
     if not legacy_cases['legacy-road-miter-pdf']['result']['template_export']['content_base64']:
         raise RuntimeError('The legacy miter PDF is empty')
     by_label = {case['label']:case['native'] for case in requests}
+    for label in ('library-suspension-preserve', 'library-suspension-extract', 'library-suspension-replace-binding'):
+        if not by_label[label]['ok']:
+            raise RuntimeError('Suspension preset witness failed: ' + label)
+    if by_label['library-suspension-incompatible']['ok']:
+        raise RuntimeError('Suspension preset accepted excessive installed compression')
     for suffix in ('solve', 'edit', 'miter-pdf'):
         normalized = by_label['legacy-normalized-' + suffix]
         if not normalized['ok'] or normalized['result'] != legacy_cases['legacy-road-' + suffix]['result']:

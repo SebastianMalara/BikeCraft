@@ -16,7 +16,7 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack'}
-GROUPS={'fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
+GROUPS={'fork':'front_end','suspension_fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
 
 
 def _leaves(value,path='/parameters'):
@@ -77,13 +77,16 @@ def validate_preset(value, *, allow_unsupported=False):
     if family=='wheel':
         from .assembly import WheelSpec
         WheelSpec.model_validate(params)
-    elif family in ('fork','headset','stem','handlebar'):
+    elif family in ('fork','suspension_fork','headset','stem','handlebar'):
         front=FrontEndSpec().model_dump(mode='json');front.update({k:v for k,v in params.items() if k not in FRAME_FIELDS})
-        if family=='fork': front['stem_steerer_clamp_diameter_mm']=front['steerer_diameter_mm']
+        if family=='suspension_fork':
+            front['suspension']={'travel_mm':front.pop('suspension_travel_mm'),'compression_mm':0}
+        if family in ('fork','suspension_fork'): front['stem_steerer_clamp_diameter_mm']=front['steerer_diameter_mm']
         if family=='stem': front['steerer_diameter_mm']=front['stem_steerer_clamp_diameter_mm'];front['handlebar_clamp_diameter_mm']=front['stem_bar_clamp_diameter_mm']
         if family=='handlebar': front['stem_bar_clamp_diameter_mm']=front['handlebar_clamp_diameter_mm']
-        FrontEndSpec.model_validate(front)
-        FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
+        checked=FrontEndSpec.model_validate(front)
+        frame=FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
+        if checked.suspension: checked.suspension.mounted_length(frame)
     elif family=='front_derailleur':
         from .front_derailleur import FrontDerailleurSpec
         FrontDerailleurSpec.model_validate(params)
@@ -163,6 +166,9 @@ def parameters(document,slot):
         group=getattr(document,GROUPS[family])
         if group is None: raise ValueError('Component slot is not present')
         data={**document.frame.geometry.model_dump(mode='json'),**group.model_dump(mode='json')}
+        if family=='suspension_fork':
+            if group.suspension is None: raise ValueError('Component slot is not a suspension fork')
+            data['suspension_travel_mm']=group.suspension.travel_mm
     return {k:data[k] for k in FAMILIES[family]['parameter_fields']}
 
 
@@ -222,6 +228,9 @@ def apply(document,slot,preset):
     preset=validate_preset(preset)
     if SLOTS.get(slot)!=preset['family']: raise ValueError('Component family does not match slot')
     original=load_project(document);warnings=[];doc=original
+    existing_bindings=getattr(original,'component_presets',{})
+    if (slot=='fork' and 'suspension_fork' in existing_bindings) or (slot=='suspension_fork' and 'fork' in existing_bindings):
+        warnings.append('The existing fork preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -261,6 +270,10 @@ def apply(document,slot,preset):
         warnings.append('Added generic '+group+' assumptions.')
     changes={k:v for k,v in preset['parameters'].items() if k in FRAME_FIELDS}
     group_changes={k:v for k,v in preset['parameters'].items() if k not in FRAME_FIELDS}
+    if family=='suspension_fork':
+        travel=group_changes.pop('suspension_travel_mm')
+        current=doc.front_end.suspension
+        group_changes['suspension']={'travel_mm':travel,'compression_mm':current.compression_mm if current else 0}
     kwargs={}
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
@@ -304,16 +317,19 @@ def apply(document,slot,preset):
         doc=doc.model_copy(update={'pump':pump})
         resolve_assembly(doc)
     data=doc.model_dump(mode='json')
+    if family in ('fork','suspension_fork'):
+        data.get('component_presets',{}).pop('suspension_fork' if family=='fork' else 'fork',None)
     if family=='wheel': data['wheels'][slot.removeprefix('wheel_')]=group_changes
     data.setdefault('component_presets',{})[slot]=preset
     doc=AssemblyDocument.model_validate(data)
     from .geometry import solve
     from .assembly import effective_frame
     solve(effective_frame(doc))
-    if slot in ('fork','wheel_front'):
+    if slot in ('fork','suspension_fork','wheel_front'):
         if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if family=='suspension_fork': warnings.append('Generic suspension fork envelope only; mounting, damping and compatibility are not verified.')
     if family=='front_derailleur':
         warnings.append('Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.')
         if not doc.drivetrain.front_derailleur.show_cage:
