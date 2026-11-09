@@ -114,11 +114,12 @@ cross-top. [Scheda Ritchey](https://ritcheylogic.com/bike/handlebars/comp-beacon
 Tektro pubblica per la RL726 il diametro esterno nominale del manubrio
 al morsetto, 26,0 mm. Il manuale della famiglia mostra la leva top-mount
 con morsetto incernierato e passaggio del cavo. La geometria della
-RL726 è documentata al livello del solo diametro di interfaccia.
-Ingombro, posizione del perno, profilo e corsa della leva richiedono
-altre misure. La RL726 non è una parte geometrica del catalogo BikeCraft.
-L’accoppiamento con il Beacon richiede una misura alla stazione effettiva
-della leva. [Catalogo Tektro, sezione Cyclocross](https://www.tektro.com/upload/Product/2025%20TEKTRO%20OE.pdf) ·
+RL726 è registrata nel catalogo come `brake_lever` con qualità
+`metadata` e la sola quota d’interfaccia. Il record è ricercabile da
+CLI e MCP e non crea una leva nell’assieme. Ingombro, posizione del
+perno, profilo e corsa richiedono altre misure. L’accoppiamento con il
+Beacon richiede una misura alla stazione effettiva della leva.
+[Catalogo Tektro CY2026, p. 50](https://www.tektro.com/upload/Product/CY2026%20-%20Tektro.pdf#page=50) ·
 [Manuale Tektro](https://www.tektro.com/upload/Product/RL720%20%E8%AA%AA%E6%98%8E%E6%9B%B8%28%E8%8B%B1%E6%97%A5%E6%96%87%29p1%262_251230.pdf)
 
 ### Coordinate pilotanti del manubrio

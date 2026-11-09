@@ -28,7 +28,7 @@ def metadata(data=STEP):
 def test_legacy_catalog_is_not_promoted_or_mutated():
     before = load_catalog()
     parsed = Catalog.model_validate(before)
-    assert all(component.geometry_quality is None for component in parsed.components if component.id != 'openframe-dl0009-v02')
+    assert all(component.geometry_quality is None for component in parsed.components if component.id not in {'openframe-dl0009-v02', 'tektro-rl726'})
     assert next(component for component in parsed.components if component.id == 'openframe-dl0009-v02').geometry_quality == 'exact_asset'
     assert load_catalog() == before
 
@@ -186,7 +186,7 @@ def test_quality_filter_is_explicit_and_legacy_is_not_promoted(monkeypatch):
     data = load_catalog()
     data['components'][0]['geometry_quality'] = 'metadata'
     monkeypatch.setattr(catalog, 'load_catalog', lambda: data)
-    assert [item['id'] for item in catalog.search(geometry_quality='metadata')] == [data['components'][0]['id']]
+    assert {item['id'] for item in catalog.search(geometry_quality='metadata')} == {data['components'][0]['id'], 'tektro-rl726'}
     assert [item['id'] for item in catalog.search(geometry_quality='exact_asset')] == ['openframe-dl0009-v02']
 
 

@@ -1,8 +1,17 @@
 from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 import pytest
 from bikecraft.catalog import load_catalog, search
 from bikecraft.catalog_schema import Catalog, DimensionFilter
 from bikecraft.server import catalog_validate, catalog_search
+from bikecraft.solidcraft import decode_result
 
 
 @pytest.mark.parametrize('mutation', [
@@ -26,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=6,tubes=23,sources=9)
+    assert catalog_validate(data)==dict(valid=True,components=7,tubes=23,sources=10)
     data['components'].clear()
-    assert len(load_catalog()['components'])==6
+    assert len(load_catalog()['components'])==7
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -50,3 +59,36 @@ def test_interface_text_search_never_certifies_fit():
     assert [r['id'] for r in result['records']]==['nordest-albarda3-m']
     assert result['compatibility']=='not_evaluated'
     assert search(interface='BSA 68',kind='fork')==[]
+
+
+@pytest.mark.asyncio
+async def test_rl726_is_a_sourced_interface_reference_in_cli_and_mcp():
+    dimension = {'name': 'handlebar_mount_outer_diameter', 'unit': 'mm', 'minimum': 26, 'maximum': 26}
+    filters = {'query': 'RL726', 'kind': 'brake_lever', 'interface': 'top-mount',
+               'geometry_quality': 'metadata', 'dimensions': [dimension]}
+    environment = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'catalog', 'RL726', '--kind', 'brake_lever',
+        '--interface', 'top-mount', '--geometry-quality', 'metadata', '--dimension', json.dumps(dimension),
+    ], env=environment))
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            result = decode_result(await session.call_tool('catalog_search', filters))
+            sources = decode_result(await session.call_tool('catalog_sources', {}))['sources']
+    assert result['compatibility'] == 'not_evaluated'
+    assert result['records'] == cli
+    lever, = cli
+    assert lever['id'] == 'tektro-rl726'
+    assert lever['geometry_status'] == 'metadata_only'
+    assert lever['dimensions_mm'] == {'handlebar_mount_outer_diameter': 26}
+    assert not {'envelope_mm', 'asset', 'mass_g', 'angles_deg'} & lever.keys()
+    source, = [source for source in sources if source['id'] in lever['source_ids']]
+    assert source['url'].endswith('.pdf#page=50')
+    assert source['sha256'] == '8a43e5a513105468fa6663e641bca82af896609de808ba448e7070018f4f7574'
+    assert lever['field_sources']['dimensions_mm.handlebar_mount_outer_diameter'] == [source['id']]
+    assert search('RL726', kind='handlebar') == []
+    assert search('RL726', geometry_quality='exact_asset') == []
+    assert search('RL726', dimensions=[DimensionFilter.model_validate({**dimension, 'minimum': 31.8,
+                                                                      'maximum': 31.8})]) == []

@@ -68,6 +68,15 @@ senza installarlo. Gli asset STEP autorizzati, i datum locali dei componenti e
 le verifiche di accoppiamento restano lavoro successivo di BC-006; questo
 incremento non aggiunge né dichiara disponibili superfici CAD esatte.
 
+### Leve ausiliarie
+
+`bikecraft catalog RL726 --kind brake_lever --geometry-quality metadata`
+trova il riferimento Tektro RL726. Lo stesso filtro in MCP usa `query`,
+`kind` e `geometry_quality`. La quota `handlebar_mount_outer_diameter`
+è il diametro esterno nominale del manubrio nella sede del morsetto
+della leva. Il tipo serve alla ricerca nel catalogo e non genera
+un componente dell’assieme. [Fonte Tektro CY2026, p. 50](https://www.tektro.com/upload/Product/CY2026%20-%20Tektro.pdf#page=50)
+
 ## Aggiornamento riproducibile
 
 Preparare un catalogo JSON candidato, registrando solo hash di file di fonte

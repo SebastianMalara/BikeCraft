@@ -950,7 +950,7 @@ def catalog_search(query: str = '', kind: str | None = None,
                    dimensions: list[DimensionFilter] | None = None,
                    interface: str | None = None, geometry_status: str | None = None,
                    geometry_quality: str | None = None) -> dict:
-    """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, yoke, dropout."""
+    """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, yoke, dropout, brake_lever."""
     return {'records':search(query,kind,dimensions,interface,geometry_status,geometry_quality),
             'units':load_catalog()['units'], 'compatibility':'not_evaluated'}
 

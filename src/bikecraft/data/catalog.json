@@ -41,6 +41,15 @@
       "reviewed_on": "2026-10-28"
     },
     {
+      "id": "tektro-cy2026-cyclocross",
+      "url": "https://www.tektro.com/upload/Product/CY2026%20-%20Tektro.pdf#page=50",
+      "title": "Tektro CY2026 catalog, Cyclocross, RL720 family (PDF page 50)",
+      "reviewed_on": "2026-11-09",
+      "sha256": "8a43e5a513105468fa6663e641bca82af896609de808ba448e7070018f4f7574",
+      "filename": "CY2026 - Tektro.pdf",
+      "page_numbering": "1-based PDF page"
+    },
+    {
       "id": "bfs-jbypm3019",
       "url": "https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell",
       "title": "Bicycle Fabrication Supply JBYPM3019 plate yoke kit",
@@ -640,6 +649,34 @@
       "material": "Double-butted 6061 aluminium",
       "notes": [
         "Published 300 g mass is for 42 cm, not assigned to this 46 cm variant."
+      ]
+    },
+    {
+      "id": "tektro-rl726",
+      "kind": "brake_lever",
+      "brand": "Tektro",
+      "name": "RL726",
+      "source_ids": [
+        "tektro-cy2026-cyclocross"
+      ],
+      "geometry_status": "metadata_only",
+      "geometry_quality": "metadata",
+      "dimensions_mm": {
+        "handlebar_mount_outer_diameter": 26.0
+      },
+      "interfaces": {
+        "lever_mount": "Top-mount brake lever with hinged handlebar clamp"
+      },
+      "field_sources": {
+        "dimensions_mm.handlebar_mount_outer_diameter": [
+          "tektro-cy2026-cyclocross"
+        ],
+        "interfaces.lever_mount": [
+          "tektro-cy2026-cyclocross"
+        ]
+      },
+      "notes": [
+        "Interface reference only. The 26 mm dimension is the bar outside diameter at the lever station. Lever envelope, profile, pivot position and travel are unverified."
       ]
     },
     {
