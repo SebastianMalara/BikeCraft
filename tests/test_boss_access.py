@@ -71,7 +71,8 @@ def test_boss_capsule_witness_and_unmodeled_scope(core):
 @pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1},
-    {'tool_radius_mm':5,'approach_length_mm':100,'include_frame_tubes':1}])
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_frame_tubes':1},
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_seat_tube':1}])
 def test_invalid_tool_geometry_is_rejected(core, configuration):
     doc = fixture(core)
     original = copy.deepcopy(doc)
@@ -86,7 +87,7 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
         assert response['ok'], response
         return response['result']
     document = fixture(ref)
-    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True}
+    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True, 'include_seat_tube':True}
     project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
     project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
@@ -153,3 +154,87 @@ def test_frame_pair_witness_lies_inside_nonhost_tube(core):
     corridor = row['corridor']
     _, clearance = separation(point, corridor['start_mm'], corridor['end_mm'])
     assert clearance - config['tool_radius_mm'] == pytest.approx(top['upper_mm'], abs=1e-6)
+
+
+def test_seat_tube_tool_obstruction_has_independent_witness(core):
+    frame = core('project.new', {'preset':'road'})['document']
+    document = core('assembly.accessories', {'document':frame,'mounts':[
+        {'id':'tool','tube':'down_tube','distance_mm':10,'clock_deg':45,
+         'count':1,'equipment':'bosses'}]})['document']
+    config = {'tool_radius_mm':10,'approach_length_mm':250,'include_seat_tube':True}
+    report = core('project.boss_access', {'document':document,'configuration':config})
+    row, = report['rows']
+    pair, = row['frame_tube_pairs']
+    assert pair['tube_id'] == 'seat_tube' and pair['tube_basis'] == 'straight_ellipse'
+    assert pair['status'] == 'overlap' and pair['upper_mm'] < 0
+    solved = core('assembly.solve', {'document':document})
+    start,end = (solved['geometry']['points'][name] for name in ('bb','seat_top'))
+    point = pair['witness_mm']
+    def line_distance(a,b,p):
+        v = [y-x for x,y in zip(a,b)]
+        w = [x-y for x,y in zip(p,a)]
+        t = max(0,min(1,sum(x*y for x,y in zip(v,w))/sum(x*x for x in v)))
+        return t,math.dist(p,[x+t*y for x,y in zip(a,v)])
+    t,radial = line_distance(start,end,point)
+    assert 0 <= t <= 1 and radial < document['frame']['geometry']['seat_od']/2
+    corridor = row['corridor']
+    _, tool_distance = line_distance(corridor['start_mm'],corridor['end_mm'],point)
+    assert tool_distance < corridor['radius_mm']
+    assert tool_distance-corridor['radius_mm'] == pytest.approx(pair['upper_mm'],abs=1e-6)
+    unchanged = core('project.boss_access', {'document':document,'configuration':{
+        'tool_radius_mm':10,'approach_length_mm':250}})
+    assert 'frame_tube_pairs' not in unchanged['rows'][0]
+    clear_doc = core('assembly.accessories', {'document':frame,'mounts':[
+        {'id':'tool','tube':'down_tube','distance_mm':100,'clock_deg':0,
+         'count':1,'equipment':'bosses'}]})['document']
+    clear, = core('project.boss_access',{'document':clear_doc,'configuration':config})['rows'][0]['frame_tube_pairs']
+    assert clear['status'] == 'separated' and clear['lower_mm'] > 0
+
+
+def test_seat_host_excluded_and_unsupported_bend_explicit(core):
+    frame = core('project.new', {'preset':'road'})['document']
+    config = {'tool_radius_mm':10,'approach_length_mm':250,'include_seat_tube':True}
+    seat_host = core('assembly.accessories', {'document':frame,'mounts':[
+        {'id':'tool','tube':'seat_tube','count':1,'equipment':'bosses'}]})['document']
+    row, = core('project.boss_access',{'document':seat_host,'configuration':config})['rows']
+    assert row['frame_tube_pairs'] == []
+    bent = core('project.geometry', {'document':frame,'changes':{'seat_bend_offset':10}})['document']
+    mounted = core('assembly.accessories', {'document':bent,'mounts':[
+        {'id':'tool','tube':'down_tube','distance_mm':10,'clock_deg':45,
+         'count':1,'equipment':'bosses'}]})['document']
+    row, = core('project.boss_access',{'document':mounted,'configuration':config})['rows']
+    assert row['frame_tube_pairs'] == [{'tube_id':'seat_tube','status':'not_evaluated',
+                                        'reason':'standard_bent_seat_not_supported'}]
+
+
+def test_custom_bent_seat_uses_profile_bound(core):
+    frame = core('project.new', {'preset':'road'})['document']
+    stock = {'source':'independent study','stock_length_mm':900,
+             'stations':[{'s_mm':s,'kind':'round','width_mm':30,'height_mm':30,'wall_mm':1} for s in (0,900)],
+             'bends':[{'fraction':.5,'offset_mm':15,'radius_mm':80}]}
+    custom = core('project.geometry', {'document':frame,'changes':{'tube_overrides':{'seat_tube':stock}}})['document']
+    mounted = core('assembly.accessories', {'document':custom,'mounts':[
+        {'id':'tool','tube':'down_tube','distance_mm':10,'clock_deg':45,
+         'count':1,'equipment':'bosses'}]})['document']
+    row, = core('project.boss_access',{'document':mounted,'configuration':{
+        'tool_radius_mm':10,'approach_length_mm':250,'include_seat_tube':True}})['rows']
+    pair, = row['frame_tube_pairs']
+    assert pair['tube_id'] == 'seat_tube' and pair['tube_basis'] == 'bounded_profile_envelope'
+    assert pair['status'] == 'indeterminate' and pair['lower_mm'] <= 0 <= pair['upper_mm']
+
+
+def test_seat_clearance_native_reference_parity():
+    def call(engine, op, payload):
+        reply = engine({'contract_version':1,'operation':op,'payload':payload})
+        assert reply['ok'], reply
+        return reply['result']
+    frame = call(reference_engine.execute,'project.new',{'preset':'road'})['document']
+    doc = call(reference_engine.execute,'assembly.accessories',{'document':frame,'mounts':[
+        {'id':'tool','tube':'down_tube','distance_mm':10,'clock_deg':45,'count':1,'equipment':'bosses'}]})['document']
+    payload = {'document':doc,'configuration':{'tool_radius_mm':10,'approach_length_mm':250,'include_seat_tube':True}}
+    reference = call(reference_engine.execute,'project.boss_access',payload)['rows'][0]['frame_tube_pairs'][0]
+    native = call(native_runtime.execute,'project.boss_access',payload)['rows'][0]['frame_tube_pairs'][0]
+    assert native['status'] == reference['status'] == 'overlap'
+    for key in ('lower_mm','upper_mm'):
+        assert native[key] == pytest.approx(reference[key],abs=1e-6)
+    assert native['witness_mm'] == pytest.approx(reference['witness_mm'],abs=1e-6)

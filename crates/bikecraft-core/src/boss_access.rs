@@ -15,6 +15,7 @@ pub(crate) fn analyze(
     configuration: &Value,
     accessories: &Value,
     head_diameters: Option<[f64; 2]>,
+    seat_diameter: Option<f64>,
 ) -> CoreResult<Value> {
     let field_error = |field, message| {
         CoreError::new(
@@ -45,6 +46,19 @@ pub(crate) fn analyze(
         })
         .transpose()?
         .unwrap_or(false);
+    let include_seat_tube = configuration
+        .get("include_seat_tube")
+        .map(|value| {
+            value
+                .as_bool()
+                .ok_or_else(|| field_error("include_seat_tube", "Expected true or false"))
+        })
+        .transpose()?
+        .unwrap_or(false);
+    let seat = match seat_diameter {
+        Some(diameter) => FixedTube::seat(&solved["geometry"], diameter)?,
+        None => None,
+    };
     let tubes = match head_diameters {
         Some(diameters) => FixedTube::frame(&solved["geometry"], diameters)?,
         None => Vec::new(),
@@ -56,7 +70,10 @@ pub(crate) fn analyze(
         .find(|key| {
             !matches!(
                 key.as_str(),
-                "tool_radius_mm" | "approach_length_mm" | "include_frame_tubes"
+                "tool_radius_mm"
+                    | "approach_length_mm"
+                    | "include_frame_tubes"
+                    | "include_seat_tube"
             )
         })
     {
@@ -132,8 +149,8 @@ pub(crate) fn analyze(
             let mut row = json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
                 "insertion_direction":scale(axis,-1.), "corridor":{"kind":"capsule","start_mm":face,"end_mm":end,"radius_mm":tool_radius_mm,"end_caps":"hemispherical","inward_cap_depth_mm":tool_radius_mm},
                 "bottle_status":if pairs.is_empty() {"not_evaluated"} else {"pairs_evaluated"},"bottle_pairs":pairs});
-            if include_frame_tubes {
-                let frame_pairs: Vec<_> = tubes
+            if include_frame_tubes || include_seat_tube {
+                let mut frame_pairs: Vec<_> = tubes
                     .iter()
                     .filter(|(id, _)| Some(*id) != host)
                     .map(|(id, tube)| {
@@ -144,12 +161,25 @@ pub(crate) fn analyze(
                         clearance
                     })
                     .collect();
+                if include_seat_tube && host != Some("seat_tube") {
+                    let entry = if let Some(tube) = &seat {
+                        let mut value =
+                            tube.clearance(capsule_distance(face, end, tool_radius_mm), 1.);
+                        value["tube_id"] = json!("seat_tube");
+                        value["tube_basis"] = json!(tube.basis());
+                        value
+                    } else {
+                        json!({"tube_id":"seat_tube", "status":"not_evaluated",
+                            "reason":"standard_bent_seat_not_supported"})
+                    };
+                    frame_pairs.push(entry);
+                }
                 row["frame_tube_pairs"] = json!(frame_pairs);
             }
             rows.push(row);
         }
     }
-    let scope = if include_frame_tubes {
+    let scope = if include_frame_tubes || include_seat_tube {
         "modeled_bottle_and_frame_tube_pairs"
     } else {
         "modeled_bottle_pairs_only"

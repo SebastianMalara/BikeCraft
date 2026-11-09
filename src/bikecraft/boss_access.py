@@ -10,10 +10,12 @@ class BossAccessConfiguration(StrictModel):
     tool_radius_mm: float = Field(ge=1, le=30, strict=True)
     approach_length_mm: float = Field(ge=5, le=300, strict=True)
     include_frame_tubes: bool = Field(default=False, strict=True)
+    include_seat_tube: bool = Field(default=False, strict=True)
 
 
-def analyze(solved, config, hosts, head_diameters):
+def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
     tubes = FixedTube.frame(solved['geometry'], head_diameters) if config.include_frame_tubes else {}
+    seat = FixedTube.seat(solved['geometry'], seat_diameter) if config.include_seat_tube else None
     bottles = []
     for part in solved.get('accessories', {}).get('primitives', []):
         if part['kind'] != 'cylinder':
@@ -45,11 +47,18 @@ def analyze(solved, config, hosts, head_diameters):
                          'start_mm': face, 'end_mm': end, 'radius_mm': config.tool_radius_mm,
                          'end_caps': 'hemispherical', 'inward_cap_depth_mm': config.tool_radius_mm},
                          'bottle_status': 'pairs_evaluated' if pairs else 'not_evaluated', 'bottle_pairs': pairs}
-            if config.include_frame_tubes:
+            if config.include_frame_tubes or config.include_seat_tube:
                 row['frame_tube_pairs'] = [
                     {**tube.clearance(capsule_distance(face, end, config.tool_radius_mm), 1.), 'tube_id': role, 'tube_basis': tube.basis}
                     for role, tube in tubes.items() if role != hosts.get(mount['id'])
                 ]
+                if config.include_seat_tube and hosts.get(mount['id']) != 'seat_tube':
+                    if seat is None:
+                        row['frame_tube_pairs'].append({'tube_id':'seat_tube','status':'not_evaluated',
+                                                        'reason':'standard_bent_seat_not_supported'})
+                    else:
+                        row['frame_tube_pairs'].append({**seat.clearance(capsule_distance(face,end,config.tool_radius_mm),1.),
+                                                        'tube_id':'seat_tube','tube_basis':seat.basis})
             rows.append(row)
-    scope = 'modeled_bottle_and_frame_tube_pairs' if config.include_frame_tubes else 'modeled_bottle_pairs_only'
+    scope = 'modeled_bottle_and_frame_tube_pairs' if config.include_frame_tubes or config.include_seat_tube else 'modeled_bottle_pairs_only'
     return {'scope': scope, 'rows': rows}

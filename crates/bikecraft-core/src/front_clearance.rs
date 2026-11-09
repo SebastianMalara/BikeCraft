@@ -136,6 +136,26 @@ impl FixedTube {
         Ok(tubes)
     }
 
+    /// Seat-tube envelope for the boss study. Standard bent seats remain
+    /// unknown; custom paths use the existing conservative profile bounds.
+    pub(crate) fn seat(geometry: &Value, diameter: f64) -> CoreResult<Option<Self>> {
+        if geometry["tubing"]["seat_tube"].is_object() {
+            return Ok(Some(Self::parse(geometry, "seat_tube")?));
+        }
+        if !geometry["seat_curve"]["radius"].is_null() {
+            return Ok(None);
+        }
+        let start = vector(&geometry["points"]["bb"])?;
+        let end = vector(&geometry["points"]["seat_top"])?;
+        let axis = scale(sub(end, start), 1. / distance(start, end));
+        let lateral = [0., 1., 0.];
+        let radius = diameter / 2.;
+        Ok(Some(Self::Straight(
+            elliptical_prism(start, end, lateral, cross(axis, lateral), radius, radius),
+            radius,
+        )))
+    }
+
     /// Filled head tube envelope. A taper uses conservative radius bounds per
     /// short span and witnesses on the actual conical surface or axis.
     pub(super) fn head(geometry: &Value, lower_od: f64, upper_od: f64) -> CoreResult<Self> {

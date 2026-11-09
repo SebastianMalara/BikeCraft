@@ -377,7 +377,8 @@ def _dispatch(operation, payload):
             frame = effective_frame(doc)
             head_diameters = (frame.head_od, frame.head_upper_od or frame.head_od)
         hosts = {mount.id: mount.tube for mount in doc.accessories or []}
-        return analyze(resolve_assembly(doc), payload.configuration, hosts, head_diameters)
+        seat_diameter = effective_frame(doc).seat_od if payload.configuration.include_seat_tube else None
+        return analyze(resolve_assembly(doc), payload.configuration, hosts, head_diameters, seat_diameter)
     if operation == 'project.cable_steering':
         from .cables import steering_sweep
         document = promote_assembly(load_project(payload.document))

@@ -88,6 +88,19 @@ class FixedTube:
         return tubes
 
     @classmethod
+    def seat(cls, geometry, diameter):
+        if geometry.get('tubing', {}).get('seat_tube'):
+            return cls(geometry, 'seat_tube')
+        if geometry['seat_curve']['radius'] is not None:
+            return None
+        tube = cls.__new__(cls)
+        start, end = geometry['points']['bb'], geometry['points']['seat_top']
+        axis = scale(sub(end,start),1/norm(sub(end,start)))
+        lateral = [0,1,0]
+        tube.set_prism(start,end,lateral,cross(axis,lateral),diameter/2,diameter/2)
+        return tube
+
+    @classmethod
     def head(cls, geometry, lower_od, upper_od):
         tube = cls.__new__(cls)
         start, end = geometry['points']['head_bottom'], geometry['points']['head_top']

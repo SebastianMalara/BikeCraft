@@ -295,7 +295,7 @@ def _main():
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--build', action='store_true', help='Build a nominal cargo frame and linkage study in SolidCraft and STEP')
-    p=sub.add_parser('boss-access', help='Study nominal boss access against modeled bottles')
+    p=sub.add_parser('boss-access', help='Study nominal boss access against modeled obstructions')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path, required=True)
     p=sub.add_parser('cable-steering', help='Sample declared cable routes through steering poses')

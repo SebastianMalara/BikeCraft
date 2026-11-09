@@ -636,11 +636,22 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             } else {
                 None
             };
+            let seat_diameter = if configuration["include_seat_tube"] == true {
+                let frame = assembly::effective_geometry(&document)?;
+                Some(
+                    frame["seat_od"]
+                        .as_f64()
+                        .ok_or_else(|| CoreError::geometry("Missing seat tube diameter"))?,
+                )
+            } else {
+                None
+            };
             boss_access::analyze(
                 &assembly::solve(&document, resources)?,
                 configuration,
                 &document["accessories"],
                 head_diameters,
+                seat_diameter,
             )
         }
         "project.cable_steering" => {

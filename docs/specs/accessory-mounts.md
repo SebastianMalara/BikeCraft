@@ -22,4 +22,15 @@ Per ogni boss il rapporto confronta la capsula con i cilindri delle borracce mod
 
 Usa `bikecraft boss-access progetto.json --configuration utensile.json` oppure MCP `project_boss_access(document, configuration)`. La richiesta non modifica il progetto. [Prove](../../tests/test_boss_access.py)
 
-Imposta `include_frame_tubes: true` in configurazione per aggiungere `frame_tube_pairs`. Il motore confronta la stessa capsula con gli inviluppi pieni di orizzontale, obliquo e sterzo presenti. Il tubo che ospita il boss è escluso perché il contatto con l’attacco è previsto. Il rapporto distingue forma analitica e profilo con limiti conservativi e conserva il punto testimone. Una sovrapposizione riguarda gli inviluppi alla posa salvata. La prova contiene un punto all’interno sia dell’orizzontale sia dell’ingombro utensile, con lo sterzo separato. Piantone, foderi, altri componenti e accessibilità complessiva richiedono verifiche distinte.
+Imposta `include_frame_tubes: true` in configurazione per aggiungere `frame_tube_pairs`. Il motore confronta la stessa capsula con gli inviluppi pieni di orizzontale, obliquo e sterzo presenti. Il tubo che ospita il boss è escluso perché il contatto con l’attacco è previsto. Il rapporto distingue forma analitica e profilo con limiti conservativi e conserva il punto testimone. Una sovrapposizione riguarda gli inviluppi alla posa salvata. La prova contiene un punto all’interno sia dell’orizzontale sia dell’ingombro utensile, con lo sterzo separato. Il piantone richiede l’opzione distinta descritta sotto; foderi, altri componenti e accessibilità complessiva richiedono verifiche separate.
+
+Con `include_seat_tube: true` il rapporto aggiunge la coppia con il piantone,
+tranne quando ospita il boss. Per il piantone standard rettilineo usa l'inviluppo
+circolare pieno; un piantone personalizzato usa il suo profilo risolto e i
+limiti conservativi esistenti. La parete e il foro non sono considerati. Se il
+piantone standard è piegato, la riga indica `not_evaluated` e
+`standard_bent_seat_not_supported`: non implica separazione. L'opzione è
+indipendente da `include_frame_tubes` e parte disattivata, così i risultati delle
+richieste precedenti rimangono invariati. Il controllo riguarda soltanto la
+capsula e il piantone nominali alla posa salvata, non la compatibilità fisica
+della vite o l'accesso a componenti e utensili non modellati.
