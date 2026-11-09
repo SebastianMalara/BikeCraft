@@ -23,9 +23,9 @@ del telaio, sulle mezzerie e con le sezioni nominali già risolte dal percorso
 SolidCraft; sono inclusi bracci, tirante e proxy centrale della forcella. La posa
 irraggiungibile e il profilo con cassone vengono rifiutati prima di creare il
 file. Non sono modellati ruote, giunzioni, cuscinetti o saldature; il risultato
-non certifica montaggio, resistenza o fabbricazione. Il comando CLI e lo stesso
-tool MCP accettano il documento di studio esplicito; il pulsante FreeCAD del
-progetto Studio continua a operare sul progetto corrente, non sullo studio.
+non certifica montaggio, resistenza o fabbricazione. CLI e MCP accettano
+il documento portabile dello studio. In Studio si esporta lo stesso documento
+dal dialogo cargo.
 
 Per lo studio tandem salvato a diamante rigido, senza tubi personalizzati,
 manicotti o carro speciale, è disponibile anche:
@@ -124,8 +124,22 @@ rispetta i limiti geometrici indicati sopra. Genera 3D, SolidCraft e STEP
 restano disponibili separatamente. I file sono creati in sottocartelle nuove
 dell'output BikeCraft, senza sovrascrivere una destinazione esistente.
 
+Nei dialoghi **Cargo a passo lungo** e **Tandem**, apri **Esporta FreeCAD**
+dopo il calcolo e scegli **Genera file FreeCAD**. L'export usa lo studio
+portabile della posa risolta, anche quando caricato da un file salvato.
+**Scarica FCStd** compare dopo la verifica dell'artefatto. Una modifica
+o la chiusura del dialogo invalida il link per quella vista. Sono abilitati
+long-john senza cassone e tandem rigido con grafo nominale disponibile.
+Il progetto principale e la sua cronologia restano distinti dallo studio.
+
 La prova Studio copre tastiera, desktop, 390 px e zoom Chrome 200%, download,
 stato dopo modifica e recupero da telaio non supportato o FreeCAD assente. La
 suite ordinaria usa un servizio simulato; la prova con FreeCAD locale si avvia
 con `BIKECRAFT_FREECAD_REAL=1 node scripts/studio_freecad_smoke.cjs` mentre
 Studio è avviato. Resta da verificare con uno screen reader.
+
+Per i dialoghi degli studi, i casi browser sono disponibili con
+`node scripts/studio_ux_smoke.cjs --freecad-study-only` e
+`node scripts/studio_ux_smoke.cjs --freecad-study-zoom`. Il test
+`test_real_freecad_studio_download` riapre i quattro profili con FreeCAD
+locale e verifica l'impronta dei file scaricati dal server Studio.
