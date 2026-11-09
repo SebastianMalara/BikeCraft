@@ -776,3 +776,84 @@ async def test_open_branched_fixture_cad_native_and_step(tmp_path):
     for kind in ('native_roundtrip','step_roundtrip'):
         checks=validation[kind]['body_checks']
         assert checks and all(check['closed'] and check['passed'] for check in checks)
+
+MIXTE_REAR = FIXTURE.with_name('mixte-rear-stay-study.json')
+
+
+@pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
+@pytest.mark.parametrize('fraction', [0, .37, 1])
+def test_declared_straight_stay_hosts_follow_member_and_reject_changes(stay, fraction):
+    raw = json.loads(MIXTE_REAR.read_text())
+    raw['topology']['extra_tubes'] = raw['topology']['extra_tubes'][:1]
+    raw['topology']['extra_tubes'][0]['end'] = {'tube':'rear_'+stay, 'fraction':fraction}
+    frame = solve(FrameSpec.model_validate(raw))
+    native = native_runtime.run('frame.solve', {'document':raw})
+    segment = frame['rear_triangle']['stays'][stay]['segments'][0]
+    expected = [a + fraction*(b-a) for a,b in zip(segment['start_mm'],segment['end_mm'])]
+    assert frame['extra_tubes'][0]['end'] == pytest.approx(expected)
+    assert native['extra_tubes'][0]['end'] == pytest.approx(expected)
+    graph = native_runtime.run('frame.connectivity', {'document':raw})
+    assert any({edge['a'],edge['b']} == {'extra_tube_longherone-left','rear_'+stay} for edge in graph['connections'])
+    for change in ('missing','bent'):
+        invalid = copy.deepcopy(raw)
+        if change == 'missing': invalid.pop('rear_triangle')
+        else: invalid['rear_triangle']['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':0,'radius_mm':60}]
+        with pytest.raises(ValueError,match='requires a declared straight'):
+            solve(FrameSpec.model_validate(invalid))
+        with pytest.raises(native_runtime.NativeCoreError,match='requires a declared straight'):
+            native_runtime.run('frame.solve', {'document':invalid})
+
+
+@pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
+def test_rear_stay_host_edit_rejects_bend_atomically(stay):
+    from bikecraft.specifications import from_geometry
+    raw = json.loads(MIXTE_REAR.read_text())
+    raw['topology']['extra_tubes'] = raw['topology']['extra_tubes'][:1]
+    raw['topology']['extra_tubes'][0]['end']['tube'] = 'rear_'+stay
+    document = from_geometry(FrameSpec.model_validate(raw), origin_format='legacy_v0.1').model_dump(mode='json',exclude_none=True)
+    before = copy.deepcopy(document)
+    rear = copy.deepcopy(document['geometry']['rear_triangle'])
+    rear['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':0,'radius_mm':60}]
+    with pytest.raises(native_runtime.NativeCoreError,match='requires a declared straight'):
+        native_runtime.run('project.geometry', {'document':document,'changes':{'rear_triangle':rear}})
+    assert document == before
+
+
+@pytest.mark.asyncio
+async def test_mixte_two_sided_stay_hosts_cli_mcp_atomic(tmp_path):
+    from bikecraft.specifications import from_geometry
+    raw = json.loads(MIXTE_REAR.read_text()); topology = raw.pop('topology')
+    document = from_geometry(FrameSpec.model_validate(raw), origin_format='legacy_v0.1').model_dump(mode='json',exclude_none=True)
+    source=tmp_path/'frame.json'; source.write_text(json.dumps(document))
+    env={**os.environ,'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli=subprocess.run([sys.executable,'-m','bikecraft.cli','geometry',str(source),'--changes',json.dumps({'topology':topology})],env=env,text=True,capture_output=True,check=True)
+    expected=json.loads(cli.stdout)
+    params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response=await session.call_tool('project_geometry',{'document':document,'changes':{'topology':topology}})
+        assert not response.isError and decode_result(response)['document'] == expected
+        bad=await session.call_tool('core_execute',{'request':{'contract_version':1,'operation':'project.geometry','payload':{'document':expected,'changes':{'rear_triangle':None}}}})
+        assert not bad.isError and not decode_result(bad)['ok'] and 'result' not in decode_result(bad)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
+async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path):
+    spec=FrameSpec.model_validate_json(MIXTE_REAR.read_text()); frame=solve(spec)
+    study=await build_frame(spec,root=tmp_path); folder=Path(study['directory'])
+    bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
+    assert {'rear_chain_left','rear_chain_drive','extra_tube_longherone_left','extra_tube_longherone_drive'} <= bodies.keys()
+    for tube in frame['extra_tubes']:
+        name='extra_tube_'+tube['id'].replace('-','_')
+        measure=json.loads((folder/(name+'-measure.json')).read_text())
+        start,end=tube['start'],tube['end']; length=math.dist(start,end); radius=tube['diameter_mm']/2
+        assert measure['total']['volume_mm3'] == pytest.approx(math.pi*tube['wall_mm']*(tube['diameter_mm']-tube['wall_mm'])*length,rel=.001)
+        body,=measure['bodies']; assert body['center_of_mass'] == pytest.approx([(a+b)/2 for a,b in zip(start,end)],abs=.001)
+        for axis in range(3):
+            extent=radius*math.sqrt(1-((end[axis]-start[axis])/length)**2)
+            assert body['bbox']['min'][axis] == pytest.approx(min(start[axis],end[axis])-extent,abs=.01)
+            assert body['bbox']['max'][axis] == pytest.approx(max(start[axis],end[axis])+extent,abs=.01)
+    validation=json.loads((folder/'validation.json').read_text())
+    for kind in ('native_roundtrip','step_roundtrip'):
+        assert validation[kind]['body_checks'] and all(c['closed'] and c['passed'] for c in validation[kind]['body_checks'])

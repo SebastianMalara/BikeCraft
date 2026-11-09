@@ -1,6 +1,6 @@
 # Topologia del telaio e tubi aggiuntivi
 
-In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, fodero basso sinistro dichiarato diritto, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite; per il fodero dichiarato è richiesto un asse diritto. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
+In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, foderi dichiarati diritti, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite; per ogni fodero dichiarato è richiesto un asse diritto. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
 
 Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per dimostrare che l’ordine dei membri non governa la risoluzione. [Progetto concatenato](../../examples/chained-reinforcement-study.json)
 
@@ -146,3 +146,13 @@ presso il forcellino. La frazione segue la centrolinea nominale del corpo
 modellato, non la superficie, un contatto fisico o una saldatura. La rimozione
 del carro e l'introduzione di pieghe richiedono prima di riassegnare l'ospite.
 `rear_axle` resta disponibile come riferimento astratto distinto.
+
+Sono disponibili anche `rear_chain_drive`, `rear_seat_left` e `rear_seat_drive`:
+ciascuno richiede il proprio fodero dichiarato rettilineo. Per i foderi alti,
+0 è l'estremità presso il piantone e 1 quella presso il forcellino. Il rapporto
+di connettività registra l'attacco nominale al corpo corrispondente. La
+[fixture mixte bilaterale](../../examples/mixte-rear-stay-study.json) collega
+due aste distinte dallo sterzo ai due foderi bassi dichiarati. CAD nativo e
+STEP verificano i corpi nominali; giunzioni, contatto, spazio ruota e resistenza
+non sono verificati. Questi ospiti ampliano il grafo specializzato esistente:
+non lo rendono un grafo di telaio generale.

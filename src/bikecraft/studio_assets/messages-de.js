@@ -2936,6 +2936,8 @@ export const german = {
   "connectivity.datums": "Abstrakte Bezugspunkte verbinden keine Bauteile.",
   "connectivity.envelopes": "Nur Hüllkörper: {ids}",
   "topology.rearChainRequired": "Ein Zusatzrohr nutzt die gerade linke Kettenstrebe. Weisen Sie seine Befestigung zuerst neu zu.",
+  "topology.straightRearHost": "{member} angegeben (gerade nominelle Achse)",
+  "topology.rearStayRequired": "Ein Zusatzrohr benötigt eine angegebene gerade Strebe. Den Anschluss zuerst neu zuweisen.",
   "topology.rearChainHost": "Deklarierte linke Kettenstrebe (gerade Nennachse)",
   "topology.bbShellAxis": "Tretlagergehäuse (Nennachse)",
   "topology.help": "Platziere gerade Rohre entlang der Achsen der Trägerrohre. Auch ein anderes Zusatzrohr kann als Träger dienen. Die Position reicht von 0 % am Startanschluss bis 100 % am Endanschluss. Hinterachse: 0 % rechts, 100 % links (Nenn-Einbaubreite). Tretlagergehäuse: 0 % rechts, 100 % links (Nennbreite).",

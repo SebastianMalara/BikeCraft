@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const STANDARD_HOSTS: [&str; 7] = [
+const STANDARD_HOSTS: [&str; 10] = [
     "seat_tube",
     "head_tube",
     "top_tube",
@@ -12,6 +12,9 @@ const STANDARD_HOSTS: [&str; 7] = [
     "rear_axle",
     "bb_shell",
     "rear_chain_left",
+    "rear_chain_drive",
+    "rear_seat_left",
+    "rear_seat_drive",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -125,14 +128,21 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
-                if anchor.tube == "rear_chain_left" {
-                    let segments = frame["rear_triangle"]["stays"]["chain_left"]["segments"]
+                if matches!(
+                    anchor.tube.as_str(),
+                    "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"
+                ) {
+                    let stay = anchor.tube.strip_prefix("rear_").expect("known host");
+                    let segments = frame["rear_triangle"]["stays"][stay]["segments"]
                         .as_array()
                         .filter(|s| s.len() == 1 && s[0]["kind"] == "line")
                         .ok_or_else(|| {
-                            CoreError::geometry(
-                                "rear_chain_left requires a declared straight left chainstay",
-                            )
+                            CoreError::geometry(if anchor.tube == "rear_chain_left" {
+                                "rear_chain_left requires a declared straight left chainstay"
+                                    .to_string()
+                            } else {
+                                format!("{} requires a declared straight stay", anchor.tube)
+                            })
                         })?;
                     let start = crate::interfaces::vector(&segments[0]["start_mm"])?;
                     let end = crate::interfaces::vector(&segments[0]["end_mm"])?;

@@ -8309,7 +8309,31 @@ async function exerciseRearChainHost(page) {
   const next = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
   assert.equal(next.document.geometry.topology.extra_tubes[0].end.tube,'rear_chain_left');
   assert.deepEqual(next.effective_geometry.rear_triangle, preview.effective_geometry.rear_triangle);
+  await page.reload();
+  await waitUntilReady(page);
+  const mixte = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-rear-stay-study.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const ends = dialog.locator('[name="end_tube"]');
+  assert.equal(await ends.nth(0).inputValue(), 'rear_chain_left');
+  assert.equal(await ends.nth(1).inputValue(), 'rear_chain_drive');
+  for (const host of ['rear_chain_left','rear_chain_drive','rear_seat_left','rear_seat_drive']) {
+    const option = ends.first().locator(`option[value="${host}"]`);
+    assert.equal(await option.evaluate(el => el.disabled), false);
+    assert.match(await option.innerText(), /asse nominale diritto/);
+  }
+  await ends.nth(1).selectOption('rear_seat_drive');
+  const changed = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.equal(changed.document.geometry.topology.extra_tubes[1].end.tube,'rear_seat_drive');
+  assert.notDeepEqual(changed.document.geometry.topology, mixte.document.geometry.topology);
+  const restored = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(restored.document.geometry.topology, mixte.document.geometry.topology);
   await assertNoHorizontalOverflow(page);
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const buffer = await fs.readFile(await saved.path());
+  const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'mixte.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.geometry.topology, mixte.document.geometry.topology);
 }
 
 async function exerciseAvailableTubeHosts(page) {

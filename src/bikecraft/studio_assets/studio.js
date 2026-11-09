@@ -479,8 +479,8 @@ const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
   dialog: $("#topology-dialog"),
   current: () => lastResult?.effective_geometry.topology,
-  rearHostAvailable: () => {
-    const stay = lastResult?.effective_geometry.rear_triangle?.stays?.chain_left;
+  rearHostAvailable: host => {
+    const stay = lastResult?.effective_geometry.rear_triangle?.stays?.[host.slice(5)];
     return Boolean(stay && !(stay.bends?.length));
   },
   apply: (topology, success, failure) => commitProjectEdit(
@@ -2408,6 +2408,7 @@ const rearGapReasons = new Map([
 function geometryErrorMessage(error) {
   const message = error.message;
   if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
+  if (/^rear_(chain|seat)_(drive|left) requires a declared straight stay$/.test(message)) return text("topology.rearStayRequired");
   if (message === "rear_chain_left requires a declared straight left chainstay") return text("topology.rearChainRequired");
   if (message === "An open frame requires a custom frame bag outline.") return text("topology.customBagRequired");
   if (message === "Adjacent chainring bolt heads overlap or touch") {

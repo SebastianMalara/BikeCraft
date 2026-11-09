@@ -2936,6 +2936,8 @@ export const french = {
   "connectivity.datums": "Références abstraites : elles ne relient pas les membres.",
   "connectivity.envelopes": "Substituts d’encombrement uniquement : {ids}",
   "topology.rearChainRequired": "Un tube supplémentaire utilise la base gauche droite. Réaffectez d’abord son attache.",
+  "topology.straightRearHost": "{member} déclaré (axe nominal droit)",
+  "topology.rearStayRequired": "Un tube ajouté exige une base ou un hauban déclaré droit. Réaffectez d’abord son attache.",
   "topology.rearChainHost": "Base gauche déclarée (axe nominal droit)",
   "topology.bbShellAxis": "Boîtier de pédalier (axe nominal)",
   "topology.help": "Placez des tubes droits le long des axes des tubes porteurs. Un autre tube ajouté peut servir de support. La mesure va de 0 % à son ancrage initial à 100 % à son ancrage final. Axe arrière : 0 % à droite, 100 % à gauche (largeur nominale). Boîtier de pédalier : 0 % à droite, 100 % à gauche (largeur nominale).",
