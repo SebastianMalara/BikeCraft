@@ -7856,7 +7856,7 @@ async function exerciseFrameTopology(page) {
   await openPanel(page,'panel-tubes','Enter');
   const detail = page.locator('#topology-details');
   assert.equal(await detail.evaluate(el=>el.open),false);
-  await detail.locator('summary').press('Enter');
+  await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
@@ -7909,7 +7909,7 @@ async function exerciseBbShellTopology(page) {
   assert.deepEqual(loaded.effective_geometry.topology.extra_tubes.map(t => t.start.tube), ['bb_shell','bb_shell']);
   await openPanel(page,'panel-tubes','Enter');
   const detail = page.locator('#topology-details');
-  if (!await detail.evaluate(el => el.open)) await detail.locator('summary').press('Enter');
+  if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
@@ -7946,7 +7946,7 @@ async function exerciseOptionalDownTube(page) {
   await bag.getByLabel('Area della sagoma utile (%)').fill('75');
   const withBag = await editAndReadPreview(page, () => saveBag.press('Enter'));
   const detail = page.locator('#topology-details');
-  if (!await detail.evaluate(el => el.open)) await detail.locator('summary').press('Enter');
+  if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Topologia del telaio'});
@@ -8118,7 +8118,7 @@ async function exerciseChainedTopology(page) {
   assert.equal(await member.count(), 1);
   await openPanel(page, 'panel-tubes', 'Enter');
   const detail = page.locator('#topology-details');
-  await detail.locator('summary').press('Enter');
+  await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button', {name:'Topologie konfigurieren'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog', {name:'Rahmentopologie'});
