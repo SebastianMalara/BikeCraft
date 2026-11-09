@@ -3447,6 +3447,10 @@ async function exerciseProjectEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),painted.document);
 }
 
+function pressTemplateApply(dialog) {
+  return dialog.locator('#template-apply:enabled').press('Enter');
+}
+
 async function exerciseProjectTemplates(page) {
   const fixture = name => path.resolve(__dirname,'../tests/fixtures/core_contract/v1',name+'.json');
   const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
@@ -3487,14 +3491,14 @@ async function exerciseProjectTemplates(page) {
   const incomplete = structuredClone(geometry);
   delete incomplete.data.geometry.reach;
   await importTemplate(incomplete);
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   await dialog.getByRole('alert').filter({hasText:'tutte le quote'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),assembly.document);
   await importTemplate(geometry);
   await dialog.getByRole('status').filter({hasText:'Conserva nome, blocchi e componenti'}).waitFor();
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-project-templates-mobile.png')});
-  const changed = await editAndReadPreview(page, () => apply.press('Enter'));
+  const changed = await editAndReadPreview(page, () => pressTemplateApply(dialog));
   assert.equal(changed.effective_geometry.name,assembly.effective_geometry.name);
   assert.equal(changed.effective_geometry.reach,road.effective_geometry.reach);
   assert.deepEqual(changed.document.wheels,assembly.document.wheels);
@@ -3504,7 +3508,7 @@ async function exerciseProjectTemplates(page) {
   await open();
   await importTemplate(project);
   await dialog.getByRole('status').filter({hasText:'Sostituisce il progetto intero'}).waitFor();
-  const replaced = await editAndReadPreview(page, () => apply.press('Enter'));
+  const replaced = await editAndReadPreview(page, () => pressTemplateApply(dialog));
   assert.deepEqual(replaced.document,road.document);
   assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#field-name').inputValue(),road.effective_geometry.name);
@@ -3522,7 +3526,6 @@ async function exerciseRiderTemplate(page) {
   const entry = page.locator('#open-project-templates');
   const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
   const kind = dialog.getByLabel('Che cosa vuoi salvare?');
-  const apply = dialog.getByRole('button',{name:'Applica template'});
   const openDialog = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
     await entry.press('Enter');
@@ -3546,14 +3549,14 @@ async function exerciseRiderTemplate(page) {
   const target = await openProject('rider-target.json',await read('assembly_flat'));
   await openDialog();
   await openTemplate({...template,data:{...template.data,thigh_mm:50}});
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   const error = dialog.getByRole('alert').filter({hasText:'Controlla misure del manichino'});
   await error.waitFor();
   assert.equal(await error.evaluate(node=>node===document.activeElement),true);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
   await openTemplate(template);
   await dialog.getByRole('status').filter({hasText:'Conserva telaio e componenti'}).waitFor();
-  const mounted = await editAndReadPreview(page, () => apply.press('Enter'));
+  const mounted = await editAndReadPreview(page, () => pressTemplateApply(dialog));
   assert.deepEqual(mounted.document,{...target.document,rider:template.data});
   assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
   assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,target.document);
@@ -3565,7 +3568,7 @@ async function exerciseRiderTemplate(page) {
   await openDialog();
   await openTemplate({...template,data:null});
   await dialog.getByRole('status').filter({hasText:'Rimuove le impostazioni salvate del manichino'}).waitFor();
-  const cleared = await editAndReadPreview(page, () => apply.press('Enter'));
+  const cleared = await editAndReadPreview(page, () => pressTemplateApply(dialog));
   assert.deepEqual(cleared.document,target.document);
   page.once('dialog', confirmation => confirmation.accept());
   const frame = await openProject('rider-clear.json',await read('road'));
@@ -3594,7 +3597,6 @@ async function exerciseSheetTemplate(page) {
   const importFile = data => dialog.locator('#template-file').setInputFiles({
     name:'tavola.template.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
   });
-  const apply = dialog.getByRole('button',{name:'Applica template'});
   const prepare = async () => {
     await sheet.getByRole('button',{name:'Prepara tavola'}).press('Enter');
     await sheet.getByText('Anteprima tavola',{exact:true}).waitFor();
@@ -3629,7 +3631,7 @@ async function exerciseSheetTemplate(page) {
   await sheet.locator('#sheet-close').press('Enter');
   await openTemplates();
   await importFile({...template,data:{...template.data,scale:0}});
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   const error = dialog.getByRole('alert').filter({hasText:'template di tavola non valide'});
   await error.waitFor();
   assert.equal(await error.evaluate(node=>node===document.activeElement),true);
@@ -3640,7 +3642,7 @@ async function exerciseSheetTemplate(page) {
 
   await openTemplates();
   await importFile(template);
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
@@ -3718,7 +3720,7 @@ async function exerciseVisibilityTemplate(page) {
   const invalid = structuredClone(template);
   invalid.data.cockpit.wheels.rear = 'unknown';
   await importFile(invalid);
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   const error = dialog.getByRole('alert').filter({hasText:'profilo di visibilità non valido'});
   await error.waitFor();
   assert.equal(await error.evaluate(node=>node===document.activeElement),true);
@@ -3728,7 +3730,7 @@ async function exerciseVisibilityTemplate(page) {
 
   await importFile(template);
   await dialog.getByRole('status').filter({hasText:'Il progetto resta intatto'}).waitFor();
-  await apply.press('Enter');
+  await pressTemplateApply(dialog);
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
   assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),target.document);
