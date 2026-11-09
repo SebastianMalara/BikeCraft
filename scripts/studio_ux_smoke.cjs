@@ -36,6 +36,7 @@ async function observePreview(page) {
       window.Worker = class extends NativeWorker {
         postMessage(packet, ...options) {
           if (packet.payload?.operation === 'project.rider') window.__riderCalls++;
+          if (packet.payload?.operation === 'frame.connectivity' && window.__failConnectivity) window.__failConnectivityId = packet.id;
           if (packet.payload?.operation === 'frame.miter') window.__miterPayload = packet.payload.payload;
           if (packet.payload?.operation === 'studio.rider_animation') {
             window.__riderAnimationPayload = packet.payload.payload;
@@ -45,7 +46,12 @@ async function observePreview(page) {
         addEventListener(type, listener, options) {
           if (type !== 'message') return super.addEventListener(type, listener, options);
           super.addEventListener(type, (event) => {
-            const deliver = () => listener.call(this, event);
+            const deliver = () => {
+              if (event.data?.id === window.__failConnectivityId) {
+                window.__failConnectivityId = undefined;
+                listener.call(this, {data:{...event.data,type:'input-error',message:'test failure'}});
+              } else listener.call(this, event);
+            };
             if (window.__holdCore) held.push(deliver); else deliver();
           }, options);
         }
@@ -8015,6 +8021,48 @@ async function exerciseOptionalDownTube(page) {
   await assertNoHorizontalOverflow(page);
 }
 
+async function exerciseFrameConnectivity(page) {
+  const source = JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/no-downtube-study.json'),'utf8'));
+  source.topology.omit_top_tube = true;
+  source.topology.extra_tubes = [];
+  const load = value => page.locator('#file').setInputFiles({name:'connectivity.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
+  const loaded = await editAndReadPreview(page, () => load(source));
+  await openPanel(page, 'panel-tubes', 'Enter');
+  const topology = page.locator('#topology-details');
+  if (!await topology.evaluate(el => el.open)) await topology.locator(':scope > summary').press('Enter');
+  const details = page.locator('#connectivity-details');
+  assert.equal(await details.evaluate(el => el.open), false);
+  await details.locator(':scope > summary').press('Enter');
+  await page.evaluate(() => { window.__failConnectivity = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.locator('#connectivity-status').filter({hasText:'Impossibile calcolare'}).waitFor();
+  assert.equal(await page.locator('#connectivity-status').evaluate(el => document.activeElement === el), true);
+  await page.evaluate(() => { window.__failConnectivity = false; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.locator('#connectivity-heading').evaluate(el => document.activeElement === el), true);
+  assert.equal(await page.locator('#connectivity-groups > li').count(), 2);
+  assert.match(await page.locator('#connectivity-anchors').innerText(), /rear_axle/);
+  assert.match(await page.locator('#connectivity-groups').innerText(), /proxy semplificato/);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loaded.document);
+  await assertNoHorizontalOverflow(page);
+
+  // A delayed old result must not reappear when a new project is opened.
+  await page.evaluate(() => { window.__holdCore = true; });
+  await page.locator('#connectivity-run').press('Enter');
+  await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  await page.evaluate(() => { window.__holdCore = false; });
+  source.topology.extra_tubes = [{id:'reconnect',start:{tube:'seat_tube',fraction:0.5},end:{tube:'head_tube',fraction:0.5},diameter_mm:16,wall_mm:1}];
+  const connected = await editAndReadPreview(page, () => load(source));
+  await page.evaluate(() => window.__releaseCore());
+  assert.equal(await page.locator('#connectivity-result').isHidden(), true);
+  await page.locator('#connectivity-run').press('Enter');
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.locator('#connectivity-groups > li').count(), 1);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), connected.document);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseAvailableTubeHosts(page) {
   const fixture = path.resolve(__dirname,'../examples/no-downtube-study.json');
   const source = JSON.parse(await fs.readFile(fixture,'utf8'));
@@ -9732,7 +9780,8 @@ async function run() {
   const pageErrors = [];
   try {
     const focusedStudy = process.argv.includes('--uci-only') ? exerciseUci
-      : process.argv.includes('--cargo-only') ? exerciseCargo : null;
+      : process.argv.includes('--cargo-only') ? exerciseCargo
+      : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;
     if (focusedStudy) {
       for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {
         const study = await browser.newPage({viewport:{width,height}});

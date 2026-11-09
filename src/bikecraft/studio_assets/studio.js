@@ -41,6 +41,7 @@ import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -480,6 +481,15 @@ const frameTopology = bindFrameTopology({
     openInspector("panel-tubes");
     $("#topology-details").open = true;
   },
+});
+const frameConnectivity = bindFrameConnectivity({
+  details: $("#connectivity-details"), button: $("#connectivity-run"),
+  status: $("#connectivity-status"), result: $("#connectivity-result"),
+  heading: $("#connectivity-heading"), groups: $("#connectivity-groups"),
+  anchors: $("#connectivity-anchors"), envelopes: $("#connectivity-envelopes"),
+  current: () => documentState,
+  request: document => core.request(++revision, {operation:"frame.connectivity", payload:{document}, resultOnly:true}),
+  onError: onExportCoreError,
 });
 let rearContext = false;
 const rearTriangle = bindRearTriangle({
@@ -3069,6 +3079,7 @@ function syncControls() {
   projectArchive.setReady(ready);
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
+  frameConnectivity.setReady(ready);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
@@ -3419,6 +3430,7 @@ function render(result, resetInputs) {
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
+  frameConnectivity.sync();
   rearTriangle.sync(result, resetInputs, renderedView);
   drawingParts.render(renderedView, resetInputs);
   syncFrontEnd(result.front_end, result.front_hub_fit);

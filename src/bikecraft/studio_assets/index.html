@@ -271,6 +271,19 @@
               <summary data-l10n="topology.title">Topologia del telaio</summary>
               <p></p>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
+              <details id="connectivity-details">
+                <summary data-l10n="connectivity.title">Collegamenti nominali</summary>
+                <p data-l10n="connectivity.scope">Il rapporto considera solo i collegamenti dichiarati tra membri del telaio. I datum astratti non collegano materiale; i foderi proxy sono semplificati. Non verifica contatto, separazione fisica, saldature o resistenza. Ruote, forcella e altri componenti sono esclusi.</p>
+                <button id="connectivity-run" type="button" disabled data-l10n="connectivity.run">Mostra rapporto</button>
+                <p id="connectivity-status" role="status" aria-live="polite" tabindex="-1"></p>
+                <section id="connectivity-result" hidden aria-labelledby="connectivity-heading">
+                  <h4 id="connectivity-heading" tabindex="-1" data-l10n="connectivity.result">Gruppi nominali</h4>
+                  <ol id="connectivity-groups"></ol>
+                  <p data-l10n="connectivity.datums">Riferimenti astratti: non collegano i membri.</p>
+                  <ul id="connectivity-anchors"></ul>
+                  <p id="connectivity-envelopes" hidden></p>
+                </section>
+              </details>
             </details>
             <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
               <h3 id="workshop-entry-title" data-l10n="shop.entry">Officina</h3>

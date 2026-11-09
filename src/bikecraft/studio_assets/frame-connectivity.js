@@ -1,0 +1,88 @@
+import {bindMessage} from "./i18n.js";
+
+// A report is valid only for the preview that initiated it, even on reopening
+// an identical document. Abstract datum anchors never create graph edges.
+export function bindFrameConnectivity({details, button, status, result, heading, groups, anchors, envelopes, current, request, onError}) {
+  let generation = 0, ready = false, pending = false;
+  const labels = {
+    bb_shell:"shop.memberLabels.bb_shell", seat_tube:"shop.memberLabels.seat_tube",
+    head_tube:"shop.memberLabels.head_tube", top_tube:"tube.role.top_tube", down_tube:"tube.role.down_tube",
+    chain_left:"shop.memberLabels.chainstay_left", rear_chain_left:"shop.memberLabels.chainstay_left",
+    chain_drive:"shop.memberLabels.chainstay_drive", rear_chain_drive:"shop.memberLabels.chainstay_drive",
+    seat_left:"shop.memberLabels.seatstay_left", rear_seat_left:"shop.memberLabels.seatstay_left",
+    seat_drive:"shop.memberLabels.seatstay_drive", rear_seat_drive:"shop.memberLabels.seatstay_drive",
+  };
+  const memberLabel = id => {
+    const label = document.createElement("span");
+    if (labels[id]) bindMessage(label, labels[id]);
+    else label.textContent = id;
+    return label;
+  };
+  const reset = () => {
+    generation++;
+    pending = false;
+    result.hidden = true;
+    bindMessage(status, null);
+    bindMessage(button, "connectivity.run");
+    button.disabled = !ready;
+  };
+  details.addEventListener("toggle", () => { if (!details.open) reset(); });
+  button.addEventListener("click", async () => {
+    if (!ready || pending) return;
+    const ticket = ++generation;
+    const snapshot = JSON.stringify(current());
+    pending = true;
+    button.disabled = true;
+    bindMessage(status, "connectivity.working");
+    try {
+      const report = await request(JSON.parse(snapshot));
+      if (ticket !== generation || snapshot !== JSON.stringify(current()) || !details.open) return;
+      groups.replaceChildren();
+      const members = new Map(report.members.map(member => [member.id, member]));
+      for (const component of report.components) {
+        const group = document.createElement("li");
+        const list = document.createElement("ul");
+        for (const id of component) {
+          const item = document.createElement("li");
+          item.append(memberLabel(id));
+          if (members.get(id)?.basis.includes("proxy")) {
+            const badge = document.createElement("span");
+            badge.append(" ");
+            const label = document.createElement("span");
+            bindMessage(label, "connectivity.proxy");
+            badge.append(label); item.append(badge);
+          }
+          list.append(item);
+        }
+        group.append(list); groups.append(group);
+      }
+      anchors.replaceChildren();
+      for (const anchor of report.anchors.filter(item => item.host_kind === "abstract_datum")) {
+        const item = document.createElement("li");
+        item.append(memberLabel(anchor.member), document.createTextNode(` → ${anchor.host}`));
+        anchors.append(item);
+      }
+      const ids = report.non_material_proxies.map(item => item.id).join(", ");
+      envelopes.hidden = !ids;
+      if (ids) bindMessage(envelopes, "connectivity.envelopes", {ids});
+      bindMessage(status, null);
+      result.hidden = false;
+      heading.focus();
+    } catch (error) {
+      if (ticket !== generation || snapshot !== JSON.stringify(current()) || !details.open) return;
+      onError(error);
+      bindMessage(status, "connectivity.failed");
+      bindMessage(button, "connectivity.retry");
+      status.focus();
+    } finally {
+      if (ticket === generation) { pending = false; button.disabled = !ready; }
+    }
+  });
+  return {
+    sync: reset,
+    setReady(value) {
+      if (ready && !value) { ready = value; reset(); }
+      else { ready = value; button.disabled = !ready || pending; }
+    },
+  };
+}
