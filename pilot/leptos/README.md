@@ -287,15 +287,19 @@ radice al 200%, colori forzati e movimento ridotto emulati insieme a 390 px:
 
 ```sh
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/sleeve-compare.cjs --accessibility
-node pilot/leptos/sleeve-compare.cjs --zoom
+node pilot/leptos/sleeve-compare.cjs --zoom --large-text
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/sleeve-preferences.cjs
+node pilot/leptos/sleeve-preferences.cjs --zoom
 ```
 
-L'ultimo controllo imposta preferenze isolate già salvate: Studio applica lingua
-inglese e testo grande; il pilot resta italiano e non applica l'opzione Studio
-per il testo grande. Il pilot usa comunque unità relative e i controlli di zoom
-del browser. La mancata integrazione delle preferenze e delle altre lingue è
-una differenza concreta per l'adozione, oltre ai limiti funzionali sopra indicati.
+Il pilot legge il solo `large_text` booleano dalla versione 1 delle preferenze
+salvate di Studio e lo aggiorna anche quando cambia in un'altra scheda. Un dato
+assente, non leggibile o malformato usa il testo normale. La lettura verifica
+versione e campo interessato, non valida le altre preferenze; queste restano
+indipendenti, inclusa la lingua italiana del pilot. Il testo passa da 16 a
+18 px con le impostazioni predefinite. I controlli verificano la variazione
+misurata e il flusso completo a 390 px e a zoom Chrome reale 200%.
+La localizzazione e gli altri limiti funzionali restano differenze per l'adozione.
 Il test ispeziona ruolo, testo e focus dell'errore, ma non prova cosa venga
 annunciato o se sia ripetuto da uno screen reader. Non è stata eseguita una
 verifica con screen reader né con axe-core (non disponibile nell'ambiente); i

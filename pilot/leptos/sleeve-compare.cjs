@@ -124,6 +124,7 @@ async function main() {
       try {
         const page=zoom?context.pages()[0]:await context.newPage();
         if(zoom){await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
+        if(process.argv.includes('--large-text')) await page.addInitScript(()=>localStorage.setItem('bikecraft:preferences:v1',JSON.stringify({preferences_version:1,large_text:true})));
         if(accessibility) {await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{document.documentElement.style.fontSize='200%';},{once:true}));}
         results[kind]=await exercise(page,kind);
         if(zoom)assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);

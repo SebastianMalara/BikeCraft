@@ -12,3 +12,6 @@ input { width:9rem; } button { cursor:pointer; } button:focus-visible,input:focu
 .sleeve-grid input { width:100%; }
 .sleeve-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
 #seat-sleeve-error { color:#8a1525; }
+
+/* The normal pilot text is already 16px; enlarge it rather than reducing it. */
+:root[data-large-text="true"] { font-size:112.5%; }
