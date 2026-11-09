@@ -40,10 +40,14 @@ class CageCheck(StrictModel):
     mount_id: Note
 
 
-class YokeImport(StrictModel):
+class SuppliedStep(StrictModel):
     metadata: AssetProvenance
     expected_size_mm: tuple[Size, Size, Size]
     size_tolerance_mm: StrictFloat = Field(gt=0, le=5)
+
+
+class YokeImport(SuppliedStep):
+    pass
 
 
 def _normalize(document):
@@ -129,12 +133,12 @@ async def _measure_step(data: bytes):
                     return decode_result(await session.call_tool('measure', {}))
 
 
-async def _yoke(document, request, data):
+async def _measure_supplied_step(request: SuppliedStep, data: bytes, label: str) -> dict:
     provenance = verify_asset_bytes(data, request.metadata.model_dump(mode='json'), standalone=True)
     measured = await _measure_step(data)
     bodies = measured['bodies']
     if len(bodies) != 1 or bodies[0]['closed'] is not True:
-        raise ValueError('A yoke import requires one closed STEP solid.')
+        raise ValueError(f'A {label} import requires one closed STEP solid.')
     body = bodies[0]
     volume = body['volume_mm3']
     box = body['bbox']
@@ -142,13 +146,17 @@ async def _yoke(document, request, data):
     if not (len(size) == 3 and all(math.isfinite(x) and x > 0 for x in [volume, *size])):
         raise ValueError('The imported STEP has no measurable solid volume or extent.')
     error = max(abs(a-b) for a, b in zip(size, request.expected_size_mm))
-    return document, {
+    return {
         'status': 'passed' if error <= request.size_tolerance_mm else 'failed',
         'closed_body_count': 1, 'volume_mm3': volume,
         'bbox_mm': box, 'size_mm': size, 'max_size_error_mm': error,
         'asset_verification': provenance, 'cad_backend': backend_identity(),
         'scope': 'STEP imported and measured in isolation. Datum and rights are declared. Assembly fit is outside this check.',
     }
+
+
+async def _yoke(document, request, data):
+    return document, await _measure_supplied_step(request, data, 'yoke')
 
 
 async def run_task(document: dict, parameters: StemChange | CageCheck | YokeImport, context: TaskContext,

@@ -22,8 +22,10 @@ from .brake_evidence import (
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
-from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
-from .reference_mount import ReferenceTarget, mount_catalog_reference, mount_supplied_yoke
+from .project_tasks import CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
+from .reference_mount import (
+    AccessoryKind, ReferenceTarget, mount_catalog_reference, mount_supplied_accessory, mount_supplied_yoke,
+)
 from . import native_runtime
 from .annotations import AnnotationList
 
@@ -628,6 +630,20 @@ async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImpor
                                      chainring_id, check_rear_tire=check_rear_tire,
                                      check_crank_arms=check_crank_arms, check_crank_sweep=check_crank_sweep,
                                      check_chainstay_crank_sweep=check_chainstay_crank_sweep)
+
+
+@mcp.tool()
+async def project_task_mount_supplied_accessory(document: dict, kind: AccessoryKind,
+                                                parameters: SuppliedStep, target: AssetDatum,
+                                                step_base64: str) -> dict:
+    """Measure and position a supplied cage or adapter STEP in a separate CAD study.
+
+    Requires one closed solid in millimetres, matching hash and declared XYZ
+    dimensions, rights and source/target datums. Retains the supplied bytes
+    alongside the reopened native and STEP study. Placement does not modify
+    the project or establish fit, bolt access or strength.
+    """
+    return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64))
 
 
 @mcp.tool()

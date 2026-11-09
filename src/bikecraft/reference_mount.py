@@ -15,7 +15,7 @@ from mcp.client.stdio import stdio_client
 
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
-from .project_tasks import YokeImport, _normalize, _yoke
+from .project_tasks import SuppliedStep, YokeImport, _measure_supplied_step, _normalize
 from .rear_clearance import crank_sweep_envelope
 from .interfaces import Datum, PlacementRequest
 from . import native_runtime
@@ -25,6 +25,7 @@ from .solidcraft import (
 )
 
 ReferenceTarget = Literal['rear_axle_left']
+AccessoryKind = Literal['cage', 'adapter']
 
 
 _CHAINRING_SCOPE = (
@@ -269,7 +270,7 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
                               check_crank_sweep: bool = False, check_chainstay_crank_sweep: bool = False) -> dict:
     """Verify and place one supplied STEP as an independent study reference."""
     original = _normalize(document)
-    _, measurement = await _yoke(original, parameters, data)
+    measurement = await _measure_supplied_step(parameters, data, 'yoke')
     if measurement['status'] != 'passed':
         raise ValueError('The supplied yoke dimensions exceed the declared tolerance.')
     request = PlacementRequest(source=_declared_datum(parameters.metadata.datum, 'supplied_yoke'),
@@ -318,13 +319,41 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
         if len(matches) != 1:
             raise ValueError('The requested chainring has no declared outer envelope.')
         chainring = matches[0]
+    return await _publish_supplied_reference(
+        project, data, 'yoke', measurement, placement, target, matrix,
+        chainring=chainring, rear_tire=rear_tire, cranks=cranks,
+        crank_sweeps=crank_sweeps, chainstay_sweeps=chainstay_sweeps,
+    )
+
+
+async def mount_supplied_accessory(document: dict, kind: AccessoryKind, parameters: SuppliedStep,
+                                   target: AssetDatum, data: bytes) -> dict:
+    """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
+    if kind not in ('cage', 'adapter'):
+        raise ValueError('An accessory STEP kind must be cage or adapter.')
+    original = _normalize(document)
+    measurement = await _measure_supplied_step(parameters, data, 'supplied accessory')
+    if measurement['status'] != 'passed':
+        raise ValueError('The supplied accessory dimensions exceed the declared tolerance.')
+    request = PlacementRequest(source=_declared_datum(parameters.metadata.datum, f'supplied_{kind}'),
+                               target=_declared_datum(target, 'frame_target'))
+    placement = native_runtime.run('component.place', {'request': request.model_dump(mode='json')})
+    matrix = [value for row in placement['matrix4x4'][:3] for value in row]
+    return await _publish_supplied_reference(
+        load_project(original), data, kind, measurement, placement, target, matrix,
+        retain_source=True,
+    )
+
+
+async def _publish_supplied_reference(project, data, kind, measurement, placement, target, matrix,
+                                      *, retain_source=False, **checks):
     executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
     if not executable:
-        raise RuntimeError('solidcraft-cli is required to mount a supplied yoke.')
+        raise RuntimeError(f'solidcraft-cli is required to mount a supplied {kind}.')
     root = output_root()
     root.mkdir(parents=True, exist_ok=True)
-    destination = root / f'yoke-reference-{uuid4().hex}'
-    with tempfile.TemporaryDirectory(prefix='.yoke-reference-', dir=root) as temporary:
+    destination = root / f'{kind}-reference-{uuid4().hex}'
+    with tempfile.TemporaryDirectory(prefix=f'.{kind}-reference-', dir=root) as temporary:
         folder = Path(temporary).resolve()
         output = folder / 'output'
         output.mkdir()
@@ -332,16 +361,16 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
             baseline = await build_assembly(project, root=folder / 'baseline')
         else:
             baseline = await build_frame(project.geometry, document=project, root=folder / 'baseline')
-        asset_path = folder / 'asset.step'
+        asset_path = output / 'source.step' if retain_source else folder / 'asset.step'
         asset_path.write_bytes(data)
         try:
             evidence = await _insert_reference(executable, folder, baseline['native'], asset_path,
-                                               'Supplied_yoke_reference', matrix, chainring=chainring,
-                                               rear_tire=rear_tire, cranks=cranks, crank_sweeps=crank_sweeps,
-                                               chainstay_sweeps=chainstay_sweeps)
+                                               f'Supplied_{kind}_reference', matrix, **checks)
         except TimeoutError as exc:
-            raise RuntimeError('SolidCraft timed out while verifying the supplied yoke reference.') from exc
+            raise RuntimeError(f'SolidCraft timed out while verifying the supplied {kind} reference.') from exc
         names = {'native': 'reference.solidcraft', 'step': 'reference.step'}
+        if retain_source:
+            names['source_step'] = 'source.step'
         report = {
             'schema_version': 1, 'status': 'complete', 'measurement': measurement,
             'placement': placement, 'target_datum': target.model_dump(mode='json'),
@@ -356,6 +385,13 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
             'artifacts': {name: {'sha256': _sha256(output / name), 'bytes': (output / name).stat().st_size}
                           for name in names.values()},
         }
+        if retain_source:
+            report['kind'] = kind
+            report['scope'] = (
+                'Static user-supplied reference body in a separate CAD study. Source and target datums '
+                'and rights are declared. The project and its modeled mounts are unchanged. Physical '
+                'fit, bolt access, clearance, mating and strength are unevaluated.'
+            )
         (output / 'reference-report.json').write_text(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + '\n', encoding='utf-8')
         os.replace(output, destination)
     return report

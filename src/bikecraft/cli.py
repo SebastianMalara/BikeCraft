@@ -420,11 +420,15 @@ def _main():
     p.add_argument('path', type=Path); p.add_argument('--metadata', type=Path, required=True)
     p=sub.add_parser('mount-reference', help='Place a bundled STEP in a separate datum-aligned CAD study')
     p.add_argument('spec', type=Path); p.add_argument('component_id')
-    p=sub.add_parser('mount-yoke', help='Verify and position a supplied yoke STEP as a separate CAD reference')
-    p.add_argument('spec', type=Path)
-    p.add_argument('step', type=Path)
-    p.add_argument('--parameters', type=Path, required=True, help='STEP metadata and expected dimensions JSON')
-    p.add_argument('--target', type=Path, required=True, help='Target datum in frame coordinates JSON')
+    yoke = sub.add_parser('mount-yoke', help='Verify and position a supplied yoke STEP as a separate CAD reference')
+    accessory = sub.add_parser('mount-accessory', help='Verify and position a supplied cage or adapter STEP')
+    accessory.add_argument('kind', choices=('cage', 'adapter'))
+    for mount_parser in (yoke, accessory):
+        mount_parser.add_argument('spec', type=Path)
+        mount_parser.add_argument('step', type=Path)
+        mount_parser.add_argument('--parameters', type=Path, required=True, help='STEP metadata and expected dimensions JSON')
+        mount_parser.add_argument('--target', type=Path, required=True, help='Target datum in frame coordinates JSON')
+    p = yoke
     p.add_argument('--chainring-id', help='Check this resolved chainring outer envelope')
     p.add_argument('--check-rear-tire', action='store_true', help='Check the mounted rear tire study solid')
     p.add_argument('--check-crank-arms', action='store_true', help='Check both crank arms in the saved pose')
@@ -851,20 +855,25 @@ def _main():
     elif args.command=='mount-reference':
         from .reference_mount import mount_catalog_reference
         result = asyncio.run(mount_catalog_reference(json.loads(args.spec.read_text()), args.component_id))
-    elif args.command=='mount-yoke':
+    elif args.command in ('mount-yoke', 'mount-accessory'):
         from .asset_verification import MAX_ASSET_BYTES
         from .catalog_schema import AssetDatum
-        from .project_tasks import YokeImport
-        from .reference_mount import mount_supplied_yoke
-        parameters = YokeImport.model_validate_json(args.parameters.read_text())
+        from .project_tasks import SuppliedStep, YokeImport
+        from .reference_mount import mount_supplied_accessory, mount_supplied_yoke
+        parameter_model = SuppliedStep if args.command == 'mount-accessory' else YokeImport
+        parameters = parameter_model.model_validate_json(args.parameters.read_text())
         target = AssetDatum.model_validate_json(args.target.read_text())
         with args.step.open('rb') as stream:
             data = stream.read(MAX_ASSET_BYTES + 1)
-        result = asyncio.run(mount_supplied_yoke(json.loads(args.spec.read_text()), parameters, target, data,
-                                                 args.chainring_id, check_rear_tire=args.check_rear_tire,
-                                                 check_crank_arms=args.check_crank_arms,
-                                                 check_crank_sweep=args.check_crank_sweep,
-                                                 check_chainstay_crank_sweep=args.check_chainstay_crank_sweep))
+        document = json.loads(args.spec.read_text())
+        if args.command == 'mount-accessory':
+            result = asyncio.run(mount_supplied_accessory(document, args.kind, parameters, target, data))
+        else:
+            result = asyncio.run(mount_supplied_yoke(
+                document, parameters, target, data, args.chainring_id,
+                check_rear_tire=args.check_rear_tire, check_crank_arms=args.check_crank_arms,
+                check_crank_sweep=args.check_crank_sweep, check_chainstay_crank_sweep=args.check_chainstay_crank_sweep,
+            ))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}
