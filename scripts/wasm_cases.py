@@ -400,6 +400,10 @@ def main():
     suspension['front_end']['suspension'] = {'travel_mm': 100, 'compression_mm': 25}
     documents['assembly_suspension'] = suspension
     add('suspension-sag', 'assembly.solve', {'document': suspension})
+    add('fork-steering-domain', 'project.fork_steering_envelope', {'document': suspension,
+        'from_deg':-20, 'to_deg':20, 'max_step_deg':20, 'max_step_mm':25})
+    add('fork-steering-domain-oversized', 'project.fork_steering_envelope', {'document': suspension,
+        'from_deg':-110, 'to_deg':110, 'max_step_deg':5, 'max_step_mm':2.5})
     add('fork-travel-full', 'project.fork_travel', {'document': suspension, 'max_step_mm': 11})
     add('fork-travel-at-steer-angle', 'project.fork_travel', {
         'document': suspension, 'max_step_mm': 11, 'steering_angle_deg': 32})
@@ -1070,7 +1074,7 @@ def main():
         if case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel'):
+        elif case['request']['operation'] not in ('frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope'):
             case['python'] = execute(case['request'])
         case['native'] = response
     miter_labels = {

@@ -275,6 +275,13 @@ def _main():
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--step-deg', type=float)
     p.add_argument('--tolerance-mm', type=float, default=1)
+    p=sub.add_parser('fork-steering-envelope', help='Bound tire clearance across steering and compression')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--from-deg', type=float, default=-30)
+    p.add_argument('--to-deg', type=float, default=30)
+    p.add_argument('--max-step-deg', type=float, default=15)
+    p.add_argument('--max-step-mm', type=float, default=10)
+    p.add_argument('--tolerance-mm', type=float, default=1)
     p=sub.add_parser('fork-travel', help='Check tire clearance through full telescopic fork travel')
     p.add_argument('spec', type=Path)
     p.add_argument('--max-step-mm', type=float, default=5)
@@ -663,6 +670,10 @@ def _main():
         if args.mounted_clearance is not None:
             payload['mounted_clearance'] = json.loads(args.mounted_clearance.read_text())
         result = native_runtime.run('project.steering', payload)
+    elif args.command=='fork-steering-envelope':
+        result=native_runtime.run('project.fork_steering_envelope', {'document':json.loads(args.spec.read_text()),
+            'from_deg':args.from_deg, 'to_deg':args.to_deg, 'max_step_deg':args.max_step_deg,
+            'max_step_mm':args.max_step_mm, 'tolerance_mm':args.tolerance_mm})
     elif args.command=='fork-travel':
         result=native_runtime.run('project.fork_travel', {'document':json.loads(args.spec.read_text()),
             'max_step_mm':args.max_step_mm, 'tolerance_mm':args.tolerance_mm,

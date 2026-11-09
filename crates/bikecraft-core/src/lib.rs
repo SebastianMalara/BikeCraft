@@ -137,6 +137,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.cable_steering",
     "project.boss_access",
     "project.fork_travel",
+    "project.fork_steering_envelope",
     "project.lean",
     "project.rider",
     "assembly.rider",
@@ -252,6 +253,14 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "tolerance_mm",
             "analysis",
             "mounted_clearance",
+        ],
+        "project.fork_steering_envelope" => &[
+            "document",
+            "from_deg",
+            "to_deg",
+            "max_step_deg",
+            "max_step_mm",
+            "tolerance_mm",
         ],
         "project.fork_travel" => &[
             "document",
@@ -558,6 +567,38 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let document = assembly::promote_document(object_member(p, "document")?)?;
             lean::analyze(&assembly::solve(&document, resources)?, side, angle, phase)
+        }
+        "project.fork_steering_envelope" => {
+            let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {
+                None => Ok(default),
+                Some(value) => value
+                    .as_f64()
+                    .filter(|v| (min..=max).contains(v))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            format!("/payload/{key}"),
+                            format!("{key} must be between {min} and {max}"),
+                        )
+                    }),
+            };
+            let from = number("from_deg", -110., 110., -30.)?;
+            let to = number("to_deg", -110., 110., 30.)?;
+            if from >= to {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload",
+                    "from_deg must be less than to_deg",
+                ));
+            }
+            fork_travel::steering_domain(
+                &solve_steering_document(object_member(p, "document")?, resources)?,
+                number("max_step_mm", 2.5, 25., 10.)?,
+                number("tolerance_mm", 0.2, 5., 1.)?,
+                from,
+                to,
+                number("max_step_deg", 5., 35., 15.)?,
+            )
         }
         "project.fork_travel" => {
             let number = |key: &str, min: f64, max: f64, default: f64| match p.get(key) {

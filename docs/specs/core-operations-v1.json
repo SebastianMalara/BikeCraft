@@ -260,6 +260,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.fork_steering_envelope",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": ["from_deg", "to_deg", "max_step_deg", "max_step_mm", "tolerance_mm"],
+      "result": "continuous conservative bounds for tire-to-down-tube across full compression and an explicit steering interval; angle-invariant crown bounds",
+      "fixtures": [],
+      "independent_proof": "Enclose the revolved tire section relative to the steering axis, reconstruct a signed witness, verify off-grid poses, separated/overlap/indeterminate states, grid limit and CLI/MCP agreement.",
+      "proof_suite": "tests/test_fork_steering_envelope.py",
+      "tests": ["test_joint_envelope_bounds_continuous_rectangle_and_witnesses", "test_conservative_classification_when_sampled_poses_are_clear", "test_invalid_or_oversized_grids_fail", "test_cli_and_mcp_share_envelope"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.fork_travel",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

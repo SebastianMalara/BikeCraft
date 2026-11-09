@@ -395,6 +395,22 @@ def project_steering(document: dict, angle_deg: float = 0, step_deg: float | Non
 
 
 @mcp.tool()
+def project_fork_steering_envelope(document: dict, from_deg: StrictFloat = -30, to_deg: StrictFloat = 30,
+                                   max_step_deg: StrictFloat = 15, max_step_mm: StrictFloat = 10,
+                                   tolerance_mm: StrictFloat = 1) -> dict:
+    """Bound modeled tire-to-down-tube clearance over fork travel and steering.
+
+    Angles are within ±110°, angular step 5–35°, compression step 2.5–25 mm,
+    tolerance 0.2–5 mm. At most 256 poses, including saved compression, are
+    permitted. The conservative bounds cover the entire rectangle; unknown or
+    omitted parts are not checked. Crown-to-tire is rotation-invariant.
+    """
+    return native_runtime.run("project.fork_steering_envelope", {"document":document,
+        "from_deg":from_deg, "to_deg":to_deg, "max_step_deg":max_step_deg,
+        "max_step_mm":max_step_mm, "tolerance_mm":tolerance_mm})
+
+
+@mcp.tool()
 def project_fork_travel(document: dict, max_step_mm: float = 5, tolerance_mm: float = 1,
                         steering_angle_deg: StrictFloat = 0) -> dict:
     """Study tire clearance to the down tube and crown over full fork travel.
