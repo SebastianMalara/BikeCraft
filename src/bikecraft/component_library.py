@@ -15,6 +15,12 @@ from .project_edits import apply_project_changes
 REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').read_text())
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
+
+def slot_family(slot):
+    import re
+    if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
+    return SLOTS.get(slot)
+
 FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack'}
 GROUPS={'fork':'front_end','suspension_fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
 
@@ -97,6 +103,9 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='bottle':
+        from .accessories import AccessoryMount
+        AccessoryMount.model_validate({'id':'preset', **params})
     elif family=='seat_sleeve':
         from .models import SeatSleeve
         SeatSleeve.model_validate(params)
@@ -142,10 +151,14 @@ def validate_library(value):
 
 
 def parameters(document,slot):
-    if slot not in SLOTS: raise ValueError('Unknown component slot')
+    if slot_family(slot) is None: raise ValueError('Unknown component slot')
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
-    family=SLOTS[slot]
-    if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    family=slot_family(slot)
+    if family=='bottle':
+        item=next((m for m in document.accessories if m.id==slot.removeprefix('accessory_mount:') and m.equipment=='bottle'),None)
+        if item is None: raise ValueError('Configure the selected accessory mount as a bottle.')
+        data=item.model_dump(mode='json')
+    elif family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
     elif family=='front_derailleur':
         if document.drivetrain is None or document.drivetrain.front_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.front_derailleur.model_dump(mode='json')
@@ -199,7 +212,7 @@ def parameters(document,slot):
 
 
 def extract(document,slot,id,name,revision=1):
-    family=SLOTS.get(slot)
+    family=slot_family(slot)
     if family is None: raise ValueError('Unknown component slot')
     doc=load_project(document);params=parameters(doc,slot)
     evidence={path:{'basis':'assumed','reference':None,'note':'Extracted from project; not independently verified.'} for path in _leaves(params)}
@@ -241,10 +254,10 @@ def inspect(document):
     for slot,preset in sorted(doc.component_presets.items()):
         try:
             normalized=validate_preset(preset,allow_unsupported=True)
-            if slot not in SLOTS or normalized['family']!=SLOTS[slot] or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
+            if slot_family(slot) is None or normalized['family']!=slot_family(slot) or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
             else:
                 try: status='matching' if parameters(doc,slot)==normalized['parameters'] else 'modified'
-                except ValueError: status='modified'
+                except ValueError: status='missing_target' if slot.startswith('accessory_mount:') else 'modified'
         except (ValueError,TypeError,KeyError): status='unsupported_generator'
         rows.append({'slot':slot,'preset':preset,'status':status})
     return {'bindings':rows}
@@ -252,7 +265,7 @@ def inspect(document):
 
 def apply(document,slot,preset):
     preset=validate_preset(preset)
-    if SLOTS.get(slot)!=preset['family']: raise ValueError('Component family does not match slot')
+    if slot_family(slot)!=preset['family']: raise ValueError('Component family does not match slot')
     original=load_project(document);warnings=[];doc=original
     existing_bindings=getattr(original,'component_presets',{})
     if (slot=='fork' and 'suspension_fork' in existing_bindings) or (slot=='suspension_fork' and 'fork' in existing_bindings):
@@ -271,6 +284,7 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
+    if family=='bottle': parameters(doc,slot)
     if family=='seat_sleeve' and getattr(doc.frame.geometry,slot) is None:
         raise ValueError('Configure the selected seat sleeve before applying a preset.')
     if family=='stay_bridge' and (doc.frame.geometry.rear_triangle is None or slot not in doc.frame.geometry.rear_triangle.bridges):
@@ -334,7 +348,7 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','bottle'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     if family in ('pannier','frame_bag'):
@@ -362,6 +376,12 @@ def apply(document,slot,preset):
         pump=FramePump.model_validate({**previous, **group_changes})
         doc=doc.model_copy(update={'pump':pump})
         resolve_assembly(doc)
+    if family=='bottle':
+        from .accessories import AccessoryMount
+        from .assembly import resolve_assembly
+        mounts=[AccessoryMount.model_validate({**m.model_dump(mode='json'),**group_changes}) if m.id==slot.removeprefix('accessory_mount:') else m for m in doc.accessories]
+        doc=doc.model_copy(update={'accessories':mounts})
+        resolve_assembly(doc)
     data=doc.model_dump(mode='json')
     if family in ('fork','suspension_fork'):
         data.get('component_presets',{}).pop('suspension_fork' if family=='fork' else 'fork',None)
@@ -385,6 +405,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='bottle': warnings.append('Generic bottle envelope only; mounting and compatibility are not verified.')
     if family=='seat_sleeve': warnings.append('Generic seat sleeve only; assembly, manufacturing and compatibility are not verified.')
     if family=='stay_bridge': warnings.append('Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.')
     if family=='rear_dropout': warnings.append('Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.')

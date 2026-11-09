@@ -3364,4 +3364,13 @@ export const german = {
   "vendor.mass": "Angegebene Masse",
   "vendor.envelope": "Angegebener Hüllkörper",
   "vendor.rotorMount": "Rotoraufnahme",
+  "library.family.bottle": "Trinkflasche",
+  "library.bottle.noTarget": "Zuerst eine Flaschenhalterung hinzufügen",
+  "library.state.missing_target": "Halterung nicht verfügbar",
+  "library.warning.bottle": "Generischer Hüllkörper. Montage und Kompatibilität prüfen.",
+  "library.bottle.choose": "Halterung auswählen",
+  "library.builtin.bottle": "Generische Trinkflasche",
+  "library.field.accessories": "Zubehörhalterungen",
+  "library.field.bottle_diameter_mm": "Flaschendurchmesser",
+  "library.field.bottle_height_mm": "Flaschenhöhe",
 };

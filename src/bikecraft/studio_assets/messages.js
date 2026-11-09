@@ -3364,4 +3364,13 @@ export const messages = {
   "vendor.mass": {"it": "Massa dichiarata", "en": "Declared mass"},
   "vendor.envelope": {"it": "Inviluppo dichiarato", "en": "Declared envelope"},
   "vendor.rotorMount": {"it": "Attacco rotore", "en": "Rotor mount"},
+  "library.family.bottle": {"it": "Borraccia", "en": "Bottle"},
+  "library.bottle.noTarget": {"it": "Aggiungi prima un attacco con borraccia", "en": "First add a bottle mount"},
+  "library.state.missing_target": {"it": "Attacco non disponibile", "en": "Mount unavailable"},
+  "library.warning.bottle": {"it": "Inviluppo generico. Verifica montaggio e compatibilità.", "en": "Generic envelope. Check mounting and compatibility."},
+  "library.bottle.choose": {"it": "Scegli un attacco", "en": "Choose a mount"},
+  "library.builtin.bottle": {"it": "Borraccia generica", "en": "Generic bottle"},
+  "library.field.accessories": {"it": "Attacchi accessori", "en": "Accessory mounts"},
+  "library.field.bottle_diameter_mm": {"it": "Diametro borraccia", "en": "Bottle diameter"},
+  "library.field.bottle_height_mm": {"it": "Altezza borraccia", "en": "Bottle height"},
 };

@@ -3364,4 +3364,13 @@ export const spanish = {
   "vendor.mass": "Masa declarada",
   "vendor.envelope": "Envolvente declarada",
   "vendor.rotorMount": "Montaje del rotor",
+  "library.family.bottle": "Bidón",
+  "library.bottle.noTarget": "Añadir primero un soporte con bidón",
+  "library.state.missing_target": "Soporte no disponible",
+  "library.warning.bottle": "Envolvente genérica. Comprobar montaje y compatibilidad.",
+  "library.bottle.choose": "Elegir un soporte",
+  "library.builtin.bottle": "Bidón genérico",
+  "library.field.accessories": "Soportes de accesorios",
+  "library.field.bottle_diameter_mm": "Diámetro del bidón",
+  "library.field.bottle_height_mm": "Altura del bidón",
 };

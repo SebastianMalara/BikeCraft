@@ -789,3 +789,28 @@ def test_seat_sleeve_preset_preserves_mount_and_rejects_invalid(engine,slot):
         before_pair=copy.deepcopy(pair)
         assert call(engine,'component.apply',{'document':pair,'slot':slot,'preset':too_long},ok=False)
         assert pair==before_pair
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_bottle_preset_targets_one_mount_and_tracks_removal(engine):
+    mounts=[{'id':'bottle-a','tube':'down_tube','bottle_offset_mm':-10,'bottle_diameter_mm':80},
+            {'id':'bottle-b','tube':'seat_tube','distance_mm':100,'bottle_diameter_mm':65}]
+    doc=call(engine,'assembly.accessories',{'document':frame(),'mounts':mounts})['document']
+    before=copy.deepcopy(doc); item=preset('bottle'); slot='accessory_mount:bottle-a'
+    applied=call(engine,'component.apply',{'document':doc,'slot':slot,'preset':item})['document']
+    assert doc==before and applied['accessories'][0]['bottle_diameter_mm']==74
+    assert applied['accessories'][0]['bottle_offset_mm']==-10
+    assert applied['accessories'][1]==before['accessories'][1]
+    assert call(engine,'component.inspect',{'document':applied})['bindings'][0]['status']=='matching'
+    extracted=call(engine,'component.extract',{'document':applied,'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert extracted['evidence']==item['evidence']
+    reopened=call(engine,'document.normalize',{'document':applied})['document']
+    assert reopened['component_presets'][slot]==item
+    non_bottle=copy.deepcopy(applied); non_bottle['accessories'][0]['equipment']='cage'
+    call(engine,'component.apply',{'document':non_bottle,'slot':slot,'preset':item},ok=False)
+    for bad in ('accessory_mount:bottle', 'accessory_mount:Bottle-a','accessory_mount:bottle-a/other'):
+        call(engine,'component.apply',{'document':applied,'slot':bad,'preset':item},ok=False)
+    orphan=copy.deepcopy(applied); orphan['accessories']=orphan['accessories'][1:]
+    assert call(engine,'component.inspect',{'document':orphan})['bindings'][0]['status']=='missing_target'
+    removed=call(engine,'assembly.accessories',{'document':applied,'mounts':[mounts[1]]})['document']
+    assert slot not in removed.get('component_presets',{})
+    call(engine,'component.apply',{'document':removed,'slot':slot,'preset':item},ok=False)

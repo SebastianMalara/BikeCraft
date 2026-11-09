@@ -780,6 +780,14 @@ pub fn set_accessories(
         .cloned()
         .map(parse)
         .collect::<CoreResult<_>>()?;
+    let ids: std::collections::BTreeSet<String> = mounts
+        .iter()
+        .filter_map(|m| m["id"].as_str().map(str::to_owned))
+        .collect();
+    assembly.component_presets.retain(|slot, _| {
+        slot.strip_prefix("accessory_mount:")
+            .is_none_or(|id| ids.contains(id))
+    });
     assembly.validate()?;
     let updated = json!(assembly);
     if !assembly.accessories.is_empty()

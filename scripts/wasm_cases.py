@@ -308,7 +308,7 @@ def main():
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
     preset_collection = {'library_version': 1, 'presets': library['presets']}
-    slots = {row['family']: row['slots'][0] for row in library['families']}
+    slots = {row['family']: (row['slots'][0] if row['slots'] else 'accessory_mount:bottle-a') for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
     suspension_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-suspension-fork')
@@ -364,7 +364,11 @@ def main():
     for preset in library['presets']:
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
-        if preset['family'] == 'seat_sleeve':
+        if preset['family'] == 'bottle':
+            target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'bottle-a','bottle_offset_mm':-12}]}})['result']['document']
+            add('library-bottle-extract', 'component.extract', {'document':target,'slot':slot,'id':'bottle-copy','name':'Bottle copy'})
+            add('library-bottle-no-target', 'component.apply', {'document':road,'slot':slot,'preset':preset})
+        elif preset['family'] == 'seat_sleeve':
             target = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve':{'length_mm':60,'wall_mm':1}}}})['result']['document']
         elif preset['family'] == 'stay_bridge':
             target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']

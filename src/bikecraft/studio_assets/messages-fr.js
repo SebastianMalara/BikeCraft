@@ -3364,4 +3364,13 @@ export const french = {
   "vendor.mass": "Masse déclarée",
   "vendor.envelope": "Enveloppe déclarée",
   "vendor.rotorMount": "Fixation du disque",
+  "library.family.bottle": "Bidon",
+  "library.bottle.noTarget": "Ajouter d’abord une fixation avec bidon",
+  "library.state.missing_target": "Fixation indisponible",
+  "library.warning.bottle": "Enveloppe générique. Vérifier le montage et la compatibilité.",
+  "library.bottle.choose": "Choisir une fixation",
+  "library.builtin.bottle": "Bidon générique",
+  "library.field.accessories": "Fixations d’accessoires",
+  "library.field.bottle_diameter_mm": "Diamètre du bidon",
+  "library.field.bottle_height_mm": "Hauteur du bidon",
 };

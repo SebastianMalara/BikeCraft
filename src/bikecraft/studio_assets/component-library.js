@@ -4,7 +4,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -24,12 +24,13 @@ const fields = new Set([
   "seat_sleeve", "seat_sleeve_lower", "rear_triangle", "bridges", "diameter_mm", "wall_mm", "dropouts", "plate_length_mm", "plate_height_mm", "plate_thickness_mm", "cargo", "frame_bag", "gap_mm", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
   "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
-  "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
+  "accessories", "bottle_diameter_mm", "bottle_height_mm", "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
-const slotName = id => id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
+const slotName = id => id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Generic bottle envelope only; mounting and compatibility are not verified.", "library.warning.bottle"],
   ["The existing fork preset binding will be replaced.", "library.warning.forkBinding"],
   ["Generic suspension fork envelope only; mounting, damping and compatibility are not verified.", "library.warning.suspensionFork"],
   ["Added generic front derailleur pose assumptions; mounting dimensions require review.", "library.warning.frontDerailleurDefaults"],
@@ -69,6 +70,7 @@ const errorMessages = new Map([
   ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
   ["Seat sleeve must stay on the lower straight segment", "sleeve.lowerFit"],
   ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
+  ["Configure the selected accessory mount as a bottle.", "library.bottle.noTarget"],
   ["Configure the selected seat sleeve before applying a preset.", "library.error.seatSleeve"],
   ["Configure the selected stay bridge before applying a preset.", "library.error.stayBridge"],
   ["Configure the rear triangle before applying a dropout plate preset.", "library.error.rearDropout"],
@@ -380,7 +382,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     controls.disabled = busy || needsLoad;
     close.disabled = busy;
     load.hidden = busy || !needsLoad;
-    preview.disabled = !choices.has(presetSelect.value);
+    preview.disabled = !choices.has(presetSelect.value) || !slot.value;
+    byId("library-save").disabled = !slot.value;
     confirm.disabled = !proposal;
     exportButton.disabled = !personal.length;
     dialog.setAttribute("aria-busy", String(busy));
@@ -417,6 +420,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   function displayName(preset, personal) {
+    if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
     if (!personal && preset.id === "generic-seat-sleeve" && preset.revision === 1) return text("library.builtin.seatSleeve");
     if (!personal && preset.id === "generic-stay-bridge" && preset.revision === 1) return text("library.builtin.stayBridge");
     if (!personal && preset.id === "generic-rear-dropout-plate" && preset.revision === 1) return text("library.builtin.rearDropout");
@@ -465,10 +469,19 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   function updateFamily() {
     const current = catalog.families.find((item) => item.family === family.value);
-    slot.replaceChildren(...current.slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id)));
-    if (current.slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
-    byId("library-slot-label").hidden = current.slots.length === 1;
-    family.parentElement.classList.toggle("wide", current.slots.length === 1);
+    const dynamic = current.family === "bottle";
+    const mounts = dynamic ? (currentDocument()?.accessories || []).filter(m => m.equipment === "bottle") : [];
+    const slots = dynamic ? mounts.map(m => "accessory_mount:" + m.id) : current.slots;
+    slot.replaceChildren(...(dynamic
+      ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), "accessory_mount:" + m.id))
+      : slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id))));
+    if (dynamic) {
+      slot.prepend(new Option(text(mounts.length ? "library.bottle.choose" : "library.bottle.noTarget"), ""));
+      slot.value = "";
+    }
+    if (slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
+    byId("library-slot-label").hidden = !dynamic && slots.length === 1;
+    family.parentElement.classList.toggle("wide", !dynamic && slots.length === 1);
     updateChoices();
   }
 

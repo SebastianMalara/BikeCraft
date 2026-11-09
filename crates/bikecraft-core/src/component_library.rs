@@ -23,6 +23,16 @@ fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|v| v["family"] == name)
 }
 fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
+    if let Some(id) = slot.strip_prefix("accessory_mount:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "bottle");
+        }
+        return None;
+    }
     registry["families"].as_array()?.iter().find(|v| {
         v["slots"]
             .as_array()
@@ -283,6 +293,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "bottle" => {
+            let mut mount = value["parameters"].clone();
+            mount["id"] = json!("preset");
+            let item: crate::accessories::Mount = parse(mount)?;
+            crate::accessories::validate(&[item])?;
+        }
         "seat_sleeve" => {
             let item: crate::seat_sleeve::SeatSleeve = parse(value["parameters"].clone())?;
             model_error(item.validate())?;
@@ -423,7 +439,19 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         return error("Component slot is not present");
     }
     let name = row["family"].as_str().unwrap();
-    let data = if name == "wheel" {
+    let data = if name == "bottle" {
+        let id = slot.strip_prefix("accessory_mount:").unwrap();
+        document["accessories"]
+            .as_array()
+            .and_then(|mounts| {
+                mounts
+                    .iter()
+                    .find(|m| m["id"] == id && m["equipment"] == "bottle")
+            })
+            .ok_or_else(|| {
+                CoreError::geometry("Configure the selected accessory mount as a bottle.")
+            })?
+    } else if name == "wheel" {
         &document["wheels"][slot.strip_prefix("wheel_").unwrap()]
     } else if name == "front_derailleur" {
         &document["drivetrain"]["front_derailleur"]
@@ -584,6 +612,10 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                         || p["generator_version"] != row["generator_version"]
                     {
                         "unsupported_generator"
+                    } else if slot.starts_with("accessory_mount:")
+                        && parameters(&doc, slot).is_err()
+                    {
+                        "missing_target"
                     } else if parameters(&doc, slot).is_ok_and(|v| equal(&v, &p["parameters"])) {
                         "matching"
                     } else {
@@ -669,6 +701,9 @@ pub fn apply(
         warnings.push(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
+    }
+    if family == "bottle" {
+        parameters(&doc, slot)?;
     }
     if family == "seat_sleeve" && doc["frame"]["geometry"][slot].is_null() {
         return error("Configure the selected seat sleeve before applying a preset.");
@@ -819,7 +854,8 @@ pub fn apply(
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "frame_bag"
+    } else if family != "bottle"
+        && family != "frame_bag"
         && family != "frame_pump"
         && family != "fender"
         && family != "rear_rack"
@@ -827,7 +863,13 @@ pub fn apply(
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "frame_bag" || family == "pannier" {
+    doc = if family == "bottle" {
+        let id = slot.strip_prefix("accessory_mount:").unwrap();
+        let mut mounts = doc["accessories"].as_array().unwrap().clone();
+        let mount = mounts.iter_mut().find(|m| m["id"] == id).unwrap();
+        mount.as_object_mut().unwrap().extend(component.clone());
+        assembly::set_accessories(&doc, &mounts, resources)?
+    } else if family == "frame_bag" || family == "pannier" {
         assembly::set_cargo(&doc, &json!({(slot): component.clone()}), resources)?
     } else if family == "rear_rack" {
         assembly::set_rack(&doc, &Value::Object(component.clone()), resources)?
@@ -898,6 +940,9 @@ pub fn apply(
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "bottle" {
+        warnings.push("Generic bottle envelope only; mounting and compatibility are not verified.");
     }
     if family == "seat_sleeve" {
         warnings.push(

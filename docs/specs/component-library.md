@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende ventitré famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trenta destinazioni complessive. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il registro comprende ventiquattro famiglie: ruota, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trenta destinazioni fisse complessive; la borraccia usa una destinazione per ID di attacco. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -88,3 +88,21 @@ resta escluso. Cambiare quota azzera i due limiti. I filtri attivi sono
 visibili anche a dettaglio chiuso, come l’errore di un intervallo invertito.
 Le ricerche funzionano sui dati locali dopo l’avvio e lasciano il progetto
 invariato.
+
+### Borraccia associata a un attacco
+
+Il preset generico `bottle` trasferisce diametro e altezza dell'inviluppo a un
+attacco già configurato come borraccia. Conserva tubo, posizione, orientamento,
+spostamento della borraccia, boss e altri attacchi. Studio richiede di scegliere
+l'attacco per ID. In CLI e MCP usa lo slot `accessory_mount:<id>`, ad esempio
+`accessory_mount:bottle-a`; l'ID deve corrispondere esattamente. La proposta è
+rifiutata senza modifiche se l'attacco non esiste o non è una borraccia.
+L'inviluppo è generico e non prova fissaggio o compatibilità.
+
+Il progetto conserva la revisione applicata, senza riapplicarla automaticamente.
+Rimuovere un attacco con la versione corrente rimuove il suo collegamento; un
+collegamento presente senza destinazione viene indicato come `missing_target`.
+Versioni precedenti possono conservare il collegamento senza riconoscerlo: se
+una versione precedente elimina e ricrea un attacco con lo stesso ID, la storia
+delle due istanze non è ricostruibile e la provenienza può essere attribuita
+erroneamente. Non riutilizzare quell'ID dopo un ritorno a una versione precedente.

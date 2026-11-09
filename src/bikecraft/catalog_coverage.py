@@ -17,7 +17,8 @@ def coverage(catalog=None, library=None):
         levels = Counter(row.get('geometry_level') or 'unspecified' for row in presets)
         evidence = Counter(item.get('basis') or 'unspecified' for row in presets
                            for item in row.get('evidence', {}).values())
-        families.append({'family':family['family'], 'slots':sorted(family['slots']),
+        dynamic = {'slot_pattern':family['slot_pattern']} if 'slot_pattern' in family else {}
+        families.append({**dynamic, 'family':family['family'], 'slots':sorted(family['slots']),
                          'preset_count':len(presets), 'geometry_levels':dict(sorted(levels.items())),
                          'parameter_evidence':dict(sorted(evidence.items()))})
     groups = []

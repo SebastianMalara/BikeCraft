@@ -3364,4 +3364,13 @@ export const portuguese = {
   "vendor.mass": "Massa declarada",
   "vendor.envelope": "Volume declarado",
   "vendor.rotorMount": "Montagem do disco",
+  "library.family.bottle": "Bidão",
+  "library.bottle.noTarget": "Adicionar primeiro uma fixação com bidão",
+  "library.state.missing_target": "Fixação indisponível",
+  "library.warning.bottle": "Invólucro genérico. Verifique a montagem e a compatibilidade.",
+  "library.bottle.choose": "Escolher uma fixação",
+  "library.builtin.bottle": "Bidão genérico",
+  "library.field.accessories": "Fixações de acessórios",
+  "library.field.bottle_diameter_mm": "Diâmetro do bidão",
+  "library.field.bottle_height_mm": "Altura do bidão",
 };
