@@ -9,7 +9,7 @@ Il perimetro usa gli stessi ID e le stesse operazioni del [registro dei confront
 - **Pianificata** — L’operazione rientra nella roadmap e manca un flusso utilizzabile.
 - **Da verificare** — Le prove a disposizione non bastano per classificare l’operazione.
 
-Il conteggio riguarda le 90 voci della roadmap. Le prove di equivalenza Pro (3 su 90), i [criteri delle issue](progress-scorecard.md#snapshot-delle-issue) e le validazioni fisiche hanno stati propri. La soglia del progetto Leptos resta vincolata al perimetro concordato nella sua issue.
+Il conteggio riguarda le 90 voci della roadmap. Le prove di equivalenza Pro (3 su 90), i [criteri delle issue](progress-scorecard.md#snapshot-delle-issue) e le validazioni fisiche hanno stati propri. Il [pilota Leptos](https://github.com/SebastianMalara/BikeCraft/issues/53) ha un percorso di valutazione separato.
 
 | ID | Famiglia | Operazione | Stato BikeCraft | Evidenza e perimetro |
 |---|---|---|---|---|

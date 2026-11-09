@@ -4,8 +4,8 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 ## Snapshot delle issue
 
-Snapshot GitHub del 9 novembre 2026, dopo la chiusura di #7, #13, #14 e #21
-e l'apertura di #111, #112 e #113. **40 issue**, **31 chiuse** e **9 aperte**.
+Snapshot GitHub del 9 novembre 2026, dopo la chiusura della #111.
+**40 issue**, **32 chiuse** e **8 aperte**.
 Il conteggio riguarda lo stato amministrativo del backlog e comprende soltanto
 le issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
 

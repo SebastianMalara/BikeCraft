@@ -20,9 +20,10 @@ Sul [campione documentato di 46 scenari](progress-scorecard.md#come-leggere-la-t
 **41** risultano verificati nel dominio BikeCraft e **5** parziali nel
 perimetro indicato. I canali e i limiti sono espliciti per
 riga. Il campione include funzioni proprie di BikeCraft e va letto come
-misura operativa del campione. La soglia del progetto Leptos richiede un
-perimetro di copertura rappresentativo concordato. Il [registro diretto](bikecad-parity-ledger-v1.md)
-rimane separato e conserva **3 confronti su 90**.
+misura operativa del campione. Il [registro diretto](bikecad-parity-ledger-v1.md)
+rimane separato e conserva **3 confronti su 90**. Il 9 novembre il
+proprietario ha autorizzato un pilota Leptos facoltativo. L’adozione sarà
+valutata con prove comparative di Studio. [Issue #53](https://github.com/SebastianMalara/BikeCraft/issues/53)
 
 Gli incrementi successivi aggiungono studi cargo ed elettrici portabili,
 nodi nominali riutilizzabili con riferimenti al telaio e un archivio
