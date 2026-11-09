@@ -450,6 +450,49 @@ def test_monotone_s_bend_exact_gap_against_independent_sections_and_cross_statio
     assert min(math.dist(a, b) for a in outside[3] for b in inside[3]) == pytest.approx(expected, abs=.02)
 
 
+@pytest.mark.parametrize('kind,corner', [('rectangular',0), ('rectangular',4), ('aero',0)])
+@pytest.mark.parametrize('curved', [False, True])
+def test_nonelliptic_wall_bound_against_independent_oblique_pair(kind, corner, curved):
+    rectangle = kind == 'rectangular'
+    length = 160
+    stations = [
+        dict(s_mm=s, kind=kind, wall_mm=1, corner_radius_mm=corner,
+             width_mm=38 + .5*s if rectangle else 26,
+             height_mm=26 if rectangle else 36 + .5*s)
+        for s in (0,length)
+    ]
+    bends = [dict(fraction=.5, offset_mm=8, radius_mm=120)] if curved else []
+    # Reversal flips the growth on the first leg. The closest pair of its
+    # outer and inner flat-side (rectangle) or disk-bottom (aero) lines
+    # has an axial offset of -slope / (1+slope²) from the outer point.
+    profile = stock(length=length, trim=12, reverse=True, stations=stations, bends=bends)
+    profile.roll_deg = 29
+    tube = resolve_tube(profile, [0,0,0], [100,0,0])
+    s = 15.
+    slope = .25
+    t = s - slope / (1 + slope**2)
+    def nominal_radius(station):
+        return ((38 if rectangle else 36) + .5*(length-12-station))/2
+    pair = math.hypot(t-s, nominal_radius(s) - (nominal_radius(t)-1))
+    assert pair == pytest.approx(1/math.hypot(1,slope), abs=1e-12)
+
+    # Rectangle changes only in half-width. For aero the conservative
+    # inner-tip derivative includes both the centre and tip travel.
+    lipschitz = .25 if rectangle else .75
+    if curved:
+        extent = math.hypot(59-corner, 13-corner)+corner if rectangle else 58
+        rate = 50/math.hypot(50,8)*(1-extent/120)
+        divisor = 1 + 2*lipschitz/rate
+        assert max(s,t) < math.hypot(50,8) - 120*8/50
+    else:
+        divisor = math.hypot(1, lipschitz)
+    bound = tube['minimum_lateral_wall_bound_mm']
+    assert tube['continuous_envelope']['status'] == 'separated'
+    assert tube['minimum_lateral_wall_mm'] is None
+    assert bound == pytest.approx(1/divisor, abs=1e-10)
+    assert 0 < bound <= pair + 1e-12 < tube['minimum_section_wall_bound_mm']
+
+
 @pytest.mark.parametrize('reverse', [False, True])
 def test_curved_variable_oval_bound_against_cross_station_wall_pair(reverse):
     stations = [dict(s_mm=s, kind='oval', width_mm=width, height_mm=width-.2, wall_mm=wall)

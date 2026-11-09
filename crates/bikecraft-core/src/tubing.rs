@@ -544,15 +544,35 @@ fn inner_semiaxis_change(a: &Station, b: &Station) -> f64 {
     u.max(v)
 }
 
-fn curved_lateral_wall_bound(
-    stock: &TubeOverride,
-    length: f64,
-    points: &[P],
-    extent: f64,
-) -> Option<f64> {
-    if stock.stations[0].kind != "round" && stock.stations[0].kind != "oval" {
-        return None;
+fn inner_profile_change(a: &Station, b: &Station) -> f64 {
+    let da = (b.width_mm - a.width_mm) / 2.;
+    let db = (b.height_mm - a.height_mm) / 2.;
+    let dw = b.wall_mm - a.wall_mm;
+    if a.kind == "rectangular" {
+        let sharp = (da - dw).hypot(db - dw);
+        if a.corner_radius_mm == 0. {
+            return sharp;
+        }
+        let dc = b.corner_radius_mm - a.corner_radius_mm;
+        // The inner section is a box plus a disk. Bound both branches of
+        // max(corner - wall, 0) if the inner corner is rounded.
+        return sharp.max((da - dc).hypot(db - dc) + (dc - dw).abs());
     }
+    if a.kind == "aero" {
+        // Convex hull of an inner disk and a tip. Disk-center motion is
+        // bounded by |dr|+|dh|/2. The tip is at center + d*(1-wall/r).
+        let center_change = da.abs() + db.abs();
+        let min_r = a.width_mm.min(b.width_mm) / 2.;
+        let max_d = (a.height_mm - a.width_mm / 2.).max(b.height_mm - b.width_mm / 2.);
+        let max_wall = a.wall_mm.max(b.wall_mm);
+        let tip_change =
+            da.abs() + 2. * db.abs() + (max_d / min_r) * (dw.abs() + (max_wall / min_r) * da.abs());
+        return center_change + tip_change.max(da.abs() + dw.abs());
+    }
+    inner_semiaxis_change(a, b)
+}
+
+fn curved_progress(stock: &TubeOverride, points: &[P], extent: f64) -> Option<f64> {
     let chord = unit(sub(*points.last()?, points[0])).ok()?;
     let progress = points.windows(2).try_fold(1.0_f64, |minimum, pair| {
         let tangent = unit(sub(pair[1], pair[0])).ok()?;
@@ -565,10 +585,20 @@ fn curved_lateral_wall_bound(
         .fold(f64::INFINITY, f64::min);
     // Subtract before dividing to retain the margin at a tight bend.
     let lambda = (progress - 1e-12) * ((radius - extent) / radius - 32. * f64::EPSILON);
-    if progress <= 1e-12 || !lambda.is_finite() || lambda <= 0. {
-        return None;
-    }
+    (progress > 1e-12 && lambda.is_finite() && lambda > 0.).then_some(lambda)
+}
 
+fn continuous_lateral_wall_bound(
+    stock: &TubeOverride,
+    length: f64,
+    points: &[P],
+    extent: f64,
+) -> Option<f64> {
+    let curved_rate = if stock.bends.is_empty() {
+        None
+    } else {
+        Some(curved_progress(stock, points, extent)?)
+    };
     let (start, end) = stock_cut_bounds(stock, length);
     // Include full source intervals and pad cut comparisons for the few
     // floating-point additions/subtractions used to map either orientation.
@@ -581,23 +611,36 @@ fn curved_lateral_wall_bound(
         .filter(|p| p[0].s_mm <= end + pad && p[1].s_mm >= start - pad)
     {
         let (a, b) = (&pair[0], &pair[1]);
-        sectional = sectional.min(a.wall_mm.min(b.wall_mm) * ratio(a).min(ratio(b)));
-        // An absolute error term also covers cancellation in semiaxis differences.
-        let change = inner_semiaxis_change(a, b) + 32. * f64::EPSILON * extent;
-        slope = slope.max(change / (b.s_mm - a.s_mm));
+        let section_ratio = if a.kind == "round" || a.kind == "oval" {
+            ratio(a).min(ratio(b))
+        } else {
+            1.
+        };
+        sectional = sectional.min(a.wall_mm.min(b.wall_mm) * section_ratio);
+        // An absolute margin also covers cancellation in dimension differences.
+        let change = inner_profile_change(a, b);
+        if !change.is_finite() {
+            return None;
+        }
+        let upper = change * (1. + 64. * f64::EPSILON) + 32. * f64::EPSILON * extent;
+        slope = slope.max(upper / (b.s_mm - a.s_mm));
     }
     // λ|s-t| <= 2D and b <= D + L|s-t|. Keep a downward arithmetic margin.
-    let bound = sectional * (1. - 64. * f64::EPSILON) / (1. + 2. * (slope / lambda));
+    let divisor = match curved_rate {
+        Some(lambda) => 1. + 2. * (slope / lambda),
+        None => 1.0_f64.hypot(slope),
+    };
+    let bound = sectional * (1. - 64. * f64::EPSILON) / divisor;
     (bound.is_normal() && bound > 0.).then_some(bound)
 }
 
-fn straight_oval_lateral_wall_bound(
+fn straight_elliptic_lateral_wall_bound(
     stock: &TubeOverride,
     length: f64,
     sectional_bound: f64,
     exact_section: Option<f64>,
 ) -> Option<f64> {
-    if !stock.bends.is_empty() || stock.stations[0].kind != "oval" {
+    if !stock.bends.is_empty() || !matches!(stock.stations[0].kind.as_str(), "round" | "oval") {
         return None;
     }
     if let Some(gap) = exact_section {
@@ -760,14 +803,19 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     } else {
         None
     };
-    let lateral_wall_bound =
-        if !stock.bends.is_empty() && envelope["reason"].is_null() && exact_wall.is_none() {
-            curved_lateral_wall_bound(stock, length, &points, max_extent)
-        } else {
-            minimum_wall.and_then(|bound| {
-                straight_oval_lateral_wall_bound(stock, length, bound, exact_wall)
-            })
-        };
+    let section_kind = stock.stations[0].kind.as_str();
+    let lateral_wall_bound = if envelope["reason"].is_null()
+        && exact_wall.is_none()
+        && (!stock.bends.is_empty() || matches!(section_kind, "rectangular" | "aero"))
+    {
+        continuous_lateral_wall_bound(stock, length, &points, max_extent)
+    } else if lateral_wall.is_none() {
+        minimum_wall.and_then(|bound| {
+            straight_elliptic_lateral_wall_bound(stock, length, bound, exact_wall)
+        })
+    } else {
+        None
+    };
     let integrand = |s: f64| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
         let x = segments

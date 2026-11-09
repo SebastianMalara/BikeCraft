@@ -34,11 +34,8 @@ def test_native_reference_two_bend_tube_and_seat_axis(kind):
     assert b['continuous_envelope'] == a['continuous_envelope'] == {
         'status':'separated','method':'monotone_planar_sweep','reason':None,
     }
-    if kind in ('round', 'oval'):
-        assert 0 < b['minimum_lateral_wall_bound_mm'] <= b['minimum_section_wall_bound_mm']
-        assert b['minimum_lateral_wall_bound_mm'] == pytest.approx(a['minimum_lateral_wall_bound_mm'], abs=1e-10)
-    else:
-        assert b['minimum_lateral_wall_bound_mm'] is a['minimum_lateral_wall_bound_mm'] is None
+    assert 0 < b['minimum_lateral_wall_bound_mm'] <= b['minimum_section_wall_bound_mm']
+    assert b['minimum_lateral_wall_bound_mm'] == pytest.approx(a['minimum_lateral_wall_bound_mm'], abs=1e-10)
     assert b['minimum_lateral_wall_mm'] is a['minimum_lateral_wall_mm'] is None
     assert b['minimum_section_wall_bound_mm'] == pytest.approx(a['minimum_section_wall_bound_mm'])
     assert 0 < b['minimum_section_wall_bound_mm'] <= min(s['section']['wall_mm'] for s in b['stations'])
@@ -159,6 +156,18 @@ def test_constant_straight_oval_uses_exact_section_gap_for_3d_bound():
         assert tube['minimum_lateral_wall_bound_mm'] == tube['minimum_section_wall_exact_mm']
         assert tube['minimum_lateral_wall_bound_mm'] == pytest.approx(.78895, abs=2e-6)
         assert tube['minimum_lateral_wall_mm'] is None
+
+
+def test_near_round_straight_profile_uses_elliptic_bound():
+    item = stock('round')
+    for station in item['stations']:
+        station['height_mm'] += 5e-10
+    spec = FrameSpec(tube_overrides={'top_tube':item})
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    for result in (solve(spec), native):
+        tube = result['tubing']['top_tube']
+        assert tube['minimum_lateral_wall_mm'] is None
+        assert 0 < tube['minimum_lateral_wall_bound_mm'] <= tube['minimum_section_wall_bound_mm']
 
 
 def test_lateral_wall_reports_constant_round_single_bend_and_s_bend():

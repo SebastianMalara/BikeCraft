@@ -261,33 +261,65 @@ def _inner_semiaxis_change(a, b):
     return max(u, v)
 
 
-def _curved_lateral_wall_bound(stock, length, points, extent):
-    if stock.stations[0].kind not in ('round', 'oval'):
-        return None
+def _inner_profile_change(a, b):
+    da = (b.width_mm - a.width_mm) / 2
+    db = (b.height_mm - a.height_mm) / 2
+    dw = b.wall_mm - a.wall_mm
+    if a.kind == 'rectangular':
+        sharp = math.hypot(da - dw, db - dw)
+        if a.corner_radius_mm == 0:
+            return sharp
+        dc = b.corner_radius_mm - a.corner_radius_mm
+        # Box plus disk, bounding both branches of max(corner - wall, 0).
+        return max(sharp, math.hypot(da - dc, db - dc) + abs(dc - dw))
+    if a.kind == 'aero':
+        # Convex hull of an inner disk and a tip at center + d*(1-wall/r).
+        center_change = abs(da) + abs(db)
+        min_r = min(a.width_mm, b.width_mm) / 2
+        if min_r == 0:
+            return math.inf
+        max_d = max(a.height_mm - a.width_mm/2, b.height_mm - b.width_mm/2)
+        max_wall = max(a.wall_mm, b.wall_mm)
+        tip_change = abs(da) + 2*abs(db) + (max_d/min_r) * (abs(dw) + (max_wall/min_r)*abs(da))
+        return center_change + max(tip_change, abs(da) + abs(dw))
+    return _inner_semiaxis_change(a, b)
+
+
+def _curved_progress(stock, points, extent):
     epsilon = math.ulp(1.)
     chord = _unit(_sub(points[-1], points[0]))
     progress = min(_dot(_unit(_sub(b, a)), chord) for a, b in zip(points, points[1:]))
     radius = min(bend.radius_mm for bend in stock.bends)
     rate = (progress - 1e-12) * ((radius - extent) / radius - 32 * epsilon)
-    if progress <= 1e-12 or not math.isfinite(rate) or rate <= 0:
-        return None
+    return rate if progress > 1e-12 and math.isfinite(rate) and rate > 0 else None
 
+
+def _continuous_lateral_wall_bound(stock, length, points, extent):
+    rate = _curved_progress(stock, points, extent) if stock.bends else None
+    if stock.bends and rate is None:
+        return None
+    epsilon = math.ulp(1.)
     start, end = _stock_cut_bounds(stock, length)
     pad = 32 * epsilon * stock.stock_length_mm
     sectional, slope = math.inf, 0.
     for a, b in zip(stock.stations, stock.stations[1:]):
         if a.s_mm <= end + pad and b.s_mm >= start - pad:
-            ratios = [min(s.width_mm, s.height_mm) / max(s.width_mm, s.height_mm) for s in (a, b)]
-            sectional = min(sectional, min(a.wall_mm, b.wall_mm) * min(ratios))
-            change = _inner_semiaxis_change(a, b) + 32 * epsilon * extent
-            slope = max(slope, change / (b.s_mm - a.s_mm))
+            ratio = (min(min(s.width_mm, s.height_mm) / max(s.width_mm, s.height_mm) for s in (a, b))
+                     if a.kind in ('round', 'oval') else 1.)
+            sectional = min(sectional, min(a.wall_mm, b.wall_mm) * ratio)
+            change = _inner_profile_change(a, b)
+            if not math.isfinite(change):
+                return None
+            upper = change * (1 + 64 * epsilon) + 32 * epsilon * extent
+            slope = max(slope, upper / (b.s_mm - a.s_mm))
     # λ|s-t| <= 2D and b <= D + L|s-t|, with a downward arithmetic margin.
-    bound = sectional * (1 - 64 * epsilon) / (1 + 2 * (slope / rate))
+    divisor = math.hypot(1, slope) if rate is None else 1 + 2 * (slope / rate)
+    bound = sectional * (1 - 64 * epsilon) / divisor
     return bound if math.isfinite(bound) and bound >= sys.float_info.min else None
 
 
-def _straight_oval_lateral_wall_bound(stock, length, sectional_bound, exact_section):
-    if stock.bends or stock.stations[0].kind != 'oval':
+def _straight_elliptic_lateral_wall_bound(stock, length, sectional_bound, exact_section):
+    if stock.bends or stock.stations[0].kind not in ('round', 'oval'):
         return None
     if exact_section is not None:
         return exact_section
@@ -393,10 +425,11 @@ def resolve_tube(stock: TubeOverride,start,end):
     elif within_stock and not stock.bends:
         lateral_wall = _straight_round_lateral_wall(material_sections)
     lateral_wall_bound = None
-    if stock.bends and envelope['reason'] is None and exact_wall is None:
-        lateral_wall_bound = _curved_lateral_wall_bound(stock, length, points, max_extent)
-    elif minimum_wall is not None:
-        lateral_wall_bound = _straight_oval_lateral_wall_bound(stock, length, minimum_wall, exact_wall)
+    if (envelope['reason'] is None and exact_wall is None
+            and (stock.bends or stock.stations[0].kind in ('rectangular', 'aero'))):
+        lateral_wall_bound = _continuous_lateral_wall_bound(stock, length, points, max_extent)
+    elif lateral_wall is None and minimum_wall is not None:
+        lateral_wall_bound = _straight_elliptic_lateral_wall_bound(stock, length, minimum_wall, exact_wall)
     return {'path':{'points':points,'segments':segments,'length_mm':length},'stations':material_sections,'sections':sections,
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,

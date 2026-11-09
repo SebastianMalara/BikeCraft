@@ -1284,6 +1284,12 @@ def main():
     variable_bend_document['geometry']['tube_overrides']['top_tube']['stations'][1].update(
         width_mm=50, height_mm=30, wall_mm=.7)
     add('tubing-variable-bend-wall-bound', 'frame.solve', {'document':variable_bend_document})
+    aero_wall_document = copy.deepcopy(tubing_document)
+    aero_wall_document['geometry']['tube_overrides']['top_tube'] = tubing_stock('aero', [
+        (0,28,48,.8,0), (900,32,55,1,0),
+    ], stock_length=900, trim_start_mm=20, roll_deg=12,
+       bends=[{'fraction':.5, 'offset_mm':18, 'radius_mm':70}])
+    add('tubing-aero-lateral-wall-bound', 'frame.solve', {'document':aero_wall_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1450,6 +1456,11 @@ def main():
     if (variable_bend['minimum_lateral_wall_mm'] is not None
             or not 0 < variable_bend['minimum_lateral_wall_bound_mm'] < variable_bend['minimum_section_wall_bound_mm']):
         raise RuntimeError('The variable S-bend must retain a distinct conservative lateral wall bound')
+    for label, tube_name in [('tubing-solve', 'down_tube'), ('tubing-aero-lateral-wall-bound', 'top_tube')]:
+        profile = by_label[label]['result']['tubing'][tube_name]
+        if (profile['minimum_lateral_wall_mm'] is not None
+                or not 0 < profile['minimum_lateral_wall_bound_mm'] < profile['minimum_section_wall_bound_mm']):
+            raise RuntimeError('The non-elliptic profile must retain a distinct conservative wall bound')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

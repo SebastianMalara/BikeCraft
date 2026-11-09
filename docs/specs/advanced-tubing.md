@@ -99,17 +99,31 @@ Per un tubo ovale diritto nel piano, a rotazione di sezione costante e
 interamente ricavato dal grezzo, `frame.solve` espone anche
 `minimum_lateral_wall_bound_mm` in CLI, MCP e WASM. Lo stesso campo si
 applica ai profili tondi o ovali variabili su curve che superano il
-controllo continuo planare. È un limite inferiore continuo della
-distanza 3D fra le superfici laterali analitiche prima delle lavorazioni,
+controllo continuo planare, ai tondi diritti con assi quasi uguali ma
+distinti e ai profili rettangolari e aero diritti o curvi certificati.
+È un limite inferiore continuo della distanza 3D fra le superfici laterali analitiche prima delle lavorazioni,
 esclusi gli anelli terminali. Il campo è `null` fuori da questi ambiti o
 se non si ottiene un limite positivo e finito. In Studio il limite compare
 nel dettaglio **Sezione del tubo** accanto alle misure in sezione,
 arrotondato per difetto al millesimo di millimetro.
 
-Sia `b` il limite inferiore in sezione e `L` la maggiore pendenza assoluta
-di uno dei due semiassi interni negli intervalli del grezzo che toccano il
-taglio. A parità di angolo parametrico, il punto interno si sposta nel
-piano della sezione di al più `L·d` fra due stazioni a distanza `d`. Per
+Sia `b` il limite inferiore in sezione e `L` un limite alla velocità
+di variazione del contorno interno. Per le ellissi si usa la maggiore
+pendenza assoluta dei semiassi interni. Per il rettangolo si usa la
+somma di Minkowski di un rettangolo centrale e un disco, sommando il
+limite della variazione dei semiassi centrali e quello del raggio.
+Per l'aero si usa l'inviluppo convesso del disco interno e della punta.
+La velocità è limitata dal maggiore fra la variazione del disco e
+quella della punta interna, quest'ultima ricavata derivando la sua
+posizione `c + d·(1 − w/r)` su ogni intervallo del grezzo. Per insiemi
+convessi, un limite alla distanza di Hausdorff dei solidi limita anche
+quella dei contorni. Un punto esterno al secondo solido ha il punto
+più vicino sul contorno. Un punto al suo interno può raggiungere il
+contorno seguendo la normale di appoggio del primo solido entro lo
+scarto fra le funzioni di supporto.
+
+Esiste quindi un punto interno corrispondente distante nel piano al
+più `L·d` fra due stazioni a distanza `d`. Su un tubo diritto, per
 qualsiasi punto esterno e interno a quelle stazioni, la distanza nel piano
 è quindi almeno `max(0, b − L·d)`. Combinando le componenti ortogonali e
 minimizzando rispetto a `d ≥ 0`, si ottiene `b / √(1 + L²)`. Per
@@ -124,16 +138,34 @@ moltiplicato per `1 − ingombro radiale massimo / raggio minimo`.
 A offset `v` fisso la coordinata lungo la corda avanza almeno di
 `λ·|Δs|`, mentre cambiare solo l'offset sposta tale coordinata al più
 di `|Δv|`. Quindi `λ·|Δs| ≤ 2D`. Riportando il punto interno alla
-sezione esterna con lo stesso azimut parametrico, il suo scarto nelle
-coordinate di sezione è al più `L·|Δs|`. Da `b ≤ D + L·|Δs|` segue
+sezione esterna tramite la corrispondenza dei contorni, il suo scarto
+nelle coordinate di sezione è al più `L·|Δs|`. Da `b ≤ D + L·|Δs|` segue
 il limite continuo `b / (1 + 2L/λ)`.
 
-Per `b` e `L` si usano gli intervalli originali interi che toccano il
-taglio, con un margine numerico sui confronti agli estremi. Un intervallo
+Per i rettangolari, gli aero e i profili curvi, `b` e `L` si basano
+sugli intervalli originali interi che toccano il taglio, con un margine
+numerico sui confronti agli estremi. Un intervallo
 parzialmente tagliato può quindi dare un limite più prudente. Il calcolo
 riduce il progresso stimato, aumenta la pendenza e arrotonda per difetto
 il risultato a fini di visualizzazione. Il minimo esatto rimane
 distinto, così come la verifica della topologia CAD.
+
+### Perimetro delle verifiche geometriche
+
+| Famiglia | Percorso diritto | Curve planari certificate |
+| --- | --- | --- |
+| Tondo perfettamente circolare, anche conico | Minimo laterale esatto, anche variabile | Minimo esatto a sezione costante, limite continuo se variabile |
+| Ovale e tondo con assi distinti nella tolleranza del modello | Limite laterale continuo, coincidente col minimo esatto per l'ellisse costante | Minimo esatto a sezione costante, limite continuo se variabile |
+| Rettangolare a spigoli vivi o arrotondati | Limite laterale continuo | Limite laterale continuo |
+| Aero omotetico | Limite laterale continuo | Limite laterale continuo |
+
+Il raggio locale e la separazione continua delle sezioni riguardano
+tutte le famiglie nella fascia planare monotona ammessa. Un percorso
+inconcludente resta esplicito nel rapporto. I controlli CAD hanno un
+perimetro diverso. FreeCAD diretto copre provini tondi e ovali diritti
+e provini curvi a sezione costante. I loft e gli STEP generici conservano
+prove puntuali e limiti di validità distinti, inclusi i fallimenti BOP
+documentati. Non si deduce validità CAD dal limite analitico.
 
 Nella prova sul tubo tondo rastremato con parete variabile, FreeCAD misura
 0,699860042 mm fra le superfici coniche dello STEP. I punti più vicini
