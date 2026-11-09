@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in linear static benchmark of one synthetic tube against beam theory."""
+"""Opt-in linear static bending and extension benchmarks for one synthetic tube."""
 
 import argparse
 import hashlib
@@ -17,10 +17,11 @@ INNER_RADIUS_MM = 12.5
 YOUNG_MPA = 200_000.0
 POISSON = 0.3
 FORCE_X_N = -100.0
+AXIAL_FORCE_N = 1_000.0
 MESHES = ((24, 1, 30), (48, 2, 60))
 
 
-def make_deck(angles, wall, spans):
+def make_deck(angles, wall, spans, *, axial=False):
     """Generate positively oriented annular C3D8I solids and a centred end load."""
     def node(span, layer, angle):
         return (span * (wall + 1) + layer) * angles + angle % angles + 1
@@ -59,7 +60,11 @@ def make_deck(angles, wall, spans):
         '*MATERIAL,NAME=LINEAR', '*ELASTIC', f'{YOUNG_MPA},{POISSON}',
         '*SOLID SECTION,ELSET=TUBE,MATERIAL=LINEAR',
         '*BOUNDARY', 'FIXED,1,3',
-        '*STEP', '*STATIC', '*CLOAD', f'TIP,1,{FORCE_X_N / len(tip):.15g}',
+        '*STEP', '*STATIC', '*CLOAD',
+    ])
+    axis, total_force = (3, AXIAL_FORCE_N) if axial else (1, FORCE_X_N)
+    lines.append(f'TIP,{axis},{total_force / len(tip):.15g}')
+    lines.extend([
         '*NODE PRINT,NSET=TIP', 'U', '*NODE PRINT,NSET=FIXED', 'RF',
         '*END STEP',
     ])
@@ -87,8 +92,8 @@ def read_vectors(path):
     return tables
 
 
-def run_mesh(solver, folder, mesh):
-    deck, fixed, tip, elements = make_deck(*mesh)
+def run_mesh(solver, folder, mesh, *, axial=False):
+    deck, fixed, tip, elements = make_deck(*mesh, axial=axial)
     folder.mkdir()
     (folder / 'tube.inp').write_text(deck, encoding='ascii')
     with (folder / 'solver.log').open('w', encoding='utf-8') as log:
@@ -98,19 +103,24 @@ def run_mesh(solver, folder, mesh):
     if tables['FIXED'].keys() != fixed.keys() or tables['TIP'].keys() != tip:
         raise ValueError(f'Missing or unexpected nodes in {folder.name}')
     reactions = tables['FIXED']
-    return {
+    result = {
         'mesh': dict(zip(('circumferential', 'through_wall', 'axial'), mesh, strict=True)),
         'elements': elements,
         'deck_sha256': hashlib.sha256(deck.encode('ascii')).hexdigest(),
-        'tip_ux_mm': math.fsum(ux for ux, _, _ in tables['TIP'].values()) / len(tip),
         'support_force_n': [math.fsum(row[axis] for row in reactions.values()) for axis in range(3)],
-        'support_moment_y_n_mm': math.fsum(-fixed[node][0] * force[2] for node, force in reactions.items()),
     }
+    if axial:
+        result['tip_uz_mm'] = math.fsum(uz for _, _, uz in tables['TIP'].values()) / len(tip)
+    else:
+        result['tip_ux_mm'] = math.fsum(ux for ux, _, _ in tables['TIP'].values()) / len(tip)
+        result['support_moment_y_n_mm'] = math.fsum(-fixed[node][0]*force[2] for node, force in reactions.items())
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ccx', default='ccx', help='Path to CalculiX CrunchiX')
+    parser.add_argument('--load', choices=('bending', 'axial'), default='bending')
     parser.add_argument('--output', type=Path, required=True, help='New output directory')
     args = parser.parse_args()
     executable = shutil.which(args.ccx)
@@ -125,32 +135,47 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
 
+    axial = args.load == 'axial'
     second_moment = math.pi * (OUTER_RADIUS_MM**4 - INNER_RADIUS_MM**4) / 4
-    expected = FORCE_X_N * LENGTH_MM**3 / (3 * YOUNG_MPA * second_moment)
-    results = [run_mesh(solver, output / label, mesh)
+    if axial:
+        area = math.pi * (OUTER_RADIUS_MM**2 - INNER_RADIUS_MM**2)
+        expected = AXIAL_FORCE_N * LENGTH_MM / (YOUNG_MPA * area)
+        tip_key = 'tip_uz_mm'
+        expected_force = [0, 0, -AXIAL_FORCE_N]
+        analytical = {'area_mm2': area}
+        loading = {'tip_force_z_n': AXIAL_FORCE_N}
+    else:
+        expected = FORCE_X_N * LENGTH_MM**3 / (3 * YOUNG_MPA * second_moment)
+        tip_key = 'tip_ux_mm'
+        expected_force = [-FORCE_X_N, 0, 0]
+        analytical = {'second_moment_mm4': second_moment, 'support_force_x_n': -FORCE_X_N,
+                      'support_moment_y_n_mm': -FORCE_X_N * LENGTH_MM}
+        loading = {'tip_force_x_n': FORCE_X_N}
+    results = [run_mesh(solver, output / label, mesh, axial=axial)
                for label, mesh in zip(('coarse', 'fine'), MESHES, strict=True)]
     for row in results:
-        row['relative_tip_error'] = abs(row['tip_ux_mm'] / expected - 1)
-    convergence = abs(results[1]['tip_ux_mm'] - results[0]['tip_ux_mm']) / abs(expected)
+        row['relative_tip_error'] = abs(row[tip_key] / expected - 1)
+    convergence = abs(results[1][tip_key] - results[0][tip_key]) / abs(expected)
     limits = {'fine_tip_relative_error': .01, 'relative_coarse_fine_difference': .02,
               'force_abs_n': .05, 'moment_abs_n_mm': 30}
     passed = (
         results[1]['relative_tip_error'] < min(limits['fine_tip_relative_error'], results[0]['relative_tip_error'])
         and convergence < limits['relative_coarse_fine_difference']
-        and all(abs(row['support_force_n'][0] + FORCE_X_N) < limits['force_abs_n']
-                and max(map(abs, row['support_force_n'][1:])) < limits['force_abs_n']
-                and abs(row['support_moment_y_n_mm'] + FORCE_X_N * LENGTH_MM) < limits['moment_abs_n_mm']
+        and all(max(abs(actual - target) for actual, target in
+                    zip(row['support_force_n'], expected_force, strict=True)) < limits['force_abs_n']
                 for row in results)
+        and (axial or all(abs(row['support_moment_y_n_mm'] - analytical['support_moment_y_n_mm'])
+                          < limits['moment_abs_n_mm'] for row in results))
     )
     report = {
         'version': 1,
+        'load_case': args.load,
         'solver': version_text,
         'solver_sha256': hashlib.sha256(solver.read_bytes()).hexdigest(),
         'inputs': {'length_mm': LENGTH_MM, 'outer_diameter_mm': 2 * OUTER_RADIUS_MM,
                    'inner_diameter_mm': 2 * INNER_RADIUS_MM, 'young_mpa': YOUNG_MPA,
-                   'poisson': POISSON, 'tip_force_x_n': FORCE_X_N},
-        'analytical': {'second_moment_mm4': second_moment, 'tip_ux_mm': expected,
-                       'support_force_x_n': -FORCE_X_N, 'support_moment_y_n_mm': -FORCE_X_N * LENGTH_MM},
+                   'poisson': POISSON, **loading},
+        'analytical': {**analytical, tip_key: expected, 'support_force_n': expected_force},
         'results': results,
         'relative_coarse_fine_difference': convergence,
         'limits': limits,

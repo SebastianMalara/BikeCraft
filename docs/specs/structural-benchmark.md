@@ -50,3 +50,27 @@ caso. La faccia caricata e l’incastro del modello 3D
 approssimano il carico e il vincolo della teoria della trave.
 Il benchmark non verifica tensioni locali, saldature,
 fatica, instabilità, materiali commerciali o telai completi.
+
+## Secondo caso · trazione assiale
+
+Con la stessa geometria, materiale, faccia bloccata e due mesh,
+`--load axial` applica invece +1.000 N lungo Z, in parti uguali
+ai nodi della faccia libera. La prova misura l’allungamento
+medio lungo Z. La sezione anulare ha area
+`A = π (D² − d²) / 4 = 124,878308 mm²`. Dall’equilibrio e
+dalla legge elastica unidimensionale segue
+`ΔL = FL / (EA) = 0,02402339 mm`, con reazione di −1.000 N
+lungo Z e componenti trasversali nulle.
+
+```sh
+python3 scripts/benchmark_tube_cantilever.py --ccx /path/to/ccx \
+  --load axial --output build/tube-axial
+```
+
+Con CalculiX 2.23 la mesh grossa ha dato 0,02423726 mm
+(errore 0,890%) e quella fine 0,02406151 mm (errore 0,159%).
+La differenza fra le mesh è 0,732% della soluzione analitica.
+Entrambe hanno restituito la reazione entro 0,001 N dal
+risultato atteso. Valgono gli stessi criteri sulla convergenza
+e sulle forze del caso di flessione. La prova di trazione
+riguarda l’allungamento globale elastico di questo tubo.
