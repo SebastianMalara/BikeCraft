@@ -27,6 +27,8 @@ def witness(assets=None):
 normal, thread = witness()
 try:
     assert request(normal.server_port, '/pilot-seat-sleeve')[0] == 404
+    assert request(normal.server_port, '/studio-sleeve-experiment.js')[0] == 404
+    assert request(normal.server_port, '/host-sleeve-bridge.mjs')[0] == 404
     assert request(normal.server_port, '/')[0] == 200
 finally:
     normal.shutdown(); thread.join(); normal.server_close()
@@ -37,20 +39,21 @@ try:
     for route, (asset, _media) in assets.items():
         status, data = request(server.server_port, route)
         assert status == 200 and data == asset.read_bytes(), route
-    # A modified installed resource is refused both on requests and restart.
-    asset = assets['/pilot-generated.js'][0]
-    original = asset.read_bytes()
-    try:
-        asset.write_bytes(original + b'\n// witness tamper\n')
-        assert request(server.server_port, '/pilot-generated.js')[0] == 503
+    # Each optional script is protected both on requests and restart.
+    for route in ('/pilot-generated.js', '/studio-sleeve-experiment.js', '/host-sleeve-bridge.mjs'):
+        asset = assets[route][0]
+        original = asset.read_bytes()
         try:
-            leptos_pilot.installed_assets()
-        except RuntimeError:
-            pass
-        else:
-            raise AssertionError('tampered pilot accepted at startup')
-    finally:
-        asset.write_bytes(original)
+            asset.write_bytes(original + b'\n// witness tamper\n')
+            assert request(server.server_port, route)[0] == 503
+            try:
+                leptos_pilot.installed_assets()
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError(f'tampered pilot accepted at startup: {route}')
+        finally:
+            asset.write_bytes(original)
 finally:
     server.shutdown(); thread.join(); server.server_close()
 print('Installed wheel: normal Studio excludes pilot; opt-in routes and integrity verified.')

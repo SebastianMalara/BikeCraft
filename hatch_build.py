@@ -38,11 +38,15 @@ class CustomBuildHook(BuildHookInterface):
             pilot_staging = Path(pilot)
             static = Path(__file__).resolve().parent / "pilot" / "leptos" / "assets"
             for filename in ("index.html", "control.html", "control.js", "pilot-app.js",
-                             "pilot-bridge.js", "pilot-style.css"):
+                             "pilot-bridge.js", "pilot-style.css", "studio-sleeve-experiment.js"):
                 source = static / filename
                 if not source.is_file():
                     raise ValueError(f"Missing pilot source file: {filename}")
                 build_data["force_include"][str(source)] = f"bikecraft/_leptos_pilot/{filename}"
+            bridge = static.parent / "host-experiment" / "bridge.mjs"
+            if not bridge.is_file():
+                raise ValueError("Missing pilot source file: host-experiment/bridge.mjs")
+            build_data["force_include"][str(bridge)] = "bikecraft/_leptos_pilot/host-sleeve-bridge.mjs"
             for filename in ("bikecraft_leptos_pilot.js", "bikecraft_leptos_pilot_bg.wasm"):
                 source = pilot_staging / filename
                 if not source.is_file():

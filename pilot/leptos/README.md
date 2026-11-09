@@ -395,12 +395,14 @@ della wheel runtime ordinaria: conservarla e installarla separatamente.
 
 Dopo installazione in un ambiente isolato, `python -m bikecraft.leptos_pilot`
 avvia il server sperimentale su localhost. Studio normale non espone le rotte
-pilot. L'avvio verifica gli otto asset nel RECORD della wheel e ogni risposta
+pilot. L'avvio verifica i dieci asset nel RECORD della wheel e ogni risposta
 controlla nuovamente i propri byte; asset mancanti o alterati sono rifiutati.
 In un'installazione temporanea e modificabile, eseguire con quell'interprete
 `python /percorso/BikeCraft/pilot/leptos/wheel-witness.py`: controlla rotte,
-contenuto e rifiuto di un asset alterato, ripristinandolo al termine. Il pilot
-resta indipendente e non è un'integrazione nel progetto aperto in Studio.
+contenuto e rifiuto di asset alterati, ripristinandoli al termine. Per aprire
+lo Studio con il manicotto sperimentale usare
+`python -m bikecraft.leptos_pilot --studio` e seguire l’indirizzo indicato. L’avvio Studio ordinario e MCP non
+attivano questa funzione.
 
 ### Prerequisito di transazione Studio con guardia
 
@@ -426,10 +428,10 @@ Playwright in `NODE_PATH`: copre cancellazione, predicato cambiato durante la
 richiesta, lock reale e rifiuto del motore, modifica concorrente, undo/redo,
 salvataggio/riapertura e recovery guardato/non guardato. Il cambio di predicato
 in volo simula il lock comunicato dal futuro host; l'editor reale non permette
-un cambio lock interattivo mentre Studio è occupato. Il componente Leptos non
-è ancora collegato a questa API.
+un cambio lock interattivo mentre Studio è occupato. L’editor Leptos opt-in
+usato nello Studio si collega a questa API.
 
-### Manicotto superiore nello Studio sorgente, su richiesta
+### Manicotto superiore nello Studio, su richiesta
 
 Dopo il build esplicito del pilot (`python pilot/leptos/build.py`) avviare il
 server sorgente `python pilot/leptos/serve.py` e aprire
@@ -442,8 +444,9 @@ riavvia il motore senza riapplicare automaticamente la modifica.
 
 L'indirizzo senza opzione non carica il pilot. Se il caricamento fallisce resta
 l'editor standard con un avviso; nelle altre lingue si usa l'editor standard
-localizzato. Questa integrazione richiede il server sorgente e i file generati
-del pilot: non è ancora inclusa nel percorso Studio della wheel installata.
+localizzato. La wheel sperimentale opt-in supporta lo stesso percorso tramite
+`python -m bikecraft.leptos_pilot --studio`; la wheel ordinaria e lo Studio
+avviato normalmente non espongono le risorse del pilot.
 
 ```sh
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-browser.cjs
@@ -452,9 +455,22 @@ node pilot/leptos/host-experiment/studio-browser.cjs --zoom
 BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-fallback.cjs
 ```
 
+Per provare nel browser il rifiuto di un file realmente alterato, usare soltanto
+un'installazione temporanea e modificabile, con il server installato già avviato:
+
+```sh
+BIKECRAFT_PILOT_TAMPER_FILE=/percorso/ambiente/bikecraft/_leptos_pilot/studio-sleeve-experiment.js \
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-tamper.cjs
+```
+
+Il test ripristina i byte nel blocco `finally`; in caso di interruzione forzata
+reinstallare la wheel nella copia temporanea. Controlla risposta 503, avviso e
+apertura dell'editor standard.
+
 Le prove coprono modifica, annulla, errore, richiesta sospesa, recovery, lock,
 undo/redo, salvataggio/riapertura, rimozione e editor inferiore; anche fallback,
-390 CSS px, preferenza testo grande e zoom Chrome reale 200%. La prova con Worker sospeso è un test
+390 CSS px, preferenza testo grande e zoom Chrome reale 200%. La prova con
+Worker sospeso è un test
 controllato, non una prova con screen reader. Questi comandi sono opt-in:
 richiedono il build Leptos separato e non fanno parte del gate ordinario; il
 witness della guardia, che non richiede Leptos, è invece nel gate ordinario.

@@ -8,6 +8,8 @@ from .specifications import from_geometry
 from .studio import make_server
 
 _ASSETS = {
+    '/studio-sleeve-experiment.js': ('studio-sleeve-experiment.js', 'text/javascript; charset=utf-8'),
+    '/host-sleeve-bridge.mjs': ('host-sleeve-bridge.mjs', 'text/javascript; charset=utf-8'),
     '/pilot': ('index.html', 'text/html; charset=utf-8'),
     '/pilot-seat-sleeve': ('index.html', 'text/html; charset=utf-8'),
     '/pilot-js': ('control.html', 'text/html; charset=utf-8'),
@@ -39,13 +41,15 @@ def installed_assets():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8776)
+    parser.add_argument('--studio', action='store_true', help='Print the opt-in Studio sleeve URL')
     args = parser.parse_args()
     try:
         assets = installed_assets()
     except RuntimeError as exc:
         parser.exit(1, f'{exc}\n')
     with make_server(from_geometry(FrameSpec()), args.port, pilot_assets=assets) as server:
-        print(f'BikeCraft Leptos · http://127.0.0.1:{server.server_port}/pilot-seat-sleeve', flush=True)
+        route = '/?leptos_sleeve=1' if args.studio else '/pilot-seat-sleeve'
+        print(f'BikeCraft Leptos · http://127.0.0.1:{server.server_port}{route}', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
