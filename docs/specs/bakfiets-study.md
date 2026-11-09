@@ -64,7 +64,23 @@ sottografo fisso tra i due sterzi e rimangono uguali cambiando la posa.
 Rinvio, forcella e cassone sono esclusi. I nodi condivisi rappresentano
 coincidenza delle mezzerie, senza descrivere giunti fisici.
 
-Lo stesso sottografo è restituito come `frame_connectivity` da
+Il campo **additivo** `base_frame` (con `base_frame_shared_cad_bodies`) è il
+grafo nominale del telaio base effettivamente risolto, prodotto dallo stesso
+codice di `frame.connectivity`/`bikecraft connectivity`, carro proxy incluso:
+a differenza del tandem, il cargo conserva l'intera bicicletta di base con la
+propria ruota posteriore. Vale per il diamante e per lo step-through con tubi
+aggiuntivi ancorati a membri modellati; un ospite astratto come `rear_axle`
+resta un riferimento senza collegamento e gli ospiti non validi sono rifiutati
+dal core. Nello step-through il tubo orizzontale non compare: nessun top tube
+fantasma. I campi esistenti (`basis`, `anchors_mm`, `members`) sono invariati.
+`Head_tube_PROXY` è l'unico corpo condiviso fra telaio base e sottografo dei
+due sterzi; cassone e tirante non aggiungono membri né giunti. Un collegamento
+nominale non è un giunto fisico né una prova di saldatura o resistenza.
+`tests/test_bakfiets_base_frame.py` confronta le membership del grafo con
+quelle dei corpi SolidCraft e FreeCAD.
+
+Lo stesso sottografo, con il `base_frame` additivo, è restituito come
+`frame_connectivity` da
 `bikecraft bakfiets` senza `--build`, da MCP `project_bakfiets` e dal core
 WASM. È disponibile anche se la posa dello sterzo non si risolve, perché
 usa solo i riferimenti fissi. Il compilatore CAD usa gli stessi dati per
@@ -124,10 +140,12 @@ Il file salvato `examples/bakfiets-bucket-study-document.json` è letto anche da
 `bikecraft project-connectivity` e da MCP `project_connectivity`: la prova
 `tests/test_bakfiets_bucket.py` confronta CLI, MCP, core nativo e file riaperto
 con `bakfiets-document-load`, e rifiuta un `kind` diverso. Il cassone non
-amplia il contratto del grafo: restano `basis`, `anchors_mm` e i quattro
-`members` del sottografo tra i due sterzi, senza cassone, rinvio, forcella o
-traverso basso. L'assenza è la limitazione dichiarata, non una prova di
-scollegamento.
+amplia il grafo con membri propri: restano `basis`, `anchors_mm` e i quattro
+`members` del sottografo tra i due sterzi, affiancati dal `base_frame`
+additivo descritto sopra, senza cassone, rinvio o forcella come membri; il
+traverso basso compare solo dentro `base_frame`, come tubo aggiuntivo
+dichiarato del telaio base risolto. L'assenza è la limitazione dichiarata,
+non una prova di scollegamento.
 
 La fixture usa 670 × 520 × 340 mm e spessore 5 mm. A 0° e 32° i file nativi e
 STEP sono riaperti e verificati; la lettura indipendente con FreeCAD 1.1.4

@@ -1,6 +1,6 @@
 //! Rigid two-axis steering study with a fixed-length spherical-ended tie rod.
 use crate::{
-    assembly, documents,
+    assembly, connectivity, documents,
     geometry::{self, add, dot, norm, scale, sub},
     interfaces::{cross, vector, Vector},
     models, CoreError, CoreResult, Resources,
@@ -252,6 +252,13 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             config.bucket_offset_z_mm,
         ],
     );
+    // The additive `base_frame` is the nominal graph of the base frame as
+    // actually resolved, built by the shared `frame.connectivity` code. The
+    // bakfiets keeps the whole base bicycle (unlike a tandem, which replaces
+    // the rear end), so the full report applies. `Head_tube_PROXY` is the one
+    // CAD body shared with the fixed two-steerer subgraph above; the bucket
+    // and the steering linkage add no members, joints or physical links.
+    let base_frame = connectivity::report(&spec)?;
     Ok(json!({
         "configuration": config, "handlebar_deg": angle_deg, "state": state, "pose": pose,
         "input_pin_mm": input, "tie_rod_length_mm": linkage.length,
@@ -267,6 +274,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "bakfiets_upper_boom": ["middle_top", "front_top"],
                 "bakfiets_lower_boom": ["middle_bottom", "front_bottom"],
             },
+            "base_frame": base_frame,
+            "base_frame_shared_cad_bodies": ["Head_tube_PROXY"],
         },
         "neutral": {
             "middle_bottom_mm": middle, "middle_top_mm": middle_top,

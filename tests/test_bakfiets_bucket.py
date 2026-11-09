@@ -99,7 +99,9 @@ async def test_bucket_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
     """Saved bucket file -> generic project-connectivity on CLI and MCP.
 
     The open bucket is a CAD body: the saved study keeps the same fixed
-    two-steerer subgraph and adds no bucket, linkage or low cross tube.
+    two-steerer subgraph plus the additive resolved base frame, and adds no
+    bucket, linkage or invented members. The low cross tube appears only as
+    the base frame's declared extra tube inside `base_frame`.
     """
     import os, subprocess, sys
     from mcp import ClientSession, StdioServerParameters
@@ -112,7 +114,7 @@ async def test_bucket_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
     assert expected['state']=='available'
     graph=expected['graph']
     assert set(expected)=={'kind','state','graph'}
-    assert set(graph)=={'basis','anchors_mm','members'}
+    assert set(graph)=={'basis','anchors_mm','members','base_frame','base_frame_shared_cad_bodies'}
     assert graph['basis']=='shared_nominal_centerline_datum'
     assert set(graph['anchors_mm'])=={'middle_bottom','middle_top','front_bottom','front_top'}
     assert graph['members']=={
@@ -120,7 +122,11 @@ async def test_bucket_saved_study_connectivity_cli_mcp_and_reopen(tmp_path):
         'bakfiets_front_head':['front_bottom','front_top'],
         'bakfiets_upper_boom':['middle_top','front_top'],
         'bakfiets_lower_boom':['middle_bottom','front_bottom']}
-    assert 'bucket' not in json.dumps(graph) and 'traverso' not in json.dumps(graph)
+    assert 'bucket' not in json.dumps(graph)
+    # The low cross tube stays out of the fixed subgraph; it appears only as
+    # the base frame's declared extra tube inside the additive base_frame.
+    assert 'traverso' not in json.dumps(graph['members'])
+    assert 'extra_tube_traverso-basso' in {m['id'] for m in graph['base_frame']['members']}
     env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
     saved=tmp_path/'bucket-study.json';saved.write_text(json.dumps(source))
     def cli(path,*options):
