@@ -1,6 +1,6 @@
 # Topologia del telaio e tubi aggiuntivi
 
-In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite, anche se curvo. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
+In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, fodero basso sinistro dichiarato diritto, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite; per il fodero dichiarato è richiesto un asse diritto. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
 
 Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per dimostrare che l’ordine dei membri non governa la risoluzione. [Progetto concatenato](../../examples/chained-reinforcement-study.json)
 
@@ -121,3 +121,12 @@ grafo. Una dichiarazione verso il solo asse posteriore non li ricongiunge.
 Le prove controllano anche la corrispondenza con i nomi dei corpi nel piano CAD
 per la fixture standard; il riferimento Python mantiene il contratto e segnala
 che questa nuova operazione richiede il core nativo o WASM.
+
+### Asse di un fodero dichiarato
+
+L'ospite `rear_chain_left` richiede un carro dichiarato con fodero basso
+sinistro diritto; 0 è il suo inizio presso il movimento, 1 la sua estremità
+presso il forcellino. La frazione segue la centrolinea nominale del corpo
+modellato, non la superficie, un contatto fisico o una saldatura. La rimozione
+del carro e l'introduzione di pieghe richiedono prima di riassegnare l'ospite.
+`rear_axle` resta disponibile come riferimento astratto distinto.

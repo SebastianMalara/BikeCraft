@@ -8064,6 +8064,36 @@ async function exerciseFrameConnectivity(page) {
   await assertNoHorizontalOverflow(page);
 }
 
+async function exerciseRearChainHost(page) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
+  await openPanel(page,'panel-tubes','Enter');
+  const detail = page.locator('#topology-details');
+  if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const dialog = page.locator('#topology-dialog');
+  await dialog.locator('#add-extra-tube').press('Enter');
+  assert.equal(await dialog.locator('option[value="rear_chain_left"]').first().evaluate(option => option.disabled), true);
+  await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'});
+  const fixture = path.resolve(__dirname,'../examples/rear-chain-braced-study.json');
+  const preview = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  await openPanel(page,'panel-tubes','Enter');
+  if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
+  await page.locator('#open-topology').press('Enter');
+  const endpoint = dialog.locator('[name="end_tube"]');
+  assert.equal(await endpoint.inputValue(),'rear_chain_left');
+  assert.equal(await endpoint.locator('option[value="rear_chain_left"]').evaluate(option => option.disabled),false);
+  assert.match(await endpoint.locator('option[value="rear_chain_left"]').innerText(), /asse nominale diritto/);
+  await endpoint.selectOption('rear_axle');
+  const old = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.equal(old.document.geometry.topology.extra_tubes[0].end.tube,'rear_axle');
+  await page.locator('#open-topology').press('Enter');
+  await endpoint.selectOption('rear_chain_left');
+  const next = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Applica topologia'}).press('Enter'));
+  assert.equal(next.document.geometry.topology.extra_tubes[0].end.tube,'rear_chain_left');
+  assert.deepEqual(next.effective_geometry.rear_triangle, preview.effective_geometry.rear_triangle);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseAvailableTubeHosts(page) {
   const fixture = path.resolve(__dirname,'../examples/no-downtube-study.json');
   const source = JSON.parse(await fs.readFile(fixture,'utf8'));
@@ -9780,6 +9810,17 @@ async function run() {
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const pageErrors = [];
   try {
+    if (process.argv.includes('--rear-chain-host-only')) {
+      for (const width of [390,720,1366]) {
+        const page=await browser.newPage({viewport:{width,height:844}});
+        page.on('pageerror',error=>pageErrors.push(error.message));
+        await observePreview(page); await page.goto(studioUrl.href); await waitUntilReady(page);
+        await exerciseRearChainHost(page); await page.close();
+      }
+      assert.deepEqual(pageErrors,[]); assert.deepEqual(serverCalculations,[]);
+      console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
+    }
+
     const focusedStudy = process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;

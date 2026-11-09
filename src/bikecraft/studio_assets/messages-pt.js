@@ -2880,6 +2880,8 @@ export const portuguese = {
   "connectivity.proxy": "(representação simplificada)",
   "connectivity.datums": "Referências abstratas: não ligam os membros.",
   "connectivity.envelopes": "Representações apenas de envolvente: {ids}",
+  "topology.rearChainRequired": "Um tubo adicional usa a escora inferior esquerda reta. Altere primeiro a sua fixação.",
+  "topology.rearChainHost": "Escora inferior esquerda declarada (eixo nominal reto)",
   "topology.bbShellAxis": "Caixa do movimento pedaleiro (eixo nominal)",
   "topology.help": "Posicione tubos retos ao longo dos eixos dos tubos de suporte. Um tubo adicionado também pode servir de suporte. Meça de 0% na fixação inicial a 100% na fixação final. Eixo traseiro: 0% à direita, 100% à esquerda (largura nominal). Caixa do movimento pedaleiro: 0% à direita, 100% à esquerda (largura nominal).",
   "topology.add": "Adicionar tubo",

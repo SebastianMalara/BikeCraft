@@ -2880,6 +2880,8 @@ export const spanish = {
   "connectivity.proxy": "(representación simplificada)",
   "connectivity.datums": "Referencias abstractas: no conectan los miembros.",
   "connectivity.envelopes": "Representaciones solo de envolvente: {ids}",
+  "topology.rearChainRequired": "Un tubo adicional usa la vaina izquierda recta. Cambie primero su anclaje.",
+  "topology.rearChainHost": "Vaina izquierda declarada (eje nominal recto)",
   "topology.bbShellAxis": "Caja del pedalier (eje nominal)",
   "topology.help": "Coloque tubos rectos a lo largo de los ejes de los tubos de apoyo. También puede usar otro tubo adicional como apoyo. Mida la posición desde el 0% en el anclaje inicial hasta el 100% en el anclaje final. Eje trasero: 0 % derecha, 100 % izquierda (ancho nominal). Caja del pedalier: 0 % derecha, 100 % izquierda (ancho nominal).",
   "topology.add": "Añadir tubo",

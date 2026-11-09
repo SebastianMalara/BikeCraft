@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 from .models import StrictModel
 
 
-STANDARD_HOSTS = {'seat_tube', 'head_tube', 'top_tube', 'down_tube', 'rear_axle', 'bb_shell'}
+STANDARD_HOSTS = {'seat_tube', 'head_tube', 'top_tube', 'down_tube', 'rear_axle', 'bb_shell', 'rear_chain_left'}
 
 
 class Attachment(StrictModel):
@@ -68,6 +68,13 @@ def resolve_extra_tubes(topology, geometry, spec):
     members = {}
 
     def position(anchor):
+        if anchor.tube == 'rear_chain_left':
+            stay = geometry.get('rear_triangle', {}).get('stays', {}).get('chain_left')
+            segments = stay.get('segments', []) if stay else []
+            if len(segments) != 1 or segments[0]['kind'] != 'line':
+                raise ValueError('rear_chain_left requires a declared straight left chainstay')
+            segment = segments[0]
+            return [a + (b-a)*anchor.fraction for a, b in zip(segment['start_mm'], segment['end_mm'])]
         if anchor.tube == 'bb_shell':
             bb = geometry['points']['bb']
             return [bb[0], spec.bb_width * (anchor.fraction - .5), bb[2]]

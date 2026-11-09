@@ -327,16 +327,16 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     if !spec.has_top_tube() {
         result["points"]["top_seat_joint"] = json!(top_seat);
     }
-    if let Some(topology) = &spec.topology {
-        if !topology.extra_tubes.is_empty() {
-            result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
-        }
-    }
     if let Some(custom) = &spec.rear_triangle {
         result["rear_triangle"] =
             crate::rear_triangle::resolve(custom, bb, st, rear, spec.rear_old)?;
         result["rear_triangle"]["clearance"] =
             crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
+    }
+    if let Some(topology) = &spec.topology {
+        if !topology.extra_tubes.is_empty() {
+            result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
+        }
     }
     Ok(result)
 }

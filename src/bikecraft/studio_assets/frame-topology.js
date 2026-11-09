@@ -1,6 +1,6 @@
 import {bindMessage, localizedOption, plural, text} from "./i18n.js";
 
-const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle", "bb_shell"];
+const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle", "bb_shell", "rear_chain_left"];
 
 export function isTubeOmitted(project, tube) {
   const topology = (project.frame ?? project).geometry?.topology;
@@ -8,7 +8,7 @@ export function isTubeOmitted(project, tube) {
     || (tube === "down_tube" && Boolean(topology?.omit_down_tube));
 }
 
-export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
+export function bindFrameTopology({entry, dialog, current, rearHostAvailable, apply, reveal}) {
   const form = dialog.querySelector("form");
   const omit = form.elements.omit;
   const omitDown = form.elements.omit_down;
@@ -62,8 +62,8 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
       const ownId = field.closest(".tube-row").dataset.extraTubeId;
       field.replaceChildren();
       for (const host of hosts) {
-        const option = localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : host === "bb_shell" ? "topology.bbShellAxis" : "tube.role." + host, host);
-        option.disabled = (host === "top_tube" && omit.checked) || (host === "down_tube" && omitDown.checked);
+        const option = localizedOption(host === "rear_axle" ? "annotation.datum.rear_axle" : host === "bb_shell" ? "topology.bbShellAxis" : host === "rear_chain_left" ? "topology.rearChainHost" : "tube.role." + host, host);
+        option.disabled = (host === "top_tube" && omit.checked) || (host === "down_tube" && omitDown.checked) || (host === "rear_chain_left" && !rearHostAvailable());
         field.add(option);
       }
       for (const id of members) {

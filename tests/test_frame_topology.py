@@ -603,3 +603,90 @@ async def test_down_tube_cad_revision_removes_and_restores_body(tmp_path):
     assert 'down_tube' in result['update_summary']['added']
     bodies = json.loads((Path(result['directory'])/'semantic-map.json').read_text())['bodies']
     assert 'down_tube' in bodies
+
+REAR_HOST = FIXTURE.with_name('rear-chain-braced-study.json')
+
+
+@pytest.mark.parametrize('fraction', [0, .35, 1])
+def test_declared_straight_rear_chain_host_and_atomic_rejection(fraction):
+    document = json.loads(REAR_HOST.read_text())
+    document['topology']['extra_tubes'][0]['end']['fraction'] = fraction
+    spec = FrameSpec.model_validate(document)
+    py = solve(spec)
+    native = native_runtime.run('frame.solve', {'document': document})
+    stay = py['rear_triangle']['stays']['chain_left']['segments'][0]
+    expected = [a + fraction * (b-a) for a,b in zip(stay['start_mm'],stay['end_mm'])]
+    assert py['extra_tubes'][0]['end'] == pytest.approx(expected)
+    assert native['extra_tubes'][0]['end'] == pytest.approx(expected)
+    graph = native_runtime.run('frame.connectivity', {'document': document})
+    assert any({link['a'], link['b']} == {'extra_tube_rinforzo-carro', 'rear_chain_left'}
+               for link in graph['connections'])
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    missing = copy.deepcopy(document); missing.pop('rear_triangle')
+    with pytest.raises(ValueError, match='declared straight left chainstay'):
+        solve(FrameSpec.model_validate(missing))
+    with pytest.raises(native_runtime.NativeCoreError, match='declared straight left chainstay'):
+        native_runtime.run('frame.solve', {'document': missing})
+    bent = copy.deepcopy(document)
+    bent['rear_triangle']['stays']['chain_left']['bends'] = [
+        {'fraction':.5, 'offset_y_mm':10, 'offset_z_mm':0, 'radius_mm':60}]
+    with pytest.raises(ValueError, match='declared straight left chainstay'):
+        solve(FrameSpec.model_validate(bent))
+    with pytest.raises(native_runtime.NativeCoreError, match='declared straight left chainstay'):
+        native_runtime.run('frame.solve', {'document': bent})
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
+async def test_declared_rear_host_actual_cad_roundtrip(tmp_path):
+    spec = FrameSpec.model_validate_json(REAR_HOST.read_text())
+    solved = solve(spec)
+    result = await build_frame(spec, root=tmp_path)
+    folder = Path(result['directory'])
+    bodies = json.loads((folder / 'semantic-map.json').read_text())['bodies']
+    assert {'rear_chain_left','extra_tube_rinforzo_carro'} <= bodies.keys()
+    measure = json.loads((folder / 'extra_tube_rinforzo_carro-measure.json').read_text())
+    member = solved['extra_tubes'][0]
+    start = [coordinate * .5 for coordinate in solved['points']['seat_top']]
+    stay = solved['rear_triangle']['stays']['chain_left']['segments'][0]
+    end = [a + .65*(b-a) for a,b in zip(stay['start_mm'], stay['end_mm'])]
+    length = math.dist(start, end)
+    assert measure['total']['volume_mm3'] == pytest.approx(math.pi*(8**2-7.2**2)*length, rel=.001)
+    body, = measure['bodies']
+    assert body['center_of_mass'] == pytest.approx([(a+b)/2 for a,b in zip(start,end)], abs=.001)
+    for axis in range(3):
+        radius_extent = 8*math.sqrt(1-((end[axis]-start[axis])/length)**2)
+        assert body['bbox']['min'][axis] == pytest.approx(min(start[axis],end[axis])-radius_extent, abs=.01)
+        assert body['bbox']['max'][axis] == pytest.approx(max(start[axis],end[axis])+radius_extent, abs=.01)
+    assert member['end'] == pytest.approx(end)
+    validation = json.loads((folder / 'validation.json').read_text())
+    for key in ('native_roundtrip','step_roundtrip'):
+        checks = validation[key]['body_checks']
+        assert checks and all(check['closed'] and check['passed'] for check in checks)
+
+@pytest.mark.asyncio
+async def test_rear_host_edit_through_cli_and_mcp(tmp_path):
+    from bikecraft.specifications import from_geometry
+    raw = json.loads(REAR_HOST.read_text())
+    topology = raw.pop('topology')
+    fixture = from_geometry(FrameSpec.model_validate(raw), origin_format='legacy_v0.1').model_dump(mode='json', exclude_none=True)
+    source = tmp_path / 'rear.json'
+    source.write_text(json.dumps(fixture))
+    changes = {'topology':topology}
+    env = {**os.environ, 'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli = subprocess.run([sys.executable, '-m','bikecraft.cli','geometry',str(source),
+                          '--changes',json.dumps(changes)],env=env,text=True,capture_output=True,check=True)
+    expected = json.loads(cli.stdout)
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        response = await session.call_tool('project_geometry', {'document':fixture,'changes':changes})
+        assert not response.isError
+        assert decode_result(response)['document'] == expected
+        rejected = await session.call_tool('core_execute', {'request':{
+            'contract_version':1, 'operation':'project.geometry',
+            'payload':{'document':expected, 'changes':{'rear_triangle':None}}}})
+        assert not rejected.isError
+        value = decode_result(rejected)
+        assert not value['ok'] and 'result' not in value
+        assert 'declared straight left chainstay' in value['errors'][0]['message']

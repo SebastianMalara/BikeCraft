@@ -4,13 +4,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-const STANDARD_HOSTS: [&str; 6] = [
+const STANDARD_HOSTS: [&str; 7] = [
     "seat_tube",
     "head_tube",
     "top_tube",
     "down_tube",
     "rear_axle",
     "bb_shell",
+    "rear_chain_left",
 ];
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -124,6 +125,40 @@ impl FrameTopology {
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
             let position = |anchor: &Attachment| {
+                if anchor.tube == "rear_chain_left" {
+                    let segments = frame["rear_triangle"]["stays"]["chain_left"]["segments"]
+                        .as_array()
+                        .filter(|s| s.len() == 1 && s[0]["kind"] == "line")
+                        .ok_or_else(|| {
+                            CoreError::geometry(
+                                "rear_chain_left requires a declared straight left chainstay",
+                            )
+                        })?;
+                    let point = |key: &str| -> CoreResult<[f64; 3]> {
+                        let values = segments[0][key]
+                            .as_array()
+                            .filter(|v| v.len() == 3)
+                            .ok_or_else(|| {
+                                CoreError::geometry("Invalid left chainstay centerline")
+                            })?;
+                        Ok([
+                            values[0].as_f64().ok_or_else(|| {
+                                CoreError::geometry("Invalid left chainstay centerline")
+                            })?,
+                            values[1].as_f64().ok_or_else(|| {
+                                CoreError::geometry("Invalid left chainstay centerline")
+                            })?,
+                            values[2].as_f64().ok_or_else(|| {
+                                CoreError::geometry("Invalid left chainstay centerline")
+                            })?,
+                        ])
+                    };
+                    let start = point("start_mm")?;
+                    let end = point("end_mm")?;
+                    return Ok(std::array::from_fn(|i| {
+                        start[i] + (end[i] - start[i]) * anchor.fraction
+                    }));
+                }
                 if anchor.tube == "bb_shell" {
                     let bb = frame["points"]["bb"]
                         .as_array()

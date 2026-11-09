@@ -181,11 +181,11 @@ def solve(spec: FrameSpec):
         result['theoretical_datums'] = ['down_head_joint']
     if not spec.has_top_tube:
         points['top_seat_joint'] = top_seat
-    if spec.topology and spec.topology.extra_tubes:
-        from .frame_topology import resolve_extra_tubes
-        result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)
     if spec.rear_triangle is not None:
         result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle,points['bb'],st,rear,spec.rear_old)
         from .rear_clearance import analyze
         result['rear_triangle']['clearance']=analyze(result['rear_triangle'],None,None)
+    if spec.topology and spec.topology.extra_tubes:
+        from .frame_topology import resolve_extra_tubes
+        result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)
     return result
