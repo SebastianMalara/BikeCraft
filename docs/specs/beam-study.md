@@ -128,5 +128,15 @@ controlla fori, asse e intersezioni grezze tubo–piastra. Restano fuori ruota,
 mozzo, saldature, sgolature e verifiche costruttive. Il controllo è specifico
 dello studio beam: il grafo telaio generale resta limitato ai membri e datum
 supportati. [Test](../../tests/test_beam_plate_path.py)
+### Export FreeCAD e STEP del beam esplicito
+
+Il profilo `explicit-beam-graph-v1` esporta i membri dichiarati dello studio
+beam senza piantone: canotto, scatola movimento e tubi beam. Non usa il
+supporto posteriore e non inventa piastre o foderi. La fixture
+[`beam-seatless-export-study.json`](../../examples/beam-seatless-export-study.json)
+è riaperta in FreeCAD 1.1.4 con otto corpi e otto solidi STEP; il supporto
+posteriore resta fuori dal profilo e viene rifiutato esplicitamente. Il telaio
+ordinario senza piantone resta un contratto di sola connettività.
+
 La risoluzione dei membri usa il core nativo; la validazione del percorso e
 il costruttore beam restano nell'adattatore Python host, non in WebAssembly.

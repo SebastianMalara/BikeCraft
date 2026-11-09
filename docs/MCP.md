@@ -106,6 +106,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
 | `freecad_build` | document | File nativo `.FCStd` verificato per i profili supportati. [Perimetro e runtime](specs/freecad-export.md) |
 | `freecad_step` | document | STEP dei solidi, riaperto in FreeCAD e verificato in millimetri. Il rapporto include SHA-256 e numero di corpi verificati. [Perimetro e runtime](specs/freecad-export.md) |
+| `freecad_build` / `freecad_step` | document beam salvato senza supporto posteriore | Profilo `explicit-beam-graph-v1`: otto membri dichiarati senza piantone. Il supporto posteriore è rifiutato. [Perimetro](specs/beam-study.md#export-freecad-e-step-del-beam-esplicito) |
 | `project_wizard` | action, draft, answers e move facoltativi | Avvio, ripresa, modifica e conferma della [bozza portabile](specs/project-wizard.md) |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |

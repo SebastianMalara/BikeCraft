@@ -172,12 +172,51 @@ def _bakfiets_freecad_plan(document):
     return plan
 
 
+def _beam_freecad_plan(document):
+    """Reuse the validated beam member graph; no standard seat tube is modeled."""
+    from .beam_study import load_beam_document
+
+    study, beam = load_beam_document(document)
+    if 'rear_support' in beam:
+        raise ValueError('FreeCAD beam profile does not support rear support.')
+    frame = study.reference_assembly.frame.model_dump(mode='json')
+    geometry = frame['geometry']
+    datums = native_runtime.run('frame.interfaces', {'document': frame})['datums']
+    head_bottom, head_top = beam['head_bottom_mm'], beam['head_top_mm']
+    length = norm(sub(head_top, head_bottom))
+    lower = geometry['head_od'] / 2
+    upper = (geometry.get('head_upper_od') or geometry['head_od']) / 2
+    bore = geometry['head_id'] / 2
+    bb_bore = geometry['bb_bore'] if geometry['bb_bore'] is not None else geometry['bb_od'] - 4
+    bodies = [
+        _revolution('Head_tube_PROXY', head_bottom, head_top,
+                    [[0, lower], [length, upper], [length, bore], [0, bore]]),
+        {'name': 'BB_shell_PROXY', 'kind': 'bb_shell', 'width': geometry['bb_width'],
+         'diameter': geometry['bb_od'], 'bore': bb_bore},
+    ]
+    for member in beam['members']:
+        body = 'extra_tube_' + member['id'].replace('-', '_')
+        bodies.append(_constant_tube(body, {'radius': None,
+                                           'points': [member['start'], member['end']]},
+                                     member['diameter_mm'], member['wall_mm']))
+    expected = set(beam['modeled_bodies'])
+    actual = {body['name'] for body in bodies}
+    if expected != actual:
+        raise ValueError('FreeCAD beam body inventory differs from the beam CAD plan.')
+    return {'version': 1, 'units': 'mm',
+            'label': geometry['name'], 'profile': 'explicit-beam-graph-v1',
+            'datums': datums, 'bodies': bodies,
+            'limitations': beam['limitations']}
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document, dict) and document.get('kind') == 'tandem':
         return _tandem_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'bakfiets':
         return _bakfiets_freecad_plan(document)
+    if isinstance(document, dict) and document.get('kind') == 'beam':
+        return _beam_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized

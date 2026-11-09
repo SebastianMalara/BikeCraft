@@ -31,6 +31,27 @@ cuscinetti o saldature; il risultato non certifica montaggio, resistenza o
 fabbricazione. CLI e MCP accettano il documento portabile dello studio. In
 Studio il dialogo cargo esporta lo stesso documento per entrambi i profili.
 
+Per uno studio beam esplicito senza piantone e senza supporto posteriore è
+disponibile un profilo separato:
+
+```sh
+bikecraft freecad-build examples/beam-seatless-export-study.json beam-seatless.FCStd
+bikecraft freecad-step examples/beam-seatless-export-study.json beam-seatless.step
+```
+
+Il profilo `explicit-beam-graph-v1` contiene soltanto i membri dichiarati:
+canotto, scatola del movimento e sei tubi beam (base, frontale, due catene e
+due posteriori). Non crea un tubo sella, un fodero o una piastra non
+dichiarati. Il supporto posteriore del beam è rifiutato da questo profilo;
+restano fuori ruota, forcella e giunzioni fisiche. La fixture è riaperta in
+FreeCAD 1.1.4 con otto corpi e otto solidi STEP. Il telaio ordinario seatless
+non è ancora un profilo costruttivo completo: la sola connettività non basta
+per esportarlo. La fixture mixte base (`mixte-study.json`) era già esportabile
+con il profilo `frame` e non viene ripetuta come caso nuovo; il carro
+dichiarato di `mixte-rear-stay-study.json` resta fuori dal profilo FreeCAD. Il
+caso costruttivo nuovo è quindi il beam esplicito, con membri dichiarati e
+senza piantone.
+
 Per lo studio tandem salvato a diamante rigido o step-through nel perimetro
 [documentato](tandem-study.md), senza tubi personalizzati,
 manicotti o carro speciale, è disponibile anche:

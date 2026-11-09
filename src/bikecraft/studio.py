@@ -537,6 +537,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                         profiles = ('nominal-long-john-v1', 'nominal-long-john-bucket-v1')
                     elif kind == 'tandem':
                         profiles = ('nominal-planar-tandem-v1',)
+                    elif kind == 'beam':
+                        profiles = ('explicit-beam-graph-v1',)
                     else:
                         native_runtime.preview(document)
                         profiles = ('frame', 'frame_and_wheels', 'frame_wheels_and_front_end')
