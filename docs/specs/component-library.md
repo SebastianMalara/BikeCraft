@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il registro comprende ventisette famiglie: ruota, pneumatico, forcella, forcella sospesa, serie sterzo, attacco, manubrio, reggisella, sella, guarnitura, cassetta, pedali, freno a disco, pattini freno a cerchio, pompa da telaio, parafango, portapacchi posteriore, piastre dei forcellini posteriori, ponticelli del carro, manicotti del piantone, borsa da telaio, borsa laterale, borraccia, batteria, guida cavo e deragliatori anteriore e posteriore. Ruote, freni, pattini e parafanghi hanno destinazioni anteriore e posteriore; le borse laterali hanno destinazioni sinistra e destra, per trentadue destinazioni fisse complessive; borraccia e guida cavo usano destinazioni per ID di attacco o guida. Le parti fornite sono generiche; il registro e i campi effettivi sono in [component_library.json](../../src/bikecraft/data/component_library.json).
+Il [registro delle famiglie](../../src/bikecraft/data/component_library.json) è la fonte delle parti supportate, dei campi trasferibili, delle destinazioni fisse e dei modelli di destinazione per ID. Le parti incluse sono generiche. Per consultare il numero corrente di famiglie, preset e destinazioni e le rispettive evidenze usare `bikecraft catalog-coverage` oppure il tool MCP `catalog_coverage`: il rapporto è derivato dal registro e non certifica compatibilità o fonti commerciali.
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -221,3 +221,11 @@ e diametro nominale del perno a una trasmissione già configurata. Conserva
 corone, cassetta, linee catena, rapporto selezionato e fase. Poiché condivide
 quote con `crankset`, applicare uno dei due sostituisce il legame dell'altro,
 se presente. L'inviluppo è generico e non verifica interfaccia o compatibilità.
+
+Il preset `chainring_set` trasferisce, nell'ordine, denti e spessore delle
+corone, soltanto quando il loro numero coincide con la trasmissione installata.
+Conserva le linee catena, la selezione, il passo, eventuali diametri esterni e
+bulloneria dichiarati e il resto della trasmissione; i vincoli geometrici sono
+rivalidati prima dell'applicazione. Può convivere con `crank_arms`; l'applicazione
+di un `crankset` sovrapposto sostituisce entrambi i legami con avviso. Quote e
+preset generici non verificano interfaccia, foratura o compatibilità.

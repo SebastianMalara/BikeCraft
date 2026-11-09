@@ -16,7 +16,7 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 
-OVERLAPPING_WHEEL_SLOTS = {'crank_arms':('crankset',), 'crankset':('crank_arms',), 'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
+OVERLAPPING_WHEEL_SLOTS = {'crank_arms':('crankset',), 'chainring_set':('crankset',), 'crankset':('crank_arms','chainring_set'), 'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
                            'rim_front':('wheel_front',), 'rim_rear':('wheel_rear',),
                            'hub_front':('wheel_front',), 'hub_rear':('wheel_rear',),
                            'wheel_front':('tire_front','rim_front','hub_front'), 'wheel_rear':('tire_rear','rim_rear','hub_rear')}
@@ -124,6 +124,13 @@ def validate_preset(value, *, allow_unsupported=False):
         checked=FrontEndSpec.model_validate(front)
         frame=FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
         if checked.suspension: checked.suspension.mounted_length(frame)
+    elif family=='chainring_set':
+        shapes=params['chainring_shapes']
+        if not 1 <= len(shapes) <= 3: raise ValueError('A chainring set requires one to three rings.')
+        drive=DrivetrainSpec().model_dump(mode='json')
+        drive['chainrings']=[{**shape,'chainline_mm':20+30*i} for i,shape in enumerate(shapes)]
+        drive['selected_chainring']=0
+        DrivetrainSpec.model_validate(drive)
     elif family=='front_derailleur':
         from .front_derailleur import FrontDerailleurSpec
         FrontDerailleurSpec.model_validate(params)
@@ -228,6 +235,9 @@ def parameters(document,slot):
         if item is None: raise ValueError('Configure the selected accessory mount as a bottle.')
         data=item.model_dump(mode='json')
     elif family in ('wheel','tire','rim','hub'): data=getattr(document.wheels,slot.split('_',1)[1]).model_dump(mode='json')
+    elif family=='chainring_set':
+        if document.drivetrain is None: raise ValueError('Configure a drivetrain before applying a chainring set.')
+        return {'chainring_shapes':[{'teeth':ring.teeth,'thickness_mm':ring.thickness_mm} for ring in document.drivetrain.chainrings]}
     elif family=='front_derailleur':
         if document.drivetrain is None or document.drivetrain.front_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.front_derailleur.model_dump(mode='json')
@@ -354,7 +364,7 @@ def apply(document,slot,preset):
         warnings.append('The existing fork preset binding will be replaced.')
     overlap=OVERLAPPING_WHEEL_SLOTS.get(slot,())
     if any(other in existing_bindings for other in overlap):
-        warnings.append('The existing crank or crankset preset binding will be replaced.' if slot in ('crank_arms','crankset') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
+        warnings.append('The existing overlapping drivetrain preset bindings will be replaced.' if slot in ('crank_arms','crankset','chainring_set') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -371,6 +381,9 @@ def apply(document,slot,preset):
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
     if family in ('cable_guide','cable_port','cable_stop'): parameters(doc,slot)
+    if family=='chainring_set':
+        parameters(doc,slot)
+        if len(doc.drivetrain.chainrings)!=len(preset['parameters']['chainring_shapes']): raise ValueError('The chainring count must match the installed drivetrain.')
     if family=='crank_arms' and doc.drivetrain is None: raise ValueError('Configure a drivetrain before applying crank arms.')
     if family in ('bottle','bottle_cage','accessory_boss','crank_arms'): parameters(doc,slot)
     if slot=='hub_rear' and doc.frame.geometry.rear_triangle is not None:
@@ -433,6 +446,9 @@ def apply(document,slot,preset):
     elif family in ('wheel','tire','rim','hub'): kwargs['wheel_changes']={slot.split('_',1)[1]:group_changes}
     elif family in ('disc_brake','disc_caliper'): kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.split('_',1)[1]:group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
+    elif family=='chainring_set':
+        rings=[{**ring.model_dump(mode='json'),**shape} for ring,shape in zip(doc.drivetrain.chainrings,group_changes['chainring_shapes'])]
+        kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'chainrings':rings}
     elif family=='front_derailleur':
         previous=doc.drivetrain.front_derailleur.model_dump(mode='json') if doc.drivetrain.front_derailleur else {}
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'front_derailleur':{**previous,**group_changes}}
@@ -542,6 +558,7 @@ def apply(document,slot,preset):
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')
     if family=='rack_load': warnings.append('Generic rack load envelope only; restraint, capacity and compatibility are not verified.')
     if family=='pannier': warnings.append('Generic pannier envelope only; mounting, load capacity and compatibility are not verified.')
+    if family=='chainring_set': warnings.append('Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified.')
     if family=='crank_arms': warnings.append('Generic crank envelope only; spindle interface, mounting and compatibility are not verified.')
     if family in ('crankset','cassette'): warnings.append('Chain pitch is shared by chainrings and cassette; chain compatibility is not verified.')
     before=original.model_dump(mode='json');after=doc.model_dump(mode='json')

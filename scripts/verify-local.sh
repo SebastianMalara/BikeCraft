@@ -98,6 +98,7 @@ verify cage-library "$node_bin" scripts/studio_cage_library_smoke.cjs
 verify boss-library "$node_bin" scripts/studio_boss_library_smoke.cjs
 verify caliper-library "$node_bin" scripts/studio_caliper_library_smoke.cjs
 verify crank-library "$node_bin" scripts/studio_crank_library_smoke.cjs
+verify chainring-library "$node_bin" scripts/studio_chainring_library_smoke.cjs
 verify bag-pdf "$node_bin" scripts/studio_bag_pdf_smoke.cjs
 verify cable-guide-library "$node_bin" scripts/studio_cable_guide_library_smoke.cjs
 verify cable-port-library "$node_bin" scripts/studio_cable_port_library_smoke.cjs

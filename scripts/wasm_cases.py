@@ -440,6 +440,12 @@ def main():
             add('library-guide-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
             narrow_guide=copy.deepcopy(preset);narrow_guide['parameters']['width_mm']=2
             add('library-guide-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_guide})
+        elif preset['family'] == 'chainring_set':
+            target = execute({'contract_version':1,'operation':'assembly.drivetrain','payload':{'document':road,'changes':{'selected_chainring':1}}})['result']['document']
+            add('library-chainring-set-extract','component.extract',{'document':target,'slot':slot,'id':'ring-copy','name':'Ring copy'})
+            add('library-chainring-set-no-drive','component.apply',{'document':road,'slot':slot,'preset':preset})
+            one=execute({'contract_version':1,'operation':'assembly.drivetrain','payload':{'document':road,'changes':{'chainrings':[{'teeth':40,'chainline_mm':47.5,'thickness_mm':3}]}}})['result']['document']
+            add('library-chainring-set-count','component.apply',{'document':one,'slot':slot,'preset':preset})
         elif preset['family'] == 'crank_arms':
             target = execute({'contract_version':1,'operation':'assembly.drivetrain','payload':{'document':road,'changes':{'crank_phase_deg':35,'selected_chainring':1}}})['result']['document']
             add('library-crank-arms-extract','component.extract',{'document':target,'slot':slot,'id':'crank-copy','name':'Crank copy'})

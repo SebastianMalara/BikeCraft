@@ -1109,7 +1109,7 @@ def test_crank_arms_preserve_chainrings_and_replace_overlapping_binding(engine):
     for k in ('chainrings','cassette','selected_chainring','selected_cog','chain_pitch_mm','crank_phase_deg','cadence_rpm','pedal_length_mm'):
         assert after['drivetrain'][k]==before['drivetrain'][k]
     assert 'crankset' not in after['component_presets'] and 'crank_arms' in after['component_presets']
-    assert 'The existing crank or crankset preset binding will be replaced.' in outcome['warnings']
+    assert 'The existing overlapping drivetrain preset bindings will be replaced.' in outcome['warnings']
     extracted=call(engine,'component.extract',{'document':after,'slot':'crank_arms','id':'copy','name':'Copy'})['preset']
     assert extracted['parameters']==item['parameters']
     assert call(engine,'component.inspect',{'document':after})['bindings'][0]['status']=='matching'
@@ -1118,4 +1118,37 @@ def test_crank_arms_preserve_chainrings_and_replace_overlapping_binding(engine):
     assert after['drivetrain']['q_factor_mm']==150
     reverse=call(engine,'component.apply',{'document':after,'slot':'crankset','preset':preset('crankset')})
     assert 'crank_arms' not in reverse['document']['component_presets']
-    assert 'The existing crank or crankset preset binding will be replaced.' in reverse['warnings']
+    assert 'The existing overlapping drivetrain preset bindings will be replaced.' in reverse['warnings']
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_chainring_set_preserves_installation_and_coexists_with_cranks(engine):
+    item=preset('chainring_set'); call(engine,'component.apply',{'document':frame(),'slot':'chainring_set','preset':item},ok=False)
+    source=call(engine,'assembly.drivetrain',{'document':frame(),'changes':{'crank_phase_deg':35,'selected_chainring':1,'selected_cog':2,'chainrings':[{'teeth':42,'chainline_mm':49,'thickness_mm':2.5,'outer_diameter_mm':190,'bolt_heads':{'count':4,'bolt_circle_mm':60,'head_diameter_mm':5,'inward_projection_mm':3}},{'teeth':26,'chainline_mm':43,'thickness_mm':2.4}]}})['document']
+    source=call(engine,'component.apply',{'document':source,'slot':'crank_arms','preset':preset('crank_arms')})['document']
+    before=copy.deepcopy(source); result=call(engine,'component.apply',{'document':source,'slot':'chainring_set','preset':item})['document']
+    assert source==before
+    old=before['drivetrain'];new=result['drivetrain']
+    for key in ('crank_phase_deg','chain_pitch_mm','cassette','selected_cog','selected_chainring','crank_length_mm','q_factor_mm'):
+        assert new[key]==old[key]
+    assert [r['teeth'] for r in new['chainrings']]==[40,24]
+    assert [r['chainline_mm'] for r in new['chainrings']]==[49,43]
+    assert new['chainrings'][0]['outer_diameter_mm']==190
+    assert new['chainrings'][0]['bolt_heads']==old['chainrings'][0]['bolt_heads']
+    assert set(result['component_presets'])=={'crank_arms','chainring_set'}
+    assert call(engine,'component.extract',{'document':result,'slot':'chainring_set','id':'copy','name':'Copy'})['preset']['parameters']==item['parameters']
+    assert all(row['status']=='matching' for row in call(engine,'component.inspect',{'document':result})['bindings'])
+    one=copy.deepcopy(source);one['drivetrain']['chainrings']=one['drivetrain']['chainrings'][:1];one['drivetrain']['selected_chainring']=0
+    call(engine,'component.apply',{'document':one,'slot':'chainring_set','preset':item},ok=False)
+    assert one['drivetrain']['chainrings'][0]['teeth']==42
+    too_large=copy.deepcopy(item);too_large['parameters']['chainring_shapes'][0]['teeth']=90
+    call(engine,'component.apply',{'document':source,'slot':'chainring_set','preset':too_large},ok=False)
+    reverse=call(engine,'component.apply',{'document':result,'slot':'crankset','preset':preset('crankset')})
+    assert 'crank_arms' not in reverse['document']['component_presets'] and 'chainring_set' not in reverse['document']['component_presets']
+    assert 'The existing overlapping drivetrain preset bindings will be replaced.' in reverse['warnings']
+    forward=call(engine,'component.apply',{'document':reverse['document'],'slot':'chainring_set','preset':item})
+    assert 'crankset' not in forward['document']['component_presets']
+    assert 'The existing overlapping drivetrain preset bindings will be replaced.' in forward['warnings']
+    for shapes in ([],item['parameters']['chainring_shapes']*2):
+        invalid=copy.deepcopy(item);invalid['parameters']['chainring_shapes']=shapes
+        invalid['evidence']={f'/parameters/chainring_shapes/{i}/{key}':{'basis':'assumed','reference':None,'note':'test'} for i in range(len(shapes)) for key in ('teeth','thickness_mm')}
+        call(engine,'component.validate',{'preset':invalid},ok=False)

@@ -91,8 +91,8 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
 }
 fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
-        "crank_arms" => &["crankset"],
-        "crankset" => &["crank_arms"],
+        "crank_arms" | "chainring_set" => &["crankset"],
+        "crankset" => &["crank_arms", "chainring_set"],
         "tire_front" | "rim_front" | "hub_front" => &["wheel_front"],
         "tire_rear" | "rim_rear" | "hub_rear" => &["wheel_rear"],
         "wheel_front" => &["tire_front", "rim_front", "hub_front"],
@@ -384,6 +384,29 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 suspension.mounted_length(&spec)?;
             }
         }
+        "chainring_set" => {
+            let shapes = params["chainring_shapes"]
+                .as_array()
+                .filter(|v| (1..=3).contains(&v.len()))
+                .ok_or_else(|| {
+                    CoreError::geometry("A chainring set requires one to three rings.")
+                })?;
+            let mut drive = json!(Drivetrain::default());
+            drive["chainrings"] = Value::Array(
+                shapes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, shape)| {
+                        let mut ring = shape.clone();
+                        ring["chainline_mm"] = json!(20 + 30 * i);
+                        ring
+                    })
+                    .collect(),
+            );
+            drive["selected_chainring"] = json!(0);
+            let drive: Drivetrain = parse(drive)?;
+            model_error(drive.validate())?;
+        }
         "front_derailleur" => {
             let mut drive = json!(Drivetrain::default());
             drive["front_derailleur"] = value["parameters"].clone();
@@ -651,6 +674,15 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             })?
     } else if matches!(name, "wheel" | "tire" | "rim" | "hub") {
         &document["wheels"][slot.split_once('_').unwrap().1]
+    } else if name == "chainring_set" {
+        let rings = document["drivetrain"]["chainrings"]
+            .as_array()
+            .ok_or_else(|| {
+                CoreError::geometry("Configure a drivetrain before applying a chainring set.")
+            })?;
+        return Ok(
+            json!({"chainring_shapes":rings.iter().map(|ring| json!({"teeth":ring["teeth"],"thickness_mm":ring["thickness_mm"]})).collect::<Vec<_>>()}),
+        );
     } else if name == "front_derailleur" {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
@@ -909,23 +941,25 @@ pub fn apply(
         .iter()
         .any(|other| original["component_presets"].get(*other).is_some())
     {
-        warnings.push(if slot == "crank_arms" || slot == "crankset" {
-            "The existing crank or crankset preset binding will be replaced."
-        } else if slot.starts_with("hub_")
-            || overlap.iter().any(|other| {
-                other.starts_with("hub_") && original["component_presets"].get(*other).is_some()
-            })
-        {
-            "The overlapping wheel or component preset bindings will be replaced."
-        } else if slot.starts_with("rim_")
-            || overlap.iter().any(|other| {
-                other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
-            })
-        {
-            "The overlapping wheel, tire or rim preset bindings will be replaced."
-        } else {
-            "The overlapping wheel or tire preset binding will be replaced."
-        });
+        warnings.push(
+            if slot == "crank_arms" || slot == "crankset" || slot == "chainring_set" {
+                "The existing overlapping drivetrain preset bindings will be replaced."
+            } else if slot.starts_with("hub_")
+                || overlap.iter().any(|other| {
+                    other.starts_with("hub_") && original["component_presets"].get(*other).is_some()
+                })
+            {
+                "The overlapping wheel or component preset bindings will be replaced."
+            } else if slot.starts_with("rim_")
+                || overlap.iter().any(|other| {
+                    other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
+                })
+            {
+                "The overlapping wheel, tire or rim preset bindings will be replaced."
+            } else {
+                "The overlapping wheel or tire preset binding will be replaced."
+            },
+        );
     }
     if original.get("assembly_version").is_none() {
         warnings.push("Promoted frame to assembly with generic wheel assumptions.");
@@ -944,6 +978,17 @@ pub fn apply(
         warnings.push(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
+    }
+    if family == "chainring_set" {
+        parameters(&doc, slot)?;
+        if doc["drivetrain"]["chainrings"].as_array().unwrap().len()
+            != preset["parameters"]["chainring_shapes"]
+                .as_array()
+                .unwrap()
+                .len()
+        {
+            return error("The chainring count must match the installed drivetrain.");
+        }
     }
     if family == "crank_arms" {
         if doc["drivetrain"].is_null() {
@@ -1095,6 +1140,17 @@ pub fn apply(
     } else if family == "disc_brake" || family == "disc_caliper" {
         let side = slot.split_once('_').unwrap().1;
         edits["brake_changes"] = json!({(side): component.clone()});
+    } else if family == "chainring_set" {
+        let mut rings = doc["drivetrain"]["chainrings"].as_array().unwrap().clone();
+        for (ring, shape) in rings
+            .iter_mut()
+            .zip(component["chainring_shapes"].as_array().unwrap())
+        {
+            ring.as_object_mut()
+                .unwrap()
+                .extend(shape.as_object().unwrap().clone());
+        }
+        edits["drivetrain_changes"] = json!({"chainrings":rings});
     } else if family == "front_derailleur" {
         let mut pose = doc["drivetrain"]["front_derailleur"]
             .as_object()
@@ -1367,6 +1423,9 @@ pub fn apply(
     }
     if family == "rear_rack" {
         warnings.push("Generic rack envelope only; mounting, load capacity and compatibility are not verified.");
+    }
+    if family == "chainring_set" {
+        warnings.push("Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified.");
     }
     if family == "crank_arms" {
         warnings.push("Generic crank envelope only; spindle interface, mounting and compatibility are not verified.");

@@ -148,6 +148,17 @@
       "generator_version": "seating-0.3.0"
     },
     {
+      "family": "chainring_set",
+      "label": "Corone",
+      "slots": [
+        "chainring_set"
+      ],
+      "parameter_fields": [
+        "chainring_shapes"
+      ],
+      "generator_version": "drivetrain-0.1.0"
+    },
+    {
       "family": "crank_arms",
       "label": "Pedivelle e perno",
       "slots": [
@@ -1061,6 +1072,49 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-chainring-set",
+      "revision": 1,
+      "name": "Coppia corone generiche",
+      "family": "chainring_set",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "chainring_shapes": [
+          {
+            "teeth": 40,
+            "thickness_mm": 3.0
+          },
+          {
+            "teeth": 24,
+            "thickness_mm": 3.0
+          }
+        ]
+      },
+      "evidence": {
+        "/parameters/chainring_shapes/0/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified."
+        },
+        "/parameters/chainring_shapes/0/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified."
+        },
+        "/parameters/chainring_shapes/1/teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified."
+        },
+        "/parameters/chainring_shapes/1/thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified."
         }
       }
     },

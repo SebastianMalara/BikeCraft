@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "crank_arms", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "disc_caliper", "caliper_front", "caliper_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "accessory_boss", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "crank_arms", "chainring_set", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "disc_caliper", "caliper_front", "caliper_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "accessory_boss", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -15,7 +15,7 @@ const fields = new Set([
   "handlebar_clamp_diameter_mm", "handlebar_kind", "drop_width_mm", "drop_reach_mm", "drop_depth_mm", "drop_flare_deg", "drop_tail_mm",
   "handlebar_width_mm", "handlebar_sweep_deg", "handlebar_rise_mm", "post_kind", "post_diameter_mm", "minimum_insertion_mm", "dropper_travel_mm",
   "post_setback_mm", "saddle_length_mm", "saddle_width_mm", "saddle_thickness_mm", "rail_to_top_mm", "crank_length_mm", "q_factor_mm",
-  "crank_arm_width_mm", "crank_arm_thickness_mm", "spindle_diameter_mm", "chain_pitch_mm", "chainrings", "cassette", "teeth",
+  "crank_arm_width_mm", "crank_arm_thickness_mm", "spindle_diameter_mm", "chain_pitch_mm", "chainrings", "chainring_shapes", "cassette", "teeth",
   "chainline_mm", "thickness_mm", "outer_diameter_mm", "bolt_heads", "bolt_circle_mm", "head_diameter_mm", "inward_projection_mm",
   "phase_offset_deg", "pedal_length_mm", "pedal_width_mm", "pedal_thickness_mm", "front_bsd", "rear_bsd", "front_tire_height",
   "rear_tire_height", "rear_tire_width", "brakes", "pad_height_mm", "pad_length_mm", "rotor_diameter_mm", "rotor_thickness_mm", "track_width_mm", "caliper_envelope", "radial_length_mm", "cheek_thickness_mm", "tangential_width_mm",
@@ -42,6 +42,8 @@ const warningsByMessage = new Map([
   ["Generic rim envelope only; tire and hub compatibility are not certified.", "library.warning.rim"],
   ["Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.", "library.bbShell.warning"],
   ["Generic cable guide envelope only; mounting and compatibility are not verified.", "library.warning.cableGuide"],
+  ["Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified.", "library.warning.chainringSet"],
+  ["The existing overlapping drivetrain preset bindings will be replaced.", "library.warning.driveBinding"],
   ["Generic crank envelope only; spindle interface, mounting and compatibility are not verified.", "library.warning.crankArms"],
   ["The existing crank or crankset preset binding will be replaced.", "library.warning.crankBinding"],
   ["Generic caliper envelope only; shape, mounting and compatibility are not verified.", "library.warning.discCaliper"],
@@ -85,6 +87,8 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Configure a drivetrain before applying a chainring set.", "library.error.crankArmsTarget"],
+  ["The chainring count must match the installed drivetrain.", "library.error.chainringCount"],
   ["Configure a drivetrain before applying crank arms.", "library.error.crankArmsTarget"],
   ["Rack load must remain within the rack deck. Adjust the load position or dimensions.", "library.error.rackLoadSupport"],
   ["Configure the selected cable stop before applying a preset.", "library.cableStop.noTarget"],
@@ -149,8 +153,8 @@ function shortCode(name) {
 function describeChange(path) {
   const names = path.split("/").filter(Boolean).map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"));
   const index = names.findIndex((part) => /^\d+$/.test(part));
-  if (index > 0 && ["chainrings", "cassette"].includes(names[index - 1])) {
-    const key = names[index - 1] === "chainrings" ? "library.chainring" : "library.sprocket";
+  if (index > 0 && ["chainrings", "chainring_shapes", "cassette"].includes(names[index - 1])) {
+    const key = names[index - 1] !== "cassette" ? "library.chainring" : "library.sprocket";
     return [text(key, {index:number(Number(names[index]) + 1, 0)}), fieldName(names.at(-1))].join(" · ");
   }
   if (names[0] === "parameters") names.shift();
@@ -190,7 +194,7 @@ function reviewRow(path, description, evidence) {
   value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
-    const note = evidence.note === "Generic crank envelope only; spindle interface, mounting and compatibility are not verified." ? text("library.warning.crankArms") : evidence.note === "Generic caliper envelope only; shape, mounting and compatibility are not verified." ? text("library.warning.discCaliper") : evidence.note === "Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified." ? text("library.warning.accessoryBoss") : evidence.note === "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified." ? text("library.warning.bottleCage") : evidence.note === "Generic rack load envelope; restraint, capacity and compatibility are not verified." ? text("library.warning.rackLoad") : evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
+    const note = evidence.note === "Generic chainring study dimensions; mounting, bolt pattern and compatibility are not verified." ? text("library.warning.chainringSet") : evidence.note === "Generic crank envelope only; spindle interface, mounting and compatibility are not verified." ? text("library.warning.crankArms") : evidence.note === "Generic caliper envelope only; shape, mounting and compatibility are not verified." ? text("library.warning.discCaliper") : evidence.note === "Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified." ? text("library.warning.accessoryBoss") : evidence.note === "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified." ? text("library.warning.bottleCage") : evidence.note === "Generic rack load envelope; restraint, capacity and compatibility are not verified." ? text("library.warning.rackLoad") : evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
       ? text("library.evidenceExtracted")
       : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         ? text("library.bbShell.note") : evidence.note;
@@ -483,6 +487,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     if (!personal && preset.id === "generic-cable-stop" && preset.revision === 1) return text("library.builtin.cableStop");
     if (!personal && preset.id === "generic-cable-port" && preset.revision === 1) return text("library.builtin.cablePort");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");
+    if (!personal && preset.id === "generic-chainring-set" && preset.revision === 1) return text("library.builtin.chainringSet");
     if (!personal && preset.id === "generic-crank-arms" && preset.revision === 1) return text("library.builtin.crankArms");
     if (!personal && preset.id === "generic-disc-caliper" && preset.revision === 1) return text("library.builtin.discCaliper");
     if (!personal && preset.id === "generic-accessory-boss" && preset.revision === 1) return text("library.builtin.accessoryBoss");
