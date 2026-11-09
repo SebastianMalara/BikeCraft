@@ -77,6 +77,22 @@ I rinforzi della fixture sono grezzi che possono intersecare altri corpi;
 non sono verificate giunzioni, accessibilità, resistenza o costruibilità.
 Non è un telaio beam né un grafo generale completo.
 
+### Telaio aperto con asta ramificata
+
+La [fixture aperta ramificata](../../examples/open-branched-frame-study.json)
+omette sia l'orizzontale sia l'obliquo. Un'asta diritta collega le assi di
+piantone e sterzo; un secondo tubo collega il centro nominale della scatola
+movimento al 45% della prima asta. Il progetto elenca il ramo prima del suo
+ospite, per verificare la risoluzione delle dipendenze. Il rapporto dichiara
+un gruppo nominale con piantone, sterzo e le due aste.
+
+Disegno, distinta, CLI, MCP e Studio usano lo stesso progetto. La prova CAD
+riapre nativo e STEP e verifica corpi, centri, ingombri e volumi nominali;
+l'assenza di entrambi i tubi standard non genera assegnazioni colore vuote.
+Le aste sono grezzi cavi a estremità piane: non sono verificate sgolature,
+contatto, saldature, spazio componenti, resistenza o costruibilità. Questo è
+uno studio topologico sintetico, non un telaio beam completo. [Prove](../../tests/test_frame_topology.py)
+
 ### Connettività nominale
 
 In Studio, apri **Tubi e costruzione → Topologia del telaio → Collegamenti

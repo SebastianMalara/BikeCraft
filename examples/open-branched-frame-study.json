@@ -1,0 +1,29 @@
+{
+  "name": "Studio aperto a telaio ramificato",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "source_id": "bikecraft-study",
+  "topology": {
+    "omit_top_tube": true,
+    "omit_down_tube": true,
+    "extra_tubes": [
+      {
+        "id": "montante-ramo",
+        "start": {"tube": "bb_shell", "fraction": 0.5},
+        "end": {"tube": "trave-principale", "fraction": 0.45},
+        "diameter_mm": 25.4,
+        "wall_mm": 1
+      },
+      {
+        "id": "trave-principale",
+        "start": {"tube": "seat_tube", "fraction": 0.7},
+        "end": {"tube": "head_tube", "fraction": 0.8},
+        "diameter_mm": 31.8,
+        "wall_mm": 1
+      }
+    ]
+  }
+}

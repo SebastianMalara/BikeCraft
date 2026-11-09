@@ -690,3 +690,89 @@ async def test_rear_host_edit_through_cli_and_mcp(tmp_path):
         value = decode_result(rejected)
         assert not value['ok'] and 'result' not in value
         assert 'declared straight left chainstay' in value['errors'][0]['message']
+
+OPEN_BRANCHED = FIXTURE.with_name('open-branched-frame-study.json')
+
+
+def test_open_branched_fixture_geometry_graph_drawing_and_cutlist():
+    raw = json.loads(OPEN_BRANCHED.read_text())
+    spec = FrameSpec.model_validate(raw)
+    py = solve(spec)
+    native = native_runtime.run('frame.solve', {'document':raw})
+    for frame in (py, native):
+        assert not {'top_tube','down_tube'} & frame['tubes'].keys()
+        brace, beam = frame['extra_tubes']
+        assert beam['start'] == pytest.approx([.7*x for x in frame['points']['seat_top']])
+        h0, h1 = (frame['points'][key] for key in ('head_bottom','head_top'))
+        assert beam['end'] == pytest.approx([a+.8*(b-a) for a,b in zip(h0,h1)])
+        assert brace['start'] == pytest.approx([0,0,0])
+        assert brace['end'] == pytest.approx([a+.45*(b-a) for a,b in zip(beam['start'],beam['end'])])
+        for member in (brace, beam):
+            length = math.dist(member['start'],member['end'])
+            assert member['volume_mm3'] == pytest.approx(math.pi * member['wall_mm'] * (member['diameter_mm']-member['wall_mm']) * length)
+    report = native_runtime.run('frame.connectivity', {'document':raw})
+    assert any({'head_tube','bb_shell','seat_tube','extra_tube_montante-ramo','extra_tube_trave-principale'} <= set(group) for group in report['components'])
+    assert any({row['a'],row['b']} == {'extra_tube_montante-ramo','extra_tube_trave-principale'} for row in report['connections'])
+    for view in ('side','top'):
+        svg = draw_frame(spec,view)
+        assert 'data-extra-tube="montante-ramo"' in svg and 'data-extra-tube="trave-principale"' in svg
+        assert 'data-tube="top_tube"' not in svg and 'data-tube="down_tube"' not in svg
+    workshop = native_runtime.run('frame.workshop', {'document':raw})
+    rows = {row['id'] for row in workshop['cutlist']['members']}
+    assert {'extra_tube_montante-ramo','extra_tube_trave-principale'} <= rows
+    assert not {'top_tube','down_tube'} & rows
+    assert FrameSpec.model_validate_json(spec.model_dump_json()).topology == spec.topology
+    plan = compile_frame(spec)
+    assert all(command['params']['bodies'] for command in plan['commands'] if command['command'] == 'appearance.assign')
+
+
+@pytest.mark.asyncio
+async def test_open_branched_fixture_cli_mcp(tmp_path):
+    env = {**os.environ,'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli = subprocess.run([sys.executable,'-m','bikecraft.cli','connectivity',str(OPEN_BRANCHED)],
+                         env=env,text=True,capture_output=True,check=True)
+    expected = json.loads(cli.stdout)
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        raw = json.loads(OPEN_BRANCHED.read_text())
+        from bikecraft.specifications import from_geometry
+        doc = from_geometry(FrameSpec.model_validate(raw),origin_format='legacy_v0.1').model_dump(mode='json',exclude_none=True)
+        result = await session.call_tool('frame_connectivity', {'document':doc})
+        assert not result.isError
+        assert decode_result(result) == expected
+        edited = await session.call_tool('project_geometry', {'document':doc,'changes':{'reach':400}})
+        assert not edited.isError
+        document = decode_result(edited)['document']
+        assert document['geometry']['topology'] == raw['topology']
+        solved = await session.call_tool('core_execute', {'request':{'contract_version':1,'operation':'frame.solve','payload':{'document':document}}})
+        assert not solved.isError and decode_result(solved)['ok']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
+async def test_open_branched_fixture_cad_native_and_step(tmp_path):
+    spec = FrameSpec.model_validate_json(OPEN_BRANCHED.read_text())
+    frame = solve(spec)
+    study = await build_frame(spec,root=tmp_path)
+    folder = Path(study['directory'])
+    bodies = json.loads((folder/'semantic-map.json').read_text())['bodies']
+    assert not {'top_tube','down_tube'} & bodies.keys()
+    assert {'extra_tube_montante_ramo','extra_tube_trave_principale'} <= bodies.keys()
+    for tube in frame['extra_tubes']:
+        name = 'extra_tube_'+tube['id'].replace('-','_')
+        measurement = json.loads((folder/(name+'-measure.json')).read_text())
+        start,end=tube['start'],tube['end']
+        length=math.dist(start,end)
+        radius=tube['diameter_mm']/2
+        assert measurement['total']['volume_mm3'] == pytest.approx(math.pi*tube['wall_mm']*(tube['diameter_mm']-tube['wall_mm'])*length,rel=.001)
+        body, = measurement['bodies']
+        assert body['center_of_mass'] == pytest.approx([(a+b)/2 for a,b in zip(start,end)],abs=.001)
+        for axis in range(3):
+            extent=radius*math.sqrt(1-((end[axis]-start[axis])/length)**2)
+            assert body['bbox']['min'][axis] == pytest.approx(min(start[axis],end[axis])-extent,abs=.01)
+            assert body['bbox']['max'][axis] == pytest.approx(max(start[axis],end[axis])+extent,abs=.01)
+    validation = json.loads((folder/'validation.json').read_text())
+    for kind in ('native_roundtrip','step_roundtrip'):
+        checks=validation[kind]['body_checks']
+        assert checks and all(check['closed'] and check['passed'] for check in checks)

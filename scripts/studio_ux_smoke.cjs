@@ -8064,6 +8064,30 @@ async function exerciseFrameConnectivity(page) {
   await assertNoHorizontalOverflow(page);
 }
 
+async function exerciseOpenBranchedFixture(page) {
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/open-branched-frame-study.json')));
+  assert.equal(loaded.effective_geometry.topology.omit_top_tube,true);
+  assert.equal(loaded.effective_geometry.topology.omit_down_tube,true);
+  for (const id of ['montante-ramo','trave-principale']) assert.equal(await page.locator(`#drawing [data-extra-tube="${id}"]`).count(),1);
+  for (const id of ['top_tube','down_tube']) assert.equal(await page.locator(`#drawing [data-tube="${id}"]`).count(),0);
+  await openPanel(page,'panel-tubes','Enter');
+  const topology=page.locator('#topology-details');
+  if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  const details=page.locator('#connectivity-details');
+  if (!await details.evaluate(el=>el.open)) await details.locator(':scope > summary').press('Enter');
+  await page.locator('#connectivity-run').press('Enter');
+  await page.locator('#connectivity-result').waitFor();
+  assert.equal(await page.locator('#connectivity-groups > li').count(),1);
+  const group=await page.locator('#connectivity-groups').innerText();
+  assert.match(group,/montante-ramo/); assert.match(group,/trave-principale/);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),loaded.document);
+  await assertNoHorizontalOverflow(page);
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer=await fs.readFile(await file.path());
+  const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'open-branched.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.geometry.topology,loaded.document.geometry.topology);
+}
+
 async function exerciseRearChainHost(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -9821,7 +9845,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--uci-only') ? exerciseUci
+    const focusedStudy = process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
+      : process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;
     if (focusedStudy) {

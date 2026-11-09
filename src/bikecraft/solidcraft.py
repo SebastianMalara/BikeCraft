@@ -282,8 +282,10 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
     bodies=[c['params']['body_name'] for c in cmds if c['command'].startswith('solid.') and 'body_name' in c['params']]
     cmds += [command('browser.visibility',folder='sketches',visible=False),
              command('material.assign',bodies=bodies,material='Steel'),
-             command('appearance.assign',bodies=bodies,color='#b9c98e'),
-             command('appearance.assign',bodies=[name for name in ('top_tube', 'down_tube') if name in geometry['tubes']],color='#8cb65a')]
+             command('appearance.assign',bodies=bodies,color='#b9c98e')]
+    standard_tubes = [name for name in ('top_tube', 'down_tube') if name in geometry['tubes']]
+    if standard_tubes:
+        cmds.append(command('appearance.assign',bodies=standard_tubes,color='#8cb65a'))
     cmds += frame_color_commands(bodies, geometry, look)
     rear = geometry.get('rear_triangle') or {}
     flanges = [stay['dropout_flange'] for stay in rear.get('stays', {}).values() if stay.get('dropout_flange')]
