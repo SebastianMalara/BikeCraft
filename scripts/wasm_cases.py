@@ -44,8 +44,16 @@ def main():
         if not name.startswith('assembly_'):
             add(name + '-interfaces', 'frame.interfaces', {'document': document})
             add(name + '-normalize', 'document.normalize', {'document': document})
-    for label, doc in [('standard',documents['road']),('isolated',isolated),('reconnected',reconnected)]:
-        add('connectivity-'+label, 'frame.connectivity', {'document':doc})
+    axle_anchor = copy.deepcopy(reconnected)
+    axle_anchor['topology']['extra_tubes'][0]['start'] = {'tube':'rear_axle','fraction':.5}
+    for label, document in {
+        'standard': documents['road'],
+        'isolated': isolated,
+        'reconnected': reconnected,
+        'axle-datum': axle_anchor,
+        'explicit-rear': json.loads((FIXTURES / 'rear_miters.json').read_text()),
+    }.items():
+        add('connectivity-' + label, 'frame.connectivity', {'document':document})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
@@ -1244,6 +1252,8 @@ def main():
         'standard': 'nominal_connected',
         'isolated': 'nominal_disconnected',
         'reconnected': 'nominal_connected',
+        'axle-datum': 'nominal_disconnected',
+        'explicit-rear': 'nominal_disconnected',
     }
     for label, expected in connectivity_statuses.items():
         result = by_label['connectivity-' + label]

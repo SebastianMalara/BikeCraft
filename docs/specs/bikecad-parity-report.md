@@ -553,3 +553,13 @@ supportati il piantone tondo diritto e gli inviluppi conservativi dei profili
 personalizzati. Il piantone standard curvo viene indicato come non valutato.
 Il rapporto descrive il corridoio nominale nella posa del modello. L’accesso
 fisico generale resta aperto. Il registro dei confronti diretti resta a **3/90**.
+
+### P81 · Connettività nominale dei membri
+
+CLI e MCP distinguono corpi modellati, collegamenti dichiarati e datum
+astratti. Lo sterzo risulta isolato quando mancano entrambi i tubi principali
+e torna connesso con un tubo dichiarato verso il piantone. Un tubo dichiarato
+verso il solo asse posteriore lascia i due gruppi separati. Il rapporto
+distingue i foderi semplificati dalle geometrie esplicite e gli offset dai
+collegamenti. P81 resta parziale per le topologie e gli attacchi ancora
+assenti. Il confronto diretto resta **3/90**. [Contratto e limiti](frame-topology.md#connettività-nominale)
