@@ -34,7 +34,11 @@ def test_native_reference_two_bend_tube_and_seat_axis(kind):
     assert b['continuous_envelope'] == a['continuous_envelope'] == {
         'status':'separated','method':'monotone_planar_sweep','reason':None,
     }
-    assert b['minimum_lateral_wall_bound_mm'] is a['minimum_lateral_wall_bound_mm'] is None
+    if kind in ('round', 'oval'):
+        assert 0 < b['minimum_lateral_wall_bound_mm'] <= b['minimum_section_wall_bound_mm']
+        assert b['minimum_lateral_wall_bound_mm'] == pytest.approx(a['minimum_lateral_wall_bound_mm'], abs=1e-10)
+    else:
+        assert b['minimum_lateral_wall_bound_mm'] is a['minimum_lateral_wall_bound_mm'] is None
     assert b['minimum_lateral_wall_mm'] is a['minimum_lateral_wall_mm'] is None
     assert b['minimum_section_wall_bound_mm'] == pytest.approx(a['minimum_section_wall_bound_mm'])
     assert 0 < b['minimum_section_wall_bound_mm'] <= min(s['section']['wall_mm'] for s in b['stations'])

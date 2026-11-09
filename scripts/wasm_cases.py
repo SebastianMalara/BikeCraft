@@ -1262,6 +1262,10 @@ def main():
         {'fraction':.65, 'offset_mm':-20, 'radius_mm':70},
     ]
     add('tubing-s-bend-lateral-wall', 'frame.solve', {'document':s_bend_document})
+    variable_bend_document = copy.deepcopy(s_bend_document)
+    variable_bend_document['geometry']['tube_overrides']['top_tube']['stations'][1].update(
+        width_mm=50, height_mm=30, wall_mm=.7)
+    add('tubing-variable-bend-wall-bound', 'frame.solve', {'document':variable_bend_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1424,6 +1428,10 @@ def main():
     if (s_bend['continuous_envelope']['status'] != 'separated'
             or abs(s_bend['minimum_lateral_wall_mm'] - .7889515769) > 1e-9):
         raise RuntimeError('The planar S-bend distance differs from the independent section minimum')
+    variable_bend = by_label['tubing-variable-bend-wall-bound']['result']['tubing']['top_tube']
+    if (variable_bend['minimum_lateral_wall_mm'] is not None
+            or not 0 < variable_bend['minimum_lateral_wall_bound_mm'] < variable_bend['minimum_section_wall_bound_mm']):
+        raise RuntimeError('The variable S-bend must retain a distinct conservative lateral wall bound')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

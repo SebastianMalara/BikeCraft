@@ -8391,7 +8391,12 @@ async function exerciseOvalLateralWallBound(page, layout) {
   await section.getByText(/^Minimum distance between walls in the theoretical 3D geometry/).waitFor();
   await member.selectOption('seat_tube');
   assert.equal(await member.inputValue(), 'seat_tube');
-  assert.equal(await bound.isHidden(), true);
+  const curved = result.tubing.seat_tube;
+  assert.ok(curved.minimum_lateral_wall_bound_mm > 0);
+  assert.equal(curved.minimum_lateral_wall_mm, null);
+  const curvedDisplay = new Intl.NumberFormat('en', {maximumFractionDigits:3})
+    .format(Math.floor(curved.minimum_lateral_wall_bound_mm * 1000) / 1000);
+  await section.getByText(labels.en + ' · ' + curvedDisplay + ' mm', {exact:true}).waitFor();
   await section.getByText(/^Cross-section wall lower bound/).waitFor();
   await member.selectOption('down_tube');
   await section.getByText(labels.en + ' · 0.994 mm', {exact:true}).waitFor();

@@ -97,10 +97,12 @@ distinta la validità CAD.
 
 Per un tubo ovale diritto nel piano, a rotazione di sezione costante e
 interamente ricavato dal grezzo, `frame.solve` espone anche
-`minimum_lateral_wall_bound_mm` in CLI, MCP e WASM. È un limite inferiore
-continuo della distanza 3D fra le superfici laterali analitiche prima delle
-lavorazioni, esclusi gli anelli terminali. Il campo è `null` fuori da
-questo ambito o se la pendenza non è finita. In Studio il limite compare
+`minimum_lateral_wall_bound_mm` in CLI, MCP e WASM. Lo stesso campo si
+applica ai profili tondi o ovali variabili su curve che superano il
+controllo continuo planare. È un limite inferiore continuo della
+distanza 3D fra le superfici laterali analitiche prima delle lavorazioni,
+esclusi gli anelli terminali. Il campo è `null` fuori da questi ambiti o
+se non si ottiene un limite positivo e finito. In Studio il limite compare
 nel dettaglio **Sezione del tubo** accanto alle misure in sezione,
 arrotondato per difetto al millesimo di millimetro.
 
@@ -114,6 +116,24 @@ minimizzando rispetto a `d ≥ 0`, si ottiene `b / √(1 + L²)`. Per
 un'ellisse costante il limite coincide con il minimo esatto in sezione,
 raggiunto alla stessa stazione. Il risultato analitico non valuta la
 validità del loft o del file STEP.
+
+Per il tubo curvo variabile, la dimostrazione della distanza firmata
+fornisce `|Δv| ≤ D` per una coppia di punti a distanza 3D `D`.
+Sia `λ` il minimo prodotto scalare tra tangente e corda unitaria,
+moltiplicato per `1 − ingombro radiale massimo / raggio minimo`.
+A offset `v` fisso la coordinata lungo la corda avanza almeno di
+`λ·|Δs|`, mentre cambiare solo l'offset sposta tale coordinata al più
+di `|Δv|`. Quindi `λ·|Δs| ≤ 2D`. Riportando il punto interno alla
+sezione esterna con lo stesso azimut parametrico, il suo scarto nelle
+coordinate di sezione è al più `L·|Δs|`. Da `b ≤ D + L·|Δs|` segue
+il limite continuo `b / (1 + 2L/λ)`.
+
+Per `b` e `L` si usano gli intervalli originali interi che toccano il
+taglio, con un margine numerico sui confronti agli estremi. Un intervallo
+parzialmente tagliato può quindi dare un limite più prudente. Il calcolo
+riduce il progresso stimato, aumenta la pendenza e arrotonda per difetto
+il risultato a fini di visualizzazione. Il minimo esatto rimane
+distinto, così come la verifica della topologia CAD.
 
 Nella prova sul tubo tondo rastremato con parete variabile, FreeCAD misura
 0,699860042 mm fra le superfici coniche dello STEP. I punti più vicini

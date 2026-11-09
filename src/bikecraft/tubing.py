@@ -1,6 +1,7 @@
 """Parameterized study tubing: material stations follow the centerline arc length."""
 from __future__ import annotations
 import math
+import sys
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
@@ -253,6 +254,38 @@ def _cut_has_constant_section(stock, length):
                for a, b in zip(stock.stations, stock.stations[1:]) if a.s_mm < end and b.s_mm > start)
 
 
+def _inner_semiaxis_change(a, b):
+    wall_delta = b.wall_mm - a.wall_mm
+    u = abs((b.width_mm - a.width_mm) / 2 - wall_delta)
+    v = abs((b.height_mm - a.height_mm) / 2 - wall_delta)
+    return max(u, v)
+
+
+def _curved_lateral_wall_bound(stock, length, points, extent):
+    if stock.stations[0].kind not in ('round', 'oval'):
+        return None
+    epsilon = math.ulp(1.)
+    chord = _unit(_sub(points[-1], points[0]))
+    progress = min(_dot(_unit(_sub(b, a)), chord) for a, b in zip(points, points[1:]))
+    radius = min(bend.radius_mm for bend in stock.bends)
+    rate = (progress - 1e-12) * ((radius - extent) / radius - 32 * epsilon)
+    if progress <= 1e-12 or not math.isfinite(rate) or rate <= 0:
+        return None
+
+    start, end = _stock_cut_bounds(stock, length)
+    pad = 32 * epsilon * stock.stock_length_mm
+    sectional, slope = math.inf, 0.
+    for a, b in zip(stock.stations, stock.stations[1:]):
+        if a.s_mm <= end + pad and b.s_mm >= start - pad:
+            ratios = [min(s.width_mm, s.height_mm) / max(s.width_mm, s.height_mm) for s in (a, b)]
+            sectional = min(sectional, min(a.wall_mm, b.wall_mm) * min(ratios))
+            change = _inner_semiaxis_change(a, b) + 32 * epsilon * extent
+            slope = max(slope, change / (b.s_mm - a.s_mm))
+    # λ|s-t| <= 2D and b <= D + L|s-t|, with a downward arithmetic margin.
+    bound = sectional * (1 - 64 * epsilon) / (1 + 2 * (slope / rate))
+    return bound if math.isfinite(bound) and bound >= sys.float_info.min else None
+
+
 def _straight_oval_lateral_wall_bound(stock, length, sectional_bound, exact_section):
     if stock.bends or stock.stations[0].kind != 'oval':
         return None
@@ -265,10 +298,7 @@ def _straight_oval_lateral_wall_bound(stock, length, sectional_bound, exact_sect
     slope = 0.
     for a, b in zip(stock.stations, stock.stations[1:]):
         if a.s_mm <= cut_end and b.s_mm >= cut_start:
-            wall_delta = b.wall_mm - a.wall_mm
-            u = abs((b.width_mm - a.width_mm) / 2 - wall_delta)
-            v = abs((b.height_mm - a.height_mm) / 2 - wall_delta)
-            slope = max(slope, max(u, v) / (b.s_mm - a.s_mm))
+            slope = max(slope, _inner_semiaxis_change(a, b) / (b.s_mm - a.s_mm))
     # Minimize hypot(d, max(0, sectional_bound - slope*d)) over d >= 0.
     return sectional_bound / math.hypot(1, slope) if math.isfinite(slope) else None
 
@@ -362,12 +392,17 @@ def resolve_tube(stock: TubeOverride,start,end):
         lateral_wall = exact_wall
     elif within_stock and not stock.bends:
         lateral_wall = _straight_round_lateral_wall(material_sections)
+    lateral_wall_bound = None
+    if stock.bends and envelope['reason'] is None and exact_wall is None:
+        lateral_wall_bound = _curved_lateral_wall_bound(stock, length, points, max_extent)
+    elif minimum_wall is not None:
+        lateral_wall_bound = _straight_oval_lateral_wall_bound(stock, length, minimum_wall, exact_wall)
     return {'path':{'points':points,'segments':segments,'length_mm':length},'stations':material_sections,'sections':sections,
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
             'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
             'minimum_section_wall_bound_mm':minimum_wall,
-            'minimum_lateral_wall_bound_mm':_straight_oval_lateral_wall_bound(stock, length, minimum_wall, exact_wall) if minimum_wall is not None else None,
+            'minimum_lateral_wall_bound_mm':lateral_wall_bound,
             'minimum_lateral_wall_mm':lateral_wall,
             'minimum_section_wall_exact_mm':exact_wall,'warnings':['Generic study section; no vendor or manufacturing qualification.',
               'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',

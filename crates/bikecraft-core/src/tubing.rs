@@ -537,6 +537,60 @@ fn cut_has_constant_section(stock: &TubeOverride, length: f64) -> bool {
         })
 }
 
+fn inner_semiaxis_change(a: &Station, b: &Station) -> f64 {
+    let wall_delta = b.wall_mm - a.wall_mm;
+    let u = ((b.width_mm - a.width_mm) / 2. - wall_delta).abs();
+    let v = ((b.height_mm - a.height_mm) / 2. - wall_delta).abs();
+    u.max(v)
+}
+
+fn curved_lateral_wall_bound(
+    stock: &TubeOverride,
+    length: f64,
+    points: &[P],
+    extent: f64,
+) -> Option<f64> {
+    if stock.stations[0].kind != "round" && stock.stations[0].kind != "oval" {
+        return None;
+    }
+    let chord = unit(sub(*points.last()?, points[0])).ok()?;
+    let progress = points.windows(2).try_fold(1.0_f64, |minimum, pair| {
+        let tangent = unit(sub(pair[1], pair[0])).ok()?;
+        Some(minimum.min(dot(tangent, chord)))
+    })?;
+    let radius = stock
+        .bends
+        .iter()
+        .map(|bend| bend.radius_mm)
+        .fold(f64::INFINITY, f64::min);
+    // Subtract before dividing to retain the margin at a tight bend.
+    let lambda = (progress - 1e-12) * ((radius - extent) / radius - 32. * f64::EPSILON);
+    if progress <= 1e-12 || !lambda.is_finite() || lambda <= 0. {
+        return None;
+    }
+
+    let (start, end) = stock_cut_bounds(stock, length);
+    // Include full source intervals and pad cut comparisons for the few
+    // floating-point additions/subtractions used to map either orientation.
+    let pad = 32. * f64::EPSILON * stock.stock_length_mm;
+    let (mut sectional, mut slope) = (f64::INFINITY, 0.0_f64);
+    let ratio = |s: &Station| s.width_mm.min(s.height_mm) / s.width_mm.max(s.height_mm);
+    for pair in stock
+        .stations
+        .windows(2)
+        .filter(|p| p[0].s_mm <= end + pad && p[1].s_mm >= start - pad)
+    {
+        let (a, b) = (&pair[0], &pair[1]);
+        sectional = sectional.min(a.wall_mm.min(b.wall_mm) * ratio(a).min(ratio(b)));
+        // An absolute error term also covers cancellation in semiaxis differences.
+        let change = inner_semiaxis_change(a, b) + 32. * f64::EPSILON * extent;
+        slope = slope.max(change / (b.s_mm - a.s_mm));
+    }
+    // λ|s-t| <= 2D and b <= D + L|s-t|. Keep a downward arithmetic margin.
+    let bound = sectional * (1. - 64. * f64::EPSILON) / (1. + 2. * (slope / lambda));
+    (bound.is_normal() && bound > 0.).then_some(bound)
+}
+
 fn straight_oval_lateral_wall_bound(
     stock: &TubeOverride,
     length: f64,
@@ -559,10 +613,7 @@ fn straight_oval_lateral_wall_bound(
         .filter(|pair| pair[0].s_mm <= cut_end && pair[1].s_mm >= cut_start)
         .map(|pair| {
             let (a, b) = (&pair[0], &pair[1]);
-            let wall_delta = b.wall_mm - a.wall_mm;
-            let u = ((b.width_mm - a.width_mm) / 2. - wall_delta).abs();
-            let v = ((b.height_mm - a.height_mm) / 2. - wall_delta).abs();
-            u.max(v) / (b.s_mm - a.s_mm)
+            inner_semiaxis_change(a, b) / (b.s_mm - a.s_mm)
         })
         .fold(0., f64::max);
     // Minimize hypot(d, max(0, sectional_bound - slope*d)) over d >= 0.
@@ -709,8 +760,14 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
     } else {
         None
     };
-    let lateral_wall_bound = minimum_wall
-        .and_then(|bound| straight_oval_lateral_wall_bound(stock, length, bound, exact_wall));
+    let lateral_wall_bound =
+        if !stock.bends.is_empty() && envelope["reason"].is_null() && exact_wall.is_none() {
+            curved_lateral_wall_bound(stock, length, &points, max_extent)
+        } else {
+            minimum_wall.and_then(|bound| {
+                straight_oval_lateral_wall_bound(stock, length, bound, exact_wall)
+            })
+        };
     let integrand = |s: f64| -> CoreResult<f64> {
         let item = evaluate(stock, &segments, s)?;
         let x = segments

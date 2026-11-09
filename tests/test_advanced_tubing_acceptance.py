@@ -354,6 +354,7 @@ def test_exact_oval_distance_tracks_rotated_sections_but_not_varying_or_nonplana
     nonplanar = resolve_tube(stock(length=500, stations=sections), [0,0,0], [400,10,0])
     assert nonplanar['minimum_section_wall_exact_mm'] is None
     assert nonplanar['minimum_lateral_wall_mm'] is None
+    assert nonplanar['minimum_lateral_wall_bound_mm'] is None
     assert all('minimum_wall_exact_mm' not in s['section'] for s in nonplanar['sections'])
 
 
@@ -449,6 +450,41 @@ def test_monotone_s_bend_exact_gap_against_independent_sections_and_cross_statio
     assert min(math.dist(a, b) for a in outside[3] for b in inside[3]) == pytest.approx(expected, abs=.02)
 
 
+@pytest.mark.parametrize('reverse', [False, True])
+def test_curved_variable_oval_bound_against_cross_station_wall_pair(reverse):
+    stations = [dict(s_mm=s, kind='oval', width_mm=width, height_mm=width-.2, wall_mm=wall)
+                for s, width, wall in [(0,100,1.2), (20,40,1), (140,100,1), (160,180,2)]]
+    bends = [dict(fraction=.5, offset_mm=8, radius_mm=110)]
+    endpoints = ([0,0,0], [100,0,0])
+    length = resolve_tube(stock(length=160, stations=stations, bends=bends), *endpoints)['path']['length_mm']
+    trim = 160 - 30 - length if reverse else 30
+    profile = stock(length=160, trim=trim, reverse=reverse, stations=stations, bends=bends)
+    profile.roll_deg = 31
+    tube = resolve_tube(profile, *endpoints)
+    bound = tube['minimum_lateral_wall_bound_mm']
+    # The cut lies wholly in the middle raw interval. Radius/extent safety
+    # still includes the widest outer section in the original stock.
+    slope = .25
+    rate = 50 / math.hypot(50, 8) * (1 - 90/110)
+    expected = (39.8/40) / (1 + 2*slope/rate)
+    assert bound == pytest.approx(expected, abs=1e-10)
+    assert tube['minimum_lateral_wall_mm'] is None
+    assert tube['continuous_envelope']['status'] == 'separated'
+
+    # In the first tangent leg the two positive major-axis meridians
+    # are parallel lines of slope ±0.25, with radial intercept gap 1.
+    # Construct their perpendicular pair at two actual cut stations.
+    s = 15.
+    signed_slope = -slope if reverse else slope
+    t = s + signed_slope / (1 + slope**2)
+    assert max(s, t) < math.hypot(50,8) - 110*8/50
+    outer_u = (40 + .5*((160-trim-s if reverse else trim+s)-20))/2
+    inner_u = (40 + .5*((160-trim-t if reverse else trim+t)-20))/2 - 1
+    pair_distance = math.hypot(s-t, outer_u-inner_u)
+    assert pair_distance == pytest.approx(1/math.hypot(1, slope), abs=1e-12)
+    assert 0 < bound < pair_distance < tube['minimum_section_wall_bound_mm']
+
+
 def test_rounded_reverse_knots_cannot_certify_a_constant_section():
     bends = [dict(fraction=.3, offset_mm=15, radius_mm=70),
              dict(fraction=.65, offset_mm=-10, radius_mm=80)]
@@ -460,6 +496,7 @@ def test_rounded_reverse_knots_cannot_certify_a_constant_section():
     assert len(tube['stations']) == 2
     assert tube['minimum_section_wall_exact_mm'] is None
     assert tube['minimum_lateral_wall_mm'] is None
+    assert 0 < tube['minimum_lateral_wall_bound_mm'] < 1e-14
 
 
 def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
