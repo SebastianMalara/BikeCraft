@@ -569,3 +569,45 @@ il normale server Studio e poi un server pilota separato, e salva log e immagini
 tra gli artefatti della verifica. Senza il flag il pilot non viene compilato né
 eseguito. Le prove nel gate usano Chromium a 390 CSS px; lo zoom Chrome reale
 200% rimane una verifica separata e nessuna prova sostituisce uno screen reader.
+
+### Confronto del manicotto inferiore nello Studio
+
+`studio-benchmark.cjs --lower` misura lo stesso percorso del confronto
+integrato, selezionando il manicotto inferiore. Usa due coppie di warmup e dieci
+coppie alternate; per ogni coppia confronta documento e SVG iniziali, applicati
+e ripristinati, e controlla che Studio usi un solo Worker. L'impostazione dei
+campi avviene prima dei tempi di invio; i tempi includono Playwright, Worker e
+rendering, non isolano la CPU. Si misurano apertura, errore, applicazione e
+**Annulla** della cronologia, non la rimozione del manicotto.
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome BIKECRAFT_EMBEDDED_SAMPLES=10 \
+  node pilot/leptos/host-experiment/studio-benchmark.cjs --lower
+```
+
+Esecuzione locale macOS arm64, Chrome 156.0.8078.81, Node 22.23.4, viewport
+1366 × 768: codice applicativo della revisione `78d32bf` e script sul commit
+`e88870e`; directory tracciata pulita durante la prova. I core nativo e WASM
+Studio sono stati compilati offline da questa revisione. Il WASM del componente
+Leptos è stato riutilizzato da una compilazione precedente dopo confronto
+identico di sorgenti e lockfile. I [campioni grezzi](evidence/embedded-lower-comparison-78d32bf.json)
+includono condizioni, impronte e risultati per ciascuna coppia.
+
+| Misura | Mediana standard | Mediana Leptos | Mediana differenze appaiate |
+|---|---:|---:|---:|
+| Studio pronto | 230,80 ms | 232,24 ms | +2,39 ms |
+| Editor pronto | 230,80 ms | 241,91 ms | +12,42 ms |
+| Apri dialogo | 13,15 ms | 27,08 ms | +14,24 ms |
+| Errore | 40,33 ms | 41,53 ms | +2,14 ms |
+| Applica | 39,71 ms | 43,51 ms | +3,12 ms |
+| Annulla modifica | 37,83 ms | 24,49 ms | −4,12 ms |
+
+Le differenze sono calcolate per coppia, quindi la loro mediana non deve
+coincidere con la differenza fra le due mediane. Il browser ha riportato una
+mediana di 507.745 byte trasferiti per gli asset aggiuntivi del pilot, contro
+zero senza pilot: è Resource Timing, non memoria occupata. I contesti sono
+nuovi ma condividono un processo Chrome; cache e carico del computer non sono
+controllati. Con dieci campioni il p95 nel file è il massimo. Questa prova
+circoscritta mostra un costo di apertura e trasferimento per questo pannello,
+ma non stabilisce il comportamento generale dei framework o una decisione di
+migrazione; memoria e screen reader non sono stati misurati qui.
