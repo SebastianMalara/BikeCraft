@@ -68,6 +68,8 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#11**. Studio, CLI e MCP espongono un limite esterno per ogni posa fattibile lungo l’intervallo delle cinque guaine. La prova riguarda il contenimento nominale e conserva separati i risultati campionati di fattibilità e interferenza. [Contratto](cable-routing.md#inviluppo-esterno-per-tutti-gli-angoli)
 - **#22**. Due benchmark con CalculiX e soluzioni analitiche indipendenti verificano flessione e trazione su un singolo tubo sintetico. I limiti della prova escludono saldature, fatica, instabilità e telai completi. [Prove](structural-benchmark.md)
 - **#38**. La verifica locale può anticipare il browser conservando tutti i controlli e la stessa condizione di pubblicazione. [Procedura](../planning/LOCAL-VERIFICATION.md)
+- **#14**. CLI e MCP possono verificare nello stesso studio la corona nominale rispetto allo yoke STEP fornito e i giri completi delle pedivelle rispetto ai foderi bassi espliciti nel CAD. Il caso verificato riguarda quote e datumi dichiarati. [Contratto](../harnesses/project-tasks.md)
+- **#38**. La wheel installata confronta il PDF A4 della stessa sgolatura su CLI, tool MCP e WASM nel browser offline. Verificato anche il rifiuto della giunzione non valida. [Prove](core-wasm-studio.md)
 
 ## Stato per famiglia
 
