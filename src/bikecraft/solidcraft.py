@@ -335,17 +335,38 @@ def compile_tandem(document, configuration=None):
         raise ValueError('Tandem CAD study supports only a straight standard diamond frame without custom tubes, sleeves or rear triangle')
     plan = _compile_frame(spec, geometry, frame_response, digest, include_rear=False, look=raw.get('appearance'))
     members = {member['id']:member['points'] for member in tandem['members']}
-    sections = {'boom': (38., 1.), 'stoker-seat': (28.6, .8),
-                'stoker-top': (31.8, .9), 'seat-stay': (16., .8), 'chain-stay': (19., .9)}
-    for role, (diameter, wall) in sections.items():
+    anchors = {
+        'captain_bb': geometry['points']['bb'],
+        'captain_seat_top': geometry['seat_path'][-1],
+        'stoker_bb': tandem['stoker']['bb_mm'],
+        'stoker_seat_top': tandem['stoker']['seat_top_mm'],
+        'rear_axle': tandem['wheels']['rear']['center_mm'],
+    }
+    graph_members = {
+        'BB_shell_PROXY': ['captain_bb'],
+        'Bent_seat_tube_PROXY': ['captain_bb', 'captain_seat_top'],
+        'tandem_stoker_bb': ['stoker_bb'],
+    }
+    # Shell anchors are axial midpoints. No body is implied at the rear axle.
+    sections = {
+        'boom': ('captain_bb', 'stoker_bb', 38., 1.),
+        'stoker-seat': ('stoker_bb', 'stoker_seat_top', 28.6, .8),
+        'stoker-top': ('captain_seat_top', 'stoker_seat_top', 31.8, .9),
+        'seat-stay': ('stoker_seat_top', 'rear_axle', 16., .8),
+        'chain-stay': ('stoker_bb', 'rear_axle', 19., .9),
+    }
+    for role, (start_anchor, end_anchor, diameter, wall) in sections.items():
         points = members[role]
         if len(points) != 2:
             raise ValueError(f'Tandem CAD does not support a shaped {role}')
         start, end = points
+        if (start, end) != (anchors[start_anchor], anchors[end_anchor]):
+            raise ValueError(f'Tandem {role} does not match its resolved frame datums')
         length = norm(sub(end, start))
         if length <= 0 or not math.isfinite(length):
             raise ValueError(f'Invalid tandem {role} length')
         name = 'tandem_' + role.replace('-', '_')
+        graph_members[name] = [start_anchor, end_anchor]
         profile = [(0,wall),(length,wall)]
         plan['commands'] += round_tube(name,start,end,diameter,profile)
         geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
@@ -360,6 +381,12 @@ def compile_tandem(document, configuration=None):
         'profile':[(0,wall),(spec.bb_width,wall)],
         'volume_mm3':math.pi*(spec.bb_od*wall-wall*wall)*spec.bb_width}
     plan['tandem'] = tandem
+    plan['tandem_frame_connectivity'] = {
+        'basis': 'shared_nominal_centerline_datum',
+        'anchors_mm': anchors,
+        'abstract_anchors': ['rear_axle'],
+        'members': graph_members,
+    }
     plan['limitations'] = [
         'Nominal tandem study: stoker tubes and second BB dimensions are assumed circular sections; both stays are single centre-plane members.',
         'Separate unmitered intersecting bodies; no welds, joints, dropouts, fork, wheels, chain or construction/structural qualification.',

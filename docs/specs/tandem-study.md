@@ -57,6 +57,14 @@ tubi aggiuntivi, manicotti o carro esplicito; le altre forme vengono rifiutate. 
 verifica dimensioni e volumi nominali e la riapertura dei corpi nativi e STEP; non dimostra
 la costruibilità né la compatibilità fisica.
 
+Il campo `tandem_frame_connectivity` in `plan.json` descrive il sottografo
+nominale tra le due postazioni e l'asse posteriore. Gli attacchi coincidono
+con le mezzerie dei tubi e, per le due scatole del movimento, con il centro
+assiale del corpo. I foderi condividono il riferimento astratto
+`rear_axle`, senza un corpo asse o forcellino. I nomi dei corpi in
+`members` corrispondono alle verifiche di riapertura in `validation.json`.
+Il sottografo non estende la prova al triangolo anteriore o ai giunti fisici.
+
 ### Documento portabile dello studio CAD
 
 Il [documento tandem di esempio](../../examples/tandem-study-document.json)
