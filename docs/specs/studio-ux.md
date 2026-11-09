@@ -1106,6 +1106,17 @@ se disponibili. La configurazione temporanea resta separata dal progetto.
 Se cambiano quote, attacco o progetto, occorre ricalcolare. Le risposte
 superate non sostituiscono il nuovo stato. Il pannello indica quando il
 motore non ha valutato ostacoli o quando un tubo resta fuori dal calcolo.
+
+**Includi il portapacchi come ostacolo** parte disattivato. Lo studio
+distingue piattaforma e quattro aste e segnala quando il portapacchi è
+assente. L’opzione riguarda l’utensile dei boss dell’attacco selezionato,
+mentre i fissaggi propri del portapacchi richiedono una verifica separata.
+La spunta si conserva cambiando attacco e chiudendo il dettaglio. La prova
+Chrome verifica apertura, spunta e calcolo da tastiera, recupero da raggio
+invalido, stato da ricalcolare, salvataggio e riapertura senza modifiche al
+progetto. Verificati desktop, telefono a 390 px, reflow a 720 px e zoom
+Chrome reale al 200%. Il test automatizzato cambia l’attacco tramite il
+selettore nativo. Screen reader non verificato.
 [Contratto e limiti](accessory-mounts.md#accesso-nominale-ai-boss)
 
 

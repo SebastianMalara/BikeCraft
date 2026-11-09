@@ -24,6 +24,12 @@ export function bindBossAccess({panel, current, request, onCoreError}) {
     bindMessage(status, message);
   }
 
+  function targetName(pair) {
+    if (pair.part_id) return text("bossAccess.rackPart." + pair.part_id);
+    if (pair.tube_id) return text("attachment.tube." + pair.tube_id);
+    return text("bossAccess.bottle", {id:pair.bottle_id});
+  }
+
   function render(report, selected) {
     const rows = report.rows.filter(row => row.mount_id === selected);
     results.replaceChildren(...rows.map(row => {
@@ -34,16 +40,20 @@ export function bindBossAccess({panel, current, request, onCoreError}) {
         xyz:row.insertion_direction.map((value, axis) => ["X", "Y", "Z"][axis] + " " + number(value, 2)).join(" · "),
       }));
       const list = document.createElement("ul");
-      for (const pair of [...row.bottle_pairs, ...(row.frame_tube_pairs ?? [])]) {
+      for (const pair of [...row.bottle_pairs, ...(row.frame_tube_pairs ?? []), ...(row.rear_rack_pairs ?? [])]) {
         const entry = document.createElement("li");
         bindMessage(entry, "bossAccess.pair", () => ({
-          target:pair.tube_id ? text("attachment.tube." + pair.tube_id)
-            : text("bossAccess.bottle", {id:pair.bottle_id}),
+          target:targetName(pair),
           state:text("bossAccess." + pair.status),
           bounds:Number.isFinite(pair.lower_mm) && Number.isFinite(pair.upper_mm)
             ? text("bossAccess.bounds", {lower:number(pair.lower_mm, 2), upper:number(pair.upper_mm, 2)}) : "",
         }));
         list.append(entry);
+      }
+      if (row.rear_rack_status === "not_evaluated") {
+        const missing = document.createElement("li");
+        bindMessage(missing, "bossAccess.rackMissing");
+        list.append(missing);
       }
       if (!list.children.length) {
         const empty = document.createElement("li");
@@ -79,6 +89,7 @@ export function bindBossAccess({panel, current, request, onCoreError}) {
       approach_length_mm:length.valueAsNumber,
       include_frame_tubes:input("include_frame_tubes").checked,
       include_seat_tube:input("include_seat_tube").checked,
+      include_rear_rack:input("include_rear_rack").checked,
     };
     run.setAttribute("aria-disabled", "true");
     try {

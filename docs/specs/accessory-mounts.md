@@ -47,7 +47,9 @@ e un centro utensile interno a un’asta, in due configurazioni separate.
 Il portapacchi è un ostacolo per la bulloneria dei boss accessori. I suoi
 punti di ancoraggio descrivono posizioni di studio, mentre assi dei fori,
 ingombri dei propri fissaggi e accessibilità fisica richiedono altre quote.
-L’opzione è disponibile via CLI e MCP.
+In Studio, seleziona l’attacco in **Accesso ai boss**, attiva **Includi il
+portapacchi come ostacolo** e ricalcola. La spunta parte disattivata.
+L’opzione è disponibile anche via CLI e MCP.
 
 ### Anelli della gabbia nominale
 

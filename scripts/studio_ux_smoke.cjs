@@ -1782,7 +1782,7 @@ async function exerciseAccessoriesEnglish(page) {
   assert.deepEqual(reopened.document,fitted.document);
 }
 
-async function exerciseBossAccess(page) {
+async function exerciseBossAccess(page, label = 'mobile') {
   await openPanel(page,'panel-tubes','Enter');
   const attachments = page.locator('#accessories-panel');
   await attachments.locator(':scope > summary').press('Enter');
@@ -1855,6 +1855,63 @@ async function exerciseBossAccess(page) {
   await study.getByLabel('Includi il piantone').press('Space');
   await run.press('Enter');
   await result.getByText('Piantone · Non valutato',{exact:true}).waitFor();
+
+  const rackOption = study.getByRole('checkbox',{name:'Includi il portapacchi come ostacolo'});
+  assert.equal(await rackOption.isChecked(),false);
+  await study.getByText(/I fissaggi del portapacchi restano da verificare/).waitFor();
+  await rackOption.press('Space');
+  await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
+  assert.equal(await result.isHidden(),true);
+  await page.keyboard.press('Tab');
+  assert.equal(await run.evaluate(el => el === document.activeElement),true);
+  await page.keyboard.press('Enter');
+  await result.getByText('Portapacchi assente. Ostacoli del portapacchi non valutati.',{exact:true}).waitFor();
+
+  const road = JSON.parse(await fs.readFile(path.join(path.dirname(fixture),'road.json'),'utf8'));
+  const equipped = {
+    ...assembly, frame:road,
+    accessories:[
+      {id:'acqua',tube:'down_tube',equipment:'bottle'},
+      {id:'boss-nudo',tube:'seat_tube',distance_mm:460,clock_deg:0,count:1,equipment:'bosses'},
+    ],
+    rack:{deck_offset_mm:150,deck_height_mm:370,deck_thickness_mm:16},
+  };
+  const rackProject = await load(equipped);
+  await revealStudy();
+  assert.equal(await rackOption.isChecked(),true);
+  assert.equal(await select.inputValue(),'boss-nudo');
+  await disclosure.press('Space');
+  assert.equal(await rackOption.isHidden(),true);
+  await disclosure.press('Space');
+  assert.equal(await rackOption.isChecked(),true);
+  await select.selectOption('acqua');
+  assert.equal(await rackOption.isChecked(),true);
+  await select.selectOption('boss-nudo');
+  assert.equal(await rackOption.isChecked(),true);
+  await run.press('Enter');
+  await result.getByText(/Piattaforma del portapacchi · Sovrapposizione nel modello/).waitFor();
+  assert.equal(await result.getByText(/Asta .* del portapacchi · Separato nel modello/).count(),4);
+  assert.equal(await run.evaluate(el => el === document.activeElement),true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),rackProject.document);
+  await assertNoHorizontalOverflow(page);
+  await study.screenshot({path:path.join(artifacts,`bikecraft-ux-boss-access-rack-${label}.png`)});
+
+  await rackOption.press('Space');
+  await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
+  assert.equal(await result.isHidden(),true);
+  await run.press('Enter');
+  await status.filter({hasText:'Boss con direzione calcolata · 1'}).waitFor();
+  assert.equal(await result.getByText(/del portapacchi/).count(),0);
+
+
+  const download = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const saved = await download;
+  const bytes = await fs.readFile(await saved.path());
+  assert.deepEqual(JSON.parse(bytes),rackProject.document);
+  const reopened = await load(JSON.parse(bytes));
+  assert.deepEqual(reopened.document,rackProject.document);
+
 }
 
 async function exerciseAccessories(page) {
@@ -10049,6 +10106,36 @@ async function exerciseRearWheelGap(page) {
 
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
+  if (process.argv.includes('--boss-access-zoom')) {
+    const profile = await fs.mkdtemp(path.join(artifacts,'boss-access-chrome-'));
+    let chrome;
+    try {
+      chrome = await chromium.launchPersistentContext(profile, {
+        channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport:null, headless:false,
+        args:['--window-size=1440,1000'],
+      });
+      const page = chrome.pages()[0];
+      await page.goto('chrome://settings/');
+      await page.waitForFunction(() => typeof window.chrome?.settingsPrivate?.setDefaultZoom === 'function');
+      const normal = await page.evaluate(() => [innerWidth,devicePixelRatio]);
+      await page.evaluate(() => new Promise(resolve => window.chrome.settingsPrivate.setDefaultZoom(2,resolve)));
+      const errors = [];
+      page.on('pageerror',error => errors.push(error.message));
+      await observePreview(page);
+      await page.goto(studioUrl.href);
+      await waitUntilReady(page);
+      const zoom = await page.evaluate(() => [innerWidth,devicePixelRatio]);
+      assert.deepEqual(zoom, [Math.floor(normal[0]/2),normal[1]*2]);
+      await exerciseBossAccess(page,'zoom200');
+      assert.deepEqual(errors,[]);
+      assert.deepEqual(serverCalculations,[]);
+      console.log(`Studio boss access passed at Chrome 200% (${normal.join('/')} → ${zoom.join('/')}).`);
+    } finally {
+      await chrome?.close();
+      await fs.rm(profile,{recursive:true,force:true});
+    }
+    return;
+  }
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
   const pageErrors = [];
   try {
@@ -10069,6 +10156,7 @@ async function run() {
       : process.argv.includes('--tandem-document-only') ? exerciseTandemStudyDocument
       : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci
+      : process.argv.includes('--boss-access-only') ? exerciseBossAccess
       : process.argv.includes('--cargo-only') ? exerciseCargo
       : process.argv.includes('--connectivity-only') ? exerciseFrameConnectivity : null;
     if (focusedStudy) {
