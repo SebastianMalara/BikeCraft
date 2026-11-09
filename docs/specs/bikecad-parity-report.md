@@ -29,6 +29,12 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#11**. Studio espone il calcolo delle guaine campionate già disponibile nel motore. Per ogni percorso riporta punti mobili, pose fattibili e limiti campionati. La continuità tra campioni e le collisioni restano da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
 - **#38**. Il confronto interno nativo/WASM registra le prove per operazione e distingue i confronti che includono il riferimento Python. Import e altre operazioni dell’host richiedono prove separate. [Rapporto di verifica del motore](core-wasm-studio.md)
 
+- **#6**. Un preset generico del guscio parafango si applica davanti o dietro e conserva le regolazioni di montaggio. Un’asta incompatibile con l’arco proposto blocca l’applicazione. [Contratto](component-library.md)
+- **#11**. CLI e MCP riportano il verso nominale di inserimento e i limiti di interferenza tra un utensile di studio e le borracce modellate. L’accesso rispetto a telaio, gabbie e attrezzatura reale richiede verifiche ulteriori. [Contratto](accessory-mounts.md)
+- **#13**. Un lettore indipendente confronta la scala digitale delle dime e le larghezze di contorno tonde e ovali su A4, A3 e Letter. La verifica su carta resta aperta. [Prove](miter-templates.md#geometria-e-scala)
+- **#20**. Una fixture long-john riproduce la chiusura del tirante e il contatto a terra con ruote di raggio diverso. È uno studio cinematico su geometria illustrativa. Il telaio cargo completo e le collisioni richiedono altre prove. [Fixture](bakfiets-study.md)
+- **#38**. Il confronto dei lotti di tavole riapre gli ZIP SVG e PDF e verifica ordine, file e manifesto. Una prova separata riapre progetti JSON precedenti in Studio offline dalla wheel installata. [Contratto](core-wasm-studio.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.

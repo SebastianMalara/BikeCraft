@@ -553,6 +553,17 @@ def main():
     add('accessory-resolve', 'assembly.solve', {'document': with_mounts})
     seat_control_step('accessory-remove', 'assembly.accessories', {'document': with_mounts, 'mounts': []})
     add('accessory-no-fork', 'assembly.accessories', {'document': road, 'mounts': [{'id': 'fork', 'tube': 'fork_left'}]})
+    tool = {'tool_radius_mm':5, 'approach_length_mm':100}
+    for label, mount in [
+        ('boss-tool-overlap', {'equipment':'bottle', 'bottle_height_mm':190, 'bottle_offset_mm':-20}),
+        ('boss-tool-separated', {'equipment':'bottle', 'bottle_height_mm':60, 'bottle_offset_mm':120}),
+        ('boss-tool-no-bottle', {'equipment':'bosses'}),
+    ]:
+        equipped = seat_control_step(label+'-assembly', 'assembly.accessories', {'document':road, 'mounts':[
+            {'id':'water', 'tube':'down_tube', **mount}]})
+        add(label, 'project.boss_access', {'document':equipped, 'configuration':tool})
+    add('boss-tool-invalid-radius', 'project.boss_access', {
+        'document':road, 'configuration':{**tool, 'tool_radius_mm':0}})
     add('lean-bare', 'project.lean', {'document': road, 'angle_deg': 25})
     add('lean-lowest', 'project.lean', {'document': driven, 'angle_deg': 38})
     lean_mixed = seat_control_step('lean-mixed-wheels', 'project.geometry', {
