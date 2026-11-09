@@ -654,6 +654,12 @@ def main():
                                   'clock_deg':90,'count':1,'equipment':'bosses'}]})
     add('boss-tool-frame-pairs', 'project.boss_access', {'document':mounted_tool, 'configuration':{
         'tool_radius_mm':10, 'approach_length_mm':250, 'include_frame_tubes':True}})
+    seat_tool = {'tool_radius_mm':10, 'approach_length_mm':250, 'include_seat_tube':True}
+    for label, bend_offset in [('straight', 0), ('standard-bend', 10)]:
+        seat_frame = seat_control_step('boss-tool-seat-' + label + '-assembly', 'project.geometry', {
+            'document':mounted_tool, 'changes':{'seat_bend_offset':bend_offset}})
+        add('boss-tool-seat-' + label, 'project.boss_access', {
+            'document':seat_frame, 'configuration':seat_tool})
     add('boss-tool-invalid-radius', 'project.boss_access', {
         'document':road, 'configuration':{**tool, 'tool_radius_mm':0}})
     add('lean-bare', 'project.lean', {'document': road, 'angle_deg': 25})
