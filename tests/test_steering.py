@@ -528,3 +528,73 @@ async def test_pump_steering_cli_mcp(tmp_path):
             result = await session.call_tool('project_steering', {'document': doc, 'analysis': 'mounted', 'mounted_clearance': config})
             assert not result.isError
             assert decode_result(result) == expected
+
+
+@pytest.mark.asyncio
+async def test_same_saved_steering_pose_checks_bike_hand_lever_and_mounted_pump(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    doc = native_runtime.run('assembly.front_end', {'document': frame(native_runtime.run), 'changes': {
+        'handlebar_width_mm': 220, 'suspension': {'travel_mm': 100, 'compression_mm': 23.5}}})['document']
+    doc = native_runtime.run('assembly.pump', {'document': doc, 'changes': {
+        'reference': 'end', 'distance_mm': 10}})['document']
+    original = json.dumps(doc)
+    config = {'include_frame_tubes': True, 'include_frame_pump': True, 'left': {
+        'hand_radius_mm': 5, 'lever': {'start_offset_mm': [-144.42, -73.5, -171.08],
+                                      'end_offset_mm': [-140.58, -74.62, -171.13], 'radius_mm': 8}}}
+    project, controls = tmp_path/'project.json', tmp_path/'controls.json'
+    project.write_text(original)
+    controls.write_text(json.dumps(config))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    command = [sys.executable, '-m', 'bikecraft.cli', 'steering', str(project), '--angle-deg', '17']
+    front = json.loads(subprocess.check_output([*command, '--analysis', 'front'], env=env, text=True))
+    mounted = json.loads(subprocess.check_output([*command, '--analysis', 'mounted',
+                                                  '--mounted-clearance', str(controls)], env=env, text=True))
+    assert front['angle_deg'] == mounted['angle_deg'] == 17
+    assert front['axis'] == mounted['axis']
+    assert front['axis_origin_mm'] == mounted['axis_origin_mm']
+    assert front['front_clearances']['tire_to_down_tube']['status'] == 'separated'
+
+    grid = native_runtime.run('project.fork_steering_envelope', {'document': doc, 'from_deg': 17,
+        'to_deg': 22, 'max_step_deg': 5, 'max_step_mm': 25})
+    saved_compression = grid['compression_samples_mm'].index(23.5)
+    assert grid['angles'][0] == 17
+    assert grid['grid'][0][saved_compression]['clearance'] == front['front_clearances']['tire_to_down_tube']
+
+    pairs = mounted['mounted_clearances']
+    assert pairs['hand_left:head_tube']['status'] == 'separated'
+    assert pairs['lever_left:top_tube']['status'] == 'separated'
+    assert pairs['hand_left:frame_pump']['status'] == 'separated'
+    row = pairs['lever_left:frame_pump']
+    assert row['status'] == 'overlap' and row['upper_mm'] < 0
+    assert row['fixed_basis'] == 'installed_cylinders'
+
+    # A point on the rotated lever centreline is inside the installed pump
+    # barrel by direct axial and radial projection, independent of the bounds.
+    solved = native_runtime.run('assembly.solve', {'document': doc})
+    barrel = next(part for part in solved['pump']['primitives'] if part['id'] == 'barrel')
+    lever = next(part for part in mounted['moving_shapes'] if part['id'] == 'lever_left')
+    midpoint = [(a+b)/2 for a, b in zip(lever['start_mm'], lever['end_mm'])]
+    axis = [x / math.dist(barrel['start_mm'], barrel['end_mm'])
+            for x in subtract(barrel['end_mm'], barrel['start_mm'])]
+    relative = subtract(midpoint, barrel['start_mm'])
+    along = dot(relative, axis)
+    assert 0 < along < math.dist(barrel['start_mm'], barrel['end_mm'])
+    assert math.hypot(*(v-along*u for v, u in zip(relative, axis))) < barrel['diameter_mm']/2
+
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            for analysis, extra, expected in (('front', {}, front),
+                    ('mounted', {'mounted_clearance': config}, mounted)):
+                response = await session.call_tool('project_steering', {
+                    'document': doc, 'angle_deg': 17, 'analysis': analysis, **extra})
+                assert not response.isError
+                assert decode_result(response) == expected
+    assert project.read_text() == original == json.dumps(doc)

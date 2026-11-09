@@ -62,7 +62,7 @@ Studio include il tubo sterzo e, quando presenti nel progetto, l’orizzontale e
 
 `fixed_basis` indica come si delimita il tubo. Per un tubo tondo od ovale diritto di sezione costante si usa un prisma inscritto a 24 lati, sottraendo al limite inferiore l’errore massimo del contorno. Per un profilo sagomato o variabile si usano testimoni nelle sezioni e un limite esterno conservativo lungo la corda. Un profilo sottile può risultare indeterminato anche con un passo più fine. Lo sterzo cilindrico usa il prisma inscritto; quello rastremato usa intervalli con raggio esterno massimo e testimoni sul cono o sul suo asse, quindi può dare un risultato indeterminato. Il calcolo ignora cavità, sgolature, saldature e superfici reali. Piantone e altri tubi restano fuori da questo studio.
 
-La scansione da −70° a +70° restituisce separatamente le pose campionate e l'intervallo per coppia, con il limite angolare descritto sopra applicato alla linea centrale in rotazione. Campioni tutti separati possono lasciare un esito indeterminato. Se nessuna borraccia fissa è risolta, le coppie con borracce sono assenti. Restano fuori borracce sulla forcella, gabbie, accessori diversi dalla borsa modellata, dita, azionamento delle leve e forme commerciali. La modalità è disponibile in Studio, CLI e MCP.
+La scansione da −70° a +70° restituisce separatamente le pose campionate e l'intervallo per coppia, con il limite angolare descritto sopra applicato alla linea centrale in rotazione. Campioni tutti separati possono lasciare un esito indeterminato. Se nessuna borraccia fissa è risolta, le coppie con borracce sono assenti. Restano fuori borracce sulla forcella, gabbie, accessori diversi dagli inviluppi montati documentati, dita, azionamento delle leve e forme commerciali. La modalità è disponibile in Studio, CLI e MCP.
 
 ## Corsa completa della forcella
 
@@ -94,3 +94,29 @@ sulla capsula e tra le pose si applicano a ogni cilindro, e il minimo conserva
 un testimone di sovrapposizione. L'assenza della riga significa che la pompa non
 è configurata o l'opzione è disattivata, non che sia libera. Supporti, fascette,
 deformazioni, movimenti delle dita e funzionamento della pompa non sono modellati.
+
+## Prova con la stessa posa per bici, mano, leva e oggetto montato
+
+La [prova riproducibile](../../tests/test_steering.py) usa un assieme
+strada sintetico con sterzo a +17°, corsa forcella di 100 mm e
+compressione salvata di 23,5 mm. Il manubrio misura 220 mm
+nel modello. La pompa fissa è montata a 10 mm dall’estremità
+dell’ospite nel riferimento del preset. La mano sinistra
+usa una sfera di raggio 5 mm, la leva sinistra una capsula
+di raggio 8 mm con estremi dichiarati nel test.
+
+Alla stessa posa, la modalità `front` separa gomma e obliquo.
+La riga coincide con la cella campionata a +17° e 23,5 mm nello
+studio congiunto. In modalità `mounted` mano e tubo sterzo,
+leva e orizzontale, mano e pompa sono separati. La leva
+si sovrappone alla pompa. Una proiezione geometrica
+indipendente verifica che il centro della capsula ruotata
+cade nel cilindro del corpo pompa. CLI e MCP restituiscono
+gli stessi rapporti e il progetto resta invariato.
+
+La griglia di sterzo e compressione verifica le coppie
+dell’avantreno definite nella sezione precedente. Mano,
+leva e pompa sono verificate separatamente nella stessa
+posa salvata. Il test non applica il limite della griglia
+a queste coppie né rappresenta dita, azionamento delle leve,
+profili commerciali o altri oggetti montati.
