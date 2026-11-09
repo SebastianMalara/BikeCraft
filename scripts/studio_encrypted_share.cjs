@@ -67,19 +67,20 @@ async function exercise(page, context) {
   await rejected(bytes,key.toString('base64url')+'=');
   await rejected(bytes,key.toString('base64url').slice(0,42)+'!');
   await rejected(Buffer.alloc(header.length+12+16+512001),key.toString('base64url'));
+  function confirmOpen(accept) {
+    const response = page.waitForEvent('dialog').then(dialog => accept ? dialog.accept() : dialog.dismiss());
+    return Promise.all([response, action.press('Enter')]);
+  }
   const invalidProject={schema_version:999,geometry:{name:'Invalid project'}};
   await setFile(seal(invalidProject,key,crypto.randomBytes(12)));await input.fill(key.toString('base64url'));
-  const [invalidConfirm]=await Promise.all([page.waitForEvent('dialog'),action.press('Enter')]);
-  await invalidConfirm.accept();
+  await confirmOpen(true);
   await page.locator('#share-error').waitFor({state:'visible'});
   await page.waitForFunction(()=>!document.querySelector('#share-controls').disabled);
   assert.deepEqual(await page.evaluate(()=>window.__sharePreview.document),previous);
   await setFile(bytes);await input.fill(key.toString('base64url'));
-  const [cancelConfirm]=await Promise.all([page.waitForEvent('dialog'),action.press('Enter')]);
-  await cancelConfirm.dismiss(); await page.waitForFunction(()=>!document.querySelector('#share-controls').disabled);
+  await confirmOpen(false); await page.waitForFunction(()=>!document.querySelector('#share-controls').disabled);
   assert.deepEqual(await page.evaluate(()=>window.__sharePreview.document),previous);
-  const [openConfirm]=await Promise.all([page.waitForEvent('dialog'),action.press('Enter')]);
-  await openConfirm.accept();await dialog.waitFor({state:'hidden'});
+  await confirmOpen(true);await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(()=>window.__sharePreview.document.geometry.name==='Copia cifrata indipendente');
   await page.waitForFunction(()=>!document.querySelector('#share-import-key').value && !document.querySelector('#share-export-key').value);
   assert.equal(await input.inputValue(),'');assert.equal(await exported.inputValue(),'');
