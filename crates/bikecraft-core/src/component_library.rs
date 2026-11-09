@@ -283,6 +283,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "rear_dropout" => {
+            let item: crate::rear_triangle::Dropouts = parse(value["parameters"].clone())?;
+            model_error(item.validate())?;
+        }
         "frame_bag" => {
             let cargo: crate::cargo::Cargo = parse(json!({"frame_bag":value["parameters"]}))?;
             model_error(cargo.validate())?;
@@ -415,6 +419,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
         &document["drivetrain"]["rear_derailleur"]
+    } else if name == "rear_dropout" {
+        &document["frame"]["geometry"]["rear_triangle"]["dropouts"]
     } else if name == "frame_bag" || name == "pannier" {
         &document["cargo"][slot]
     } else if name == "rear_rack" {
@@ -650,6 +656,9 @@ pub fn apply(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
     }
+    if family == "rear_dropout" && doc["frame"]["geometry"]["rear_triangle"].is_null() {
+        return error("Configure the rear triangle before applying a dropout plate preset.");
+    }
     if family == "pannier" && doc["rack"].is_null() {
         return error("Rack cargo requires a configured rear rack.");
     }
@@ -736,7 +745,14 @@ pub fn apply(
         );
     }
     let mut edits = json!({"changes":geometry});
-    if family == "wheel" {
+    if family == "rear_dropout" {
+        let mut triangle = doc["frame"]["geometry"]["rear_triangle"].clone();
+        triangle["dropouts"]
+            .as_object_mut()
+            .unwrap()
+            .extend(component.clone());
+        edits["changes"]["rear_triangle"] = triangle;
+    } else if family == "wheel" {
         let side = slot.strip_prefix("wheel_").unwrap();
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
@@ -849,6 +865,9 @@ pub fn apply(
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "rear_dropout" {
+        warnings.push("Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.");
     }
     if family == "frame_bag" {
         warnings

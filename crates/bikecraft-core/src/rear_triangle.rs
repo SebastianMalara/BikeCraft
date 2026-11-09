@@ -138,7 +138,7 @@ impl Default for Dropouts {
     }
 }
 impl Dropouts {
-    fn validate(&self) -> CoreResult<()> {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
         let in_open = |x: f64, lo: f64, hi: f64| x.is_finite() && x > lo && x < hi;
         if !["fixed", "slider"].contains(&self.mode.as_str())
             || !in_open(self.left_reference_y_mm, 0., 200.)

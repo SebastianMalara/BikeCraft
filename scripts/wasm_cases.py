@@ -364,8 +364,15 @@ def main():
     for preset in library['presets']:
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
-        target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
+        if preset['family'] == 'rear_dropout':
+            target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
+        else:
+            target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
+    dropout_preset = next(p for p in library['presets'] if p['id']=='generic-rear-dropout-plate')
+    dropout_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
+    add('library-dropout-preserve-references','component.apply',{'document':dropout_doc,'slot':'rear_dropout','preset':dropout_preset})
+    add('library-dropout-no-carrier','component.apply',{'document':road,'slot':'rear_dropout','preset':dropout_preset})
     bag_preset = next(p for p in library['presets'] if p['id'] == 'generic-frame-bag')
     installed_bag = execute({'contract_version':1,'operation':'assembly.cargo','payload':{
         'document':road,'changes':{'frame_bag':{'area_percent':75,'offset_x_mm':9}}}})

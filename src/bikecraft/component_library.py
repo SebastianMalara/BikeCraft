@@ -97,6 +97,9 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='rear_dropout':
+        from .rear_triangle import Dropouts
+        Dropouts.model_validate(params)
     elif family=='frame_bag':
         from .cargo import FrameBag
         FrameBag.model_validate(params)
@@ -143,6 +146,9 @@ def parameters(document,slot):
     elif family=='rear_derailleur':
         if document.drivetrain is None or document.drivetrain.rear_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.rear_derailleur.model_dump(mode='json')
+    elif family=='rear_dropout':
+        if document.frame.geometry.rear_triangle is None: raise ValueError('Component slot is not present')
+        data=document.frame.geometry.rear_triangle.dropouts.model_dump(mode='json')
     elif family=='frame_bag':
         if not document.cargo or document.cargo.frame_bag is None: raise ValueError('Component slot is not present')
         data=document.cargo.frame_bag.model_dump(mode='json')
@@ -251,6 +257,8 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
+    if family=='rear_dropout' and doc.frame.geometry.rear_triangle is None:
+        raise ValueError('Configure the rear triangle before applying a dropout plate preset.')
     if family=='pannier' and doc.rack is None:
         raise ValueError('Rack cargo requires a configured rear rack.')
     if family=='pannier' and (not doc.cargo or getattr(doc.cargo,slot) is None):
@@ -281,7 +289,12 @@ def apply(document,slot,preset):
         current=doc.front_end.suspension
         group_changes['suspension']={'travel_mm':travel,'compression_mm':current.compression_mm if current else 0}
     kwargs={}
-    if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
+    if family=='rear_dropout':
+        triangle=doc.frame.geometry.rear_triangle.model_dump(mode='json')
+        triangle['dropouts'].update(group_changes)
+        changes['rear_triangle']=triangle
+        kwargs['wheel_changes']={}
+    elif family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
     elif family=='front_derailleur':
@@ -345,6 +358,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='rear_dropout': warnings.append('Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.')
     if family=='frame_bag': warnings.append('Generic frame bag envelope only; mounting and compatibility are not verified.')
     if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family=='fender': warnings.append('Generic fender shell only; mounting and compatibility are not verified.')

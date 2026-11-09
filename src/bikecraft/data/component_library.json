@@ -191,6 +191,19 @@
       "generator_version": "brakes-0.1.0"
     },
     {
+      "family": "rear_dropout",
+      "label": "Piastre forcellini posteriori",
+      "slots": [
+        "rear_dropout"
+      ],
+      "parameter_fields": [
+        "plate_length_mm",
+        "plate_height_mm",
+        "plate_thickness_mm"
+      ],
+      "generator_version": "rear_triangle-0.1.0"
+    },
+    {
       "family": "frame_bag",
       "label": "Borsa da telaio",
       "slots": [
@@ -1176,6 +1189,37 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rear-dropout-plate",
+      "revision": 1,
+      "name": "Piastre forcellini generiche",
+      "family": "rear_dropout",
+      "generator_version": "rear_triangle-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "plate_length_mm": 45.0,
+        "plate_height_mm": 30.0,
+        "plate_thickness_mm": 8.0
+      },
+      "evidence": {
+        "/parameters/plate_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic paired plate envelope; not a vendor part or measured fit."
+        },
+        "/parameters/plate_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic paired plate envelope; not a vendor part or measured fit."
+        },
+        "/parameters/plate_thickness_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic paired plate envelope; not a vendor part or measured fit."
         }
       }
     },

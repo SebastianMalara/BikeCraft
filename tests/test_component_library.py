@@ -686,3 +686,37 @@ def test_frame_bag_preset_preserves_shape_and_rejects_missing_host(engine):
     custom=call(engine,'assembly.cargo',{'document':open_frame,'changes':{'frame_bag':{'outline_mm':[[75,145],[145,275],[-10,280]]}}})['document']
     installed=call(engine,'component.apply',{'document':custom,'slot':'frame_bag','preset':item})['document']
     assert installed['cargo']['frame_bag']['outline_mm']==custom['cargo']['frame_bag']['outline_mm']
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_rear_dropout_preset_preserves_context_and_rejects_incompatible(engine):
+    item=preset('rear_dropout'); original=frame(); before=copy.deepcopy(original)
+    error=call(engine,'component.apply',{'document':original,'slot':'rear_dropout','preset':item},ok=False)
+    assert 'Configure the rear triangle' in error[0]['message'] and original==before
+    configured=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    triangle=copy.deepcopy(configured['geometry']['rear_triangle'])
+    triangle['dropouts'].update({'mode':'slider','slider_min_mm':-3,'slider_max_mm':3,'slider_position_mm':0,
+                                'plate_length_mm':50,'plate_height_mm':34})
+    configured=call(engine,'project.rear_triangle',{'document':configured,'configuration':triangle})['document']
+    before=copy.deepcopy(configured)
+    result=call(engine,'component.apply',{'document':configured,'slot':'rear_dropout','preset':item})
+    assert configured==before
+    assert 'Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.' in result['warnings']
+    output=result['document']['frame']['geometry']['rear_triangle']
+    assert output['dropouts']=={**before['geometry']['rear_triangle']['dropouts'],**item['parameters']}
+    assert {k:v for k,v in output.items() if k!='dropouts'}=={k:v for k,v in before['geometry']['rear_triangle'].items() if k!='dropouts'}
+    extracted=call(engine,'component.extract',{'document':result['document'],'slot':'rear_dropout','id':'copy','name':'Copy'})['preset']
+    assert extracted['parameters']==item['parameters'] and extracted['evidence']==item['evidence']
+    bad=copy.deepcopy(item);bad['parameters']['plate_height_mm']=10
+    assert call(engine,'component.validate',{'preset':bad},ok=False)
+    too_narrow=copy.deepcopy(item);too_narrow['parameters']['plate_length_mm']=20
+    # Standalone preset is valid with the default axle, but not with a wide slider.
+    wide=copy.deepcopy(triangle);wide['dropouts'].update({'slider_min_mm':-8,'slider_max_mm':8,'plate_length_mm':55})
+    wide_doc=call(engine,'project.rear_triangle',{'document':frame(),'configuration':wide})['document']
+    old=copy.deepcopy(wide_doc)
+    assert call(engine,'component.apply',{'document':wide_doc,'slot':'rear_dropout','preset':too_narrow},ok=False)
+    assert wide_doc==old
+    locked=copy.deepcopy(configured);locked['constraints']['frame_locked']=True
+    original_locked=copy.deepcopy(locked)
+    assert call(engine,'component.apply',{'document':locked,'slot':'rear_dropout','preset':item},ok=False)
+    assert locked==original_locked
