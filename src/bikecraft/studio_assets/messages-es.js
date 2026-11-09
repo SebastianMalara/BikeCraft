@@ -3480,6 +3480,8 @@ export const spanish = {
   "vendor.field.plate_thickness": "Grosor de placa",
   "vendor.field.spoke_hole_pcd_lhs_nds": "PCD de radios izquierda (NDS)",
   "vendor.field.spoke_hole_pcd_rhs_ds": "PCD de radios derecha (DS)",
+  "vendor.field.spoke_offset_lhs_nds": "Desplazamiento del radio izquierdo (NDS)",
+  "vendor.field.spoke_offset_rhs_ds": "Desplazamiento del radio derecho (DS)",
   "vendor.field.flange_offset_lhs_nds": "Brida izquierda desde el centro (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Brida derecha desde el centro (DS)",
   "vendor.field.upper_frame_bore_nominal": "Alojamiento superior nominal",

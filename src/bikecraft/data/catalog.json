@@ -1451,6 +1451,38 @@
       ]
     },
     {
+      "id": "hope-pro5-rear-135-cl-sp",
+      "kind": "hub",
+      "brand": "Hope",
+      "name": "PRO5 Rear 135 CL SP",
+      "source_ids": ["hope-pro5-straight-pull-pcd"],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "spoke_hole_pcd_lhs_nds": 46,
+        "spoke_hole_pcd_rhs_ds": 61,
+        "flange_offset_lhs_nds": 31.5,
+        "flange_offset_rhs_ds": 17.5,
+        "spoke_offset_lhs_nds": 2.3,
+        "spoke_offset_rhs_ds": 2
+      },
+      "field_sources": {
+        "dimensions_mm.spoke_hole_pcd_lhs_nds": ["hope-pro5-straight-pull-pcd"],
+        "dimensions_mm.spoke_hole_pcd_rhs_ds": ["hope-pro5-straight-pull-pcd"],
+        "dimensions_mm.flange_offset_lhs_nds": ["hope-pro5-straight-pull-pcd"],
+        "dimensions_mm.flange_offset_rhs_ds": ["hope-pro5-straight-pull-pcd"],
+        "dimensions_mm.spoke_offset_lhs_nds": ["hope-pro5-straight-pull-pcd"],
+        "dimensions_mm.spoke_offset_rhs_ds": ["hope-pro5-straight-pull-pcd"]
+      },
+      "notes": [
+        "Hope straight-pull chart labels this row PRO5 Rear 135 CL SP with a footnote: use for 142 x 12 hubs. Offsets and PCD are given separately for the left non-drive and right drive sides; flange offsets refer to the hub centre line.",
+        "The chart has no printed revision; the reviewed PDF is pinned by SHA-256. The spoke offset is the separate datum shown in its cross section; no spoke length, complete envelope, axle fit or compatibility is established."
+      ],
+      "compatibility_conditions": [
+        "Consult the manufacturer for the exact configuration, spokes, axle, rotor, frame and installation."
+      ]
+    },
+    {
       "id": "cane-creek-hellbender-70-baa1187r",
       "kind": "headset",
       "brand": "Cane Creek",

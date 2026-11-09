@@ -3480,6 +3480,8 @@ export const german = {
   "vendor.field.plate_thickness": "Plattenstärke",
   "vendor.field.spoke_hole_pcd_lhs_nds": "Speichenlochkreis links (NDS)",
   "vendor.field.spoke_hole_pcd_rhs_ds": "Speichenlochkreis rechts (DS)",
+  "vendor.field.spoke_offset_lhs_nds": "Speichenversatz links (NDS)",
+  "vendor.field.spoke_offset_rhs_ds": "Speichenversatz rechts (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flansch links ab Mitte (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flansch rechts ab Mitte (DS)",
   "vendor.field.upper_frame_bore_nominal": "Nennbohrung Rahmen oben",

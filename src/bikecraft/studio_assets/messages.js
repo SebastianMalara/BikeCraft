@@ -3480,6 +3480,8 @@ export const messages = {
   "vendor.field.plate_thickness": {"it": "Spessore piastra", "en": "Plate thickness"},
   "vendor.field.spoke_hole_pcd_lhs_nds": {"it": "PCD fori raggi sinistra (NDS)", "en": "Spoke hole PCD left (NDS)"},
   "vendor.field.spoke_hole_pcd_rhs_ds": {"it": "PCD fori raggi destra (DS)", "en": "Spoke hole PCD right (DS)"},
+  "vendor.field.spoke_offset_lhs_nds": {"it": "Offset raggio sinistro (NDS)", "en": "Left spoke offset (NDS)"},
+  "vendor.field.spoke_offset_rhs_ds": {"it": "Offset raggio destro (DS)", "en": "Right spoke offset (DS)"},
   "vendor.field.flange_offset_lhs_nds": {"it": "Flangia sinistra dal centro (NDS)", "en": "Left flange from centre (NDS)"},
   "vendor.field.flange_offset_rhs_ds": {"it": "Flangia destra dal centro (DS)", "en": "Right flange from centre (DS)"},
   "vendor.field.upper_frame_bore_nominal": {"it": "Alesaggio superiore nominale", "en": "Nominal upper frame bore"},

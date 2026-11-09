@@ -3480,6 +3480,8 @@ export const french = {
   "vendor.field.plate_thickness": "Épaisseur de plaque",
   "vendor.field.spoke_hole_pcd_lhs_nds": "Cercle des trous de rayons gauche (NDS)",
   "vendor.field.spoke_hole_pcd_rhs_ds": "Cercle des trous de rayons droit (DS)",
+  "vendor.field.spoke_offset_lhs_nds": "Décalage du rayon gauche (NDS)",
+  "vendor.field.spoke_offset_rhs_ds": "Décalage du rayon droit (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flasque gauche depuis le centre (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flasque droit depuis le centre (DS)",
   "vendor.field.upper_frame_bore_nominal": "Alésage supérieur nominal",

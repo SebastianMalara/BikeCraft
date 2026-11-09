@@ -219,7 +219,7 @@ function promotedGeometryChanges(before, after) {
 }
 
 const referenceFields = new Set([
-  "drop_width", "spoke_hole_pcd_lhs_nds", "spoke_hole_pcd_rhs_ds", "flange_offset_lhs_nds", "flange_offset_rhs_ds",
+  "drop_width", "spoke_hole_pcd_lhs_nds", "spoke_hole_pcd_rhs_ds", "flange_offset_lhs_nds", "flange_offset_rhs_ds", "spoke_offset_lhs_nds", "spoke_offset_rhs_ds",
   "mount_hole_spacing", "brake_reach", "rim_width_min", "rim_width_max", "axle_diameter",
   "axle_to_crown", "bb_drop", "bb_width", "bridge_thickness", "chainstay",
   "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset",

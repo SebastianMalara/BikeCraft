@@ -3480,6 +3480,8 @@ export const portuguese = {
   "vendor.field.plate_thickness": "Espessura da chapa",
   "vendor.field.spoke_hole_pcd_lhs_nds": "PCD dos raios à esquerda (NDS)",
   "vendor.field.spoke_hole_pcd_rhs_ds": "PCD dos raios à direita (DS)",
+  "vendor.field.spoke_offset_lhs_nds": "Desvio do raio esquerdo (NDS)",
+  "vendor.field.spoke_offset_rhs_ds": "Desvio do raio direito (DS)",
   "vendor.field.flange_offset_lhs_nds": "Flange esquerda ao centro (NDS)",
   "vendor.field.flange_offset_rhs_ds": "Flange direita ao centro (DS)",
   "vendor.field.upper_frame_bore_nominal": "Alojamento superior nominal",
