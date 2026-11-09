@@ -87,7 +87,12 @@ L’evoluzione utile del formato è un insieme di **interfacce con sistemi di ri
 
 ## Fonti del seed
 
-- Columbus Steel Catalogue 2021, PDF fornito dall’utente. Pagina 14: 21 tubi circolari 29’r, Zona e Cromor. Pagina 13: due tubi circolari Spirit HSS. L’estremità verniciata è l’origine delle stazioni. Le varianti ovalizzate, coniche e piegate richiedono un modello di sezione separato.
+- Columbus Steel Catalogue 2021. La pagina 14 documenta 21 tubi circolari
+  29’r, Zona e Cromor. La pagina 13 documenta 11 tubi circolari Spirit HSS,
+  Life ed EL Oversize nel catalogo BikeCraft. Il PDF pubblico coincide per
+  SHA-256 con il PDF fornito dall’utente. L’estremità verniciata è l’origine
+  delle stazioni. Le varianti ovalizzate, coniche e piegate richiedono quote
+  di sezione e transizione separate. [Catalogo Columbus](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=13)
 - [Nordest Albarda 3, EN](https://nordestcycles.com/en/product/albarda-3-frame) e [ES](https://nordestcycles.com/producto/cuadro-albarda-3).
 - [SEIDO MGV 410](https://www.seido-components.com/products/mgv-fork).
 - [Ritchey Comp Beacon](https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar).

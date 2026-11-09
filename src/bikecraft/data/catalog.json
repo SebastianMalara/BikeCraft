@@ -8,8 +8,8 @@
   "sources": [
     {
       "id": "columbus-2021",
-      "url": null,
-      "title": "Columbus Steel Catalogue 2021, supplied PDF",
+      "url": "https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf",
+      "title": "Columbus Steel Catalogue 2021",
       "reviewed_on": "2026-10-28",
       "sha256": "7e210bfb3a3099a23b19056a93ddd1c06a3f8edb3230501b22e8550ec9c80070",
       "filename": "Columbus-2021-Steel-Catalogue-v2-web.pdf",
@@ -197,6 +197,195 @@
       "length": 670.0,
       "thickness": [0.6, 0.45, 0.6],
       "lengths": [90.0, 40.0, 380.0, 40.0, 120.0],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFG12640",
+      "family": "Spirit HSS",
+      "od": 44.0,
+      "length": 640.0,
+      "thickness": [
+        0.6,
+        0.45,
+        0.6
+      ],
+      "lengths": [
+        50,
+        40,
+        360,
+        40,
+        150
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFM11600",
+      "family": "Life",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.7,
+        0.45,
+        0.7
+      ],
+      "lengths": [
+        50,
+        40,
+        370,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFL11560",
+      "family": "Life",
+      "od": 31.7,
+      "length": 560.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        40,
+        40,
+        340,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFL11600",
+      "family": "Life",
+      "od": 31.7,
+      "length": 600.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        40,
+        40,
+        380,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFM12630",
+      "family": "Life",
+      "od": 31.7,
+      "length": 630.0,
+      "thickness": [
+        0.7,
+        0.45,
+        0.7
+      ],
+      "lengths": [
+        70,
+        40,
+        380,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFL12650",
+      "family": "Life",
+      "od": 35.0,
+      "length": 650.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        60,
+        40,
+        390,
+        40,
+        120
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "SLFA12670",
+      "family": "Life",
+      "od": 38.0,
+      "length": 670.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        40,
+        40,
+        450,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "ELOM12600",
+      "family": "EL Oversize",
+      "od": 31.7,
+      "length": 600.0,
+      "thickness": [
+        0.7,
+        0.4,
+        0.7
+      ],
+      "lengths": [
+        100,
+        40,
+        320,
+        40,
+        100
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "XNVL12650",
+      "family": "EL Oversize",
+      "od": 35.0,
+      "length": 650.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        125,
+        45,
+        310,
+        45,
+        125
+      ],
       "source_id": "columbus-2021",
       "source_page": 13,
       "transition_model": "linear_assumption"
@@ -1338,7 +1527,7 @@
     }
   ],
   "curation": {
-    "tube_scope": "21 straight circular Zona / 29r / Cromor rows, PDF page 14; shaped variants excluded",
+    "tube_scope": "32 straight circular rows on PDF pages 13 and 14, including Spirit HSS, Life and EL Oversize",
     "verification": "Source transcription and numerical consistency, not manufacturer endorsement",
     "unknown_dimensions": "Absent; never inferred from product photographs"
   }

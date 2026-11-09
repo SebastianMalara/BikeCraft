@@ -7,7 +7,7 @@ from bikecraft.models import Tube
 
 def test_all_tubes_consistent_and_sourced():
     c=load_catalog(); sources={s['id'] for s in c['sources']}
-    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==23
+    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==32
     for row in c['tubes']:
         t=Tube.model_validate(row)
         assert t.source_id in sources
@@ -23,6 +23,13 @@ def test_known_cut_preserves_butting_stations():
     rev=trimmed_profile(t,100,0,True)
     assert rev==[(0,.7),(100,.7)]  # painted-end 60 mm butt is NOT the reversed 120 mm butt.
     assert trimmed_profile(t,100)==[(0,.7),(60,.7),(100,.5)]
+
+
+def test_spirit_hss_640_retains_painted_end_and_butt_transitions():
+    tube = get_tube('SLFG12640')
+    assert (tube.od, tube.length, tube.source_page) == (44, 640, 13)
+    assert trimmed_profile(tube, 140) == [(0, .6), (50, .6), (90, .45), (140, .45)]
+    assert trimmed_profile(tube, 140, reverse=True) == [(0, .6), (140, .6)]
 
 
 def test_volume_against_independent_numerical_integration():
@@ -43,7 +50,7 @@ def test_impossible_cuts_rejected(length,trim):
 
 def test_database_no_overwrite(tmp_path):
     path=tmp_path/'catalog.sqlite'; result=export_sqlite(path)
-    assert result['components']==41
+    assert result['components']==50
     with sqlite3.connect(path) as db:
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)
