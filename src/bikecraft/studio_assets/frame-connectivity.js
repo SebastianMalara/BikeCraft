@@ -11,11 +11,17 @@ export function bindFrameConnectivity({details, button, status, result, heading,
     chain_drive:"shop.memberLabels.chainstay_drive", rear_chain_drive:"shop.memberLabels.chainstay_drive",
     seat_left:"shop.memberLabels.seatstay_left", rear_seat_left:"shop.memberLabels.seatstay_left",
     seat_drive:"shop.memberLabels.seatstay_drive", rear_seat_drive:"shop.memberLabels.seatstay_drive",
+    rear_chain_bridge:"rear.part.chain_bridge", rear_seat_bridge:"rear.part.seat_bridge",
+    rear_dropout_left:"rear.part.dropout_left", rear_dropout_drive:"rear.part.dropout_drive",
+    bb:"shop.pointLabels.bb_center", seat_top:"shop.pointLabels.seat_top",
+    rear_axle:"annotation.datum.rear_axle",
+    rear_dropout_reference_left:"shop.pointLabels.dropout_left_reference",
+    rear_dropout_reference_drive:"shop.pointLabels.dropout_drive_reference",
   };
   const memberLabel = id => {
     const label = document.createElement("span");
     if (labels[id]) bindMessage(label, labels[id]);
-    else label.textContent = id;
+    else label.textContent = id.replace(/^extra_tube_/, "");
     return label;
   };
   const reset = () => {
@@ -60,7 +66,7 @@ export function bindFrameConnectivity({details, button, status, result, heading,
       anchors.replaceChildren();
       for (const anchor of report.anchors.filter(item => item.host_kind === "abstract_datum")) {
         const item = document.createElement("li");
-        item.append(memberLabel(anchor.member), document.createTextNode(` → ${anchor.host}`));
+        item.append(memberLabel(anchor.member), " → ", memberLabel(anchor.host));
         anchors.append(item);
       }
       const ids = report.non_material_proxies.map(item => item.id).join(", ");

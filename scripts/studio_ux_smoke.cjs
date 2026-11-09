@@ -8042,7 +8042,7 @@ async function exerciseFrameConnectivity(page) {
   await page.locator('#connectivity-result').waitFor();
   assert.equal(await page.locator('#connectivity-heading').evaluate(el => document.activeElement === el), true);
   assert.equal(await page.locator('#connectivity-groups > li').count(), 2);
-  assert.match(await page.locator('#connectivity-anchors').innerText(), /rear_axle/);
+  assert.match(await page.locator('#connectivity-anchors').innerText(), /Asse posteriore/);
   assert.match(await page.locator('#connectivity-groups').innerText(), /proxy semplificato/);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loaded.document);
   await assertNoHorizontalOverflow(page);
@@ -8051,6 +8051,7 @@ async function exerciseFrameConnectivity(page) {
   await page.evaluate(() => { window.__holdCore = true; });
   await page.locator('#connectivity-run').press('Enter');
   await page.waitForFunction(() => window.__heldCoreCount() > 0);
+  assert.equal(await page.locator('#connectivity-result').isHidden(), true);
   await page.evaluate(() => { window.__holdCore = false; });
   source.topology.extra_tubes = [{id:'reconnect',start:{tube:'seat_tube',fraction:0.5},end:{tube:'head_tube',fraction:0.5},diameter_mm:16,wall_mm:1}];
   const connected = await editAndReadPreview(page, () => load(source));

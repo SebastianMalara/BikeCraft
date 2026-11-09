@@ -79,8 +79,8 @@ Non è un telaio beam né un grafo generale completo.
 
 ### Connettività nominale
 
-In Studio, apri **Tubi e costruzione → Topologia del telaio → Connettività
-nominale**, poi scegli **Analizza connettività**. Il rapporto si calcola su
+In Studio, apri **Tubi e costruzione → Topologia del telaio → Collegamenti
+nominali**, poi scegli **Mostra rapporto**. Il rapporto si calcola su
 richiesta e lascia intatto il progetto. Il risultato separa i gruppi nominali
 dagli ancoraggi a riferimenti astratti e segnala gli elementi semplificati.
 Quando cambia l’anteprima valida, il rapporto precedente viene nascosto.
