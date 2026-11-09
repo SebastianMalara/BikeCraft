@@ -587,3 +587,7 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #encrypted-share-dialog section { margin: 1rem 0; }
 #encrypted-share-dialog input { display: block; width: 100%; max-width: 100%; margin: .35rem 0 .75rem; }
 #encrypted-share-dialog input[readonly] { overflow-wrap: anywhere; }
+
+#boss-access-fields .choice { display: flex; align-items: center; gap: 7px; }
+#boss-access-fields .choice input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
+#boss-access-results { overflow-wrap: anywhere; }

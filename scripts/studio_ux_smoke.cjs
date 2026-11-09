@@ -1739,6 +1739,81 @@ async function exerciseAccessoriesEnglish(page) {
   assert.deepEqual(reopened.document,fitted.document);
 }
 
+async function exerciseBossAccess(page) {
+  await openPanel(page,'panel-tubes','Enter');
+  const attachments = page.locator('#accessories-panel');
+  await attachments.locator(':scope > summary').press('Enter');
+  const study = page.locator('#boss-access');
+  const disclosure = study.getByText('Accesso ai boss',{exact:true});
+  const run = study.getByRole('button',{name:'Calcola accesso'});
+  const status = study.getByRole('status');
+  const result = study.locator('#boss-access-results');
+  assert.equal(await study.getAttribute('open'),null);
+  await disclosure.press('Enter');
+  assert.equal(await run.isDisabled(),true);
+  await study.getByText(/Aggiungi un attacco con boss/).waitFor();
+
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const assembly = JSON.parse(await fs.readFile(fixture,'utf8'));
+  assembly.accessories = [{id:'acqua',tube:'down_tube',equipment:'bottle'},
+                          {id:'boss-nudo',tube:'seat_tube',count:1,equipment:'bosses'}];
+  const load = document => editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'boss-access.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
+  }));
+  const revealStudy = async () => {
+    if (await page.locator('#panel-tubes').getAttribute('open') === null) await openPanel(page,'panel-tubes','Enter');
+    if (await attachments.getAttribute('open') === null) await attachments.locator(':scope > summary').press('Enter');
+    if (await study.getAttribute('open') === null) await disclosure.press('Enter');
+  };
+  const original = await load(assembly);
+  await revealStudy();
+  const radius = study.getByRole('spinbutton',{name:'Raggio utensile (mm)'});
+  const select = study.getByRole('combobox',{name:'Attacco',exact:true});
+  assert.equal(await select.inputValue(),'acqua');
+  await radius.fill('0');
+  await run.press('Enter');
+  assert.equal(await radius.evaluate(el => el === document.activeElement && !el.validity.valid),true);
+  assert.equal(await result.isHidden(),true);
+
+  await radius.fill('5');
+  await run.press('Enter');
+  await status.filter({hasText:'Boss con direzione calcolata · 2'}).waitFor();
+  assert.equal(await run.evaluate(el => el === document.activeElement),true);
+  assert.equal(await result.locator(':scope > li').count(),2);
+  await result.getByText(/Boss 1 · direzione di inserimento X/).waitFor();
+  assert.ok(await result.getByText(/Borraccia .* · Sovrapposizione nel modello/).count() > 0);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+
+  await study.getByLabel('Includi orizzontale, obliquo e sterzo').press('Space');
+  await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
+  assert.equal(await result.isHidden(),true);
+  await page.evaluate(() => window.__holdCore = true);
+  await run.press('Enter');
+  await status.filter({hasText:/Calcolo dell’accesso/}).waitFor();
+  await select.selectOption('boss-nudo');
+  await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
+  await page.evaluate(() => {window.__holdCore = false; window.__releaseCore();});
+  assert.equal(await result.isHidden(),true);
+  await run.press('Enter');
+  await status.filter({hasText:'Boss con direzione calcolata · 1'}).waitFor();
+  await result.getByText(/Tubo sterzo · /).waitFor();
+  await assertNoHorizontalOverflow(page);
+  await study.screenshot({path:path.join(artifacts,'bikecraft-ux-boss-access.png')});
+
+  assembly.accessories = [{id:'boss-nudo',tube:'down_tube',count:1,equipment:'bosses'}];
+  assembly.frame.geometry.seat_bend_offset = 10;
+  await load(assembly);
+  await revealStudy();
+  await status.filter({hasText:/Ricalcola l’accesso/}).waitFor();
+  assert.equal(await result.isHidden(),true);
+  await study.getByLabel('Includi orizzontale, obliquo e sterzo').press('Space');
+  await run.press('Enter');
+  await result.getByText('Nessun ostacolo valutato.',{exact:true}).waitFor();
+  await study.getByLabel('Includi il piantone').press('Space');
+  await run.press('Enter');
+  await result.getByText('Piantone · Non valutato',{exact:true}).waitFor();
+}
+
 async function exerciseAccessories(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const section = page.locator('#accessories-panel');
@@ -10388,6 +10463,13 @@ async function run() {
     await accessoriesPage.goto(studioUrl.href);
     await waitUntilReady(accessoriesPage);
     await exerciseAccessories(accessoriesPage);
+    const bossAccessPage = await browser.newPage({viewport:{width:390,height:844}});
+    bossAccessPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(bossAccessPage);
+    await bossAccessPage.goto(studioUrl.href);
+    await waitUntilReady(bossAccessPage);
+    await exerciseBossAccess(bossAccessPage);
+    await bossAccessPage.close();
     const accessoriesEnglishPage = await browser.newPage({viewport:{width:390,height:844}});
     accessoriesEnglishPage.on('pageerror', error=>pageErrors.push(error.message));
     await observePreview(accessoriesEnglishPage);

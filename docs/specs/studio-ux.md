@@ -1039,3 +1039,15 @@ sull’intero tratto manca, resta disponibile l’eventuale limite inferiore.
 La misura è arrotondata e si riferisce ai contorni del modello nel piano
 della sezione. Cambiare stazione o lingua conserva la geometria del progetto.
 [Calcolo e perimetro](advanced-tubing.md)
+
+### Accesso nominale ai boss
+
+In **Tubi e costruzione → Attacchi e accessori**, **Accesso ai boss** parte
+chiuso. Si seleziona un attacco, si inseriscono raggio e lunghezza della
+capsula e si può includere il telaio. Il risultato mostra per ogni boss
+la direzione d’inserimento e gli esiti per ostacolo, con intervalli in mm
+se disponibili. La configurazione temporanea resta separata dal progetto.
+Se cambiano quote, attacco o progetto, occorre ricalcolare. Le risposte
+superate non sostituiscono il nuovo stato. Il pannello indica quando il
+motore non ha valutato ostacoli o quando un tubo resta fuori dal calcolo.
+[Contratto e limiti](accessory-mounts.md#accesso-nominale-ai-boss)

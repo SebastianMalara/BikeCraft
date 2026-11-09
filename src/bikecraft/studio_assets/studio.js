@@ -13,6 +13,7 @@ import {bindRack} from "./rack.js";
 import {bindPump} from "./pump.js";
 import {bindFenders} from "./fenders.js";
 import {bindAccessories} from "./accessories.js";
+import {bindBossAccess} from "./boss-access.js";
 import {bindRider} from "./rider.js";
 import {bindFit} from "./fit.js";
 import {bindUci} from "./uci.js";
@@ -595,6 +596,12 @@ const accessories = bindAccessories({
   dialog: $("#accessory-dialog"),
   apply: (mounts, onSuccess, onError) => commitProjectEdit(
     "assembly.accessories", {mounts}, {id:"attachment.updated"}, onSuccess, onError),
+});
+
+const bossAccess = bindBossAccess({
+  panel: $("#boss-access"), current: () => documentState,
+  request: payload => core.request(++revision, {operation:"project.boss_access", payload, resultOnly:true}),
+  onCoreError: onExportCoreError,
 });
 
 const fenders = bindFenders({
@@ -3017,6 +3024,7 @@ function syncControls() {
   attachDrivetrain.disabled = !ready;
   brakes.setReady(ready);
   accessories.setReady(ready);
+  bossAccess.setReady(ready);
   fenders.setReady(ready);
   pump.setReady(ready);
   rack.setReady(ready);
@@ -3398,6 +3406,7 @@ function render(result, resetInputs) {
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   accessories.sync(documentState, result.accessories);
+  bossAccess.sync(documentState);
   fenders.sync(documentState, result.fenders);
   pump.sync(documentState, result.pump);
   rack.sync(documentState, result.rack);
@@ -3833,7 +3842,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {

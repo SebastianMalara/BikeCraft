@@ -928,6 +928,25 @@
     <p data-l10n="attachment.panelHelp">Posiziona boss, gabbie e borracce sui tubi del progetto.</p>
     <button id="accessory-new" type="button" disabled data-l10n="attachment.entry">Aggiungi attacco</button>
     <ul id="accessory-list"></ul>
+    <details id="boss-access" class="advanced-controls">
+      <summary data-l10n="bossAccess.title">Accesso ai boss</summary>
+      <p data-l10n="bossAccess.help">Studio alla posa corrente con un utensile a capsula. Vite, gabbia e accessibilità reale richiedono verifiche separate.</p>
+      <p id="boss-access-unavailable" data-l10n="bossAccess.unavailable">Aggiungi un attacco con boss per calcolare l’accesso.</p>
+      <fieldset id="boss-access-fields" disabled>
+        <label class="editor-label" for="boss-access-mount" data-l10n="bossAccess.mount">Attacco</label>
+        <select id="boss-access-mount" name="mount"></select>
+        <div class="input-grid">
+          <label data-l10n="bossAccess.radius">Raggio utensile (mm)<input name="tool_radius_mm" type="number" min="1" max="30" step="any" value="5" required></label>
+          <label data-l10n="bossAccess.length">Lunghezza di approccio (mm)<input name="approach_length_mm" type="number" min="5" max="300" step="any" value="100" required></label>
+        </div>
+        <label class="choice"><input name="include_frame_tubes" type="checkbox"><span data-l10n="bossAccess.frame">Includi orizzontale, obliquo e sterzo</span></label>
+        <label class="choice"><input name="include_seat_tube" type="checkbox"><span data-l10n="bossAccess.seat">Includi il piantone</span></label>
+        <button id="boss-access-run" type="button" data-l10n="bossAccess.run">Calcola accesso</button>
+      </fieldset>
+      <p id="boss-access-status" role="status"></p>
+      <p id="boss-access-error" role="alert" class="dialog-error" hidden></p>
+      <ul id="boss-access-results" hidden></ul>
+    </details>
     <details id="cable-panel">
       <summary data-l10n="cables.heading">Guide e percorsi cavi</summary>
       <div class="actions">
