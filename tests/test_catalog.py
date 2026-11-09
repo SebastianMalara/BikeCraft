@@ -49,9 +49,13 @@ def test_impossible_cuts_rejected(length,trim):
 
 
 def test_database_no_overwrite(tmp_path):
-    path=tmp_path/'catalog.sqlite'; result=export_sqlite(path)
-    assert result['components']==50
+    path = tmp_path / 'catalog.sqlite'
+    catalog = load_catalog()
+    expected_count = len(catalog['tubes']) + len(catalog['components'])
+    result = export_sqlite(path)
+    assert result['components'] == expected_count
     with sqlite3.connect(path) as db:
+        assert db.execute('select count(*) from components').fetchone()[0] == expected_count
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)
     assert {item['id'] for item in search(kind='dropout')}=={'paragon-dr0079','openframe-dl0009-v02'}
