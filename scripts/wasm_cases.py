@@ -29,6 +29,7 @@ def main():
     documents['mixte_study'] = json.loads((ROOT / 'examples/mixte-study.json').read_text())
     documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
     documents['no_downtube_study'] = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
+    documents['rear_chain_braced'] = json.loads((ROOT / 'examples/rear-chain-braced-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
     reconnected = copy.deepcopy(isolated)
@@ -54,6 +55,16 @@ def main():
         'explicit-rear': json.loads((FIXTURES / 'rear_miters.json').read_text()),
     }.items():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
+    rear_host = documents['rear_chain_braced']
+    add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
+    missing_rear_host = copy.deepcopy(rear_host)
+    del missing_rear_host['rear_triangle']
+    add('rear-chain-host-missing', 'frame.solve', {'document':missing_rear_host})
+    bent_rear_host = copy.deepcopy(rear_host)
+    bent_rear_host['rear_triangle']['stays']['chain_left']['bends'] = [
+        {'fraction':.5, 'offset_y_mm':10, 'offset_z_mm':0, 'radius_mm':60},
+    ]
+    add('rear-chain-host-bent', 'frame.solve', {'document':bent_rear_host})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
@@ -1270,6 +1281,12 @@ def main():
         result = by_label['connectivity-' + label]
         if not result['ok'] or result['result']['status'] != expected:
             raise RuntimeError('Connectivity witness failed: ' + label)
+    rear_host_links = by_label['connectivity-rear-chain-host']['result']['connections']
+    if not any({link['a'], link['b']} == {'extra_tube_rinforzo-carro', 'rear_chain_left'}
+               for link in rear_host_links):
+        raise RuntimeError('The declared rear-chain host is missing from the nominal graph')
+    if any(by_label[label]['ok'] for label in ('rear-chain-host-missing','rear-chain-host-bent')):
+        raise RuntimeError('The rear-chain host accepted missing or bent geometry')
     if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:
         raise RuntimeError('Removing the down tube accepted an automatic frame bag')
     for label in ('library-suspension-preserve', 'library-suspension-extract', 'library-suspension-replace-binding'):
