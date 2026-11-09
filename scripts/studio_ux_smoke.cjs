@@ -423,7 +423,7 @@ async function exerciseSeating(page) {
 async function exerciseDrivetrain(page) {
   const undo = page.locator('#undo-edit');
   const redo = page.locator('#redo-edit');
-  const attach = page.getByRole('button', { name: 'Aggiungi trasmissione' });
+  const attach = page.locator('#panel-drivetrain').getByRole('button', { name: 'Aggiungi trasmissione' });
   const crankset = page.getByRole('button', { name: 'Guarnitura', exact: true });
   const cassette = page.getByRole('button', { name: 'Cassetta', exact: true });
   const ring = page.getByLabel('Corona attiva');
@@ -3231,7 +3231,7 @@ async function exerciseDriveEnglish(page) {
   };
   await switchLanguage('en');
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page, () => page.getByRole('button',{name:'Add drivetrain',exact:true}).press('Enter'));
+  await editAndReadPreview(page, () => page.locator('#panel-drivetrain').getByRole('button',{name:'Add drivetrain',exact:true}).press('Enter'));
   await page.getByRole('button',{name:'Crankset',exact:true}).press('Enter');
   const rings = page.locator('#drivetrain-chainrings');
   const added = await editAndReadPreview(page, () => rings.getByRole('button',{name:'Add chainring',exact:true}).press('Enter'));
@@ -6426,7 +6426,7 @@ async function exerciseGeometryReviewEnglish(page) {
   const preview = () => page.evaluate(()=>window.__lastPreview);
   await selectView('top');
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page,()=>page.getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
+  await editAndReadPreview(page,()=>page.locator('#panel-drivetrain').getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
   const chainline = page.locator('#plan-chainline');
   const mode = chainline.getByLabel('Riferimento');
   const offset = chainline.locator('#plan-chainline-offset');
@@ -6737,7 +6737,7 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await rear.isChecked(),false);
 
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page, () => page.getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
+  await editAndReadPreview(page, () => page.locator('#panel-drivetrain').getByRole('button',{name:'Aggiungi trasmissione'}).press('Enter'));
   assert.equal(await chainline.evaluate(el=>el.open),false);
   const active = page.locator('#drawing [data-plan-chainline="active"]');
   const mean = page.locator('#drawing [data-plan-chainline="mean"]');
