@@ -97,6 +97,9 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#6**. Il riferimento Hope Pro 5 anteriore conserva diametro dei cerchi dei fori raggi e offset delle flange per lato, con fonte identificata. L’impiego nella ruota richiede quote e dati ulteriori. [Catalogo](../CATALOGO.md)
 - **#20**. L’obliquo si può rimuovere conservando il datum teorico sullo sterzo. Geometria, disegno, distinta e CAD omettono il corpo. Un attacco senza ospite viene rifiutato e gli studi che richiedono il tubo restano indisponibili. [Topologia](frame-topology.md)
 
+- **#3**. CLI e MCP possono verificare più sezioni interne dello stesso tubo. Ogni stazione ha un esito locale, con prove CAD native e STEP dove disponibili. Il rapporto non ricava un minimo globale dalle stazioni. [Tubazioni](advanced-tubing.md)
+- **#14**. CLI e MCP riportano le quote A e B dell’interfaccia Flat Mount anteriore con staffa per le configurazioni SRAM documentate. Nei provini CAD una variazione della quota B lascia invariati A e l’interasse. Sono scostamenti nominali, separati da tolleranze e montaggio. [Freni](disc-brake-assembly.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
