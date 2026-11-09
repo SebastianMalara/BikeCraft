@@ -844,7 +844,7 @@ Apri **Esplora il modello 3D** nei risultati di una generazione. Studio chiede a
 
 Il caricamento parte all’apertura del pannello. Se fallisce, **Riprova** riavvia la richiesta e i file CAD restano scaricabili. La chiusura torna al controllo di partenza. La mesh è una rappresentazione per l’ispezione.
 
-**Piano di sezione** parte chiuso. Attiva **Mostra sezione**, scegli l’asse normale X, Y o Z e sposta il piano fra gli estremi del modello. Puoi invertire il lato visibile. Il valore indica la posizione nel sistema CAD in millimetri. La vista mostra la superficie trattenuta e i segmenti d’intersezione fra piano e triangoli. Le sezioni inclinate, il riempimento dei contorni e le misure 3D restano da implementare.
+**Piano di sezione** parte chiuso. Attiva **Mostra sezione**, scegli l’asse normale X, Y o Z e sposta il piano fra gli estremi del modello. Puoi invertire il lato visibile. Il valore indica la posizione nel sistema CAD in millimetri. La vista mostra la superficie trattenuta e i segmenti d’intersezione fra piano e triangoli. Le sezioni inclinate, il riempimento dei contorni e la selezione libera di punti restano da implementare.
 
 La prova browser verifica rendering, rotazione, zoom, ripristino, ripresa dopo risposta 503, indicazione della revisione precedente e attivazione, spostamento e inversione del piano. Una prova separata apre e seziona la mesh di una generazione SolidCraft già verificata.
 
@@ -899,3 +899,21 @@ In **Forcella e cockpit**, la generazione appare accanto allo scaricamento dei p
 ### Borracce nel controllo della sterzata delle guaine
 
 Nel dialogo delle guaine, **Controllo borracce** parte chiuso e la spunta parte disattivata. La selezione resta disponibile durante il calcolo e chiudere il dettaglio conserva il valore. Cambiare la spunta invalida i risultati come una modifica degli angoli. Le caselle dei punti liberi e della verifica sono allineate alla prima riga della rispettiva etichetta anche a larghezza mobile. Il riepilogo per guaina mette in primo piano i conteggi delle coppie sovrapposte e indeterminate. Il dettaglio mostra esito e intervallo per posa e indica l’assenza di borracce fisse. Gli esiti di fattibilità e il controllo borracce riguardano le pose campionate. Lo stesso dettaglio distingue l’inviluppo campionato dal limite continuo che contiene tutte le pose fattibili. Verificati tastiera, caso senza borracce, riapertura del JSON, 390/720/1366 px e Chrome al 200%. [Contratto](cable-routing.md#borracce-fisse-nelle-pose-campionate)
+
+### Misura approssimata sulla mesh CAD
+
+Nell'anteprima CAD, **Distanza tra vertici** parte chiuso. Due selettori da
+tastiera scelgono fra i sei vertici della mesh con coordinate X/Y/Z minime
+e massime; in caso di parità è usato il primo vertice effettivamente presente
+nei triangoli. Il risultato mostra le due coordinate, le differenze e la distanza
+3D, tutte in millimetri. Sono coordinate della mesh visualizzata della revisione
+CAD indicata, non riferimenti del progetto attualmente aperto: la mesh e il
+risultato sono approssimati e non sostituiscono una quota CAD esatta. La
+selezione è temporanea; chiudendo o ricaricando l'anteprima viene azzerata.
+
+Verificati riprova dopo errore di caricamento, apertura e ritorno del focus da
+tastiera, risultato e azzeramento alla riapertura anche con progetto modificato,
+desktop e 390 px. La
+prova porta il focus al selettore e cambia l'opzione via automazione del browser;
+non verifica l'interazione con il menu nativo tramite screen reader. Verificato
+anche Chrome con zoom effettivo al 200% e viewport CSS di 720 px, senza overflow.

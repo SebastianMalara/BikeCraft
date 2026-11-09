@@ -56,7 +56,21 @@ export function parseCadMesh(source) {
   const center = first.map((value, axis) => (value + last[axis]) / 2);
   const radius = Math.hypot(...last.map((value, axis) => value - center[axis]));
   if (!(radius > 0 && Number.isFinite(radius))) throw new Error("Invalid CAD mesh bounds");
-  return {buffer, center, radius, first, last};
+  // Only vertices actually referenced by triangles count; use the same float32
+  // coordinates sent to WebGL. Ties retain the first rendered vertex.
+  const extrema = Array(6).fill(null);
+  for (let i = 0; i < buffer.length; i += 9) {
+    for (let axis = 0; axis < 3; axis++) {
+      const value = buffer[i + axis];
+      for (const side of [0, 1]) {
+        const index = axis * 2 + side, previous = extrema[index];
+        if (!previous || (side ? value > previous[axis] : value < previous[axis])) {
+          extrema[index] = [buffer[i], buffer[i + 1], buffer[i + 2]];
+        }
+      }
+    }
+  }
+  return {buffer, center, radius, first, last, extrema};
 }
 
 const vertexSource = `
@@ -211,6 +225,10 @@ export function bindCadPreview({entry, dialog, current}) {
   const positionInput = byId("section-position");
   const positionLabel = byId("section-value");
   const reversedInput = byId("section-reverse");
+  const measurePanel = byId("measure");
+  const pointA = byId("measure-a"), pointB = byId("measure-b");
+  const coordsA = byId("measure-coords-a"), coordsB = byId("measure-coords-b");
+  const distance = byId("measure-distance"), delta = byId("measure-delta");
   let renderer, controller, source, drag, mesh;
   let yaw, pitch, zoom;
   const draw = () => renderer?.draw(yaw, pitch, zoom);
@@ -256,10 +274,21 @@ export function bindCadPreview({entry, dialog, current}) {
     updateSection();
   }
 
+  function updateMeasurement() {
+    if (!mesh) return;
+    const a = mesh.extrema[Number(pointA.value)], b = mesh.extrema[Number(pointB.value)];
+    const differences = b.map((value, i) => value - a[i]);
+    const coords = point => () => ({x:number(point[0], 2), y:number(point[1], 2), z:number(point[2], 2)});
+    bindMessage(coordsA, "cadPreview.measure.coordsA", coords(a));
+    bindMessage(coordsB, "cadPreview.measure.coordsB", coords(b));
+    bindMessage(delta, "cadPreview.measure.delta", coords(differences));
+    bindMessage(distance, "cadPreview.measure.distance", () => ({distance:number(Math.hypot(...differences), 2)}));
+  }
+
   async function load() {
     const request = new AbortController();
     controller = request;
-    canvas.hidden = controls.hidden = retry.hidden = sectionPanel.hidden = true;
+    canvas.hidden = controls.hidden = retry.hidden = sectionPanel.hidden = measurePanel.hidden = true;
     bindMessage(status, "cadPreview.loading");
     try {
       const url = new URL(source.mesh, location.href);
@@ -271,7 +300,11 @@ export function bindCadPreview({entry, dialog, current}) {
       mesh = parseCadMesh(data);
       renderer ??= createRenderer(canvas);
       renderer.load(mesh);
-      canvas.hidden = controls.hidden = sectionPanel.hidden = false;
+      canvas.hidden = controls.hidden = sectionPanel.hidden = measurePanel.hidden = false;
+      measurePanel.open = false;
+      pointA.value = "0";
+      pointB.value = "1";
+      updateMeasurement();
       sectionPanel.open = sectionEnabled.checked = reversedInput.checked = false;
       axisInput.value = "2";
       reset();
@@ -305,6 +338,8 @@ export function bindCadPreview({entry, dialog, current}) {
   byId("reset").addEventListener("click", reset);
   byId("in").addEventListener("click", () => scaleBy(1.2));
   byId("out").addEventListener("click", () => scaleBy(1 / 1.2));
+  pointA.addEventListener("change", updateMeasurement);
+  pointB.addEventListener("change", updateMeasurement);
   sectionEnabled.addEventListener("change", () => updateSection());
   axisInput.addEventListener("change", setSectionAxis);
   positionInput.addEventListener("input", () => updateSection({outline: false}));

@@ -4803,10 +4803,19 @@ async function exerciseCadPreview(page) {
   const dialog = page.getByRole('dialog',{name:'CAD preview'});
   await dialog.getByRole('status').filter({hasText:'Preview unavailable.'}).waitFor();
   assert.equal(await dialog.locator('canvas').isVisible(),false);
+  assert.equal(await dialog.locator('#cad-preview-measure').isVisible(),false);
   await dialog.getByRole('button',{name:'Retry',exact:true}).press('Enter');
   await dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'}).waitFor();
   const canvas = dialog.getByRole('img',{name:'Interactive CAD model'});
   assert.equal(await canvas.isVisible(),true);
+  const extremes = await page.evaluate(async () => {
+    const {parseCadMesh} = await import('/cad-preview.js');
+    const source = 'v 0 0 0\nv 4 0 0\nv 0 3 0\nv -999 0 0\nvn 0 0 1\nf 1//1 2//1 3//1\n';
+    return parseCadMesh(source).extrema;
+  });
+  assert.deepEqual(extremes[0],[0,0,0]); // Ignore the unreferenced vertex.
+  assert.deepEqual(extremes[1],[4,0,0]);
+  assert.deepEqual(extremes[3],[0,3,0]);
   const lastFrame = () => page.evaluate(()=>window.__cadFrames.at(-1));
   const first = await lastFrame();
   assert.equal(first.count,3);
@@ -4839,7 +4848,23 @@ async function exerciseCadPreview(page) {
   await enabled.press('Space');
   assert.deepEqual((await meshFrame()).plane,[0,0,0,1]);
   assert.equal(await position.isVisible(),false);
+  const measure = dialog.locator('#cad-preview-measure');
+  assert.equal(await measure.evaluate(node=>node.open),false);
+  await measure.locator('summary').press('Enter');
+  assert.equal(await measure.getByText('Approximate 3D distance: 80 mm').count(),1);
+  assert.equal(await measure.getByText('First: X -40, Y -10, Z -10 mm').count(),1);
+  const firstVertex = measure.getByRole('combobox',{name:'First vertex'});
+  const second = measure.getByRole('combobox',{name:'Second vertex'});
+  await measure.locator('summary').press('Tab');
+  assert.equal(await firstVertex.evaluate(node=>node===document.activeElement),true);
+  await page.keyboard.press('Tab');
+  assert.equal(await second.evaluate(node=>node===document.activeElement),true);
+  await second.selectOption('5');
+  await measure.getByText('Approximate 3D distance: 67.08 mm').waitFor();
+  assert.equal(await measure.getByText('Second: X 0, Y 10, Z 40 mm').count(),1);
+  assert.equal(await measure.getByText('Differences: ΔX 40, ΔY 20, ΔZ 50 mm').count(),1);
   await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(node=>node.scrollWidth <= node.clientWidth + 1),true);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(node=>node===document.activeElement),true);
@@ -4852,6 +4877,10 @@ async function exerciseCadPreview(page) {
   await editAndReadPreview(page,()=>reach.fill(String(modifiedReach)));
   await entry.press('Enter');
   assert.match(await dialog.locator('#cad-preview-stale').innerText(),/earlier revision/i);
+  await dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'}).waitFor();
+  assert.equal(await dialog.locator('#cad-preview-measure').evaluate(node=>node.open),false);
+  await dialog.locator('#cad-preview-measure summary').press('Enter');
+  await dialog.getByText('Approximate 3D distance: 80 mm').waitFor();
   await page.keyboard.press('Escape');
 }
 
