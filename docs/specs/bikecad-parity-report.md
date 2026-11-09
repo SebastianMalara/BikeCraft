@@ -36,9 +36,13 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#38**. Il confronto dei lotti di tavole riapre gli ZIP SVG e PDF e verifica ordine, file e manifesto. Una prova separata riapre progetti JSON precedenti in Studio offline dalla wheel installata. [Contratto](core-wasm-studio.md)
 
 - **#6**. Il preset generico del portapacchi conserva la posa della piattaforma e le regolazioni degli attacchi. Il modello rifiuta un sostegno di lunghezza nulla, mentre portata e compatibilità con componenti reali richiedono verifiche ulteriori. [Contratto](component-library.md)
-- **#10**. Il core calcola limiti conservativi per tutta la corsa della forcella durante un intervallo di sterzo dichiarato. Il confronto riguarda pneumatico–obliquo e pneumatico–corona nominali. CLI e MCP espongono il nuovo studio. [Contratto](steering-study.md)
+- **#10**. Il core calcola limiti conservativi per tutta la corsa della forcella durante un intervallo di sterzo dichiarato. Il confronto riguarda pneumatico–obliquo e pneumatico–corona nominali. Studio, CLI e MCP espongono il nuovo studio. Il dialogo Studio mantiene separato il calcolo a sterzo fisso. [Contratto](steering-study.md)
 - **#18**. Studio raccoglie in Progetto il diametro asse forcella mancante e le sovrapposizioni modellate di parafanghi e portapacchi. Ogni voce porta da tastiera alla relativa impostazione. [Flusso e prove](studio-ux.md#controlli-da-rivedere)
 - **#38**. Un test dalla wheel confronta gli import BCAD e CSV del server locale con la CLI e verifica che il documento possa essere confermato, salvato e riaperto in Studio offline dopo il parsing. [Confini dell’importazione](core-wasm-studio.md)
+
+- **#6**. La libreria offre una forma generica di pattino da cerchio. Applicarla conserva montaggio e regolazioni esistenti e rifiuta di sostituire un freno a disco. [Contratto](component-library.md)
+- **#14**. CLI e MCP confrontano la profondità di filettatura completa dichiarata su due boss Post Mount posteriori con il limite SRAM della revisione documentata. Il risultato riguarda solo la profondità dichiarata e la sua incertezza. [Contratto](disc-brake-assembly.md)
+- **#38**. Il recupero del Worker è ripetibile in Chrome al 200% reale, con un errore di caricamento seguito da recupero, modifica e riapertura JSON offline da tastiera. [Prove UX](studio-ux.md)
 
 ## Stato per famiglia
 
