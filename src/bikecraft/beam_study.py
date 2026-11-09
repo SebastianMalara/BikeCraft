@@ -77,31 +77,49 @@ def _validate_reference(assembly):
         raise ValueError('Beam study does not support frame appearance or decals')
     members={tube.id for tube in topology.extra_tubes}
     allowed={'head_tube','bb_shell','rear_axle'} | members | {'joint:'+joint.id for joint in topology.joints}
-    graph={key:set() for key in members | {'head_tube','bb_shell'}}
-    shared={}
     for tube in topology.extra_tubes:
         for endpoint in (tube.start,tube.end):
-            host=endpoint.tube
-            if host not in allowed:
-                raise ValueError(f'Beam study does not support host {host}')
-            if host == 'rear_axle':
-                continue  # An abstract datum never connects members.
-            if host.startswith('joint:'):
-                shared.setdefault(host,[]).append(tube.id)
-            else:
-                graph[tube.id].add(host);graph[host].add(tube.id)
-    for attached in shared.values():
-        for a in attached:
-            graph[a].update(b for b in attached if b != a)
-    seen=set(); pending=['head_tube']
-    while pending:
-        node=pending.pop()
-        if node not in seen:
-            seen.add(node);pending.extend(graph[node]-seen)
-    if 'bb_shell' not in seen:
-        raise ValueError('Beam study requires a declared nominal path between head tube and BB shell')
+            if endpoint.tube not in allowed:
+                raise ValueError(f'Beam study does not support host {endpoint.tube}')
     return spec
 
+
+def _beam_connectivity(spec, rear):
+    """Validate one nominal head-to-BB path, including verified plate declarations.
+
+    Shared joint IDs are nominal connections. The rear axle datum and axle
+    clearance do not connect the two plates, even if their bodies exist.
+    """
+    topology=spec.topology
+    graph={name:set() for name in ('head_tube','bb_shell')}
+    links=set()
+    def connect(a,b,basis):
+        graph.setdefault(a,set()).add(b); graph.setdefault(b,set()).add(a)
+        left,right=sorted((a,b)); links.add((left,right,basis))
+    for tube in topology.extra_tubes:
+        member='tube:'+tube.id
+        graph.setdefault(member,set())
+        for endpoint in (tube.start,tube.end):
+            host=endpoint.tube
+            if host == 'rear_axle':
+                continue
+            connect(member, host if host in ('head_tube','bb_shell') or host.startswith('joint:') else 'tube:'+host,
+                    'shared_nominal_joint' if host.startswith('joint:') else 'declared_member_host')
+    if rear:
+        for connection in rear['connections']:
+            connect('tube:'+connection['member'], 'dropout:'+connection['side'],
+                    'validated_declared_'+connection['endpoint']+'_on_plate')
+    todo=[('head_tube',['head_tube'])]; visited=set()
+    while todo:
+        node,path=todo.pop(0)
+        if node == 'bb_shell':
+            return {'head_to_bb_path':path,
+                    'connections':[{'a':a,'b':b,'basis':basis} for a,b,basis in sorted(links)],
+                    'scope':'Declared nominal links only; no physical joint, contact or strength is certified. The axle does not connect the plates.'}
+        if node in visited: continue
+        visited.add(node)
+        todo.extend((other,path+[other]) for other in sorted(graph[node]) if other not in visited)
+    raise ValueError('Beam study requires a declared nominal path between head tube and BB shell')
 
 def create_beam_document(assembly, rear_support=None):
     source=load_project(assembly);_validate_reference(source)
@@ -159,13 +177,14 @@ def compile_beam(payload):
         raise ValueError('Beam study could not resolve every declared tube')
     head_start,head_end=points['head_bottom'],points['head_top']
     head_axis=unit(sub(head_end,head_start));lower,upper=spec.head_diameters
+    rear = _rear_support_geometry(study.rear_support,spec,points['rear_axle'],extras) if study.rear_support else None
+    connectivity = _beam_connectivity(spec,rear)
     commands=revolve_profile('Head_tube_PROXY',head_start,head_axis,radial_axis(head_axis),[
         [0,lower/2],[spec.head_length,upper/2],[spec.head_length,spec.head_id/2],[0,spec.head_id/2]])
     wall=(spec.bb_od-spec.bb_bore)/2 if spec.bb_bore is not None else 2.
     commands+=round_tube('BB_shell_PROXY',[0,-spec.bb_width/2,0],[0,spec.bb_width/2,0],spec.bb_od,[(0,wall),(spec.bb_width,wall)])
     for tube in extras:
         commands+=round_tube(extra_tube_name(tube),tube['start'],tube['end'],tube['diameter_mm'],[(0,tube['wall_mm']),(tube['length_mm'],tube['wall_mm'])])
-    rear = _rear_support_geometry(study.rear_support,spec,points['rear_axle'],extras) if study.rear_support else None
     if rear:
         for side in ('left','drive'):
             commands += dropout_commands(side,rear['dropouts'])
@@ -182,7 +201,8 @@ def compile_beam(payload):
             'Separate hollow tubes may overlap; nominal graph links do not certify physical contact or strength.']
     beam={'coordinates':frame['coordinates'],'head_bottom_mm':head_start,'head_top_mm':head_end,
           'bb_mm':points['bb'],'rear_axle_datum_mm':points['rear_axle'],
-          'seat_fit':result['seating']['datums'],'members':extras,'modeled_bodies':bodies,'limitations':limits}
+          'seat_fit':result['seating']['datums'],'members':extras,'modeled_bodies':bodies,'limitations':limits,
+          'connectivity':connectivity}
     if rear: beam['rear_support']=rear
     geometry={'coordinates':frame['coordinates'],'points':{'bb':points['bb'],'head_bottom':head_start,'head_top':head_end},
               'tubes':{},'extra_tubes':extras,'warnings':limits}

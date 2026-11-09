@@ -97,3 +97,31 @@ PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCA
 
 Lo script rilegge lo STEP e identifica i corpi da volume e centro; non usa le
 misure SolidCraft come risultato. Se l'identificazione non è univoca fallisce.
+
+## Percorso nominale attraverso una piastra
+
+La [fixture con percorso su piastra](../../examples/beam-plate-path-study.json)
+usa il profilo posteriore esistente e cinque tubi aggiuntivi. Non ha un tubo
+che colleghi direttamente la scatola allo sterzo: il percorso dichiarato passa
+da una delle piastre e dalle due estremità assegnate a quella stessa piastra.
+I nodi nominali coincidenti dei due tubi sono distinti: è la dichiarazione
+verificata sulla piastra a permettere il percorso. Se si elimina il supporto
+posteriore, lo studio è respinto.
+
+Il controllo `connectivity` restituito da `beam-document-solve` contiene il
+percorso `head_to_bb_path` e le connessioni con la loro origine. Usa lo stesso
+grafo che decide se accettare la costruzione: le connessioni tubo–piastra vi
+entrano soltanto dopo la verifica geometrica delle estremità. La piastra
+sinistra e quella destra restano distinte; il datum dell'asse e il cilindro
+con gioco non sono trattati come collegamenti fra le piastre. Un percorso
+che richiederebbe l'asse per unirle viene respinto. Il percorso è nominale,
+non una verifica di giunzione, contatto completo o resistenza.
+
+La build di questa fixture contiene dieci corpi. Native e STEP sono stati
+riaperti; lo stesso [testimone FreeCAD](../harnesses/beam-rear-freecad.py)
+controlla fori, asse e intersezioni grezze tubo–piastra. Restano fuori ruota,
+mozzo, saldature, sgolature e verifiche costruttive. Il controllo è specifico
+dello studio beam: il grafo telaio generale resta limitato ai membri e datum
+supportati. [Test](../../tests/test_beam_plate_path.py)
+La risoluzione dei membri usa il core nativo; la validazione del percorso e
+il costruttore beam restano nell'adattatore Python host, non in WebAssembly.

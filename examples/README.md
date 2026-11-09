@@ -15,6 +15,9 @@ La lunghezza forcella è interpretata come distanza rettilinea asse–sede coron
 `geometry-table-multi.csv` e `import-presets/geometry-table-v1.json`: fixture sintetica con due bici e relativo preset mm/gradi. Non sono export reali di BikeCAD.
 
 `mixte-mounted-assembly-study.json`: assieme mixte sintetico con ruote,
-avantreno, sella, trasmissione e freni generici; corpi CAD nominali distinti,
-non una specifica di montaggio o di fabbricazione. Limiti e prova indipendente
-in [topologia](../docs/specs/frame-topology.md#mixte-montata-inventario-nominale).
+avantreno, sella, trasmissione e freni generici. I corpi CAD sono nominali e
+distinti. [Limiti e prova indipendente](../docs/specs/frame-topology.md#mixte-montata-inventario-nominale).
+
+`beam-plate-path-study.json`: studio beam con percorso nominale tra sterzo e
+movimento centrale attraverso una piastra posteriore dichiarata. La prova
+riguarda la connettività nominale. [Limiti](../docs/specs/beam-study.md#percorso-nominale-attraverso-una-piastra).
