@@ -4196,15 +4196,10 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   await page.keyboard.press('Escape');
 }
 
-async function captureConnectionReport(page, report, name, layout) {
-  const output = path.join(artifacts, name + '-' + layout + '.png');
-  if (layout === 'zoom200') {
-    // Element cropping can omit the dialog when Chrome applies native zoom.
-    await report.scrollIntoViewIfNeeded();
-    await page.screenshot({path: output});
-  } else {
-    await report.screenshot({path: output});
-  }
+async function captureConnectionReport(report, name, layout) {
+  // Normal-scale captures supplement the layout assertions at native zoom.
+  if (layout === 'zoom200') return;
+  await report.screenshot({path: path.join(artifacts, name + '-' + layout + '.png')});
 }
 
 async function exerciseTandem(page) {
@@ -4288,7 +4283,7 @@ async function exerciseTandemConnectivity(page, layout) {
   assert.equal(await members.locator('dt').count(),8);
   await assertNoHorizontalOverflow(page);
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
-  await captureConnectionReport(page, graph, 'bikecraft-ux-tandem-connections', layout);
+  await captureConnectionReport(graph, 'bikecraft-ux-tandem-connections', layout);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),supported.document);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
@@ -4645,7 +4640,7 @@ async function exerciseBakfiets(page, layout = 'mobile') {
   await assertNoHorizontalOverflow(page);
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
   await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-bakfiets-${layout}.png`)});
-  await captureConnectionReport(page, connections, 'bikecraft-ux-bakfiets-connections', layout);
+  await captureConnectionReport(connections, 'bikecraft-ux-bakfiets-connections', layout);
   await dialog.getByLabel('Vista dello studio').selectOption('side');
   assert.equal(await plot.getAttribute('aria-label'),'Profilo laterale dello studio cargo');
   assert.equal(await plot.locator('.ground').count(),1);
