@@ -184,9 +184,9 @@ async def test_shimano_rim_brake_dimensions_across_cli_mcp():
 @pytest.mark.asyncio
 async def test_growtac_equal_clearance_reference_cli_mcp():
     dim = {'name':'mount_hole_spacing','unit':'mm','minimum':34,'maximum':34}
-    filters = {'query':'EQUAL Flat Mount','kind':'disc_brake_caliper','geometry_quality':'dimensioned','dimensions':[dim]}
+    filters = {'query':'140 without adapter','kind':'disc_brake_caliper','geometry_quality':'dimensioned','dimensions':[dim]}
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
-    cli = json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','EQUAL Flat Mount','--kind','disc_brake_caliper','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    cli = json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','140 without adapter','--kind','disc_brake_caliper','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
     async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read, write):
         async with ClientSession(read,write) as session:
             await session.initialize()
@@ -201,6 +201,32 @@ async def test_growtac_equal_clearance_reference_cli_mcp():
     assert source['url'].endswith('20220928.pdf#page=1')
     assert source['sha256']=='8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e'
     assert search('EQUAL Flat Mount',dimensions=[DimensionFilter(name='mount_hole_spacing',unit='mm',minimum=35)])==[]
+
+
+@pytest.mark.asyncio
+async def test_growtac_equal_rear_160_adapter_reference_cli_mcp():
+    dim = {'name':'mount_hole_spacing','unit':'mm','minimum':34,'maximum':34}
+    query = '160 with adapter'
+    filters = {'query':query,'kind':'disc_brake_caliper','geometry_quality':'dimensioned','dimensions':[dim]}
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog',query,'--kind','disc_brake_caliper','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read, write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            report=decode_result(await session.call_tool('catalog_search',filters))
+            sources=decode_result(await session.call_tool('catalog_sources',{}))['sources']
+    assert report['compatibility']=='not_evaluated' and report['records']==cli
+    row,=cli
+    assert row['id']=='growtac-equal-flat-rear-160-adapter-2022'
+    assert row['dimensions_mm']=={'mount_hole_spacing':34}
+    assert row['field_sources']=={'dimensions_mm.mount_hole_spacing':['growtac-equal-flat-clearance-20220928-p2']}
+    assert 'asset' not in row and 'envelope_mm' not in row
+    source,=[x for x in sources if x['id'] in row['source_ids']]
+    assert source['url'].endswith('20220928.pdf#page=2')
+    assert source['sha256']=='8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e'
+    # The 140 mm record stays distinct and unchanged.
+    both=search('EQUAL Flat Mount',dimensions=[DimensionFilter(name='mount_hole_spacing',unit='mm',minimum=34,maximum=34)])
+    assert {x['id'] for x in both}=={'growtac-equal-flat-140-no-adapter-2022','growtac-equal-flat-rear-160-adapter-2022'}
 
 
 @pytest.mark.asyncio

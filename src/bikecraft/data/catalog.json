@@ -151,6 +151,16 @@
       "redistribution": "Product information cited by link; no CAD or source page bundled"
     },
     {
+      "id": "growtac-equal-flat-clearance-20220928-p2",
+      "title": "GROWTAC EQUAL Flat Mount Clearance Check Sheet, 28 September 2022, page 2",
+      "reviewed_on": "2026-11-09",
+      "url": "https://growtac.com/wp/wp-content/uploads/mdbc_fm_clearance_check_en_20220928.pdf#page=2",
+      "sha256": "8a803457b36cf8b4b28fd609ddcecf8fc8ad4159b200f17c488b16b96a24723e",
+      "filename": "mdbc_fm_clearance_check_en_20220928.pdf",
+      "page_numbering": "PDF page 2 of 2",
+      "redistribution": "Manufacturer drawing cited by link; no source PDF or CAD bundled"
+    },
+    {
       "id": "growtac-equal-flat-clearance-20220928",
       "title": "GROWTAC EQUAL Flat Mount Clearance Check Sheet, 28 September 2022, page 1",
       "reviewed_on": "2026-11-09",
@@ -1542,6 +1552,31 @@
       },
       "notes": [
         "The September 2022 clearance sheet page 1 shows 34 mm between mounting holes on the Ø140 configuration without adapter. It does not label this view front or rear. This dimension alone does not establish clearance, fit, current model equivalence or complete geometry."
+      ],
+      "compatibility_conditions": [
+        "Consult the manufacturer clearance sheet and current installation documentation for the specific frame, fork, rotor, adapter and caliper version."
+      ]
+    },
+    {
+      "id": "growtac-equal-flat-rear-160-adapter-2022",
+      "kind": "disc_brake_caliper",
+      "brand": "GROWTAC",
+      "name": "EQUAL Flat Mount · rear Ø160 with adapter (2022 drawing)",
+      "source_ids": [
+        "growtac-equal-flat-clearance-20220928-p2"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "mount_hole_spacing": 34
+      },
+      "field_sources": {
+        "dimensions_mm.mount_hole_spacing": [
+          "growtac-equal-flat-clearance-20220928-p2"
+        ]
+      },
+      "notes": [
+        "The September 2022 clearance sheet page 2 is titled Flat mount rear, for 160 mm rotors, with adapter (adapter not included), and shows 34 mm between mounting holes. This is a separate drawing configuration from the 140 mm without-adapter record on page 1; the adapter itself is not catalogued and no adapter dimensions are recorded. The dimension alone does not establish clearance, fit, current model equivalence or complete geometry."
       ],
       "compatibility_conditions": [
         "Consult the manufacturer clearance sheet and current installation documentation for the specific frame, fork, rotor, adapter and caliper version."
