@@ -229,6 +229,7 @@ const referenceFields = new Set([
   "clamp_diameter", "crown_race_seat", "crown_width", "design_fork_length", "design_fork_offset",
   "drop", "effective_top_tube", "handlebar_mount_outer_diameter", "head_length", "hub_spacing",
   "nominal_width", "offset", "plate_thickness", "reach", "rear_old",
+  "supplied_width", "body_od", "relief_id", "thread_length", "thread_minor_diameter",
   "reference_bb_od", "reference_bb_width", "rotor_diameter", "rotor_thickness", "seat_length",
   "seatpost", "stack", "stay_od", "stay_wall", "steerer_upper",
   "uncut_steerer", "wheelbase", "backsweep", "flare", "flare_out",

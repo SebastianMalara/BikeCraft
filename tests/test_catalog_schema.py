@@ -34,10 +34,13 @@ def test_bad_catalog_rejected(mutation):
 
 
 def test_catalog_validation_no_install():
-    data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=20,tubes=32,sources=24)
+    before = load_catalog()
+    data = load_catalog()
+    assert catalog_validate(data) == {
+        'valid': True, **{key: len(before[key]) for key in ('components', 'tubes', 'sources')},
+    }
     data['components'].clear()
-    assert len(load_catalog()['components'])==20
+    assert load_catalog() == before
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -261,3 +264,36 @@ async def test_hope_pro5_rear_spoke_dimensions_cli_mcp():
     source,=[x for x in sources if x['id'] in row['source_ids']]
     assert source['sha256']=='e1b8cbc8b7383e85d47264c5c61aaf9422c24d0676fe2d2813362e7100708b75'
     assert search('PRO5 Rear 135 CL SP',dimensions=[DimensionFilter(name='spoke_offset_lhs_nds',unit='mm',minimum=2.4)])==[]
+
+
+@pytest.mark.asyncio
+async def test_paragon_t47_shell_supplied_width_cli_mcp():
+    dimension = {'name': 'supplied_width', 'unit': 'mm', 'minimum': 69, 'maximum': 69}
+    filters = {'query': 'steel T47 shell', 'kind': 'bb_shell', 'interface': 'T47',
+               'geometry_quality': 'dimensioned', 'dimensions': [dimension]}
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'catalog', filters['query'], '--kind', 'bb_shell',
+        '--interface', 'T47', '--geometry-quality', 'dimensioned', '--dimension', json.dumps(dimension),
+    ], env=env))
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        report = decode_result(await session.call_tool('catalog_search', filters))
+        sources = decode_result(await session.call_tool('catalog_sources', {}))['sources']
+    assert report['compatibility'] == 'not_evaluated' and report['records'] == cli
+    shell, = cli
+    assert shell['sku'] == 'BB2040'
+    assert shell['dimensions_mm'] == {
+        'supplied_width': 69, 'body_od': 50.8, 'relief_id': 47.75,
+        'thread_length': 12.7, 'thread_minor_diameter': 46,
+    }
+    assert all(ids == ['firsthand-paragon-t47-steel-2in'] for ids in shell['field_sources'].values())
+    source, = [row for row in sources if row['id'] in shell['source_ids']]
+    assert source['url'].startswith('https://firsthand.bike/')
+    assert 'asset' not in shell
+    too_narrow = DimensionFilter(name='supplied_width', unit='mm', minimum=68, maximum=68)
+    assert not search(filters['query'], kind='bb_shell', dimensions=[too_narrow])
+    other_width = DimensionFilter(name='supplied_width', unit='mm', minimum=74, maximum=74)
+    other, = search(filters['query'], kind='bb_shell', dimensions=[other_width])
+    assert other['sku'] == 'BB2042'

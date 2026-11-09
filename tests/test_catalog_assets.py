@@ -32,6 +32,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
                 if component.geometry_quality is not None}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata', 'paul-duplex-lever':'dimensioned',
                         'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
+                        'paragon-bb2040':'dimensioned', 'paragon-bb2042':'dimensioned',
                         'bfs-jbypm3019':'dimensioned',
                         'cane-creek-hellbender-70-baa1187r':'dimensioned',
                         'sram-force-1-wide-fc-frc-1w-d2':'dimensioned', 'sram-red-fc-red-e1':'dimensioned',

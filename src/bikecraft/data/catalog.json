@@ -76,6 +76,12 @@
       "reviewed_on": "2026-11-09"
     },
     {
+      "id": "firsthand-paragon-t47-steel-2in",
+      "url": "https://firsthand.bike/collections/paragon-machine-works/products/bb-shell-steel-t47-2-od-108mm",
+      "title": "Firsthand Framebuilding specifications for Paragon 4130 T47 shells",
+      "reviewed_on": "2026-11-09"
+    },
+    {
       "id": "paragon-dr0079",
       "url": "https://paragonmachineworks.com/files/public-docs/DR0079.pdf",
       "title": "Paragon DR0079 drawing",
@@ -1080,6 +1086,118 @@
       "notes": [
         "Plate and bridge thickness are conversions of 3/16 in and 1/8 in. The plate bend tolerance is symmetric about the nominal angle.",
         "Not an identification of the Albarda yoke. No exact CAD asset included."
+      ]
+    },
+    {
+      "id": "paragon-bb2040",
+      "kind": "bb_shell",
+      "brand": "Paragon",
+      "name": "BB2040 steel T47 shell, 69 mm supplied",
+      "sku": "BB2040",
+      "source_ids": [
+        "firsthand-paragon-t47-steel-2in"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "supplied_width": 69,
+        "body_od": 50.8,
+        "relief_id": 47.75,
+        "thread_length": 12.7,
+        "thread_minor_diameter": 46
+      },
+      "interfaces": {
+        "bottom_bracket": "T47 M47 x 1, right and left hand"
+      },
+      "material": "4130 steel",
+      "field_sources": {
+        "sku": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.supplied_width": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.body_od": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.relief_id": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.thread_length": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.thread_minor_diameter": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "interfaces.bottom_bracket": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "material": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "compatibility_conditions": [
+          "firsthand-paragon-t47-steel-2in"
+        ]
+      },
+      "compatibility_conditions": [
+        "Supplied 1.0 mm oversize for facing after welding, per Firsthand.",
+        "Nominal relief diameter tolerance ±0.1 mm. Nominal thread minor diameter tolerance +0.1/-0 mm."
+      ]
+    },
+    {
+      "id": "paragon-bb2042",
+      "kind": "bb_shell",
+      "brand": "Paragon",
+      "name": "BB2042 steel T47 shell, 74 mm supplied",
+      "sku": "BB2042",
+      "source_ids": [
+        "firsthand-paragon-t47-steel-2in"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "supplied_width": 74,
+        "body_od": 50.8,
+        "relief_id": 47.75,
+        "thread_length": 12.7,
+        "thread_minor_diameter": 46
+      },
+      "interfaces": {
+        "bottom_bracket": "T47 M47 x 1, right and left hand"
+      },
+      "material": "4130 steel",
+      "field_sources": {
+        "sku": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.supplied_width": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.body_od": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.relief_id": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.thread_length": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "dimensions_mm.thread_minor_diameter": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "interfaces.bottom_bracket": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "material": [
+          "firsthand-paragon-t47-steel-2in"
+        ],
+        "compatibility_conditions": [
+          "firsthand-paragon-t47-steel-2in"
+        ]
+      },
+      "compatibility_conditions": [
+        "Supplied 1.0 mm oversize for facing after welding, per Firsthand.",
+        "Nominal relief diameter tolerance ±0.1 mm. Nominal thread minor diameter tolerance +0.1/-0 mm."
       ]
     },
     {

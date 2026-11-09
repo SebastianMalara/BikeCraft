@@ -81,7 +81,16 @@ regolazione. La scheda Paragon DR0079 riporta cinque quote nominali e le
 interfacce UDH e Flat Mount. Il disco da 160 mm richiede un adattatore.
 Le boccole sono componenti separati e Firsthand ne prescrive la saldatura.
 OLD, datum locali e geometria completa rimangono da stabilire.
+Il PDF storico DR0079 rispondeva HTTP 404 alla verifica del 9 novembre
+2026. Il catalogo conserva il riferimento storico e attribuisce le
+quote alla scheda Firsthand consultabile.
 [Scheda Firsthand DR0079](https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric).
+
+Le scatole Paragon T47 in 4130 BB2040 e BB2042 espongono la larghezza
+fornita di 69 e 74 mm, con sovrametallo dichiarato per la ripresa. Diametro
+esterno, scarico interno e quote di filetto sono campi separati. Il
+catalogo conserva la provenienza per campo e lascia la compatibilità
+alla verifica dell'assieme. [Scheda tecnica Firsthand](https://firsthand.bike/collections/paragon-machine-works/products/bb-shell-steel-t47-2-od-108mm).
 
 L’evoluzione utile del formato è un insieme di **interfacce con sistemi di riferimento** (`rear_axle`, `bb_axis`, `stay_socket_left`, ecc.), insieme a regole di compatibilità con condizioni. Questo permetterà a un agente di proporre una sostituzione senza confondere somiglianza visiva e accoppiamento corretto.
 
@@ -97,7 +106,7 @@ L’evoluzione utile del formato è un insieme di **interfacce con sistemi di ri
 - [SEIDO MGV 410](https://www.seido-components.com/products/mgv-fork).
 - [Ritchey Comp Beacon](https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar).
 - [Bicycle Fabrication Supply JBYPM3019](https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell).
-- [Paragon DR0079](https://paragonmachineworks.com/files/public-docs/DR0079.pdf).
+- [Paragon DR0079, scheda Firsthand](https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric).
 
 Le masse e le quote non costituiscono approvazione del produttore. Il database non contiene né prezzi né disponibilità corrente.
 
