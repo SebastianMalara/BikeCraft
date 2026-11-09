@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from .private_share import HEADER, MAX_SHARE_BYTES, NONCE_BYTES, TAG_BYTES, _decode_key
 
 _RESOURCE = re.compile(r'/v1/shares/[0-9a-f]{32}')
+_PUBLIC_RESOURCE = re.compile(r'/v1/public/[0-9a-f]{32}')
 _ID = re.compile(r'[0-9a-f]{32}')
 
 
@@ -47,7 +48,7 @@ def generate_token(path: Path) -> None:
     _save_private(path, (secrets.token_urlsafe(32) + '\n').encode('ascii'))
 
 
-def _url(value: str, *, resource: bool):
+def _url(value: str, *, resource: bool, public: bool = False):
     if len(value) > 2048 or any(character.isspace() or ord(character) < 32 or ord(character) == 127
                                 for character in value):
         raise ValueError('Indirizzo del servizio non valido.')
@@ -56,7 +57,7 @@ def _url(value: str, *, resource: bool):
         port = target.port
     except ValueError as exc:
         raise ValueError('Porta del servizio non valida.') from exc
-    valid_path = _RESOURCE.fullmatch(target.path) if resource else target.path in ('', '/')
+    valid_path = (_PUBLIC_RESOURCE if public else _RESOURCE).fullmatch(target.path) if resource else target.path in ('', '/')
     if (not target.hostname or target.username is not None or target.password is not None
             or '?' in value or '#' in value or not valid_path or port == 0):
         raise ValueError('Usa un indirizzo del servizio senza credenziali, query o frammenti.')
@@ -75,7 +76,7 @@ def _url(value: str, *, resource: bool):
 def _request(target, method, path, token, status, *, data=None, extra=None, limit=0, content_type=None):
     connector = HTTPSConnection if target.scheme == 'https' else HTTPConnection
     connection = connector(target.hostname, target.port, timeout=20)
-    headers = {'Authorization': 'Bearer ' + token, **(extra or {})}
+    headers = {**({'Authorization': 'Bearer ' + token} if token is not None else {}), **(extra or {})}
     try:
         # http.client issues one request and never follows redirects.
         connection.request(method, path, body=data, headers=headers)
@@ -271,3 +272,82 @@ def revoke_share_grant(url: str, owner_file: Path, grant_id: str) -> None:
     if not isinstance(grant_id,str) or not _ID.fullmatch(grant_id):
         raise ValueError('ID del permesso non valido.')
     _request(target,'DELETE',target.path+'/grants/'+grant_id,read_token(owner_file),204)
+
+
+def publish_public_project(origin: str, project_file: Path, owner_file: Path, title: str, confirm: bool) -> dict:
+    """Publish a separate plaintext project snapshot after explicit confirmation."""
+    from .private_share import MAX_PROJECT_BYTES, _project_bytes
+    if confirm is not True:
+        raise ValueError('La pubblicazione richiede conferma esplicita.')
+    if (not isinstance(title,str) or not title.strip() or len(title)>120
+            or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in title)):
+        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
+    with project_file.open('rb') as stream:
+        source=stream.read(MAX_PROJECT_BYTES+1)
+    if len(source)>MAX_PROJECT_BYTES:
+        raise ValueError('Il progetto supera il limite di 512 kB.')
+    try:
+        document=json.loads(source)
+        if not isinstance(document,dict):
+            raise ValueError
+        _project_bytes(document)
+        body=json.dumps({'confirm':True,'title':title,'document':document},ensure_ascii=False,
+                        separators=(',', ':'),allow_nan=False).encode('utf-8')
+    except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
+        raise ValueError('Il progetto JSON non è valido.') from exc
+    target=_url(origin,resource=False)
+    raw=_request(target,'POST','/v1/public',read_token(owner_file),201,data=body,
+                 extra={'Content-Type':'application/json'},limit=4096,content_type='application/json')
+    result=_public_row(json.loads(raw))
+    result['url']=target._replace(path='/v1/public/'+result.pop('id')).geturl()
+    return result
+
+
+def _public_row(row):
+    if (not isinstance(row,dict) or set(row)!={'id','title','created_at','sha256','bytes'}
+            or not isinstance(row['id'],str) or not _ID.fullmatch(row['id'])
+            or not isinstance(row['title'],str) or not row['title'].strip() or len(row['title'])>120
+            or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in row['title'])
+            or type(row['created_at']) is not int or row['created_at']<=0
+            or not isinstance(row['sha256'],str) or not re.fullmatch('[0-9a-f]{64}',row['sha256'])
+            or type(row['bytes']) is not int or not 0<row['bytes']<=512000):
+        raise ValueError('Il servizio ha restituito metadati pubblici non validi.')
+    return dict(row)
+
+
+def list_public_projects(origin: str, query: str = '') -> dict:
+    target=_url(origin,resource=False)
+    if not isinstance(query,str) or len(query)>120 or any(ord(c)<32 or ord(c)==127 for c in query):
+        raise ValueError('Ricerca non valida.')
+    raw=_request(target,'GET','/v1/public',None,200,limit=128000,content_type='application/json')
+    try:
+        rows=json.loads(raw)['snapshots']
+        if not isinstance(rows,list) or len(rows)>100:
+            raise ValueError
+        result=[]
+        for entry in rows:
+            row=_public_row(entry)
+            if query.casefold() in row['title'].casefold():
+                row['url']=target._replace(path='/v1/public/'+row.pop('id')).geturl()
+                result.append(row)
+        return {'snapshots':result}
+    except (KeyError,TypeError,ValueError,UnicodeError) as exc:
+        raise ValueError('Il servizio ha restituito un archivio pubblico non valido.') from exc
+
+
+def open_public_project(url: str, destination: Path) -> None:
+    from .private_share import MAX_PROJECT_BYTES, _normalize
+    target=_url(url,resource=True,public=True)
+    data=_request(target,'GET',target.path,None,200,limit=MAX_PROJECT_BYTES,content_type='application/json')
+    try:
+        document=json.loads(data)
+        if not isinstance(document,dict): raise ValueError
+        _normalize(document)
+    except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
+        raise ValueError('Il progetto pubblico non è valido.') from exc
+    _save_private(destination,data)
+
+
+def unpublish_public_project(url: str, owner_file: Path) -> None:
+    target=_url(url,resource=True,public=True)
+    _request(target,'DELETE',target.path,read_token(owner_file),204)

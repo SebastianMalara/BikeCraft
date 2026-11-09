@@ -167,3 +167,40 @@ nell'archivio, chi possiede il **token archivio** mantiene l'accesso finché la
 voce resta indicizzata: rimuovila anche dall'archivio se necessario. Non sono
 account personali né un archivio pubblico; il servizio non identifica la
 persona a cui è stato consegnato un token.
+
+## Archivio pubblico facoltativo
+
+L'operatore può abilitare separatamente un archivio pubblico anonimo con
+`share-serve --allow-public-archive`. È disattivato per impostazione iniziale.
+Nessuna copia cifrata esistente, chiave o token viene pubblicato automaticamente.
+Il proprietario sceglie esplicitamente un file di progetto JSON e conferma la
+pubblicazione di **tutto il suo contenuto in chiaro**. Controlla il progetto
+prima di confermare: chiunque raggiunga il relay potrà scaricarlo senza credenziali.
+Il relay deve essere esposto dall'operatore tramite HTTPS; BikeCraft non attiva
+alcun servizio esterno.
+
+```sh
+bikecraft share-serve shares.sqlite --owner-token-file owner.token --allow-public-archive
+bikecraft public-publish http://127.0.0.1:8775 progetto.json --owner-token-file owner.token --title "Telaio pubblico" --confirm-public
+bikecraft public-list http://127.0.0.1:8775 --query telaio
+bikecraft public-open URL_PUBBLICO progetto-scaricato.json
+bikecraft public-unpublish URL_PUBBLICO --owner-token-file owner.token
+```
+
+Il relay valida e normalizza il progetto con il motore nativo e salva uno
+snapshot JSON canonico separato, con SHA-256 verificato prima della consegna.
+Titolo e contenuto sono pubblici. L'archivio ammette al massimo 100 snapshot,
+512 kB ciascuno e 32 MiB complessivi. Il download controlla il documento e crea
+un file nuovo, senza sovrascriverne uno esistente. Revocare la pubblicazione
+blocca accesso ed elenco futuri; le copie già scaricate e i backup restano.
+Disabilitare la modalità pubblica nasconde le pubblicazioni esistenti senza
+cancellarle; riabilitarla le rende nuovamente accessibili. Per rimuoverle
+permanentemente usare la revoca quando la modalità è attiva e gestire a parte
+backup e log dell'infrastruttura.
+
+I tool MCP `project_public_publish`, `project_public_list`,
+`project_public_open` e `project_public_unpublish` offrono le stesse operazioni.
+La pubblicazione MCP richiede `confirm_public: true`. Il controllo proprietario
+è condiviso con il relay; non sono presenti account individuali, ruoli di
+pubblicazione o moderazione, né pubblicazione pubblica da Studio. La chiave di
+una copia cifrata precedente non viene usata da questo percorso.

@@ -259,6 +259,7 @@ def _main():
     share_serve.add_argument('--owner-token-file', type=Path, required=True)
     share_serve.add_argument('--port', type=int, default=8775)
     share_serve.add_argument('--archive-token-file', type=Path, help='Enable a separately credentialed shared archive')
+    share_serve.add_argument('--allow-public-archive', action='store_true', help='Allow explicit anonymous plaintext project publications')
     share_publish=sub.add_parser('share-publish', help='Publish an already encrypted share to a relay')
     share_publish.add_argument('origin')
     share_publish.add_argument('share', type=Path)
@@ -291,6 +292,17 @@ def _main():
     revoke_grant=sub.add_parser('share-revoke-grant', help='Revoke one individual share grant')
     revoke_grant.add_argument('url'); revoke_grant.add_argument('grant_id')
     revoke_grant.add_argument('--owner-token-file',type=Path,required=True)
+    public_publish=sub.add_parser('public-publish', help='Explicitly publish a plaintext project snapshot')
+    public_publish.add_argument('origin'); public_publish.add_argument('project',type=Path)
+    public_publish.add_argument('--owner-token-file',type=Path,required=True)
+    public_publish.add_argument('--title',required=True)
+    public_publish.add_argument('--confirm-public',action='store_true',help='Confirm all project content will be public')
+    public_list=sub.add_parser('public-list', help='List anonymous public snapshots')
+    public_list.add_argument('origin');public_list.add_argument('--query',default='')
+    public_open=sub.add_parser('public-open', help='Download a public snapshot into a new file')
+    public_open.add_argument('url');public_open.add_argument('destination',type=Path)
+    public_remove=sub.add_parser('public-unpublish', help='Remove future public access to a snapshot')
+    public_remove.add_argument('url');public_remove.add_argument('--owner-token-file',type=Path,required=True)
     p=sub.add_parser('template', help='Export or apply a reusable BikeCraft template')
     template_commands=p.add_subparsers(dest='template_command', required=True)
     template_export=template_commands.add_parser('export', help='Capture a template from a project')
@@ -942,7 +954,7 @@ def _main():
     elif args.command == 'share-serve':
         from .share_relay import serve_shared_projects
 
-        serve_shared_projects(args.database, args.owner_token_file, args.port, args.archive_token_file)
+        serve_shared_projects(args.database, args.owner_token_file, args.port, args.archive_token_file, args.allow_public_archive)
         return
     elif args.command == 'share-publish':
         from .share_relay_client import publish_share
@@ -978,6 +990,20 @@ def _main():
     elif args.command == 'share-revoke-grant':
         from .share_relay_client import revoke_share_grant
         revoke_share_grant(args.url,args.owner_token_file,args.grant_id)
+        return
+    elif args.command == 'public-publish':
+        from .share_relay_client import publish_public_project
+        result=publish_public_project(args.origin,args.project,args.owner_token_file,args.title,args.confirm_public)
+    elif args.command == 'public-list':
+        from .share_relay_client import list_public_projects
+        result=list_public_projects(args.origin,args.query)
+    elif args.command == 'public-open':
+        from .share_relay_client import open_public_project
+        open_public_project(args.url,args.destination)
+        return
+    elif args.command == 'public-unpublish':
+        from .share_relay_client import unpublish_public_project
+        unpublish_public_project(args.url,args.owner_token_file)
         return
     elif args.command=='archive':
         archive = ProjectArchive()

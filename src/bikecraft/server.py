@@ -87,6 +87,7 @@ def project_share_open(file_base64: Any = None, key: Any = None) -> dict:
 
 RelayText = Annotated[Any, Field(json_schema_extra={'type':'string'})]
 RelayTTL = Annotated[Any, Field(json_schema_extra={'type':'integer'})]
+RelayBoolean = Annotated[Any, Field(json_schema_extra={'type':'boolean'})]
 
 
 def _relay_path(value: Any) -> Path:
@@ -203,6 +204,46 @@ def project_share_revoke_grant(url: RelayText, owner_token_path: RelayText, gran
     except (OSError, UnicodeError):
         raise ValueError('Impossibile leggere il file locale richiesto.') from None
     return {'revoked':True}
+
+
+@mcp.tool()
+def project_public_publish(origin: RelayText, project_path: RelayText, owner_token_path: RelayText,
+                           title: RelayText, confirm_public: RelayBoolean = False) -> dict:
+    """Publish an unencrypted project snapshot; explicit confirmation is required."""
+    from .share_relay_client import publish_public_project
+    try:
+        return publish_public_project(_relay_url(origin),_relay_path(project_path),_relay_path(owner_token_path),title,confirm_public)
+    except (OSError,UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+
+
+@mcp.tool()
+def project_public_list(origin: RelayText, query: RelayText = '') -> dict:
+    """List explicitly published public snapshots; no credential is needed."""
+    from .share_relay_client import list_public_projects
+    return list_public_projects(_relay_url(origin),query)
+
+
+@mcp.tool()
+def project_public_open(url: RelayText, destination: RelayText) -> dict:
+    """Validate a public snapshot and save it to a new local file."""
+    from .share_relay_client import open_public_project
+    try:
+        open_public_project(_relay_url(url),_relay_path(destination))
+    except (OSError,UnicodeError):
+        raise ValueError('Impossibile creare il file locale richiesto.') from None
+    return {'saved':True}
+
+
+@mcp.tool()
+def project_public_unpublish(url: RelayText, owner_token_path: RelayText) -> dict:
+    """Unpublish a snapshot; previously downloaded copies remain available."""
+    from .share_relay_client import unpublish_public_project
+    try:
+        unpublish_public_project(_relay_url(url),_relay_path(owner_token_path))
+    except (OSError,UnicodeError):
+        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+    return {'unpublished':True}
 
 
 @mcp.tool()

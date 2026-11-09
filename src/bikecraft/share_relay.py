@@ -19,7 +19,7 @@ import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from .private_share import HEADER, MAX_SHARE_BYTES, NONCE_BYTES, TAG_BYTES, _decode_key, _key_text
+from .private_share import HEADER, MAX_SHARE_BYTES, MAX_PROJECT_BYTES, NONCE_BYTES, TAG_BYTES, _decode_key, _key_text, _normalize, _project_bytes
 
 MAX_SHARES = 1000
 MAX_STORED_BYTES = 64 * 1024 * 1024
@@ -30,6 +30,9 @@ _GRANTS = re.compile(r'/v1/shares/([0-9a-f]{32})/grants\Z')
 _GRANT = re.compile(r'/v1/shares/([0-9a-f]{32})/grants/([0-9a-f]{32})\Z')
 MAX_GRANTS_PER_SHARE = 32
 MAX_ARCHIVE_TITLE = 120
+MAX_PUBLIC_SNAPSHOTS = 100
+MAX_PUBLIC_BYTES = 32 * 1024 * 1024
+_PUBLIC_ID = re.compile(r'/v1/public/([0-9a-f]{32})\Z')
 
 
 def _owner_token(path: Path) -> str:
@@ -57,7 +60,8 @@ class ShareRelay(HTTPServer):
     """Single-request-at-a-time server: limits worker and connection resources."""
     allow_reuse_address = True
 
-    def __init__(self, database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None):
+    def __init__(self, database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None, allow_public_archive: bool = False):
+        self.allow_public_archive = allow_public_archive is True
         self.owner_token = _owner_token(Path(owner_token_file))
         self.archive_token = _owner_token(Path(archive_token_file)) if archive_token_file else None
         if self.archive_token and hmac.compare_digest(self.archive_token, self.owner_token):
@@ -70,6 +74,7 @@ class ShareRelay(HTTPServer):
             db.execute('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, token_hash BLOB NOT NULL, expires_at INTEGER NOT NULL, envelope BLOB NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS archive (share_id TEXT PRIMARY KEY, title TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS grants (id TEXT PRIMARY KEY, share_id TEXT NOT NULL, token_hash BLOB NOT NULL UNIQUE, created_at INTEGER NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS public_snapshots (id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at INTEGER NOT NULL, digest TEXT NOT NULL, document BLOB NOT NULL)')
             owner_digest = hashlib.sha256(self.owner_token.encode('ascii')).digest()
             if (db.execute('SELECT 1 FROM shares WHERE token_hash=?', (owner_digest,)).fetchone()
                     or db.execute('SELECT 1 FROM grants WHERE token_hash=?', (owner_digest,)).fetchone()):
@@ -138,6 +143,8 @@ class RelayHandler(BaseHTTPRequestHandler):
         return not self.headers.get_all('Transfer-Encoding', []) and (not lengths or lengths == ['0'])
 
     def do_POST(self):
+        if self.path == '/v1/public':
+            return self._publish_public()
         if _GRANTS.fullmatch(self.path):
             return self._create_grant()
         if _ARCHIVE_ID.fullmatch(self.path):
@@ -191,6 +198,48 @@ class RelayHandler(BaseHTTPRequestHandler):
             db.execute('INSERT INTO shares VALUES (?, ?, ?, ?)', (share_id, token_hash, now + ttl, envelope))
         body = json.dumps({'id':share_id, 'read_token':token, 'expires_at':now + ttl}, separators=(',', ':')).encode('ascii')
         return self._respond(201, body, 'application/json')
+
+    def _publish_public(self):
+        if not self.server.allow_public_archive or not self._owner():
+            return self._respond(404)
+        if self.headers.get_all('Transfer-Encoding', []) or self.headers.get_all('Expect', []):
+            return self._respond(400)
+        lengths = self.headers.get_all('Content-Length', [])
+        if len(lengths) != 1 or not re.fullmatch(r'[0-9]{1,7}', lengths[0]):
+            return self._respond(400)
+        length = int(lengths[0])
+        if length > MAX_PROJECT_BYTES + 2048:
+            return self._respond(413)
+        if length == 0 or self.headers.get_all('Content-Type', []) != ['application/json']:
+            return self._respond(400)
+        from .native_runtime import NativeCoreError, NativeCoreUnavailable
+        try:
+            raw = self.rfile.read(length)
+            data = json.loads(raw.decode('utf-8')) if len(raw) == length else None
+            if not isinstance(data,dict) or set(data) != {'confirm','title','document'} or data['confirm'] is not True:
+                return self._respond(400)
+            title = data['title']
+            if (not isinstance(title,str) or not title.strip() or len(title)>MAX_ARCHIVE_TITLE
+                    or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in title)):
+                return self._respond(400)
+            _project_bytes(data['document'])
+            document = _normalize(data['document'])
+            payload = json.dumps(document,ensure_ascii=False,sort_keys=True,separators=(',', ':'),allow_nan=False).encode('utf-8')
+            if len(payload)>MAX_PROJECT_BYTES:
+                return self._respond(413)
+        except NativeCoreUnavailable:
+            return self._respond(503)
+        except (NativeCoreError,UnicodeError,ValueError,TypeError,KeyError,RecursionError,OSError,TimeoutError):
+            return self._respond(400)
+        digest=hashlib.sha256(payload).hexdigest(); snapshot_id=secrets.token_hex(16); created=int(time.time())
+        with _connect(self.server.database) as db:
+            db.execute('BEGIN IMMEDIATE')
+            count,total=db.execute('SELECT COUNT(*),COALESCE(SUM(length(document)),0) FROM public_snapshots').fetchone()
+            if count>=MAX_PUBLIC_SNAPSHOTS or total+len(payload)>MAX_PUBLIC_BYTES:
+                return self._respond(507)
+            db.execute('INSERT INTO public_snapshots VALUES (?,?,?,?,?)',(snapshot_id,title,created,digest,payload))
+        result={'id':snapshot_id,'title':title,'created_at':created,'sha256':digest,'bytes':len(payload)}
+        return self._respond(201,json.dumps(result,ensure_ascii=False,separators=(',', ':')).encode('utf-8'),'application/json')
 
     def _create_grant(self):
         match = _GRANTS.fullmatch(self.path)
@@ -247,6 +296,21 @@ class RelayHandler(BaseHTTPRequestHandler):
         return self._respond(204)
 
     def do_GET(self):
+        public_match = _PUBLIC_ID.fullmatch(self.path)
+        if self.path == '/v1/public' or public_match:
+            if not self.server.allow_public_archive or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                if public_match:
+                    row = db.execute('SELECT document,digest FROM public_snapshots WHERE id=?',(public_match[1],)).fetchone()
+                    if not row:
+                        return self._respond(404)
+                    if not hmac.compare_digest(hashlib.sha256(row[0]).hexdigest(),row[1]):
+                        return self._respond(503)
+                    return self._respond(200,row[0],'application/json')
+                rows = db.execute('SELECT id,title,created_at,digest,length(document) FROM public_snapshots ORDER BY created_at,id').fetchall()
+            body=json.dumps({'snapshots':[{'id':i,'title':t,'created_at':c,'sha256':d,'bytes':n} for i,t,c,d,n in rows]},ensure_ascii=False,separators=(',', ':')).encode('utf-8')
+            return self._respond(200,body,'application/json')
         grant_match = _GRANTS.fullmatch(self.path)
         if grant_match:
             if not self._owner() or not self._empty_request():
@@ -279,6 +343,13 @@ class RelayHandler(BaseHTTPRequestHandler):
         return self._respond(200, row[2], 'application/octet-stream')
 
     def do_DELETE(self):
+        public_match = _PUBLIC_ID.fullmatch(self.path)
+        if public_match:
+            if not self.server.allow_public_archive or not self._owner() or not self._empty_request():
+                return self._respond(404)
+            with _connect(self.server.database) as db:
+                db.execute('DELETE FROM public_snapshots WHERE id=?',(public_match[1],))
+            return self._respond(204)
         grant_match = _GRANT.fullmatch(self.path)
         if grant_match:
             if not self._owner() or not self._empty_request():
@@ -303,12 +374,12 @@ class RelayHandler(BaseHTTPRequestHandler):
         return self._respond(204)
 
 
-def create_share_relay(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None) -> ShareRelay:
+def create_share_relay(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None, allow_public_archive: bool = False) -> ShareRelay:
     """Create the local relay without starting its blocking serve loop."""
-    return ShareRelay(database, owner_token_file, port, archive_token_file)
+    return ShareRelay(database, owner_token_file, port, archive_token_file, allow_public_archive)
 
 
-def serve_shared_projects(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None) -> None:
+def serve_shared_projects(database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None, allow_public_archive: bool = False) -> None:
     """Serve until interrupted; bind only localhost, even behind a TLS proxy."""
-    with create_share_relay(database, owner_token_file, port, archive_token_file) as server:
+    with create_share_relay(database, owner_token_file, port, archive_token_file, allow_public_archive) as server:
         server.serve_forever()
