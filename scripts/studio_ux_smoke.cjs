@@ -10416,6 +10416,13 @@ async function run() {
     await chainedTopologyPage.goto(studioUrl.href);
     await exerciseChainedTopology(chainedTopologyPage);
     await chainedTopologyPage.close();
+    const rearHostPage = await browser.newPage({viewport:{width:390,height:844}});
+    rearHostPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(rearHostPage);
+    await rearHostPage.goto(studioUrl.href);
+    await waitUntilReady(rearHostPage);
+    await exerciseRearChainHost(rearHostPage);
+    await rearHostPage.close();
     const cargoSteeringPage = await browser.newPage({viewport:{width:390,height:844}});
     cargoSteeringPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cargoSteeringPage);

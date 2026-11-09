@@ -30,6 +30,7 @@ def main():
     documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
     documents['no_downtube_study'] = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
     documents['rear_chain_braced'] = json.loads((ROOT / 'examples/rear-chain-braced-study.json').read_text())
+    documents['mixte_rear_stay'] = json.loads((ROOT / 'examples/mixte-rear-stay-study.json').read_text())
     documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
@@ -59,6 +60,7 @@ def main():
         add('connectivity-' + label, 'frame.connectivity', {'document':document})
     rear_host = documents['rear_chain_braced']
     add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
+    add('connectivity-mixte-rear-stays', 'frame.connectivity', {'document':documents['mixte_rear_stay']})
     missing_rear_host = copy.deepcopy(rear_host)
     del missing_rear_host['rear_triangle']
     add('rear-chain-host-missing', 'frame.solve', {'document':missing_rear_host})
@@ -1324,6 +1326,11 @@ def main():
     if not any({link['a'], link['b']} == {'extra_tube_rinforzo-carro', 'rear_chain_left'}
                for link in rear_host_links):
         raise RuntimeError('The declared rear-chain host is missing from the nominal graph')
+    mixte_links = by_label['connectivity-mixte-rear-stays']['result']['connections']
+    for side in ('left', 'drive'):
+        expected_link = {f'extra_tube_longherone-{side}', f'rear_chain_{side}'}
+        if not any({link['a'], link['b']} == expected_link for link in mixte_links):
+            raise RuntimeError('The mixte is missing its declared rear host on the ' + side + ' side')
     if any(by_label[label]['ok'] for label in ('rear-chain-host-missing','rear-chain-host-bent')):
         raise RuntimeError('The rear-chain host accepted missing or bent geometry')
     if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:
