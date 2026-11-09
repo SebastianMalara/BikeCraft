@@ -2,6 +2,23 @@
 
 Aggiornamento: 9 novembre 2026. Stato della revisione: CORE-03 integrato con #42; CORE-04 integrato con [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); incremento R2 sella/reggisella integrato con PR #45; quote a terra, cronologia e job CAD integrati con #46; trasmissione generica integrata con #47; distinta/masse e revisione della sagoma sella integrate con #48; aggiornamenti CAD integrati con #49; tubazioni avanzate integrate con #50; libreria componenti verificata nei percorsi descritti sotto. Questo rapporto descrive ciò che si può sostenere con le prove conservate nel repository; non è una certificazione di equivalenza generale.
 
+## Copertura funzionale per la roadmap
+
+La priorità è la **capacità utilizzabile in BikeCraft**. Si conta un flusso
+disponibile quando passa una prova BikeCraft da un canale supportato fino a
+un risultato osservabile. Se manca parte del flusso o una variante rilevante,
+la capacità è parziale. Le voci pianificate restano separate dalle funzioni
+disponibili. Il confronto diretto con Pro arricchisce l’evidenza quando è
+possibile. L’accettazione tecnica delle issue segue i loro criteri.
+
+Sul [campione documentato di 46 scenari](progress-scorecard.md#come-leggere-la-tabella),
+**40** risultano verificati nel dominio BikeCraft, **5** parziali e **1** non
+disponibile nel perimetro indicato. I canali e i limiti sono espliciti per
+riga. Il campione include funzioni proprie di BikeCraft e va letto come
+misura operativa del campione. La soglia del progetto Leptos richiede un
+perimetro di copertura rappresentativo concordato. Il [registro diretto](bikecad-parity-ledger-v1.md)
+rimane separato e conserva **3 confronti su 90**.
+
 ## Come leggere il rapporto
 
 - **Operazione verificata**: un'operazione circoscritta ha un confronto ripetibile con un risultato BikeCAD identificato, con versione, input, convenzioni e tolleranza dichiarati. Non estende la conclusione ad altre operazioni o configurazioni.

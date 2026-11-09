@@ -1,5 +1,7 @@
 # Misura della parità BikeCAD Pro · perimetro v1
 
+La [copertura funzionale](bikecad-parity-report.md#copertura-funzionale-per-la-roadmap) guida ora la roadmap. Questo registro conserva il perimetro storico delle equivalenze dirette e i relativi riscontri.
+
 Per fissare il traguardo del 30%, questo registro congela **90 operazioni** selezionate prima dell’esito dei test, distribuite su tutte le famiglie funzionali Pro censite nell’[audit](bikecad-pro-audit.md) e nella [matrice](bikecad-coverage.md). L’ambito comprende i flussi documentati fino alla 24.5, inclusi quelli ancora assenti in BikeCraft. È un perimetro di roadmap esplicito, non un inventario certificato di tutte le sottoschede e combinazioni del prodotto. Convenzioni interne, CI, agenti, installer e funzioni proprie di BikeCraft non contano come equivalenza con Pro.
 
 **Criterio:** una riga conta solo con confronto riproducibile contro una versione Pro identificata, input equivalenti, esito osservato e tolleranza o criterio di accettazione dichiarato. L’evidenza può essere numerica o, per un flusso non numerico, una prova operativa su entrambi i prodotti. Un’opzione vista nell’interfaccia, la sola documentazione, l’esistenza della funzione in BikeCraft e il confronto fra i nostri motori non bastano. I casi parziali o senza prova restano nel denominatore, segnati con «—». Un esempio non certifica tutte le configurazioni: il confronto circoscritto è descritto nella riga o nella prova collegata.

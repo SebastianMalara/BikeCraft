@@ -10,6 +10,11 @@ Il rapporto raggruppa 22 famiglie BC. In ciascuna è presente almeno una capacit
 
 ## Come leggere la tabella
 
+Per la roadmap la capacità BikeCraft è la misura primaria. La colonna
+**Dominio BikeCraft** contiene **40 V, 5 P e 1 N**. Le prove Studio e MCP si
+leggono per canale. Il registro dei confronti diretti rimane un indicatore
+separato.
+
 Il campione comprende **46 operazioni selezionate** dai criteri delle issue e dalla roadmap, elencate qui sotto. È un campione di verifica BikeCraft, distinto dal [registro di parità Pro](bikecad-parity-ledger-v1.md). Le operazioni possono avere costi e importanza diversi.
 
 - **V**: la capacità circoscritta è implementata e ha la prova BikeCraft collegata; non significa che tutte le varianti della famiglia siano complete.
