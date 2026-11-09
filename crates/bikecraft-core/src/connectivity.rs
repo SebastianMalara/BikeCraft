@@ -356,6 +356,7 @@ struct Common {
     positions: BTreeMap<String, Value>,
     abstracts: BTreeSet<String>,
     non_material: Vec<Value>,
+    declared_joints: BTreeMap<String, Value>,
 }
 
 impl Common {
@@ -501,11 +502,73 @@ impl Common {
             }
             let (a, b) = if a < b { (a, b) } else { (b, a) };
             let basis = connection["basis"].as_str().unwrap_or("");
+            if let Some(joint) = basis
+                .strip_prefix("declared_hosted_joint:")
+                .or_else(|| basis.strip_prefix("declared_nominal_joint:"))
+            {
+                let entry = self
+                    .declared_joints
+                    .entry(joint.to_string())
+                    .or_insert_with(|| {
+                        json!({
+                            "id": joint,
+                            "basis": "declared_joint",
+                            "members": [],
+                        })
+                    });
+                let members = entry["members"].as_array_mut().expect("joint members");
+                for member in [&a, &b] {
+                    if !members.iter().any(|existing| existing == member) {
+                        members.push(json!(member));
+                    }
+                }
+            }
             self.connections.insert((a, b, basis.to_string()));
         }
         for anchor in graph["anchors"].as_array().into_iter().flatten() {
             let mut value = anchor.clone();
             self.remap_anchor(source, anchor, &mut value);
+            if let Some(joint) = anchor["host"]
+                .as_str()
+                .and_then(|host| host.strip_prefix("joint:"))
+            {
+                let reference = anchor["joint_reference"].clone();
+                let offset = anchor["joint_offset_mm"].clone();
+                let key = format!("joint:{joint}");
+                let entry = self.declared_joints.entry(key).or_insert_with(|| {
+                    json!({
+                        "id": format!("joint:{joint}"),
+                        "basis": "declared_joint",
+                        "members": [],
+                    })
+                });
+                if let Some(member) = value["member"].as_str() {
+                    let members = entry["members"].as_array_mut().expect("joint members");
+                    if !members.iter().any(|existing| existing == member) {
+                        members.push(json!(member));
+                    }
+                }
+                if let Some(host) = value["joint_host"].as_object() {
+                    if let Some(tube) = host["tube"].as_str() {
+                        entry["host"] = json!({
+                            "member": tube,
+                            "fraction": host["fraction"].clone(),
+                        });
+                    }
+                }
+                if !reference.is_null() {
+                    entry["reference"] = reference;
+                }
+                if !offset.is_null() {
+                    if let Some(offset) = offset.as_array() {
+                        let mut mapped = Vec::new();
+                        for component in offset {
+                            mapped.push(component.clone());
+                        }
+                        entry["position_offset_mm"] = json!(mapped);
+                    }
+                }
+            }
             self.anchors.push(value);
         }
         for datum in json_strings(graph.get("abstract_datums")) {
@@ -675,6 +738,7 @@ impl Common {
             "abstract_datums": self.abstracts.into_iter().collect::<Vec<_>>(),
             "shared_cad_bodies": self.shared.into_iter().collect::<Vec<_>>(),
             "non_material_proxies": self.non_material,
+            "declared_joints": self.declared_joints.into_values().collect::<Vec<_>>(),
             "paths": Vec::<Value>::new(),
             "components": components,
             "status": status,
@@ -923,5 +987,36 @@ mod common_tests {
             .expect("members")
             .iter()
             .any(|member| member["id"] == "down_tube"));
+    }
+    #[test]
+    fn declared_joints_are_explicit_and_keep_their_host() {
+        let graph = json!({
+            "members": [
+                {"id": "extra_tube_beam-base", "cad_body": "extra_tube_beam_base",
+                 "basis": "declared_extra_tube"},
+                {"id": "extra_tube_brace", "cad_body": "extra_tube_brace",
+                 "basis": "declared_extra_tube"}
+            ],
+            "connections": [
+                {"a": "extra_tube_beam-base", "b": "extra_tube_brace",
+                 "basis": "declared_hosted_joint:joint:knee"}
+            ],
+            "anchors": [
+                {"member": "extra_tube_brace", "endpoint": "end", "host": "joint:knee",
+                 "host_kind": "nominal_joint", "fraction": 0.0,
+                 "joint_host": {"tube": "extra_tube_beam-base", "fraction": 0.5}}
+            ],
+            "abstract_datums": []
+        });
+        let common = common("frame", &graph).expect("common graph");
+        let joint = &common["declared_joints"][0];
+        assert_eq!(joint["id"], "joint:knee");
+        assert_eq!(joint["basis"], "declared_joint");
+        assert_eq!(
+            joint["members"],
+            json!(["extra_tube_beam-base", "extra_tube_brace"])
+        );
+        assert_eq!(joint["host"]["member"], "extra_tube_beam-base");
+        assert_eq!(joint["host"]["fraction"], 0.5);
     }
 }

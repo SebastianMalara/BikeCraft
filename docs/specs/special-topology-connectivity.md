@@ -85,6 +85,7 @@ Il formato ha questi campi:
 - `anchor_groups`: i punti di ancoraggio condivisi e i membri che vi
   concorrono, con `position_mm` quando il sottografo lo espone;
 - `paths`: percorsi nominali risolti, come `head_to_bb` nel beam;
+- `declared_joints`: giunti dichiarati con `id`, `members`, `basis` e, se ospitato, `host`/`fraction` o `reference`/`position_offset_mm`; `members` è deduplicato e include anche il membro di un solo anchor, senza creare archi;
 - `abstract_datums`, `shared_cad_bodies`, `non_material_proxies`, `components` e `status`.
 
 Le regole di composizione sono deliberate:
@@ -130,7 +131,10 @@ Le prove sono in `tests/test_frame_connectivity.py`:
 `test_common_nominal_graph_beam_and_power_unit_saved_studies`, più le varianti batteria in `tests/test_power_unit.py`. Il caso tandem
 step-through conserva il traverso basso e non ricrea il tubo orizzontale; il
 caso cargo con cassone non aggiunge il cassone né il rinvio e mantiene
-`rear_axle` astratto. Il beam conserva percorso, nodi nominali e piastre
+`rear_axle` astratto. La fixture `custom-joint-frame-study.json` dichiara un
+giunto su un tubo personalizzato, con due membri personalizzati che vi
+terminano; `declared_joints` lo rende esplicito e `tests/test_custom_joint_frame.py`
+copre core, CLI e MCP. Il beam conserva percorso, nodi nominali e piastre
 virtuali; il gruppo motore resta di sola posa, senza archi. CLI e MCP
 restituiscono lo stesso oggetto del core per `project.connectivity`; il beam
 salvato è composto nell'host perché il core non decodifica quel documento. La fixture
@@ -151,6 +155,12 @@ invariati.
 | Cinematica cargo separata dal caso bici normale | Soddisfatto nello studio nominale | [Studio cargo](bakfiets-study.md): operazione separata, due assi, tirante e posa risolta; prove CLI, MCP e WASM | Cerniere, finecorsa e interferenze lungo la corsa restano fuori |
 | Interfacce motore documentate | Soddisfatto nello studio nominale | [Gruppo motore](power-unit-study.md): asse pedivelle, uscita, batteria e confronto dei punti dichiarati | Staffe, forature e montaggio di prodotto restano fuori |
 | Una fixture completa per ciascuna topologia supportata | Aperto | Le fixture nominali coprono tutte le topologie supportate: gli studi salvati e le varianti del documento telaio elencati sopra | «Completa» include assiemi e interfacce costruttive non ancora integrati. Non viene ridefinita come «nominale» per chiudere il criterio |
+
+Il telaio ordinario **senza piantone materiale** resta invece fuori: il
+documento telaio assume il piantone per datum, quote e membri, e richiederebbe
+un nuovo documento o un piantone proxy. Non è stato forzato un proxy; il caso
+scelto è la giunzione dichiarata fra membri personalizzati, già rappresentabile
+senza cambiare la geometria.
 
 In sintesi: **non manca una fixture nominale per una topologia già supportata**
 e aggiungerne un'altra non chiuderebbe il quarto criterio. Restano aperti il

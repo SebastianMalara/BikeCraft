@@ -269,6 +269,19 @@ corpi nominali: costruibilità, spazio componenti, giunzioni e resistenza non
 sono verificati. Il modello conserva ancora piantone, sterzo e movimento
 standard e non è un grafo generale completo.
 
+La [fixture con giunto su membro personalizzato](../../examples/custom-joint-frame-study.json)
+dichiara un giunto ospitato sulla trave personale e due tubi personalizzati che
+vi terminano. `frame.connectivity` conserva le connessioni
+`declared_hosted_joint`/`declared_nominal_joint`; `nominal_graph` aggiunge
+`declared_joints` con membri, host e frazione, senza trasformarlo in un giunto
+fisico. La prova è in `tests/test_custom_joint_frame.py`. La fixture
+[`datum-joint-single-member-study.json`](../../examples/datum-joint-single-member-study.json)
+copre un giunto datum-relative con un solo membro ancorato: il membro compare
+in `declared_joints` grazie all'anchor rimappato, senza creare archi. I membri
+sono deduplicati fra archi e anchor. Il telaio ordinario senza piantone
+materiale resta fuori dal documento: servirebbe un nuovo documento o un
+piantone proxy, quindi non è stato forzato.
+
 La [fixture con riferimenti mobili](../../examples/relative-joint-loop-study.json)
 assegna i tre nodi rispettivamente a `head_top`, `seat_top` e `rear_axle`.
 Modificare le quote sposta i datum e quindi i nodi, mantenendo costanti gli

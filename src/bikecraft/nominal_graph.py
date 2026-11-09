@@ -76,6 +76,15 @@ def beam_nominal_graph(beam):
             'sources': [{'graph': 'beam', 'id': node, 'basis': basis}],
         })
     components = _components([member['id'] for member in members], connections)
+    declared = []
+    for member in members:
+        if member['kind'] != 'nominal_joint':
+            continue
+        attached = sorted({edge['a'] if edge['b'] == member['id'] else edge['b']
+                           for edge in connections
+                           if member['id'] in (edge['a'], edge['b'])})
+        declared.append({'id': member['id'], 'basis': 'declared_joint',
+                         'members': attached})
     return {
         'schema_version': 1,
         'topology': 'beam',
@@ -86,6 +95,7 @@ def beam_nominal_graph(beam):
         'abstract_datums': ['rear_axle'],
         'shared_cad_bodies': [],
         'non_material_proxies': [],
+        'declared_joints': declared,
         'paths': [{'name': 'head_to_bb', 'members': path}],
         'components': components,
         'status': 'nominal_connected' if len(components) == 1 else 'nominal_disconnected',

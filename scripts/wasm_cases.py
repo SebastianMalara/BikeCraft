@@ -34,6 +34,8 @@ def main():
     documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
     documents['nominal_joint_loop'] = json.loads((ROOT / 'examples/nominal-joint-loop-study.json').read_text())
     documents['relative_joint_loop'] = json.loads((ROOT / 'examples/relative-joint-loop-study.json').read_text())
+    documents['custom_joint_frame'] = json.loads((ROOT / 'examples/custom-joint-frame-study.json').read_text())
+    documents['datum_joint_single'] = json.loads((ROOT / 'examples/datum-joint-single-member-study.json').read_text())
     independent_fit = json.loads((ROOT / 'examples/independent-seat-fit-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
@@ -168,6 +170,10 @@ def main():
     ]:
         add(label, 'project.power_unit', {'document':document, 'configuration':options})
     add('project-connectivity-frame', 'project.connectivity', {'kind':'frame','document':road})
+    add('project-connectivity-custom-joint', 'project.connectivity',
+        {'kind':'frame','document':documents['custom_joint_frame']})
+    add('project-connectivity-datum-joint-single', 'project.connectivity',
+        {'kind':'frame','document':documents['datum_joint_single']})
     for kind, name in [('bakfiets','bakfiets'), ('tandem','tandem'), ('power_unit','power-unit')]:
         portable = json.loads((ROOT / f'examples/{name}-study-document.json').read_text())
         options = {key:portable[key] for key in ('document','configuration','handlebar_deg') if key in portable}
