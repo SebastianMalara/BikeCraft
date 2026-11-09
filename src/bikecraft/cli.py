@@ -363,6 +363,8 @@ def _main():
     p.add_argument('--parameters', type=Path, required=True, help='STEP metadata and expected dimensions JSON')
     p.add_argument('--target', type=Path, required=True, help='Target datum in frame coordinates JSON')
     p.add_argument('--chainring-id', help='Check this resolved chainring outer envelope')
+    p.add_argument('--check-rear-tire', action='store_true', help='Check the mounted rear tire study solid')
+    p.add_argument('--check-crank-arms', action='store_true', help='Check both crank arms in the saved pose')
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -709,7 +711,9 @@ def _main():
         target = AssetDatum.model_validate_json(args.target.read_text())
         with args.step.open('rb') as stream:
             data = stream.read(MAX_ASSET_BYTES + 1)
-        result = asyncio.run(mount_supplied_yoke(json.loads(args.spec.read_text()), parameters, target, data, args.chainring_id))
+        result = asyncio.run(mount_supplied_yoke(json.loads(args.spec.read_text()), parameters, target, data,
+                                                 args.chainring_id, check_rear_tire=args.check_rear_tire,
+                                                 check_crank_arms=args.check_crank_arms))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}

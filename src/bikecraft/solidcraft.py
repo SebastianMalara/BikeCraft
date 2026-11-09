@@ -361,6 +361,10 @@ async def build_power_unit(document, configuration=None, *, root=None):
     return await build_plan(spec, plan, source, root=root)
 
 
+def _wheel_body_name(wheel, role):
+    return f"{wheel['id'].replace('.', '_')}_{role}"
+
+
 def compile_assembly(document, *, miter_joints=None):
     raw = document.model_dump(mode='json')
     response, binary_sha256 = _native_resolve('assembly.solve', raw)
@@ -378,7 +382,7 @@ def compile_assembly(document, *, miter_joints=None):
     ]
     for wheel in assembly['wheels'].values():
         for role, profile in wheel['profiles'].items():
-            name = f"{wheel['id'].replace('.', '_')}_{role}"
+            name = _wheel_body_name(wheel, role)
             plan['commands'] += revolve_profile(name, wheel['center_mm'], wheel['axis'], [1, 0, 0], profile)
             color = '#343a36' if role == 'tire' else '#82948b'
             plan['commands'].append(command('appearance.assign', bodies=[name], color=color))
@@ -682,7 +686,7 @@ def validate_wheel_bounds(assembly, measurements):
     for wheel in assembly['wheels'].values():
         x, y, z = wheel['center_mm']
         for role, profile in wheel['profiles'].items():
-            name = f"{wheel['id'].replace('.', '_')}_{role}"
+            name = _wheel_body_name(wheel, role)
             radius = max(radial for _, radial in profile)
             positions = [axial for axial, _ in profile]
             expected = {'min': [x-radius, y+min(positions), z-radius], 'max': [x+radius, y+max(positions), z+radius]}

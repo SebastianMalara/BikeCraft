@@ -199,3 +199,83 @@ async def test_supplied_yoke_chainring_envelope_against_analytic_witness(tmp_pat
     objects = [line for line in mesh.read_text().splitlines() if line.startswith('o ')]
     assert any('yoke' in line.lower() for line in objects)
     assert all('BikeCraft_envelope_' not in line for line in objects)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_supplied_yoke_checks_mounted_tire_and_crank_solids(tmp_path):
+    import base64
+    import math
+    from test_project_tasks import original_yoke
+    from bikecraft import native_runtime
+
+    asset = tmp_path / 'yoke.step'
+    data = await original_yoke(asset)
+    identity = {'origin_mm': [0, 0, 0], 'x_axis': [1, 0, 0],
+                'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}
+    parameters = {'metadata': {'sha256': hashlib.sha256(data).hexdigest(), 'unit': 'mm',
+        'license_id': 'CC0-1.0', 'rights_source_id': 'bikecraft-test',
+        'attribution': 'BikeCraft test', 'datum': identity},
+        'expected_size_mm': [40, 70, 8], 'size_tolerance_mm': .01}
+    document = json.loads(Path('examples/albarda-custom-assembly.json').read_text())
+    document = native_runtime.run('assembly.drivetrain', {'document': document, 'changes': {
+        'crank_phase_deg': 0, 'q_factor_mm': 150, 'crank_arm_thickness_mm': 15,
+        'crank_arm_width_mm': 25}})['document']
+    wheel = document['wheels']['rear']
+    outer_radius = wheel['tire_bsd_mm'] / 2 + wheel['tire_height_mm']
+    geometry = native_runtime.preview(document, 'side')['effective_geometry']
+    drop = geometry['bb_drop']
+    axle_x = -math.sqrt(geometry['chainstay'] ** 2 - drop ** 2)
+    # The yoke web starts at local X=0 and includes Y=Z=0.
+    # At the mid-plane the tire reaches axle_x + outer_radius at Z=drop.
+    target = {**identity, 'origin_mm': [axle_x + outer_radius + 14, 0, drop]}
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            args = {'document': document, 'parameters': parameters, 'target': target,
+                    'step_base64': base64.b64encode(data).decode(), 'check_rear_tire': True, 'check_crank_arms': True}
+            result = await session.call_tool('project_task_mount_supplied_yoke', args)
+            assert not result.isError, result
+            evidence = decode_result(result)['evidence']
+            separated = evidence['rear_tire_clearance']
+            assert separated['status'] == 'separated', separated
+            assert separated['distance_mm'] == pytest.approx(14, abs=.02)
+            assert separated['envelope_body'] == 'wheel_rear_tire'
+            assert separated['tire']['center_mm'] == pytest.approx([axle_x, 0, drop])
+            cranks = evidence['crank_arm_clearance']
+            assert cranks['phase_deg'] == 0
+            x, _, z = target['origin_mm']
+            axial_gap = 75 - 15 - 35
+            vertical_gap = z - 4 - 12.5
+            for side, fore_aft_gap in [('left', 0), ('right', max(0, -x - 40))]:
+                row = cranks['sides'][side]
+                assert row['status'] == 'separated', row
+                assert row['envelope_body'] == 'drivetrain_crank_' + side
+                assert row['distance_mm'] == pytest.approx(math.hypot(fore_aft_gap, axial_gap, vertical_gap), abs=.02)
+
+            # Move the yoke web into the left crank box, retaining the saved crank phase.
+            colliding_target = {**identity, 'origin_mm': [-50, 67.5, 0]}
+            result = await session.call_tool('project_task_mount_supplied_yoke', {
+                **args, 'target': colliding_target, 'check_rear_tire': False})
+            assert not result.isError, result
+            arms = decode_result(result)['evidence']['crank_arm_clearance']['sides']
+            assert arms['left']['status'] == 'envelope_overlap', arms
+            assert arms['left']['overlap_volume_mm3'] == pytest.approx(10 * 15 * 8, abs=.01)
+            assert arms['right']['status'] == 'separated'
+
+    # Shift the web to encompass the interior tire point at radius R−1.
+    target['origin_mm'][0] -= 16
+    document_file, params_file, target_file = (tmp_path / name for name in ('assembly.json', 'params.json', 'datum.json'))
+    for file, content in ((document_file, document), (params_file, parameters), (target_file, target)):
+        file.write_text(json.dumps(content))
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
+        str(document_file), str(asset), '--parameters', str(params_file),
+        '--target', str(target_file), '--check-rear-tire', '--check-crank-arms'], env=env, timeout=150))
+    overlapping = cli['evidence']['rear_tire_clearance']
+    assert overlapping['status'] == 'envelope_overlap', overlapping
+    assert overlapping['overlap_volume_mm3'] > 0
+    assert overlapping['tire'] == separated['tire']
+    assert cli['evidence']['crank_arm_clearance']['phase_deg'] == 0
+    assert cli['evidence']['native_reopened'] and cli['evidence']['step_reopened']
