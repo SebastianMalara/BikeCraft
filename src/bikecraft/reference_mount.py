@@ -15,7 +15,8 @@ from mcp.client.stdio import stdio_client
 
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
-from .project_tasks import _normalize
+from .project_tasks import YokeImport, _normalize, _yoke
+from .interfaces import Datum, PlacementRequest, place_component
 from .solidcraft import (
     BuildValidationError, _sha256, backend_identity, build_assembly,
     build_frame, decode_result, output_root,
@@ -122,6 +123,65 @@ async def mount_catalog_reference(document: dict, component_id: str, target: Ref
             'project_sha256': _sha256(Path(baseline['directory']) / 'document.json'),
             'cad_backend': backend_identity(), 'evidence': evidence,
             'scope': 'Nominal datum-aligned research reference. Physical fit, clearance and strength are unevaluated.',
+            'directory': str(destination), 'report': str(destination / 'reference-report.json'),
+            **{kind: str(destination / name) for kind, name in names.items()},
+            'artifacts': {name: {'sha256': _sha256(output / name), 'bytes': (output / name).stat().st_size}
+                          for name in names.values()},
+        }
+        (output / 'reference-report.json').write_text(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + '\n', encoding='utf-8')
+        os.replace(output, destination)
+    return report
+
+
+def _declared_datum(datum: AssetDatum, name: str) -> Datum:
+    return Datum(name=name, origin_mm=datum.origin_mm, x_axis=datum.x_axis,
+                 z_axis=datum.z_axis, basis='proxy',
+                 note='User-declared reference; physical interface not independently verified.')
+
+
+async def mount_supplied_yoke(document: dict, parameters: YokeImport,
+                              target: AssetDatum, data: bytes) -> dict:
+    """Verify and place one supplied STEP as an independent study reference."""
+    original = _normalize(document)
+    _, measurement = await _yoke(original, parameters, data)
+    if measurement['status'] != 'passed':
+        raise ValueError('The supplied yoke dimensions exceed the declared tolerance.')
+    placement = place_component(PlacementRequest(
+        source=_declared_datum(parameters.metadata.datum, 'supplied_yoke'),
+        target=_declared_datum(target, 'frame_target')))
+    matrix = [value for row in placement['matrix4x4'][:3] for value in row]
+    project = load_project(original)
+    executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
+    if not executable:
+        raise RuntimeError('solidcraft-cli is required to mount a supplied yoke.')
+    root = output_root()
+    root.mkdir(parents=True, exist_ok=True)
+    destination = root / f'yoke-reference-{uuid4().hex}'
+    with tempfile.TemporaryDirectory(prefix='.yoke-reference-', dir=root) as temporary:
+        folder = Path(temporary).resolve()
+        output = folder / 'output'
+        output.mkdir()
+        if isinstance(project, AssemblyDocument):
+            baseline = await build_assembly(project, root=folder / 'baseline')
+        else:
+            baseline = await build_frame(project.geometry, document=project, root=folder / 'baseline')
+        asset_path = folder / 'asset.step'
+        asset_path.write_bytes(data)
+        try:
+            evidence = await _insert_reference(executable, folder, baseline['native'], asset_path,
+                                               'Supplied_yoke_reference', matrix)
+        except TimeoutError as exc:
+            raise RuntimeError('SolidCraft timed out while verifying the supplied yoke reference.') from exc
+        names = {'native': 'reference.solidcraft', 'step': 'reference.step'}
+        report = {
+            'schema_version': 1, 'status': 'complete', 'measurement': measurement,
+            'placement': placement, 'target_datum': target.model_dump(mode='json'),
+            'matrix_row_major_3x4': matrix,
+            'project_sha256': _sha256(Path(baseline['directory']) / 'document.json'),
+            'cad_backend': backend_identity(), 'evidence': evidence,
+            'scope': ('User-supplied reference body; existing stays are retained. '
+                      'Datums and rights are declared, not verified. Physical fit, clearance, '
+                      'mating, welds and strength are not evaluated.'),
             'directory': str(destination), 'report': str(destination / 'reference-report.json'),
             **{kind: str(destination / name) for kind, name in names.items()},
             'artifacts': {name: {'sha256': _sha256(output / name), 'bytes': (output / name).stat().st_size}

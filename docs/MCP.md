@@ -38,6 +38,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `project_task_change_stem` | document, parameters, context, archive facoltativo | Propone il cambio di attacco manubrio e verifica lunghezza, angolo e spostamento del morsetto. |
 | `project_task_check_cage` | document, parameters, context, archive facoltativo | Verifica l’allineamento nominale di un portaborraccia rispetto agli attacchi. |
 | `project_task_import_yoke` | document, parameters, step_base64, context, archive facoltativo | Importa e misura uno yoke STEP in SolidCraft isolato. |
+| `project_task_mount_supplied_yoke` | document, parameters, target, step_base64 | Verifica uno STEP fornito e lo posiziona in una copia CAD separata usando datum dichiarati. [Contratto](harnesses/project-tasks.md#yoke-step-fornito-dallutente) |
 | `project_task_mount_catalog_reference` | document, component_id, target facoltativo | Inserisce uno STEP del catalogo in una copia CAD allineata al datum. Restituisce STEP, SolidCraft, rapporto e licenza. [Contratto](harnesses/project-tasks.md#riferimento-step-del-catalogo) |
 | `project_task_get` | revision, include_step facoltativo | Riapre un rapporto di task e può restituire lo STEP originale. [Contratto](harnesses/project-tasks.md) |
 | `project_template_extract` | document, kind | Template versionato per progetto, geometria, componenti, quote, note, livrea o impostazioni del ciclista. [Contratto](specs/project-templates.md) |

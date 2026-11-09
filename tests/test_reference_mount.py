@@ -66,3 +66,55 @@ async def test_mcp_mounts_openframe_reference_without_editing_project(tmp_path):
     digest = report['component']['asset']['sha256']
     with ZipFile(report['native']) as archive:
         assert hashlib.sha256(archive.read(f'blobs/{digest}.step')).hexdigest() == digest
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('fixture', ['tests/fixtures/core_contract/v1/road.json', 'examples/albarda-custom-assembly.json'])
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_mcp_mounts_supplied_yoke_at_declared_rotated_datum(tmp_path, fixture):
+    import base64
+    from test_project_tasks import original_yoke
+
+    data = await original_yoke(tmp_path / 'input.step')
+    digest = hashlib.sha256(data).hexdigest()
+    source = {'origin_mm': [10, 5, 2], 'x_axis': [1, 0, 0],
+              'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}
+    target = {'origin_mm': [-30, -15, 25], 'x_axis': [0, 1, 0],
+              'y_axis': [-1, 0, 0], 'z_axis': [0, 0, 1]}
+    parameters = {'metadata': {'sha256': digest, 'unit': 'mm', 'license_id': 'CC0-1.0',
+                                'rights_source_id': 'bikecraft-test', 'attribution': 'BikeCraft test',
+                                'datum': source}, 'expected_size_mm': [40, 70, 8],
+                  'size_tolerance_mm': .01}
+    document = json.loads(Path(fixture).read_text())
+    before = json.dumps(document)
+    environment = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            args = {'document': document, 'parameters': parameters, 'target': target,
+                    'step_base64': base64.b64encode(data).decode()}
+            bad = {**args, 'parameters': {**parameters, 'expected_size_mm': [39, 70, 8]}}
+            assert (await session.call_tool('project_task_mount_supplied_yoke', bad)).isError
+            assert not list(tmp_path.glob('yoke-reference-*'))
+            response = await session.call_tool('project_task_mount_supplied_yoke', args)
+            assert not response.isError, response
+            report = decode_result(response)
+    assert json.dumps(document) == before
+    assert report['measurement']['status'] == 'passed'
+    assert report['measurement']['volume_mm3'] == pytest.approx(10400, abs=.01)
+    assert not report['measurement']['asset_verification']['rights_verified']
+    assert report['placement']['origin_residual_mm'] < 1e-8
+    assert report['matrix_row_major_3x4'] == pytest.approx([0, -1, 0, -25, 1, 0, 0, -25, 0, 0, 1, 23])
+    assert report['evidence']['original_bodies'] >= 9
+    assert report['evidence']['reference_bodies'] == 1
+    assert report['evidence']['native_reopened'] and report['evidence']['step_reopened']
+    directory = Path(report['directory'])
+    assert not list(tmp_path.glob('.yoke-reference-*'))
+    assert json.loads(Path(report['report']).read_text()) == report
+    for name, artifact in report['artifacts'].items():
+        content = (directory / name).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == artifact['sha256']
+        assert len(content) == artifact['bytes']
+    with ZipFile(report['native']) as archive:
+        assert hashlib.sha256(archive.read(f'blobs/{digest}.step')).hexdigest() == digest

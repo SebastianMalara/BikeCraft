@@ -19,7 +19,8 @@ from .build_jobs import BuildJobs
 from .brake_evidence import BoltProjection, flat_mount_bolt_projection
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
-from .reference_mount import ReferenceTarget, mount_catalog_reference
+from .catalog_schema import AssetDatum
+from .reference_mount import ReferenceTarget, mount_catalog_reference, mount_supplied_yoke
 from . import native_runtime
 from .annotations import AnnotationList
 
@@ -520,6 +521,17 @@ async def project_task_import_yoke(document: dict, parameters: YokeImport, step_
     the part in the frame or establish manufacturing compatibility.
     """
     return await run_task(document, parameters, context, archive=archive, step=_supplied_bytes(step_base64))
+
+
+@mcp.tool()
+async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImport,
+                                            target: AssetDatum, step_base64: str) -> dict:
+    """Verify and position a supplied STEP in a separate CAD study.
+
+    Source and target datums and rights are user-declared. The frame and stays
+    remain unchanged; fit, clearance, mating and strength are not evaluated.
+    """
+    return await mount_supplied_yoke(document, parameters, target, _supplied_bytes(step_base64))
 
 
 @mcp.tool()
