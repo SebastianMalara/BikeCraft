@@ -2446,6 +2446,12 @@ async function exercisePreferences(page) {
   const sheet = page.getByRole('dialog',{name:'Tavola in scala'});
   const before = await page.evaluate(() => window.__lastPreview.document);
   const beforeSize = await button.evaluate(el=>getComputedStyle(el).fontSize);
+  const toolbarIcon = page.locator('#save .icon');
+  const inspectorIcon = page.locator('#panel-geometry > summary .icon');
+  const iconWidth = icon => icon.evaluate(el => Number.parseFloat(getComputedStyle(el).width));
+  const beforeIcons = await Promise.all([iconWidth(toolbarIcon),iconWidth(inspectorIcon)]);
+  assert.equal(await toolbarIcon.getAttribute('aria-hidden'),'true');
+  assert.equal(await inspectorIcon.getAttribute('aria-hidden'),'true');
   await open();
   assert.equal(await dialog.locator(':focus').getAttribute('id'),'preferences-start-view');
   await dialog.getByText('Importa, esporta o ripristina',{exact:true}).press('Enter');
@@ -2469,12 +2475,15 @@ async function exercisePreferences(page) {
   await dialog.waitFor({state:'hidden'});
   assert.equal(await button.evaluate(el=>el===document.activeElement),true);
   assert.notEqual(await button.evaluate(el=>getComputedStyle(el).fontSize),beforeSize);
+  const afterIcons = await Promise.all([iconWidth(toolbarIcon),iconWidth(inspectorIcon)]);
+  assert.ok(afterIcons.every((value,index) => value > beforeIcons[index]));
   assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
   await page.reload();
   await waitUntilReady(page);
   assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#drawing').getAttribute('data-grid'),'hide');
+  assert.deepEqual(await Promise.all([iconWidth(toolbarIcon),iconWidth(inspectorIcon)]),afterIcons);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),before);
   await assertNoHorizontalOverflow(page);
   await page.locator('#open-drawing-export').press('Enter');

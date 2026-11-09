@@ -953,3 +953,12 @@ l’editor esistente e il focus torna all’attacco dopo la correzione. Il riepi
 si aggiorna dopo il calcolo e conserva lo stato corretto alla riapertura del
 progetto. Verificati i due casi a 390, 720 e 1366 CSS px e in Chrome con zoom
 effettivo al 200%. Screen reader e accoppiamento fisico restano da verificare.
+
+### Icone con il testo grande
+
+**Testo dell’editor più grande** aumenta anche le icone dei comandi e delle
+sezioni dell’ispettore. La colonna dell’icona si allarga con essa. Il comando
+dei controlli da rivedere mantiene testo e icona proporzionati. I pulsanti
+mantengono i nomi accessibili e le icone decorative restano nascoste
+all’albero di accessibilità. Il test verifica scala, persistenza, focus e
+reflow a 390, 720 e 1366 CSS px e con zoom Chrome effettivo al 200%.

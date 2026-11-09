@@ -17,6 +17,8 @@
   --warning-soft: #fff0e9;
   --panel-radius: 10px;
   --control-radius: 7px;
+  --control-icon-size: 16px;
+  --inspector-icon-size: 18px;
   color: var(--ink);
   background: var(--workspace);
 }
@@ -46,7 +48,7 @@ button, .button-link { border: 1px solid var(--line); border-radius: var(--contr
 .button-link { display: inline-block; text-decoration: none; }
 .with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .icon-library { position: absolute; overflow: hidden; }
-.icon { display: block; width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.icon { display: block; width: var(--control-icon-size); height: var(--control-icon-size); flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary, .tabs button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
@@ -296,9 +298,9 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 /* Progressive inspector: a stable list of task groups, one expanded at a time. */
 [hidden] { display: none !important; }
 .inspector-section { border-top: 1px solid var(--line); margin-top: 10px; }
-.inspector-section > summary { display: grid; grid-template-columns: 18px minmax(0, 1fr) 12px; align-items: start; gap: 8px; padding: 12px 8px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 650; }
+.inspector-section > summary { display: grid; grid-template-columns: var(--inspector-icon-size) minmax(0, 1fr) 12px; align-items: start; gap: 8px; padding: 12px 8px; list-style: none; cursor: pointer; font-size: 14px; font-weight: 650; }
 .inspector-section > summary::-webkit-details-marker { display: none; }
-.inspector-section > summary .icon { width: 18px; height: 18px; margin-top: 1px; }
+.inspector-section > summary .icon { width: var(--inspector-icon-size); height: var(--inspector-icon-size); margin-top: 1px; }
 .inspector-section > summary small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .inspector-section > summary::after { content: ""; width: 7px; height: 7px; margin-top: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 .inspector-section[open] > summary::after { transform: rotate(45deg); }
@@ -530,6 +532,8 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #preferences-dialog label.choice input { width: auto; }
 #preferences-status:empty { display: none; }
 
+:root[data-large-text="true"] { --control-icon-size: 19px; --inspector-icon-size: 21px; }
+:root[data-large-text="true"] #review-project-checks { font-size: 15px; }
 :root[data-large-text="true"] :is(button, .button-link, .editor-label, .input-grid label, dt) { font-size: 15px; }
 :root[data-large-text="true"] :is(.inspector p, #cad-preview-dialog p, .board-caption, details > summary) { font-size: 15px; }
 :root[data-large-text="true"] :is(input, select) { font-size: 17px; }
