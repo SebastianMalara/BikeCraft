@@ -27,6 +27,7 @@ def main():
     documents['step_through'] = json.loads((ROOT / 'examples/step-through-study.json').read_text())
     documents['chained_reinforcement'] = json.loads((ROOT / 'examples/chained-reinforcement-study.json').read_text())
     documents['mixte_study'] = json.loads((ROOT / 'examples/mixte-study.json').read_text())
+    documents['bb_shell_study'] = json.loads((ROOT / 'examples/bb-shell-braced-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -243,6 +244,9 @@ def main():
     bent_step['topology']['extra_tubes'][0]['start']['fraction'] = .9
     chained = documents['chained_reinforcement']
     add('chained-reinforcement-workshop', 'frame.workshop', {'document':chained})
+    bb_shell = documents['bb_shell_study']
+    add('bb-shell-study-wider', 'project.geometry', {'document':bb_shell, 'changes':{'bb_width':100}})
+    add('bb-shell-study-workshop', 'frame.workshop', {'document':bb_shell})
     invalid_chain = copy.deepcopy(chained['topology'])
     invalid_chain['extra_tubes'][1]['start']['tube'] = 'rinforzo'
     add('chained-reinforcement-cycle', 'project.geometry', {'document':chained,

@@ -81,6 +81,10 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#11 e #14**. Il controllo facoltativo della capsula distingue cilindro e calotte sull’accessorio fornito. Il Flat Mount posteriore ha prove CAD separate per quota A e spessore presso le sedi rondella. Sono controlli su modelli e datumi dichiarati. [Accessori](accessory-mounts.md) · [Freni](disc-brake-assembly.md)
 - **#18**. Il riepilogo Studio porta agli ingombri del fodero o ponticello interessato da sovrapposizioni con lo pneumatico posteriore. Il controllo usa l’inviluppo nominale già calcolato. [Flusso](studio-ux.md#sovrapposizioni-nominali-tra-gomma-e-carro)
 
+- **#3**. Studio distingue parete nominale, minimo della sezione selezionata e minimo valido per ciascuna sezione del tratto. Il dettaglio mantiene il limite inferiore quando il minimo lungo il tratto non è disponibile. [Interfaccia](studio-ux.md#parete-minima-nel-dettaglio-della-sezione)
+- **#20**. L’asse nominale della scatola movimento può ospitare tubi supplementari. Un esempio collega i due lati allo sterzo e verifica datumi, distinta e riapertura CAD. Conserva obliquo e orizzontale. [Topologia](frame-topology.md)
+- **#22**. Il decoder indipendente delle prove verifica la foratura indicizzata G94, incluse quote, retrazione e sequenze alterate. Restano distinte le prove di controller e macchina. [Contratto](miter-cnc.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.
