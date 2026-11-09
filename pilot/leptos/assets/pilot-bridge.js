@@ -57,3 +57,7 @@ export function sleeveSummary(raw) {
   const diameters=[Math.min(...radii),Math.max(...radii)].map(radius=>number(2*(radius+sleeve.wall_mm)));
   return text('sleeve.summary',{length:number(sleeve.length_mm),diameter:[...new Set(diameters)].join('–'),gap:number(sleeve.rear_disk_gap_mm)});
 }
+
+// The experiment supplies this controller; no CoreClient is started on this page.
+export function isHostPage() { return location.pathname === '/pilot-host-sleeve'; }
+export function hostSubmit(value) { window.__hostSleeveSubmit(JSON.parse(value)); }

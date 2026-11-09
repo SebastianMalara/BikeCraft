@@ -335,6 +335,32 @@ reale modifica, annullamento/ripristino, salvataggio/riapertura, lock, errori e
 recupero Worker, cambio progetto e smontaggio durante richieste, tastiera,
 reflow e lingue. Non viene affermata parità o idoneità alla migrazione.
 
+### Componente Leptos collegato a un host fittizio
+
+Il server pilota locale espone anche `/pilot-host-sleeve`: monta un vero
+componente Leptos con i quattro campi del manicotto superiore e usa
+`host-experiment/bridge.mjs`. L'host fittizio in `assets/host-sleeve.js`
+possiede documento, revisione e cronologia; il componente riceve solo lo
+snapshot ridotto, lo stato di disponibilità, gli errori e la conferma. Non
+crea Worker, disegno, documento o cronologia. L'host controlla revisione,
+blocco e cancellazione prima di applicare la modifica.
+
+A server pilota avviato, verificare con Chrome locale:
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/browser.cjs
+node pilot/leptos/host-experiment/browser.cjs --zoom
+```
+
+La prova esercita modifica e rimozione, errore e focus, lock prima e durante
+una richiesta, cambio documento durante una richiesta e smontaggio con
+cancellazione; verifica anche che non venga creato alcun Worker. Passata a
+1366 e 390 CSS px e a zoom Chrome reale 200% (720 CSS px). L'host è fittizio:
+non dimostra ancora integrazione con `commitProjectEdit`, lock o recovery reali,
+cronologia e salvataggio Studio. La vista è un pannello inline solo italiano,
+non ancora il dialogo Studio; non sono stati provati screen reader. La wheel
+sperimentale precedente non include automaticamente questa nuova pagina.
+
 ### Wheel runtime sperimentale con pilot
 
 Il normale build non include il pilot e non richiede strumenti Rust aggiuntivi.

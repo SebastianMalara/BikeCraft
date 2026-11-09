@@ -1,3 +1,4 @@
+mod host_component;
 mod sleeve;
 use leptos::prelude::*;
 use serde_json::Value;
@@ -14,6 +15,8 @@ extern "C" {
     async fn redraw(document: String) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_name = isSleevePage)]
     fn is_sleeve_page() -> bool;
+    #[wasm_bindgen(js_name = isHostPage)]
+    fn is_host_page() -> bool;
 }
 
 fn apply_result(
@@ -135,6 +138,9 @@ fn App() -> impl IntoView {
 
 #[wasm_bindgen(start)]
 pub fn start() {
+    if is_host_page() {
+        return;
+    }
     if is_sleeve_page() {
         leptos::mount::mount_to_body(|| view! { <sleeve::SleeveApp/> });
         sleeve::install_validity();
