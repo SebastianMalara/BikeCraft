@@ -5,3 +5,10 @@ label { font-weight:600; } input,button { font:inherit; min-height:2.75rem; padd
 input { width:9rem; } button { cursor:pointer; } button:focus-visible,input:focus-visible { outline:3px solid #075f78; outline-offset:2px; }
 #status { min-height:1.5em; } #drawing { background:white; border:1px solid #b6c8c6; overflow:auto; }
 #drawing svg { display:block; width:100%; height:auto; min-width:0; }
+#seat-sleeve-dialog { width:min(38rem, calc(100vw - 3rem)); max-height:calc(100vh - 3rem); overflow:auto; box-sizing:border-box; }
+#seat-sleeve-form { display:block; }
+.sleeve-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; }
+.sleeve-grid label { display:grid; gap:.25rem; }
+.sleeve-grid input { width:100%; }
+.sleeve-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+#seat-sleeve-error { color:#8a1525; }

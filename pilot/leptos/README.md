@@ -176,3 +176,38 @@ non misura necessariamente tutte le sue allocazioni. Gli hash del codice,
 del core e dei singoli risultati sono nei rispettivi JSON. Campioni così pochi
 non stabiliscono una distribuzione affidabile né rappresentano uso prolungato,
 altri pannelli o tecnologie assistive. Non si deduce una decisione di migrazione.
+
+## Pannello di studio: manicotto superiore
+
+Nel server pilota opt-in, `/pilot-seat-sleeve` apre un pannello Leptos separato
+per il **manicotto superiore** del piantone. Usa una copia del documento di
+bootstrap e la stessa operazione Worker `project.geometry` dello Studio. I
+quattro campi corrispondono al dialogo Studio: lunghezza e parete visibili,
+distanza dalla sommità e gioco nel dettaglio inizialmente chiuso. Aggiunta,
+modifica e rimozione aggiornano disegno e riepilogo; annullamento ed errori
+lasciano invariata l'ultima revisione valida. Un errore su un campo avanzato
+riapre il dettaglio e porta il focus al messaggio o al campo da correggere.
+
+Questo è un esperimento isolato, non un pannello migrato: non apre o salva il
+progetto della sessione Studio, non offre il manicotto inferiore, la cronologia
+Studio, le altre lingue o il recupero completo da interruzione del Worker. Il
+progetto di Studio e MCP non sono modificati. Non è una prova di parità con
+BikeCAD Pro né una base sufficiente per una decisione di migrazione.
+
+A server pilota avviato, confrontare con il vero dialogo Studio sulla stessa
+configurazione iniziale:
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/sleeve-compare.cjs
+node pilot/leptos/sleeve-compare.cjs --zoom
+```
+
+La prova verifica i quattro controlli e i loro limiti, tastiera e ritorno del
+focus, Escape e annullamento, errore geometrico e correzione, campo obbligatorio
+nel dettaglio chiuso, aggiunta, modifica, rimozione, riepilogo, Worker effettivo
+e assenza di `/api/preview`. Confronta documenti e SVG restituiti dal core e
+controlla che il pilot non modifichi il progetto del server. Passata su base
+`6f571bb`, Chrome locale, a 1366 × 768 e 390 × 844 CSS px e a zoom Chrome reale
+200% (720 CSS px). Le schermate locali `sleeve-{studio,pilot}-{1366,390,720}.png`
+sono in `build/leptos-pilot/`; il precedente smoke reach e la prova di
+uguaglianza dei controlli restano verdi. Non sono stati provati screen reader.

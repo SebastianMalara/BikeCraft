@@ -1275,3 +1275,14 @@ focus al messaggio. Applicazione e rimozione modificano solo la
 dichiarazione del collegamento. Tastiera, salvataggio e riapertura,
 desktop, 390/720 px e Chrome al 200% verificati. Screen reader da
 verificare. [Contratto](frame-topology.md)
+
+### Pilot Leptos: manicotto superiore
+
+Solo nel server pilota opt-in, un dialogo separato riproduce i quattro campi e
+le azioni del manicotto superiore di Studio tramite lo stesso Worker. Il
+confronto con Studio verifica errori, recupero, disclosure, Escape, focus,
+annullamento, aggiunta/modifica/rimozione e documento/disegno equivalenti.
+Verificati tastiera, 1366 × 768, 390 × 844 e Chrome reale 200%; schermate in
+`build/leptos-pilot/`. È uno studio in italiano su un documento isolato, non
+include il manicotto inferiore o la cronologia Studio e non è stato verificato
+con screen reader. [Perimetro e prova](../../pilot/leptos/README.md#pannello-di-studio-manicotto-superiore)

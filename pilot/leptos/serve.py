@@ -10,6 +10,7 @@ ASSETS = ROOT / 'pilot/leptos/assets'
 GENERATED = ROOT / 'build/leptos-pilot'
 FILES = {
     '/pilot': (ASSETS/'index.html', 'text/html; charset=utf-8'),
+    '/pilot-seat-sleeve': (ASSETS/'index.html', 'text/html; charset=utf-8'),
     '/pilot-js': (ASSETS/'control.html', 'text/html; charset=utf-8'),
     '/pilot-control.js': (ASSETS/'control.js', 'text/javascript; charset=utf-8'),
     '/pilot-app.js': (ASSETS/'pilot-app.js', 'text/javascript; charset=utf-8'),

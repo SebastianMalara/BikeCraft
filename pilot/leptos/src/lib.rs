@@ -1,3 +1,4 @@
+mod sleeve;
 use leptos::prelude::*;
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
@@ -11,6 +12,8 @@ extern "C" {
     async fn update(document: String, reach: f64) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch, js_name = redraw)]
     async fn redraw(document: String) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_name = isSleevePage)]
+    fn is_sleeve_page() -> bool;
 }
 
 fn apply_result(
@@ -132,5 +135,10 @@ fn App() -> impl IntoView {
 
 #[wasm_bindgen(start)]
 pub fn start() {
-    leptos::mount::mount_to_body(|| view! { <App/> });
+    if is_sleeve_page() {
+        leptos::mount::mount_to_body(|| view! { <sleeve::SleeveApp/> });
+        sleeve::install_validity();
+    } else {
+        leptos::mount::mount_to_body(|| view! { <App/> });
+    }
 }
