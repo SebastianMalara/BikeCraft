@@ -279,3 +279,70 @@ async def test_supplied_yoke_checks_mounted_tire_and_crank_solids(tmp_path):
     assert overlapping['tire'] == separated['tire']
     assert cli['evidence']['crank_arm_clearance']['phase_deg'] == 0
     assert cli['evidence']['native_reopened'] and cli['evidence']['step_reopened']
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_supplied_yoke_crank_sweep_detects_overlap_missed_at_saved_phase(tmp_path):
+    import base64
+    import math
+    from test_project_tasks import original_yoke
+    from bikecraft import native_runtime
+
+    asset = tmp_path / 'yoke.step'
+    data = await original_yoke(asset)
+    identity = {'origin_mm': [0, 0, 0], 'x_axis': [1, 0, 0],
+                'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}
+    parameters = {'metadata': {'sha256': hashlib.sha256(data).hexdigest(), 'unit': 'mm',
+        'license_id': 'CC0-1.0', 'rights_source_id': 'bikecraft-test',
+        'attribution': 'BikeCraft test', 'datum': identity},
+        'expected_size_mm': [40, 70, 8], 'size_tolerance_mm': .01}
+    target = {**identity, 'origin_mm': [-50, 67.5, 40]}
+    document = json.loads(Path('examples/albarda-custom-assembly.json').read_text())
+    document = native_runtime.run('assembly.drivetrain', {'document': document, 'changes': {
+        'crank_phase_deg': 0, 'crank_length_mm': 170, 'q_factor_mm': 150,
+        'crank_arm_thickness_mm': 15, 'crank_arm_width_mm': 25}})['document']
+
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            response = await session.call_tool('project_task_mount_supplied_yoke', {
+                'document': document, 'parameters': parameters, 'target': target,
+                'step_base64': base64.b64encode(data).decode(),
+                'check_crank_arms': True, 'check_crank_sweep': True})
+            assert not response.isError, response
+            report = decode_result(response)
+    evidence = report['evidence']
+    saved_left = evidence['crank_arm_clearance']['sides']['left']
+    assert saved_left['status'] == 'separated', saved_left
+    assert saved_left['distance_mm'] == pytest.approx(40 - 4 - 12.5, abs=.02)
+    assert evidence['crank_sweep_clearance']['rotation_deg'] == 360
+    sweeps = evidence['crank_sweep_clearance']['sides']
+    # The yoke web is X [-50,-40], Z [36,44], inside the swept radius.
+    # Only the web crosses the left sweep's Y [60,75] band.
+    assert sweeps['left']['status'] == 'envelope_overlap', sweeps
+    assert sweeps['left']['overlap_volume_mm3'] == pytest.approx(10 * 15 * 8, abs=.01)
+    assert sweeps['left']['envelope']['center_mm'] == [0, 67.5, 0]
+    assert sweeps['left']['envelope']['radius_mm'] == pytest.approx(math.hypot(170, 12.5))
+    assert sweeps['right']['status'] == 'separated', sweeps
+    assert sweeps['right']['distance_mm'] == pytest.approx(67.5 - 35 + 60, abs=.02)
+
+    changed = native_runtime.run('assembly.drivetrain', {'document': document, 'changes': {
+        'crank_phase_deg': 90}})['document']
+    document_file, params_file, target_file = (tmp_path / name for name in ('assembly.json', 'params.json', 'datum.json'))
+    for file, content in ((document_file, changed), (params_file, parameters), (target_file, target)):
+        file.write_text(json.dumps(content))
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
+        str(document_file), str(asset), '--parameters', str(params_file), '--target', str(target_file),
+        '--check-crank-sweep'], env=env, timeout=150))
+    assert 'crank_arm_clearance' not in cli['evidence']
+    for side, row in cli['evidence']['crank_sweep_clearance']['sides'].items():
+        assert {k: v for k, v in row.items() if k != 'envelope_body'} == {
+            k: v for k, v in sweeps[side].items() if k != 'envelope_body'}
+    for output in (report, cli):
+        assert output['evidence']['native_reopened'] and output['evidence']['step_reopened']
+        assert 'BikeCraft_envelope_' not in Path(output['step']).read_text()
+        with ZipFile(output['native']) as package:
+            assert all(b'BikeCraft_envelope_' not in package.read(entry) for entry in package.namelist())

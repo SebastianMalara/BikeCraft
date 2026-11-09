@@ -42,7 +42,7 @@ def _distance(point, target):
     return math.sqrt(sum(max(x,0)**2 for x in q)) + min(max(q),0)
 
 
-def _crank_sweep(box):
+def crank_sweep_envelope(box):
     # The generic crank starts at the BB axis and extends one arm length.
     # The farthest corner is half an arm width beyond the centerline.
     length, thickness, width = box['dimensions_mm']
@@ -84,7 +84,7 @@ def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_reso
     drive = drivetrain_resolved_or_none
     rings = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='annulus' and p['id'].startswith('chainring_')]
     cranks = [] if drive is None else [p for p in drive['primitives'] if p['kind']=='oriented_box' and p['id'] in ('crank_left','crank_right')]
-    sweeps = [(target['id']+'_sweep', _crank_sweep(target)) for target in cranks]
+    sweeps = [(target['id']+'_sweep', crank_sweep_envelope(target)) for target in cranks]
     sweep_basis = 'Complete rotation of the generic crank box about the bottom bracket.'
     for name in ('chain_left','chain_drive'):
         if not rings:

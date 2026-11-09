@@ -16,6 +16,7 @@ from mcp.client.stdio import stdio_client
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
 from .project_tasks import YokeImport, _normalize, _yoke
+from .rear_clearance import crank_sweep_envelope
 from .interfaces import Datum, PlacementRequest
 from . import native_runtime
 from .solidcraft import (
@@ -38,6 +39,12 @@ _TIRE_SCOPE = (
 _CRANK_SCOPE = (
     'Nominal supplied solid versus one modeled crank arm at the saved phase. '
     'Arm shape, spindle, pedal, motion and tolerances are unverified.'
+)
+
+
+_CRANK_SWEEP_SCOPE = (
+    'Nominal supplied solid versus the exact full revolution of a modeled rectangular crank arm. '
+    'Commercial arm shape, spindle, pedal, flex and tolerances are unverified.'
 )
 
 
@@ -80,7 +87,7 @@ async def _check_clearance(call, reference, envelope, scope):
 
 
 async def _insert_reference(executable, folder, baseline, asset_path, asset_name, matrix,
-                            chainring=None, rear_tire=None, cranks=None):
+                            chainring=None, rear_tire=None, cranks=None, crank_sweeps=None):
     server = StdioServerParameters(command=executable, args=['mcp', '--headless', '--allow-path', str(folder)])
     native = folder / 'output' / 'reference.solidcraft'
     step = folder / 'output' / 'reference.step'
@@ -124,7 +131,7 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                     raise BuildValidationError('The STEP study did not reopen with the expected number of bodies.')
                 evidence = {'original_bodies': len(retained), 'reference_bodies': len(imported),
                             'native_reopened': True, 'step_reopened': True}
-                if chainring is None and rear_tire is None and cranks is None:
+                if all(check is None for check in (chainring, rear_tire, cranks, crank_sweeps)):
                     return evidence
                 reference = imported[0]['name']
                 names = [body['name'] for body in placed['bodies']]
@@ -151,22 +158,31 @@ async def _insert_reference(executable, folder, baseline, asset_path, asset_name
                         report['arm'] = arm
                         checks[side] = report
                     evidence['crank_arm_clearance'] = {'phase_deg': cranks['phase_deg'], 'sides': checks}
-                if chainring is not None:
+
+                async def check_temporary_cylinder(cylinder, scope):
                     envelope = 'BikeCraft_envelope_' + uuid4().hex
-                    report = _classify_clearance({}, reference, envelope)
+                    report = _classify_clearance({}, reference, envelope, scope)
                     if identifiable:
                         try:
-                            center = chainring['center_mm']
+                            center = cylinder['center_mm']
                             created = await call('execute', {'command': 'solid.cylinder', 'params': {
-                                'diameter': 2 * chainring['radius_mm'], 'height': chainring['thickness_mm'],
-                                'base': [center[0], center[1] - chainring['thickness_mm'] / 2, center[2]],
+                                'diameter': 2 * cylinder['radius_mm'], 'height': cylinder['thickness_mm'],
+                                'base': [center[0], center[1] - cylinder['thickness_mm'] / 2, center[2]],
                                 'axis': [0, 1, 0], 'operation': 'new', 'body_name': envelope}})
                         except Exception:
                             created = {}
                         if created.get('created_bodies') == [envelope]:
-                            report = await _check_clearance(call, reference, envelope, _CHAINRING_SCOPE)
-                    report['envelope'] = chainring
-                    evidence['chainring_envelope'] = report
+                            report = await _check_clearance(call, reference, envelope, scope)
+                    report['envelope'] = cylinder
+                    return report
+
+                if chainring is not None:
+                    evidence['chainring_envelope'] = await check_temporary_cylinder(chainring, _CHAINRING_SCOPE)
+                if crank_sweeps is not None:
+                    checks = {}
+                    for side, sweep in crank_sweeps.items():
+                        checks[side] = await check_temporary_cylinder(sweep, _CRANK_SWEEP_SCOPE)
+                    evidence['crank_sweep_clearance'] = {'rotation_deg': 360, 'sides': checks}
     return evidence
 
 
@@ -233,7 +249,8 @@ def _declared_datum(datum: AssetDatum, name: str) -> Datum:
 async def mount_supplied_yoke(document: dict, parameters: YokeImport,
                               target: AssetDatum, data: bytes,
                               chainring_id: str | None = None, *,
-                              check_rear_tire: bool = False, check_crank_arms: bool = False) -> dict:
+                              check_rear_tire: bool = False, check_crank_arms: bool = False,
+                              check_crank_sweep: bool = False) -> dict:
     """Verify and place one supplied STEP as an independent study reference."""
     original = _normalize(document)
     _, measurement = await _yoke(original, parameters, data)
@@ -247,7 +264,8 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
     chainring = None
     rear_tire = None
     cranks = None
-    if chainring_id is not None or check_rear_tire or check_crank_arms:
+    crank_sweeps = None
+    if chainring_id is not None or check_rear_tire or check_crank_arms or check_crank_sweep:
         if not isinstance(project, AssemblyDocument):
             if chainring_id is not None:
                 raise ValueError('A chainring envelope requires an assembly.')
@@ -259,13 +277,16 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
             rear = solved['wheels']['rear']
             rear_tire = {field: rear[field] for field in ('id', 'center_mm', 'axis', 'parameters')}
             rear_tire['profile'] = rear['profiles']['tire']
-        if check_crank_arms:
+        if check_crank_arms or check_crank_sweep:
             drivetrain = solved.get('drivetrain')
             if not drivetrain:
                 raise ValueError('A crank arm clearance check requires an installed drivetrain.')
             arms = {item['id']: item for item in drivetrain['primitives'] if item['kind'] == 'oriented_box'}
-            cranks = {'phase_deg': drivetrain['parameters']['crank_phase_deg'],
-                      'arms': {side: arms['crank_' + side] for side in ('left', 'right')}}
+            sides = {side: arms['crank_' + side] for side in ('left', 'right')}
+            if check_crank_arms:
+                cranks = {'phase_deg': drivetrain['parameters']['crank_phase_deg'], 'arms': sides}
+            if check_crank_sweep:
+                crank_sweeps = {side: crank_sweep_envelope(arm) for side, arm in sides.items()}
     if chainring_id is not None:
         envelopes = (solved.get('drivetrain') or {}).get('sprocket_outer_envelopes', [])
         matches = [item for item in envelopes if item.get('id') == chainring_id
@@ -291,7 +312,8 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
         asset_path.write_bytes(data)
         try:
             evidence = await _insert_reference(executable, folder, baseline['native'], asset_path,
-                                               'Supplied_yoke_reference', matrix, chainring, rear_tire, cranks)
+                                               'Supplied_yoke_reference', matrix, chainring=chainring,
+                                               rear_tire=rear_tire, cranks=cranks, crank_sweeps=crank_sweeps)
         except TimeoutError as exc:
             raise RuntimeError('SolidCraft timed out while verifying the supplied yoke reference.') from exc
         names = {'native': 'reference.solidcraft', 'step': 'reference.step'}

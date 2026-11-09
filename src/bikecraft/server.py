@@ -591,17 +591,19 @@ async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImpor
                                             target: AssetDatum, step_base64: str,
                                             chainring_id: str | None = None,
                                             check_rear_tire: StrictBool = False,
-                                            check_crank_arms: StrictBool = False) -> dict:
+                                            check_crank_arms: StrictBool = False,
+                                            check_crank_sweep: StrictBool = False) -> dict:
     """Verify and position a supplied STEP in a separate CAD study.
 
     Source and target datums and rights are user-declared. The frame and stays
     remain unchanged. Optionally check a resolved chainring outer envelope by
-    ID, the mounted rear tire or the two crank arms. Results cover the saved
-    nominal pose and do not establish physical fit, mating or strength.
+    ID, the mounted rear tire, or the two crank arms in the saved pose or over
+    a full revolution of their nominal rectangular solids. The study does
+    not establish physical fit, mating or strength.
     """
     return await mount_supplied_yoke(document, parameters, target, _supplied_bytes(step_base64),
                                      chainring_id, check_rear_tire=check_rear_tire,
-                                     check_crank_arms=check_crank_arms)
+                                     check_crank_arms=check_crank_arms, check_crank_sweep=check_crank_sweep)
 
 
 @mcp.tool()

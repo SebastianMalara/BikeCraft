@@ -47,3 +47,20 @@ Su un assieme, `check_rear_tire: true` in MCP o `--check-rear-tire` nella CLI ag
 ### Confronto con le pedivelle dell’assieme
 
 Su un assieme con trasmissione montata, `check_crank_arms: true` in MCP o `--check-crank-arms` nella CLI aggiunge `evidence.crank_arm_clearance`. Il rapporto registra la fase salvata e un confronto separato per i due corpi CAD delle pedivelle. Si possono richiedere insieme anche lo pneumatico e una corona. Le pedivelle sono solidi nominali a sezione rettangolare. La verifica riguarda la posa salvata e i soli bracci. Pedali, asse, ciclo di rotazione, tolleranze e geometria commerciale restano fuori da questo confronto. [Test analitici e SolidCraft](../../tests/test_reference_mount.py)
+
+Per controllare il giro completo, usa `check_crank_sweep: true` in MCP
+oppure `--check-crank-sweep` nella CLI. Il risultato separato
+`evidence.crank_sweep_clearance` registra 360° e l’esito per lato.
+Ciascun box rettangolare risolto parte dall’asse del movimento. Il suo
+giro riempie un cilindro centrato su quell’asse, con lo spessore del
+braccio e raggio pari alla distanza dello spigolo più lontano. Lo
+studio riusa lo stesso inviluppo della verifica sui foderi e SolidCraft
+lo confronta con il solido STEP già posizionato. I cilindri temporanei
+sono creati dopo il salvataggio e restano fuori dagli artefatti.
+
+Questo risultato è indipendente dalla fase salvata. In una prova
+analitica e CAD il braccio sinistro fermo dista 23,5 mm dallo yoke
+sintetico, ma il suo giro produce 1.200 mm³ di volume comune. Il
+controllo riguarda il box nominale di ciascun braccio. Geometrie
+commerciali, pedali, asse, deformazioni e tolleranze richiedono
+verifiche distinte. [Prova](../../tests/test_reference_mount.py)
