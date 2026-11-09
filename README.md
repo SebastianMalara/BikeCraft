@@ -20,7 +20,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - [Profili e curve personalizzati](docs/specs/advanced-tubing.md) per orizzontale, obliquo e piantone: tondi, ovali, rettangolari anche arrotondati e a goccia generica; rastremazione, stazioni di spessore, taglio e inversione del grezzo, orientamento e fino a tre pieghe. Editor su richiesta e sezione ispezionabile; i controlli geometrici di studio non certificano fabbricazione o assenza continua di auto-intersezioni.
 - Piantone standard piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi standard sono **proxy**, non disegni OEM; il piantone personalizzato usa invece il profilo cavo dichiarato.
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build. [Aggiornamento da una revisione verificata](docs/specs/cad-revision-updates.md), con storia nativa conservata dove possibile e sostituzioni esplicite.
-- Generazione diretta di `.FCStd` da un telaio tubolare o un assieme con ruote e avantreno nominale. [Setup FreeCAD, CLI e MCP](docs/specs/freecad-export.md)
+- Generazione diretta di `.FCStd` e STEP verificati in FreeCAD per telai tubolari, assiemi nominali e studi long-john e tandem supportati. [Setup FreeCAD, CLI e MCP](docs/specs/freecad-export.md)
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
 - Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD. Studio offre anche una [revisione delle quote supportate da file BCAD](docs/specs/bcad-import.md).
 - [Carro generico opzionale](docs/specs/rear-triangle.md) con quattro foderi, piani forcellini separati dall’OLD e slider; modelli e distanze restano di studio e non certificano componenti reali. Le prove dedicate CAD, MCP e browser sono passate; i risultati della suite sono dettagliati nel rapporto di parità.
@@ -29,7 +29,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 
 ## Avvio
 
-Richiede Python 3.11+ e il core Rust compilato. Per il percorso SolidCraft e STEP serve `solidcraft-cli`. La generazione `.FCStd` usa un runtime Python FreeCAD locale. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md).
+Richiede Python 3.11+ e il core Rust compilato. Le esportazioni SolidCraft usano `solidcraft-cli`. I comandi `freecad-build` e `freecad-step` usano un runtime Python FreeCAD locale. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md).
 
 Per l’installazione locale, usa la wheel runtime con core nativo e WASM per [macOS Apple Silicon](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64) o [Debian ARM64](docs/specs/core-native-adapters.md#wheel-locale-linux-aarch64). Il [riferimento Python](docs/specs/core-native-adapters.md#wheel-runtime-per-la-distribuzione-locale) resta riproducibile dal sorgente della stessa revisione.
 

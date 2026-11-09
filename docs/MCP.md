@@ -104,7 +104,8 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `assembly_solve` | document | Profili delle ruote montate, riferimenti agli assi e assetto a terra |
 | `assembly_draw` | document, view: `side`, `top` o `cockpit` (con avantreno) | Disegno SVG dell'assieme |
 | `assembly_build` | document | Assieme SolidCraft, STEP e verifiche dimensionali |
-| `freecad_build` | document | File nativo `.FCStd` verificato per telaio tubolare o assieme con ruote e avantreno nominale. [Perimetro e runtime](specs/freecad-export.md) |
+| `freecad_build` | document | File nativo `.FCStd` verificato per i profili supportati. [Perimetro e runtime](specs/freecad-export.md) |
+| `freecad_step` | document | STEP dei solidi, riaperto in FreeCAD e verificato in millimetri. Il rapporto include SHA-256 e numero di corpi verificati. [Perimetro e runtime](specs/freecad-export.md) |
 | `project_wizard` | action, draft, answers e move facoltativi | Avvio, ripresa, modifica e conferma della [bozza portabile](specs/project-wizard.md) |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |
