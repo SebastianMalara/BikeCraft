@@ -218,8 +218,10 @@ def resolve_stay(spec,start,end):
         length=spec.bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':spec.bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
     length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
     resolved = _circular_path(segments, spec.diameter_mm, spec.wall_mm)
-    return {**resolved, 'points': points, 'self_intersection_status': 'not_certified',
-            'continuous_envelope': _stay_envelope(segments, spec.diameter_mm)}
+    envelope = _stay_envelope(segments, spec.diameter_mm)
+    witness = _stay_wall_intersection(segments, spec.diameter_mm, spec.wall_mm) if envelope['status'] == 'inconclusive' else None
+    return {**resolved, 'points': points, 'self_intersection_status': 'overlap' if witness else 'not_certified',
+            **({'self_intersection_witness': witness} if witness else {}), 'continuous_envelope': envelope}
 
 
 def _arc_radial(segment, angle):
@@ -231,6 +233,71 @@ def _path_point(segment, fraction):
     if segment['kind'] == 'arc':
         return _add(segment['center_mm'], _arc_radial(segment, segment['angle_rad'] * fraction))
     return _add(segment['start_mm'], _mul(_sub(segment['end_mm'], segment['start_mm']), fraction))
+
+
+def _stay_wall_intersection(segments, diameter, wall):
+    """Witness strictly interior intersection of two nonparallel annular sections.
+
+    A finite station search proves only positive cases. Near-parallel planes and
+    tangencies are deliberately excluded rather than inferred from tolerance.
+    """
+    outer, inner, margin = diameter / 2, diameter / 2 - wall, 1e-5
+    radius = min((s['radius_mm'] for s in segments if s['kind'] == 'arc'), default=None)
+    if radius is None:
+        return None
+    length = segments[-1]['s1_mm']
+    local_limit = math.pi * radius
+
+    def section(s):
+        segment = next((p for p in segments if s <= p['s1_mm']), segments[-1])
+        if min(abs(s-segment['s0_mm']), abs(segment['s1_mm']-s)) < margin:
+            return None
+        f = (s-segment['s0_mm']) / (segment['s1_mm']-segment['s0_mm'])
+        point = _path_point(segment, f)
+        tangent = (_unit(_cross(segment['normal'], _arc_radial(segment, segment['angle_rad']*f)))
+                   if segment['kind'] == 'arc' else _unit(_sub(segment['end_mm'], segment['start_mm'])))
+        return point, tangent
+
+    samples = [(length*i/50, section(length*i/50)) for i in range(1, 50)]
+    for i, (s, first) in enumerate(samples):
+        if first is None:
+            continue
+        p, a = first
+        for t, second in samples[i+1:]:
+            if second is None or t-s <= local_limit:
+                continue
+            q, b = second
+            n = _cross(a, b)
+            n2 = _dot(n, n)
+            if n2 < 1e-8:
+                continue
+            direction = _mul(n, 1/math.sqrt(n2))
+            line = _add(p, _mul(_cross(n, a), _dot(b, _sub(q, p))/n2))
+            ranges = []
+            for center in (p, q):
+                delta = _sub(center, line)
+                station = _dot(delta, direction)
+                distance = _norm(_sub(delta, _mul(direction, station)))
+                if distance >= outer - margin:
+                    break
+                high = math.sqrt(outer**2-distance**2)
+                low = math.sqrt(max(0, inner**2-distance**2))
+                ranges.append([(station-high, station-low), (station+low, station+high)])
+            if len(ranges) != 2:
+                continue
+            for a0, a1 in ranges[0]:
+                for b0, b1 in ranges[1]:
+                    lo, hi = max(a0,b0), min(a1,b1)
+                    if hi-lo <= 2*margin:
+                        continue
+                    witness = _add(line, _mul(direction, (lo+hi)/2))
+                    radial = [_norm(_sub(witness, center)) for center in (p,q)]
+                    plane_errors = [abs(_dot(_sub(witness, center), tangent))
+                                    for center, tangent in ((p,a),(q,b))]
+                    correction = 2*sum(plane_errors)/math.sqrt(n2)
+                    if all(error < 1e-7 for error in plane_errors) and all(inner+margin+correction < r < outer-margin-correction for r in radial):
+                        return {'stations_mm':[s,t], 'point_mm':witness, 'radial_mm':radial}
+    return None
 
 
 def _stay_envelope(segments, diameter):

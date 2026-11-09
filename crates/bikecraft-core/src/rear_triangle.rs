@@ -493,6 +493,99 @@ impl Segment {
         }
     }
 }
+/// Search for a strict, positive witness; absence never certifies separation.
+fn stay_wall_intersection(segments: &[Segment], diameter: f64, wall: f64) -> Option<Value> {
+    const MARGIN: f64 = 1e-5;
+    let radius = segments
+        .iter()
+        .filter(|s| s.center.is_some())
+        .map(|s| s.radius)
+        .reduce(f64::min)?;
+    let length = segments.last()?.s1;
+    let (outer, inner) = (diameter / 2., diameter / 2. - wall);
+    let section = |s: f64| -> Option<(P, P)> {
+        let segment = segments.iter().find(|v| s <= v.s1)?;
+        if (s - segment.s0).abs().min((segment.s1 - s).abs()) < MARGIN {
+            return None;
+        }
+        let fraction = (s - segment.s0) / (segment.s1 - segment.s0);
+        let point = segment.point(fraction);
+        let direction = match segment.center {
+            Some(center) => cross(
+                segment.normal,
+                segment.radial(center, segment.angle * fraction),
+            ),
+            None => sub(segment.end, segment.start),
+        };
+        Some((point, unit(direction).ok()?))
+    };
+    let samples: Vec<_> = (1..50)
+        .map(|i| {
+            let s = length * f64::from(i) / 50.;
+            (s, section(s))
+        })
+        .collect();
+    for (i, (s, first)) in samples.iter().enumerate() {
+        let Some((p, a)) = first else { continue };
+        for (t, second) in &samples[i + 1..] {
+            let Some((q, b)) = second else { continue };
+            if t - s <= PI * radius {
+                continue;
+            }
+            let n = cross(*a, *b);
+            let n2 = dot(n, n);
+            if n2 < 1e-8 {
+                continue;
+            }
+            let direction = mul(n, 1. / n2.sqrt());
+            let line = add(*p, mul(cross(n, *a), dot(*b, sub(*q, *p)) / n2));
+            let mut ranges = Vec::new();
+            for center in [*p, *q] {
+                let delta = sub(center, line);
+                let station = dot(delta, direction);
+                let distance = norm(sub(delta, mul(direction, station)));
+                if distance >= outer - MARGIN {
+                    break;
+                }
+                let high = (outer * outer - distance * distance).sqrt();
+                let low = (inner * inner - distance * distance).max(0.).sqrt();
+                ranges.push([
+                    (station - high, station - low),
+                    (station + low, station + high),
+                ]);
+            }
+            if ranges.len() != 2 {
+                continue;
+            }
+            for (a0, a1) in ranges[0] {
+                for (b0, b1) in ranges[1] {
+                    let lo = a0.max(b0);
+                    let hi = a1.min(b1);
+                    if hi - lo <= 2. * MARGIN {
+                        continue;
+                    }
+                    let point = add(line, mul(direction, (lo + hi) / 2.));
+                    let radial = [norm(sub(point, *p)), norm(sub(point, *q))];
+                    let e1 = dot(sub(point, *p), *a).abs();
+                    let e2 = dot(sub(point, *q), *b).abs();
+                    let correction = 2. * (e1 + e2) / n2.sqrt();
+                    if e1 < 1e-7
+                        && e2 < 1e-7
+                        && radial.iter().all(|r| {
+                            *r > inner + MARGIN + correction && *r < outer - MARGIN - correction
+                        })
+                    {
+                        return Some(
+                            json!({"stations_mm":[s,t],"point_mm":point,"radial_mm":radial}),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
 fn stay_envelope(segments: &[Segment], diameter: f64) -> Value {
     const EPS: f64 = 1e-7;
     const MAX_BOXES: usize = 8192;
@@ -647,8 +740,21 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
     });
     let mut resolved = circular_path(&segments, spec.diameter_mm, spec.wall_mm)?;
     resolved["points"] = json!(points);
-    resolved["self_intersection_status"] = json!("not_certified");
-    resolved["continuous_envelope"] = stay_envelope(&segments, spec.diameter_mm);
+    let envelope = stay_envelope(&segments, spec.diameter_mm);
+    let witness = if envelope["status"] == "inconclusive" {
+        stay_wall_intersection(&segments, spec.diameter_mm, spec.wall_mm)
+    } else {
+        None
+    };
+    resolved["self_intersection_status"] = json!(if witness.is_some() {
+        "overlap"
+    } else {
+        "not_certified"
+    });
+    if let Some(witness) = witness {
+        resolved["self_intersection_witness"] = witness;
+    }
+    resolved["continuous_envelope"] = envelope;
     Ok((resolved, segments))
 }
 
@@ -1062,4 +1168,55 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
         ));
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod wall_witness_tests {
+    use super::*;
+
+    #[test]
+    fn near_tangent_sections_remain_uncertified() {
+        // Synthetic, disjoint parameter intervals isolate the section test;
+        // the far-away arc is not a physical stay fixture.
+        let mut segments = vec![
+            Segment {
+                start: [0., 0., -50.],
+                end: [0., 0., 50.],
+                s0: 0.,
+                s1: 100.,
+                center: None,
+                normal: [0.; 3],
+                radius: 0.,
+                angle: 0.,
+            },
+            Segment {
+                start: [1_000_100., 1_000_000., 1_000_000.],
+                end: [0.; 3],
+                s0: 100.,
+                s1: 400.,
+                center: Some([1_000_000.; 3]),
+                normal: [0., 0., 1.],
+                radius: 100.,
+                angle: 3.,
+            },
+            Segment {
+                start: [-50., 69.999999, 0.],
+                end: [50., 69.999999, 0.],
+                s0: 400.,
+                s1: 500.,
+                center: None,
+                normal: [0.; 3],
+                radius: 0.,
+                angle: 0.,
+            },
+        ];
+        assert!(stay_wall_intersection(&segments, 70., 2.).is_none());
+        segments[2].start[1] = 69.9;
+        segments[2].end[1] = 69.9;
+        let witness = stay_wall_intersection(&segments, 70., 2.).expect("strict interior witness");
+        let radii = witness["radial_mm"].as_array().unwrap();
+        assert!(radii
+            .iter()
+            .all(|value| (value.as_f64().unwrap() - 34.95).abs() < 1e-8));
+    }
 }
