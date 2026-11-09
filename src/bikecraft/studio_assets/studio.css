@@ -243,10 +243,10 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #tandem-plot .chain.timing { stroke-dasharray: 6 4; }
 #tandem-plot .ground { stroke: #9cae9f; }
 #bakfiets-dialog { width: min(650px, calc(100% - 24px)); }
-#bakfiets-status:empty, #bakfiets-error:empty, #bakfiets-connectivity-state:empty { display: none; }
-#bakfiets-connectivity-members { display: grid; gap: 8px; }
-#bakfiets-connectivity-members dt { font-weight: 650; }
-#bakfiets-connectivity-members dd { font-size: .875rem; font-weight: 400; }
+#bakfiets-status:empty, #bakfiets-error:empty, #bakfiets-connectivity-state:empty, #tandem-connectivity-state:empty { display: none; }
+:is(#bakfiets-connectivity-members, #tandem-connectivity-members) { display: grid; gap: 8px; }
+:is(#bakfiets-connectivity-members, #tandem-connectivity-members) dt { font-weight: 650; }
+:is(#bakfiets-connectivity-members, #tandem-connectivity-members) dd { font-size: .875rem; font-weight: 400; }
 #bakfiets-plot { display: block; width: 100%; height: clamp(140px, 32vh, 250px); margin-top: 8px; background: #f2f6ef; border-radius: 6px; }
 #bakfiets-plot :is(polyline, polygon) { fill: none; stroke: #536d5f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 #bakfiets-plot .bucket { fill: #dce7d1; stroke: #536745; }

@@ -1,3 +1,4 @@
+import {bindStudyConnectivity} from "./frame-connectivity.js";
 import {bindMessage, number} from "./i18n.js";
 
 const ns = "http://www.w3.org/2000/svg";
@@ -74,6 +75,7 @@ function draw(svg, result) {
 export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
+  const connectivity = bindStudyConnectivity(get, "tandem.connectivity");
   const fields = new Map();
   for (const [group,items] of Object.entries(groups)) {
     for (const [key,text,min,max,step = "any"] of items) {
@@ -102,6 +104,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
     get("calculate").disabled = !ready || pending || changed;
     if (changed && dialog.open) bindMessage(get("error"), "tandem.study.changed");
+    connectivity.sync(result?.frame_connectivity, stale || changed);
     get("export").disabled = pending || !result || stale;
     get("study-file").disabled = !ready || pending;
     get("study-save").disabled = !ready || pending || !result || stale || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
@@ -124,6 +127,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     get("result").hidden = false;
     bindMessage(get("freshness"), "");
     draw(get("plot"), solved);
+    connectivity.render(solved.frame_connectivity);
     bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(solved.ground.wheelbase_mm, 2)}));
     report(get("timing"), solved.timing);
     report(get("drive"), solved.final_drive);

@@ -1,4 +1,4 @@
-import {bindMessage} from "./i18n.js";
+import {bindMessage, text} from "./i18n.js";
 
 // A report is valid only for the preview that initiated it, even on reopening
 // an identical document. Abstract datum anchors never create graph edges.
@@ -97,6 +97,34 @@ export function bindFrameConnectivity({details, button, status, progress, result
     setReady(value) {
       if (ready && !value) { ready = value; reset(); }
       else { ready = value; syncButton(); }
+    },
+  };
+}
+
+export function bindStudyConnectivity(get, prefix) {
+  const content = get("connectivity-content");
+  const status = get("connectivity-state");
+  const members = get("connectivity-members");
+  const label = id => prefix + "." + id;
+  return {
+    sync(graph, stale) {
+      content.hidden = !graph || stale;
+      bindMessage(status, stale ? "special.stale" : graph ? "" : label("unavailable"));
+    },
+    render(graph) {
+      members.replaceChildren(...Object.entries(graph?.members ?? {}).map(([member, anchors]) => {
+        const row = document.createElement("div");
+        const name = document.createElement("dt");
+        const ends = document.createElement("dd");
+        bindMessage(name, label(member));
+        if (anchors.length === 1) bindMessage(ends, label(anchors[0]));
+        else bindMessage(ends, "special.connectivity.endpoints", () => ({
+          start: text(label(anchors[0])),
+          end: text(label(anchors[1])),
+        }));
+        row.append(name, ends);
+        return row;
+      }));
     },
   };
 }

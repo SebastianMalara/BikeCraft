@@ -71,6 +71,15 @@ Il CAD usa i riferimenti del sottografo per posizionare i tubi tra le postazioni
 i foderi e il movimento posteriore. Gli studi basati su assiemi o su telai fuori
 dal profilo CAD nominale restano risolvibili e riportano `null` in questo campo.
 
+In Studio, apri **Collegamenti nominali** nel risultato tandem per leggere i
+membri e i relativi riferimenti. Il dettaglio parte chiuso. Se il tandem si
+risolve senza grafo, il dettaglio lo indica e gli altri risultati restano
+consultabili. Durante una modifica conserva apertura e focus sul riepilogo
+e mostra un avviso fino al ricalcolo. Il percorso è stato verificato sul
+telaio tandem di riferimento e sullo step-through, con tastiera, recupero,
+desktop, 390 px, reflow a 720 px e zoom reale Chrome al 200%. Screen reader
+non provato.
+
 ### Documento portabile dello studio CAD
 
 Il [documento tandem di esempio](../../examples/tandem-study-document.json)

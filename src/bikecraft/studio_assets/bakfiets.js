@@ -1,4 +1,6 @@
-import {bindMessage, bindAriaLabel, number, text} from "./i18n.js";
+import {bindMessage, bindAriaLabel, number} from "./i18n.js";
+
+import {bindStudyConnectivity} from "./frame-connectivity.js";
 
 const ns = "http://www.w3.org/2000/svg";
 
@@ -71,6 +73,7 @@ function draw(svg, result, plan) {
 export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
+  const connectivity = bindStudyConnectivity(get, "bakfiets.connectivity");
   const fields = new Map();
   for (const [group, definitions] of [["geometry", geometryFields], ["details-grid", detailFields]]) {
     for (const [name, title, min, max] of definitions) {
@@ -104,10 +107,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
     get("calculate").disabled = pending || !ready || changed;
     if (changed && dialog.open) bindMessage(get("error"), "bakfiets.study.changed");
-    const currentGraph = Boolean(result?.frame_connectivity && !dirty && !changed);
-    get("connectivity-content").hidden = !currentGraph;
-    bindMessage(get("connectivity-state"), currentGraph ? "" : dirty || changed
-      ? "special.stale" : "bakfiets.connectivity.unavailable");
+    connectivity.sync(result?.frame_connectivity, dirty || changed);
     get("export").disabled = pending || !result || dirty;
     get("study-file").disabled = !ready || pending;
     get("study-save").disabled = !ready || pending || !result || dirty || result.state !== "solved" || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
@@ -127,20 +127,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     bindMessage(get("rod"), "special.numberMm", () => ({value:number(result.tie_rod_length_mm, 1)}));
     bindMessage(get("wheelbase"), "special.numberMm", () => ({value:number(result.neutral.wheelbase_ground_mm, 1)}));
     bindMessage(get("pose-state"), "special.bakfiets." + result.state);
-    get("connectivity-members").replaceChildren(...Object.entries(result.frame_connectivity?.members ?? {})
-      .map(([member, anchors]) => {
-        const row = document.createElement("div");
-        const name = document.createElement("dt");
-        const ends = document.createElement("dd");
-        bindMessage(name, "bakfiets.connectivity." + member);
-        bindMessage(ends, "bakfiets.connectivity.endpoints", () => ({
-          start: text("bakfiets.connectivity." + anchors[0]),
-          end: text("bakfiets.connectivity." + anchors[1]),
-        }));
-        row.append(name, ends);
-        return row;
-      }));
-
+    connectivity.render(result.frame_connectivity);
   }
 
   async function calculate(defaults = false) {

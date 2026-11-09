@@ -4241,6 +4241,68 @@ async function exerciseTandem(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
 }
 
+async function exerciseTandemConnectivity(page, layout) {
+  const fixture = name => path.resolve(__dirname,'../examples',name);
+  const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
+  const supported = await load('tandem-reference-frame.json');
+  await openPanel(page,'panel-cockpit','Enter');
+  await page.getByText('Tandem',{exact:true}).press('Enter');
+  const entry = page.locator('#open-tandem');
+  const dialog = page.getByRole('dialog',{name:'Studio tandem'});
+  const graph = dialog.locator('#tandem-connectivity');
+  const summary = graph.locator('summary');
+  const members = graph.locator('dl');
+  const status = graph.locator('#tandem-connectivity-state');
+  await entry.press('Enter');
+  await summary.waitFor();
+  assert.equal(await graph.evaluate(el => el.open),false);
+  await summary.press('Enter');
+  await members.waitFor();
+  assert.equal(await members.locator('dt').count(),8);
+  assert.match(await members.innerText(),/Asse posteriore \(riferimento astratto\)/);
+  assert.match(await members.innerText(),/Scatola movimento anteriore\s+Centro del movimento anteriore/);
+  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  await boom.evaluate(el => {
+    el.value = '0';
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  assert.equal(await boom.evaluate(el => el.validity.rangeUnderflow),true);
+  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+  assert.equal(await members.isVisible(),false);
+  assert.match(await status.innerText(),/Risultato precedente/);
+  await boom.fill('805');
+  await dialog.getByRole('button',{name:'Calcola tandem'}).press('Enter');
+  await members.waitFor();
+  assert.equal(await graph.evaluate(el => el.open),true);
+  assert.equal(await members.locator('dt').count(),8);
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
+  await graph.screenshot({path:path.join(artifacts,`bikecraft-ux-tandem-connections-${layout}.png`)});
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),supported.document);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+
+  const stepThrough = await load('step-through-study.json');
+  const panel = page.locator('#panel-cockpit');
+  if (!await panel.evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
+  const group = entry.locator('..');
+  if (!await group.evaluate(el => el.open)) await group.locator('summary').press('Enter');
+  await entry.waitFor();
+  await page.waitForFunction(() => !document.getElementById('open-tandem').disabled);
+  await entry.press('Enter');
+  await summary.waitFor();
+  assert.equal(await graph.evaluate(el => el.open),false);
+  await summary.press('Space');
+  await status.filter({hasText:'Questo profilo si risolve senza un grafo nominale.'}).waitFor();
+  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+  assert.equal(await members.isVisible(),false);
+  assert.equal(await dialog.locator('#tandem-plot .bb').count(),2);
+  await assertNoHorizontalOverflow(page);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),stepThrough.document);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+}
+
 async function exerciseBeamRearSupport(page) {
   const road=path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(road));
@@ -11190,6 +11252,7 @@ async function run() {
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
     : process.argv.includes('--bakfiets-zoom') ? exerciseBakfiets
+    : process.argv.includes('--tandem-connectivity-zoom') ? exerciseTandemConnectivity
     : process.argv.includes('--dropout-link-zoom') ? exerciseDropoutLink
     : process.argv.includes('--rider-view-zoom') ? exerciseRiderView
     : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary
@@ -11273,6 +11336,7 @@ async function run() {
       : process.argv.includes('--bakfiets-bucket-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets
+      : process.argv.includes('--tandem-connectivity-only') ? exerciseTandemConnectivity
       : process.argv.includes('--tandem-only') ? exerciseTandem
       : process.argv.includes('--power-unit-only') ? exercisePowerUnit
       : process.argv.includes('--power-unit-document-only') ? exercisePowerUnitStudyDocument
