@@ -35,6 +35,9 @@ function stats(values) {
   };
 }
 
+// Chromium returns a breakdown with attributions; it does not report a per-realm total.
+// Classify each entry by who Chromium names, keep shared/unnamed bytes apart, and never
+// present the worker share as the Worker's total memory.
 async function measureMemory(page) {
   return page.evaluate(async () => {
     if (!window.crossOriginIsolated || typeof performance.measureUserAgentSpecificMemory !== 'function') {
@@ -44,7 +47,24 @@ async function measureMemory(page) {
       performance.measureUserAgentSpecificMemory(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('Memory measurement timed out')), 12000)),
     ]);
-    return value.bytes;
+    const parts = value.breakdown.map(part => ({
+      bytes: part.bytes,
+      types: part.types,
+      attribution: part.attribution.map(item => ({
+        scope: item.scope, path: item.url ? new URL(item.url, location.href).pathname : null,
+      })),
+    }));
+    const kind = part => {
+      if (!part.attribution.length) return 'unattributed_bytes';
+      const scopes = new Set(part.attribution.map(item => item.scope));
+      if (scopes.size === 1 && scopes.has('Window')) return 'page_bytes';
+      if (scopes.size === 1 && scopes.has('DedicatedWorkerGlobalScope') &&
+          part.attribution.every(item => item.path === '/core-worker.js')) return 'worker_bytes';
+      return 'mixed_bytes';
+    };
+    const split = {page_bytes: 0, worker_bytes: 0, mixed_bytes: 0, unattributed_bytes: 0};
+    for (const part of parts) split[kind(part)] += part.bytes;
+    return {total_bytes: value.bytes, ...split, parts};
   });
 }
 
@@ -70,7 +90,7 @@ async function measure(browser, embedded, sample) {
     const studio_ready_ms = elapsed(startup);
     if (embedded) await page.waitForFunction(() => document.documentElement.dataset.leptosSleeve === 'ready');
     const editor_ready_ms = elapsed(startup);
-    const initial_memory_bytes = memory ? await measureMemory(page) : null;
+    const initial_memory = memory ? await measureMemory(page) : null;
     const initial = await snapshot();
     assert.equal(initial.project.geometry[sleeveKey] ?? null, null, 'initial sleeve must be absent');
     const panel = page.locator('#panel-tubes');
@@ -135,7 +155,9 @@ async function measure(browser, embedded, sample) {
       await submit();
       await undo();
     }
-    const after_memory_bytes = memory ? await measureMemory(page) : null;
+    const after_memory = memory ? await measureMemory(page) : null;
+    const flat = (prefix, value) => Object.fromEntries(Object.entries(value)
+      .filter(([key]) => key !== 'parts').map(([key, bytes]) => [prefix + '_' + key, bytes]));
     const pilot_transfer_bytes = await page.evaluate(assets => performance.getEntriesByType('resource')
       .filter(item => assets.includes(new URL(item.name).pathname))
       .reduce((sum, item) => sum + item.transferSize, 0), pilotAssets);
@@ -145,7 +167,8 @@ async function measure(browser, embedded, sample) {
     assert.deepEqual(errors, []);
     return {
       sample, kind: embedded ? 'leptos' : 'standard',
-      metrics: memory ? {initial_memory_bytes, after_memory_bytes} :
+      breakdown: memory ? {initial: initial_memory.parts, after_ten_edit_undo: after_memory.parts} : undefined,
+      metrics: memory ? {...flat('initial', initial_memory), ...flat('after', after_memory)} :
         {studio_ready_ms, editor_ready_ms, open_ms, invalid_ms, apply_ms, undo_ms, pilot_transfer_bytes},
       outputs: Object.fromEntries(Object.entries({initial, accepted, restored})
         .map(([phase, result]) => [phase, sha(JSON.stringify(result))])),
@@ -183,10 +206,21 @@ async function measure(browser, embedded, sample) {
     summary[kind] = Object.fromEntries(Object.keys(matching[0].metrics)
       .map(metric => [metric, stats(matching.map(row => row.metrics[metric]))]));
   }
+  // Paired Leptos − standard difference per sample (rows are pushed standard/leptos in either order).
+  const paired = {};
+  if (memory) for (const metric of Object.keys(rows[0].metrics)) {
+    const differences = [];
+    for (let n = 1; n <= samples; n++) {
+      const pair = rows.filter(row => row.sample === n);
+      differences.push(pair.find(row => row.kind === 'leptos').metrics[metric] -
+        pair.find(row => row.kind === 'standard').metrics[metric]);
+    }
+    paired[metric] = {...stats(differences), values: differences};
+  }
   const report = {
     mode: memory ? 'memory' : 'timing',
     sleeve: lower ? 'lower' : 'upper',
-    scope: memory ? 'Chromium page and associated workers estimate, not total OS memory. Fresh browser per sample, after ten edit/undo cycles.' :
+    scope: memory ? 'Chromium measureUserAgentSpecificMemory estimate for the page and associated workers, not total OS memory. Bytes are split only by the attribution Chromium reports: page (Window only), worker (core-worker.js only), mixed (several scopes) and unattributed; a worker figure is what Chromium attributes, not the Worker total. Fresh browser per sample, initial and after ten edit/undo cycles. Transfer bytes are not memory.' :
       'One ' + (lower ? 'lower' : 'upper') + ' sleeve only. Local timings include Playwright and rendering, not isolated CPU time. Fresh contexts share one Chrome process. Two warmup pairs excluded. P95 nearest rank equals max for the default sample count.',
     conditions: {
       revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
@@ -205,7 +239,7 @@ async function measure(browser, embedded, sample) {
       viewport: [1366, 768], locale: 'it-IT', order: 'alternating per pair',
       ...(memory ? {browser_flag: 'ForceEagerMeasureMemory'} : {}),
     },
-    summary, rows,
+    summary, ...(memory ? {paired_leptos_minus_standard: paired} : {}), rows,
   };
   const suffix = lower ? '-lower' : '';
   const out = path.join(root, 'build/leptos-pilot', memory ? `embedded-memory${suffix}.json` : `embedded-comparison${suffix}.json`);
