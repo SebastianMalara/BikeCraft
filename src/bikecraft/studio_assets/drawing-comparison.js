@@ -104,7 +104,7 @@ function photoDigest(photo) {
   return photo.sha256;
 }
 
-export function bindDrawingComparison({entry, dialog, current, language, fieldLabel, request, download, onCoreError}) {
+export function bindDrawingComparison({entry, dialog, current, history, language, fieldLabel, request, download, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const mode = $("#comparison-mode");
   const revisionPanel = $("#comparison-revision");
@@ -114,6 +114,9 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
   const imageFile = $("#comparison-image");
   const capture = $("#comparison-capture");
   const clearReference = $("#comparison-clear-reference");
+  const historyPanel = $("#comparison-session-history");
+  const historyIndex = $("#comparison-history-index");
+  const useHistory = $("#comparison-use-history");
   const clearPhoto = $("#comparison-clear-photo");
   const calibrate = $("#comparison-calibrate");
   const pointPanel = $("#comparison-points");
@@ -139,7 +142,8 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
   const points = [pointFields("A", "rear_axle"), pointFields("B", "front_axle")];
   $("#comparison-point-fields").append(...points.map(point => point.field));
   let reference;
-  let referenceArchiveRevision;
+  let referenceOrigin;
+  let historyDocuments = [];
   let photo;
   let result;
   let pending = false;
@@ -148,7 +152,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
   let returnToArchive;
 
   const isPhoto = () => mode.value === "photo";
-  const controls = [mode, anchor, jsonFile, imageFile, capture, pickPoint,
+  const controls = [mode, anchor, jsonFile, imageFile, capture, historyIndex, useHistory, pickPoint,
     ...points.flatMap(({x,y,target,mx,mz}) => [x,y,target,mx,mz]),
     ...morphForm.querySelectorAll("input, select, button")];
   function sync() {
@@ -173,6 +177,11 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     preview.querySelector("[data-comparison-layer=reference]")?.setAttribute("opacity", opacity.valueAsNumber / 100);
   }
 
+  function referenceLabel(origin) {
+    if (origin?.revision) return text("comparison.archiveReference", {revision:origin.revision.slice(0, 12)});
+    return origin ? text("comparison.historyReference") : "";
+  }
+
   function paint() {
     const rendered = result?.current;
     const other = !isPhoto() && result?.reference;
@@ -192,7 +201,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     const labels = rendered ? [layerLabel("legendCurrent", rendered)] : [];
     if (other) {
       labels.push(layerLabel("legendReference", other));
-      if (referenceArchiveRevision) labels.push(text("comparison.archiveReference", {revision:referenceArchiveRevision.slice(0, 12)}));
+      if (referenceOrigin) labels.push(referenceLabel(referenceOrigin));
     }
     if (alignedPhoto) labels.push(text("comparison.legendPhoto", {
       file:photo.name, scale:number(alignedPhoto.scale_mm_per_px, 3),
@@ -284,7 +293,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     }
   }
 
-  function refresh(candidate = reference, success = "", trigger, replace = false, archivedRevision = null) {
+  function refresh(candidate = reference, success = "", trigger, replace = false, origin = null) {
     perform(async active => {
       const payload = {current:current(), anchor:anchor.value, language:language()};
       if (!isPhoto() && candidate) payload.reference = candidate;
@@ -293,7 +302,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
       result = response;
       if (replace) {
         reference = candidate;
-        referenceArchiveRevision = archivedRevision;
+        referenceOrigin = origin;
         morphStatus.textContent = "";
       }
       paint();
@@ -307,6 +316,12 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     result = undefined;
     returnToArchive = returnFocus;
     if (archivedRevision) mode.value = "revision";
+    historyDocuments = history();
+    historyPanel.hidden = historyDocuments.length === 0;
+    historyPanel.open = false;
+    historyIndex.replaceChildren(...historyDocuments.map((_, index) =>
+      localizedOption(index === 0 ? "comparison.historyLatest" : "comparison.historyEarlier",
+        String(index), {count:number(index + 1)})));
     $("#comparison-revision-options").open = false;
     templatePanel.open = false;
     differences.open = false;
@@ -315,7 +330,8 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     morphStatus.textContent = "";
     paint();
     dialog.showModal();
-    refresh(candidate, archivedRevision ? text("comparison.archiveReference", {revision:archivedRevision.slice(0, 12)}) : "", mode, Boolean(archivedRevision), archivedRevision);
+    const origin = archivedRevision ? {revision:archivedRevision} : null;
+    refresh(candidate, referenceLabel(origin), mode, Boolean(origin), origin);
   }
   entry.addEventListener("click", () => open());
   $("#comparison-close").addEventListener("click", () => dialog.close());
@@ -325,6 +341,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
     queued = undefined;
     const restore = returnToArchive;
     returnToArchive = null;
+    historyDocuments = [];
     if (restore) restore();
     else entry.focus();
   });
@@ -337,6 +354,10 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
   anchor.addEventListener("change", () => refresh(reference, "", anchor));
   capture.addEventListener("click", () => refresh(structuredClone(current()),
     text("comparison.captured"), capture, true));
+  useHistory.addEventListener("click", () => {
+    const candidate = historyDocuments[historyIndex.selectedIndex];
+    if (candidate) refresh(candidate, text("comparison.historyReference"), useHistory, true, {kind:"history"});
+  });
   clearReference.addEventListener("click", () => refresh(null, text("comparison.revisionRemoved"), capture, true));
   jsonFile.addEventListener("change", () => {
     const [file] = jsonFile.files;
@@ -354,7 +375,7 @@ export function bindDrawingComparison({entry, dialog, current, language, fieldLa
       const response = await request("studio.compare", {current:current(), reference:candidate, anchor:anchor.value, language:language()});
       if (!active()) return;
       reference = candidate;
-      referenceArchiveRevision = null;
+      referenceOrigin = null;
       morphStatus.textContent = "";
       result = response;
       paint();

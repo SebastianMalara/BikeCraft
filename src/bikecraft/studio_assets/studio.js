@@ -85,6 +85,7 @@ bindConstructionExport({
 });
 const drawingComparison = bindDrawingComparison({
   entry: $("#open-comparison"), dialog: $("#comparison-dialog"), current: () => documentState,
+  history: () => undoHistory.slice().reverse().map(({document}) => document),
   language: () => preferences.current().ui_language, fieldLabel: key => fieldLabel(key) ?? key,
   request: drawingRequest, download, onCoreError: onExportCoreError,
 });

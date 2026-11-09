@@ -6067,6 +6067,73 @@ async function exerciseFrameEvidence(page) {
   assert.deepEqual(reopened.document,updated.document);
 }
 
+async function exerciseSessionComparison(page) {
+  const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  const initial = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
+  const entry = page.locator('#open-comparison');
+  const dialog = page.locator('#comparison-dialog');
+  const history = dialog.locator('#comparison-session-history');
+  const selection = dialog.locator('#comparison-history-index');
+  const use = dialog.locator('#comparison-use-history');
+  const legend = dialog.locator('#comparison-legend');
+  const differences = dialog.locator('#comparison-differences');
+  const bbDrop = page.locator('#field-bb_drop');
+  const startingDrop = initial.controls.bb_drop;
+
+  await entry.press('Enter');
+  await dialog.locator('#comparison-preview svg').first().waitFor();
+  assert.equal(await history.isHidden(), true);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+
+  const first = await editAndReadPreview(page, () => bbDrop.fill(String(startingDrop + 3)));
+  const second = await editAndReadPreview(page, () => bbDrop.fill(String(startingDrop + 8)));
+  await entry.press('Enter');
+  await history.waitFor();
+  assert.equal(await history.getAttribute('open'), null);
+  await history.locator('summary').press('Space');
+  await use.waitFor();
+  assert.deepEqual(await selection.locator('option').allTextContents(), ['Prima dell’ultima modifica','2 modifiche fa']);
+  await selection.selectOption('1');
+  await use.press('Enter');
+  await legend.filter({hasText:'Riferimento dalla cronologia della sessione'}).waitFor();
+  await differences.locator('summary').press('Enter');
+  const drop = differences.locator('#comparison-delta-list dd').nth(2);
+  assert.equal(await drop.textContent(), `${startingDrop} → ${startingDrop + 8} mm (+8)`);
+
+  await selection.selectOption('0');
+  await use.press('Enter');
+  await drop.filter({hasText:`${startingDrop + 3} → ${startingDrop + 8} mm (+5)`}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), second.document);
+  await assertNoHorizontalOverflow(page);
+  assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await entry.evaluate(node => node === document.activeElement), true);
+
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document, first.document);
+  await entry.press('Enter');
+  await history.locator('summary').press('Enter');
+  assert.equal(await selection.locator('option').count(), 1);
+  await selection.selectOption('0');
+  await use.press('Enter');
+  await differences.locator('summary').press('Enter');
+  await drop.filter({hasText:`${startingDrop} → ${startingDrop + 3} mm (+3)`}).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  const redone = await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document, second.document);
+
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await file.path()));
+  assert.deepEqual(reopened.document, second.document);
+  await entry.press('Enter');
+  await dialog.locator('#comparison-preview svg').first().waitFor();
+  assert.equal(await history.isHidden(), true);
+  await page.keyboard.press('Escape');
+}
+
 async function exerciseComparisonEvidence(page) {
   const referencePath = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   const current = JSON.parse(await fs.readFile(referencePath,'utf8'));
@@ -9481,6 +9548,9 @@ async function run() {
     await comparisonPage.goto(studioUrl.href);
     await waitUntilReady(comparisonPage);
     await exerciseDrawingComparison(comparisonPage);
+    await comparisonPage.reload();
+    await waitUntilReady(comparisonPage);
+    await exerciseSessionComparison(comparisonPage);
     await comparisonPage.close();
     const frameEvidencePage = await browser.newPage({viewport:{width:390,height:844}});
     frameEvidencePage.on('pageerror',error=>pageErrors.push(error.message));
