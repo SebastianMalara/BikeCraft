@@ -1293,6 +1293,17 @@ async function exerciseCableBottleClearance(page) {
   const check = options.getByRole('checkbox');
   assert.equal(await options.getAttribute('open'),null);
   await options.locator('summary').press('Space');
+  for (const control of [check, dialog.locator('#cable-steering-points input').first()]) {
+    assert.equal(await control.evaluate(input => {
+      const label = input.parentElement;
+      const copy = [...label.childNodes].find(node => node !== input && node.textContent.trim());
+      const range = document.createRange();
+      range.selectNodeContents(copy);
+      const line = range.getClientRects()[0];
+      const box = input.getBoundingClientRect();
+      return box.right < line.left && box.top < line.bottom && box.bottom > line.top;
+    }),true);
+  }
   assert.equal(await check.isChecked(),false);
   await check.press('Space');
   await options.locator('summary').press('Enter');
