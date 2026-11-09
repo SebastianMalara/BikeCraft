@@ -8,6 +8,8 @@ studio nuova, distinta dalla sessione dello Studio normale. Non salva né apre
 progetti, non migra pannelli, non cambia MCP e non sostituisce Studio. La
 pagina pilota è in italiano; restano da verificare altre lingue e screen reader.
 
+Decisione di adozione di #53: [Decisione di chiusura](#decisione-di-chiusura-di-53). Il pilota resta opt-in.
+
 Il prototipo viene servito solo dal lanciatore esplicito: lo Studio normale
 risponde 404 a `/pilot`. L'avvio carica il catalogo e le versioni dal normale
 bootstrap locale; `CoreClient` verifica il Worker e la versione del motore.
@@ -680,3 +682,80 @@ controllati. Con dieci campioni il p95 nel file è il massimo. Questa prova
 circoscritta mostra un costo di apertura e trasferimento per questo pannello,
 ma non stabilisce il comportamento generale dei framework o una decisione di
 migrazione; memoria e screen reader non sono stati misurati qui.
+
+## Decisione di chiusura di #53
+
+Redatta il 9 novembre 2026 sulla base `a845404`, con gli script di misura di
+`ae96c50`. **Decisione: il manicotto Leptos resta un'opzione sperimentale
+opt-in; la migrazione per pannelli (terza e quarta voce di #53) è condizionale
+e non applicabile ora.** Nessun pannello viene migrato, Studio standard resta
+il predefinito, il ripiego e l'unico editor per tutto il resto, e MCP resta
+indipendente dall'interfaccia. Le prove non mostrano un vantaggio che
+giustifichi l'adozione e mostrano costi misurati; non escludono però Leptos per
+sempre. Il motivo di fondo è che un solo pannello, con differenze di segno
+diverso, non basta per cambiare il predefinito di un'interfaccia con 58 moduli
+JavaScript e 46 dialoghi.
+
+### Criteri di #53, uno per uno
+
+| Criterio di #53 | Esito | Prova |
+| --- | --- | --- |
+| Flusso completo in browser: quote, validazione, annulla, disegno | Soddisfatto | `smoke.cjs`, `host-experiment/studio-browser.cjs` a 1366, 390, testo grande e Chrome 200%, `both-sleeves.cjs`, fallback, sei lingue, `accessibility.cjs`, `sleeve-compare.cjs`, `sleeve-preferences.cjs`. Rieseguiti su questa base (escluso `smoke.cjs`): tutti passati |
+| Confronto su avvio, memoria, fluidità, accessibilità, manutenzione, con decisione registrata | Soddisfatto con limiti (tabella sotto) e registrato qui | Sezioni precedenti, [fluidità](evidence/embedded-fluidity-ae96c50.json), [inventario](evidence/maintenance-inventory-ae96c50.json) |
+| Se il confronto giustifica l'adozione, migrare Studio per pannelli | **Non applicabile ora**: la condizione non è soddisfatta | Motivi e condizioni di riapertura sotto |
+| Verifica dei flussi e UX-SOP per ogni pannello migrato | **Non applicabile ora**: nessun pannello migrato | La SOP si applicherebbe a un pannello che diventasse predefinito |
+
+### Che cosa dicono le prove
+
+| Dimensione | Evidenza | Lettura |
+| --- | --- | --- |
+| Tempi | Studio pronto 267,3 standard / 268,7 Leptos ms; apertura dialogo 18,3 / 37,6; applica 42,1 / 48,7; annulla 27,7 / 35,9 (mediane di 10 coppie). Le prove precedenti davano apertura 16 / 25 ms, e +14 ms per il manicotto inferiore | Il segno di errore e annulla cambia tra esecuzioni; costante solo l'apertura più lenta di Leptos (+7…+31 ms per coppia). Nessun vantaggio dimostrato |
+| Memoria | Stima Chromium per pagina e Worker associati: +0,69 MB all'avvio (circa 6%) e +0,25 MB dopo dieci cicli; Worker attribuito invariato (+104 byte) | Costo piccolo ma presente. La scomposizione pagina/non attribuito non è affidabile e la memoria totale del Worker non è separabile (sezione sopra) |
+| Fluidità | Nel flusso nessun long task (>50 ms) in entrambe le varianti; interazioni lente (≥16 ms, una per `interactionId`) 7 standard / 6 Leptos in mediana, la più lunga 32 / 40 ms; un long task di avvio in entrambe (63 / 61 ms) | Nessuna differenza rilevabile di blocco del thread principale. Misura con automazione, non un punteggio INP né di frame |
+| Accessibilità | Albero accessibile Chromium: ruolo, nome e descrizione del dialogo, `role=alert`, focus, Annulla durante la richiesta, stato occupato, testo grande, colori forzati, 390 px, 200%, sei lingue | Equivalente, con la differenza voluta che Annulla resta attivo nel pilot. **Nessun annuncio VoiceOver verificato** (sotto) |
+| Manutenzione | Standard: `seat-sleeve.js` 103 righe, 26 di markup, 28–29 righe di messaggi per file di lingua. Leptos: 506 righe Rust, 228 di raccordo JS, 141 di build/serve, WASM di 462 kB (151 kB compresso), circa 508 kB di asset trasferiti, 4 dipendenze dirette e 194 pacchetti nel lock. Studio: 58 moduli, 37.120 righe, 137 `<details>`, 46 `<dialog>` | Leptos non sostituisce nulla: l'editor standard resta ripiego e per il resto di Studio, quindi si mantengono due implementazioni più una toolchain Rust/wasm-bindgen separata. Sono conteggi, non costo di lavoro |
+
+Lacune colmate ora: la fluidità, elencata in #53 ma finora senza prova oltre
+alle latenze, ha una misura di long task e interazioni lente
+(`studio-benchmark.cjs`, deduplicata per `interactionId`; il supporto è
+verificato con `PerformanceObserver.supportedEntryTypes` e il test fallisce se
+l'API manca, invece di riportare zero). L'inventario di manutenzione è
+riproducibile con `python pilot/leptos/maintenance-inventory.py`. Le nuove
+misure usano Chrome 157.0.8103.39 headless isolato; le precedenti il 156. Una
+prima esecuzione scartata, con la metrica delle interazioni ancora etichettata
+male, mostrava anch'essa differenze di segno diverso su errore e annulla.
+
+### Chromium contro VoiceOver
+
+- **Provato in Chromium** (albero accessibile, DOM, focus, proprietà ARIA,
+  emulazioni): tutto ciò che è nella riga «Accessibilità».
+- **Non verificato**: che cosa VoiceOver annunci. Restano da ascoltare
+  l'ingresso nel dialogo (titolo e descrizione), l'errore (una volta sola, non
+  ripetuto), il ritorno del focus alla chiusura, lo stato occupato con Annulla
+  attivo e la correzione dopo l'errore, per standard e Leptos a confronto. Le
+  attese derivano dall'albero di Chrome e non sono un risultato.
+- Questa decisione non ha usato il desktop, VoiceOver né altri screen reader:
+  servirebbe una sessione coordinata con il proprietario.
+
+### Condizioni per riaprire la migrazione
+
+Riaprire la valutazione solo se si verificano tutte queste condizioni:
+
+1. Una prova VoiceOver coordinata sul dialogo, con esito registrato e senza
+   regressioni rispetto all'editor standard.
+2. Un secondo pannello di tipo diverso (per esempio una lista con selezione dal
+   disegno) portato con lo stesso metodo e la stessa batteria di prove, che
+   mostri che il costo marginale di asset, memoria e manutenzione non cresce
+   pannello per pannello.
+3. Un vantaggio ripetuto e riproducibile, su almeno 20 coppie appaiate e con
+   intervallo che non attraversa lo zero, in una metrica utile all'utente
+   (tempo di risposta, memoria o riduzione misurata di codice duplicato), non
+   la sola parità.
+4. Un piano di build e distribuzione che porti la toolchain Rust/wasm-bindgen nel
+   gate ordinario e nella wheel ordinaria, oppure la decisione esplicita di
+   mantenerla opt-in, con ripiego sull'editor standard e MCP indipendente
+   conservati.
+
+Il passaggio predefinito a Leptos e l'estensione ad altri pannelli restano
+decisioni separate, da prendere dopo queste condizioni e non con questa
+chiusura.
