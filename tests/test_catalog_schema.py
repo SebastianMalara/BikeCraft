@@ -35,9 +35,9 @@ def test_bad_catalog_rejected(mutation):
 
 def test_catalog_validation_no_install():
     data=load_catalog()
-    assert catalog_validate(data)==dict(valid=True,components=11,tubes=23,sources=12)
+    assert catalog_validate(data)==dict(valid=True,components=13,tubes=23,sources=13)
     data['components'].clear()
-    assert len(load_catalog()['components'])==11
+    assert len(load_catalog()['components'])==13
 
 
 def test_dimension_filter_units_missing_and_conjunction():
@@ -109,3 +109,24 @@ async def test_cockpit_catalog_references_declare_quality_in_cli_and_mcp():
     expected_fields = {f'{kind}.{key}' for kind in ('dimensions_mm', 'angles_deg') for key in beacon[kind]}
     assert set(beacon['field_sources']) == expected_fields
     assert all(ids == ['ritchey-beacon'] for ids in beacon['field_sources'].values())
+
+
+@pytest.mark.asyncio
+async def test_shimano_rim_brake_dimensions_across_cli_mcp():
+    dimension = {'name': 'brake_reach', 'unit': 'mm', 'minimum': 51, 'maximum': 51}
+    filters = {'query': 'BR-R', 'kind': 'rim_brake_caliper', 'geometry_quality': 'dimensioned', 'dimensions': [dimension]}
+    environment = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'catalog', 'BR-R', '--kind', 'rim_brake_caliper', '--geometry-quality', 'dimensioned', '--dimension', json.dumps(dimension)], env=environment))
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            report = decode_result(await session.call_tool('catalog_search', filters))
+    assert report['compatibility'] == 'not_evaluated'
+    assert report['records'] == cli
+    assert {row['name'] for row in cli} == {'BR-R9200', 'BR-R8100'}
+    for row in cli:
+        assert row['dimensions_mm'] == {'brake_reach': 51, 'rim_width_min': 20.8, 'rim_width_max': 28}
+        assert row['geometry_quality'] == 'dimensioned'
+        assert 'asset' not in row and 'envelope_mm' not in row
+        assert all(ids == ['shimano-road-caliper-specs'] for ids in row['field_sources'].values())
+    assert search('BR-R9200', dimensions=[DimensionFilter(name='brake_reach',unit='mm',minimum=52)]) == []

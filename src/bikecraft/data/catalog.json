@@ -93,6 +93,13 @@
       "reviewed_on": "2026-11-09",
       "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
       "redistribution": "Product information cited by link; no CAD or source page bundled"
+    },
+    {
+      "id": "shimano-road-caliper-specs",
+      "title": "Shimano Brake (Caliper Brake) specifications, ROAD",
+      "reviewed_on": "2026-11-09",
+      "url": "https://productinfo.shimano.com/index.html/spec/road-brake-caliper-brake",
+      "redistribution": "Product information cited by link; no CAD or source page bundled"
     }
   ],
   "tubes": [
@@ -941,7 +948,74 @@
       "notes": [
         "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
       ]
+    },
+    {
+      "id": "shimano-br-r9200",
+      "kind": "rim_brake_caliper",
+      "brand": "Shimano",
+      "name": "BR-R9200",
+      "source_ids": [
+        "shimano-road-caliper-specs"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "brake_reach": 51,
+        "rim_width_min": 20.8,
+        "rim_width_max": 28
+      },
+      "field_sources": {
+        "dimensions_mm.brake_reach": [
+          "shimano-road-caliper-specs"
+        ],
+        "dimensions_mm.rim_width_min": [
+          "shimano-road-caliper-specs"
+        ],
+        "dimensions_mm.rim_width_max": [
+          "shimano-road-caliper-specs"
+        ]
+      },
+      "compatibility_conditions": [
+        "Verify the frame or fork, rims, tires, brake shoes, levers and installation against the manufacturer documentation."
+      ],
+      "notes": [
+        "Reach and rim width range are manufacturer specifications; exact shape and fit are not established. Shimano Specifications 2025–2026 v3.3 (16 January 2026) lists the same values."
+      ]
+    },
+    {
+      "id": "shimano-br-r8100",
+      "kind": "rim_brake_caliper",
+      "brand": "Shimano",
+      "name": "BR-R8100",
+      "source_ids": [
+        "shimano-road-caliper-specs"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "brake_reach": 51,
+        "rim_width_min": 20.8,
+        "rim_width_max": 28
+      },
+      "field_sources": {
+        "dimensions_mm.brake_reach": [
+          "shimano-road-caliper-specs"
+        ],
+        "dimensions_mm.rim_width_min": [
+          "shimano-road-caliper-specs"
+        ],
+        "dimensions_mm.rim_width_max": [
+          "shimano-road-caliper-specs"
+        ]
+      },
+      "compatibility_conditions": [
+        "Verify the frame or fork, rims, tires, brake shoes, levers and installation against the manufacturer documentation."
+      ],
+      "notes": [
+        "Reach and rim width range are manufacturer specifications; exact shape and fit are not established. Shimano Specifications 2025–2026 v3.3 (16 January 2026) lists the same values."
+      ]
     }
+
   ],
   "curation": {
     "tube_scope": "21 straight circular Zona / 29r / Cromor rows, PDF page 14; shaped variants excluded",
