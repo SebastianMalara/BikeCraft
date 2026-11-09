@@ -94,6 +94,7 @@ verify bridge-library "$node_bin" scripts/studio_bridge_library_smoke.cjs
 verify sleeve-library "$node_bin" scripts/studio_sleeve_library_smoke.cjs
 verify bb-shell-library "$node_bin" scripts/studio_bb_shell_library_smoke.cjs
 verify bottle-library "$node_bin" scripts/studio_bottle_library_smoke.cjs
+verify cage-library "$node_bin" scripts/studio_cage_library_smoke.cjs
 verify cable-guide-library "$node_bin" scripts/studio_cable_guide_library_smoke.cjs
 verify cable-port-library "$node_bin" scripts/studio_cable_port_library_smoke.cjs
 verify cable-stop-library "$node_bin" scripts/studio_cable_stop_library_smoke.cjs

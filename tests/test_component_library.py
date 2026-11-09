@@ -1011,3 +1011,40 @@ def test_rack_load_preset_preserves_pose_and_rejects_overhang(engine):
     assert applied['cargo']['rack_load']['length_mm']==240
     offdeck=call(engine,'assembly.cargo',{'document':rack,'changes':{'rack_load':{'offset_mm':250}}})['document']
     call(engine,'component.apply',{'document':offdeck,'slot':'rack_load','preset':item},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_cage_preset_preserves_mount_and_checks_alignment(engine):
+    mounts=[{'id':'main','equipment':'cage','count':2,'bottle_diameter_mm':80,'bottle_height_mm':210,'bottle_offset_mm':-10,'clock_deg':45},
+            {'id':'other','equipment':'bottle','tube':'seat_tube','distance_mm':100}]
+    source=call(engine,'assembly.accessories',{'document':frame(),'mounts':mounts})['document']
+    before=copy.deepcopy(source); item=preset('bottle_cage'); slot='accessory_cage:main'
+    result=call(engine,'component.apply',{'document':source,'slot':slot,'preset':item})['document']
+    assert source==before
+    for key in ('id','equipment','count','tube','distance_mm','clock_deg','bottle_offset_mm'):
+        assert result['accessories'][0][key]==before['accessories'][0][key]
+    assert result['accessories'][1]==before['accessories'][1]
+    assert result['accessories'][0]['bottle_diameter_mm']==item['parameters']['bottle_diameter_mm']
+    assert call(engine,'component.extract',{'document':result,'slot':slot,'id':'copy','name':'Copy'})['preset']['parameters']==item['parameters']
+    assert call(engine,'component.inspect',{'document':result})['bindings'][0]['status']=='matching'
+    bad=copy.deepcopy(source); bad['accessories'][0]['count']=1
+    call(engine,'component.apply',{'document':bad,'slot':slot,'preset':item},ok=False)
+    assert bad['accessories'][0]['bottle_diameter_mm']==80
+    call(engine,'component.apply',{'document':source,'slot':'accessory_cage:other','preset':item},ok=False)
+    stale=copy.deepcopy(result); stale['accessories'][0]['equipment']='bottle'
+    assert call(engine,'component.inspect',{'document':stale})['bindings'][0]['status']=='missing_target'
+    removed=call(engine,'assembly.accessories',{'document':result,'mounts':[mounts[1]]})['document']
+    assert slot not in removed.get('component_presets',{})
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_cage_bottle_binding_replacement_is_explicit(engine):
+    mount={'id':'main','equipment':'bottle'}
+    source=call(engine,'assembly.accessories',{'document':frame(),'mounts':[mount]})['document']
+    bottle=call(engine,'component.apply',{'document':source,'slot':'accessory_mount:main','preset':preset('bottle')})['document']
+    mount={**bottle['accessories'][0],'equipment':'cage'}
+    changed=call(engine,'assembly.accessories',{'document':bottle,'mounts':[mount]})['document']
+    assert call(engine,'component.inspect',{'document':changed})['bindings'][0]['status']=='missing_target'
+    outcome=call(engine,'component.apply',{'document':changed,'slot':'accessory_cage:main','preset':preset('bottle_cage')})
+    assert 'accessory_mount:main' not in outcome['document']['component_presets']
+    assert 'accessory_cage:main' in outcome['document']['component_presets']
+    assert 'The previous bottle or cage preset binding will be replaced.' in outcome['warnings']

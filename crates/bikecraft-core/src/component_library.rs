@@ -53,6 +53,16 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
         }
         return None;
     }
+    if let Some(id) = slot.strip_prefix("accessory_cage:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "bottle_cage");
+        }
+        return None;
+    }
     if let Some(id) = slot.strip_prefix("accessory_mount:") {
         let mut chars = id.bytes();
         if id.len() <= 32
@@ -416,7 +426,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
         }
-        "bottle" => {
+        "bottle" | "bottle_cage" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");
             let item: crate::accessories::Mount = parse(mount)?;
@@ -593,6 +603,18 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             })
             .ok_or_else(|| {
                 CoreError::geometry("Configure the selected cable guide before applying a preset.")
+            })?
+    } else if name == "bottle_cage" {
+        let id = slot.strip_prefix("accessory_cage:").unwrap();
+        document["accessories"]
+            .as_array()
+            .and_then(|mounts| {
+                mounts
+                    .iter()
+                    .find(|m| m["id"] == id && m["equipment"] == "cage")
+            })
+            .ok_or_else(|| {
+                CoreError::geometry("Configure the selected accessory mount as a cage.")
             })?
     } else if name == "bottle" {
         let id = slot.strip_prefix("accessory_mount:").unwrap();
@@ -775,6 +797,7 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                     {
                         "unsupported_generator"
                     } else if (slot.starts_with("accessory_mount:")
+                        || slot.starts_with("accessory_cage:")
                         || slot.starts_with("cable_guide:")
                         || slot.starts_with("cable_port:")
                         || slot.starts_with("cable_stop:"))
@@ -896,7 +919,7 @@ pub fn apply(
     if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
         parameters(&doc, slot)?;
     }
-    if family == "bottle" {
+    if family == "bottle" || family == "bottle_cage" {
         parameters(&doc, slot)?;
     }
     if slot == "hub_rear" {
@@ -1066,6 +1089,7 @@ pub fn apply(
         && family != "cable_port"
         && family != "cable_stop"
         && family != "bottle"
+        && family != "bottle_cage"
         && family != "frame_bag"
         && family != "frame_pump"
         && family != "fender"
@@ -1089,8 +1113,14 @@ pub fn apply(
         let guide = guides.iter_mut().find(|g| g["id"] == id).unwrap();
         guide.as_object_mut().unwrap().extend(component.clone());
         assembly::set_cables(&doc, &json!({"guides":guides}), resources)?
-    } else if family == "bottle" {
-        let id = slot.strip_prefix("accessory_mount:").unwrap();
+    } else if family == "bottle" || family == "bottle_cage" {
+        let id = slot
+            .strip_prefix(if family == "bottle_cage" {
+                "accessory_cage:"
+            } else {
+                "accessory_mount:"
+            })
+            .unwrap();
         let mut mounts = doc["accessories"].as_array().unwrap().clone();
         let mount = mounts.iter_mut().find(|m| m["id"] == id).unwrap();
         mount.as_object_mut().unwrap().extend(component.clone());
@@ -1116,6 +1146,17 @@ pub fn apply(
         return error(
             "Rack load must remain within the rack deck. Adjust the load position or dimensions.",
         );
+    }
+    if family == "bottle_cage" {
+        let id = slot.strip_prefix("accessory_cage:").unwrap();
+        let solved = assembly::solve(&doc, resources)?;
+        let aligned = solved["accessories"]["mounts"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+            .is_some_and(|row| row["equipment_status"] == "aligned");
+        if !aligned {
+            return error("Configure aligned cage bosses before applying the preset.");
+        }
     }
     if matches!(family, "wheel" | "tire") {
         // Manual wheel edits clear stale measurements. The validated preset
@@ -1144,6 +1185,23 @@ pub fn apply(
             .as_object_mut()
             .unwrap()
             .remove(*other);
+    }
+    if family == "bottle" || family == "bottle_cage" {
+        let (prefix, other) = if family == "bottle_cage" {
+            ("accessory_cage:", "accessory_mount:")
+        } else {
+            ("accessory_mount:", "accessory_cage:")
+        };
+        let id = slot.strip_prefix(prefix).unwrap();
+        let old = format!("{other}{id}");
+        if doc["component_presets"]
+            .as_object_mut()
+            .unwrap()
+            .remove(&old)
+            .is_some()
+        {
+            warnings.push("The previous bottle or cage preset binding will be replaced.");
+        }
     }
     doc["component_presets"][slot] = preset.clone();
     doc = assembly::normalize(&doc)?;
@@ -1211,6 +1269,9 @@ pub fn apply(
         warnings.push(
             "Generic cable guide envelope only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "bottle_cage" {
+        warnings.push("Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified.");
     }
     if family == "bottle" {
         warnings.push("Generic bottle envelope only; mounting and compatibility are not verified.");

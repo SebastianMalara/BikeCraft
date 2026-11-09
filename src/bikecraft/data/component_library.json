@@ -373,6 +373,17 @@
       "slot_pattern": "accessory_mount:<id>"
     },
     {
+      "family": "bottle_cage",
+      "label": "Gabbia per borraccia",
+      "slots": [],
+      "parameter_fields": [
+        "bottle_diameter_mm",
+        "bottle_height_mm"
+      ],
+      "generator_version": "accessories-0.1.0",
+      "slot_pattern": "accessory_cage:<id>"
+    },
+    {
       "family": "battery",
       "label": "Batteria",
       "slots": [],
@@ -1765,6 +1776,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic bottle envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-bottle-cage",
+      "revision": 1,
+      "name": "Gabbia generica per borraccia",
+      "family": "bottle_cage",
+      "generator_version": "accessories-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "bottle_diameter_mm": 74.0,
+        "bottle_height_mm": 190.0
+      },
+      "evidence": {
+        "/parameters/bottle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified."
+        },
+        "/parameters/bottle_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified."
         }
       }
     },

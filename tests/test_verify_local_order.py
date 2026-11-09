@@ -71,6 +71,7 @@ esac
         'scripts/studio_sleeve_library_smoke.cjs',
         'scripts/studio_bb_shell_library_smoke.cjs',
         'scripts/studio_bottle_library_smoke.cjs',
+        'scripts/studio_cage_library_smoke.cjs',
         'scripts/studio_cable_guide_library_smoke.cjs',
         'scripts/studio_cable_port_library_smoke.cjs',
         'scripts/studio_cable_stop_library_smoke.cjs',

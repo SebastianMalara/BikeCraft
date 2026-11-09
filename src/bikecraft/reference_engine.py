@@ -116,7 +116,7 @@ def _dispatch(operation, payload):
     if operation == 'assembly.accessories':
         doc = promote_assembly(load_project(payload.document))
         ids={mount['id'] for mount in payload.mounts if isinstance(mount,dict) and 'id' in mount}
-        bindings={k:v for k,v in doc.component_presets.items() if not k.startswith('accessory_mount:') or k.removeprefix('accessory_mount:') in ids}
+        bindings={k:v for k,v in doc.component_presets.items() if not k.startswith(('accessory_mount:','accessory_cage:')) or k.split(':',1)[1] in ids}
         updated = AssemblyDocument.model_validate({**doc.model_dump(mode='json'), 'accessories': payload.mounts, 'component_presets':bindings})
         if updated.accessories:
             resolve_assembly(updated)

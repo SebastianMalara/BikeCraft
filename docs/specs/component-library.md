@@ -191,3 +191,11 @@ iniziale è assunta e segnalata. Il preset viene rifiutato se il carico risultan
 sporge o non tocca il piano, usando il controllo geometrico di copertura già
 presente. Gli studi ordinari possono continuare a mostrare sporgenze. La
 copertura nominale non verifica fissaggio, portata, sicurezza o compatibilità.
+
+
+Il preset `bottle_cage` usa `accessory_cage:<id>` per una gabbia già
+configurata: trasferisce esclusivamente le dimensioni nominali della borraccia
+che determinano il proxy generico. Preserva attacchi e posa e richiede boss
+allineati nel modello. Non verifica la forma della gabbia reale né la
+compatibilità o il montaggio fisico. Un precedente legame borraccia per lo
+stesso ID è sostituito esplicitamente; rimuovendo l'attacco si rimuove il legame.

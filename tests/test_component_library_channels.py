@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 34
+    assert len(families) == 35
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -42,7 +42,7 @@ def test_registry_presets_validate_across_channels():
             assert not study_family['slots'] and study_family['study_slot'] == ('power_unit:battery' if preset['family'] == 'battery' else 'power_unit:housing')
             continue
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
-                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else 'cable_port:port-a' if preset['family'] == 'cable_port' else 'cable_stop:stop-a' if preset['family'] == 'cable_stop' else preset['family'])
+                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_cage:cage-a' if preset['family'] == 'bottle_cage' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else 'cable_port:port-a' if preset['family'] == 'cable_port' else 'cable_stop:stop-a' if preset['family'] == 'cable_stop' else preset['family'])
         project = server.project_new('gravel')['document']
         if preset['family'] == 'cable_stop':
             project = server.assembly_cables(project,{'guides':[{'id':'stop-a','kind':'stop'}]})['document']
@@ -50,6 +50,8 @@ def test_registry_presets_validate_across_channels():
             project = server.assembly_cables(project,{'guides':[{'id':'port-a','kind':'port'}]})['document']
         if preset['family'] == 'cable_guide':
             project = server.assembly_cables(project,{'guides':[{'id':'guide-a'}]})['document']
+        if preset['family'] == 'bottle_cage':
+            project = server.assembly_accessories(project,[{'id':'cage-a','equipment':'cage'}])['document']
         if preset['family'] == 'bottle':
             project = server.assembly_accessories(project,[{'id':'bottle-a'}])['document']
         if preset['family'] in ('pannier','rack_load'):
@@ -520,6 +522,29 @@ async def test_bottle_preset_cli_and_named_mcp(tmp_path):
     project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
     preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
     cli_result=cli('component-apply',project_path,preset_path,'--slot','accessory_mount:bottle-a','--document')
+    assert cli_result.returncode==0,cli_result.stderr
+    assert json.loads(cli_result.stdout)==result['document']
+
+
+@pytest.mark.asyncio
+async def test_cage_preset_cli_and_named_mcp(tmp_path):
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            async def call(name,payload):
+                result=await session.call_tool(name,payload)
+                assert not result.isError,result
+                return decode_result(result)
+            item=next(p for p in (await call('component_library',{}))['presets'] if p['family']=='bottle_cage')
+            frame=(await call('project_new',{'preset':'road'}))['document']
+            target=(await call('assembly_accessories',{'document':frame,'mounts':[{'id':'bottle-a','equipment':'cage','bottle_offset_mm':-11},{'id':'bottle-b','tube':'seat_tube','distance_mm':100}]}))['document']
+            result=await call('component_preset_apply',{'document':target,'slot':'accessory_cage:bottle-a','preset':item})
+            assert result['document']['accessories'][0]['bottle_offset_mm']==-11
+            assert result['document']['accessories'][1]==target['accessories'][1]
+    project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
+    preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
+    cli_result=cli('component-apply',project_path,preset_path,'--slot','accessory_cage:bottle-a','--document')
     assert cli_result.returncode==0,cli_result.stderr
     assert json.loads(cli_result.stdout)==result['document']
 

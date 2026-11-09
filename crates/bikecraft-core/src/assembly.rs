@@ -810,6 +810,7 @@ pub fn set_accessories(
         .collect();
     assembly.component_presets.retain(|slot, _| {
         slot.strip_prefix("accessory_mount:")
+            .or_else(|| slot.strip_prefix("accessory_cage:"))
             .is_none_or(|id| ids.contains(id))
     });
     assembly.validate()?;
