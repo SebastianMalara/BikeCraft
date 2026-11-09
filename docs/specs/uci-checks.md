@@ -32,6 +32,7 @@ Una futura implementazione richiede accesso alle clausole applicabili,
 verifica dell’ambito e dei metodi e, per eventuale riuso di materiale
 protetto, autorizzazione dell’editore.
 [ISO 4210-2:2023](https://www.iso.org/standard/78077.html) · [Copyright ISO](https://www.iso.org/copyright.html)
+Il perimetro delle norme per sterzo e toe clearance, con edizioni, tipi di bicicletta esclusi e accessi necessari, è in [Norme di riferimento](standards-scope.md).
 
 ## Dati di partenza
 

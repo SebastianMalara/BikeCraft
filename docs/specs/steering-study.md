@@ -16,7 +16,7 @@ Per la scansione, la griglia include −70°, 0° e +70°. Il passo effettivo è
 - **Sovrapposizione** indica un testimone all’interno dello pneumatico. Un valore negativo misura la distanza di quel punto dalla superficie, senza stimare la forza o lo spostamento necessario a separare i pezzi.
 - **Indeterminato** indica un intervallo che include lo zero. Un passo più fine può stringere il limite angolare.
 
-Il risultato riguarda gli ingombri del progetto. Restano fuori parafango, cinematica della pedalata durante la sterzata, inclinazione della bici, elasticità e interferenze con forcella, manubrio, mani o accessori. Questa analisi non implementa la misura di toe clearance ISO descritta nella guida BikeCAD. [Guida BikeCAD alla misura](https://bikecad.ca/iso_toe_clearance)
+Il risultato riguarda gli ingombri del progetto. Restano fuori parafango, cinematica della pedalata durante la sterzata, inclinazione della bici, elasticità e interferenze con forcella, manubrio, mani o accessori. Questa analisi non implementa la misura di toe clearance ISO descritta nella guida BikeCAD. [Guida BikeCAD alla misura](https://bikecad.ca/iso_toe_clearance) · [Norme e perimetro](standards-scope.md)
 
 ## Corona, pneumatico e tubo obliquo
 
