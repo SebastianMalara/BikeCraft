@@ -2951,6 +2951,8 @@ export const portuguese = {
   "topology.tube": "Tubo {id}",
   "topology.remove": "Remover {id}",
   "topology.invalidHosts": "Cada tubo deve ligar dois tubos diferentes que estejam presentes.",
+  "topology.customBagRequired": "Para remover um tubo, abre a bolsa de quadro e guarda um contorno personalizado em Posição e contorno.",
+  "topology.downDatum": "A ligação teórica no tubo de direção continua disponível para cotas. O desenho e o CAD omitem o tubo diagonal.",
   "topology.missingHost": "Tubo {id} removido",
   "topology.reassignHost": "Escolha outro tubo para substituir o suporte removido.",
   "topology.cycle": "As fixações formam um ciclo. Ligue um dos tubos do ciclo a outro suporte.",

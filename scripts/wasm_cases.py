@@ -647,6 +647,8 @@ def main():
     resized_bag = seat_control_step('cargo-generated-bag-area', 'assembly.cargo', {
         'document':bag, 'changes':{'frame_bag':{'area_percent':75}}})
     add('cargo-generated-bag-area-solve', 'assembly.solve', {'document':resized_bag})
+    add('cargo-generated-bag-area-open-frame-rejected', 'project.geometry', {
+        'document':resized_bag, 'changes':{'topology':open_down['topology']}})
     seat_control_step('cargo-bag-overlap', 'assembly.cargo', {'document': bag, 'changes': {
         'frame_bag': {'offset_z_mm': -24}}})
     rack_for_load = seat_control_step('cargo-rack-datum', 'assembly.rack', {'document': road, 'changes': {'deck_pitch_deg': 7}})

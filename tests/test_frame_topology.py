@@ -482,13 +482,17 @@ def test_no_down_tube_absent_hosts_and_optional_bag_by_engine(engine):
     ]:
         response = call(op,payload)
         assert not response['ok'] and 'down tube is absent' in response['errors'][0]['message'], response
-    auto = call('assembly.cargo', {'document':frame,'changes':{'frame_bag':{}}})
-    assert not auto['ok'] and 'custom frame bag outline' in auto['errors'][0]['message']
+    for changes in ({}, {'area_percent':75}):
+        auto = call('assembly.cargo', {'document':frame,'changes':{'frame_bag':changes}})
+        assert not auto['ok'] and 'custom frame bag outline' in auto['errors'][0]['message']
     bag = call('assembly.cargo', {'document':frame,'changes':{'frame_bag':{'outline_mm':[[75,145],[145,275],[-10,280]]}}})
     assert bag['ok'], bag
     solved = call('assembly.solve', {'document':bag['result']['document']})
     assert solved['ok'], solved
-    assert 'down_tube' not in solved['result']['cargo']['frame_bag']['clearance']
+    resolved = solved['result']['cargo']['frame_bag']
+    assert 'down_tube' not in resolved['clearance']
+    assert resolved['available_side_area_mm2'] is None
+    assert resolved['generated_side_area_percent'] is None
 
 
 def test_missing_down_tube_front_studies_fail_without_geometry():

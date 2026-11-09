@@ -1051,3 +1051,15 @@ Se cambiano quote, attacco o progetto, occorre ricalcolare. Le risposte
 superate non sostituiscono il nuovo stato. Il pannello indica quando il
 motore non ha valutato ostacoli o quando un tubo resta fuori dal calcolo.
 [Contratto e limiti](accessory-mounts.md#accesso-nominale-ai-boss)
+
+
+### Obliquo facoltativo e borsa
+
+In **Topologia del telaio**, la rimozione dell’obliquo lascia l’innesto
+teorico disponibile per le quote. Il dialogo lo indica quando si seleziona
+la rimozione. Un attacco o una borsa automatica possono impedire la
+modifica. Per conservare la borsa, chiudere il dialogo, aprire **Posizione e
+sagoma** nell’editor borsa e salvare la sagoma personalizzata prima di
+riprovare. Il contorno salvato rimane uguale e il tubo assente viene
+escluso dalle verifiche di luce.
+[Contratto](frame-topology.md)

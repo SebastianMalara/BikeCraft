@@ -2951,6 +2951,8 @@ export const french = {
   "topology.tube": "Tube {id}",
   "topology.remove": "Supprimer {id}",
   "topology.invalidHosts": "Chaque tube doit relier deux tubes présents et distincts.",
+  "topology.customBagRequired": "Pour retirer un tube, ouvrez la sacoche de cadre et enregistrez un contour personnalisé dans Position et contour.",
+  "topology.downDatum": "La jonction théorique sur le tube de direction reste disponible pour les cotes. Le dessin et la CAO omettent le tube diagonal.",
   "topology.missingHost": "Tube {id} supprimé",
   "topology.reassignHost": "Choisissez un autre tube pour remplacer le support supprimé.",
   "topology.cycle": "Les fixations forment un cycle. Fixez l'un des tubes du cycle à un autre support.",

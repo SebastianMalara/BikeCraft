@@ -6,6 +6,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   const form = dialog.querySelector("form");
   const omit = form.elements.omit;
   const omitDown = form.elements.omit_down;
+  const downDatum = dialog.querySelector("#topology-down-datum");
   const rows = dialog.querySelector("#topology-members");
   const add = dialog.querySelector("#add-extra-tube");
   const save = dialog.querySelector("#apply-topology");
@@ -43,6 +44,7 @@ export function bindFrameTopology({entry, dialog, current, apply, reveal}) {
   }
 
   function update() {
+    downDatum.hidden = !omitDown.checked;
     entry.disabled = !ready;
     form.querySelector("fieldset").disabled = busy || !ready;
     save.disabled = busy || !ready;

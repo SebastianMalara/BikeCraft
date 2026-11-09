@@ -2951,6 +2951,8 @@ export const messages = {
   "topology.tube": {"it": "Tubo {id}", "en": "Tube {id}"},
   "topology.remove": {"it": "Rimuovi {id}", "en": "Remove {id}"},
   "topology.invalidHosts": {"it": "Ogni tubo deve collegare due tubi presenti e diversi.", "en": "Each tube must connect two different tubes that are present."},
+  "topology.customBagRequired": {"it": "Per rimuovere un tubo, apri la borsa e salva una sagoma personalizzata in Posizione e sagoma.", "en": "To remove a tube, open the frame bag and save a custom outline under Position and outline."},
+  "topology.downDatum": {"it": "L’innesto teorico sullo sterzo resta disponibile per le quote. Disegno e CAD omettono il tubo obliquo.", "en": "The theoretical head-tube joint remains available for dimensions. Drawing and CAD omit the down tube."},
   "topology.missingHost": {"it": "Tubo {id} rimosso", "en": "Tube {id} removed"},
   "topology.reassignHost": {"it": "Scegli un altro tubo per sostituire quello rimosso.", "en": "Choose another tube to replace the removed host."},
   "topology.cycle": {"it": "Gli attacchi formano un ciclo. Collega uno dei tubi del ciclo a un altro ospite.", "en": "The attachments form a cycle. Attach one of the tubes in the cycle to a different host."},

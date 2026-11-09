@@ -2951,6 +2951,8 @@ export const german = {
   "topology.tube": "Rohr {id}",
   "topology.remove": "{id} entfernen",
   "topology.invalidHosts": "Jedes Rohr muss zwei verschiedene vorhandene Rohre verbinden.",
+  "topology.customBagRequired": "Öffne zum Entfernen eines Rohrs die Rahmentasche und speichere unter Position und Umriss einen eigenen Umriss.",
+  "topology.downDatum": "Der theoretische Anschluss am Steuerrohr bleibt für Maße verfügbar. Zeichnung und CAD lassen das Unterrohr weg.",
   "topology.missingHost": "Rohr {id} entfernt",
   "topology.reassignHost": "Wähle ein anderes Rohr als Ersatz für das entfernte Trägerrohr.",
   "topology.cycle": "Die Anschlüsse bilden einen Zyklus. Verbinde eines der Rohre im Zyklus mit einem anderen Trägerrohr.",

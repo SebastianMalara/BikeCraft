@@ -2389,6 +2389,7 @@ const rearGapReasons = new Map([
 function geometryErrorMessage(error) {
   const message = error.message;
   if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
+  if (message === "An open frame requires a custom frame bag outline.") return text("topology.customBagRequired");
   if (message === "Adjacent chainring bolt heads overlap or touch") {
     return text("geometry.error.boltHeads");
   }

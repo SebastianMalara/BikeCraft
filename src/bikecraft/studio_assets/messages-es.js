@@ -2951,6 +2951,8 @@ export const spanish = {
   "topology.tube": "Tubo {id}",
   "topology.remove": "Quitar {id}",
   "topology.invalidHosts": "Cada tubo debe unir dos tubos distintos que estén presentes.",
+  "topology.customBagRequired": "Para retirar un tubo, abre la bolsa de cuadro y guarda un contorno personalizado en Posición y contorno.",
+  "topology.downDatum": "La unión teórica en el tubo de dirección sigue disponible para las cotas. El dibujo y el CAD omiten el tubo diagonal.",
   "topology.missingHost": "Tubo {id} quitado",
   "topology.reassignHost": "Elija otro tubo para sustituir el que quitó.",
   "topology.cycle": "Los anclajes forman un ciclo. Conecte uno de los tubos del ciclo a otro tubo de apoyo.",
