@@ -819,6 +819,8 @@ def main():
     add('fender-missed-arc', 'assembly.fenders', {'document': wider,
         'changes': {'front': {'stay': {'angle_deg': -80}}}})
     bag = seat_control_step('cargo-generated-bag', 'assembly.cargo', {'document': road, 'changes': {'frame_bag': {}}})
+    add('cargo-template-generated', 'project.frame_bag_template', {'document': bag})
+    add('cargo-template-missing-bag', 'project.frame_bag_template', {'document': road})
     resized_bag = seat_control_step('cargo-generated-bag-area', 'assembly.cargo', {
         'document':bag, 'changes':{'frame_bag':{'area_percent':75}}})
     add('cargo-generated-bag-area-solve', 'assembly.solve', {'document':resized_bag})
@@ -1457,7 +1459,7 @@ def main():
         if case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope'):
+        elif case['request']['operation'] not in ('frame.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
             case['python'] = execute(case['request'])
         case['native'] = response
     legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}

@@ -1286,3 +1286,13 @@ Verificati tastiera, 1366 × 768, 390 × 844 e Chrome reale 200%; schermate in
 `build/leptos-pilot/`. È uno studio in italiano su un documento isolato, non
 include il manicotto inferiore o la cronologia Studio e non è stato verificato
 con screen reader. [Perimetro e prova](../../pilot/leptos/README.md#pannello-di-studio-manicotto-superiore)
+
+### Esportazione della sagoma borsa
+
+Il comando SVG 1:1 si trova con i risultati di **Borse e carichi**.
+Compare dopo il salvataggio di una borsa e usa il contorno risolto
+senza modificare il progetto. Il testo vicino al comando indica come
+controllare il segmento da 100 mm dopo la stampa. Verificati tastiera,
+download e contenuto, desktop, 390/720 px e Chrome al 200%. La prova
+misura il file SVG; la stampa fisica e lo screen reader restano da
+verificare. [Contratto](cargo-envelopes.md#sagoma-salvata-in-scala-11)

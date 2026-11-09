@@ -1242,6 +1242,8 @@ export const messages = {
   "library.error.2": {"it": "Le misure dello pneumatico devono indicare lo stesso riferimento dichiarato per la ruota.", "en": "Tyre measurements must use the same reference declared for the wheel."},
   "library.error.3": {"it": "Il passo della catena della parte è diverso da quello della trasmissione montata.", "en": "Component chain pitch differs from the existing drivetrain."},
   "cargo.heading": {"it": "Borse e carichi", "en": "Bags and loads"},
+  "cargo.bag.templateExport": {"it": "Scarica sagoma SVG 1:1", "en": "Download 1:1 SVG outline"},
+  "cargo.bag.templateHelp": {"it": "Esporta la sagoma salvata. Stampa al 100% e verifica il segmento da 100 mm. Il contorno descrive l’ingombro nominale della borsa.", "en": "Exports the saved outline. Print at 100% and check the 100 mm segment. The outline represents the nominal bag envelope."},
   "cargo.bag.title": {"it": "Borsa nel triangolo", "en": "Frame bag"},
   "cargo.bag.configure": {"it": "Configura borsa", "en": "Configure bag"},
   "cargo.bag.edit": {"it": "Modifica borsa", "en": "Edit bag"},

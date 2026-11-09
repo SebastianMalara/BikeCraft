@@ -672,6 +672,19 @@ const cargo = bindCargo({
   dialogs: {frame_bag: $("#frame-bag-dialog"), rack_load: $("#rack-load-dialog")},
   apply: (changes, onSuccess, onError) => commitProjectEdit(
     "assembly.cargo", {changes}, {id:"cargo.updated"}, onSuccess, onError),
+  exportBag: async () => {
+    const document = documentState;
+    try {
+      const result = await core.request(++revision, {
+        operation:"project.frame_bag_template", payload:{document}, resultOnly:true,
+      });
+      if (document !== documentState) throw new Error(text("frameEvidence.projectChanged"));
+      download(result.svg, "image/svg+xml", "sagoma-borsa.svg");
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
   reportFailure: error => status(error, true),
 });
 

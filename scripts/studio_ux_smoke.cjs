@@ -1140,6 +1140,8 @@ async function exerciseCargo(page) {
   const section = page.locator('#cargo-panel');
   await section.locator(':scope > summary').press('Enter');
   const bagEntry = page.locator('#frame-bag-open');
+  const template = section.getByRole('button',{name:'Scarica sagoma SVG 1:1'});
+  assert.equal(await template.isVisible(),false);
   const loadEntry = page.locator('#rack-load-open');
   assert.equal(await loadEntry.isDisabled(), true);
   await section.getByText('Configura un portapacchi per aggiungere il carico.').waitFor();
@@ -1164,6 +1166,15 @@ async function exerciseCargo(page) {
   assert.ok(Math.abs(fitted.cargo.frame_bag.generated_side_area_percent - 75) < 1e-8);
   assert.equal(fitted.document.cargo.frame_bag.width_mm,64);
   await section.getByText(/75% della sagoma utile/).waitFor();
+  const [outline] = await Promise.all([page.waitForEvent('download'), template.press('Enter')]);
+  assert.equal(outline.suggestedFilename(), 'sagoma-borsa.svg');
+  const svg = await fs.readFile(await outline.path(), 'utf8');
+  const physicalSize = /width="([0-9.]+)mm" height="([0-9.]+)mm" viewBox="[^ ]+ [^ ]+ ([0-9.]+) ([0-9.]+)"/.exec(svg);
+  assert.ok(physicalSize);
+  assert.deepEqual(physicalSize.slice(1,3),physicalSize.slice(3,5));
+  assert.match(svg, /id="scale-check"[^>]+ h 100 /);
+  assert.match(svg, /id="bb-datum"/);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),fitted.document);
   await bagEntry.press('Enter');
   await bag.locator('summary').press('Enter');
   assert.equal(await area.inputValue(),'75');
@@ -11150,6 +11161,7 @@ async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
+    : process.argv.includes('--cargo-zoom') ? exerciseCargo
     : process.argv.includes('--dropout-link-zoom') ? exerciseDropoutLink
     : process.argv.includes('--rider-view-zoom') ? exerciseRiderView
     : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary

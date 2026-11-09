@@ -1242,6 +1242,8 @@ export const french = {
   "library.error.2": "Les mesures du pneu doivent utiliser la même référence que celle déclarée pour la roue.",
   "library.error.3": "Le pas de chaîne du composant diffère de celui de la transmission existante.",
   "cargo.heading": "Sacoches et charges",
+  "cargo.bag.templateExport": "Télécharger le contour SVG à l’échelle 1:1",
+  "cargo.bag.templateHelp": "Exporte le contour enregistré. Imprimez à 100 % et vérifiez le segment de 100 mm. Le contour représente l’encombrement nominal de la sacoche.",
   "cargo.bag.title": "Sacoche de cadre",
   "cargo.bag.configure": "Configurer la sacoche",
   "cargo.bag.edit": "Modifier la sacoche",

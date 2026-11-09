@@ -251,7 +251,7 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
              'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
-             'assembly.solve': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
+             'assembly.solve': DocumentPayload, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
 

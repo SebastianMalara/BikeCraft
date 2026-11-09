@@ -512,6 +512,70 @@ fn resolve_bag(
     )
 }
 
+pub(crate) fn frame_bag_template(
+    document: &Value,
+    resources: &crate::Resources,
+) -> CoreResult<Value> {
+    use std::fmt::Write;
+    let missing_bag = || CoreError::geometry("Add a frame bag before exporting its template.");
+    if document.get("assembly_version").is_none() {
+        crate::documents::load_document(document)?;
+        return Err(missing_bag());
+    }
+    let solved = crate::assembly::solve(document, resources)?;
+    let bag = &solved["cargo"]["frame_bag"];
+    let prism = bag["primitives"]
+        .as_array()
+        .and_then(|bodies| bodies.first())
+        .ok_or_else(missing_bag)?;
+    let outline = profile(&prism["outline_mm"])?;
+    let bag_width = n(&prism["height_mm"])?;
+    // Include the BB datum in the bounds, and invert Z for SVG coordinates.
+    let mut min = [0.0_f64; 2];
+    let mut max = [0.0_f64; 2];
+    let mut points = String::new();
+    for [x, z] in outline {
+        let y = -z;
+        min[0] = min[0].min(x);
+        min[1] = min[1].min(y);
+        max[0] = max[0].max(x);
+        max[1] = max[1].max(y);
+        write!(points, "{x:.6},{y:.6} ").unwrap();
+    }
+    let x = min[0] - 12.;
+    let y = min[1] - 12.;
+    let width = (max[0] - min[0] + 24.).max(124.);
+    let height = max[1] - min[1] + 44.;
+    let [start, end] = [min[0], min[0] + 100.];
+    let ruler_y = max[1] + 17.;
+    let middle = start + 50.;
+    let footer = ruler_y + 9.;
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width:.6}mm" height="{height:.6}mm" viewBox="{x:.6} {y:.6} {width:.6} {height:.6}">
+  <polygon id="frame-bag-outline" points="{}" fill="none" stroke="black" stroke-width="0.35"/>
+  <path id="bb-datum" d="M -4 0 H 4 M 0 -4 V 4" fill="none" stroke="black" stroke-width="0.25"/>
+  <path id="scale-check" d="M {start:.6} {ruler_y:.6} h 100 M {start:.6} {:.6} v 4 M {end:.6} {:.6} v 4" fill="none" stroke="black" stroke-width="0.25"/>
+  <g font-family="sans-serif" font-size="3.5">
+    <text x="5" y="-2">BB</text>
+    <text x="{middle:.6}" y="{:.6}" text-anchor="middle">100 mm</text>
+    <text x="{start:.6}" y="{footer:.6}">1:1 · Y = {bag_width:.3} mm</text>
+  </g>
+</svg>"#,
+        points.trim_end(),
+        ruler_y - 2.,
+        ruler_y - 2.,
+        ruler_y - 4.,
+    );
+    Ok(json!({
+        "svg": svg,
+        "width_mm": width,
+        "height_mm": height,
+        "bag_width_mm": bag_width,
+        "outline_basis": bag["outline_basis"],
+        "scope": "nominal_outline",
+    }))
+}
+
 fn profile(value: &Value) -> CoreResult<Vec<Point>> {
     serde_json::from_value(value.clone())
         .map_err(|_| CoreError::geometry("Missing cargo clearance target profile."))

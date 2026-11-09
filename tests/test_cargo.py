@@ -247,3 +247,41 @@ async def test_cargo_solidcraft_and_step(tmp_path):
     assert bag['expected_volume_mm3'] == pytest.approx(outline_area(outline) * .75 * 64, rel=1e-9)
     assert bag['relative_volume_error'] < 1e-6
     assert all(row['passed'] and row['closed'] for row in checks['step_roundtrip']['body_checks'])
+
+
+@pytest.mark.asyncio
+async def test_saved_frame_bag_template_has_physical_scale_and_matches_cli_and_mcp(tmp_path):
+    from xml.etree import ElementTree
+
+    frame = native_runtime.run('project.new', {'preset': 'road'})['document']
+    document = native_runtime.run('assembly.cargo', {'document':frame, 'changes':{'frame_bag':{
+        'outline_mm': [[0, 240], [250, 240], [250, 340], [0, 340]],
+        'offset_x_mm': 9.25, 'offset_z_mm': -2.5, 'width_mm': 67.5,
+    }}})['document']
+    result = native_runtime.run('project.frame_bag_template', {'document':document})
+    root = ElementTree.fromstring(result['svg'])
+    namespace = {'s':'http://www.w3.org/2000/svg'}
+    _, _, width, height = map(float, root.attrib['viewBox'].split())
+    assert (float(root.attrib['width'].removesuffix('mm')), float(root.attrib['height'].removesuffix('mm'))) == (width, height)
+    assert (result['width_mm'], result['height_mm'], result['bag_width_mm']) == (width, height, 67.5)
+    outline = root.find("s:polygon[@id='frame-bag-outline']", namespace)
+    assert [tuple(map(float, point.split(','))) for point in outline.attrib['points'].split()] == [
+        (9.25, -237.5), (259.25, -237.5), (259.25, -337.5), (9.25, -337.5),
+    ]
+    assert root.find("s:path[@id='bb-datum']", namespace).attrib['d'] == 'M -4 0 H 4 M 0 -4 V 4'
+    assert ' h 100 ' in root.find("s:path[@id='scale-check']", namespace).attrib['d']
+    assert result['outline_basis'] == 'custom'
+    assert result['scope'] == 'nominal_outline'
+    with pytest.raises(native_runtime.NativeCoreError, match='Add a frame bag'):
+        native_runtime.run('project.frame_bag_template', {'document':frame})
+
+    source = tmp_path / 'bag.json'
+    source.write_text(json.dumps(document))
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'frame-bag-template', str(source)]
+    assert subprocess.check_output(cli, text=True).rstrip() == result['svg']
+    env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        response = await session.call_tool('frame_bag_template', {'document':document})
+        assert not response.isError and decode_result(response) == result

@@ -63,3 +63,17 @@ La linea Standard è distinta dalle borse su misura. Per la borsa
 personalizzata al 75–80% servono le quote e la sagoma del campione
 o della dima concordata con il produttore, oltre alla convenzione di
 area del telaio. [Borse su misura](https://kickingdonkeybags.com/borsa-telaio-su-misura/)
+
+### Sagoma salvata in scala 1:1
+
+Dopo aver salvato la borsa, **Borse e carichi → Scarica sagoma SVG 1:1**
+esporta il contorno risolto, inclusi gli spostamenti. Il file usa millimetri
+sia nelle dimensioni fisiche sia nelle coordinate SVG, mostra l'origine BB,
+la larghezza laterale Y e un segmento di controllo da 100 mm. In stampa
+selezionare il 100% e misurare il segmento. Una sagoma più grande del foglio
+richiede carta più grande o un programma di stampa a mosaico. Il file è
+l'ingombro nominale e serve a rilevare e confrontare le misure della borsa.
+
+Lo stesso export è disponibile con
+`bikecraft frame-bag-template progetto.json > sagoma.svg` e con il tool
+MCP `frame_bag_template`. Il documento resta invariato.

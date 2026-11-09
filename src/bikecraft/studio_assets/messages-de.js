@@ -1242,6 +1242,8 @@ export const german = {
   "library.error.2": "Reifenmaße müssen sich auf denselben Messbezug stützen, der für das Laufrad angegeben ist.",
   "library.error.3": "Die Kettenteilung des Bauteils weicht vom vorhandenen Antrieb ab.",
   "cargo.heading": "Taschen und Ladung",
+  "cargo.bag.templateExport": "Kontur als SVG in 1:1 laden",
+  "cargo.bag.templateHelp": "Exportiert die gespeicherte Kontur. Drucke bei 100 % und prüfe die 100-mm-Strecke. Die Kontur stellt den nominalen Taschenumriss dar.",
   "cargo.bag.title": "Rahmentasche",
   "cargo.bag.configure": "Tasche konfigurieren",
   "cargo.bag.edit": "Tasche bearbeiten",

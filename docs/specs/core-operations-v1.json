@@ -422,6 +422,18 @@
       "comparison": ["exact", "length_mm_absolute"]
     },
     {
+      "id": "project.frame_bag_template",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "optional_payload_fields": [],
+      "result": "read-only nominal frame bag outline SVG with physical millimetre dimensions, bottom-bracket datum and 100 mm scale witness",
+      "fixtures": [],
+      "independent_proof": "Parse the SVG and compare millimetre dimensions with the viewBox, custom vertices and offsets with the expected coordinates, and the scale segment with a 100 mm displacement. Verify CLI/MCP bytes and missing bag rejection.",
+      "proof_suite": "tests/test_cargo.py",
+      "tests": ["test_saved_frame_bag_template_has_physical_scale_and_matches_cli_and_mcp"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "assembly.cables",
       "boundary": "core-target",
       "required_payload_fields": ["document", "changes"],

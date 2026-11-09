@@ -499,6 +499,8 @@ def _main():
     p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('cargo',help='Edit frame bag and rack load envelopes')
     p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,required=True)
+    p=sub.add_parser('frame-bag-template',help='Export the saved nominal frame bag outline as a 1:1 SVG')
+    p.add_argument('spec',type=Path)
     p=sub.add_parser('cables',help='Edit cable fittings and centerlines')
     p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('rack',help='Edit or remove a rear rack')
@@ -834,6 +836,9 @@ def _main():
         from .brake_evidence import zipp_rear_rotor_seat
         result=zipp_rear_rotor_seat(args.configuration, args.hub_standard, args.offset_mm,
                                    args.uncertainty_mm, args.evidence)
+    elif args.command=='frame-bag-template':
+        print(native_runtime.run('project.frame_bag_template',{'document':json.loads(args.spec.read_text())})['svg'])
+        return
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']

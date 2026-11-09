@@ -1242,6 +1242,8 @@ export const spanish = {
   "library.error.2": "Las medidas del neumático deben usar la misma referencia declarada para la rueda.",
   "library.error.3": "El paso de cadena del componente difiere del de la transmisión existente.",
   "cargo.heading": "Bolsas y cargas",
+  "cargo.bag.templateExport": "Descargar contorno SVG 1:1",
+  "cargo.bag.templateHelp": "Exporta el contorno guardado. Imprime al 100 % y comprueba el segmento de 100 mm. El contorno representa el volumen nominal de la bolsa.",
   "cargo.bag.title": "Bolsa de cuadro",
   "cargo.bag.configure": "Configurar bolsa",
   "cargo.bag.edit": "Editar bolsa",

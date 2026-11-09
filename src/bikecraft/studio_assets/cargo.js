@@ -22,7 +22,7 @@ const errors = {
 };
 const lowerBound = value => number(Math.floor(value * 100) / 100);
 
-export function bindCargo({panel, dialogs, apply, reportFailure}) {
+export function bindCargo({panel, dialogs, apply, exportBag, reportFailure}) {
   const entry = {
     frame_bag: panel.querySelector("#frame-bag-open"),
     rack_load: panel.querySelector("#rack-load-open"),
@@ -30,6 +30,9 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
     pannier_right: panel.querySelector("#pannier-right-open"),
   };
   const summary = panel.querySelector("#cargo-summary");
+  const bagTemplate = panel.querySelector("#frame-bag-template");
+  const exportButton = bagTemplate.querySelector("button");
+  const exportError = bagTemplate.querySelector('[role="alert"]');
   const panniersPanel = panel.querySelector("#panniers-panel");
   const panniersSummary = panel.querySelector("#panniers-summary");
   const template = document.querySelector("#pannier-dialog-template");
@@ -57,8 +60,11 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
   let rack = false;
   let ready = false;
   let busy = false;
+  let exporting = false;
 
   function updateButtons() {
+    bagTemplate.hidden = !solved?.frame_bag;
+    exportButton.disabled = !ready || busy || exporting;
     for (const [kind, dialog] of Object.entries(dialogs)) {
       const enabled = ready && (kind === "frame_bag" || rack);
       entry[kind].disabled = !enabled;
@@ -198,6 +204,21 @@ export function bindCargo({panel, dialogs, apply, reportFailure}) {
       save(kind, values);
     });
   }
+  exportButton.addEventListener("click", async () => {
+    exporting = true;
+    exportError.hidden = true;
+    updateButtons();
+    try {
+      await exportBag();
+    } catch (error) {
+      exportError.textContent = error.message;
+      exportError.hidden = false;
+    } finally {
+      exporting = false;
+      updateButtons();
+      if (document.activeElement === document.body && !bagTemplate.hidden && !exportButton.disabled) exportButton.focus();
+    }
+  });
   custom.addEventListener("change", toggleCustom);
   add.addEventListener("click", () => addVertex([0, 0]).focus());
 

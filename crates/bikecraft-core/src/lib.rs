@@ -160,6 +160,7 @@ pub const OPERATIONS: &[&str] = &[
     "assembly.rack",
     "assembly.cables",
     "assembly.cargo",
+    "project.frame_bag_template",
     "assembly.mass_properties",
     "component.place",
     "component.library",
@@ -217,8 +218,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name"],
         "project.presets" => &[],
-        "document.normalize" | "frame.solve" | "frame.interfaces" | "frame.connectivity"
-        | "assembly.solve" => &["document"],
+        "document.normalize"
+        | "frame.solve"
+        | "frame.interfaces"
+        | "frame.connectivity"
+        | "assembly.solve"
+        | "project.frame_bag_template" => &["document"],
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
         "project.appearance" => &["document", "appearance"],
@@ -802,6 +807,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             Ok(
                 json!({"document": assembly::apply_geometry(object_member(p,"document")?, p, resources)?}),
             )
+        }
+        "project.frame_bag_template" => {
+            cargo::frame_bag_template(object_member(p, "document")?, resources)
         }
         "assembly.cargo" => Ok(
             json!({"document":assembly::set_cargo(object_member(p,"document")?, member(p,"changes")?, resources)?}),

@@ -345,6 +345,15 @@ def assembly_fenders(document: dict, changes: dict) -> dict:
 
 
 @mcp.tool()
+def frame_bag_template(document: dict) -> dict:
+    """Export the saved nominal frame bag outline as a 1:1 SVG.
+
+    The template includes a bottom-bracket datum and 100 mm scale witness.
+    """
+    return native_runtime.run("project.frame_bag_template", {"document": document})
+
+
+@mcp.tool()
 def assembly_cargo(document: dict, changes: dict | None) -> dict:
     """Edit and resolve a frame bag or rear-rack load envelope.
 
