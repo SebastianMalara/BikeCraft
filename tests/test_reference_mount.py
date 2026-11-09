@@ -129,3 +129,73 @@ async def test_mcp_mounts_supplied_yoke_at_declared_rotated_datum(tmp_path, fixt
             '--target', str(target_file)], env=environment))
         for key in ('measurement', 'placement', 'target_datum', 'matrix_row_major_3x4', 'evidence'):
             assert cli[key] == report[key]
+
+
+def test_clearance_classifier_refuses_unchecked_or_ambiguous_queries():
+    from bikecraft.reference_mount import _classify_clearance
+    base = {'pairs_checked': 1, 'truncated': False, 'unchecked': [], 'overlaps': [],
+            'near': [{'a': 'yoke', 'b': 'disc', 'distance_mm': 2}]}
+    assert _classify_clearance(base, 'yoke', 'disc')['status'] == 'separated'
+    assert _classify_clearance({**base, 'unchecked': [{'a': 'yoke'}]}, 'yoke', 'disc')['status'] == 'unknown'
+    assert _classify_clearance({**base, 'truncated': True}, 'yoke', 'disc')['status'] == 'unknown'
+    assert _classify_clearance({**base, 'near': [{**base['near'][0], 'exact': False}]}, 'yoke', 'disc')['status'] == 'unknown'
+    assert _classify_clearance({**base, 'near': [{**base['near'][0], 'distance_mm': 0}]}, 'yoke', 'disc')['status'] == 'contact_or_near'
+    assert _classify_clearance({**base, 'near': [], 'overlaps': [{'a':'yoke', 'b':'disc', 'volume_mm3': 5}]}, 'yoke', 'disc')['status'] == 'envelope_overlap'
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_supplied_yoke_chainring_envelope_against_analytic_witness(tmp_path):
+    import base64
+    from test_project_tasks import original_yoke
+    from bikecraft import native_runtime
+
+    data = await original_yoke(tmp_path / 'yoke.step')
+    identity = {'origin_mm': [0, 0, 0], 'x_axis': [1, 0, 0],
+                'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}
+    parameters = {'metadata': {'sha256': hashlib.sha256(data).hexdigest(), 'unit': 'mm',
+        'license_id': 'CC0-1.0', 'rights_source_id': 'bikecraft-test',
+        'attribution': 'BikeCraft test', 'datum': identity},
+        'expected_size_mm': [40, 70, 8], 'size_tolerance_mm': .01}
+    document = json.loads(Path('examples/albarda-custom-assembly.json').read_text())
+    document = native_runtime.run('assembly.drivetrain', {'document': document})['document']
+    document['drivetrain']['chainrings'][0].update(outer_diameter_mm=180, thickness_mm=2, chainline_mm=50)
+    environment = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            args = {'document': document, 'parameters': parameters, 'target': identity,
+                    'step_base64': base64.b64encode(data).decode(), 'chainring_id': 'chainring_0_outer'}
+            assert (await session.call_tool('project_task_mount_supplied_yoke', {**args, 'chainring_id': 'chainring_1_outer'})).isError
+            for chainline, status, value_key, expected in [(50, 'separated', 'distance_mm', 14),
+                                                            (30, 'envelope_overlap', 'overlap_volume_mm3', 640),
+                                                            (36, 'contact_or_near', 'distance_mm', 0)]:
+                document['drivetrain']['chainrings'][0]['chainline_mm'] = chainline
+                response = await session.call_tool('project_task_mount_supplied_yoke', args)
+                assert not response.isError, response
+                report = decode_result(response)
+                clearance = report['evidence']['chainring_envelope']
+                assert clearance['status'] == status
+                assert clearance[value_key] == pytest.approx(expected, abs=.001)
+                assert clearance['envelope']['center_mm'] == [0, -chainline, 0]
+                with ZipFile(report['native']) as archive:
+                    assert hashlib.sha256(archive.read(f'blobs/{parameters["metadata"]["sha256"]}.step')).hexdigest() == parameters['metadata']['sha256']
+
+    # Exercise the same optional selection through the CLI.
+    document['drivetrain']['chainrings'][0]['chainline_mm'] = 50
+    document_file, params_file, target_file = (tmp_path / name for name in ('assembly.json', 'yoke-params.json', 'datum.json'))
+    document_file.write_text(json.dumps(document))
+    params_file.write_text(json.dumps(parameters))
+    target_file.write_text(json.dumps(identity))
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
+        str(document_file), str(tmp_path / 'yoke.step'), '--parameters', str(params_file),
+        '--target', str(target_file), '--chainring-id', 'chainring_0_outer'], env=environment))
+    assert cli['evidence']['chainring_envelope']['status'] == 'separated'
+    assert cli['evidence']['chainring_envelope']['distance_mm'] == pytest.approx(14, abs=.001)
+    mesh = tmp_path / 'published.obj'
+    subprocess.run(['solidcraft-cli', 'run', '--in', cli['native'], '--out', str(mesh), '--quiet'],
+                   check=True, timeout=60)
+    objects = [line for line in mesh.read_text().splitlines() if line.startswith('o ')]
+    assert any('yoke' in line.lower() for line in objects)
+    assert all('BikeCraft_envelope_' not in line for line in objects)

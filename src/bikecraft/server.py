@@ -525,13 +525,15 @@ async def project_task_import_yoke(document: dict, parameters: YokeImport, step_
 
 @mcp.tool()
 async def project_task_mount_supplied_yoke(document: dict, parameters: YokeImport,
-                                            target: AssetDatum, step_base64: str) -> dict:
+                                            target: AssetDatum, step_base64: str,
+                                            chainring_id: str | None = None) -> dict:
     """Verify and position a supplied STEP in a separate CAD study.
 
     Source and target datums and rights are user-declared. The frame and stays
-    remain unchanged; fit, clearance, mating and strength are not evaluated.
+    remain unchanged. Optionally check a resolved chainring outer envelope by
+    ID; this is not a physical fit, collision, mating or strength certification.
     """
-    return await mount_supplied_yoke(document, parameters, target, _supplied_bytes(step_base64))
+    return await mount_supplied_yoke(document, parameters, target, _supplied_bytes(step_base64), chainring_id)
 
 
 @mcp.tool()
