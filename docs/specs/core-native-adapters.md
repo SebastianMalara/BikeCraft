@@ -68,6 +68,13 @@ alla CLI e a MCP; il browser confronta il documento e le tre misure sopra.
 Il preset MCP del CSV usa una cartella temporanea isolata. Il rapporto
 indica i singoli casi verificati, non la compatibilità di ogni progetto.
 
+Per la fixture strada riaperta, la CLI `miter`, lo strumento MCP `frame_miter`
+e il core WASM nel browser esportano inoltre lo stesso PDF A4 per il giunto
+`top_head`: la prova confronta i byte e i metadati di sorgente, destinazione ed
+export restituiti da MCP e WASM. Un nome di giunto non valido viene rifiutato
+da tutti e tre; i meccanismi e i messaggi di errore possono differire. Questa
+prova non copre tutti i giunti, formati o progetti.
+
 Questa prova usa il binario incluso nella wheel. Il confronto delle altre
 operazioni e viste rimane
 nel [test di parità WASM](core-wasm-studio.md#verifica-e-misure).

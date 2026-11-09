@@ -342,6 +342,15 @@ async function reopenProject(page, name, buffer, open = () => page.locator('#ope
 
 async function legacyProjectReplay(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
+  let resources;
+  if (installedWheelWitness) {
+    await page.route('**/api/project', async route => {
+      const response = await route.fetch();
+      const bootstrap = await response.json();
+      resources = bootstrap.core_resources_json;
+      await route.fulfill({ response });
+    });
+  }
   const fixtures = [
     '../tests/fixtures/core_contract/v1/legacy_road.json',
     '../examples/step-through-study.json',
@@ -352,6 +361,14 @@ async function legacyProjectReplay(browser) {
     await observeProjectPreview(page);
     await page.goto(studioUrl.href);
     await waitReady(page);
+    if (installedWheelWitness) {
+      assert.ok(resources);
+      await page.evaluate(async resources => {
+        const module = await import('/wasm/bikecraft_wasm.js');
+        await module.default();
+        window.__miterWitnessEngine = new module.Engine(resources);
+      }, resources);
+    }
     const attemptedRequests = [];
     page.on('request', (request) => attemptedRequests.push(request.url()));
     await page.context().setOffline(true);
@@ -388,7 +405,21 @@ async function legacyProjectReplay(browser) {
       assert.deepEqual(saved, preview.document, name + ' download');
       assert.deepEqual(await reopenProject(page, download.suggestedFilename(), bytes), preview, name + ' reopen');
       assert.equal(await drawing(page), rendered, name + ' side drawing');
-      cases.push({ name, source, saved, preview });
+      let miter, miterInvalid;
+      if (installedWheelWitness && name === 'legacy_road.json') {
+        miter = await page.evaluate(document => JSON.parse(window.__miterWitnessEngine.execute(JSON.stringify({
+          contract_version: 1, operation: 'frame.miter', request_id: 'wheel-miter',
+          payload: {document, joint: 'top_head', template_format: 'pdf', paper: 'a4'},
+        }))), saved);
+        assert.equal(miter.engine.id, 'rust-wasm');
+        assert.equal(miter.ok, true);
+        miterInvalid = await page.evaluate(document => JSON.parse(window.__miterWitnessEngine.execute(JSON.stringify({
+          contract_version: 1, operation: 'frame.miter', request_id: 'wheel-miter-invalid',
+          payload: {document, joint: 'invalid_joint', template_format: 'pdf', paper: 'a4'},
+        }))), saved);
+        assert.equal(miterInvalid.ok, false);
+      }
+      cases.push({ name, source, saved, preview, ...(miter ? {miter, miterInvalid} : {}) });
     }
     assert.deepEqual(attemptedRequests, []);
     return cases;

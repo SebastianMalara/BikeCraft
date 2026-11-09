@@ -76,3 +76,30 @@ async def test_import_witness_rejects_mcp_document_mismatch(monkeypatch,tmp_path
     replies[key]={'document':{}} if kind=='bcad' else {'results':[{'document':{}}]}
     with pytest.raises(AssertionError,match='imported documents differ'):
         await verifier.check_imports('cli',tmp_path,{},[witness],FakeSession(replies))
+
+
+@pytest.mark.asyncio
+async def test_miter_witness_rejects_mismatched_export(monkeypatch, tmp_path):
+    import base64
+    pdf = b'%PDF-test'
+    encoded = base64.b64encode(pdf).decode()
+    fields = {'source': {'kind': 'round'}, 'target': {'kind': 'round'},
+              'template_export': {'content_base64': encoded}}
+    browser = {'ok': True, 'engine': {'id': 'rust-wasm'},
+               'result': {**fields, 'template_svg': '<svg/>'}}
+    witness = [{'name': 'legacy_road.json', 'saved': {}, 'miter': browser,
+                'miterInvalid': {'ok': False}}]
+    class MiterSession:
+        async def call_tool(self, name, payload):
+            assert name == 'frame_miter'
+            if payload['joint'] == 'invalid_joint':
+                return SimpleNamespace(isError=True)
+            return SimpleNamespace(isError=False, payload={**fields, 'template_available': True})
+    monkeypatch.setattr(verifier, 'decode_result', lambda response: response.payload)
+    monkeypatch.setattr(verifier.subprocess, 'check_output', lambda *args, **kwargs: pdf)
+    monkeypatch.setattr(verifier.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(returncode=2, stdout=b''))
+    report = await verifier.check_miter('cli', tmp_path, {}, witness, MiterSession())
+    assert report['cli_mcp_wasm_pdf_equal'] and report['invalid_joint_rejected']
+    browser['result']['template_export'] = {'content_base64': base64.b64encode(b'%PDF-other').decode()}
+    with pytest.raises(AssertionError, match='Miter PDFs differ'):
+        await verifier.check_miter('cli', tmp_path, {}, witness, MiterSession())

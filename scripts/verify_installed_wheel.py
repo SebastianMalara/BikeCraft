@@ -2,6 +2,7 @@
 """Verify offline editing, legacy reopens and host imports in an installed wheel."""
 import argparse
 import asyncio
+import base64
 import hashlib
 import json
 import math
@@ -104,6 +105,41 @@ async def check_legacy(cli, working, env, witnesses, session):
     return results
 
 
+async def check_miter(cli, working, env, witnesses, session):
+    witness = next(item for item in witnesses if item['name'] == 'legacy_road.json')
+    document = witness['saved']
+    browser = witness['miter']
+    assert browser['ok'] and browser['engine']['id'] == 'rust-wasm'
+    result = browser['result']
+    document_file = working / 'miter-project.json'
+    document_file.write_text(json.dumps(document, ensure_ascii=False), encoding='utf-8')
+    cli_pdf = subprocess.check_output([cli, 'miter', document_file, 'top_head',
+                                       '--format', 'pdf', '--paper', 'a4'],
+                                      cwd=working, env=env, timeout=20)
+    response = await asyncio.wait_for(session.call_tool('frame_miter', {
+        'document': document, 'joint': 'top_head', 'output': 'pdf', 'paper': 'a4',
+    }), timeout=20)
+    assert not response.isError, 'MCP miter failed'
+    mcp = decode_result(response)
+    browser_pdf = base64.b64decode(result['template_export']['content_base64'], validate=True)
+    mcp_pdf = base64.b64decode(mcp['template_export']['content_base64'], validate=True)
+    assert cli_pdf.startswith(b'%PDF-') and cli_pdf == mcp_pdf == browser_pdf, 'Miter PDFs differ'
+    for key in ('source', 'target', 'template_export'):
+        assert mcp[key] == result[key], f'Miter {key} differs'
+    assert mcp['template_available'] and result['template_svg'] is not None
+    invalid = subprocess.run([cli, 'miter', document_file, 'invalid_joint', '--format', 'pdf',
+                              '--paper', 'a4'], cwd=working, env=env, capture_output=True, timeout=20)
+    assert invalid.returncode != 0 and not invalid.stdout, 'CLI accepted invalid joint'
+    invalid_mcp = await asyncio.wait_for(session.call_tool('frame_miter', {
+        'document': document, 'joint': 'invalid_joint', 'output': 'pdf', 'paper': 'a4',
+    }), timeout=20)
+    assert invalid_mcp.isError and not witness['miterInvalid']['ok'], 'Invalid joint accepted'
+    return {'fixture': witness['name'], 'joint': 'top_head', 'format': 'pdf', 'paper': 'a4',
+            'pdf_sha256': hashlib.sha256(cli_pdf).hexdigest(),
+            'cli_mcp_wasm_pdf_equal': True, 'mcp_wasm_fields': ['source', 'target', 'template_export'],
+            'invalid_joint_rejected': True}
+
+
 async def check_imports(cli, working, env, witnesses, session):
     root = SCRIPTS.parent
     results = []
@@ -166,6 +202,7 @@ async def check_hosts(cli, mcp, working, env, witness):
                 session.call_tool("core_execute", {"request": request}), timeout=20))
             legacy = await check_legacy(cli, working, env, witness["legacy"], session)
             imports = await check_imports(cli, working, env, witness["imports"], session)
+            miter = await check_miter(cli, working, env, witness["legacy"], session)
 
     assert cli_reply == mcp_reply, "Installed CLI and MCP responses differ"
     assert {row["fixture"] for row in legacy} == {
@@ -194,11 +231,13 @@ async def check_hosts(cli, mcp, working, env, witness):
         "wheelbase_mm": native["metrics"]["wheelbase"],
         "legacy_browser_reopens": legacy,
         "host_import_replays": imports,
+        "legacy_miter_pdf": miter,
         "comparison_scope": {
             "cli_mcp_preview": "exact native response envelope for each listed fixture",
             "browser_preview": ["document", "controls.reach", "controls.stack", "metrics.wheelbase"],
             "host_import": "exact CLI/MCP imported document for each listed input and preset",
             "host_import_implementation": "Python host adapters",
+            "miter": "legacy road top-head A4 PDF: exact CLI/MCP/WASM bytes and MCP/WASM source, target and export metadata",
             "limits": ["Only the listed legacy and import fixtures are covered.",
                        "Browser comparison does not compare every preview field or every operation.",
                        "This report does not establish readiness to remove the Python reference solver."],
