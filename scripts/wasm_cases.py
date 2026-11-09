@@ -339,7 +339,7 @@ def main():
     add('front-end', 'assembly.front_end', {'document': assembly})
     library = json.loads((ROOT / 'src/bikecraft/data/component_library.json').read_text())
     preset_collection = {'library_version': 1, 'presets': library['presets']}
-    slots = {row['family']: (row['slots'][0] if row['slots'] else 'cable_guide:guide-a' if row['family']=='cable_guide' else 'cable_port:port-a' if row['family']=='cable_port' else 'cable_stop:stop-a' if row['family']=='cable_stop' else 'accessory_cage:cage-a' if row['family']=='bottle_cage' else 'accessory_mount:bottle-a') for row in library['families']}
+    slots = {row['family']: (row['slots'][0] if row['slots'] else 'cable_guide:guide-a' if row['family']=='cable_guide' else 'cable_port:port-a' if row['family']=='cable_port' else 'cable_stop:stop-a' if row['family']=='cable_stop' else 'accessory_boss:boss-a' if row['family']=='accessory_boss' else 'accessory_cage:cage-a' if row['family']=='bottle_cage' else 'accessory_mount:bottle-a') for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
     tire_preset = next(preset for preset in library['presets'] if preset['family'] == 'tire')
@@ -433,6 +433,12 @@ def main():
             add('library-guide-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
             narrow_guide=copy.deepcopy(preset);narrow_guide['parameters']['width_mm']=2
             add('library-guide-route-incompatible','component.apply',{'document':target,'slot':slot,'preset':narrow_guide})
+        elif preset['family'] == 'accessory_boss':
+            target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'boss-a','equipment':'bosses'}]}})['result']['document']
+            add('library-boss-extract', 'component.extract', {'document':target,'slot':slot,'id':'boss-copy','name':'Boss copy'})
+            add('library-boss-no-target', 'component.apply', {'document':road,'slot':slot,'preset':preset})
+            unaligned = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'boss-a','equipment':'cage','count':1}]}})['result']['document']
+            add('library-boss-unaligned', 'component.apply', {'document':unaligned,'slot':slot,'preset':preset})
         elif preset['family'] == 'bottle_cage':
             target = execute({'contract_version':1,'operation':'assembly.accessories','payload':{'document':road,'mounts':[{'id':'cage-a','equipment':'cage','bottle_offset_mm':-12}]}})['result']['document']
             add('library-cage-extract', 'component.extract', {'document':target,'slot':slot,'id':'cage-copy','name':'Cage copy'})

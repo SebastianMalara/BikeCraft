@@ -1048,3 +1048,29 @@ def test_cage_bottle_binding_replacement_is_explicit(engine):
     assert 'accessory_mount:main' not in outcome['document']['component_presets']
     assert 'accessory_cage:main' in outcome['document']['component_presets']
     assert 'The previous bottle or cage preset binding will be replaced.' in outcome['warnings']
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_accessory_boss_preset_preserves_pattern_and_cage_binding(engine):
+    mounts=[{'id':'main','equipment':'cage','count':2,'boss_diameter_mm':8,'boss_height_mm':4,'clock_deg':45,'bottle_offset_mm':-10},
+            {'id':'other','equipment':'bosses','count':1,'distance_mm':4.5,'boss_diameter_mm':7}]
+    source=call(engine,'assembly.accessories',{'document':frame(),'mounts':mounts})['document']
+    source=call(engine,'component.apply',{'document':source,'slot':'accessory_cage:main','preset':preset('bottle_cage')})['document']
+    before=copy.deepcopy(source); slot='accessory_boss:main';item=preset('accessory_boss')
+    result=call(engine,'component.apply',{'document':source,'slot':slot,'preset':item})['document']
+    assert source==before and result['accessories'][1]==before['accessories'][1]
+    for key in ('id','equipment','count','tube','distance_mm','spacing_mm','clock_deg','bottle_offset_mm','bottle_diameter_mm'):
+        assert result['accessories'][0][key]==before['accessories'][0][key]
+    assert result['accessories'][0]['boss_diameter_mm']==10 and result['accessories'][0]['boss_height_mm']==6
+    assert 'accessory_cage:main' in result['component_presets']
+    assert call(engine,'component.extract',{'document':result,'slot':slot,'id':'copy','name':'Copy'})['preset']['parameters']==item['parameters']
+    assert all(b['status']=='matching' for b in call(engine,'component.inspect',{'document':result})['bindings'])
+    call(engine,'component.apply',{'document':result,'slot':'accessory_boss:other','preset':item},ok=False)
+    assert result['accessories'][1]['boss_diameter_mm']==7
+    call(engine,'component.apply',{'document':result,'slot':'accessory_boss:missing','preset':item},ok=False)
+    unaligned=copy.deepcopy(result);unaligned['accessories'][0]['count']=1
+    call(engine,'component.apply',{'document':unaligned,'slot':slot,'preset':item},ok=False)
+    assert unaligned['accessories'][0]['boss_diameter_mm']==10
+    stale=copy.deepcopy(result);stale['accessories']=stale['accessories'][1:]
+    assert all(b['status']=='missing_target' for b in call(engine,'component.inspect',{'document':stale})['bindings'])
+    removed=call(engine,'assembly.accessories',{'document':result,'mounts':[mounts[1]]})['document']
+    assert slot not in removed.get('component_presets',{}) and 'accessory_cage:main' not in removed.get('component_presets',{})

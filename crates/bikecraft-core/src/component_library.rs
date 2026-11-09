@@ -53,6 +53,16 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
         }
         return None;
     }
+    if let Some(id) = slot.strip_prefix("accessory_boss:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "accessory_boss");
+        }
+        return None;
+    }
     if let Some(id) = slot.strip_prefix("accessory_cage:") {
         let mut chars = id.bytes();
         if id.len() <= 32
@@ -426,7 +436,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
         }
-        "bottle" | "bottle_cage" => {
+        "bottle" | "bottle_cage" | "accessory_boss" => {
             let mut mount = value["parameters"].clone();
             mount["id"] = json!("preset");
             let item: crate::accessories::Mount = parse(mount)?;
@@ -603,6 +613,16 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             })
             .ok_or_else(|| {
                 CoreError::geometry("Configure the selected cable guide before applying a preset.")
+            })?
+    } else if name == "accessory_boss" {
+        let id = slot.strip_prefix("accessory_boss:").unwrap();
+        document["accessories"]
+            .as_array()
+            .and_then(|mounts| mounts.iter().find(|m| m["id"] == id))
+            .ok_or_else(|| {
+                CoreError::geometry(
+                    "Configure the selected accessory mount before applying a boss preset.",
+                )
             })?
     } else if name == "bottle_cage" {
         let id = slot.strip_prefix("accessory_cage:").unwrap();
@@ -798,6 +818,7 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                         "unsupported_generator"
                     } else if (slot.starts_with("accessory_mount:")
                         || slot.starts_with("accessory_cage:")
+                        || slot.starts_with("accessory_boss:")
                         || slot.starts_with("cable_guide:")
                         || slot.starts_with("cable_port:")
                         || slot.starts_with("cable_stop:"))
@@ -919,7 +940,7 @@ pub fn apply(
     if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
         parameters(&doc, slot)?;
     }
-    if family == "bottle" || family == "bottle_cage" {
+    if family == "bottle" || family == "bottle_cage" || family == "accessory_boss" {
         parameters(&doc, slot)?;
     }
     if slot == "hub_rear" {
@@ -1090,6 +1111,7 @@ pub fn apply(
         && family != "cable_stop"
         && family != "bottle"
         && family != "bottle_cage"
+        && family != "accessory_boss"
         && family != "frame_bag"
         && family != "frame_pump"
         && family != "fender"
@@ -1113,9 +1135,11 @@ pub fn apply(
         let guide = guides.iter_mut().find(|g| g["id"] == id).unwrap();
         guide.as_object_mut().unwrap().extend(component.clone());
         assembly::set_cables(&doc, &json!({"guides":guides}), resources)?
-    } else if family == "bottle" || family == "bottle_cage" {
+    } else if family == "bottle" || family == "bottle_cage" || family == "accessory_boss" {
         let id = slot
-            .strip_prefix(if family == "bottle_cage" {
+            .strip_prefix(if family == "accessory_boss" {
+                "accessory_boss:"
+            } else if family == "bottle_cage" {
                 "accessory_cage:"
             } else {
                 "accessory_mount:"
@@ -1147,15 +1171,28 @@ pub fn apply(
             "Rack load must remain within the rack deck. Adjust the load position or dimensions.",
         );
     }
-    if family == "bottle_cage" {
-        let id = slot.strip_prefix("accessory_cage:").unwrap();
-        let solved = assembly::solve(&doc, resources)?;
-        let aligned = solved["accessories"]["mounts"]
-            .as_array()
-            .and_then(|rows| rows.iter().find(|row| row["id"] == id))
-            .is_some_and(|row| row["equipment_status"] == "aligned");
-        if !aligned {
-            return error("Configure aligned cage bosses before applying the preset.");
+    if family == "bottle_cage" || family == "accessory_boss" {
+        let id = slot
+            .strip_prefix(if family == "bottle_cage" {
+                "accessory_cage:"
+            } else {
+                "accessory_boss:"
+            })
+            .unwrap();
+        let bosses_only = family == "accessory_boss"
+            && doc["accessories"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+                .is_some_and(|row| row["equipment"] == "bosses");
+        if !bosses_only {
+            let solved = assembly::solve(&doc, resources)?;
+            let aligned = solved["accessories"]["mounts"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+                .is_some_and(|row| row["equipment_status"] == "aligned");
+            if !aligned {
+                return error("Configure aligned cage bosses before applying the preset.");
+            }
         }
     }
     if matches!(family, "wheel" | "tire") {
@@ -1269,6 +1306,9 @@ pub fn apply(
         warnings.push(
             "Generic cable guide envelope only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "accessory_boss" {
+        warnings.push("Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified.");
     }
     if family == "bottle_cage" {
         warnings.push("Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified.");

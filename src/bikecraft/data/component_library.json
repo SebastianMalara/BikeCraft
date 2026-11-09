@@ -373,6 +373,17 @@
       "slot_pattern": "accessory_mount:<id>"
     },
     {
+      "family": "accessory_boss",
+      "label": "Boss generico",
+      "slots": [],
+      "parameter_fields": [
+        "boss_diameter_mm",
+        "boss_height_mm"
+      ],
+      "generator_version": "accessories-0.1.0",
+      "slot_pattern": "accessory_boss:<id>"
+    },
+    {
       "family": "bottle_cage",
       "label": "Gabbia per borraccia",
       "slots": [],
@@ -1776,6 +1787,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic bottle envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-accessory-boss",
+      "revision": 1,
+      "name": "Boss generico",
+      "family": "accessory_boss",
+      "generator_version": "accessories-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "boss_diameter_mm": 10.0,
+        "boss_height_mm": 6.0
+      },
+      "evidence": {
+        "/parameters/boss_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified."
+        },
+        "/parameters/boss_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified."
         }
       }
     },

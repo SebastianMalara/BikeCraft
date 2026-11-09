@@ -199,3 +199,11 @@ che determinano il proxy generico. Preserva attacchi e posa e richiede boss
 allineati nel modello. Non verifica la forma della gabbia reale né la
 compatibilità o il montaggio fisico. Un precedente legame borraccia per lo
 stesso ID è sostituito esplicitamente; rimuovendo l'attacco si rimuove il legame.
+
+
+Il preset `accessory_boss:<id>` trasferisce diametro esterno e altezza del
+boss a un attacco esistente, indipendentemente dall'accessorio montato.
+Conserva posizione, numero e interasse dei boss e convive con il preset della
+gabbia o borraccia. Il foro nominale di 5 mm è parte fissa del modello;
+filettatura, montaggio e compatibilità fisica non sono verificati. La
+risoluzione controlla che i boss rimangano entro il tratto utile del tubo.

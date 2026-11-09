@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "accessory_boss", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -25,10 +25,10 @@ const fields = new Set([
   "seat_sleeve", "seat_sleeve_lower", "rear_triangle", "bridges", "diameter_mm", "wall_mm", "dropouts", "plate_length_mm", "plate_height_mm", "plate_thickness_mm", "cargo", "frame_bag", "gap_mm", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
   "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
-  "accessories", "bottle_diameter_mm", "bottle_height_mm", "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
+  "accessories", "boss_diameter_mm", "boss_height_mm", "bottle_diameter_mm", "bottle_height_mm", "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
 ]);
 const familyName = id => families.has(id) ? text("library.family." + id) : id;
-const slotName = id => id.startsWith("accessory_cage:") ? id.slice("accessory_cage:".length) : id.startsWith("cable_stop:") ? id.slice("cable_stop:".length) : id.startsWith("cable_port:") ? id.slice("cable_port:".length) : id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
+const slotName = id => id.startsWith("accessory_boss:") ? id.slice("accessory_boss:".length) : id.startsWith("accessory_cage:") ? id.slice("accessory_cage:".length) : id.startsWith("cable_stop:") ? id.slice("cable_stop:".length) : id.startsWith("cable_port:") ? id.slice("cable_port:".length) : id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
   ["Added generic rack load position assumptions; review the load placement.", "library.warning.rackLoadDefaults"],
@@ -42,6 +42,7 @@ const warningsByMessage = new Map([
   ["Generic rim envelope only; tire and hub compatibility are not certified.", "library.warning.rim"],
   ["Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.", "library.bbShell.warning"],
   ["Generic cable guide envelope only; mounting and compatibility are not verified.", "library.warning.cableGuide"],
+  ["Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified.", "library.warning.accessoryBoss"],
   ["Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified.", "library.warning.bottleCage"],
   ["The previous bottle or cage preset binding will be replaced.", "library.bottleCage.binding"],
   ["Generic bottle envelope only; mounting and compatibility are not verified.", "library.warning.bottle"],
@@ -96,6 +97,7 @@ const errorMessages = new Map([
   ["Seat sleeve must stay on the lower straight segment", "sleeve.lowerFit"],
   ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
   ["Configure the selected cable guide before applying a preset.", "library.cableGuide.noTarget"],
+  ["Configure the selected accessory mount before applying a boss preset.", "library.accessoryBoss.noTarget"],
   ["Configure the selected accessory mount as a cage.", "library.bottleCage.noTarget"],
   ["Configure aligned cage bosses before applying the preset.", "library.bottleCage.unaligned"],
   ["Configure the selected accessory mount as a bottle.", "library.bottle.noTarget"],
@@ -184,7 +186,7 @@ function reviewRow(path, description, evidence) {
   value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
-    const note = evidence.note === "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified." ? text("library.warning.bottleCage") : evidence.note === "Generic rack load envelope; restraint, capacity and compatibility are not verified." ? text("library.warning.rackLoad") : evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
+    const note = evidence.note === "Generic boss envelope with nominal 5 mm bore; thread, mounting and compatibility are not verified." ? text("library.warning.accessoryBoss") : evidence.note === "Generic cage based on nominal bottle dimensions; shape, mounting and compatibility are not verified." ? text("library.warning.bottleCage") : evidence.note === "Generic rack load envelope; restraint, capacity and compatibility are not verified." ? text("library.warning.rackLoad") : evidence.note === "Generic cable housing stop envelope; mounting and compatibility are not verified." ? text("library.warning.cableStop") : evidence.note === "Generic cable port envelope; mounting and compatibility are not verified." ? text("library.warning.cablePort") : evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
       ? text("library.evidenceExtracted")
       : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         ? text("library.bbShell.note") : evidence.note;
@@ -452,7 +454,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       status();
       const message = errorMessages.get(failure.message);
       const cable = cableError(failure.message);
-      error(message ? text(message) : cable.key ? text(cable.key, cable.values) : failure.message?.startsWith("Locked geometry fields cannot change:") ? text("fit.locked") : failure.message);
+      error(message ? text(message) : /^Accessory [a-z][a-z0-9-]{0,31} exceeds the usable tube length\.$/.test(failure.message || "") ? text("library.accessoryBoss.lengthError") : cable.key ? text(cable.key, cable.values) : failure.message?.startsWith("Locked geometry fields cannot change:") ? text("fit.locked") : failure.message);
       focus = byId("library-error");
     } finally {
       busy = false;
@@ -477,6 +479,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     if (!personal && preset.id === "generic-cable-stop" && preset.revision === 1) return text("library.builtin.cableStop");
     if (!personal && preset.id === "generic-cable-port" && preset.revision === 1) return text("library.builtin.cablePort");
     if (!personal && preset.id === "generic-cable-guide" && preset.revision === 1) return text("library.builtin.cableGuide");
+    if (!personal && preset.id === "generic-accessory-boss" && preset.revision === 1) return text("library.builtin.accessoryBoss");
     if (!personal && preset.id === "generic-bottle-cage" && preset.revision === 1) return text("library.builtin.bottleCage");
     if (!personal && preset.id === "generic-bottle" && preset.revision === 1) return text("library.builtin.bottle");
     if (!personal && preset.id === "generic-seat-sleeve" && preset.revision === 1) return text("library.builtin.seatSleeve");
@@ -530,18 +533,18 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     const current = catalog.families.find((item) => item.family === family.value);
     const isGuide = current.family === "cable_guide", isPort = current.family === "cable_port", isStop = current.family === "cable_stop";
     const isCable = isGuide || isPort || isStop;
-    const isCage = current.family === "bottle_cage";
-    const dynamic = current.family === "bottle" || isCage || isCable;
+    const isCage = current.family === "bottle_cage", isBoss = current.family === "accessory_boss";
+    const dynamic = current.family === "bottle" || isCage || isBoss || isCable;
     const mounts = isCable ? (currentDocument()?.cables?.guides || []).filter(g => g.kind === (isStop ? "stop" : isPort ? "port" : "guide"))
-      : dynamic ? (currentDocument()?.accessories || []).filter(m => m.equipment === (isCage ? "cage" : "bottle")) : [];
-    const prefix = isStop ? "cable_stop:" : isPort ? "cable_port:" : isGuide ? "cable_guide:" : isCage ? "accessory_cage:" : "accessory_mount:";
+      : dynamic ? (currentDocument()?.accessories || []).filter(m => isBoss || m.equipment === (isCage ? "cage" : "bottle")) : [];
+    const prefix = isStop ? "cable_stop:" : isPort ? "cable_port:" : isGuide ? "cable_guide:" : isBoss ? "accessory_boss:" : isCage ? "accessory_cage:" : "accessory_mount:";
     const slots = dynamic ? mounts.map(m => prefix + m.id) : current.slots;
     slot.replaceChildren(...(dynamic
       ? mounts.map(m => new Option(m.id + " · " + m.tube.replaceAll("_", " "), prefix + m.id))
       : slots.map(id => id === "seat_sleeve" ? localizedOption("library.slot.seatSleeveUpper", id) : families.has(id) ? localizedOption("library.family." + id, id) : new Option(id, id))));
     if (current.study_slot) slot.append(new Option(text("library.battery.studyTarget"), ""));
     if (dynamic) {
-      slot.prepend(new Option(text(mounts.length ? (isStop ? "library.cableStop.choose" : isPort ? "library.cablePort.choose" : isGuide ? "library.cableGuide.choose" : isCage ? "library.bottleCage.choose" : "library.bottle.choose") : (isStop ? "library.cableStop.noTarget" : isPort ? "library.cablePort.noTarget" : isGuide ? "library.cableGuide.noTarget" : isCage ? "library.bottleCage.noTarget" : "library.bottle.noTarget")), ""));
+      slot.prepend(new Option(text(mounts.length ? (isStop ? "library.cableStop.choose" : isPort ? "library.cablePort.choose" : isGuide ? "library.cableGuide.choose" : isBoss ? "library.accessoryBoss.choose" : isCage ? "library.bottleCage.choose" : "library.bottle.choose") : (isStop ? "library.cableStop.noTarget" : isPort ? "library.cablePort.noTarget" : isGuide ? "library.cableGuide.noTarget" : isBoss ? "library.accessoryBoss.noTarget" : isCage ? "library.bottleCage.noTarget" : "library.bottle.noTarget")), ""));
       slot.value = "";
     }
     if (slots.includes(rememberedSlots.get(current.family))) slot.value = rememberedSlots.get(current.family);
