@@ -447,6 +447,62 @@ def test_linuxcnc_virtual_planner_rejects_drill_retract_beyond_z_travel(tmp_path
     assert_y_still(report)
 
 
+def test_linuxcnc_virtual_planner_applies_a_nonzero_g54_offset_to_the_drill_program(tmp_path):
+    """The unchanged drill program must land at program pose + G54 offset in machine coordinates.
+
+    The expected machine poses come from the independent decoder plus the
+    configured offset; the HAL trace is the controller's commanded joint
+    positions, so an ignored offset moves every extreme and the final pose.
+    The offset is preloaded in the parameter file (5221-5224). The generator is
+    unchanged, so the program is still simulation only, and Y (offset 4 but
+    never commanded) must stay at 0. This says nothing about shop offsets.
+    """
+    python = os.environ.get('BIKECRAFT_LINUXCNC_SIMULATOR')
+    if not python:
+        pytest.skip('LinuxCNC virtual XYZA planner is optional')
+    offset = [12.5, 4.0, -3.25, 7.0]
+    (_, program, machine, _), = [case for case in linuxcnc_program_cases(tmp_path) if case[0] == 'top-drill']
+    assert program.startswith('(BIKECRAFT BOSS DRILL SIMULATION ONLY') and 'G54' in program
+    assert not re.search(r'G10|G5[5-9]|G92|G43|G52', program)  # no offset changes inside the program
+    drill = machine['drill']
+    retract, surface = Decimal(str(drill['retract_z_mm'])), Decimal(str(drill['surface_z_mm']))
+    holes = decode_drill(program, retract_z=retract, surface_z=surface)
+    program_x = [float(hole[0]) for hole in holes]
+    program_z = [float(hole[2]) for hole in holes]
+    program_a = [float(hole[1]) for hole in holes]
+    x, y, z, a = offset
+    machine_x = [value + x for value in program_x]
+    machine_z = [float(retract) + z, *(value + z for value in program_z)]
+    machine_a = [value + a for value in program_a]
+    # Axes start at machine zero: the trace extremes include that starting sample.
+    expected = {
+        'minimum_xza': [min(0., *machine_x), min(0., *machine_z), min(0., *machine_a)],
+        'maximum_xza': [max(0., *machine_x), max(0., *machine_z), max(0., *machine_a)],
+        'final': [machine_x[-1], 0., float(retract) + z, machine_a[-1]],
+    }
+    # An ignored offset would land elsewhere, so this comparison can fail.
+    assert expected['maximum_xza'][0] != max(0., *program_x)
+    assert expected['final'][2] != float(retract)
+    witness = Path(__file__).with_name('linuxcnc_planner_witness.py').read_text()
+    result = subprocess.run([python, '-c', witness, json.dumps(offset)], input=program, text=True,
+                            capture_output=True, timeout=175)
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report['g5x_index'] == 1 and report['g5x_offset'] == pytest.approx(offset)
+    assert report['initial'] == report['paused'] == [0., 0., 0., 0.]
+    assert_y_still(report)
+    tolerance = dict(abs=1e-5, rel=0)
+    assert report['final'] == pytest.approx(expected['final'], **tolerance)
+    # X and A reach their targets at HAL's six-decimal resolution. The plunge
+    # depth uses the 0.001 mm tolerance of the zero-offset planner test above,
+    # because the trajectory planner stops a few microns short of the Z target.
+    for extreme in ('minimum_xza', 'maximum_xza'):
+        got, want = report[extreme], expected[extreme]
+        assert [got[0], got[2]] == pytest.approx([want[0], want[2]], abs=2e-6, rel=0)
+        assert got[1] == pytest.approx(want[1], abs=.001, rel=0)
+    assert report['minimum_z_during_index'] >= float(retract) + z - .001
+
+
 def test_real_cli_programs_never_command_y_and_decoders_reject_it(tmp_path):
     """Static Y-axis contract: no simulator, no controller, no machine limits.
 

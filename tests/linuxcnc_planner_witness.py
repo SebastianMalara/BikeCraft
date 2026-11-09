@@ -28,7 +28,7 @@ class ControllerError(RuntimeError):
         self.position = position
 
 
-def configure(directory):
+def configure(directory, g54=None):
     ui = directory / 'wait-ui'
     ui.write_text('#!/bin/sh\nexec sleep 300\n')
     ui.chmod(0o755)
@@ -83,7 +83,9 @@ net change iocontrol.0.tool-change => iocontrol.0.tool-changed
         hal += f'net virtual-{axis} => sampler.0.pin.{index}\n'
     (directory / 'virtual.ini').write_text(ini)
     (directory / 'virtual.hal').write_text(hal)
-    (directory / 'simulation.var').touch()
+    # Parameters 5221-5224 hold the G54 X/Y/Z/A offsets (millimetres and degrees).
+    parameters = ''.join(f'{5221 + index} {value!r}\n' for index, value in enumerate(g54 or ()) )
+    (directory / 'simulation.var').write_text(parameters)
     (directory / 'simulation.tbl').touch()
 
 
@@ -159,6 +161,7 @@ def run(directory, program):
         command.auto(linuxcnc.AUTO_RUN, 0)
         wait_until(lambda: poll(lambda: status.interp_state == linuxcnc.INTERP_PAUSED), 10)
         paused = status.actual_position[:4]
+        offset = dict(g5x_index=status.g5x_index, g5x_offset=list(status.g5x_offset[:4]))
         try:
             with trace_path.open('w') as trace, child(['halsampler', '-t'], trace) as sampler:
                 # Capture the stationary state before resuming, even on immediate rejection.
@@ -175,7 +178,7 @@ def run(directory, program):
             error.evidence = {'phase': 'after_resume', 'initial': initial, 'paused': paused,
                               **summarize(trace_path)}
             raise
-    return {'initial':initial, 'paused':paused, 'final':final, 'seconds':elapsed, **summarize(trace_path)}
+    return {'initial':initial, 'paused':paused, **offset, 'final':final, 'seconds':elapsed, **summarize(trace_path)}
 
 
 def summarize(path):
@@ -215,7 +218,11 @@ with TemporaryDirectory(prefix='bikecraft-motion-') as folder:
     directory = Path(folder)
     os.chdir(directory)
     os.environ["HOME"] = folder
-    configure(directory)
+    # Optional argument: JSON list [X, Y, Z, A] of the G54 offset to preload.
+    g54 = json.loads(sys.argv[1]) if len(sys.argv) > 1 else None
+    if g54 is not None and (len(g54) != 4 or not all(isinstance(v, (int, float)) for v in g54)):
+        raise SystemExit('The G54 offset must be four numbers: X, Y, Z, A.')
+    configure(directory, g54)
     try:
         print(json.dumps(run(directory, sys.stdin.read()), allow_nan=False))
     except ControllerError as error:

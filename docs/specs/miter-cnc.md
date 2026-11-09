@@ -185,6 +185,18 @@ non prova un arresto su finecorsa in movimento, un preflight del generatore né
 una garanzia per altri controller o macchine.
 
 
+Una prova distinta, `test_linuxcnc_virtual_planner_applies_a_nonzero_g54_offset_to_the_drill_program`,
+precarica nel file parametri di LinuxCNC un offset G54 non nullo
+(X 12,5 mm, Y 4 mm, Z −3,25 mm, A 7°) ed esegue il programma di foratura
+generato dalla CLI senza modificarlo. Le pose attese in coordinate macchina
+derivano dal decoder indipendente più l'offset e sono confrontate con la
+traccia HAL (estremi e posa finale): se l'offset fosse ignorato, il test
+fallirebbe, come verificato escludendolo dal testimone. Il controller riporta
+inoltre `g5x_index` 1 e l'offset configurato. Y, mai comandato, resta a 0
+in ogni campione. La prova riguarda solo l'applicazione dell'offset nel
+pianificatore virtuale: il programma resta di sola simulazione e non dice
+nulla su offset di officina, attrezzaggio o macchina reale.
+
 Il test statico `test_real_cli_programs_never_command_y_and_decoders_reject_it`
 non richiede simulatore né controller. Genera via CLI i programmi `gcode`,
 `end-gcode` e `drill-gcode`, verifica che nessuna parola Y compaia e che i
