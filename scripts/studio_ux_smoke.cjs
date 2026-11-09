@@ -1228,6 +1228,7 @@ async function exerciseCableSteering(page) {
   assert.equal(await dropper.locator('li').count(),9);
   assert.equal(await dropper.getByText(/Raggio non raggiungibile/).count(),2);
   await dropper.getByText(/Inviluppo campionato/).waitFor();
+  await dropper.getByText(/Limite esterno continuo/).waitFor();
   const options = dialog.locator('#cable-steering-clearance');
   assert.equal(await options.getAttribute('open'),null);
   assert.equal(await dropper.getByText(/Nessuna borraccia/).count(),0);
@@ -1274,6 +1275,7 @@ async function exerciseCableSteering(page) {
   const failed = results.locator('details').first();
   await failed.locator('summary').press('Enter');
   await failed.getByText('Nessuna posa fattibile campionata: inviluppo non disponibile.').waitFor();
+  await failed.getByText(/Limite esterno continuo/).waitFor();
   await dialog.press('Escape');
 }
 
@@ -1323,6 +1325,7 @@ async function exerciseCableBottleClearance(page) {
   await summary.press('Enter');
   assert.equal(await route.getByText(/water_bottle · Sovrapposizione · luce/).count(),5);
   assert.equal(await route.getByText(/water_bottle · Separata · luce/).count(),4);
+  await route.getByText(/Limite esterno continuo/).waitFor();
   assert.ok(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
   await assertNoHorizontalOverflow(page);
   if (await page.evaluate(() => innerWidth === 390)) {

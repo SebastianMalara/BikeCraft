@@ -91,3 +91,8 @@ che esista una soluzione per ogni angolo o che la guaina mantenga lunghezza
 costante. Non è un volume occupato esatto e non dimostra assenza di collisioni,
 deformazioni o attrito. Gli esiti di fattibilità e interferenza delle singole
 pose rimangono campionati. [Prove](../../tests/test_cable_steering.py)
+
+In Studio il limite continuo compare sotto il riepilogo di ciascuna guaina,
+separato dall’inviluppo campionato. I minimi e i massimi sono arrotondati
+verso l’esterno al decimo di millimetro. I limiti restano visibili anche
+quando nessuna posa campionata è fattibile.

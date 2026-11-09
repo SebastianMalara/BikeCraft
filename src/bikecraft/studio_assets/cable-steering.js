@@ -69,6 +69,10 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
     }
     return list;
   }
+  function boundsText(key, bounds) {
+    return text(key, {min:bounds.min.map(v => number(v, 1)).join(", "),
+      max:bounds.max.map(v => number(v, 1)).join(", ")});
+  }
   function render(report) {
     results.replaceChildren();
     const spacing = document.createElement("p");
@@ -95,10 +99,17 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
       }
       const bounds = document.createElement("p");
       bounds.textContent = route.sampled_envelope_mm
-        ? text("cableStudy.bounds", {min:route.sampled_envelope_mm.min.map(v => number(v, 1)).join(", "),
-          max:route.sampled_envelope_mm.max.map(v => number(v, 1)).join(", ")})
-        : text("cableStudy.noBounds");
+        ? boundsText("cableStudy.bounds", route.sampled_envelope_mm) : text("cableStudy.noBounds");
       detail.append(bounds);
+      if (route.continuous_outer_envelope_mm) {
+        const outer = document.createElement("p");
+        const envelope = route.continuous_outer_envelope_mm;
+        outer.textContent = boundsText("cableStudy.outerBounds", {
+          min:envelope.min.map(value => Math.floor(value * 10) / 10),
+          max:envelope.max.map(value => Math.ceil(value * 10) / 10),
+        });
+        detail.append(outer);
+      }
       const list = document.createElement("ul");
       for (const pose of route.poses) {
         const row = document.createElement("li");
