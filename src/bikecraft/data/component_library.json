@@ -439,6 +439,17 @@
         "width_mm"
       ],
       "generator_version": "cables-0.1.0"
+    },
+    {
+      "family": "cable_port",
+      "label": "Passaggio cavo",
+      "slots": [],
+      "parameter_fields": [
+        "length_mm",
+        "width_mm"
+      ],
+      "generator_version": "cables-0.1.0",
+      "slot_pattern": "cable_port:<id>"
     }
   ],
   "presets": [
@@ -1934,6 +1945,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic cable guide envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-cable-port",
+      "revision": 1,
+      "name": "Passaggio cavo generico",
+      "family": "cable_port",
+      "generator_version": "cables-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "length_mm": 12.0,
+        "width_mm": 5.0
+      },
+      "evidence": {
+        "/parameters/length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable port envelope; mounting and compatibility are not verified."
+        },
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic cable port envelope; mounting and compatibility are not verified."
         }
       }
     }

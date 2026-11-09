@@ -3644,4 +3644,9 @@ export const spanish = {
   "quickDrive.teeth": "{count} dientes",
   "quickDrive.failed": "No se pudo aplicar el cambio. Comprobar las medidas avanzadas y volver a intentar.",
   "quickDrive.noSpace": "No hay espacio para las líneas de cadena adicionales. Revisar las medidas avanzadas y volver a intentar.",
+  "library.family.cable_port": "Paso de cable",
+  "library.builtin.cablePort": "Paso de cable genérico",
+  "library.cablePort.choose": "Elegir un paso",
+  "library.cablePort.noTarget": "Configurar primero un paso de cable",
+  "library.warning.cablePort": "Envolvente genérica. El corte depende del tubo anfitrión; comprobar montaje y compatibilidad.",
 };

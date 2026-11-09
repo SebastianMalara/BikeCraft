@@ -160,3 +160,15 @@ Il preset `rim` contiene BSD, larghezza interna, larghezza esterna e profondità
 ### Mozzo riutilizzabile
 
 La famiglia `hub` trasferisce solo OLD, diametro nominale del corpo e diametro asse a `hub_front` o `hub_rear`, conservando cerchio e pneumatico. La transazione confronta l'OLD posteriore con il telaio e, se la forcella è presente, OLD e asse anteriori con le quote dichiarate. Se è dichiarato il foro del forcellino posteriore, rifiuta un asse più grande del foro; altrimenti il confronto non è disponibile. Questi confronti dimensionali non certificano standard, filettatura, terminali, montaggio o compatibilità. I legami separati di mozzo, cerchio e pneumatico coesistono; il preset della ruota completa li sostituisce tutti conservando le evidenze delle quote invariate.
+
+### Passaggio cavo riutilizzabile
+
+La famiglia `cable_port` applica lunghezza e larghezza a un passaggio esistente
+identificato da `cable_port:<id>`, conservando tipo, canale, tubo, posa e
+percorsi. I parametri incompatibili con la larghezza del cavo o con il dominio
+del passaggio vengono rifiutati senza modificare il progetto. Rimuovere il
+passaggio tramite il normale editor rimuove il legame; un documento legacy con
+destinazione mancante è segnalato come tale. L'inviluppo è generico e non
+certifica montaggio o compatibilità; la rappresentazione può essere soltanto un
+marcatore se il tubo ospite non supporta il taglio CAD. Studio, CLI e MCP usano
+lo stesso preset.

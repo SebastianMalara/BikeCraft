@@ -3644,4 +3644,9 @@ export const portuguese = {
   "quickDrive.teeth": "{count} dentes",
   "quickDrive.failed": "Não foi possível aplicar a alteração. Verifique as medidas avançadas e tente novamente.",
   "quickDrive.noSpace": "Não há espaço para as linhas de corrente adicionais. Reveja as medidas avançadas e tente novamente.",
+  "library.family.cable_port": "Passagem de cabo",
+  "library.builtin.cablePort": "Passagem de cabo genérica",
+  "library.cablePort.choose": "Escolher uma passagem",
+  "library.cablePort.noTarget": "Configure primeiro uma passagem de cabo",
+  "library.warning.cablePort": "Invólucro genérico. O corte depende do tubo anfitrião; verifique montagem e compatibilidade.",
 };

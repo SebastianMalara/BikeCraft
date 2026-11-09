@@ -3644,4 +3644,9 @@ export const messages = {
   "quickDrive.teeth": {"it": "{count} denti", "en": "{count} teeth"},
   "quickDrive.failed": {"it": "Modifica non applicabile. Controlla le quote avanzate e riprova.", "en": "Change could not be applied. Check advanced dimensions and retry."},
   "quickDrive.noSpace": {"it": "Non c’è spazio per le linee catena aggiuntive. Rivedi le quote avanzate e riprova.", "en": "There is no space for the additional chainlines. Review advanced dimensions and retry."},
+  "library.family.cable_port": {"it": "Passaggio cavo", "en": "Cable port"},
+  "library.builtin.cablePort": {"it": "Passaggio cavo generico", "en": "Generic cable port"},
+  "library.cablePort.choose": {"it": "Scegli un passaggio", "en": "Choose a port"},
+  "library.cablePort.noTarget": {"it": "Configura prima un passaggio cavo", "en": "First configure a cable port"},
+  "library.warning.cablePort": {"it": "Inviluppo generico. Il taglio dipende dal tubo ospite; verifica montaggio e compatibilità.", "en": "Generic envelope. Cutting depends on the host tube; check mounting and compatibility."},
 };

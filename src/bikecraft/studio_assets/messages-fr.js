@@ -3644,4 +3644,9 @@ export const french = {
   "quickDrive.teeth": "{count} dents",
   "quickDrive.failed": "Modification impossible. Vérifier les dimensions avancées et réessayer.",
   "quickDrive.noSpace": "Pas assez de place pour les lignes de chaîne supplémentaires. Vérifier les dimensions avancées et réessayer.",
+  "library.family.cable_port": "Passage de câble",
+  "library.builtin.cablePort": "Passage de câble générique",
+  "library.cablePort.choose": "Choisir un passage",
+  "library.cablePort.noTarget": "Configurer d’abord un passage de câble",
+  "library.warning.cablePort": "Enveloppe générique. La découpe dépend du tube hôte ; vérifier montage et compatibilité.",
 };

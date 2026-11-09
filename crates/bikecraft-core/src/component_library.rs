@@ -23,6 +23,16 @@ fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|v| v["family"] == name)
 }
 fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
+    if let Some(id) = slot.strip_prefix("cable_port:") {
+        let mut chars = id.bytes();
+        if id.len() <= 32
+            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        {
+            return family(registry, "cable_port");
+        }
+        return None;
+    }
     if let Some(id) = slot.strip_prefix("cable_guide:") {
         let mut chars = id.bytes();
         if id.len() <= 32
@@ -384,9 +394,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 }
             }
         }
-        "cable_guide" => {
+        "cable_guide" | "cable_port" => {
             let mut guide = value["parameters"].clone();
             guide["id"] = json!("preset");
+            if name == "cable_port" {
+                guide["kind"] = json!("port");
+            }
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
         }
@@ -536,7 +549,15 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         return error("Component slot is not present");
     }
     let name = row["family"].as_str().unwrap();
-    let data = if name == "cable_guide" {
+    let data = if name == "cable_port" {
+        let id = slot.strip_prefix("cable_port:").unwrap();
+        document["cables"]["guides"]
+            .as_array()
+            .and_then(|guides| guides.iter().find(|g| g["id"] == id && g["kind"] == "port"))
+            .ok_or_else(|| {
+                CoreError::geometry("Configure the selected cable port before applying a preset.")
+            })?
+    } else if name == "cable_guide" {
         let id = slot.strip_prefix("cable_guide:").unwrap();
         document["cables"]["guides"]
             .as_array()
@@ -729,7 +750,8 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                     {
                         "unsupported_generator"
                     } else if (slot.starts_with("accessory_mount:")
-                        || slot.starts_with("cable_guide:"))
+                        || slot.starts_with("cable_guide:")
+                        || slot.starts_with("cable_port:"))
                         && parameters(&doc, slot).is_err()
                     {
                         "missing_target"
@@ -845,7 +867,7 @@ pub fn apply(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
     }
-    if family == "cable_guide" {
+    if family == "cable_guide" || family == "cable_port" {
         parameters(&doc, slot)?;
     }
     if family == "bottle" {
@@ -1012,6 +1034,7 @@ pub fn apply(
         edits["brake_changes"] = json!({(side): component.clone()});
     } else if family != "bb_shell"
         && family != "cable_guide"
+        && family != "cable_port"
         && family != "bottle"
         && family != "frame_bag"
         && family != "frame_pump"
@@ -1021,8 +1044,14 @@ pub fn apply(
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "cable_guide" {
-        let id = slot.strip_prefix("cable_guide:").unwrap();
+    doc = if family == "cable_guide" || family == "cable_port" {
+        let id = slot
+            .strip_prefix(if family == "cable_port" {
+                "cable_port:"
+            } else {
+                "cable_guide:"
+            })
+            .unwrap();
         let mut guides = doc["cables"]["guides"].as_array().unwrap().clone();
         let guide = guides.iter_mut().find(|g| g["id"] == id).unwrap();
         guide.as_object_mut().unwrap().extend(component.clone());
@@ -1129,6 +1158,9 @@ pub fn apply(
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "cable_port" {
+        warnings.push("Generic cable port envelope; mounting and compatibility are not verified.");
     }
     if family == "cable_guide" {
         warnings.push(

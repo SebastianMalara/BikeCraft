@@ -3644,4 +3644,9 @@ export const german = {
   "quickDrive.teeth": "{count} Zähne",
   "quickDrive.failed": "Änderung nicht möglich. Erweiterte Maße prüfen und erneut versuchen.",
   "quickDrive.noSpace": "Kein Platz für zusätzliche Kettenlinien. Erweiterte Maße prüfen und erneut versuchen.",
+  "library.family.cable_port": "Kabeldurchführung",
+  "library.builtin.cablePort": "Generische Kabeldurchführung",
+  "library.cablePort.choose": "Durchführung wählen",
+  "library.cablePort.noTarget": "Zuerst eine Kabeldurchführung konfigurieren",
+  "library.warning.cablePort": "Generische Hülle. Der Schnitt hängt vom Wirtsrohr ab; Befestigung und Kompatibilität prüfen.",
 };

@@ -72,6 +72,7 @@ esac
         'scripts/studio_bb_shell_library_smoke.cjs',
         'scripts/studio_bottle_library_smoke.cjs',
         'scripts/studio_cable_guide_library_smoke.cjs',
+        'scripts/studio_cable_port_library_smoke.cjs',
         'scripts/studio_vendor_reference_smoke.cjs',
         'scripts/studio_detached_drawing_smoke.cjs',
         'scripts/studio_worker_recovery.cjs',
