@@ -73,7 +73,7 @@
       "id": "bfs-jbypm3019",
       "url": "https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell",
       "title": "Bicycle Fabrication Supply JBYPM3019 plate yoke kit",
-      "reviewed_on": "2026-10-28"
+      "reviewed_on": "2026-11-09"
     },
     {
       "id": "paragon-dr0079",
@@ -786,26 +786,47 @@
       "source_ids": [
         "bfs-jbypm3019"
       ],
-      "geometry_status": "metadata_only",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
       "dimensions_mm": {
         "plate_thickness": 4.7625,
         "bridge_thickness": 3.175,
         "stay_od": 19,
         "stay_wall": 0.9,
         "reference_bb_width": 73,
-        "reference_bb_od": 38
+        "reference_bb_od": 38,
+        "chainline_min": 52,
+        "q_factor_min": 162
       },
       "angles_deg": {
-        "plate_bend": 30
+        "plate_bend": 30,
+        "plate_bend_tolerance": 0.5
       },
       "material": "4130 plates and bridge; printed 316L stay plugs",
       "mass_g": 170,
+      "field_sources": {
+        "sku": ["bfs-jbypm3019"],
+        "dimensions_mm.plate_thickness": ["bfs-jbypm3019"],
+        "dimensions_mm.bridge_thickness": ["bfs-jbypm3019"],
+        "dimensions_mm.stay_od": ["bfs-jbypm3019"],
+        "dimensions_mm.stay_wall": ["bfs-jbypm3019"],
+        "dimensions_mm.reference_bb_width": ["bfs-jbypm3019"],
+        "dimensions_mm.reference_bb_od": ["bfs-jbypm3019"],
+        "dimensions_mm.chainline_min": ["bfs-jbypm3019"],
+        "dimensions_mm.q_factor_min": ["bfs-jbypm3019"],
+        "angles_deg.plate_bend": ["bfs-jbypm3019"],
+        "angles_deg.plate_bend_tolerance": ["bfs-jbypm3019"],
+        "material": ["bfs-jbypm3019"],
+        "mass_g": ["bfs-jbypm3019"],
+        "compatibility_conditions": ["bfs-jbypm3019"]
+      },
       "compatibility_conditions": [
         "Reference BB 73 x 38 mm; other shells require design adjustment",
         "29 x 2.6 at 415 mm CS; 29 x 2.8 at 420 mm CS; 27.5 x 2.8 at 400 mm CS",
         "Minimum 52 mm chainline and 162 mm Q factor; up to 34T direct mount"
       ],
       "notes": [
+        "Plate and bridge thickness are conversions of 3/16 in and 1/8 in. The plate bend tolerance is symmetric about the nominal angle.",
         "Not an identification of the Albarda yoke. No exact CAD asset included."
       ]
     },

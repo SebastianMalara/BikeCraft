@@ -32,6 +32,7 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
                 if component.geometry_quality is not None}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata',
                         'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
+                        'bfs-jbypm3019':'dimensioned',
                         'hope-pro5-front-100-cl-sp':'dimensioned', 'growtac-equal-flat-140-no-adapter-2022':'dimensioned', 'ritchey-comp-beacon-460':'metadata', 'shimano-br-r8100':'dimensioned', 'shimano-br-r9200':'dimensioned',
                         **{f'shimano-rt-{model}-{diameter}':'dimensioned'
                            for model in ('6b750','cl750') for diameter in (200,220)}}
@@ -67,6 +68,18 @@ def test_paragon_dropout_keeps_direct_and_adapted_rotor_dimensions_separate():
     }
     assert all(dropout.field_sources[f'dimensions_mm.{key}'] == [source.id] for key in dropout.dimensions_mm)
     assert 'separate adapter' in dropout.compatibility_conditions[0]
+
+
+def test_bfs_yoke_records_fit_limits_and_bend_tolerance():
+    catalog = Catalog.model_validate(load_catalog())
+    yoke = next(component for component in catalog.components if component.id == 'bfs-jbypm3019')
+    assert yoke.geometry_quality == 'dimensioned' and yoke.asset is None
+    assert yoke.dimensions_mm == {
+        'plate_thickness': 4.7625, 'bridge_thickness': 3.175, 'stay_od': 19, 'stay_wall': 0.9,
+        'reference_bb_width': 73, 'reference_bb_od': 38, 'chainline_min': 52, 'q_factor_min': 162,
+    }
+    assert yoke.angles_deg == {'plate_bend': 30, 'plate_bend_tolerance': 0.5}
+    assert set(yoke.field_sources['compatibility_conditions']) == {'bfs-jbypm3019'}
 
 
 def test_quality_evidence_and_field_sources():

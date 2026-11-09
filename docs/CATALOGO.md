@@ -45,7 +45,14 @@ mozzo o telaio; verificare le specifiche dei componenti effettivamente scelti.
 
 ## Yoke e forcellini
 
-Per uno yoke servono almeno: famiglia/materiale/processo, interfaccia scatola BB, estremi dei foderi, sezioni e spessori, posizione rispetto al BB, spazio pneumatico/corona e condizioni di chainline/Q-factor. Il kit JBYPM3019 è una prima scheda; non è lo yoke della Nordest.
+Per uno yoke servono famiglia, materiale, processo, interfaccia scatola BB,
+estremi dei foderi, sezioni e spessori, posizione rispetto al BB, spazio per
+pneumatico e corona, linea catena e fattore Q. Il record `dimensioned` del kit
+JBYPM3019 collega alla scheda BFS le quote del grezzo, la piega con la sua
+tolleranza e le condizioni di riferimento. I limiti dichiarati per pneumatici,
+linea catena e fattore Q si riferiscono alle configurazioni del fornitore.
+Posa, giunzioni e ingombro dell'assieme richiedono dati del progetto.
+[Scheda BFS JBYPM3019](https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell).
 
 Per i forcellini servono lato, OLD, asse e filetto, piano di appoggio mozzo,
 coordinate degli attacchi foderi, standard cambio e pinza, eventuale inserto e
