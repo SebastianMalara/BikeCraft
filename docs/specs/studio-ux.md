@@ -1035,6 +1035,19 @@ CLI e MCP restituiscono `rear_member_tire_overlap` con l’identificativo della
 parte. Il profilo nominale riguarda il modello di studio, senza carichi o
 deformazioni della gomma.
 
+### Riscontro Orca sui collegamenti del telaio
+
+Il 9 novembre 2026, su Debian 12 arm64, Orca 43.1 e Chromium 156 hanno
+presentato con sola navigazione da tastiera i nomi e gli stati delle
+sezioni fino a **Mostra rapporto**. La prova ha usato il progetto
+predefinito della wheel Linux con SHA-256
+`a493c6af331e3274a28ea51b52ac406cb241186b6297cb77a2398471f87fe021`.
+All’arrivo del risultato, Orca ha inviato il titolo **Gruppi nominali**
+a Speech Dispatcher e 32 ms dopo il messaggio **Calcolo del rapporto…**.
+L’ordine può interrompere l’annuncio utile. Il monitor audio ha registrato
+segnale durante la richiesta. Restano da verificare l’intelligibilità,
+gli errori, la lettura completa del risultato e gli altri flussi.
+
 ### Contrasto dei campioni segnalati dall’audit
 
 Controllati i colori calcolati dal browser per i campioni segnalati da
