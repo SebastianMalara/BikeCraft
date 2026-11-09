@@ -39,6 +39,95 @@ def _without_comments_and_strings(data: bytes) -> bytes:
     return bytes(out)
 
 
+_UNIT_REF = rb'#([1-9]\d*)'
+_UNIT_LIST = rb'#[1-9]\d*(?:\s*,\s*#[1-9]\d*)*'
+_CONTEXT = re.compile(rb'\bGLOBAL_UNIT_ASSIGNED_CONTEXT\s*\(\s*\(\s*(' + _UNIT_LIST + rb')\s*\)\s*\)')
+_LENGTH_UNIT = rb'\bLENGTH_UNIT\s*\('
+_SI_METRE = re.compile(rb'\bSI_UNIT\s*\(\s*(\.MILLI\.|\$)\s*,\s*\.METRE\.\s*\)')
+_UNIT_TYPE = rb'\b(?:LENGTH_UNIT|PLANE_ANGLE_UNIT|SOLID_ANGLE_UNIT)\s*\('
+_REFERENCE = re.compile(rb'#(\d+)')
+_CONTEXT_COMPONENT = rb'[A-Z][A-Z0-9_]*\s*\((?:[^()]|\([^()]*\))*\)'
+_CONTEXT_ENTITY = re.compile(rb'\(\s*(?:' + _CONTEXT_COMPONENT + rb'\s*)+\)')
+
+
+def _has_millimetre_contexts(entities: dict[bytes, bytes]) -> bool:
+    length_units = {key: value for key, value in entities.items() if re.search(_LENGTH_UNIT, value)}
+    millimetres = []
+    for key, definition in length_units.items():
+        match = _SI_METRE.search(definition)
+        if (not match or len(re.findall(rb'\bSI_UNIT\s*\(', definition)) != 1
+                or len(re.findall(_LENGTH_UNIT, definition)) != 1 or b'CONVERSION_BASED_UNIT' in definition):
+            return False
+        if match[1] == b'.MILLI.':
+            millimetres.append(key)
+    if len(millimetres) != 1:
+        return False
+    millimetre, = millimetres
+
+    found = False
+    for definition in entities.values():
+        if b'GLOBAL_UNIT_ASSIGNED_CONTEXT' not in definition and b'GEOMETRIC_REPRESENTATION_CONTEXT' not in definition:
+            continue
+        if not _CONTEXT_ENTITY.fullmatch(definition):
+            return False
+        components = re.findall(_CONTEXT_COMPONENT, definition)
+        assignments = [item for item in components if item.startswith(b'GLOBAL_UNIT_ASSIGNED_CONTEXT')]
+        geometric = any(item.startswith(b'GEOMETRIC_REPRESENTATION_CONTEXT') for item in components)
+        if len(assignments) > 1 or (geometric and not assignments):
+            return False
+        for assignment in assignments:
+            match = _CONTEXT.fullmatch(assignment)
+            if not match:
+                return False
+            refs = _REFERENCE.findall(match[1])
+            if (len(refs) != len(set(refs)) or set(refs) & length_units.keys() != {millimetre}
+                    or any(len(re.findall(_UNIT_TYPE, entities.get(ref, b''))) != 1 for ref in refs)):
+                return False
+            found = True
+
+    # A secondary SI metre can be part of a derived property unit (e.g. kg/m³).
+    # It must have no other uses, and the property chain must actually be used.
+    extra = length_units.keys() - {millimetre}
+    return found and (not extra or _only_derived_measure_units(entities, extra))
+
+
+def _only_derived_measure_units(entities: dict[bytes, bytes], extra: set[bytes]) -> bool:
+    users: dict[bytes, set[bytes]] = {}
+    for key, definition in entities.items():
+        for ref in _REFERENCE.findall(definition):
+            if ref.startswith(b'0'):
+                return False
+            users.setdefault(ref, set()).add(key)
+    real = rb'[+-]?\d+(?:\.\d*)?(?:E[+-]?\d+)?'
+    element = re.compile(rb'DERIVED_UNIT_ELEMENT\s*\(\s*' + _UNIT_REF + rb'\s*,\s*' + real + rb'\s*\)')
+    derived = re.compile(rb'DERIVED_UNIT\s*\(\s*\(\s*(' + _UNIT_LIST + rb')\s*\)\s*\)')
+    measure = re.compile(
+        rb"MEASURE_REPRESENTATION_ITEM\s*\(\s*''\s*,\s*POSITIVE_RATIO_MEASURE\s*\(\s*" + real
+        + rb'\s*\)\s*,\s*' + _UNIT_REF + rb'\s*\)'
+    )
+    for unit in extra:
+        if unit not in users:
+            return False
+        for member in users[unit]:
+            match = element.fullmatch(entities[member])
+            if not match or match[1] != unit or member not in users:
+                return False
+            for group in users[member]:
+                match = derived.fullmatch(entities[group])
+                if not match or group not in users:
+                    return False
+                refs = _REFERENCE.findall(match[1])
+                if len(refs) != len(set(refs)) or any(
+                    not element.fullmatch(entities.get(ref, b'')) for ref in refs
+                ):
+                    return False
+                for use in users[group]:
+                    match = measure.fullmatch(entities[use])
+                    if not match or match[1] != group:
+                        return False
+    return True
+
+
 def verify_asset_bytes(data: bytes, metadata: dict, *, standalone=False) -> dict:
     asset = AssetProvenance.model_validate(metadata)
     if not isinstance(data, bytes) or not 0 < len(data) <= MAX_ASSET_BYTES:
@@ -72,17 +161,7 @@ def verify_asset_bytes(data: bytes, metadata: dict, *, standalone=False) -> dict
         ):
             raise ValueError('An imported STEP must be self-contained.')
         entities[identifier] = definition
-    length_units = [(identifier, definition) for identifier, definition in entities.items()
-                    if re.search(rb'\bLENGTH_UNIT\s*\(', definition)]
-    contexts = [m.group(1) for definition in entities.values()
-                for m in re.finditer(rb'\bGLOBAL_UNIT_ASSIGNED_CONTEXT\s*\(\s*\(([^)]*)\)\s*\)', definition)]
-    if (len(length_units) != 1 or not contexts or
-        (len(re.findall(rb'\bSI_UNIT\s*\(', length_units[0][1])) != 1 or
-         b'CONVERSION_BASED_UNIT' in length_units[0][1] or
-         not re.search(rb'SI_UNIT\s*\(\s*\.MILLI\.\s*,\s*\.METRE\.\s*\)', length_units[0][1])) or
-        any(length_units[0][0] not in re.findall(rb'#(\d+)', context) or
-            any(ref not in entities or not re.search(rb'\b(?:LENGTH_UNIT|PLANE_ANGLE_UNIT|SOLID_ANGLE_UNIT)\s*\(', entities[ref])
-                for ref in re.findall(rb'#(\d+)', context)) for context in contexts)):
+    if not _has_millimetre_contexts(entities):
         raise ValueError('STEP length unit is missing, ambiguous or not SI millimetres')
     return {'sha256': digest, 'bytes': len(data), 'unit': 'mm',
             'license_id': asset.license_id, 'rights_source_id': asset.rights_source_id,

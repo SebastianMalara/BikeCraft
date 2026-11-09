@@ -70,6 +70,45 @@ def test_unknown_or_ambiguous_step_units_rejected(data):
     with pytest.raises(ValueError): verify_asset_bytes(data, metadata(data))
 
 
+_DERIVED_DENSITY = (
+    b'#3=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));'
+    b'#4=(MASS_UNIT()NAMED_UNIT(*)SI_UNIT(.KILO.,.GRAM.));'
+    b'#5=DERIVED_UNIT_ELEMENT(#3,-3.);'
+    b'#6=DERIVED_UNIT_ELEMENT(#4,1.);'
+    b'#7=DERIVED_UNIT((#5,#6));'
+    b"#8=MEASURE_REPRESENTATION_ITEM('density measure',POSITIVE_RATIO_MEASURE(7850.),#7);"
+)
+_STEP_WITH_DENSITY = STEP.replace(b'#2=', _DERIVED_DENSITY + b'#2=')
+
+
+def test_step_accepts_si_metre_used_only_in_derived_property_unit():
+    result = verify_asset_bytes(_STEP_WITH_DENSITY, metadata(_STEP_WITH_DENSITY), standalone=True)
+    assert result['unit'] == 'mm'
+    assert result['sha256'] == hashlib.sha256(_STEP_WITH_DENSITY).hexdigest()
+
+
+@pytest.mark.parametrize('data', [
+    # Separate metre geometry and mixed geometry both invalidate the whole file.
+    _STEP_WITH_DENSITY.replace(b'#2=', b"#9=(GEOMETRIC_REPRESENTATION_CONTEXT(3)"
+                               b"GLOBAL_UNIT_ASSIGNED_CONTEXT((#3))REPRESENTATION_CONTEXT('',''));#2="),
+    _STEP_WITH_DENSITY.replace(b'CONTEXT((#1))', b'CONTEXT((#1,#3))'),
+    _STEP_WITH_DENSITY.replace(b'GLOBAL_UNIT_ASSIGNED_CONTEXT((#1))', b''),
+    _STEP_WITH_DENSITY.replace(b'CONTEXT((#1))', b'CONTEXT((#1,#1))'),
+    _STEP_WITH_DENSITY.replace(b'CONTEXT((#1))', b'CONTEXT((#1))GLOBAL_UNIT_ASSIGNED_CONTEXT((#1))'),
+    _STEP_WITH_DENSITY.replace(b'CONTEXT((#1))', b'CONTEXT((#1 #1))'),
+    _STEP_WITH_DENSITY.replace(b'.MILLI.,.METRE.', b'$,.METRE.'),
+    _STEP_WITH_DENSITY.replace(b'#2=', b'#9=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));#2='),
+    _STEP_WITH_DENSITY.replace(b'#2=', b'#9=OTHER(GLOBAL_UNIT_ASSIGNED_CONTEXT((#1)));#2='),
+    _STEP_WITH_DENSITY.replace(b'(#5,#6)', b'(#6)'),
+    _STEP_WITH_DENSITY.replace(b'#7);', b'#6);'),
+    _STEP_WITH_DENSITY.replace(b'#2=', b'#9=MEASURE_WITH_UNIT(LENGTH_MEASURE(1.),#3);#2='),
+    _STEP_WITH_DENSITY.replace(b'#2=', b'#9=MEASURE_WITH_UNIT(LENGTH_MEASURE(1.),#03);#2='),
+])
+def test_step_rejects_metre_used_outside_declared_derived_property_unit(data):
+    with pytest.raises(ValueError, match='STEP length unit'):
+        verify_asset_bytes(data, metadata(data), standalone=True)
+
+
 def test_manifest_is_reproducible_and_detects_changes():
     data = load_catalog()
     manifest = catalog_manifest(data)
