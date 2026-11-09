@@ -207,9 +207,9 @@
       "optional_payload_fields": ["profile", "measurements"],
       "result": "pinned road mass-start dimensional limits with model, declared, lower-bound and missing evidence",
       "fixtures": ["road.json", "assembly_flat.json"],
-      "independent_proof": "Ground rotation for unequal mounted tires, inclusive numeric boundaries, and lower bound on overall length.",
+      "independent_proof": "Ground rotation for unequal mounted tires, inclusive numeric boundaries, lower bound on overall length, and declared spoke count and maximum section in the October 2026 profile.",
       "proof_suite": "tests/test_uci.py",
-      "tests": ["test_grounded_axes_and_mounted_tires", "test_declared_boundaries_and_unknown_values", "test_wheel_envelope_can_fail_the_overall_length_limit"],
+      "tests": ["test_grounded_axes_and_mounted_tires", "test_declared_boundaries_and_unknown_values", "test_wheel_envelope_can_fail_the_overall_length_limit", "test_october_spoke_measurements_follow_independent_inclusive_limits"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {

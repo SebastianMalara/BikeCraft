@@ -111,6 +111,10 @@ def main():
         ('uci-frame',road,{}),
         ('uci-assembly',assembly,{}),
         ('uci-declared',road,{'measurements':{'bar_width':410,'saddle_tip_x':-5,'rear_rim_height':67}}),
+        ('uci-october-spokes',assembly,{'profile':'uci-road-mass-2026-10-19','measurements':{
+            'front_spoke_count':12,'rear_spoke_count':11,'front_spoke_section_max':10,'rear_spoke_section_max':10.01}}),
+        ('uci-october-invalid-spokes',road,{'profile':'uci-road-mass-2026-10-19',
+                                           'measurements':{'front_spoke_count':11.5}}),
         ('uci-invalid',road,{'measurements':{'bar_width':True}}),
     ]:
         add(label, 'project.uci', {'document':document,**options})

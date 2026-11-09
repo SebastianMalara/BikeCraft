@@ -347,7 +347,7 @@ def project_fit_apply(
 
 
 @mcp.tool()
-def project_uci(document: dict, profile: Literal["uci-road-mass-2026-02"] = "uci-road-mass-2026-02",
+def project_uci(document: dict, profile: Literal["uci-road-mass-2026-02", "uci-road-mass-2026-10-19"] = "uci-road-mass-2026-02",
                 measurements: dict[str, StrictFloat] | None = None) -> dict:
     """Screen selected UCI road mass-start dimensions. Return model, declared and missing evidence per article."""
     payload = {"document":document, "profile":profile}

@@ -3,6 +3,8 @@ use crate::{assembly, documents, geometry, models, CoreError, CoreResult, Resour
 use serde_json::{json, Value};
 
 const PROFILE: &str = "uci-road-mass-2026-02";
+const OCTOBER_PROFILE: &str = "uci-road-mass-2026-10-19";
+const OCTOBER_SOURCE: &str = "https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5d3842a851946a9d416273b67bd50ae5/1-GEN-20261019-E.pdf";
 const SOURCE: &str = "https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf";
 
 struct Rule {
@@ -167,8 +169,48 @@ const RULES: &[Rule] = &[
     },
 ];
 
+const SPOKE_RULES: &[Rule] = &[
+    Rule {
+        id: "front_spoke_count",
+        article: "1.3.018",
+        label: "Numero di raggi anteriori",
+        group: "wheels",
+        unit: "count",
+        min: Some(12.),
+        max: None,
+    },
+    Rule {
+        id: "rear_spoke_count",
+        article: "1.3.018",
+        label: "Numero di raggi posteriori",
+        group: "wheels",
+        unit: "count",
+        min: Some(12.),
+        max: None,
+    },
+    mm(
+        "front_spoke_section_max",
+        "1.3.018",
+        "Dimensione massima della sezione dei raggi anteriori",
+        "wheels",
+        None,
+        Some(10.),
+    ),
+    mm(
+        "rear_spoke_section_max",
+        "1.3.018",
+        "Dimensione massima della sezione dei raggi posteriori",
+        "wheels",
+        None,
+        Some(10.),
+    ),
+];
+
 impl Rule {
     fn declared_valid(&self, value: f64) -> bool {
+        if self.unit == "count" {
+            return (0. ..=5000.).contains(&value) && value.fract() == 0.;
+        }
         let range = match (self.unit, self.id) {
             ("deg", "saddle_angle") => -90. ..=90.,
             ("deg", _) => 0. ..=90.,
@@ -190,13 +232,21 @@ pub fn check(
     declared: Option<&Value>,
     resources: &Resources,
 ) -> CoreResult<Value> {
-    if profile.is_some_and(|v| v != PROFILE) {
-        return Err(CoreError::new(
-            "validation_error",
-            "/payload/profile",
-            "Profilo UCI non supportato.",
-        ));
-    }
+    let (profile_id, edition, source, added_rules) = match profile {
+        None => (PROFILE, "2026-02-01", SOURCE, &[][..]),
+        Some(value) if value == PROFILE => (PROFILE, "2026-02-01", SOURCE, &[][..]),
+        Some(value) if value == OCTOBER_PROFILE => {
+            (OCTOBER_PROFILE, "2026-10-19", OCTOBER_SOURCE, SPOKE_RULES)
+        }
+        _ => {
+            return Err(CoreError::new(
+                "validation_error",
+                "/payload/profile",
+                "Profilo UCI non supportato.",
+            ))
+        }
+    };
+    let rules = || RULES.iter().chain(added_rules);
     let empty = serde_json::Map::new();
     let declared = match declared {
         None => &empty,
@@ -209,8 +259,7 @@ pub fn check(
         })?,
     };
     for (id, value) in declared {
-        if !RULES
-            .iter()
+        if !rules()
             .any(|rule| rule.id == id && value.as_f64().is_some_and(|v| rule.declared_valid(v)))
         {
             return Err(CoreError::new(
@@ -248,7 +297,7 @@ pub fn check(
     let rear_center = g("rear_center_ground_mm");
     let tire_span = front_center + rear_center + (front + rear) / 2.;
     let mut totals = [0; 3];
-    let rows: Vec<_> = RULES.iter().map(|rule| {
+    let rows: Vec<_> = rules().map(|rule| {
         let model = match rule.id {
             "bb_height" => Some(g("bb_height_mm")),
             "front_center" => Some(front_center),
@@ -278,7 +327,7 @@ pub fn check(
             "basis":basis,"status":status})
     }).collect();
     Ok(json!({
-        "profile":PROFILE,"edition":"2026-02-01","event":"road_mass_start","source":SOURCE,
+        "profile":profile_id,"edition":edition,"event":"road_mass_start","source":source,
         "model_scope":scope,"checks":rows,
         "counts":{"within_limits":totals[0],"outside_limits":totals[1],"needs_measurement":totals[2]},
         "limitations":[

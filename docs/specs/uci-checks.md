@@ -16,13 +16,33 @@ Le misure reali si inseriscono in **Inserisci misure della bici montata** e si a
 | 1.3.018 | Diametri esterni delle ruote e altezze radiali esterne dei cerchi dichiarate. |
 | 1.3.022 | Larghezza del manubrio, distanza interna dei comandi e inclinazione delle leve. |
 
+## Profilo del 19 ottobre 2026
+
+Il profilo `uci-road-mass-2026-10-19` usa il testo consolidato della
+Parte I datato 19 ottobre 2026 (footer E0726), SHA-256
+`8da2e0acd1ff5785f0835afaa6f99a833b51c8db80281b405a98245dba521126`.
+Mantiene gli stessi limiti già coperti e aggiunge due controlli per
+ciascuna ruota nell’art. 1.3.018, p. 75. Per le gare su strada con
+partenza in gruppo, si dichiarano almeno 12 raggi per ruota e la
+dimensione massima della sezione di qualsiasi raggio, al più 10 mm.
+Per un raggio appiattito od ovale vale la dimensione più grande,
+non un diametro equivalente. I campi sono `front_spoke_count`,
+`rear_spoke_count`, `front_spoke_section_max` e
+`rear_spoke_section_max`. Un conteggio è intero e si possono lasciare
+vuote le misure non disponibili. Il rapporto resta parziale e
+separato dall’omologazione delle ruote, dalle prove ISO e
+dall’idoneità complessiva. [Regolamento UCI consolidato, p. 75](https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5d3842a851946a9d416273b67bd50ae5/1-GEN-20261019-E.pdf#page=75)
+
 ## CLI e MCP
 
 ```sh
-bikecraft uci-check bici.json --measurements misure.json
+bikecraft uci-check bici.json --profile uci-road-mass-2026-10-19 --measurements misure.json
 ```
 
-Il tool MCP `project_uci(document, profile, measurements)` restituisce lo stesso rapporto. Il profilo e le misure sono facoltativi. Il JSON delle misure usa gli identificatori riportati nelle righe. Per esempio `{"overall_width":480,"saddle_tip_x":-12,"bar_width":420}`. Le lunghezze sono in millimetri e gli angoli in gradi. **Scarica rapporto JSON** salva profilo, esiti e origine delle misure senza modificare il progetto.
+Il tool MCP `project_uci(document, profile, measurements)` restituisce lo stesso rapporto. Il profilo di ottobre è disponibile tramite CLI, MCP e operazione
+WASM `project.uci`. Studio mantiene il dialogo sul profilo di febbraio,
+che resta anche il predefinito per CLI e MCP. Il profilo e le misure
+sono facoltativi. Il JSON delle misure usa gli identificatori riportati nelle righe. Per esempio `{"overall_width":480,"saddle_tip_x":-12,"bar_width":420}`. Le lunghezze sono in millimetri e gli angoli in gradi. **Scarica rapporto JSON** salva profilo, esiti e origine delle misure senza modificare il progetto.
 
 ## Copertura
 

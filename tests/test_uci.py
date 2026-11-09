@@ -16,6 +16,7 @@ from bikecraft.solidcraft import decode_result
 FIXTURES = Path('tests/fixtures/core_contract/v1')
 ROAD = FIXTURES / 'road.json'
 PROFILE = 'uci-road-mass-2026-02'
+OCTOBER_PROFILE = 'uci-road-mass-2026-10-19'
 
 
 def fixture(path=ROAD):
@@ -90,19 +91,60 @@ def test_wheel_envelope_can_fail_the_overall_length_limit():
     assert rows['overall_length']['status'] == 'outside_limits'
 
 
+def test_october_spoke_measurements_follow_independent_inclusive_limits():
+    document = fixture(FIXTURES / 'assembly_flat.json')
+    historical = report(document, profile=PROFILE)
+    current = report(document, profile=OCTOBER_PROFILE)
+    assert current['profile'] == OCTOBER_PROFILE
+    assert current['edition'] == '2026-10-19'
+    assert current['source'].endswith('/1-GEN-20261019-E.pdf')
+    assert current['event'] == 'road_mass_start'
+    assert current['checks'][:len(historical['checks'])] == historical['checks']
+    assert historical == report(document)
+
+    values = {'front_spoke_count':12, 'rear_spoke_count':11,
+              'front_spoke_section_max':10, 'rear_spoke_section_max':10.01}
+    rows = checks(report(document, profile=OCTOBER_PROFILE, measurements=values))
+    for key, value in values.items():
+        assert rows[key]['article'] == '1.3.018'
+        assert rows[key]['basis'] == 'declared'
+        assert rows[key]['value'] == value
+        assert rows[key]['status'] == ('within_limits' if key.startswith('front') else 'outside_limits')
+        assert checks(current)[key]['status'] == 'needs_measurement'
+    assert rows['front_spoke_count']['unit'] == 'count'
+    assert rows['front_spoke_count']['min'] == 12
+    assert rows['front_spoke_section_max']['unit'] == 'mm'
+    assert rows['front_spoke_section_max']['max'] == 10
+
+    no_spokes = checks(report(document, profile=OCTOBER_PROFILE, measurements={'front_spoke_count':0}))
+    assert no_spokes['front_spoke_count']['status'] == 'outside_limits'
+    for value in (False, '12', 11.5, -1):
+        with pytest.raises(native_runtime.NativeCoreError):
+            report(document, profile=OCTOBER_PROFILE, measurements={'front_spoke_count':value})
+    with pytest.raises(native_runtime.NativeCoreError):
+        report(document, profile=PROFILE, measurements=values)
+
+
 @pytest.mark.asyncio
-async def test_uci_cli_and_mcp(tmp_path):
+@pytest.mark.parametrize('profile', [None, OCTOBER_PROFILE])
+async def test_uci_cli_and_mcp(tmp_path, profile):
     measurements = {'bar_width':410, 'saddle_tip_x':-12}
+    if profile:
+        measurements.update(front_spoke_count=12, rear_spoke_section_max=10.01)
     file = tmp_path/'measurements.json'
     file.write_text(json.dumps(measurements))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
     cli = [sys.executable,'-m','bikecraft.cli','uci-check',str(ROAD),'--measurements',str(file)]
+    options = {}
+    if profile:
+        cli += ['--profile', profile]
+        options['profile'] = profile
     expected = json.loads(subprocess.check_output(cli,env=env))
     parameters = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
-            result = await session.call_tool('project_uci',{'document':fixture(),'measurements':measurements})
+            result = await session.call_tool('project_uci',{'document':fixture(),'measurements':measurements, **options})
             assert not result.isError
             assert decode_result(result) == expected
             for invalid in (True, "400"):
