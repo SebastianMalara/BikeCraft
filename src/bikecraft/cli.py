@@ -548,7 +548,8 @@ def _main():
     approaches = accessory.add_mutually_exclusive_group()
     approaches.add_argument('--boss-cylinder', type=Path, help='Optional named boss and finite cylindrical approach JSON')
     approaches.add_argument('--boss-capsule', type=Path, help='Optional named boss and full capsule approach JSON')
-    approaches.add_argument('--boss-fastener', type=Path, help='Optional named boss and declared axial fastener sweep JSON')
+    accessory.add_argument('--boss-fastener', type=Path,
+                           help='Declared axial fastener sweep JSON, optionally with a tool check at the same boss')
     for mount_parser in (yoke, accessory):
         mount_parser.add_argument('spec', type=Path)
         mount_parser.add_argument('step', type=Path)

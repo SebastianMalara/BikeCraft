@@ -938,9 +938,10 @@ async def project_task_mount_supplied_accessory(document: dict, kind: AccessoryK
     Requires one closed solid in millimetres, matching hash and declared XYZ
     dimensions, rights and source/target datums. Retains the supplied bytes
     alongside the reopened native and STEP study. Placement does not modify
-    the project or establish fit, bolt access or strength. Choose at most one
-    of corridor_check (finite cylinder), capsule_check (including end caps) or
-    fastener_check (declared head and shank cylinders along axial travel).
+    the project or establish physical fit, bolt access or strength. Choose
+    either corridor_check (finite cylinder) or capsule_check (including end
+    caps) for the tool. Add fastener_check for the same boss to check declared
+    head and shank cylinders along axial travel in a separate report.
     """
     return await mount_supplied_accessory(document, kind, parameters, target, _supplied_bytes(step_base64), corridor_check, capsule_check, fastener_check)
 

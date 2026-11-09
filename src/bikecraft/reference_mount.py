@@ -486,15 +486,20 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
     """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
     if kind not in ('cage', 'adapter'):
         raise ValueError('An accessory STEP kind must be cage or adapter.')
+    if corridor_check is not None and capsule_check is not None:
+        raise ValueError('Choose either the cylindrical or capsule approach check.')
+    tool_check = corridor_check or capsule_check
+    if (tool_check is not None and fastener_check is not None
+            and (tool_check.mount_id, tool_check.boss_index) != (fastener_check.mount_id, fastener_check.boss_index)):
+        raise ValueError('Tool and fastener checks must target the same boss.')
     original = _normalize(document)
-    if sum(check is not None for check in (corridor_check, capsule_check, fastener_check)) > 1:
-        raise ValueError('Choose either the cylindrical approach, capsule approach or fastener check.')
-    chosen = corridor_check or capsule_check or fastener_check
+    chosen = tool_check or fastener_check
     corridor = None
     fastener = None
     if chosen is not None:
-        configuration = ({'tool_radius_mm':1, 'approach_length_mm':5} if fastener_check is not None else
-                         {'tool_radius_mm':chosen.tool_radius_mm, 'approach_length_mm':chosen.approach_length_mm})
+        # A fastener-only request still needs the nominal boss datum.
+        configuration = {'tool_radius_mm':tool_check.tool_radius_mm if tool_check else 1,
+                         'approach_length_mm':tool_check.approach_length_mm if tool_check else 5}
         report = native_runtime.run('project.boss_access', {'document':original, 'configuration':configuration})
         matches = [row for row in report['rows'] if row['mount_id'] == chosen.mount_id
                    and row['boss_index'] == chosen.boss_index]

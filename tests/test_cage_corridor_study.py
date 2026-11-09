@@ -154,6 +154,8 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
                 'head_diameter_mm':4, 'head_height_mm':4, 'shank_diameter_mm':2,
                 'shank_length_mm':10, 'insertion_travel_mm':20}
 
+    narrow_tool = config.model_copy(update={'tool_radius_mm':1}).model_dump(mode='json')
+
     # The named MCP route accepts exactly the same declared boss and pose.
     mcp = StdioServerParameters(command=__import__('sys').executable, args=['-m','bikecraft.server'],
                                 env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
@@ -181,6 +183,21 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
             assert fastener_clearance['seated']['status'] == 'separated'
             assert fastener_clearance['insertion_sweep']['status'] == 'separated'
             assert fastener_clearance['insertion_sweep']['distance_mm'] == pytest.approx(9, abs=.001)
+            combined_answer = await session.call_tool('project_task_mount_supplied_accessory', {
+                'document':assembly, 'kind':'cage', 'parameters':parameters.model_dump(mode='json'),
+                'target':datum(5.5).model_dump(mode='json'), 'step_base64':base64.b64encode(data).decode(),
+                'fastener_check':fastener, 'corridor_check':narrow_tool})
+            assert not combined_answer.isError, combined_answer.content
+            combined = decode_result(combined_answer)['evidence']
+            tool = combined['boss_cylinder_clearance']
+            bolt = combined['boss_fastener_clearance']
+            assert tool['status'] == 'separated'
+            assert tool['distance_mm'] == pytest.approx(.5, abs=.001)
+            assert bolt['seated']['distance_mm'] == pytest.approx(12, abs=.001)
+            assert bolt['insertion_sweep']['status'] == 'envelope_overlap'
+            assert tool['cylinder']['start_mm'] == pytest.approx(bolt['boss_face_mm'])
+            assert tool['insertion_direction'] == pytest.approx(bolt['insertion_direction'])
+            assert tool['reference_body'] == bolt['insertion_sweep']['parts']['head']['reference_body']
     for name, value in [('project',assembly), ('parameters',parameters.model_dump(mode='json')),
                         ('target',datum(2).model_dump(mode='json')), ('corridor',config.model_dump(mode='json'))]:
         (tmp_path/f'{name}.json').write_text(json.dumps(value))
@@ -198,12 +215,20 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
 
     (tmp_path/'target-fastener.json').write_text(datum(5.5).model_dump_json())
     (tmp_path/'fastener.json').write_text(json.dumps(fastener))
+    (tmp_path/'narrow-tool.json').write_text(json.dumps(narrow_tool))
     fastener_cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'mount-accessory', 'cage',
         str(tmp_path/'project.json'), str(source), '--parameters', str(tmp_path/'parameters.json'),
-        '--target', str(tmp_path/'target-fastener.json'), '--boss-fastener', str(tmp_path/'fastener.json')],
+        '--target', str(tmp_path/'target-fastener.json'), '--boss-fastener', str(tmp_path/'fastener.json'),
+        '--boss-capsule', str(tmp_path/'narrow-tool.json')],
         check=True, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())})
     mounted_fastener = json.loads(fastener_cli.stdout)
     fastener_clearance = mounted_fastener['evidence']['boss_fastener_clearance']
+    tool_capsule = mounted_fastener['evidence']['boss_capsule_clearance']
+    assert tool_capsule['status'] == 'separated'
+    assert tool_capsule['distance_mm'] == pytest.approx(.5, abs=.001)
+    assert tool_capsule['capsule']['start_mm'] == pytest.approx(fastener_clearance['boss_face_mm'])
+    assert tool_capsule['insertion_direction'] == pytest.approx(fastener_clearance['insertion_direction'])
+    assert tool_capsule['parts']['cylinder']['reference_body'] == fastener_clearance['insertion_sweep']['parts']['head']['reference_body']
     assert fastener_clearance['boss_face_mm'] == pytest.approx(start)
     assert fastener_clearance['insertion_direction'] == pytest.approx([-component for component in z])
     assert fastener_clearance['seated']['status'] == 'separated'
@@ -222,7 +247,7 @@ async def test_supplied_cage_against_declared_cylindrical_corridors(tmp_path, mo
                 await call(session, 'open', path=mounted_fastener[artifact])
                 bodies = (await call(session, 'inspect_design', measure=False, sketches=False))['bodies']
                 assert len(bodies) == mounted_fastener['evidence']['original_bodies'] + 1
-                assert not any(body['name'].startswith('BikeCraft_fastener_') for body in bodies)
+                assert not any(body['name'].startswith(('BikeCraft_fastener_', 'BikeCraft_tool_capsule_')) for body in bodies)
 
 
 @pytest.mark.asyncio
@@ -292,3 +317,21 @@ def test_fastener_declared_seated_datums_and_validation():
                           ('shank_diameter_mm', True), ('insertion_travel_mm', float('inf'))]:
         with pytest.raises(ValidationError):
             AccessoryFastenerCheck.model_validate({**data, name:invalid})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mismatch', [{'mount_id':'other'}, {'boss_index':2}])
+async def test_combined_checks_require_same_boss_before_cad(monkeypatch, mismatch):
+    from bikecraft.project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck
+    import bikecraft.reference_mount as module
+
+    async def unexpected(*args):
+        pytest.fail('Asset measurement must not run for mismatched boss targets')
+    monkeypatch.setattr(module, '_measure_supplied_step', unexpected)
+    tool = AccessoryCorridorCheck(mount_id='water', boss_index=1, tool_radius_mm=1, approach_length_mm=40)
+    bolt_data = {'mount_id':'water', 'boss_index':1, 'seated_head_offset_mm':2,
+                 'head_diameter_mm':4, 'head_height_mm':4, 'shank_diameter_mm':2,
+                 'shank_length_mm':10, 'insertion_travel_mm':20, **mismatch}
+    bolt = AccessoryFastenerCheck.model_validate(bolt_data)
+    with pytest.raises(ValueError, match='must target the same boss'):
+        await mount_supplied_accessory({}, 'cage', None, None, b'', capsule_check=tool, fastener_check=bolt)

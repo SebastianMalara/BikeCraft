@@ -152,8 +152,12 @@ entro una tolleranza numerica dichiarata nei test.
 
 Per verificare l'inviluppo di una vite contro una gabbia o un adattatore STEP,
 passa `--boss-fastener vite.json` a `mount-accessory` oppure
-`fastener_check` a `project_task_mount_supplied_accessory`. È un'alternativa
-ai controlli cilindro/capsula dell'utensile. Il boss deve esistere nel progetto.
+`fastener_check` a `project_task_mount_supplied_accessory`. Puoi richiederlo
+da solo o insieme a un controllo utensile (cilindro oppure capsula). Nella
+richiesta combinata, `mount_id` e `boss_index` devono coincidere. Il boss
+deve esistere nel progetto. I due confronti usano la stessa faccia e lo
+stesso asse nominale e un solo STEP posizionato. Il rapporto conserva
+separati `boss_fastener_clearance` e l'esito dell'utensile.
 
 ```json
 {"mount_id":"water","boss_index":1,"seated_head_offset_mm":2,
@@ -172,11 +176,12 @@ sezione, prolungato verso l'esterno della corsa.
 `boss_fastener_clearance` distingue la posa seduta da tutto il tratto
 d'inserimento e conserva gli esiti separati di testa e gambo. Le
 compenetrazioni delle due parti non vengono sommate. Se un'interrogazione
-CAD è indeterminata, il rispettivo esito aggregato è `unknown`. I cilindri
+CAD è indeterminata, il rispettivo esito aggregato è `unknown`. I solidi
 temporanei sono creati dopo il salvataggio e non entrano nei file nativo e
 STEP. Nel provino la posa seduta ha 12 mm di luce, ma durante l'inserimento
-la testa interseca un fianco della gabbia mentre il gambo resta separato.
-Il confronto riguarda i due cilindri dichiarati e il solo solido STEP
-posizionato. Geometria reale di vite e filetti, serraggio, attrezzo, altri
-ostacoli e accessibilità fisica richiedono verifiche distinte.
+la testa interseca un fianco della gabbia mentre il gambo e un utensile di
+raggio 1 mm mantengono 0,5 mm di luce. Ogni confronto riguarda il proprio
+inviluppo dichiarato e il solo solido STEP posizionato. Geometria reale di
+vite e filetti, serraggio, attrezzo, altri ostacoli e accessibilità fisica
+richiedono verifiche distinte.
 [Prova CAD, CLI e MCP](../../tests/test_cage_corridor_study.py)
