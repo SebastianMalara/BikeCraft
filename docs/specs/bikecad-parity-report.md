@@ -513,3 +513,17 @@ P79 resta parziale nel report di implementazione. Studio filtra i componenti dis
 ## Incremento BC-018 · Vista ausiliaria del carro
 
 P80 resta parziale nel report di implementazione. In pianta si possono separare i filtri della proiezione da quelli della laterale. Il riepilogo e le quote sul disegno mostrano le linee catena della marcia attiva o le medie, con scarto firmato. Studio, CLI e MCP esportano lo SVG con il riferimento scelto. Restano altri controlli di posa della vista ausiliaria, la regolazione grafica dei componenti e il confronto diretto con BikeCAD Pro. Il registro resta **1/90**. [Contratto](drawing-view.md#vista-ausiliaria-del-carro) · [Guida BikeCAD](https://www.bikecad.ca/stays_auxiliary_view)
+
+## Incremento BC-011 · Accessori STEP e accesso al piantone
+
+CLI e MCP collocano una gabbia o un adattatore STEP fornito in uno studio CAD
+separato con trasformazione rigida. Verificano impronta, unità, solido chiuso e
+quote dichiarate e conservano i byte sorgente. Due solidi sintetici verificano
+quote e volume nei file riaperti. Restano asset autorizzati di componenti
+esistenti e verifiche di accoppiamento.
+
+La verifica della bulloneria può includere il piantone non ospite. Sono
+supportati il piantone tondo diritto e gli inviluppi conservativi dei profili
+personalizzati. Il piantone standard curvo viene indicato come non valutato.
+Il rapporto descrive il corridoio nominale nella posa del modello. L’accesso
+fisico generale resta aperto. Il registro dei confronti diretti resta a **3/90**.
