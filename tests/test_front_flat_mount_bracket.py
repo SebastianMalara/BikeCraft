@@ -103,6 +103,40 @@ def test_front_bracket_lateral_uses_signed_dropout_datum(change, expected_upper)
         assert bores['upper_bore']['measured_mm'] is None
 
 
+def depth(value, uncertainty, evidence='Complete thread depth measured axially with a depth gauge'):
+    return {'depth_mm': value, 'uncertainty_mm': uncertainty, 'evidence': evidence}
+
+
+@pytest.mark.parametrize(('upper', 'lower', 'states'), [
+    (depth(10, 0), depth(10.1, .1), ('within', 'within', 'within')),
+    (depth(9.9, .1), depth(12, .1), ('unknown', 'within', 'unknown')),
+    (depth(9.8, .1), None, ('outside', 'unknown', 'outside')),
+    (None, depth(0, 0), ('unknown', 'outside', 'outside')),
+    (depth(12, None), depth(12, .1, None), ('unknown', 'unknown', 'unknown')),
+    (None, None, ('unknown', 'unknown', 'unknown')),
+])
+def test_front_bracket_complete_thread_depth_minimum(upper, lower, states):
+    datums = declared_datums(16.7, 32)
+    baseline = front_flat_mount_bracket('160/180', FrontFlatMountBracketDatums.model_validate(datums))
+    assert 'complete_thread_depth' not in baseline['datums'] and 'complete_thread_depth' not in baseline
+    datums['complete_thread_depth'] = {'upper_bore': upper, 'lower_bore': lower}
+    report = front_flat_mount_bracket('160/180', FrontFlatMountBracketDatums.model_validate(datums))
+    for key in ('dimension_a', 'dimension_b', 'status'):
+        assert report[key] == baseline[key]
+    section = report['complete_thread_depth']
+    assert section['published_minimum_mm'] == 10
+    assert section['published_thread_designation'] == 'M5×0.8–6H'
+    assert (section['bores']['upper_bore']['status'], section['bores']['lower_bore']['status'], section['status']) == states
+
+
+@pytest.mark.parametrize('measurement', [depth(-1, 0), depth(0, 1), depth(None, 1), depth(12, .1, ' ')])
+def test_front_bracket_rejects_invalid_complete_thread_depth(measurement):
+    datums = declared_datums(16.7, 32)
+    datums['complete_thread_depth'] = {'upper_bore': measurement}
+    with pytest.raises(ValueError):
+        front_flat_mount_bracket('160/180', FrontFlatMountBracketDatums.model_validate(datums))
+
+
 async def cli(env, *arguments):
     proc = await asyncio.create_subprocess_exec(
         sys.executable, '-m', 'bikecraft.cli', 'brake-front-flat-mount-bracket', *arguments, env=env,
@@ -116,6 +150,7 @@ async def cli(env, *arguments):
 async def test_front_bracket_declared_cli_and_mcp(tmp_path):
     env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
     datums = declared_datums(16.7, 34)
+    datums['complete_thread_depth'] = {'upper_bore': depth(10.2, .2), 'lower_bore': depth(9.5, .2)}
     source = tmp_path / 'datums.json'
     source.write_text(json.dumps(datums))
     code, stdout, stderr = await cli(env, '--rotor-pair', '160/180', '--datums', str(source))
@@ -123,6 +158,11 @@ async def test_front_bracket_declared_cli_and_mcp(tmp_path):
     report = json.loads(stdout)
     assert report['dimension_b']['deviation_mm'] == 2
     assert report['dimension_a']['lower_face']['deviation_mm'] == 0
+    threads = report['complete_thread_depth']
+    assert threads['status'] == 'outside'
+    assert threads['bores']['upper_bore']['measurement']['interval_mm'] == [10.0, 10.4]
+    assert threads['bores']['upper_bore']['status'] == 'within'
+    assert threads['bores']['lower_bore']['measurement']['interval_mm'] == [9.3, 9.7]
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as session:
@@ -197,6 +237,7 @@ async def test_front_bracket_from_native_and_step(tmp_path):
         assert file.read_bytes() == original
         result = json.loads(stdout)
         assert result['cad_measurement']['sha256'] == hashlib.sha256(original).hexdigest()
+        assert 'complete_thread_depth' not in result and 'complete_thread_depth' not in result['datums']
         assert result['status'] == 'measured'
         assert result['dimension_b']['measured_mm'] == b
         assert result['dimension_b']['deviation_mm'] == b - 32

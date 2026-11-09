@@ -263,6 +263,35 @@ piano rotore, accoppiamento e sicurezza restano fuori dalla misura.
 [Disegno SRAM Rev J, p. 83](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83) ·
 [Prove CLI, MCP e CAD](../../tests/test_front_flat_mount_bracket.py)
 
+#### Profondità del filetto completo dei fori anteriori
+
+Il richiamo dei due fori nella stessa tavola SRAM Rev J, p. 83,
+specifica **M5×0,8–6H** e una profondità minima di filetto completo
+di **10,0 mm** per ciascun foro della forcella con staffa anteriore.
+
+Nel JSON dei datum di `brake-front-flat-mount-bracket --datums` o
+`brake_front_flat_mount_bracket` in MCP, la sezione facoltativa
+`complete_thread_depth` accetta `upper_bore` e `lower_bore`.
+Per ciascun foro dichiarare `depth_mm`, `uncertainty_mm` ed `evidence`
+che identifichi foro e misura. Misurare assialmente la porzione continua
+di filetto interno completo, escludendo invito e uscita incompleti.
+Il controllo dà `within` se l’intero intervallo è almeno 10,0 mm e
+`outside` se l’intero intervallo è inferiore. Un intervallo che
+attraversa la soglia o una misura senza incertezza o evidenza resta
+`unknown`. Uno zero misurato con incertezza zero rappresenta un
+foro senza filetto completo.
+
+Lo stato della sezione riguarda solo questa quota. Un foro sicuramente
+sotto il minimo basta per `outside`, anche se l’altro è sconosciuto.
+`within` richiede entrambe le misure. A, B e l’offset laterale restano
+separati. Per combinare quote CAD e misure reali, riutilizzare i datum
+del rapporto CAD e aggiungere le misure dichiarate. La profondità
+del foro liscio CAD non fornisce la profondità del filetto completo.
+Il controllo lascia fuori designazione e qualità del filetto effettivo,
+ingaggio della vite, prova di coppia e compatibilità di montaggio.
+[Disegno SRAM Rev J, p. 83](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83) ·
+[Prove CLI e MCP](../../tests/test_front_flat_mount_bracket.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

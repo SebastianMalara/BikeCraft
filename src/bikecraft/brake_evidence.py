@@ -213,6 +213,22 @@ class FrontFlatMountLateralDatums(BaseModel):
     uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each lateral distance.')
 
 
+class CompleteThreadDepth(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    depth_mm: StrictFloat | None = Field(
+        default=None, description='Axial depth of continuous complete internal thread, excluding incomplete threads.')
+    uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
+    evidence: str | None = Field(default=None, description='Description identifying this measured hole and setup.')
+
+
+class FrontFlatMountThreadDepths(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    upper_bore: CompleteThreadDepth | None = None
+    lower_bore: CompleteThreadDepth | None = None
+
+
 class FrontFlatMountBracketDatums(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -221,7 +237,8 @@ class FrontFlatMountBracketDatums(BaseModel):
     lower_face: BrakeDatumPlane
     lower_bore: ForkDatumAxis | None = None
     lateral: FrontFlatMountLateralDatums | None = None
-    uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each reported distance.')
+    complete_thread_depth: FrontFlatMountThreadDepths | None = None
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each A and B distance.')
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
@@ -232,15 +249,6 @@ class BoltProjection(BaseModel):
         default=None, description='Signed axial position of the bolt tip from the mating face, positive toward the caliper.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying this measured bolt and setup.')
-
-
-class CompleteThreadDepth(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-    depth_mm: StrictFloat | None = Field(
-        default=None, description='Axial depth of continuous complete internal thread, excluding incomplete threads.')
-    uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
-    evidence: str | None = Field(default=None, description='Description identifying this measured hole and setup.')
 
 
 def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=False, allow_zero=False):
@@ -332,19 +340,23 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
     }
 
 
+def _complete_thread_depth(measurement, minimum, *, applicable=True):
+    measured = (measurement or CompleteThreadDepth()).model_dump()
+    interval = _measurement_interval(
+        'depth_mm', measured['depth_mm'], measured['uncertainty_mm'], measured['evidence'], allow_zero=True)
+    return {
+        'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
+        'status': _classification(interval, measured['evidence'], minimum) if applicable else 'unknown',
+    }
+
+
 def post_mount_complete_thread_depth(configuration=None, boss_1=None, boss_2=None):
     """Compare the declared complete internal thread depth of both rear frame bosses."""
     applicable = configuration == POST_MOUNT_CONFIGURATION
-    bosses = {}
-    for name, measurement in (('boss_1', boss_1), ('boss_2', boss_2)):
-        measured = (measurement or CompleteThreadDepth()).model_dump()
-        interval = _measurement_interval(
-            'depth_mm', measured['depth_mm'], measured['uncertainty_mm'], measured['evidence'], allow_zero=True)
-        status = _classification(interval, measured['evidence'], POST_MOUNT_MIN_DEPTH_MM) if applicable else 'unknown'
-        bosses[name] = {
-            'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
-            'status': status,
-        }
+    bosses = {
+        name: _complete_thread_depth(measurement, POST_MOUNT_MIN_DEPTH_MM, applicable=applicable)
+        for name, measurement in (('boss_1', boss_1), ('boss_2', boss_2))
+    }
     return {
         'check': 'sram_rear_post_mount_complete_thread_depth',
         'source': POST_MOUNT_SOURCE.copy(),
@@ -598,11 +610,12 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
         side_direction = unit(cross(axle_direction, lower_normal))
         b = row(nominal_b, abs(dot(delta, side_direction)), nonnegative=True)
 
+    optional = ('lateral', 'complete_thread_depth')
     report = {
         'check': 'sram_front_flat_mount_bracket',
         'source': FRONT_FLAT_MOUNT_BRACKET_SOURCE.copy(),
         'rotor_pair': rotor_pair,
-        'datums': datums.model_dump(mode='json', exclude={'lateral'} if datums.lateral is None else None),
+        'datums': datums.model_dump(mode='json', exclude={name for name in optional if getattr(datums, name) is None}),
         'dimension_a': a_faces,
         'dimension_b': b,
         'status': 'measured' if b['reason'] is None and all(face['reason'] is None for face in a_faces.values())
@@ -644,6 +657,24 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
                       'away from the hub. The bore axes are compared independently. The drawing defers '
                       'the rotor mounting face to the hub specification. The position GD&T is not a '
                       'scalar offset tolerance.'),
+        }
+    if (depths := datums.complete_thread_depth) is not None:
+        report['scope'] += ' The separate complete_thread_depth section compares declared depths only.'
+        minimum = Decimal('10.0')
+        bores = {
+            role: _complete_thread_depth(getattr(depths, role), minimum)
+            for role in ('upper_bore', 'lower_bore')
+        }
+        report['complete_thread_depth'] = {
+            'published_thread_designation': 'M5×0.8–6H',
+            'published_minimum_mm': float(minimum),
+            'bores': bores,
+            'status': _overall_status(bores),
+            'datum': ('Axial span of continuous complete internal thread in each fork mounting bore, '
+                      'excluding chamfer and incomplete thread runout.'),
+            'scope': ('Comparison of declared depth intervals only. Drilled or smooth CAD bore depth, '
+                      'thread designation and quality, bolt engagement, torque, compatibility and '
+                      'installation safety are outside this measurement.'),
         }
     return report
 

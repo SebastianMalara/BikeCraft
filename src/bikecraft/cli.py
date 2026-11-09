@@ -374,7 +374,7 @@ def _main():
     p=sub.add_parser('brake-front-flat-mount-bracket', help='Measure SRAM front bracket Flat Mount A, B and optional lateral offset')
     p.add_argument('--rotor-pair', required=True, choices=('140/160', '160/180', '180/200', '200/220'))
     source = p.add_mutually_exclusive_group(required=True)
-    source.add_argument('--datums', type=Path, help='JSON with the axle, mating planes and lower bore axis')
+    source.add_argument('--datums', type=Path, help='JSON with axle, mating planes, and optional bore and measured thread datums')
     source.add_argument('--cad', type=Path, help='Read selected planes and bores from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-rear-flat-mount-report', help='Summarize rear Flat Mount interface dimensions')

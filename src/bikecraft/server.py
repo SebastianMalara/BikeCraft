@@ -884,7 +884,8 @@ def brake_front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums:
     Declare the axle, two outward bracket mating planes and the lower bore
     axis. An unavailable or ambiguous lower bore leaves B unknown. Optionally
     declare the brake-side dropout seating plane and upper bore for lateral
-    offsets. The measurements do not establish fit or manufacturing conformance.
+    offsets. Complete thread depths require separate declared measurements.
+    The measurements do not establish fit or manufacturing conformance.
     """
     return front_flat_mount_bracket(rotor_pair, datums)
 
