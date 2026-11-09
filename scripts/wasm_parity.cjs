@@ -132,6 +132,10 @@ function verifiedCoverage(inventory, cases, result) {
       legacy_road_workflows:cases.cases.filter(({label}) => ['legacy-road-solve','legacy-road-edit','legacy-road-miter-pdf'].includes(label))
         .map(({label,request,python}) => ({label, operation:request.operation,
           compared_with:python ? ['rust-native','python-reference'] : ['rust-native']})),
+      host_imported_project_workflows:cases.cases.filter(({label}) =>
+        /^(bcad|csv)-(frame|normalize|edit|miter-pdf)$/.test(label))
+        .map(({label,request,python}) => ({label, operation:request.operation,
+          compared_with:python ? ['rust-native','python-reference'] : ['rust-native']})),
       browser_reopen:'not_exercised',
     },
   };

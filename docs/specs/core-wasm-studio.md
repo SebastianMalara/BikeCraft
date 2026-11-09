@@ -36,7 +36,12 @@ il runner confronta i risultati nativo/WASM, con il riferimento Python per
 risoluzione e modifica. Gli stessi flussi ricevono anche la versione normalizzata
 e devono restituire lo stesso risultato. Il rapporto elenca questi soli tre flussi; non copre
 tutti i progetti storici. Il runner di parità non prova la riapertura di file con
-l’interfaccia Studio né confronta gli import host BCAD/CSV o le build CAD.
+l’interfaccia Studio né confronta i parser host BCAD/CSV o le build CAD.
+Per una fixture BCAD e una riga CSV già importate dal parser host Python,
+il runner confronta nativo/WASM anche su normalizzazione, solve, modifica del
+reach e sagoma PDF; solve, normalizzazione e modifica sono confrontati anche
+con il riferimento Python. La modifica conserva l'evidenza dell'angolo piantone.
+Questo copre i documenti ottenuti dalle due fixture, non la parità dei parser.
 Per PDF e raster singoli il report distingue anche la prova completa
 `standalone`. Il nativo riceve il documento e le impostazioni
 d’esportazione. Il browser rigenera l’SVG in WASM prima di codificarlo.

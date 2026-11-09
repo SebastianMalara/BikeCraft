@@ -56,6 +56,19 @@ def main():
     documents['bcad_import'] = imported_bcad['result']['document']
     add('bcad-frame', 'frame.solve', {'document':documents['bcad_import']})
     add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
+    imported_csv = execute({'contract_version':1, 'operation':'import.csv', 'payload':{
+        'csv_text':(FIXTURES/'bikecad_numeric.csv').read_text(),
+        'preset':json.loads((FIXTURES/'bikecad_preset.json').read_text()), 'rows':[0]}})
+    if not imported_csv['ok'] or len(imported_csv['result']['results']) != 1:
+        raise RuntimeError('The CSV fixture must import exactly one document')
+    documents['csv_import'] = imported_csv['result']['results'][0]['document']
+    add('csv-frame', 'frame.solve', {'document':documents['csv_import']})
+    add('csv-normalize', 'document.normalize', {'document':documents['csv_import']})
+    for prefix in ('bcad', 'csv'):
+        document = documents[prefix + '_import']
+        add(prefix + '-edit', 'project.geometry', {'document':document, 'changes':{'reach':400}})
+        add(prefix + '-miter-pdf', 'frame.miter', {'document':document, 'joint':'top_head',
+                                                    'template_format':'pdf', 'paper':'a4'})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
     add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
@@ -1179,6 +1192,14 @@ def main():
         normalized = by_label['legacy-normalized-' + suffix]
         if not normalized['ok'] or normalized['result'] != legacy_cases['legacy-road-' + suffix]['result']:
             raise RuntimeError('Legacy and normalized workflow results differ: ' + suffix)
+    for prefix in ('bcad', 'csv'):
+        for suffix in ('frame', 'normalize', 'edit', 'miter-pdf'):
+            if not by_label[prefix + '-' + suffix]['ok']:
+                raise RuntimeError('Imported project workflow failed: ' + prefix + '-' + suffix)
+        edited = by_label[prefix + '-edit']['result']['document']
+        if (edited['geometry']['reach'] != 400 or
+            edited['evidence']['seat_angle'] != documents[prefix + '_import']['evidence']['seat_angle']):
+            raise RuntimeError('Imported project edit lost its target or seat-angle provenance: ' + prefix)
     miter_labels = {
         'german': 'Oberrohr',
         'spanish': 'Tubo superior → tubo de dirección',
