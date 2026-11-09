@@ -46,6 +46,11 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 
 ## Ultimi incrementi verificabili in BikeCraft
 
+- **#11.** Il controllo dell’utensile può includere gli anelli nominali delle gabbie. Il rapporto distingue anelli, borracce e binari. La geometria dei fori sul binario resta da verificare. [Attacchi accessori](accessory-mounts.md)
+- **#13.** Un controllo del filtro CUPS macOS riproduce la scala digitale 1:1 e rileva la riduzione di «adatta alla pagina». La misura su carta resta aperta. [Dime di sgolatura](miter-templates.md)
+- **#21.** Studio può esportare una busta cifrata dalla riga di una revisione archiviata, senza cambiare progetto o cronologia. Chrome al 200% e decifratura CLI sono passati. [Archivio](project-archive.md)
+- **#38.** Il builder facoltativo produce una wheel che esclude i due moduli di riferimento e registra le impronte del core nativo e dei moduli WASM. Verificata su macOS arm64 con Studio offline, CLI e MCP. [Distribuzione](core-native-adapters.md)
+
 - **#18.** L’audit axe ha passato 22 stati. Chrome al 200% ha verificato il raddoppio di testo e icona del pulsante campione, senza scorrimento orizzontale. Il rapporto dei collegamenti è stato provato da tastiera e con Orca nelle condizioni documentate. [Prove di accessibilità](studio-ux.md#riscontro-dopo-la-correzione-degli-annunci)
 - **#21.** Studio apre una finestra del disegno in sola lettura che segue vista, zoom e revisione dell’istanza di origine. La prova Chrome usa due progetti separati e verifica blocco, chiusura e ripristino. [Vista separata](studio-preferences.md)
 - **#14.** Il controllo Post Mount verifica anche il filetto completo dei due fori anteriori dichiarati, minimo 12 mm per foro per la configurazione SRAM della forcella. [Freni a disco](disc-brake-assembly.md)

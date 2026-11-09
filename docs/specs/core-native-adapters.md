@@ -322,6 +322,17 @@ il solver. La variante corrente usa il checkout corrispondente per
 `core-run --reference` e restituisce `reference_unavailable` se il
 modulo manca.
 
+La build macOS arm64 da `de4a44e` ha prodotto la wheel SHA-256
+`4d52a3fea1a40a56d59a3a2ec504cd74ad82bef12d0dea53f6e8bfba5dcd6203`,
+con build ID
+`f53edeb0bf866b521613d6e0a829bc585295eeacb3298c06471d2abe3abf03c2`.
+La verifica installata su Python 3.11 ha ricalcolato il build ID e
+confrontato le impronte dei cinque asset. Chrome ha provato modifica e
+riapertura offline, import CSV e BCAD, PDF di sgolatura e cifratura con
+CLI e MCP. Le prove riguardano le fixture elencate dal verificatore
+installato. Il builder standard e il riferimento nel checkout restano
+disponibili.
+
 ### Matrice delle prove disponibili
 
 `scripts/core_readiness_matrix.py` riassume l'inventario e, quando disponibili,
