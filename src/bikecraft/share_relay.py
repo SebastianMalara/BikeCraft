@@ -216,7 +216,8 @@ class RelayHandler(BaseHTTPRequestHandler):
         try:
             raw = self.rfile.read(length)
             data = json.loads(raw.decode('utf-8')) if len(raw) == length else None
-            if not isinstance(data,dict) or set(data) != {'confirm','title','document'} or data['confirm'] is not True:
+            if (not isinstance(data,dict) or set(data) not in ({'confirm','title','document'}, {'confirm','title','document','require_exact'})
+                    or data['confirm'] is not True or ('require_exact' in data and data['require_exact'] is not True)):
                 return self._respond(400)
             title = data['title']
             if (not isinstance(title,str) or not title.strip() or len(title)>MAX_ARCHIVE_TITLE
@@ -224,6 +225,8 @@ class RelayHandler(BaseHTTPRequestHandler):
                 return self._respond(400)
             _project_bytes(data['document'])
             document = _normalize(data['document'])
+            if data.get('require_exact') is True and document != data['document']:
+                return self._respond(422)
             payload = json.dumps(document,ensure_ascii=False,sort_keys=True,separators=(',', ':'),allow_nan=False).encode('utf-8')
             if len(payload)>MAX_PROJECT_BYTES:
                 return self._respond(413)

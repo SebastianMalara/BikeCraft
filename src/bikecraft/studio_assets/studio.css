@@ -609,3 +609,5 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 #detached-status:not(:empty) { margin: 4px 12px; }
 
 #share-archive-source { overflow-wrap: anywhere; }
+
+#archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }

@@ -276,27 +276,38 @@ def revoke_share_grant(url: str, owner_file: Path, grant_id: str) -> None:
 
 def publish_public_project(origin: str, project_file: Path, owner_file: Path, title: str, confirm: bool) -> dict:
     """Publish a separate plaintext project snapshot after explicit confirmation."""
-    from .private_share import MAX_PROJECT_BYTES, _project_bytes
+    from .private_share import MAX_PROJECT_BYTES
     if confirm is not True:
         raise ValueError('La pubblicazione richiede conferma esplicita.')
-    if (not isinstance(title,str) or not title.strip() or len(title)>120
-            or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in title)):
-        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
     with project_file.open('rb') as stream:
         source=stream.read(MAX_PROJECT_BYTES+1)
     if len(source)>MAX_PROJECT_BYTES:
         raise ValueError('Il progetto supera il limite di 512 kB.')
     try:
         document=json.loads(source)
-        if not isinstance(document,dict):
-            raise ValueError
+    except (ValueError,UnicodeError,RecursionError) as exc:
+        raise ValueError('Il progetto JSON non è valido.') from exc
+    return publish_public_document(origin,document,read_token(owner_file),title,confirm)
+
+
+def publish_public_document(origin: str, document: dict, owner_token: str, title: str, confirm: bool, require_exact: bool = False) -> dict:
+    """Publish an explicit snapshot using an in-memory owner credential."""
+    from .private_share import _project_bytes
+    if confirm is not True:
+        raise ValueError('La pubblicazione richiede conferma esplicita.')
+    if (not isinstance(title,str) or not title.strip() or len(title)>120
+            or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in title)):
+        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
+    try:
+        if not isinstance(document,dict): raise ValueError
         _project_bytes(document)
-        body=json.dumps({'confirm':True,'title':title,'document':document},ensure_ascii=False,
-                        separators=(',', ':'),allow_nan=False).encode('utf-8')
+        payload={'confirm':True,'title':title,'document':document}
+        if require_exact is True: payload['require_exact']=True
+        body=json.dumps(payload,ensure_ascii=False,separators=(',', ':'),allow_nan=False).encode('utf-8')
     except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
         raise ValueError('Il progetto JSON non è valido.') from exc
     target=_url(origin,resource=False)
-    raw=_request(target,'POST','/v1/public',read_token(owner_file),201,data=body,
+    raw=_request(target,'POST','/v1/public',_token(owner_token),201,data=body,
                  extra={'Content-Type':'application/json'},limit=4096,content_type='application/json')
     result=_public_row(json.loads(raw))
     result['url']=target._replace(path='/v1/public/'+result.pop('id')).geturl()
@@ -368,3 +379,11 @@ def fetch_public_bytes(origin: str, snapshot_id: str) -> bytes:
     except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
         raise ValueError('Il progetto pubblico non è valido.') from exc
     return raw
+
+
+def unpublish_public_id(origin: str, snapshot_id: str, owner_token: str) -> None:
+    """Unpublish an ID only on the operator-configured relay."""
+    target=_url(origin,resource=False)
+    if not isinstance(snapshot_id,str) or not _ID.fullmatch(snapshot_id):
+        raise ValueError('ID pubblico non valido.')
+    _request(target,'DELETE','/v1/public/'+snapshot_id,_token(owner_token),204)

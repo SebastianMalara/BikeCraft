@@ -58,7 +58,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       ["archive.open", () => openRevision(entry.revision, error)],
       ["archive.compare", async button => {
         const {document} = await request("get", {revision:entry.revision});
-        dialog.close();
+        clearOwner(); dialog.close();
         compareRevision(document, entry.revision, () => {
           dialog.showModal();
           button.focus();
@@ -67,7 +67,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       ["archive.share", async button => {
         const {document} = await request("get", {revision:entry.revision});
         if (!dialog.open) return;
-        dialog.close();
+        clearOwner(); dialog.close();
         const restore = () => {
           dialog.showModal();
           if (button.isConnected) button.focus();
@@ -107,6 +107,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
   }
 
   entry.addEventListener("click", () => {
+    clearOwner();
     query = "";
     before = null;
     get("query").value = "";
@@ -155,12 +156,27 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
   const publicResults = get("public-results");
   const publicOpen = get("public-open");
   const publicStatus = get("public-status");
+  const ownerToken = get("public-owner");
+  const publicTitle = get("public-title");
+  const reviewDocument = get("public-document");
+  const reviewed = get("public-reviewed");
+  const confirmation = get("public-confirm");
+  const publish = get("public-publish");
+  const unpublish = get("public-unpublish");
+  const manageStatus = get("public-manage-status");
+  const publicUrl = get("public-url");
+  let prepared = null;
+  function syncManagement() {
+    publish.disabled = !prepared || !ownerToken.value || !publicTitle.value.trim() || !reviewed.checked || confirmation.value !== "PUBLIC";
+    unpublish.disabled = !publicResults.value || !ownerToken.value;
+  }
+  for (const input of [ownerToken, publicTitle, reviewed, confirmation]) input.addEventListener("input", syncManagement);
   function clearPublicResults() {
     publicResults.replaceChildren(); publicResults.disabled = true; publicOpen.disabled = true;
-    publicStatus.textContent = "";
+    publicStatus.textContent = ""; syncManagement();
   }
   publicQuery.addEventListener("input", clearPublicResults);
-  publicResults.addEventListener("change", () => { publicOpen.disabled = !publicResults.value; });
+  publicResults.addEventListener("change", () => { publicOpen.disabled = !publicResults.value; syncManagement(); });
   get("public-search").addEventListener("click", () => perform(async () => {
     clearPublicResults();
     try {
@@ -178,9 +194,47 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       await openPublic(documentJson, error);
     } catch { error(text("publicArchive.openError")); }
   }));
-  get("close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+  get("public-review").addEventListener("click", () => {
+    const document = current();
+    if (!document) return;
+    prepared = JSON.stringify(document);
+    reviewDocument.value = JSON.stringify(document, null, 2);
+    reviewed.checked = false; confirmation.value = ""; publicUrl.value = ""; manageStatus.textContent = text("publicManage.reviewReady");
+    syncManagement(); reviewDocument.focus();
+  });
+  publish.addEventListener("click", () => perform(async () => {
+    if (!prepared || !ownerToken.value || !publicTitle.value.trim() || !reviewed.checked || confirmation.value !== "PUBLIC") return;
+    if (JSON.stringify(current()) !== prepared) {
+      prepared = null; reviewed.checked = false; confirmation.value = ""; syncManagement();
+      error(text("publicManage.changed")); return;
+    }
+    try {
+      const result = await publicRequest("publish", {document:JSON.parse(prepared), token:ownerToken.value,
+        title:publicTitle.value, confirmation:confirmation.value});
+      prepared = null; reviewDocument.value = ""; reviewed.checked = false; confirmation.value = ""; publicUrl.value = result.url;
+      syncManagement(); manageStatus.textContent = text("publicManage.published");
+    } catch { error(text("publicManage.publishError")); }
+  }));
+  unpublish.addEventListener("click", () => perform(async () => {
+    const id = publicResults.value;
+    if (!id || !ownerToken.value || !window.confirm(text("publicManage.removeConfirm"))) return;
+    try {
+      await publicRequest("unpublish", {id, token:ownerToken.value});
+      if (publicUrl.value.endsWith("/" + id)) publicUrl.value = "";
+      clearPublicResults(); manageStatus.textContent = text("publicManage.removed");
+    } catch { error(text("publicManage.removeError")); }
+  }));
+  function clearOwner() {
+    ownerToken.value = ""; publicTitle.value = ""; confirmation.value = "";
+    reviewDocument.value = ""; publicUrl.value = ""; reviewed.checked = false; prepared = null; manageStatus.textContent = "";
+    get("public-manage").open = false; syncManagement();
+  }
+  get("close").addEventListener("click", () => { clearOwner(); dialog.close(); });
+  dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); else clearOwner(); });
   dialog.addEventListener("close", () => {
+    // A close event can be queued after the dialog has already reopened.
+    if (dialog.open) return;
+    clearOwner();
     if (!entry.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
       entry.focus();
     }

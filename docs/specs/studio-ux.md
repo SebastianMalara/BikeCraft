@@ -1189,6 +1189,15 @@ private. Se un risultato non esiste più, l'errore resta visibile senza sostitui
 il documento. Con modifiche non salvate, l'apertura richiede conferma.
 [Contratto](project-archive.md#consultazione-pubblica-da-studio)
 
+### Gestione pubblica del proprietario
+
+Nel dettaglio pubblico, **Gestione del proprietario** parte chiuso. Prima di
+pubblicare il progetto corrente l'utente rivede l'intero JSON, conferma di
+averlo controllato e digita `PUBLIC`. Una modifica del progetto invalida la
+revisione; errori e campi restano visibili per la correzione. La rimozione si
+applica solo al risultato selezionato e richiede conferma. Il token proprietario
+non viene conservato e il campo si svuota alla chiusura. [Contratto](project-archive.md#gestione-pubblica-da-studio)
+
 ### Preset del solo pneumatico
 
 In **Libreria parti**, la famiglia **Pneumatico** offre le destinazioni

@@ -223,3 +223,24 @@ salvate. Un risultato rimosso o non raggiungibile lascia il progetto corrente
 invariato. La destinazione del relay resta quella scelta all'avvio. Senza
 l'opzione il dettaglio non compare. Pubblicazione e revoca pubblica restano
 esplicite via CLI o MCP.
+
+### Gestione pubblica da Studio
+
+Con il relay scelto all'avvio, **Archivio progetti → Archivio pubblico → Gestione
+del proprietario** consente di pubblicare il progetto corrente o rimuovere un
+risultato pubblico selezionato. La gestione parte chiusa e non invia richieste
+quando viene aperta. Inserisci il token proprietario e un titolo, poi scegli
+**Rivedi progetto corrente**: il campo mostra l'intero JSON che diventerebbe
+pubblico, inclusi nomi, note e metadati. Dopo averlo controllato, spunta la
+conferma e digita `PUBLIC`. Se il progetto cambia, occorre rivederlo di nuovo.
+Il relay rifiuta la pubblicazione se la normalizzazione cambierebbe il
+contenuto revisionato; non elimina dati in silenzio. Un relay precedente che
+non supporta questo controllo rifiuta la richiesta: aggiornalo e riprova.
+
+Per rimuovere un progetto, cercalo e selezionalo prima di confermare la
+rimozione. Le copie già scaricate rimangono disponibili. Il token proprietario
+viene trasmesso al servizio Studio locale e quindi al relay scelto, non viene
+salvato né restituito dall'interfaccia e il campo viene cancellato alla
+chiusura. La consultazione anonima e la condivisione cifrata privata restano
+separate. Verifica e autorizza la pubblicazione di ogni copia: il suo contenuto
+è pubblico e non cifrato.

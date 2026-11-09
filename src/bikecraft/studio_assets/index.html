@@ -2501,6 +2501,25 @@
         <select id="archive-public-results" disabled></select>
         <p id="archive-public-status" role="status" aria-live="polite"></p>
         <button id="archive-public-open" type="button" disabled data-l10n="publicArchive.open">Apri progetto selezionato</button>
+        <details id="archive-public-manage">
+          <summary data-l10n="publicManage.title">Gestione del proprietario</summary>
+          <p data-l10n="publicManage.warning">La pubblicazione rende pubblico tutto il progetto, compresi nomi, note e metadati. Controlla l’intero contenuto; non viene rimosso alcun dato.</p>
+          <label for="archive-public-owner" data-l10n="publicManage.owner">Token proprietario</label>
+          <input id="archive-public-owner" type="password" autocomplete="off" spellcheck="false" maxlength="43">
+          <label for="archive-public-title" data-l10n="publicManage.snapshotTitle">Titolo pubblico</label>
+          <input id="archive-public-title" type="text" maxlength="120">
+          <button id="archive-public-review" type="button" data-l10n="publicManage.review">Rivedi progetto corrente</button>
+          <label for="archive-public-document" data-l10n="publicManage.document">Contenuto completo da pubblicare</label>
+          <textarea id="archive-public-document" readonly rows="8" wrap="soft" spellcheck="false"></textarea>
+          <label><input id="archive-public-reviewed" type="checkbox"> <span data-l10n="publicManage.reviewed">Ho controllato il contenuto completo</span></label>
+          <label for="archive-public-confirm" data-l10n="publicManage.confirm">Digita PUBLIC per confermare la pubblicazione in chiaro</label>
+          <input id="archive-public-confirm" type="text" autocomplete="off" spellcheck="false" maxlength="6">
+          <button id="archive-public-publish" type="button" disabled data-l10n="publicManage.publish">Pubblica progetto</button>
+          <label for="archive-public-url" data-l10n="publicManage.url">Indirizzo pubblico</label>
+          <input id="archive-public-url" type="text" readonly autocomplete="off" spellcheck="false">
+          <button id="archive-public-unpublish" type="button" disabled data-l10n="publicManage.unpublish">Rimuovi progetto pubblico selezionato</button>
+          <p id="archive-public-manage-status" role="status" aria-live="polite"></p>
+        </details>
       </details>
     </fieldset>
     <p id="archive-status" role="status"></p>
