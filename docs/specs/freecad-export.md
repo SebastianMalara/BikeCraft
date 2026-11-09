@@ -42,11 +42,14 @@ inesistente. Sono stati riaperti sia il telaio sia l’assieme con avantreno.
   usa due loft rigati sulle stazioni risolte con sottrazione della cavità.
   Sono verificati ingombri, volume e topologia dopo la riapertura.
 - I profili personalizzati tondi e ovali supportano anche un raccordo
-  planare certificato tra due tratti tangenti, con sezione e parete
-  costanti lungo il taglio. L'ovale richiede assi distinti di oltre
-  0,000001 mm. FreeCAD estrude e ruota gli anelli sulle sezioni risolte,
-  fonde i tre solidi e verifica volume, ingombri alla riapertura e BOP.
-  Curve multiple e profili curvi variabili restano fuori da questo ambito.
+  planare certificato o più raccordi planari certificati tra tratti
+  tangenti, con sezione e parete costanti lungo il taglio. L'ovale
+  richiede assi distinti di oltre 0,000001 mm. FreeCAD estrude e ruota
+  gli anelli sulle sezioni risolte, fonde i solidi in ordine lungo il
+  percorso e verifica volume, ingombri alla riapertura e BOP. Le prove
+  includono una curva a S e due raccordi nello stesso verso, con assi e
+  rotazioni ovali diversi. Profili curvi variabili e percorsi senza
+  certificazione planare restano fuori da questo ambito.
 - Il profilo assieme aggiunge cerchi, pneumatici e mozzi nominali sulle
   posizioni risolte delle due ruote. Quando presente, l’avantreno comprende
   gli inviluppi cilindrici risolti di forcella, serie sterzo, attacco e manubrio.

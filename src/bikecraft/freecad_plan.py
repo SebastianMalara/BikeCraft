@@ -6,7 +6,7 @@ from .tubing_cad import section_envelope
 
 _FRAME_SCOPE = ('FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. '
                 'Custom round or oval profiles require distinct stations and a fixed major axis for ovals. '
-                'A curved profile must have a constant section and one certified planar bend.')
+                'A curved profile must have a constant section and certified planar bends.')
 
 
 def _round_profile(length, diameter, walls):
@@ -39,7 +39,8 @@ def _oval_major(sections, separation=0.):
 
 def _custom_fillet(name, tube):
     segments = tube['path']['segments']
-    if ([segment['kind'] for segment in segments] != ['line', 'arc', 'line']
+    alternating = ['line', *(['arc', 'line'] * (len(segments) // 2))]
+    if ([segment['kind'] for segment in segments] != alternating
             or tube['minimum_section_wall_exact_mm'] is None):
         raise ValueError(_FRAME_SCOPE)
     section = tube['stations'][0]['section']

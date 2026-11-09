@@ -60,19 +60,24 @@ def _constant_fillet_frame():
     return document
 
 
-@pytest.mark.parametrize('scenario', ['taper','multiple','ambiguous'])
+@pytest.mark.parametrize('scenario', ['taper','cut_extends_past_stock','ambiguous'])
 def test_freecad_rejects_unverified_curved_profile(scenario):
     document = _constant_fillet_frame()
     stock = document['geometry']['tube_overrides']['top_tube']
     if scenario == 'taper':
         stock['stations'][1]['width_mm'] += 1
-    elif scenario == 'multiple':
-        stock['bends'] = [{'fraction':.3,'offset_mm':15,'radius_mm':80},
-                          {'fraction':.65,'offset_mm':-12,'radius_mm':75}]
+    elif scenario == 'cut_extends_past_stock':
+        solved = run('frame.solve', {'document':document})
+        length = solved['tubing']['top_tube']['path']['length_mm']
+        # The geometry kernel can still render this sub-tolerance overrun,
+        # but the analytic sweep is inconclusive outside the exact stock.
+        stock['trim_start_mm'] = stock['stock_length_mm'] - length + 5e-9
+        result = run('frame.solve', {'document':document})['tubing']['top_tube']
+        assert result['continuous_envelope']['reason'] == 'cut_extends_past_stock'
     else:
         for station in stock['stations']:
             station['height_mm'] = 26.0000001
-    with pytest.raises(ValueError, match='constant section and one certified planar bend'):
+    with pytest.raises(ValueError, match='without sleeves or a custom rear triangle'):
         make_freecad_plan(document)
 
 
@@ -131,6 +136,79 @@ print(json.dumps(radii))
         u, v = json.loads(measurements.stdout)
         assert u == pytest.approx([12.2,13], abs=1e-7)
         assert v == pytest.approx([17.2,18], abs=1e-7)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
+                    reason='Requires a local FreeCAD Python runtime')
+async def test_constant_custom_multiple_bends_native_reopen(tmp_path):
+    document = _constant_fillet_frame()
+    overrides = document['geometry']['tube_overrides']
+    overrides['top_tube']['bends'] = [{'fraction':.3,'offset_mm':20,'radius_mm':80},
+                                     {'fraction':.65,'offset_mm':-15,'radius_mm':75}]
+    monotone = overrides['down_tube']
+    monotone.update(roll_deg=37, bends=[{'fraction':.3,'offset_mm':20,'radius_mm':80},
+                                       {'fraction':.65,'offset_mm':25,'radius_mm':75}])
+    for station in monotone['stations']:
+        station.update(kind='oval', width_mm=36, height_mm=26)
+    solved = run('frame.solve', {'document':document})['tubing']
+    for name, expected_sign in [('top_tube',-1), ('down_tube',1)]:
+        arc_normals = [segment['normal'][1] for segment in solved[name]['path']['segments']
+                       if segment['kind'] == 'arc']
+        assert len(arc_normals) == 2
+        assert math.copysign(1, arc_normals[0]*arc_normals[1]) == expected_sign
+
+    source, destination = tmp_path/'project.json', tmp_path/'multiple.FCStd'
+    source.write_text(json.dumps(document))
+    cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'freecad-build', str(source), str(destination),
+    ], text=True, timeout=120))
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR':str(tmp_path/'mcp')}
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'],
+                                                  env=env)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            response = await session.call_tool('freecad_build', {'document':document})
+            assert not response.isError, response.content
+            mcp = decode_result(response)
+    assert cli['bodies'] == mcp['bodies']
+
+    # Independent ray/ellipse formula using resolved section orientation, not
+    # the contour polygon or the FreeCAD worker's ellipse construction.
+    probes = {}
+    for name, dims in [('top_tube',(26,36)), ('down_tube',(36,26))]:
+        tube = solved[name]
+        a,b = [dimension/2 for dimension in dims]
+        expected = math.pi*(a*b-(a-.8)*(b-.8))*tube['path']['length_mm']
+        assert cli['bodies'][name]['volume_mm3'] == pytest.approx(expected, abs=1e-6)
+        probes[name] = [next(s for s in tube['sections'] if segment['s0_mm'] < s['s_mm'] < segment['s1_mm'])
+                        for segment in tube['path']['segments'] if segment['kind'] == 'arc']
+    probe = tmp_path/'arc_rays.py'
+    probe.write_text("""import json, math, sys
+import FreeCAD as App
+import Part
+doc = App.openDocument(sys.argv[1])
+radii = {}
+for name, stations in json.loads(sys.argv[2]).items():
+    shape = doc.getObject(name).Shape
+    assert len(shape.Solids) == 1 and shape.isClosed() and shape.isValid()
+    shape.check(True)
+    radii[name] = []
+    for station in stations:
+        origin = App.Vector(*station['origin_mm'])
+        u, v = (App.Vector(*station[key]) for key in ('axis_u','axis_v'))
+        for angle in (0, math.pi/4, math.pi/2):
+            ray = Part.makeLine(origin, origin + 30 * (math.cos(angle)*u + math.sin(angle)*v))
+            radii[name].append(sorted((point.Point-origin).Length for point in shape.section(ray).Vertexes))
+print(json.dumps(radii))
+""")
+    result = run_freecad_script(probe, [str(destination), json.dumps(probes)])
+    measured = json.loads(result.stdout)
+    for name, (a,b) in [('top_tube',(13,18)), ('down_tube',(18,13))]:
+        assert len(measured[name]) == 6
+        for ray, angle in zip(measured[name], (0,math.pi/4,math.pi/2)*2, strict=True):
+            expected = [1/math.hypot(math.cos(angle)/(a-wall), math.sin(angle)/(b-wall)) for wall in (.8,0)]
+            assert ray == pytest.approx(expected, abs=1e-7)
 
 
 def test_freecad_plan_declares_scope_and_uses_resolved_reference_frames():

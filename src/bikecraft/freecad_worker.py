@@ -67,8 +67,10 @@ def _custom_fillet(body):
         else:
             solid = profile.extrude(V(*segment['end_mm']) - V(*segment['start_mm']))
         solids.append(solid)
-    first, middle, last = solids
-    return first.fuse(middle).fuse(last).removeSplitter()
+    fused = solids[0]
+    for solid in solids[1:]:
+        fused = fused.fuse(solid)
+    return fused.removeSplitter()
 
 
 def _bent_tube(body):

@@ -9,7 +9,7 @@ const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const road = JSON.parse(fs.readFileSync(path.join(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
 road.geometry.tube_overrides = {top_tube:{
   stock_length_mm:900, trim_start_mm:12, reverse:true, roll_deg:-23,
-  source:'FreeCAD constant fillet witness', bends:[{fraction:.5, offset_mm:25, radius_mm:80}],
+  source:'FreeCAD constant fillet witness', bends:[{fraction:.3, offset_mm:20, radius_mm:80}, {fraction:.65, offset_mm:-15, radius_mm:75}],
   stations:[0,900].map(s_mm => ({s_mm, kind:'oval', width_mm:26, height_mm:36, wall_mm:.8})),
 }};
 
@@ -23,7 +23,7 @@ async function witness(page) {
   const details = page.locator('#freecad-options');
   assert.equal(await details.getAttribute('open'), null);
   await details.locator('summary').press('Enter');
-  await details.getByText(/una curva planare con sezione costante/).waitFor();
+  await details.getByText(/curve planari a sezione costante/).waitFor();
   const build = page.locator('#freecad-build');
   const status = page.locator('#freecad-status');
   const download = page.locator('#freecad-download');
@@ -41,7 +41,7 @@ async function witness(page) {
   unsupported.geometry.tube_overrides.top_tube.stations[1].width_mm = 27;
   await load(page,unsupported);
   await build.press('Enter');
-  await page.locator('#freecad-error').filter({hasText:'una sola curva planare a sezione costante'}).waitFor();
+  await page.locator('#freecad-error').filter({hasText:'curve planari a sezione costante'}).waitFor();
   assert.equal(await download.isVisible(),true);
   await status.filter({hasText:'della revisione precedente'}).waitFor();
   await page.route('**/api/freecad-build',route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'freecad_unavailable',error:'unavailable'})}));
@@ -86,7 +86,7 @@ async function main() {
         await page.route('**/api/freecad-build', route => {
           const document = route.request().postDataJSON().document;
           return document.geometry.tube_overrides.top_tube.stations[1].width_mm === 27
-            ? route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. A curved profile must have a constant section and one certified planar bend.'})})
+            ? route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. A curved profile must have a constant section and certified planar bends.'})})
             : route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({download:'/download/smoke/freecad',document_sha256:'a'.repeat(64),freecad_version:'1.1.4',profile:'frame'})});
         });
         await page.route('**/download/smoke/freecad',route => route.fulfill({status:200,body:'PK mocked archive',headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="model.FCStd"'}}));
