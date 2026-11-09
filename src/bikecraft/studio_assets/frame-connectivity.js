@@ -32,6 +32,7 @@ export function bindFrameConnectivity({details, button, status, result, heading,
     const ticket = ++generation;
     const snapshot = JSON.stringify(current());
     pending = true;
+    result.hidden = true;
     button.disabled = true;
     bindMessage(status, "connectivity.working");
     try {
