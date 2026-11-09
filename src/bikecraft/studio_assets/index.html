@@ -1090,10 +1090,11 @@
   </dialog>
   <dialog id="fork-travel-dialog" aria-labelledby="fork-travel-title" aria-describedby="fork-travel-help">
     <h2 id="fork-travel-title" tabindex="-1" data-l10n="fork-travel.title">Corsa della forcella</h2>
-    <p id="fork-travel-help" data-l10n="fork-travel.help">Controlla gomma, obliquo e corona dall’estensione al fine corsa, con la ruota dritta.</p>
+    <p id="fork-travel-help" data-l10n="fork-travel.help">Controlla gomma, obliquo e corona dall’estensione al fine corsa, a un angolo di sterzo fisso.</p>
     <p id="fork-travel-status" role="status"></p>
     <section id="fork-travel-result" hidden>
       <h3 data-l10n="fork-travel.summary">Esito su tutta la corsa</h3>
+      <p id="fork-travel-angle-result"></p>
       <ul id="fork-travel-summary"></ul>
       <svg id="fork-travel-plot" role="img" aria-label="Vista laterale di pneumatico, obliquo e forcella" data-l10n-aria-label="fork-travel.plot"></svg>
       <p id="fork-travel-profile" hidden data-l10n="fork-travel.profile">L’obliquo usa un inviluppo esterno conservativo.</p>
@@ -1109,13 +1110,14 @@
       <summary data-l10n="fork-travel.precision">Precisione del calcolo</summary>
       <form id="fork-travel-form">
         <div class="input-grid">
+          <label data-l10n="steering.angle">Angolo di sterzo (°)<input id="fork-travel-angle" type="number" min="-110" max="110" step="any" value="0" required></label>
           <label data-l10n="fork-travel.step">Passo massimo (mm)<input id="fork-travel-step" type="number" min="2.5" max="25" step="any" value="5" required></label>
           <label data-l10n="fork-travel.tolerance">Tolleranza richiesta (mm)<input id="fork-travel-tolerance" type="number" min="0.2" max="5" step="any" value="1" required></label>
         </div>
         <button id="fork-travel-run" type="submit" data-l10n="fork-travel.run">Ricalcola</button>
       </form>
     </details>
-    <p data-l10n="fork-travel.scope">Gli ingombri sono quelli del progetto. La prova riguarda queste due coppie alla ruota dritta.</p>
+    <p data-l10n="fork-travel.scope">Gli ingombri sono quelli del progetto. Ricalcola per verificare un altro angolo di sterzo.</p>
     <div class="actions">
       <button id="fork-travel-retry" type="button" hidden data-l10n="analysis.retry">Riprova il calcolo</button>
       <button id="fork-travel-close" type="button" data-l10n="common.close">Chiudi</button>

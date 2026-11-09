@@ -730,6 +730,8 @@ Alternando l’altezza della gomma fra 42 e 43 mm, su dodici modifiche dopo il r
 
 Sterzata, corsa della forcella e inclinazione seguono la lingua di Studio per comandi, legenda, risultati e nomi accessibili. Le quote visualizzate seguono la convenzione decimale della lingua. Il GIF dello sterzo usa la stessa lingua per le scritte dei fotogrammi. L’operazione `studio.steering_animation` accetta `language: "it"` o `"en"`; senza il campo restituisce le scritte storiche. Pose, camera, ingombri e documento sono identici tra le lingue. I messaggi generici del motore possono ancora usare la propria lingua.
 
+Nella corsa della forcella, l’angolo facoltativo sta in **Precisione del calcolo** e il risultato mostra l’angolo effettivamente calcolato. Un valore fuori intervallo riapre le impostazioni.
+
 Le prove includono ripresa da un angolo non valido, scansione e posa critica, GIF con due angoli distinti, inclinazione e fine corsa. Verificati tastiera, assenza di scorrimento orizzontale e ritorno al controllo a 1366, 390 e 720 px e con zoom reale al 200%. La prova nativa confronta pose e camera nelle due lingue.
 
 ## Lingua dei profili e della costruzione

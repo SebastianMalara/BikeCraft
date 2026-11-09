@@ -267,6 +267,24 @@ fn sample_sweep(
     json!({"step_deg":spacing,"samples":rows,(key):metrics})
 }
 
+pub(crate) fn tire_vertices(
+    center: Vector,
+    profile: &[Point],
+    rotate: &impl Fn(Vector) -> Vector,
+) -> Vec<Vector> {
+    profile
+        .iter()
+        .flat_map(|&[y, r]| {
+            (0..32)
+                .map(|i| {
+                    let (sn, cs) = (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos();
+                    rotate(add(center, [r * cs, y, r * sn]))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 pub(crate) fn analyze(
     solved: &Value,
     angle: f64,
@@ -335,17 +353,7 @@ pub(crate) fn analyze(
     };
 
     let rotate = rotation(origin, axis, angle);
-    let tire: Vec<_> = profile
-        .iter()
-        .flat_map(|&[y, r]| {
-            (0..32)
-                .map(|i| {
-                    let (sn, cs) = (f64::from(i) * std::f64::consts::TAU / 32.).sin_cos();
-                    rotate(add(center, [r * cs, y, r * sn]))
-                })
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let tire = tire_vertices(center, &profile, &rotate);
     let selected = at(angle);
     let sweep = step.map(|step| {
         sample_sweep(limit, step, key, &radii, |sample| {

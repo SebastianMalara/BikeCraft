@@ -13,15 +13,22 @@ function scene(svg, report) {
   const outline = hull(report.down_tube.vertices_mm.map(([x, , z]) => [x, z]));
   const radius = report.tire_radius_mm;
   const ends = [report.samples[0], report.samples.at(-1)];
-  const bounds = [...outline, ...ends.flatMap(({front_axle_mm: [x, , z]}) =>
-    [[x - radius, -z - radius], [x + radius, -z + radius]])];
+  const tireOutline = report.tire_outline_offsets_mm
+    ? hull(report.tire_outline_offsets_mm.map(([x, , z]) => [x, z])) : null;
+  const tireBounds = tireOutline ?? [[-radius, -radius], [radius, radius]];
+  const bounds = [...outline, ...ends.flatMap(({front_axle_mm: [x, , z], fork_path_mm}) => [
+    ...tireBounds.map(([dx, dy]) => [x + dx, -z + dy]),
+    ...fork_path_mm.map(([fx, , fz]) => [fx, -fz]),
+  ])];
   const left = Math.min(...bounds.map(p => p[0])) - 16;
   const top = Math.min(...bounds.map(p => p[1])) - 16;
   const right = Math.max(...bounds.map(p => p[0])) + 16;
   const bottom = Math.max(...bounds.map(p => p[1])) + 16;
   svg.setAttribute("viewBox", [left, top, right - left, bottom - top].join(" "));
   const tube = shape("polygon", {points: outline.map(p => p.join(",")).join(" ")});
-  const tire = shape("circle", {r: radius, class: "travel-tire"});
+  const tire = tireOutline
+    ? shape("polygon", {points:tireOutline.map(p => p.join(",")).join(" "), class:"travel-tire"})
+    : shape("circle", {r:radius, class:"travel-tire"});
   const fork = ["travel-stanchion", "travel-slider", "travel-slider"].map(role => shape("line", {class: role}));
   const markers = Object.fromEntries(Object.keys(report.clearances).map(pair =>
     [pair, shape("circle", {r: 7, class: "travel-witness"})]));
@@ -31,7 +38,12 @@ function scene(svg, report) {
     element.setAttribute("cy", -z);
   };
   return sample => {
-    position(tire, sample.front_axle_mm);
+    if (tireOutline) {
+      const [x, , z] = sample.front_axle_mm;
+      tire.setAttribute("transform", `translate(${x},${-z})`);
+    } else {
+      position(tire, sample.front_axle_mm);
+    }
     for (const [i, line] of fork.entries()) {
       const [ax, , az] = sample.fork_path_mm[i];
       const [bx, , bz] = sample.fork_path_mm[i + 1];
@@ -83,7 +95,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
     status.textContent = text("fork-travel.calculating");
     try {
       const next = await request({document: current(), max_step_mm: get("step").valueAsNumber,
-        tolerance_mm: get("tolerance").valueAsNumber});
+        tolerance_mm: get("tolerance").valueAsNumber, steering_angle_deg:get("angle").valueAsNumber});
       if (ticket !== sequence || !dialog.open) return;
       report = next;
       drawPose = scene(get("plot"), report);
@@ -107,6 +119,7 @@ export function bindForkTravel({entry, dialog, current, request}) {
         return item;
       });
       get("summary").replaceChildren(...summary);
+      get("angle-result").textContent = text("fork-travel.steeringPose", {angle:number(report.steering_angle_deg ?? 0)});
       let selected = report.configured_sample_index;
       if (previous !== undefined) {
         const nearest = report.samples.reduce((best, sample, index) =>
@@ -148,7 +161,11 @@ export function bindForkTravel({entry, dialog, current, request}) {
     get("settings").open = false;
     dialog.showModal();
     get("title").focus();
-    run();
+    if (form.checkValidity()) run();
+    else {
+      get("settings").open = true;
+      form.reportValidity();
+    }
   });
   form.addEventListener("submit", event => {
     event.preventDefault();

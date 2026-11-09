@@ -252,13 +252,13 @@
       "id": "project.fork_travel",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
-      "optional_payload_fields": ["max_step_mm", "tolerance_mm"],
-      "result": "read-only telescopic fork poses and bounded tire clearance to down tube and crown over the full stroke at zero steering angle",
+      "optional_payload_fields": ["max_step_mm", "tolerance_mm", "steering_angle_deg"],
+      "result": "read-only telescopic fork poses and bounded tire clearance to down tube and crown over the full stroke at a fixed steering angle (zero by default)",
       "fixtures": [],
-      "independent_proof": "Axial translation, fixed crown and slider length, signed tire section witness inside the tire at mid-stroke despite separated endpoints.",
+      "independent_proof": "Axial translation, fixed crown and slider length, signed tire section witness inside the tire at mid-stroke despite separated endpoints. Fixed-angle axle rotation, symmetry of the centered tire and invariance of crown clearance.",
       "proof_suite": "tests/test_steering.py",
-      "tests": ["test_fork_travel_finds_overlap_between_clear_endpoints"],
-      "comparison": ["exact", "length_mm_absolute"]
+      "tests": ["test_fork_travel_finds_overlap_between_clear_endpoints", "test_fork_travel_at_a_fixed_steering_angle"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
       "id": "project.bakfiets",

@@ -1,12 +1,19 @@
-//! Clearance over a telescopic fork's full axial travel at zero steering angle.
+//! Clearance over a telescopic fork's full axial travel at a fixed steering angle.
 use crate::{
     interfaces::{add, scale, vector},
-    steering::{front_clearance::FrontStudy, motion_lower, status, tire_distance},
+    steering::{
+        front_clearance::FrontStudy, motion_lower, rotation, status, tire_distance, tire_vertices,
+    },
     CoreError, CoreResult,
 };
 use serde_json::{json, Map, Value};
 
-pub(crate) fn analyze(solved: &Value, max_step: f64, tolerance: f64) -> CoreResult<Value> {
+pub(crate) fn analyze(
+    solved: &Value,
+    max_step: f64,
+    tolerance: f64,
+    angle: f64,
+) -> CoreResult<Value> {
     let suspension = &solved["front_end"]["suspension"];
     let travel = suspension["travel_mm"]
         .as_f64()
@@ -15,6 +22,10 @@ pub(crate) fn analyze(solved: &Value, max_step: f64, tolerance: f64) -> CoreResu
     let geometry = &solved["geometry"];
     let origin = vector(&geometry["points"]["head_top"])?;
     let axis = vector(&geometry["steering_axis"])?;
+    let turn = rotation(origin, axis, angle);
+    let unturn = rotation(origin, axis, -angle);
+    let rotate = |point| if angle == 0. { point } else { turn(point) };
+    let inverse = |point| if angle == 0. { point } else { unturn(point) };
     let wheel = &solved["wheels"]["front"];
     let center = vector(&wheel["center_mm"])?;
     let profile: Vec<[f64; 2]> = serde_json::from_value(wheel["profiles"]["tire"].clone())
@@ -38,17 +49,25 @@ pub(crate) fn analyze(solved: &Value, max_step: f64, tolerance: f64) -> CoreResu
     positions.sort_by(f64::total_cmp);
     positions.dedup();
     let selected = positions.iter().position(|&p| p == configured).unwrap();
-    let samples: Vec<Value> = positions
+    let samples = positions
         .iter()
         .map(|&compression| {
+            // Compression along the steering axis commutes with rotation about that axis.
             let shift = scale(axis, compression - configured);
             let axle = add(center, shift);
-            let clearances = front.tire_clearances(|p| tire_distance(p, axle, &profile), tolerance);
-            json!({"compression_mm":compression, "front_axle_mm":axle,
-                "fork_path_mm":[crown, add(slider_top, shift), add(slider_end, shift), axle],
-                "clearances":clearances})
+            let clearances = front.tire_clearances(
+                |p| tire_distance(p, axle, &profile),
+                &inverse,
+                &rotate,
+                tolerance,
+            )?;
+            let path = [crown, add(slider_top, shift), add(slider_end, shift), axle].map(rotate);
+            Ok(
+                json!({"compression_mm":compression, "front_axle_mm":path[3],
+                "fork_path_mm":path, "clearances":clearances}),
+            )
         })
-        .collect();
+        .collect::<CoreResult<Vec<_>>>()?;
     let clearances: Map<String, Value> = ["tire_to_down_tube", "crown_to_tire"]
         .into_iter()
         .map(|pair| {
@@ -79,9 +98,13 @@ pub(crate) fn analyze(solved: &Value, max_step: f64, tolerance: f64) -> CoreResu
             )
         })
         .collect();
-    Ok(
-        json!({"travel_mm":travel, "configured_sample_index":selected,
+    let mut result = json!({"travel_mm":travel, "configured_sample_index":selected,
         "max_step_mm":max_step, "tolerance_mm":tolerance, "samples":samples,
-        "clearances":clearances, "tire_radius_mm":radius, "down_tube":front.tube_scene()}),
-    )
+        "clearances":clearances, "tire_radius_mm":radius, "down_tube":front.tube_scene()});
+    if angle != 0. {
+        let rotate_offset = rotation([0.; 3], axis, angle);
+        result["steering_angle_deg"] = json!(angle);
+        result["tire_outline_offsets_mm"] = json!(tire_vertices([0.; 3], &profile, &rotate_offset));
+    }
+    Ok(result)
 }

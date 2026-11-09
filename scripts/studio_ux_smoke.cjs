@@ -165,6 +165,18 @@ async function exerciseForkTravel(page, capture) {
   await step.fill('2.5');
   await dialog.getByRole('button', {name: 'Ricalcola'}).press('Enter');
   await dialog.getByText('18 pose calcolate.', {exact: false}).waitFor();
+  const steeringAngle = dialog.locator('#fork-travel-angle');
+  await steeringAngle.fill('111');
+  await dialog.getByRole('button', {name:'Ricalcola'}).press('Enter');
+  assert.equal(await steeringAngle.evaluate(input => input.validity.rangeOverflow),true);
+  await steeringAngle.fill('32');
+  await dialog.getByRole('button', {name:'Ricalcola'}).press('Enter');
+  await dialog.getByText('Sterzo a 32°', {exact:true}).waitFor();
+  await plot.locator('polygon.travel-tire').waitFor();
+  const initialTirePosition = await tire.getAttribute('transform');
+  await slider.press('Home');
+  if (await tire.getAttribute('transform') === initialTirePosition) await slider.press('End');
+  assert.notEqual(await tire.getAttribute('transform'),initialTirePosition);
   await assertNoHorizontalOverflow(page);
   if (capture) await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-fork-travel.png')});
   await slider.press('Escape');

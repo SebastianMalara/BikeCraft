@@ -372,6 +372,8 @@ def main():
     documents['assembly_suspension'] = suspension
     add('suspension-sag', 'assembly.solve', {'document': suspension})
     add('fork-travel-full', 'project.fork_travel', {'document': suspension, 'max_step_mm': 11})
+    add('fork-travel-at-steer-angle', 'project.fork_travel', {
+        'document': suspension, 'max_step_mm': 11, 'steering_angle_deg': 32})
     add('fork-travel-rigid', 'project.fork_travel', {'document': matched})
     add('fork-travel-invalid-step', 'project.fork_travel', {'document': suspension, 'max_step_mm': 0})
     for label, changes in [

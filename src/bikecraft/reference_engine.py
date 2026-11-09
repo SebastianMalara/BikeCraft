@@ -159,6 +159,7 @@ class SteeringPayload(DocumentPayload):
 
 
 class ForkTravelPayload(DocumentPayload):
+    steering_angle_deg: float = Field(default=0, ge=-110, le=110, strict=True)
     max_step_mm: float = Field(default=5, ge=2.5, le=25, strict=True)
     tolerance_mm: float = Field(default=1, ge=.2, le=5, strict=True)
 

@@ -383,19 +383,20 @@ impl FrontStudy {
     pub(crate) fn tire_clearances(
         &self,
         tire: impl Fn(Vector) -> f64,
+        inverse: &impl Fn(Vector) -> Vector,
+        rotate: &impl Fn(Vector) -> Vector,
         tolerance: f64,
-    ) -> Map<String, Value> {
+    ) -> CoreResult<Map<String, Value>> {
         let mut metrics = Map::from_iter([(
             "tire_to_down_tube".into(),
-            self.tube.clearance(&tire, tolerance),
+            self.tube.clearance(|point| tire(inverse(point)), tolerance),
         )]);
         if let Some(crown) = &self.crown {
-            metrics.insert(
-                "crown_to_tire".into(),
-                bounded_prism(&crown.prism, tire, tolerance, crown.radius),
-            );
+            let mut row = bounded_prism(&crown.prism, tire, tolerance, crown.radius);
+            row["witness_mm"] = json!(rotate(vector(&row["witness_mm"])?));
+            metrics.insert("crown_to_tire".into(), row);
         }
-        metrics
+        Ok(metrics)
     }
 
     pub(crate) fn tube_scene(&self) -> Value {

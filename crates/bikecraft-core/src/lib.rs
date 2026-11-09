@@ -251,7 +251,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "analysis",
             "mounted_clearance",
         ],
-        "project.fork_travel" => &["document", "max_step_mm", "tolerance_mm"],
+        "project.fork_travel" => &[
+            "document",
+            "max_step_mm",
+            "tolerance_mm",
+            "steering_angle_deg",
+        ],
         "project.cable_steering" => &["document", "configuration"],
         "assembly.accessories" => &["document", "mounts"],
         "assembly.fenders" | "assembly.pump" | "assembly.rack" | "assembly.cables"
@@ -568,10 +573,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let step = number("max_step_mm", 2.5, 25., 5.)?;
             let tolerance = number("tolerance_mm", 0.2, 5., 1.)?;
+            let angle = number("steering_angle_deg", -110., 110., 0.)?;
             fork_travel::analyze(
                 &solve_steering_document(object_member(p, "document")?, resources)?,
                 step,
                 tolerance,
+                angle,
             )
         }
         "project.cable_steering" => {

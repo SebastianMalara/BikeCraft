@@ -167,6 +167,36 @@ def test_fork_travel_finds_overlap_between_clear_endpoints():
     assert signed_section_distance((y, math.hypot(x, z)), profile) == pytest.approx(interval['upper_mm'], abs=1e-6)
 
 
+def test_fork_travel_at_a_fixed_steering_angle():
+    core = native_runtime.run
+    document = core('assembly.front_end', {'document': frame(core), 'changes': {
+        'suspension': {'travel_mm': 100, 'compression_mm': 23.5}}})['document']
+    request = {'document': document, 'max_step_mm': 25}
+    straight = core('project.fork_travel', request)
+    assert core('project.fork_travel', {**request, 'steering_angle_deg': 0}) == straight
+    turned = core('project.fork_travel', {**request, 'steering_angle_deg': 32})
+    opposite = core('project.fork_travel', {**request, 'steering_angle_deg': -32})
+    pose = core('project.steering', {'document': document, 'analysis': 'front', 'angle_deg': 32})
+    sample = turned['samples'][turned['configured_sample_index']]
+    assert turned['steering_angle_deg'] == 32
+    assert sample['front_axle_mm'] == pytest.approx(pose['front_axle_mm'])
+    assert sample['fork_path_mm'][0] == pytest.approx(pose['fork_crown_mm'])
+    tire_offsets = turned['tire_outline_offsets_mm']
+    for actual, offset in zip(pose['tire_vertices_mm'], tire_offsets, strict=True):
+        assert subtract(actual, sample['front_axle_mm']) == pytest.approx(offset, abs=1e-9)
+    assert subtract(turned['samples'][-1]['front_axle_mm'], turned['samples'][0]['front_axle_mm']) == pytest.approx(
+        [100 * axis for axis in pose['axis']])
+    for pair, result in sample['clearances'].items():
+        for key in ('lower_mm','upper_mm'):
+            assert result[key] == pytest.approx(pose['front_clearances'][pair][key], abs=1e-7)
+    for a, b in zip(turned['samples'], opposite['samples'], strict=True):
+        x, y, z = a['front_axle_mm']
+        assert b['front_axle_mm'] == pytest.approx([x, -y, z])
+    assert straight['clearances']['crown_to_tire'] == turned['clearances']['crown_to_tire']
+    with pytest.raises(native_runtime.NativeCoreError, match='steering_angle_deg'):
+        core('project.fork_travel', {**request, 'steering_angle_deg': 111})
+
+
 @pytest.mark.parametrize('widths,basis', [((44, 44), 'straight_ellipse'), ((44, 51), 'bounded_profile_envelope')])
 def test_down_tube_basis(core, widths, basis):
     document = frame(core)
