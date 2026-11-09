@@ -358,9 +358,12 @@ li contengono. Il rapporto Worker conserva a parte gli esiti e le fixture
 delle riaperture e degli import dal browser. I suoi risultati non cambiano
 lo stato delle operazioni WASM o della wheel. Il file Worker non riporta il
 commit. Per attribuirlo a un gate, conservare anche cartella e registro della
-verifica che l’ha prodotto. Il report wheel corrente non registra la revisione sorgente:
-hash uguali non dimostrano da soli provenienza comune. Gli SHA-256 degli input
-consentono di identificare i report riassunti, non di autenticarli.
+verifica che l’ha prodotto. Il report delle wheel standard non registra
+la revisione sorgente. Per una wheel runtime-only, `runtime_build` riporta
+la revisione e il build ID dopo aver verificato il manifesto in `RECORD`
+e confrontato tutti gli asset installati. Gli SHA-256 degli input
+identificano i report riassunti. L’autenticità dipende dalla fonte
+da cui si è ottenuta la wheel.
 
 I casi registrati sono prove circoscritte, non una certificazione di parità
 complessiva o una decisione di rimuovere il riferimento Python. BCAD e CSV,

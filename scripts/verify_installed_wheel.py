@@ -16,7 +16,7 @@ import tempfile
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from bikecraft import native_runtime
+from bikecraft import __version__, native_runtime, wheel_integrity
 from bikecraft.solidcraft import decode_result
 
 
@@ -279,6 +279,31 @@ async def check_sharing(cli, working, env, session):
             'wrong_key_and_tamper_rejected': True}
 
 
+def runtime_build_evidence(package, runtime_sha256):
+    relative = '_native/runtime_build.json'
+    path = package / relative
+    record = wheel_integrity.installed_record() or {}
+    if not path.exists() and f'bikecraft/{relative}' not in record:
+        return None
+    if not record:
+        raise ValueError('Runtime build manifest requires an installed wheel RECORD')
+    data = path.read_bytes()
+    wheel_integrity.verify(relative, data=data)
+    manifest = json.loads(data)
+    if (not isinstance(manifest, dict) or type(manifest.get('schema_version')) is not int
+            or manifest['schema_version'] != 1 or manifest.get('package_version') != __version__
+            or not isinstance(manifest.get('source_commit'), str)
+            or not re.fullmatch(r'[0-9a-f]{40}(?:[0-9a-f]{24})?', manifest['source_commit'])):
+        raise ValueError('Unsupported runtime build manifest')
+    inputs = {key: value for key, value in manifest.items() if key != 'build_id'}
+    encoded = json.dumps(inputs, sort_keys=True, separators=(',', ':')).encode()
+    if manifest.get('build_id') != hashlib.sha256(encoded).hexdigest():
+        raise ValueError('Runtime build ID does not match its manifest')
+    if manifest.get('runtime_sha256') != runtime_sha256:
+        raise ValueError('Runtime build manifest does not match the installed assets')
+    return manifest
+
+
 async def check_hosts(cli, mcp, working, env, witness):
     request = preview_request(witness["saved"], "top", "installed-wheel-offline-project")
     cli_reply = native_preview(cli, working, env, request)
@@ -310,9 +335,14 @@ async def check_hosts(cli, mcp, working, env, witness):
             "bikecraft_wasm.js", "bikecraft_wasm_bg.wasm",
             "bikecraft_sheet_pdf.js", "bikecraft_sheet_pdf_bg.wasm")},
     }
+    runtime_sha256 = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in runtime_files.items()}
+    build = runtime_build_evidence(package, {
+        path.relative_to(package).as_posix(): runtime_sha256[name] for name, path in runtime_files.items()
+    })
     return {
         "schema_version": 1,
-        "runtime_sha256": {name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in runtime_files.items()},
+        "runtime_sha256": runtime_sha256,
+        **({"runtime_build": build} if build is not None else {}),
         "engine": cli_reply["engine"],
         "catalog_sha256": cli_reply["host_adapter"]["catalog_sha256"],
         "document_sha256": hashlib.sha256(json.dumps(

@@ -22,6 +22,36 @@ def test_report_replaces_previous_result(tmp_path):
     assert list(tmp_path.iterdir()) == [report]
 
 
+def test_runtime_build_evidence_checks_record_identity_and_installed_assets(monkeypatch, tmp_path):
+    relative = '_native/runtime_build.json'
+    path = tmp_path / relative
+    path.parent.mkdir()
+    record = {}
+    monkeypatch.setattr(verifier.wheel_integrity, 'installed_record', lambda: record)
+    assert verifier.runtime_build_evidence(tmp_path, {}) is None
+
+    hashes = {'_native/bikecraft-core-cli': 'a' * 64}
+    manifest = {'schema_version': 1, 'source_commit': 'b' * 40,
+                'package_version': verifier.__version__, 'runtime_sha256': hashes}
+    encoded = json.dumps(manifest, sort_keys=True, separators=(',', ':')).encode()
+    manifest['build_id'] = hashlib.sha256(encoded).hexdigest()
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match='requires an installed wheel RECORD'):
+        verifier.runtime_build_evidence(tmp_path, hashes)
+
+    record[f'bikecraft/{relative}'] = object()
+    def verify_record(name, *, data):
+        assert name == relative and data == path.read_bytes()
+
+    monkeypatch.setattr(verifier.wheel_integrity, 'verify', verify_record)
+    assert verifier.runtime_build_evidence(tmp_path, hashes) == manifest
+    with pytest.raises(ValueError, match='does not match the installed assets'):
+        verifier.runtime_build_evidence(tmp_path, {**hashes, 'extra': 'c' * 64})
+    path.write_text(json.dumps({**manifest, 'build_id': 'c' * 64}))
+    with pytest.raises(ValueError, match='does not match its manifest'):
+        verifier.runtime_build_evidence(tmp_path, hashes)
+
+
 def preview(document):
     return {'document':document,'controls':{'reach':400.,'stack':600.},'metrics':{'wheelbase':1000.}}
 
