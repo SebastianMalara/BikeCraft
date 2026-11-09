@@ -3,14 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 browser_first=0
-if [[ $# -gt 0 ]]; then
-  if [[ $# -eq 1 && "$1" == --browser-first ]]; then
-    browser_first=1
-  else
-    echo "Usage: $0 [--browser-first]" >&2
-    exit 2
-  fi
-fi
+with_leptos=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --browser-first) browser_first=1 ;;
+    --with-leptos) with_leptos=1 ;;
+    *) echo "Usage: $0 [--browser-first] [--with-leptos]" >&2; exit 2 ;;
+  esac
+  shift
+done
 : "${BIKECRAFT_PY311:?Set BIKECRAFT_PY311 to a Python 3.11 environment with BikeCraft dev dependencies}"
 : "${BIKECRAFT_PY312:?Set BIKECRAFT_PY312 to a Python 3.12 environment with BikeCraft dev dependencies}"
 node_bin=${BIKECRAFT_NODE:-node}
@@ -47,6 +48,7 @@ echo "Verifying $revision. Logs at $logs"
   "$BIKECRAFT_PY311" --version
   "$BIKECRAFT_PY312" --version
   "$node_bin" --version
+  printf 'with_leptos=%s\n' "$with_leptos"
 } > "$logs/environment.txt"
 
 {
@@ -56,6 +58,9 @@ echo "Verifying $revision. Logs at $logs"
   cargo build --release --locked
   cargo build -p bikecraft-core --lib --target wasm32-unknown-unknown --locked
   "$BIKECRAFT_PY312" scripts/build_wasm.py
+  if (( with_leptos )); then
+    "$BIKECRAFT_PY312" pilot/leptos/build.py --target-dir "$PWD/target/leptos-pilot" --out-dir "$PWD/build/leptos-pilot"
+  fi
 } 2>&1 | tee "$logs/rust.log"
 
 verify() {
@@ -117,6 +122,32 @@ verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
 kill "$studio" 2>/dev/null || true
 wait "$studio" 2>/dev/null || true
 trap - EXIT
+if (( with_leptos )); then
+  # The ordinary suite above always uses the ordinary Studio server. Start the
+  # explicitly opted-in pilot separately only after the ordinary server exits.
+  "$BIKECRAFT_PY312" pilot/leptos/serve.py --port "$port" > "$logs/leptos-server.log" 2>&1 &
+  studio=$!
+  trap 'kill "$studio" 2>/dev/null || true' EXIT
+  for attempt in {1..30}; do
+    if ! kill -0 "$studio" 2>/dev/null; then break; fi
+    if grep -Fq 'BikeCraft Leptos' "$logs/leptos-server.log" &&
+       curl --fail --silent "$BIKECRAFT_STUDIO_URL/pilot" > /dev/null; then break; fi
+    sleep 1
+  done
+  if ! kill -0 "$studio" 2>/dev/null || ! grep -Fq 'BikeCraft Leptos' "$logs/leptos-server.log" ||
+     ! curl --fail --silent "$BIKECRAFT_STUDIO_URL/pilot" > /dev/null; then
+    echo "Leptos pilot server unavailable. See $logs/leptos-server.log." >&2
+    exit 1
+  fi
+  export BIKECRAFT_PILOT_URL="$BIKECRAFT_STUDIO_URL"
+  verify leptos-accessibility "$node_bin" pilot/leptos/host-experiment/accessibility.cjs
+  verify leptos-locales "$node_bin" pilot/leptos/host-experiment/studio-locales.cjs
+  verify leptos-studio "$node_bin" pilot/leptos/host-experiment/studio-browser.cjs
+  verify leptos-fallback "$node_bin" pilot/leptos/host-experiment/studio-fallback.cjs
+  kill "$studio" 2>/dev/null || true
+  wait "$studio" 2>/dev/null || true
+  trap - EXIT
+fi
 }
 verify_python() {
   verify python311 "$BIKECRAFT_PY311" -m pytest -q

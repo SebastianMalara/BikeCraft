@@ -32,7 +32,7 @@ const base=process.env.BIKECRAFT_PILOT_URL||'http://127.0.0.1:8776';
   const open=async()=>{await entry.press('Enter');await dialog.waitFor();await page.waitForFunction(()=>document.activeElement?.name==='length_mm');assert.equal(await standard.isVisible(),false);};
   const len=()=>dialog.locator('[name=length_mm]'),apply=()=>dialog.getByRole('button',{name:'Applica manicotto'});
   await open();if(process.argv.includes('--large-text'))assert.equal(await page.locator('html').getAttribute('data-large-text'),'true');assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  if(!zoom && width===390){const out=path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'studio-host-sleeve-390.png')});}
+  if(!zoom && width===390){const out=process.env.BIKECRAFT_UX_ARTIFACTS || path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'studio-host-sleeve-390.png')});}
   await len().fill('70');await dialog.getByRole('button',{name:'Annulla'}).press('Enter');await dialog.waitFor({state:'hidden'});await page.waitForFunction(()=>document.activeElement?.id==='seat-sleeve-edit');
   assert.equal(await page.evaluate(()=>window.__preview.document.geometry.seat_sleeve??null),null);
   await open();await len().fill('65');await apply().press('Enter');await dialog.waitFor({state:'hidden'});

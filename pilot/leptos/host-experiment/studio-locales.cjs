@@ -34,7 +34,7 @@ const locales=['it','en','de','es','fr','pt'];
   await page.waitForFunction(()=>document.activeElement?.name==='length_mm');
   assert.equal(await dialog.getByRole('button',{name:labels['sleeve.apply']}).getAttribute('class'),'primary');
   assert.equal(await dialog.getByRole('button',{name:labels['sleeve.apply']}).evaluate(e=>e.closest('.actions')!==null),true);
-  if(lang==='en' && !zoom){const out=path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'studio-sleeve-en-390.png')});}
+  if(lang==='en' && !zoom){const out=process.env.BIKECRAFT_UX_ARTIFACTS || path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'studio-sleeve-en-390.png')});}
   assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await dialog.locator('[name=length_mm]').fill('300');await dialog.getByText(labels['sleeve.position'],{exact:true}).press('Enter');await dialog.locator('[name=setback_mm]').fill('300');
   await dialog.getByRole('button',{name:labels['sleeve.apply']}).press('Enter');await dialog.getByRole('alert').filter({hasText:labels['sleeve.upperFit']}).waitFor();

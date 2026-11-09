@@ -46,7 +46,7 @@ async function ax(page,selector){
   const cancelAX=await ax(page,kind==='leptos'?'.leptos-sleeve-dialog .actions button:not([type=submit]):not(#host-sleeve-remove)':'#seat-sleeve-cancel');
   assert.equal(cancelAX.role.value,'button');assert.equal(cancelAX.name.value,labels['common.cancel']);
   const disabled=cancelAX.properties?.find(p=>p.name==='disabled')?.value.value||false;assert.equal(disabled,kind==='standard');
-  if(lang==='en'){const out=path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,`accessibility-${kind}-en-busy.png`)});}
+  if(lang==='en'){const out=process.env.BIKECRAFT_UX_ARTIFACTS || path.resolve(__dirname,'../../../build/leptos-pilot');fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,`accessibility-${kind}-en-busy.png`)});}
   if(kind==='leptos'){
     // The active Apply transfers focus to the still-enabled Cancel control.
     assert.equal(await dialog.getAttribute('aria-busy'),'true');

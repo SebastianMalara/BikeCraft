@@ -560,3 +560,11 @@ Le schermate inglesi sono scritte in `build/leptos-pilot/accessibility-*-en-busy
 Questa prova misura semantica e focus del browser e non dimostra cosa annunci
 uno screen reader; non sono stati usati VoiceOver o altri screen reader. Gli
 asset compilati Leptos rimangono un prerequisito solo per la prova opt-in.
+
+Il gate locale completo può includere questa prova e quelle di lingua,
+interazione e ripiego con `scripts/verify-local.sh --with-leptos`, anche insieme
+a `--browser-first`. Il gate compila il pilot nella propria directory, usa prima
+il normale server Studio e poi un server pilota separato, e salva log e immagini
+tra gli artefatti della verifica. Senza il flag il pilot non viene compilato né
+eseguito. Le prove nel gate usano Chromium a 390 CSS px; lo zoom Chrome reale
+200% rimane una verifica separata e nessuna prova sostituisce uno screen reader.

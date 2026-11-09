@@ -39,6 +39,16 @@ La CI esegue `scripts/studio_ux_smoke.cjs` con Playwright 1.62.1 e Chromium e co
 
 Il runner verifica disclosure da tastiera, selezione contestuale, quote alternative, errori tra sezioni, recupero e JSON. Il viewport da 720 × 500 CSS px è una prova di reflow equivalente allo spazio disponibile a zoom 200% su una finestra 1440 × 1000; non sostituisce una verifica manuale dello zoom browser o con screen reader.
 
+Per includere anche il manicotto Leptos sperimentale nel controllo locale,
+usare `scripts/verify-local.sh --with-leptos` (combinabile con
+`--browser-first`). Il gate ordinario resta invariato: l'opzione compila il
+pilot, completa prima le prove Studio standard, quindi avvia separatamente il
+server pilota e verifica tastiera e albero accessibile, lingue, percorso Studio
+e ripiego. I log e le schermate sono nella cartella di verifica della revisione;
+un build, server o test pilota fallito impedisce il marker `PASSED`. Il confronto
+usa colori forzati e testo grande emulati, non dimostra annunci di uno screen
+reader né sostituisce la verifica di zoom reale. La funzione rimane opt-in.
+
 ### Sterzo conico
 
 Nel gruppo **Tubi e costruzione**, le quote base e foro restano in **Sterzo e giunzioni**. Il diametro esterno in sommità è in **Conicità dello sterzo**, inizialmente chiuso. Il campo vuoto ripristina il cilindro e il testo del controllo esplicita il foro costante. La modifica aggiorna il contorno laterale. Un valore incompatibile riapre il dettaglio, evidenzia il campo e conserva il progetto precedente fino alla correzione. La dima distingue i diametri del progetto da quelli di prova. Il percorso di verifica copre tastiera, reflow, errore, recupero, salvataggio e riapertura.

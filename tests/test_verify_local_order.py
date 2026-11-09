@@ -10,8 +10,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/verify-local.sh'
 
 
 @pytest.mark.parametrize('browser_first', [False, True])
-def test_full_gate_and_failures(tmp_path, browser_first):
-    option = ['--browser-first'] if browser_first else []
+@pytest.mark.parametrize('with_leptos', [False, True])
+def test_full_gate_and_failures(tmp_path, browser_first, with_leptos):
+    option = (['--browser-first'] if browser_first else []) + (['--with-leptos'] if with_leptos else [])
     repo = tmp_path / 'repo'
     (repo / 'scripts').mkdir(parents=True)
     shutil.copy(SCRIPT, repo / 'scripts/verify-local.sh')
@@ -28,7 +29,12 @@ case "$name" in
  py311|py312)
    if [[ "$1" == -c ]]; then [[ "$name" == py311 ]] && echo 3.11 || echo 3.12
    elif [[ "$1" == --version ]]; then echo "$name"
+   elif [[ "$1" == pilot/leptos/serve.py ]]; then
+     [[ "${FAIL:-}" != "$1" ]] || exit 1
+     echo 'BikeCraft Leptos ready'
+     while :; do sleep 1; done
    elif [[ "${3:-}" == studio ]]; then while :; do sleep 1; done
+   elif [[ "$1" == pilot/leptos/build.py ]]; then [[ "${FAIL:-}" != "$1" ]] || exit 1
    elif [[ "${2:-}" == pytest ]]; then echo "$name" >> "$TRACE"
    fi;;
  node)
@@ -57,6 +63,7 @@ esac
     assert result.returncode == 0, result.stdout + result.stderr
     logs = sorted((repo/'build/local-verification').iterdir())
     assert len(logs) == 1 and (logs[0]/'PASSED').read_text().strip() == 'abc123'
+    assert f'with_leptos={int(with_leptos)}' in (logs[0]/'environment.txt').read_text()
     trace = (tmp_path/'trace').read_text().splitlines()
     python_steps = ['py311', 'py312']
     browser_steps = [
@@ -89,6 +96,13 @@ esac
         'scripts/studio_archive_share_smoke.cjs',
         'scripts/wasm_parity.cjs',
     ]
+    if with_leptos:
+        browser_steps += [
+            'pilot/leptos/host-experiment/accessibility.cjs',
+            'pilot/leptos/host-experiment/studio-locales.cjs',
+            'pilot/leptos/host-experiment/studio-browser.cjs',
+            'pilot/leptos/host-experiment/studio-fallback.cjs',
+        ]
     assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)
     shutil.rmtree(repo/'build')
     result = run({'FAIL': 'scripts/studio_worker_recovery.cjs'})
@@ -98,3 +112,24 @@ esac
     result = run({'MUTATE': 'scripts/wasm_parity.cjs'})
     assert result.returncode != 0
     assert not list((repo/'build').rglob('PASSED'))
+
+    if with_leptos:
+        shutil.rmtree(repo/'build')
+        result = run({'FAIL': 'pilot/leptos/build.py'})
+        assert result.returncode != 0
+        assert not list((repo/'build').rglob('PASSED'))
+        shutil.rmtree(repo/'build')
+        result = run({'FAIL': 'pilot/leptos/host-experiment/accessibility.cjs'})
+        assert result.returncode != 0
+        assert not list((repo/'build').rglob('PASSED'))
+        shutil.rmtree(repo/'build')
+        result = run({'FAIL': 'pilot/leptos/serve.py'})
+        assert result.returncode != 0
+        assert not list((repo/'build').rglob('PASSED'))
+
+
+def test_unknown_gate_option_fails_before_environment_checks(tmp_path):
+    result = subprocess.run(['bash', str(SCRIPT), '--with-leptos', '--unknown'],
+                            cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 2
+    assert 'Usage:' in result.stderr
