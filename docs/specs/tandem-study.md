@@ -97,8 +97,11 @@ conservato dopo un ricalcolo) elenca i membri del frontale risolto, i collegamen
 dichiarati e gli attacchi dei tubi aggiuntivi con la frazione sul tubo ospite; un tubo
 omesso, come il top tube dello step-through, non compare, e il testo ricorda che
 contatti, saldature e resistenza non sono verificati. Prova senza browser:
-`tests/test_studio_tandem_front_frame_ui.py`; la prova nel browser (tastiera, 390 px, zoom)
-resta da eseguire quando il turno browser è libero. Se il tandem si
+`tests/test_studio_tandem_front_frame_ui.py`; la prova nel browser è `scripts/studio_tandem_front_frame_smoke.cjs`
+(tastiera, stato aperto conservato, assenza del top tube nello step-through, stato
+obsoleto, 1366 e 390 px; `--zoom200` per Chrome al 200%). Richiede un Studio con core WASM
+ricostruito da `351d831` o successivo. Non ancora eseguita; il test con DOM minimale
+non è una prova browser. Se il tandem si
 risolve senza grafo, il dettaglio lo indica e gli altri risultati restano
 consultabili. Durante una modifica conserva apertura e focus sul riepilogo
 e mostra un avviso fino al ricalcolo. Il percorso è stato verificato sul
