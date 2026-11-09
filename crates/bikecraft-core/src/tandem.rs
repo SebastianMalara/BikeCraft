@@ -254,7 +254,44 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         let id = format!("extra_tube_{}", tube["id"].as_str().unwrap());
         paths.push(json!({"id":id,"points":[tube["start"],tube["end"]]}));
     }
+    // Only the nominal CAD profile has these exact body identities.
+    let frame_connectivity = if document.get("assembly_version").is_none()
+        && frame["seat_curve"]["radius"].is_null()
+        && [
+            "tubing",
+            "extra_tubes",
+            "rear_triangle",
+            "seat_sleeve",
+            "seat_sleeve_lower",
+        ]
+        .iter()
+        .all(|key| frame.get(*key).is_none())
+        && spec.chainstay_layout == "tubular"
+        && frame["tubes"].get("top_tube").is_some()
+    {
+        json!({
+            "basis": "shared_nominal_centerline_datum",
+            "anchors_mm": {
+                "captain_bb": captain_bb, "captain_seat_top": captain_top,
+                "stoker_bb": stoker_bb, "stoker_seat_top": stoker_top, "rear_axle": rear,
+            },
+            "abstract_anchors": ["rear_axle"],
+            "members": {
+                "BB_shell_PROXY": ["captain_bb"],
+                "Bent_seat_tube_PROXY": ["captain_bb", "captain_seat_top"],
+                "tandem_stoker_bb": ["stoker_bb"],
+                "tandem_boom": ["captain_bb", "stoker_bb"],
+                "tandem_stoker_seat": ["stoker_bb", "stoker_seat_top"],
+                "tandem_stoker_top": ["captain_seat_top", "stoker_seat_top"],
+                "tandem_seat_stay": ["stoker_seat_top", "rear_axle"],
+                "tandem_chain_stay": ["stoker_bb", "rear_axle"],
+            },
+        })
+    } else {
+        Value::Null
+    };
     Ok(json!({
+        "frame_connectivity":frame_connectivity,
         "configuration":config,"members":paths,"timing":timing,"final_drive":drive,
         "ground":{"pitch_deg":pitch.to_degrees(),"z_mm":ground_z,"wheelbase_mm":dx*cos-dz*sin},
         "captain":{"bb_mm":captain_bb,"seat_top_mm":captain_top,"saddle_mm":captain_saddle,

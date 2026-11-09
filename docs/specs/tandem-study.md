@@ -65,6 +65,12 @@ assiale del corpo. I foderi condividono il riferimento astratto
 `members` corrispondono alle verifiche di riapertura in `validation.json`.
 Il sottografo non estende la prova al triangolo anteriore o ai giunti fisici.
 
+Lo stesso sottografo è restituito come `frame_connectivity` da
+`bikecraft tandem` senza `--build`, da MCP `project_tandem` e dal core WASM.
+Il CAD usa i riferimenti del sottografo per posizionare i tubi tra le postazioni,
+i foderi e il movimento posteriore. Gli studi basati su assiemi o su telai fuori
+dal profilo CAD nominale restano risolvibili e riportano `null` in questo campo.
+
 ### Documento portabile dello studio CAD
 
 Il [documento tandem di esempio](../../examples/tandem-study-document.json)

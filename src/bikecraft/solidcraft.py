@@ -324,54 +324,33 @@ def compile_tandem(document, configuration=None):
     raw = source.model_dump(mode='json')
     tandem_response, digest = _native_resolve('project.tandem', raw, **({} if configuration is None else {'configuration': configuration}))
     tandem = tandem_response['result']
+    if 'frame_connectivity' not in tandem:
+        raise ValueError('Tandem CAD requires a native core with frame connectivity support')
+    graph = tandem['frame_connectivity']
+    if graph is None:
+        raise ValueError('Tandem CAD study supports only a straight standard diamond frame without custom tubes, sleeves or rear triangle')
     frame_response, frame_digest = _native_resolve('frame.solve', raw)
     if digest != frame_digest:
         raise ValueError('Native engine changed between tandem and frame resolution')
     geometry = copy.deepcopy(frame_response['result'])
-    if (geometry['seat_curve'].get('radius') is not None or geometry.get('tubing')
-            or geometry.get('extra_tubes') or geometry.get('rear_triangle')
-            or geometry.get('seat_sleeve') or geometry.get('seat_sleeve_lower')
-            or spec.chainstay_layout != 'tubular' or 'top_tube' not in geometry['tubes']):
-        raise ValueError('Tandem CAD study supports only a straight standard diamond frame without custom tubes, sleeves or rear triangle')
     plan = _compile_frame(spec, geometry, frame_response, digest, include_rear=False, look=raw.get('appearance'))
-    members = {member['id']:member['points'] for member in tandem['members']}
-    anchors = {
-        'captain_bb': geometry['points']['bb'],
-        'captain_seat_top': geometry['seat_path'][-1],
-        'stoker_bb': tandem['stoker']['bb_mm'],
-        'stoker_seat_top': tandem['stoker']['seat_top_mm'],
-        'rear_axle': tandem['wheels']['rear']['center_mm'],
-    }
-    graph_members = {
-        'BB_shell_PROXY': ['captain_bb'],
-        'Bent_seat_tube_PROXY': ['captain_bb', 'captain_seat_top'],
-        'tandem_stoker_bb': ['stoker_bb'],
-    }
-    # Shell anchors are axial midpoints. No body is implied at the rear axle.
-    sections = {
-        'boom': ('captain_bb', 'stoker_bb', 38., 1.),
-        'stoker-seat': ('stoker_bb', 'stoker_seat_top', 28.6, .8),
-        'stoker-top': ('captain_seat_top', 'stoker_seat_top', 31.8, .9),
-        'seat-stay': ('stoker_seat_top', 'rear_axle', 16., .8),
-        'chain-stay': ('stoker_bb', 'rear_axle', 19., .9),
-    }
-    for role, (start_anchor, end_anchor, diameter, wall) in sections.items():
-        points = members[role]
-        if len(points) != 2:
-            raise ValueError(f'Tandem CAD does not support a shaped {role}')
-        start, end = points
-        if (start, end) != (anchors[start_anchor], anchors[end_anchor]):
+    paths = {member['id']:member['points'] for member in tandem['members']}
+    anchors, graph_members = graph['anchors_mm'], graph['members']
+    sections = {'boom': (38., 1.), 'stoker-seat': (28.6, .8),
+                'stoker-top': (31.8, .9), 'seat-stay': (16., .8), 'chain-stay': (19., .9)}
+    for role, (diameter, wall) in sections.items():
+        name = 'tandem_' + role.replace('-', '_')
+        start, end = (anchors[key] for key in graph_members[name])
+        if [start, end] != paths[role]:
             raise ValueError(f'Tandem {role} does not match its resolved frame datums')
         length = norm(sub(end, start))
         if length <= 0 or not math.isfinite(length):
             raise ValueError(f'Invalid tandem {role} length')
-        name = 'tandem_' + role.replace('-', '_')
-        graph_members[name] = [start_anchor, end_anchor]
         profile = [(0,wall),(length,wall)]
         plan['commands'] += round_tube(name,start,end,diameter,profile)
         geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
             'profile':profile,'volume_mm3':math.pi * (diameter*wall-wall*wall) * length}
-    bb = tandem['stoker']['bb_mm']
+    bb = anchors[graph_members['tandem_stoker_bb'][0]]
     start = [bb[0],bb[1]-spec.bb_width/2,bb[2]]
     end = [bb[0],bb[1]+spec.bb_width/2,bb[2]]
     wall = (spec.bb_od-spec.bb_bore)/2 if spec.bb_bore is not None else geometry['study_proxies']['bb_default_wall']
@@ -381,12 +360,7 @@ def compile_tandem(document, configuration=None):
         'profile':[(0,wall),(spec.bb_width,wall)],
         'volume_mm3':math.pi*(spec.bb_od*wall-wall*wall)*spec.bb_width}
     plan['tandem'] = tandem
-    plan['tandem_frame_connectivity'] = {
-        'basis': 'shared_nominal_centerline_datum',
-        'anchors_mm': anchors,
-        'abstract_anchors': ['rear_axle'],
-        'members': graph_members,
-    }
+    plan['tandem_frame_connectivity'] = graph
     plan['limitations'] = [
         'Nominal tandem study: stoker tubes and second BB dimensions are assumed circular sections; both stays are single centre-plane members.',
         'Separate unmitered intersecting bodies; no welds, joints, dropouts, fork, wheels, chain or construction/structural qualification.',

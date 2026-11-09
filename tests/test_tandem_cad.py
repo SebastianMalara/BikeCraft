@@ -12,6 +12,7 @@ ROAD = Path(__file__).parent / 'fixtures/core_contract/v1/road.json'
 
 def assert_tandem_graph(plan):
     graph = plan['tandem_frame_connectivity']
+    assert graph == plan['tandem']['frame_connectivity']
     anchors = graph['anchors_mm']
     assert graph['basis'] == 'shared_nominal_centerline_datum'
     assert graph['abstract_anchors'] == ['rear_axle']

@@ -30,6 +30,7 @@ def test_stations_and_neutral_ground():
     assert result['captain']['bb_mm'] == [0,0,0]
     assert result['stoker']['bb_mm'] == [-805,0,27]
     assert result['captain']['handlebar_mm'] is not None
+    assert result['frame_connectivity'] is None
     config = result['configuration']
     assert math.dist(result['stoker']['bb_mm'],result['stoker']['saddle_mm']) == pytest.approx(
         config['stoker_seat_length_mm'] + config['stoker_saddle_rise_mm'])
@@ -76,6 +77,7 @@ def test_invalid_dimensions_and_step_through_reference():
     result = run('project.tandem', payload(file=ROOT/'examples/step-through-study.json'))
     roles = {part['id'] for part in result['members']}
     assert {'boom','stoker-seat','extra_tube_traverso-basso'} <= roles and 'top_tube' not in roles
+    assert result['frame_connectivity'] is None
 
 
 @pytest.mark.asyncio
@@ -108,6 +110,12 @@ async def test_saved_two_station_example_cli_and_mcp():
     assert cli['configuration'] == config
     boom = next(member for member in cli['members'] if member['id'] == 'boom')
     assert boom['points'] == [[0, 0, 0], [-805, 0, 27]]
+    graph = cli['frame_connectivity']
+    assert graph['basis'] == 'shared_nominal_centerline_datum'
+    assert graph['abstract_anchors'] == ['rear_axle']
+    assert graph['anchors_mm']['rear_axle'] == cli['wheels']['rear']['center_mm']
+    assert graph['members']['tandem_boom'] == ['captain_bb', 'stoker_bb']
+    assert [graph['anchors_mm'][key] for key in graph['members']['tandem_boom']] == boom['points']
     assert cli['timing']['state'] == cli['final_drive']['state'] == 'solved'
     assert cli['timing']['center_distance_mm'] == pytest.approx(math.hypot(805, 27))
     assert json.dumps(document, sort_keys=True) == before
