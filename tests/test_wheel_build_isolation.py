@@ -71,3 +71,88 @@ def test_standalone_wasm_build_still_uses_configured_cargo_output(monkeypatch, t
     assert [Path(command[-1]).parent for command in commands[1:]] == [
         tmp_path / "source-target" / "wasm32-unknown-unknown" / "release",
     ] * 2
+
+
+def test_linux_elf_guard_rejects_wrong_arch_and_malformed(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import build_linux_arm64_wheel as linux
+    binary=tmp_path/'core'
+    header=bytearray(20);header[:7]=b'\x7fELF\x02\x01\x01';header[16:18]=(3).to_bytes(2,'little');header[18:20]=(183).to_bytes(2,'little')
+    binary.write_bytes(header);linux.check_native(binary)
+    for change in (lambda h: h.__setitem__(4,1), lambda h: h.__setitem__(5,2),
+                   lambda h: h.__setitem__(slice(18,20),(62).to_bytes(2,'little')),
+                   lambda h: h.__setitem__(slice(16,18),(1).to_bytes(2,'little'))):
+        wrong=header.copy();change(wrong);binary.write_bytes(wrong)
+        with pytest.raises(SystemExit,match='AArch64'): linux.check_native(binary)
+    binary.write_bytes(b'\x7fELF')
+    with pytest.raises(SystemExit,match='AArch64'): linux.check_native(binary)
+
+
+def test_linux_wheel_private_stage_and_revision_guard(monkeypatch, tmp_path):
+    import pytest
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import build_linux_arm64_wheel as linux
+    monkeypatch.setattr(linux.sys,'platform','linux')
+    monkeypatch.setattr(linux.platform,'machine',lambda:'aarch64')
+    monkeypatch.setattr(linux,'find_spec',lambda _:True)
+    monkeypatch.setattr(linux,'check_native',lambda _:None)
+    monkeypatch.setattr(linux,'source_revision',lambda:'revision-a')
+    monkeypatch.setattr(sys,'argv',['build_linux_arm64_wheel.py','--out-dir',str(tmp_path/'dist')])
+    monkeypatch.setenv('CARGO_TARGET_DIR',str(tmp_path/'foreign'))
+    targets=[]
+    def run(command,**kwargs):
+        if command[0]=='cargo':
+            target=Path(command[command.index('--target-dir')+1]);targets.append(target)
+            binary=target/linux.NATIVE_TARGET/'release/bikecraft-core-cli';binary.parent.mkdir(parents=True);binary.write_text('native')
+        else:
+            stage=Path(kwargs['env']['BIKECRAFT_WHEEL_RUNTIME']);assert (stage/'bikecraft-core-cli').read_text()=='native'
+            assert (stage/'bikecraft_wasm_bg.wasm').read_text()=='matching wasm'
+    def wasm(stage,*,target_dir):
+        assert target_dir==targets[-1] and target_dir != tmp_path/'foreign'
+        (stage/'bikecraft_wasm_bg.wasm').write_text('matching wasm')
+    monkeypatch.setattr(linux.subprocess,'run',run);monkeypatch.setattr(linux,'build_wasm',wasm)
+    linux.main();assert not targets[0].exists()
+    revisions=iter(['revision-a','revision-b']);monkeypatch.setattr(linux,'source_revision',lambda:next(revisions))
+    with pytest.raises(SystemExit,match='revision changed'):linux.main()
+    monkeypatch.setattr(linux.platform,'machine',lambda:'x86_64')
+    with pytest.raises(SystemExit):linux.main()
+
+
+def test_wheel_hook_platform_tags_and_required_staging(monkeypatch, tmp_path):
+    import pytest
+    import importlib.util
+    import types
+    stub=types.ModuleType('hatchling.builders.hooks.plugin.interface')
+    stub.BuildHookInterface=object
+    monkeypatch.setitem(sys.modules, stub.__name__, stub)
+    spec=importlib.util.spec_from_file_location('bikecraft_test_hook', Path(__file__).resolve().parents[1]/'hatch_build.py')
+    hatch_build=importlib.util.module_from_spec(spec);spec.loader.exec_module(hatch_build)
+    CustomBuildHook=hatch_build.CustomBuildHook
+    stage=tmp_path/'stage';stage.mkdir()
+    for filename in ('bikecraft-core-cli','bikecraft_wasm.js','bikecraft_wasm_bg.wasm',
+                     'bikecraft_sheet_pdf.js','bikecraft_sheet_pdf_bg.wasm'):
+        (stage/filename).write_text('fixture')
+    monkeypatch.setenv('BIKECRAFT_WHEEL_RUNTIME',str(stage))
+    hook=object.__new__(CustomBuildHook)
+    for system,machine,expected in [('darwin','arm64','py3-none-macosx_11_0_arm64'),('linux','aarch64','py3-none-linux_aarch64')]:
+        monkeypatch.setattr(hatch_build.sys,'platform',system);monkeypatch.setattr(hatch_build.platform,'machine',lambda:machine)
+        data={'force_include':{}};hook.initialize('standard',data)
+        assert data['tag']==expected and data['pure_python'] is False and len(data['force_include'])==5
+        with pytest.raises(ValueError):hook.initialize('editable',{'force_include':{}})
+    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'x86_64')
+    with pytest.raises(ValueError):hook.initialize('standard',{'force_include':{}})
+    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'aarch64');(stage/'bikecraft_wasm.js').unlink()
+    with pytest.raises(ValueError,match='Missing wheel runtime'):hook.initialize('standard',{'force_include':{}})
+
+
+def test_linux_source_revision_requires_clean_tracked_tree(monkeypatch):
+    import pytest
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import build_linux_arm64_wheel as linux
+    def clean(command, **kwargs):
+        return '' if command[1] == 'status' else 'a' * 40
+    monkeypatch.setattr(linux.subprocess, 'check_output', clean)
+    assert linux.source_revision() == 'a' * 40
+    monkeypatch.setattr(linux.subprocess, 'check_output', lambda *args, **kwargs: ' M source.rs')
+    with pytest.raises(SystemExit, match='clean tracked'): linux.source_revision()

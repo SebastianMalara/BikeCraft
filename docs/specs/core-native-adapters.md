@@ -243,3 +243,45 @@ In entrambi gli ambienti i byte del core nativo, dei due WASM e dei relativi
 file JavaScript corrispondevano alla rispettiva wheel. Questa prova non ha
 esercitato il Worker nel browser durante il rollback e non dimostra compatibilità
 retroattiva per documenti con funzioni o schemi introdotti successivamente.
+
+### Wheel locale Linux aarch64
+
+Su una macchina Linux **aarch64 nativa**, con checkout Git pulito del commit
+scelto, preparare Python 3.11 o 3.12, `hatchling`, Rust/Cargo, linker e libc
+GNU di sviluppo, i target Rust `aarch64-unknown-linux-gnu` e
+`wasm32-unknown-unknown`, e `wasm-bindgen` CLI **0.2.106**. Installare prima
+le dipendenze e gli strumenti nella macchina isolata. Se si usa una cache,
+verificare che includa le dipendenze Python compatibili con Linux aarch64.
+
+```sh
+rustup target add aarch64-unknown-linux-gnu wasm32-unknown-unknown
+python -m venv /tmp/bikecraft-linux-builder
+/tmp/bikecraft-linux-builder/bin/python -m pip install hatchling
+BIKECRAFT_WASM_BINDGEN=/percorso/wasm-bindgen \
+  /tmp/bikecraft-linux-builder/bin/python scripts/build_linux_arm64_wheel.py --out-dir /tmp/bikecraft-linux-dist
+sha256sum /tmp/bikecraft-linux-dist/*.whl
+```
+
+Il builder verifica host e intestazione ELF, usa output Cargo privati e rifiuta
+sorgenti Git tracciate sporche o un cambio di commit durante la compilazione.
+Il tag è `py3-none-linux_aarch64`: non dichiara compatibilità manylinux né una
+versione minima universale di glibc. Usare l'ambiente Linux di destinazione o
+uno compatibile; le dipendenze e librerie di sistema restano da verificare.
+
+Per un controllo locale ripetibile, creare un secondo venv pulito e installare
+la wheel con le dipendenze presenti in una wheelhouse locale, quindi eseguire
+lo stesso verificatore installato (servono Node 22, Playwright e Chromium locali):
+
+```sh
+python -m venv /tmp/bikecraft-linux-check
+/tmp/bikecraft-linux-check/bin/python -m pip install --no-index \
+  --find-links /percorso/wheelhouse /tmp/bikecraft-linux-dist/*.whl
+/tmp/bikecraft-linux-check/bin/python -m pip check
+NODE_PATH=/percorso/node_modules PLAYWRIGHT_BROWSERS_PATH=/percorso/browser \
+  /tmp/bikecraft-linux-check/bin/python -I scripts/verify_installed_wheel.py \
+  --report /tmp/bikecraft-linux-report.json
+```
+
+Questa procedura costruisce un candidato locale; la verifica reale su Debian,
+le sue librerie e le dipendenze nella wheelhouse è necessaria prima di
+attribuire supporto a quella piattaforma.
