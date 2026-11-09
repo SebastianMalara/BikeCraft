@@ -292,6 +292,36 @@ ingaggio della vite, prova di coppia e compatibilità di montaggio.
 [Disegno SRAM Rev J, p. 83](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83) ·
 [Prove CLI e MCP](../../tests/test_front_flat_mount_bracket.py)
 
+### Dimensioni delle cave Flat Thru anteriori SRAM
+
+La tavola *Flat Mount Thru Bolt Fork Specification*, SRAM
+GEN.0000000007844 Rev J, p. 84, distingue due quote per ciascuna
+cava a estremità arrotondate. La larghezza complessiva da estremità
+a estremità è **7,2–8,7 mm**. La quota minore tra le pareti diritte
+è **5,2 ± 0,1 mm**. La tavola è specifica della forcella passante,
+distinta dalla forcella con staffa filettata di p. 83.
+
+`bikecraft brake-front-flat-thru-slots --datums misure.json` e il
+tool MCP `brake_front_flat_thru_slots` usano le stesse misure.
+`upper_slot` e `lower_slot` ammettono `overall_width` e
+`minor_dimension`, ciascuno con `value_mm`, `uncertainty_mm`
+ed `evidence`. Un intervallo che interseca il limite o una
+misura incompleta resta sconosciuto quando non è classificabile
+con certezza. Un valore sicuramente fuori limite resta visibile
+anche quando un’altra misura manca.
+
+Il percorso locale `--cad modello.step --selection selezione.json`,
+anche per file nativi SolidCraft, usa due selettori con `body` e
+`end_faces` e richiede `uncertainty_mm` ed `evidence`. Verifica
+le estremità cilindriche e le pareti tangenti e riporta l’hash del
+file. Nei provini riaperti, entrambe le cave misurano 5,2 mm tra
+le pareti, mentre le larghezze complessive di 7,6 e 9,0 mm danno
+esiti diversi. Il rapporto riguarda la sola sezione nominale
+delle cave. Profondità passante, posizione, orientamento, GD&T,
+sostegno della vite, piano rotore e compatibilità restano distinti.
+[Disegno SRAM Rev J, p. 84](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=84) ·
+[Prove CAD, CLI e MCP](../../tests/test_front_flat_thru_slots.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

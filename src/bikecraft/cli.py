@@ -371,6 +371,11 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with dropout face and slot axes')
     source.add_argument('--cad', type=Path, help='Read selected dropout face and slot ends from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
+    p=sub.add_parser('brake-front-flat-thru-slots', help='Compare SRAM front Flat Mount thru-bolt slot dimensions')
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--datums', type=Path, help='JSON with declared upper and lower slot measurements')
+    source.add_argument('--cad', type=Path, help='Read selected round-ended slots from local CAD')
+    p.add_argument('--selection', type=Path, help='JSON selecting CAD slot ends; required with --cad')
     p=sub.add_parser('brake-front-flat-mount-bracket', help='Measure SRAM front bracket Flat Mount A, B and optional lateral offset')
     p.add_argument('--rotor-pair', required=True, choices=('140/160', '160/180', '180/200', '200/220'))
     source = p.add_mutually_exclusive_group(required=True)
@@ -668,6 +673,16 @@ def _main():
         else:
             datums = RearFlatMountLateralDatums.model_validate_json(args.datums.read_text())
             result = rear_flat_mount_lateral(args.hub_spacing_mm, datums)
+    elif args.command=='brake-front-flat-thru-slots':
+        from .brake_evidence import FrontFlatThruSlots, front_flat_thru_slots
+        if (args.cad is None) != (args.selection is None):
+            raise ValueError('--cad and --selection must be supplied together')
+        if args.cad is not None:
+            from .flat_mount_cad import FrontFlatThruCADSlotSelection, front_flat_thru_slots_from_cad
+            selection = FrontFlatThruCADSlotSelection.model_validate_json(args.selection.read_text())
+            result = asyncio.run(front_flat_thru_slots_from_cad(args.cad, selection))
+        else:
+            result = front_flat_thru_slots(FrontFlatThruSlots.model_validate_json(args.datums.read_text()))
     elif args.command=='brake-front-flat-mount-bracket':
         from .brake_evidence import FrontFlatMountBracketDatums, front_flat_mount_bracket
         if (args.cad is None) != (args.selection is None):

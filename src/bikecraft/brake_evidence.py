@@ -126,9 +126,23 @@ ZIPP_ROTOR_SEAT_NOMINAL_MM = {
 class ForkMountDimension(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    value_mm: StrictFloat | None = Field(default=None, description='Measured spacing, bore diameter or lug thickness in mm.')
+    value_mm: StrictFloat | None = Field(default=None, description='Measured interface dimension in mm.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying the measurement and setup.')
+
+
+class FrontFlatThruSlotDimensions(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    overall_width: ForkMountDimension | None = None
+    minor_dimension: ForkMountDimension | None = None
+
+
+class FrontFlatThruSlots(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    upper_slot: FrontFlatThruSlotDimensions | None = None
+    lower_slot: FrontFlatThruSlotDimensions | None = None
 
 
 _AxisCoordinate = Annotated[StrictFloat, Field(ge=-10_000, le=10_000)]
@@ -558,6 +572,43 @@ def rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
                   'slot centreline, positive toward the hub. The drawing supplies no explicit dimensional '
                   'tolerance on C. The rotor seating plane depends on the hub specification. Slot form, '
                   'GD&T, compatibility and installation safety are outside this check.'),
+    }
+
+
+def front_flat_thru_slots(datums: FrontFlatThruSlots) -> dict:
+    """Compare the two slot cross-section dimensions from the front thru-bolt fork drawing."""
+    limits = {
+        'overall_width': (Decimal('7.2'), Decimal('8.7')),
+        'minor_dimension': (Decimal('5.1'), Decimal('5.3')),
+    }
+    slots = {}
+    for role in ('upper_slot', 'lower_slot'):
+        slot = getattr(datums, role)
+        dimensions = {}
+        for key, bounds in limits.items():
+            measurement = getattr(slot, key) if slot is not None else None
+            values = (measurement or ForkMountDimension()).model_dump()
+            interval = _measurement_interval('value_mm', **values)
+            dimensions[key] = {
+                'published_range_mm': list(map(float, bounds)),
+                'measurement': {**values, 'interval_mm': list(map(float, interval)) if interval else None},
+                'status': _classification(interval, values['evidence'], *bounds),
+            }
+        slots[role] = {'dimensions': dimensions, 'status': _overall_status(dimensions)}
+    return {
+        'check': 'sram_front_flat_thru_slot_dimensions',
+        'source': {
+            **FRONT_FLAT_MOUNT_BRACKET_SOURCE,
+            'page': 84,
+            'figure': 'Flat Mount Thru Bolt Fork Specification',
+            'url': FRONT_FLAT_MOUNT_BRACKET_SOURCE['url'].replace('#page=83', '#page=84'),
+        },
+        'datums': datums.model_dump(mode='json'),
+        'slots': slots,
+        'status': _overall_status(slots),
+        'scope': ('Two rounded slot cross-section dimensions only. Overall width runs end to end, '
+                  'and minor dimension runs between the straight sidewalls. Through-depth, slot '
+                  'position and orientation, GD&T, fastener support, compatibility and safety are outside this check.'),
     }
 
 

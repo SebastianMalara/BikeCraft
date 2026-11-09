@@ -9,6 +9,7 @@ from .brake_cad import (
     measure_slot_center, open_brake_cad,
 )
 from .brake_evidence import (
+    FrontFlatThruSlots, front_flat_thru_slots,
     FrontFlatMountBracketDatums, FrontFlatMountBracketRow, front_flat_mount_bracket,
     RearFlatMountHeightDatums, RearFlatMountPlaneEvidence, RearFlatMountThicknessDatums,
     RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_height,
@@ -182,4 +183,36 @@ async def front_flat_mount_bracket_from_cad(path: Path, rotor_pair: FrontFlatMou
         measurement['lateral'] = {'dropout_face': dropout_face, 'upper_bore': upper_bore}
     report = front_flat_mount_bracket(rotor_pair, FrontFlatMountBracketDatums.model_validate(datums))
     report['cad_measurement'] = measurement
+    return report
+
+
+
+class FrontFlatThruCADSlotSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    upper_slot: CADSlotSelector
+    lower_slot: CADSlotSelector
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+async def front_flat_thru_slots_from_cad(path: Path, selection: FrontFlatThruCADSlotSelection) -> dict:
+    upper, lower = selection.upper_slot, selection.lower_slot
+    if upper.body == lower.body and set(upper.end_faces) & set(lower.end_faces):
+        raise ValueError('Select two distinct slots')
+    async with open_brake_cad(path) as (call, bodies, digest):
+        measured = {
+            role: await measure_slot_center(call, slot, role, bodies, include_dimensions=True)
+            for role, slot in (('upper_slot', upper), ('lower_slot', lower))
+        }
+    datums = FrontFlatThruSlots.model_validate({
+        role: {
+            key: {'value_mm': slot[key + '_mm'], 'uncertainty_mm': selection.uncertainty_mm,
+                  'evidence': selection.evidence}
+            for key in ('overall_width', 'minor_dimension')
+        }
+        for role, slot in measured.items()
+    })
+    report = front_flat_thru_slots(datums)
+    report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(), 'slots': measured}
     return report

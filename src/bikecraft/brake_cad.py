@@ -110,7 +110,7 @@ async def measure_bore(call, selector, role, bodies):
             'point_mm': bore['origin'], 'direction': direction}
 
 
-async def measure_slot_center(call, selector, role, bodies):
+async def measure_slot_center(call, selector, role, bodies, *, include_dimensions=False):
     """Extract a slot centreline from two named half-cylinder end surfaces."""
     await _require_closed_body(call, selector.body, role, bodies)
     if selector.end_faces[0] == selector.end_faces[1]:
@@ -175,12 +175,21 @@ async def measure_slot_center(call, selector, role, bodies):
                 raise ValueError(f'{role}: ambiguous slot end boundary')
             relative = sub(points[0], cylinder['origin'])
             offset = math.fsum(a * b for a, b in zip(relative, axis))
-            radial.append(sub(relative, scale(axis, offset)))
+            radius_vector = sub(relative, scale(axis, offset))
+            if include_dimensions and math.hypot(*sub(radius_vector, scale(unit(wall['plane_normal']),
+                                                                          -cylinder['radius']))) > 1e-5:
+                raise ValueError(f'{role}: expected tangent sidewalls facing into the slot')
+            radial.append(radius_vector)
         if (math.dist(radial[0], scale(radial[1], -1)) > 1e-5 or
                 any(abs(math.hypot(*value) - cylinder['radius']) > 1e-5 for value in radial)):
             raise ValueError(f'{role}: expected diametrically opposed slot tangencies')
-    return {'body': selector.body, 'end_faces': list(selector.end_faces),
-            'point_mm': scale(add(first['origin'], second['origin']), .5), 'direction': axis}
+    result = {'body': selector.body, 'end_faces': list(selector.end_faces),
+              'point_mm': scale(add(first['origin'], second['origin']), .5), 'direction': axis}
+    if include_dimensions:
+        minor = 2 * first['radius']
+        result['minor_dimension_mm'] = round(minor, 9)
+        result['overall_width_mm'] = round(minor + math.hypot(*sub(delta, scale(axis, axial))), 9)
+    return result
 
 
 @asynccontextmanager
