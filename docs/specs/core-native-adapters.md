@@ -151,6 +151,32 @@ Prima di cambiare versione salva il progetto come JSON e conserva una copia
 immutata. Per esempio, su macOS arm64, con due wheel già conservate in cartelle
 distinte e dipendenze disponibili, crea due ambienti separati:
 
+Per preparare la nuova versione offline da un checkout con Python 3.11 o 3.12,
+puoi usare lo script seguente. L'hash deve provenire da una fonte affidabile,
+non essere calcolato soltanto dal file appena ricevuto:
+
+```sh
+python3 scripts/install_local_wheel.py /percorso/nuovo/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl \
+  --sha256 HASH_SHA256_ATTESO --wheelhouse /percorso/wheelhouse \
+  --destination /percorso/bikecraft-nuovo --project /percorso/progetto-salvato.json
+```
+
+La destinazione deve essere nuova. Lo script verifica una copia privata della
+wheel prima dell'installazione, usa solo dipendenze nella wheelhouse e controlla
+gli hash RECORD del core e dei quattro asset WASM installati, poi avvia il core.
+Se fornisci `--project`, normalizza in memoria una copia del JSON e richiede
+che il contenuto resti uguale; l'originale non viene scritto. Una migrazione
+che modifica il JSON richiede una verifica separata. Solo dopo il successo viene
+scritto `BIKECRAFT-INSTALL-VERIFIED.json` nel nuovo ambiente. Un errore può
+lasciare un ambiente incompleto, senza marcatore: usa un'altra destinazione o
+rimuovi quello incompleto dopo averlo controllato. L'ambiente precedente non
+viene cambiato. Lo script non sceglie automaticamente la versione da avviare;
+per tornare indietro usa il comando dell'ambiente precedente. Non verifica la
+provenienza dell'hash né delle dipendenze della wheelhouse, e non garantisce
+la compatibilità di tutti i progetti o la build CAD.
+
+In alternativa, prepara manualmente due ambienti separati:
+
 ```sh
 PYTHON312=/percorso/a/python3.12
 NEW_WHEEL=/percorso/nuovo/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl
