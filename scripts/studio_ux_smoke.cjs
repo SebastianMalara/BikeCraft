@@ -8600,6 +8600,47 @@ async function exerciseNominalJointLoop(page) {
   assert.deepEqual(reopened.document.geometry.topology,loaded.document.geometry.topology);
 }
 
+async function exerciseIndependentSeatFit(page) {
+  const initial=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/independent-seat-fit-study.json')));
+  await openPanel(page,'panel-seating','Enter');
+  const detail=page.locator('#seating-independent-details');
+  assert.equal(await detail.evaluate(el=>el.open),false);
+  assert.equal(await page.locator('#seating-fit-x').isDisabled(),true);
+  assert.match(await page.locator('#seating-insertion-status').innerText(),/non disponibili/);
+  assert.equal(await page.locator('#seating-position-mode').isDisabled(),true);
+  assert.equal(initial.seating.metrics.available_insertion,'unavailable');
+  assert.equal(initial.seating.metrics.nominal_seat_bore_mm,null);
+  assert.equal(initial.seating.primitives.some(p=>p.id.startsWith('seatpost_')),false);
+  await detail.locator('summary').press('Enter');
+  await page.locator('#seating-fit-az').fill('0');
+  assert.equal(await page.locator('#seating-fit-az').evaluate(el=>el.form),null);
+  assert.equal(await page.locator('#geometry').evaluate(el=>el.checkValidity()),true);
+  await page.locator('#seating-fit-apply').press('Enter');
+  assert.equal(await page.locator('#seating-fit-az').evaluate(el=>el.validity.customError),true);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),initial.document);
+  await page.locator('#seating-fit-az').fill('1');
+  await page.locator('#seating-fit-x').fill('70');
+  const changed=await editAndReadPreview(page,()=>page.locator('#seating-fit-apply').press('Enter'));
+  assert.deepEqual(changed.document.seating.independent_fit_datum.origin_mm,[70,30,600]);
+  assert.equal(changed.seating.datums.seat_axis_origin[0],70);
+  assert.equal(changed.seating.primitives.some(p=>p.id.startsWith('seatpost_')),false);
+  const restored=await editAndReadPreview(page,()=>page.locator('#seating-fit-restore').press('Enter'));
+  assert.equal(restored.document.seating.independent_fit_datum,undefined);
+  assert.equal(restored.seating.primitives.some(p=>p.id==='seatpost_body'),true);
+  const reapplied=await editAndReadPreview(page,()=>page.locator('#seating-fit-apply').press('Enter'));
+  assert.equal(reapplied.document.seating.independent_fit_datum.origin_mm[0],70);
+  await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  const undone=await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.deepEqual(undone.document.seating.independent_fit_datum,changed.document.seating.independent_fit_datum);
+  await detail.locator('summary').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#seating-fit-x').disabled);
+  await assertNoHorizontalOverflow(page);
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const buffer=await fs.readFile(await saved.path());
+  const reopened=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles({name:'fit.json',mimeType:'application/json',buffer}));
+  assert.deepEqual(reopened.document.seating.independent_fit_datum,changed.document.seating.independent_fit_datum);
+}
+
 async function exerciseRelativeJointLoop(page) {
   const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/relative-joint-loop-study.json')));
   await openPanel(page,'panel-tubes','Enter');
@@ -10441,7 +10482,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
+    const focusedStudy = process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
+      : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument
       : process.argv.includes('--bakfiets-only') ? exerciseBakfiets

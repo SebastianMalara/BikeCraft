@@ -310,7 +310,10 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
         ids.extend(["stem", "handlebar"]);
     }
     if !doc["seating"].is_null() {
-        ids.extend(["seatpost", "saddle"]);
+        if doc["seating"]["independent_fit_datum"].is_null() {
+            ids.push("seatpost");
+        }
+        ids.push("saddle");
     }
     if !doc["drivetrain"].is_null() {
         ids.extend(["crankset", "cassette", "pedal_left", "pedal_right"]);

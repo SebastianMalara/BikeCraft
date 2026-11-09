@@ -34,6 +34,7 @@ def main():
     documents['open_branched_study'] = json.loads((ROOT / 'examples/open-branched-frame-study.json').read_text())
     documents['nominal_joint_loop'] = json.loads((ROOT / 'examples/nominal-joint-loop-study.json').read_text())
     documents['relative_joint_loop'] = json.loads((ROOT / 'examples/relative-joint-loop-study.json').read_text())
+    independent_fit = json.loads((ROOT / 'examples/independent-seat-fit-study.json').read_text())
     isolated = copy.deepcopy(documents['no_downtube_study'])
     isolated['topology'] = {'omit_top_tube':True,'omit_down_tube':True,'extra_tubes':[]}
     reconnected = copy.deepcopy(isolated)
@@ -68,6 +69,13 @@ def main():
     moved_joint_loop['reach'] += 35
     add('relative-joint-loop-moved', 'frame.solve', {'document':moved_joint_loop})
     add('relative-joint-loop-connectivity', 'frame.connectivity', {'document':documents['relative_joint_loop']})
+    add('assembly_independent_fit', 'assembly.solve', {'document':independent_fit})
+    independent_mass = copy.deepcopy(independent_fit)
+    independent_mass['mass_properties'] = {'components':{'seatpost':{'basis':'measured','source':'fixture scale',
+        'mass_g':350,'center_mm':[0,0,400],'center_basis':'measured','center_source':'fixture'}},'loads':[]}
+    add('independent-fit-mass', 'assembly.solve', {'document':independent_mass})
+    add('independent-fit-move', 'project.geometry', {'document':independent_fit,
+        'seating_changes':{'independent_fit_datum':{'origin_mm':[100,30,600],'axis':[-.5,0,1]}}})
     add('connectivity-rear-chain-host', 'frame.connectivity', {'document':rear_host})
     add('connectivity-mixte-rear-stays', 'frame.connectivity', {'document':documents['mixte_rear_stay']})
     missing_rear_host = copy.deepcopy(rear_host)
@@ -1348,6 +1356,12 @@ def main():
     length = sum(x*x for x in upper)**.5
     if any(abs(a-b/length)>1e-9 for a,b in zip(fit['axis'],upper)):
         raise RuntimeError('The seat fit datum does not follow the upper tangent')
+    detached = by_label['assembly_independent_fit']['result']['seating']
+    if detached['metrics']['available_insertion'] != 'unavailable' or detached['metrics']['nominal_seat_bore_mm'] is not None or detached['metrics']['total_length_mm'] is not None or any(p['id'].startswith('seatpost_') for p in detached['primitives']):
+        raise RuntimeError('Independent seat fit must not claim a mounted seatpost')
+    mass = by_label['independent-fit-mass']['result']['mass_properties']
+    if any(row['id'] == 'seatpost' for row in mass['inventory']) or not any(row['id'] == 'seatpost' for row in mass['orphan_components']):
+        raise RuntimeError('Independent seat fit must retain unmounted seatpost mass as an orphan')
     lateral = by_label['tubing-straight-round-lateral-wall']['result']['tubing']['down_tube']['minimum_lateral_wall_mm']
     if abs(lateral - .7 / (1 + .02**2)**.5) > 1e-9:
         raise RuntimeError('The global lateral wall differs from the independent cone distance')

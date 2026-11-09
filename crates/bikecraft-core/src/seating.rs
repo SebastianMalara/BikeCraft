@@ -18,6 +18,12 @@ fn is_zero(v: &f64) -> bool {
     *v == 0.
 }
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IndependentFitDatum {
+    origin_mm: Vector,
+    axis: Vector,
+}
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Seating {
     post_kind: String,
@@ -37,6 +43,8 @@ pub(crate) struct Seating {
     saddle_fore_aft_mm: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) position_control: Option<PositionControl>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    independent_fit_datum: Option<IndependentFitDatum>,
     #[serde(skip_serializing_if = "is_zero")]
     saddle_reference_offset_x_mm: f64,
     #[serde(skip_serializing_if = "is_zero")]
@@ -61,6 +69,7 @@ impl Default for Seating {
             saddle_tilt_deg: 0.,
             saddle_fore_aft_mm: 0.,
             position_control: None,
+            independent_fit_datum: None,
             saddle_reference_offset_x_mm: 0.,
             saddle_reference_offset_z_mm: 0.,
         }
@@ -84,6 +93,27 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
 }
 impl Seating {
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(datum) = &self.independent_fit_datum {
+            let length = norm(datum.axis);
+            if datum
+                .origin_mm
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 10000.)
+                || datum.axis.iter().any(|v| !v.is_finite())
+                || datum.axis[1] != 0.
+                || datum.axis[2] <= 0.
+                || !(1e-9..=10000.).contains(&length)
+            {
+                return Err(CoreError::validation(
+                    "Independent seat fit datum requires bounded coordinates and an upward XZ axis",
+                ));
+            }
+            if self.position_control.is_some() {
+                return Err(CoreError::validation(
+                    "Saddle position control is unavailable with an independent fit datum",
+                ));
+            }
+        }
         if !self.saddle_reference_offset_x_mm.is_finite()
             || !self.saddle_reference_offset_z_mm.is_finite()
             || self.saddle_reference_offset_x_mm.abs() > 500.
@@ -175,7 +205,14 @@ fn saddle_reference_offset(s: &Seating) -> Vector {
 }
 
 pub(crate) fn extended_saddle_reference(s: &Seating, frame: &FrameSpec) -> CoreResult<Vector> {
-    let (top, axis) = seat_installation(frame)?;
+    if s.independent_fit_datum.is_some() {
+        s.validate()?;
+    }
+    let (top, axis) = if let Some(datum) = &s.independent_fit_datum {
+        (datum.origin_mm, scale(datum.axis, 1. / norm(datum.axis)))
+    } else {
+        seat_installation(frame)?
+    };
     Ok(add(
         add(top, scale(axis, s.exposed_length_mm)),
         saddle_reference_offset(s),
@@ -189,6 +226,9 @@ pub(crate) fn drive_axle_seat_xy(
     frame: &FrameSpec,
     distance: f64,
 ) -> CoreResult<Option<(f64, f64)>> {
+    if s.independent_fit_datum.is_some() {
+        s.validate()?;
+    }
     let point = match s.position_control.as_ref() {
         Some(PositionControl::SaddleXy { x_mm, z_mm }) => {
             let [x, _, z] = saddle_reference_offset(s);
@@ -263,6 +303,9 @@ pub(crate) fn drive_axle_seat_xy(
 /// Solve the stored installation target. Compression affects the rendered pose,
 /// but these targets always refer to the fully extended post.
 pub(crate) fn drive(s: &mut Seating, frame: &FrameSpec) -> CoreResult<Option<f64>> {
+    if s.independent_fit_datum.is_some() {
+        s.validate()?;
+    }
     let Some(control) = s.position_control.clone() else {
         return Ok(None);
     };
@@ -409,8 +452,15 @@ fn norm(v: Vector) -> f64 {
 }
 pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<Value> {
     s.validate()?;
-    let top = vector(&g["seat_fit_datum"]["origin_mm"])?;
-    let axis = vector(&g["seat_fit_datum"]["axis"])?;
+    let detached = s.independent_fit_datum.is_some();
+    let (top, axis) = if let Some(datum) = &s.independent_fit_datum {
+        (datum.origin_mm, scale(datum.axis, 1. / norm(datum.axis)))
+    } else {
+        (
+            vector(&g["seat_fit_datum"]["origin_mm"])?,
+            vector(&g["seat_fit_datum"]["axis"])?,
+        )
+    };
     let along = |v| add(top, scale(axis, v));
     let post_top = along(s.exposed_length_mm - s.dropper_compression_mm);
     let clamp = add(post_top, [-s.post_setback_mm, 0., 0.]);
@@ -436,7 +486,7 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
             primitives.push(json!({"id":id,"kind":"cylinder","start_mm":start,"end_mm":end,"diameter_mm":diameter}));
         }
     };
-    if s.post_kind == "dropper" && s.dropper_travel_mm > 0. {
+    if !detached && s.post_kind == "dropper" && s.dropper_travel_mm > 0. {
         let shoulder = along(s.exposed_length_mm - s.dropper_travel_mm);
         cylinder(
             "seatpost_body",
@@ -450,7 +500,7 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
             post_top,
             s.post_diameter_mm * 0.85,
         );
-    } else {
+    } else if !detached {
         cylinder(
             "seatpost_body",
             along(-s.insertion_mm),
@@ -458,12 +508,14 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
             s.post_diameter_mm,
         );
     }
-    cylinder(
-        "seatpost_clamp_offset",
-        post_top,
-        clamp,
-        s.post_diameter_mm.min(14.),
-    );
+    if !detached {
+        cylinder(
+            "seatpost_clamp_offset",
+            post_top,
+            clamp,
+            s.post_diameter_mm.min(14.),
+        );
+    }
     // Elliptical cross-sections use shape-preserving cubic interpolation,
     // retaining control extrema without introducing flat plateaus.
     let controls: [[f64; 4]; 9] = [
@@ -626,12 +678,20 @@ pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<V
         .map(|sec| json!({"x_mm":sec[0],"half_width_mm":sec[1],"top_mm":sec[2],"bottom_mm":sec[3]}))
         .collect();
     primitives.push(json!({"id":"saddle","kind":"saddle_shell","origin_mm":top_reference,"x_axis":forward,"y_axis":[0,1,0],"z_axis":normal,"length_mm":s.saddle_length_mm,"width_mm":s.saddle_width_mm,"thickness_mm":s.saddle_thickness_mm,"sections":sections}));
-    let status = match s.free_insertion_depth_mm {
-        None => "unknown",
-        Some(depth) if s.insertion_mm <= depth => "fits",
-        _ => "exceeds",
+    let status = if detached {
+        "unavailable"
+    } else {
+        match s.free_insertion_depth_mm {
+            None => "unknown",
+            Some(depth) if s.insertion_mm <= depth => "fits",
+            _ => "exceeds",
+        }
     };
+    let mut warnings = vec!["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.", "Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."];
+    if detached {
+        warnings.push("Independent seat fit datum: no seatpost mounting or insertion is modeled.");
+    }
     Ok(
-        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":top_reference,"extended_clamp":extended_clamp,"extended_saddle_reference":extended_reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":s.insertion_mm+s.exposed_length_mm,"available_insertion":status,"nominal_seat_bore_mm":if frame.tube_overrides.contains_key("seat_tube") {None} else {Some(frame.seat_od-2.*frame.seat_wall)}},"primitives":primitives,"warnings":["Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.","Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied."]}),
+        json!({"parameters":s,"datums":{"seat_axis_origin":top,"seat_axis":axis,"post_top":post_top,"clamp":clamp,"saddle_reference":reference,"saddle_top":top_reference,"extended_clamp":extended_clamp,"extended_saddle_reference":extended_reference},"metrics":{"saddle_height_mm":norm(reference),"saddle_vertical_mm":reference[2],"saddle_setback_mm":-reference[0],"total_length_mm":if detached { None } else { Some(s.insertion_mm+s.exposed_length_mm) },"available_insertion":status,"nominal_seat_bore_mm":if detached || frame.tube_overrides.contains_key("seat_tube") {None} else {Some(frame.seat_od-2.*frame.seat_wall)}},"primitives":primitives,"warnings":warnings}),
     )
 }

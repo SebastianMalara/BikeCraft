@@ -132,7 +132,9 @@ def modeled_ids(document):
         ids+=['fork','headset']
         if document.front_end.spacer_stack_mm > 0: ids.append('spacers')
         ids+=['stem','handlebar']
-    if document.seating is not None: ids+=['seatpost','saddle']
+    if document.seating is not None:
+        if document.seating.independent_fit_datum is None: ids.append('seatpost')
+        ids.append('saddle')
     if document.drivetrain is not None:
         ids+=['crankset','cassette','pedal_left','pedal_right']
         if document.drivetrain.rear_derailleur is not None: ids.append('rear_derailleur')

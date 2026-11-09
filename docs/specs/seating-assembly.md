@@ -52,6 +52,34 @@ La fixture [gravel-seating.json](../../examples/gravel-seating.json) apre l’as
 
 ## Quote pilotanti persistenti
 
+### Riferimento sella indipendente
+
+In **Sella → Riferimento sella indipendente** si può dichiarare un'origine
+XYZ in millimetri dal movimento centrale e un asse XZ rivolto verso l'alto.
+Gli assi sono quelli del telaio. L'esposizione e gli offset sella determinano
+la posa rispetto a tale riferimento; esso non segue i cambi del piantone.
+Applicarlo disattiva le quote pilotanti della sella. Il comando di ripristino
+torna al riferimento del piantone.
+
+Il campo facoltativo salvato nell'assieme è
+`seating.independent_fit_datum`, per esempio
+`{"origin_mm":[50,30,600],"axis":[-0.5,0,1]}`. L'asse è normalizzato nel
+calcolo. L'origine è limitata a ±10000 mm, Y dell'asse deve essere zero e Z
+positivo. CLI `seating --changes` e MCP `assembly_seating` accettano lo stesso
+oggetto; `null` ripristina il comportamento precedente. Un datum indipendente
+e un `position_control` attivo sono incompatibili e la modifica è atomica.
+Il [documento di esempio](../../examples/independent-seat-fit-study.json)
+si salva e riapre come assieme esistente, senza alterare il telaio.
+
+Il riferimento è uno studio di posizione, non un montaggio: SVG e CAD omettono
+il reggisella, il foro nominale e la lunghezza totale del reggisella sono `null` e l'esito di inserimento è
+`unavailable`, anche se il documento conserva quote precedenti. La sella e le
+guide restano proxy di studio. Non è una verifica di montaggio, spazio o
+resistenza. Una massa del reggisella già dichiarata resta salvata come
+componente orfano ed è esclusa dai totali mentre il riferimento è indipendente.
+Il tubo piantone del telaio rimane fisicamente presente: questo
+incremento non costituisce ancora un telaio beam senza piantone.
+
 In **Sella → Quote pilotanti e riferimento**, scegliere come impostare la posizione. Il cambio di modalità parte dalla posa corrente a piena estensione; è poi possibile cambiare il target. Assenza di `position_control` mantiene la modalità manuale dei documenti esistenti. Gli obiettivi, espressi in mm dal BB, si salvano con il progetto:
 
 | `position_control` | Quote impostate e risolte |

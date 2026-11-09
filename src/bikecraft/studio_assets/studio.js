@@ -1526,6 +1526,8 @@ for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
 }
 
 const seatingPositionErrors = new Map([
+  ["Independent seat fit datum requires bounded coordinates and an upward XZ axis", "seat.independentInvalid"],
+  ["Saddle position control is unavailable with an independent fit datum", "seat.independentControl"],
   ["Saddle position has no unique valid solution", "seat.noSolution"],
   ["Saddle position control does not match resolved geometry", "seat.incompatible"],
   ["Cannot edit exposed length while saddle position control is active", "seat.exposureLocked"],
@@ -1623,6 +1625,15 @@ function syncSeating(resolved, resetInputs) {
   }
   syncSeatingKind(Boolean(seating));
   syncSeatingPosition(seating);
+  const detached = Boolean(seating?.independent_fit_datum);
+  bindMessage(seatingDetails.querySelector('[data-select-seating="post"]'), detached ? "seat.independentParameters" : "equipment.post");
+  bindMessage($("#seating-post > p"), detached ? "seat.independentPostHelp" : "seat.postHelp");
+  bindMessage($("#seating-post > details > summary"), detached ? "seat.independentAdvanced" : "seat.postAdvanced");
+  for (const key of ["insertion_mm", "minimum_insertion_mm", "free_insertion_depth_mm"]) {
+    if (detached) seatingInputs.get(key).disabled = true;
+  }
+  $("#seating-fit-restore").hidden = !detached;
+  $("#seating-total-length").hidden = detached;
   if (resolved) {
     const metrics = resolved.metrics;
     for (const [id, key] of [["height", "saddle_height_mm"], ["vertical", "saddle_vertical_mm"], ["setback", "saddle_setback_mm"]]) {
@@ -1631,11 +1642,37 @@ function syncSeating(resolved, resetInputs) {
     const insertionStatus = $("#seating-insertion-status");
     insertionStatus.dataset.fit = metrics.available_insertion;
     bindMessage(insertionStatus, "seat." + metrics.available_insertion);
-    bindMessage($("#seating-total-length"), "seat.totalLength", () => ({length:decimal(metrics.total_length_mm)}));
+    if (!detached) bindMessage($("#seating-total-length"), "seat.totalLength", () => ({length:decimal(metrics.total_length_mm)}));
   }
   setSeatingError();
   selectSeatingComponent(selectedSeating);
 }
+
+const independentDetails = $("#seating-independent-details");
+const independentInputs = ["x", "y", "z", "ax", "az"].map(id => $("#seating-fit-" + id));
+independentInputs.forEach(input => input.addEventListener("input", () => input.setCustomValidity("")));
+independentDetails.addEventListener("toggle", () => {
+  independentInputs.forEach(input => { input.disabled = !independentDetails.open || !documentState?.seating; });
+  if (!independentDetails.open || !documentState?.seating || !lastResult?.seating) return;
+  const saved = documentState.seating.independent_fit_datum;
+  const origin = saved?.origin_mm ?? lastResult.seating.datums.seat_axis_origin;
+  const axis = saved?.axis ?? lastResult.seating.datums.seat_axis;
+  [origin[0], origin[1], origin[2], axis[0], axis[2]].forEach((value, i) => {
+    independentInputs[i].value = value;
+    independentInputs[i].setCustomValidity("");
+  });
+});
+$("#seating-fit-apply").addEventListener("click", () => {
+  if (independentInputs[4].valueAsNumber === 0) independentInputs[4].setCustomValidity(text("seat.independentInvalid"));
+  for (const input of independentInputs) if (!input.reportValidity()) { input.focus(); return; }
+  const [x, y, z, ax, az] = independentInputs.map(input => input.valueAsNumber);
+  commitProjectEdit("project.geometry", {seating_changes: {independent_fit_datum:{origin_mm:[x,y,z], axis:[ax,0,az]}, position_control:null}},
+    {id:"seat.independentUpdated"}, () => $("#seating-fit-apply").focus());
+});
+$("#seating-fit-restore").addEventListener("click", () => {
+  commitProjectEdit("project.geometry", {seating_changes:{independent_fit_datum:null}},
+    {id:"seat.independentRestored"}, () => $("#seating-fit-apply").focus());
+});
 
 const drivetrainParts = {
   chainrings: {component: "crankset", title: "drive.ring", remove: "drive.removeRing", selection: "selected_chainring", limit: 3, thickness: 3, rows: []},
@@ -3069,7 +3106,9 @@ function syncControls() {
   retryCore.disabled = coreState === "loading";
   attachFrontEnd.disabled = !ready;
   attachSeating.disabled = !ready;
-  seatingPositionMode.disabled = !ready || !documentState.seating;
+  $("#seating-fit-apply").disabled = !ready || !documentState.seating;
+  $("#seating-fit-restore").disabled = !ready || !documentState.seating;
+  seatingPositionMode.disabled = !ready || !documentState.seating || Boolean(documentState.seating.independent_fit_datum);
   attachDrivetrain.disabled = !ready;
   brakes.setReady(ready);
   accessories.setReady(ready);
@@ -3907,7 +3946,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 fields.addEventListener("input", event => {
-  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {

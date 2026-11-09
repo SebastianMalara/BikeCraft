@@ -4,7 +4,7 @@ The saddle reference is the center of its upper envelope, not a rider-fit point.
 Dimensions and the nominal tube bore are not compatibility certification.
 """
 import math
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 from .models import StrictModel
 from .geometry import add, scale, sub, unit, norm
@@ -33,6 +33,20 @@ class XYControl(StrictModel):
         return value
 
 
+DatumCoordinate = Annotated[float, Field(strict=True)]
+
+
+class IndependentFitDatum(StrictModel):
+    origin_mm: tuple[DatumCoordinate, DatumCoordinate, DatumCoordinate]
+    axis: tuple[DatumCoordinate, DatumCoordinate, DatumCoordinate]
+
+    @model_validator(mode='after')
+    def valid_datum(self):
+        if any(abs(value) > 10000 for value in self.origin_mm) or self.axis[1] != 0 or self.axis[2] <= 0 or norm(self.axis) < 1e-9 or norm(self.axis) > 10000:
+            raise ValueError('Independent seat fit datum requires bounded coordinates and an upward XZ axis')
+        return self
+
+
 class SeatingSpec(StrictModel):
     post_kind: Literal['rigid', 'dropper'] = 'rigid'
     post_diameter_mm: float = Field(default=27.2, gt=10, lt=60)
@@ -52,6 +66,7 @@ class SeatingSpec(StrictModel):
     saddle_reference_offset_x_mm: float = Field(default=0, ge=-500, le=500, exclude_if=lambda v: v == 0)
     saddle_reference_offset_z_mm: float = Field(default=0, ge=-500, le=500, exclude_if=lambda v: v == 0)
     position_control: HeightControl | XYControl | None = Field(default=None, exclude_if=lambda v: v is None)
+    independent_fit_datum: IndependentFitDatum | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator('*', mode='before')
     @classmethod
@@ -62,6 +77,8 @@ class SeatingSpec(StrictModel):
 
     @model_validator(mode='after')
     def valid_seating(self):
+        if self.independent_fit_datum is not None and self.position_control is not None:
+            raise ValueError('Saddle position control is unavailable with an independent fit datum')
         if self.insertion_mm < self.minimum_insertion_mm:
             raise ValueError('Insertion is less than the minimum insertion')
         if self.dropper_compression_mm > self.dropper_travel_mm:
@@ -74,8 +91,9 @@ class SeatingSpec(StrictModel):
 
 
 def resolve_seating(spec, geometry, frame):
-    seat_top = geometry['seat_fit_datum']['origin_mm']
-    axis = geometry['seat_fit_datum']['axis']
+    detached = spec.independent_fit_datum is not None
+    seat_top = list(spec.independent_fit_datum.origin_mm) if detached else geometry['seat_fit_datum']['origin_mm']
+    axis = unit(spec.independent_fit_datum.axis) if detached else geometry['seat_fit_datum']['axis']
     along = lambda distance: add(seat_top, scale(axis, distance))
     post_top = along(spec.exposed_length_mm - spec.dropper_compression_mm)
     clamp = add(post_top, [-spec.post_setback_mm, 0, 0])
@@ -140,13 +158,14 @@ def resolve_seating(spec, geometry, frame):
     def cylinder(name, start, end, diameter):
         if norm(sub(end,start)) > 1e-9:
             primitives.append({'id':name, 'kind':'cylinder', 'start_mm':start, 'end_mm':end, 'diameter_mm':diameter})
-    if spec.post_kind == 'dropper' and spec.dropper_travel_mm > 0:
+    if not detached and spec.post_kind == 'dropper' and spec.dropper_travel_mm > 0:
         shoulder = along(spec.exposed_length_mm - spec.dropper_travel_mm)
         cylinder('seatpost_body', along(-spec.insertion_mm), shoulder, spec.post_diameter_mm)
         cylinder('seatpost_sliding', shoulder, post_top, spec.post_diameter_mm*.85)
-    else:
+    elif not detached:
         cylinder('seatpost_body', along(-spec.insertion_mm), post_top, spec.post_diameter_mm)
-    cylinder('seatpost_clamp_offset', post_top, clamp, min(spec.post_diameter_mm, 14))
+    if not detached:
+        cylinder('seatpost_clamp_offset', post_top, clamp, min(spec.post_diameter_mm, 14))
     # Rail endpoints touch the lower elliptical surface, and clamp branches
     # connect them to the post. They are round study proxies, not rail standards.
     rear = min(sections, key=lambda sec: abs(sec['x_mm']/spec.saddle_length_mm - (-.32)))
@@ -181,17 +200,20 @@ def resolve_seating(spec, geometry, frame):
                        'z_axis':normal,'length_mm':spec.saddle_length_mm,'width_mm':spec.saddle_width_mm,
                        'thickness_mm':spec.saddle_thickness_mm,'sections':sections})
     depth = spec.free_insertion_depth_mm
+    warnings=['Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.',
+              'Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied.']
+    if detached:
+        warnings.append('Independent seat fit datum: no seatpost mounting or insertion is modeled.')
     return {'parameters':spec.model_dump(mode='json'),
             'datums':{'seat_axis_origin':seat_top,'seat_axis':axis,'post_top':post_top,'clamp':clamp,
                       'saddle_reference':reference,'saddle_top':shell_origin,
                       'extended_clamp':extended_clamp,'extended_saddle_reference':extended_reference},
             'metrics':{'saddle_height_mm':norm(reference), 'saddle_vertical_mm':reference[2],
-                       'saddle_setback_mm':-reference[0], 'total_length_mm':spec.insertion_mm+spec.exposed_length_mm,
-                       'available_insertion':'unknown' if depth is None else 'fits' if spec.insertion_mm <= depth else 'exceeds',
-                       'nominal_seat_bore_mm':None if 'seat_tube' in frame.tube_overrides else frame.seat_od-2*frame.seat_wall},
+                       'saddle_setback_mm':-reference[0], 'total_length_mm':None if detached else spec.insertion_mm+spec.exposed_length_mm,
+                       'available_insertion':'unavailable' if detached else 'unknown' if depth is None else 'fits' if spec.insertion_mm <= depth else 'exceeds',
+                       'nominal_seat_bore_mm':None if detached or 'seat_tube' in frame.tube_overrides else frame.seat_od-2*frame.seat_wall},
             'primitives':primitives,
-            'warnings':['Generic saddle and seatpost envelopes are for study, not rider fit or manufacturing.',
-                        'Nominal seat-tube bore does not certify seatpost fit; insertion depth is unknown unless supplied.']}
+            'warnings':warnings}
 
 
 def seat_installation(frame):
@@ -208,7 +230,7 @@ def saddle_reference_offset(spec):
 
 
 def extended_saddle_reference(spec, frame):
-    top, axis = seat_installation(frame)
+    top, axis = (list(spec.independent_fit_datum.origin_mm), unit(spec.independent_fit_datum.axis)) if spec.independent_fit_datum is not None else seat_installation(frame)
     return add(add(top, scale(axis, spec.exposed_length_mm)), saddle_reference_offset(spec))
 
 

@@ -348,6 +348,19 @@
                   <dt data-l10n="equipment.saddleSetback">Arretramento orizzontale</dt><dd id="seating-setback">—</dd>
                 </dl>
                 <p id="seating-insertion-status"></p>
+                <details class="advanced-controls" id="seating-independent-details">
+                  <summary data-l10n="seat.independentTitle">Riferimento sella indipendente</summary>
+                  <p id="seating-independent-help" data-l10n="seat.independentHelp">Origine XYZ in mm dal movimento centrale e asse XZ verso l'alto. È un riferimento di studio senza reggisella montato o verifica d'inserimento. L'applicazione disattiva le quote pilotanti della sella.</p>
+                  <div class="input-grid">
+                    <label data-l10n="seat.independentX">Origine X (mm)<input id="seating-fit-x" form="independent-seat-draft" type="number" step="any" min="-10000" max="10000" aria-describedby="seating-independent-help" required disabled></label>
+                    <label data-l10n="seat.independentY">Origine Y (mm)<input id="seating-fit-y" form="independent-seat-draft" type="number" step="any" min="-10000" max="10000" aria-describedby="seating-independent-help" required disabled></label>
+                    <label data-l10n="seat.independentZ">Origine Z (mm)<input id="seating-fit-z" form="independent-seat-draft" type="number" step="any" min="-10000" max="10000" aria-describedby="seating-independent-help" required disabled></label>
+                    <label data-l10n="seat.independentAxisX">Direzione X<input id="seating-fit-ax" form="independent-seat-draft" type="number" step="any" aria-describedby="seating-independent-help" required disabled></label>
+                    <label data-l10n="seat.independentAxisZ">Direzione Z<input id="seating-fit-az" form="independent-seat-draft" type="number" min="0" step="any" aria-describedby="seating-independent-help" required disabled></label>
+                  </div>
+                  <button type="button" id="seating-fit-apply" data-l10n="seat.independentApply">Usa riferimento indipendente</button>
+                  <button type="button" id="seating-fit-restore" data-l10n="seat.independentRestore" hidden>Ripristina riferimento del piantone</button>
+                </details>
                 <section id="seating-position" aria-labelledby="seating-position-title">
                   <h3 id="seating-position-title" data-l10n="equipment.fullExtension">Posizione a piena estensione</h3>
                   <div id="seating-position-target" hidden>
