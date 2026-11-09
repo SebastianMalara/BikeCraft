@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import shutil
@@ -38,8 +39,15 @@ def install(wheel, expected, wheelhouse, destination, project=None):
     wheel, wheelhouse, destination = Path(wheel), Path(wheelhouse), Path(destination).absolute()
     if not re.fullmatch(r'[0-9a-fA-F]{64}', expected):
         raise ValueError('Expected SHA-256 must contain exactly 64 hexadecimal characters.')
-    if not wheel.is_file() or not re.fullmatch(r'bikecraft-[^-]+-[^-]+-[^-]+-macosx_[^/]+_arm64\.whl', wheel.name):
-        raise ValueError('Select a local macOS arm64 BikeCraft wheel.')
+    tags = {
+        ('darwin', 'arm64'): r'macosx_[^/]+_arm64',
+        ('linux', 'aarch64'): r'linux_aarch64',
+    }
+    tag = tags.get((sys.platform, platform.machine()))
+    if tag is None:
+        raise ValueError('The local installer supports macOS arm64 and Linux aarch64.')
+    if not wheel.is_file() or not re.fullmatch(rf'bikecraft-[^-]+-[^-]+-[^-]+-{tag}\.whl', wheel.name):
+        raise ValueError('Select a local BikeCraft wheel matching this host platform.')
     if not wheelhouse.is_dir():
         raise ValueError('The local wheelhouse directory does not exist.')
     if destination.exists() or destination.is_symlink():

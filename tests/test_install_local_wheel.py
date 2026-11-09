@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,8 +15,19 @@ installer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(installer)
 
 
-def setup_inputs(tmp_path):
-    wheel = tmp_path/'bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl'
+def set_host(monkeypatch, system, machine):
+    host = SimpleNamespace(platform=system, executable=sys.executable, stderr=sys.stderr)
+    monkeypatch.setattr(installer, 'sys', host)
+    monkeypatch.setattr(installer, 'platform', SimpleNamespace(machine=lambda: machine))
+
+
+@pytest.fixture(autouse=True)
+def mac_host(monkeypatch):
+    set_host(monkeypatch, 'darwin', 'arm64')
+
+
+def setup_inputs(tmp_path, tag='macosx_11_0_arm64'):
+    wheel = tmp_path/f'bikecraft-0.1.0-py3-none-{tag}.whl'
     wheel.write_bytes(b'verified-wheel')
     wheelhouse = tmp_path/'wheelhouse'
     wheelhouse.mkdir()
@@ -36,8 +49,13 @@ def test_hash_and_existing_destination_rejected_before_install(tmp_path, monkeyp
     assert not (tmp_path/'new').exists()
 
 
-def test_success_uses_offline_snapshot_and_only_writes_completed_marker(tmp_path, monkeypatch):
-    wheel, wheelhouse, digest = setup_inputs(tmp_path)
+@pytest.mark.parametrize(('system', 'machine', 'tag'), [
+    ('darwin', 'arm64', 'macosx_11_0_arm64'),
+    ('linux', 'aarch64', 'linux_aarch64'),
+])
+def test_success_uses_offline_snapshot_and_only_writes_completed_marker(tmp_path, monkeypatch, system, machine, tag):
+    set_host(monkeypatch, system, machine)
+    wheel, wheelhouse, digest = setup_inputs(tmp_path, tag)
     destination = tmp_path/'new'
     project = tmp_path/'project.json'
     project.write_text('{"geometry":{"reach":385}}')
@@ -75,3 +93,17 @@ def test_failed_project_check_never_writes_success_marker(tmp_path, monkeypatch)
         installer.install(wheel, digest, wheelhouse, destination, project)
     assert not (destination/'BIKECRAFT-INSTALL-VERIFIED.json').exists()
     assert json.loads(project.read_text())['geometry']['reach'] == 385
+
+@pytest.mark.parametrize(('system', 'machine', 'tag', 'message'), [
+    ('darwin', 'arm64', 'linux_aarch64', 'matching this host platform'),
+    ('linux', 'aarch64', 'macosx_11_0_arm64', 'matching this host platform'),
+    ('linux', 'x86_64', 'linux_aarch64', 'supports macOS arm64 and Linux aarch64'),
+])
+def test_foreign_platform_leaves_the_destination_uncreated(tmp_path, monkeypatch, system, machine, tag, message):
+    set_host(monkeypatch, system, machine)
+    wheel, wheelhouse, digest = setup_inputs(tmp_path, tag)
+    destination = tmp_path/'new'
+    monkeypatch.setattr(installer.subprocess, 'run', lambda *a, **k: pytest.fail('Must not install'))
+    with pytest.raises(ValueError, match=message):
+        installer.install(wheel, digest, wheelhouse, destination)
+    assert not destination.exists()

@@ -148,18 +148,21 @@ conservare anche il diff; l'hash identifica il file, ma non ne dimostra da solo
 la provenienza. Non sostituire separatamente il binario nativo o i file WASM.
 
 Prima di cambiare versione salva il progetto come JSON e conserva una copia
-immutata. Per esempio, su macOS arm64, con due wheel già conservate in cartelle
-distinte e dipendenze disponibili, crea due ambienti separati:
+immutata. Conserva le wheel in cartelle distinte e crea un ambiente separato
+per ciascuna revisione.
 
-Per preparare la nuova versione offline da un checkout con Python 3.11 o 3.12,
-puoi usare lo script seguente. L'hash deve provenire da una fonte affidabile,
-non essere calcolato soltanto dal file appena ricevuto:
+Per preparare la nuova versione offline su macOS arm64 o Linux aarch64,
+usa lo script seguente con Python 3.11 o successivo. Scegli la wheel della
+piattaforma corrente e una wheelhouse di dipendenze adatta al suo Python.
+L'hash atteso deve provenire da una fonte affidabile.
 
 ```sh
 python3 scripts/install_local_wheel.py /percorso/nuovo/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl \
   --sha256 HASH_SHA256_ATTESO --wheelhouse /percorso/wheelhouse \
   --destination /percorso/bikecraft-nuovo --project /percorso/progetto-salvato.json
 ```
+
+Su Linux aarch64 passa il file con tag `py3-none-linux_aarch64`.
 
 La destinazione deve essere nuova. Lo script verifica una copia privata della
 wheel prima dell'installazione, usa solo dipendenze nella wheelhouse e controlla
