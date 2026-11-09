@@ -360,7 +360,10 @@ def frame_bag_template_pdf(document: dict, paper: Literal["full", "a4"] = "full"
     Select a4 for numbered A4 pages with 10 mm overlap and registration
     marks, or full for a single custom page. Check the 100 mm scale bar.
     """
-    return native_runtime.run("studio.frame_bag_pdf", {"document": document, "paper": paper})
+    payload = {"document": document}
+    if paper == "a4":
+        payload["paper"] = "a4"
+    return native_runtime.run("studio.frame_bag_pdf", payload)
 
 
 @mcp.tool()

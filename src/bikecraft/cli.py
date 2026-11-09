@@ -842,8 +842,10 @@ def _main():
         if args.format == 'svg':
             print(native_runtime.run('project.frame_bag_template', {'document': document})['svg'])
         else:
-            paper = 'a4' if args.format == 'pdf-a4' else 'full'
-            _write_binary(native_runtime.run('studio.frame_bag_pdf', {'document': document, 'paper': paper}))
+            payload = {'document': document}
+            if args.format == 'pdf-a4':
+                payload['paper'] = 'a4'
+            _write_binary(native_runtime.run('studio.frame_bag_pdf', payload))
         return
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
