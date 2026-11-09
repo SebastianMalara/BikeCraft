@@ -2876,6 +2876,8 @@ export const portuguese = {
   "tube.profileWithCode": "Perfil de catálogo · {code}",
   "tube.envelopeSeparated": "O modelo analítico não tem autointerseções.",
   "tube.envelopeUncertain": "A verificação de autointerseções é inconclusiva.",
+  "tube.wallStation": "Espessura mínima na secção selecionada · {wall}",
+  "tube.wallConstant": "Espessura mínima em cada secção ao longo do tubo · {wall}",
   "tube.wallBound": "Limite inferior da espessura da secção · {bound}",
   "tube.sectionDims": "Secção {width} × {height}",
   "tube.aeroDims": "Diâmetro traseiro {width} · Corda {height}",

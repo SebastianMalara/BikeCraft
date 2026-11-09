@@ -2612,6 +2612,10 @@ function formatTubeLength(value) {
   return number(value) + " mm";
 }
 
+function formatTubeWallMinimum(value) {
+  return value < 0.001 ? "< " + number(0.001, 3) + " mm" : "≈ " + number(value, 3) + " mm";
+}
+
 function drawTubeSection() {
   const tube = selectedTube();
   const sample = tube?.stations?.[tubeSectionStation.value];
@@ -2636,6 +2640,10 @@ function drawTubeSection() {
     }),
     wall:formatTubeLength(section.wall_mm), station:formatTubeLength(sample.stock_s_mm),
   }));
+  const wall = $("#tube-section-wall");
+  const minimum = section.minimum_wall_exact_mm;
+  wall.hidden = !Number.isFinite(minimum) || Number.isFinite(tube.minimum_section_wall_exact_mm);
+  bindMessage(wall, wall.hidden ? null : "tube.wallStation", () => ({wall:formatTubeWallMinimum(minimum)}));
   bindMessage($("#tube-section-stock"), "tube.stockReport", () => ({
     start:formatTubeLength(tube.trim_start_mm), end:formatTubeLength(Math.max(0, tube.trim_end_mm)),
   }));
@@ -2670,11 +2678,17 @@ function syncTubeInspector(reset = false) {
   bindMessage(envelope, resolved?.continuous_envelope?.status === "separated"
     ? "tube.envelopeSeparated" : "tube.envelopeUncertain");
   const wall = $("#tube-wall-bound");
+  const minimum = resolved?.minimum_section_wall_exact_mm;
   const bound = resolved?.minimum_section_wall_bound_mm;
-  wall.hidden = !Number.isFinite(bound);
-  bindMessage(wall, wall.hidden ? null : "tube.wallBound", () => ({
-    bound:bound < 0.001 ? "< " + number(0.001, 3) + " mm" : number(Math.floor(bound * 1000) / 1000, 3) + " mm",
-  }));
+  if (Number.isFinite(minimum)) {
+    wall.hidden = false;
+    bindMessage(wall, "tube.wallConstant", () => ({wall:formatTubeWallMinimum(minimum)}));
+  } else {
+    wall.hidden = !Number.isFinite(bound);
+    bindMessage(wall, wall.hidden ? null : "tube.wallBound", () => ({
+      bound:bound < 0.001 ? "< " + number(0.001, 3) + " mm" : number(Math.floor(bound * 1000) / 1000, 3) + " mm",
+    }));
+  }
   tubeSection.hidden = !samples.length;
   tubeSectionStation.replaceChildren(...samples.map((sample, index) => {
     const id = index === 0 ? "tube.stationStart" : index === samples.length - 1 ? "tube.stationEnd" : "tube.stationOption";

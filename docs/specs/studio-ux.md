@@ -1028,3 +1028,14 @@ tabella e alone della quota BB sono tra 14,2:1 e 15,0:1. Il punto
 decorativo in testata ha un rapporto di 10,9:1 e il testo di stato
 adiacente di 14,4:1. La prova riguarda gli stati e i colori predefiniti
 del campione. [Metodo di calcolo W3C](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+
+### Parete minima nel dettaglio della sezione
+
+In **Tubi e costruzione → Profili e curve → Sezione del tubo**, il riepilogo
+conserva la parete nominale e aggiunge il minimo analitico della sezione
+selezionata quando è disponibile. Per un tratto piano a sezione costante
+un’unica riga espone il minimo valido in ciascuna sezione. Se il valore
+sull’intero tratto manca, resta disponibile l’eventuale limite inferiore.
+La misura è arrotondata e si riferisce ai contorni del modello nel piano
+della sezione. Cambiare stazione o lingua conserva la geometria del progetto.
+[Calcolo e perimetro](advanced-tubing.md)

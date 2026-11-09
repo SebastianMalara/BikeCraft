@@ -2876,6 +2876,8 @@ export const german = {
   "tube.profileWithCode": "Katalogprofil · {code}",
   "tube.envelopeSeparated": "Das analytische Modell ist frei von Selbstüberschneidungen.",
   "tube.envelopeUncertain": "Die Prüfung auf Selbstüberschneidungen ist unbestimmt.",
+  "tube.wallStation": "Kleinste Wandstärke im ausgewählten Querschnitt · {wall}",
+  "tube.wallConstant": "Kleinste Wandstärke in jedem Querschnitt entlang des Rohrs · {wall}",
   "tube.wallBound": "Untere Grenze der Wandstärke im Querschnitt · {bound}",
   "tube.sectionDims": "Querschnitt {width} × {height}",
   "tube.aeroDims": "Hinterer Durchmesser {width} · Sehne {height}",

@@ -7605,10 +7605,19 @@ async function exerciseTubingEnglish(page) {
   const station = section.locator('#tube-section-station');
   await station.selectOption('1');
   await section.getByText(/Nominal wall 1\.2 mm/).waitFor();
+  const constantMinimum = profile.tubing.top_tube.minimum_section_wall_exact_mm;
+  assert.ok(constantMinimum > 1.1 && constantMinimum < 1.2);
+  const minimumEn = new Intl.NumberFormat('en',{maximumFractionDigits:3}).format(constantMinimum);
+  assert.equal(await section.locator('#tube-wall-bound').textContent(),
+    'Minimum wall in each cross-section along the tube · ≈ ' + minimumEn + ' mm');
+  assert.equal(await section.locator('#tube-section-wall').isHidden(),true);
   await section.getByRole('img',{name:'Outer and inner cross-section in the tube’s local axes'}).waitFor();
   await language('it');
   assert.equal(await station.inputValue(),'1');
   await section.getByText(/Parete nominale 1,2 mm/).waitFor();
+  const minimumIt = new Intl.NumberFormat('it',{maximumFractionDigits:3}).format(constantMinimum);
+  assert.equal(await section.locator('#tube-wall-bound').textContent(),
+    'Parete minima in ciascuna sezione del tratto · ≈ ' + minimumIt + ' mm');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),profile.document);
   await language('en');
 
@@ -7897,6 +7906,16 @@ async function exerciseTubeProfiles(page) {
   assert.match(await page.locator('#tube-envelope-status').textContent(), /Modello analitico senza auto-intersezioni/);
   assert.ok(top.minimum_section_wall_bound_mm > 0);
   assert.match(await page.locator('#tube-wall-bound').textContent(), /Limite inferiore della parete in sezione/);
+  assert.equal(top.minimum_section_wall_exact_mm,null);
+  const stationWall = page.locator('#tube-section-wall');
+  for (const index of [0,2]) {
+    await page.locator('#tube-section-station').selectOption(String(index));
+    const measured = top.stations[index].section.minimum_wall_exact_mm;
+    const formatted = new Intl.NumberFormat('it',{maximumFractionDigits:3}).format(measured);
+    assert.equal(await stationWall.textContent(),
+      'Parete minima nella sezione selezionata · ≈ ' + formatted + ' mm');
+  }
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),tapered.document);
   await assertNoHorizontalOverflow(page);
   await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-section-mobile.png') });
 
@@ -7970,6 +7989,8 @@ async function exerciseTubeProfiles(page) {
   const aero = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(aero.tubing.down_tube.stations[0].section.kind, 'aero');
   assert.match(await page.locator('#tube-section-size').textContent(), /Diametro posteriore 36 mm · Corda 52 mm/);
+  assert.equal(await page.locator('#tube-section-wall').isHidden(),true);
+  assert.doesNotMatch(await page.locator('#tube-wall-bound').textContent(), /Parete minima/);
   await page.locator('#tube-section-inspector summary').press('Space');
   await assertNoHorizontalOverflow(page);
   await page.locator('#tube-profiles').screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-aero-mobile.png') });

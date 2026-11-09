@@ -2876,6 +2876,8 @@ export const messages = {
   "tube.profileWithCode": {"it": "Profilo di catalogo · {code}", "en": "Catalogue profile · {code}"},
   "tube.envelopeSeparated": {"it": "Modello analitico senza auto-intersezioni.", "en": "Analytic model is free of self-intersections."},
   "tube.envelopeUncertain": {"it": "Controllo delle auto-intersezioni inconcludente.", "en": "Self-intersection check is inconclusive."},
+  "tube.wallStation": {"it": "Parete minima nella sezione selezionata · {wall}", "en": "Minimum wall in the selected cross-section · {wall}"},
+  "tube.wallConstant": {"it": "Parete minima in ciascuna sezione del tratto · {wall}", "en": "Minimum wall in each cross-section along the tube · {wall}"},
   "tube.wallBound": {"it": "Limite inferiore della parete in sezione · {bound}", "en": "Cross-section wall lower bound · {bound}"},
   "tube.sectionDims": {"it": "Sezione {width} × {height}", "en": "Section {width} × {height}"},
   "tube.aeroDims": {"it": "Diametro posteriore {width} · Corda {height}", "en": "Rear diameter {width} · Chord {height}"},

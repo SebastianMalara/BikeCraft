@@ -2876,6 +2876,8 @@ export const french = {
   "tube.profileWithCode": "Profil du catalogue · {code}",
   "tube.envelopeSeparated": "Le modèle analytique ne présente pas d'auto-intersections.",
   "tube.envelopeUncertain": "La vérification des auto-intersections est indéterminée.",
+  "tube.wallStation": "Épaisseur minimale dans la section sélectionnée · {wall}",
+  "tube.wallConstant": "Épaisseur minimale dans chaque section le long du tube · {wall}",
   "tube.wallBound": "Borne inférieure de l'épaisseur en section · {bound}",
   "tube.sectionDims": "Section {width} × {height}",
   "tube.aeroDims": "Diamètre arrière {width} · Corde {height}",
