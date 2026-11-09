@@ -620,8 +620,8 @@ def brake_bolt_projection_check(configuration: str | None = None, bolt_1: BoltPr
     """Screen declared projection for both SRAM rear direct Flat Mount bolts.
 
     Select sram_rear_flat_mount_fd0 explicitly. Measure along each bolt axis
-    from the caliper-side boss mating face to the seated threaded bolt tip.
-    Supply symmetric measurement uncertainty and evidence for each bolt.
+    from the caliper-side boss mating face to the seated threaded bolt tip,
+    positive toward the caliper. Supply symmetric uncertainty and evidence for each bolt.
     The result compares projection only and does not modify the project.
     """
     return flat_mount_bolt_projection(configuration, bolt_1, bolt_2)

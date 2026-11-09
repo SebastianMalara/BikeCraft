@@ -27,7 +27,7 @@ def test_interval_classification(spacing, uncertainty, evidence, status):
     assert brake_boss_spacing_check(spacing, uncertainty, evidence) == result
 
 
-@pytest.mark.parametrize('args', [(-1,0,'x'), (float('nan'),0,'x'), (10**400,0,'x'), (True,0,'x'),
+@pytest.mark.parametrize('args', [(0,0,'x'), (-1,0,'x'), (float('nan'),0,'x'), (10**400,0,'x'), (True,0,'x'),
                                   (80,float('inf'),'x'), (None,1,'x'), (80,80,'x'),
                                   (80,0,''), (80,0,'x'*501)])
 def test_rejects_invalid_measurements(args):
@@ -53,13 +53,15 @@ def test_cli_matches_direct_check_without_modifying_project(tmp_path):
     (5, 7, 'sram_rear_flat_mount_fd0', ('unknown', 'unknown'), 'unknown'),
     (4, 6, 'sram_rear_flat_mount_fd0', ('outside', 'within'), 'outside'),
     (6, 8, 'sram_rear_flat_mount_fd0', ('within', 'outside'), 'outside'),
-    (4, None, 'sram_rear_flat_mount_fd0', ('outside', 'unknown'), 'unknown'),
+    (4, None, 'sram_rear_flat_mount_fd0', ('outside', 'unknown'), 'outside'),
+    (0, None, 'sram_rear_flat_mount_fd0', ('outside', 'unknown'), 'outside'),
+    (None, -2, 'sram_rear_flat_mount_fd0', ('unknown', 'outside'), 'outside'),
 ])
 def test_two_bolt_projection_scope(first, second, configuration, states, overall):
     from bikecraft.brake_evidence import BoltProjection, flat_mount_bolt_projection
 
     def measured(value):
-        return BoltProjection(projection_mm=value, uncertainty_mm=.1, evidence='seated FD0 bolt') if value else None
+        return BoltProjection(projection_mm=value, uncertainty_mm=.1, evidence='seated FD0 bolt') if value is not None else None
 
     result = flat_mount_bolt_projection(configuration, measured(first), measured(second))
     assert result['status'] == overall
@@ -68,11 +70,13 @@ def test_two_bolt_projection_scope(first, second, configuration, states, overall
     assert result['source']['document'] == 'GEN.0000000005232'
     assert result['source']['revision'] == 'V' and result['source']['page'] == 3
     assert 'caliper-side mating face' in result['datum']
+    if first == 0:
+        assert result['bolts']['bolt_1']['measurement']['interval_mm'] == [-.1, .1]
 
 
 @pytest.mark.parametrize('bolt', [
-    {'projection_mm': True}, {'projection_mm': float('nan')}, {'projection_mm': 0},
-    {'uncertainty_mm': 1}, {'projection_mm': 5, 'uncertainty_mm': 5},
+    {'projection_mm': True}, {'projection_mm': float('nan')}, {'projection_mm': -1001},
+    {'uncertainty_mm': 1}, {'projection_mm': 0, 'uncertainty_mm': -1},
     {'projection_mm': 6, 'evidence': ' '}, {'projection_mm': 6, 'bogus': 1},
 ])
 def test_projection_rejects_invalid_measurements(bolt):
@@ -96,19 +100,20 @@ def test_projection_needs_evidence_and_includes_exact_bounds():
 
 
 @pytest.mark.asyncio
-async def test_projection_cli_matches_real_mcp_stdio():
+@pytest.mark.parametrize('second_projection,expected', [(6.0, 'within'), (-1.0, 'outside')])
+async def test_projection_cli_matches_real_mcp_stdio(second_projection, expected):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
     from bikecraft.solidcraft import decode_result
 
     env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
     configuration = 'sram_rear_flat_mount_fd0'
-    bolts = [{'projection_mm':6.0, 'uncertainty_mm':.2, 'evidence':f'bench bolt {index}'}
-             for index in (1, 2)]
+    bolts = [{'projection_mm':value, 'uncertainty_mm':.2, 'evidence':f'bench bolt {index}'}
+             for index, value in enumerate((6.0, second_projection), 1)]
     args = [sys.executable, '-m', 'bikecraft.cli', 'brake-bolt-projection-check',
             '--configuration', configuration, '--bolt-1', json.dumps(bolts[0]), '--bolt-2', json.dumps(bolts[1])]
     result = json.loads(subprocess.check_output(args, env=env, text=True))
-    assert result['status'] == 'within'
+    assert result['status'] == expected
     params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:

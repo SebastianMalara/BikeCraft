@@ -33,21 +33,22 @@ class BoltProjection(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     projection_mm: StrictFloat | None = Field(
-        default=None, description='Axial projection from the caliper-side boss mating face to the threaded bolt tip.')
+        default=None, description='Signed axial position of the bolt tip from the mating face, positive toward the caliper.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying this measured bolt and setup.')
 
 
-def _measurement_interval(field, value_mm, uncertainty_mm, evidence):
-    for name, value in ((field, value_mm), ('uncertainty_mm', uncertainty_mm)):
+def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=False):
+    minimum = -1000 if signed else 0
+    for name, value, lower in ((field, value_mm, minimum), ('uncertainty_mm', uncertainty_mm, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
-                                  or not 0 <= value <= 1000):
-            raise ValueError(f'{name} must be a finite number between 0 and 1000 mm')
-    if value_mm == 0:
+                                  or not lower <= value <= 1000):
+            raise ValueError(f'{name} must be a finite number between {lower} and 1000 mm')
+    if not signed and value_mm == 0:
         raise ValueError(f'{field} must be positive')
     if uncertainty_mm is not None and value_mm is None:
         raise ValueError(f'uncertainty_mm requires {field}')
-    if value_mm is not None and uncertainty_mm is not None and uncertainty_mm >= value_mm:
+    if not signed and value_mm is not None and uncertainty_mm is not None and uncertainty_mm >= value_mm:
         raise ValueError('uncertainty interval must remain positive')
     if evidence is not None and (not isinstance(evidence, str) or not evidence.strip() or len(evidence) > 500):
         raise ValueError('evidence must be a non-empty description of at most 500 characters')
@@ -94,14 +95,14 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
     for name, measurement in (('bolt_1', bolt_1), ('bolt_2', bolt_2)):
         measured = (measurement or BoltProjection()).model_dump()
         interval = _measurement_interval(
-            'projection_mm', measured['projection_mm'], measured['uncertainty_mm'], measured['evidence'])
+            'projection_mm', measured['projection_mm'], measured['uncertainty_mm'], measured['evidence'], signed=True)
         status = _classification(interval, measured['evidence'], 5, 7) if applicable else 'unknown'
         bolts[name] = {
             'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
             'status': status,
         }
     states = {bolt['status'] for bolt in bolts.values()}
-    status = 'unknown' if 'unknown' in states else 'outside' if 'outside' in states else 'within'
+    status = 'outside' if 'outside' in states else 'unknown' if 'unknown' in states else 'within'
     return {
         'check': 'sram_rear_flat_mount_bolt_projection',
         'source': FLAT_MOUNT_SOURCE.copy(),
@@ -109,7 +110,7 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
         'supported_configuration': FLAT_MOUNT_CONFIGURATION,
         'applicable': applicable,
         'datum': ('Along each bolt axis, from the caliper-side mating face of the rear frame boss '
-                  'to the protruding threaded bolt tip, with the bolt seated in the declared FD0 hardware stack.'),
+                  'to the threaded bolt tip, positive toward the caliper, with the bolt seated in the declared FD0 hardware stack.'),
         'published_range_mm': [5.0, 7.0],
         'bolts': bolts,
         'status': status,

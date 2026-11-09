@@ -36,8 +36,10 @@ L’impronta SHA-256 del PDF consultato è
 Seleziona esplicitamente `sram_rear_flat_mount_fd0` per una pinza SRAM Flat
 Mount montata direttamente sul telaio posteriore, senza adattatore. Con ogni
 vite in appoggio nella configurazione dichiarata, misura lungo il suo asse
-dalla faccia del telaio a contatto con la pinza alla punta filettata sporgente.
-Identifica la vite e la configurazione nell’evidenza. Le due misure non sono
+dalla faccia del telaio a contatto con la pinza alla punta filettata.
+Il valore è positivo verso la pinza, zero a filo e negativo se la punta
+resta all’interno del telaio. L’incertezza simmetrica dichiarata può
+attraversare lo zero. Identifica la vite e la configurazione nell’evidenza. Le due misure non sono
 ricavate dai datumi generici del modello.
 
 ```sh
@@ -49,9 +51,10 @@ bikecraft brake-bolt-projection-check --configuration sram_rear_flat_mount_fd0 \
 Per ciascuna vite, `within` richiede che tutto l’intervallo dichiarato rientri
 nei limiti pubblicati. `outside` indica un intervallo completamente esterno.
 Con misure incomplete, configurazione non supportata o intervallo che
-attraversa un limite, l’esito è `unknown`. L’esito complessivo è `unknown`
-se almeno una vite è indeterminata. Altrimenti è `outside` se almeno una è
-fuori intervallo e `within` se entrambe rientrano. Via MCP
+attraversa un limite, l’esito della vite è `unknown`. Per la configurazione
+supportata, l’esito complessivo è `outside` se almeno una vite è certamente
+fuori intervallo, anche quando l’altra è indeterminata. È `within` solo se
+entrambe rientrano. Negli altri casi è `unknown`. Via MCP
 `brake_bolt_projection_check` accetta `configuration`, `bolt_1` e `bolt_2`.
 
 Il controllo riguarda la sola sporgenza. La presa utile dei filetti, la
