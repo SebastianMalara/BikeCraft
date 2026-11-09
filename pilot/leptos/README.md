@@ -211,3 +211,67 @@ controlla che il pilot non modifichi il progetto del server. Passata su base
 200% (720 CSS px). Le schermate locali `sleeve-{studio,pilot}-{1366,390,720}.png`
 sono in `build/leptos-pilot/`; il precedente smoke reach e la prova di
 uguaglianza dei controlli restano verdi. Non sono stati provati screen reader.
+
+### Misura ripetuta del dialogo superiore
+
+`pilot/leptos/sleeve-benchmark.cjs` misura quattro traguardi dopo che il
+pannello è stato già selezionato: apertura del dialogo fino al primo campo
+focalizzato; invio di lunghezza 300 e distanza 300 fino all'errore focalizzato;
+invio dei valori validi 65/1,5/8/0 mm fino a chiusura, focus e disegno; e
+rimozione dal dialogo già riaperto fino a chiusura, focus e disegno. La
+compilazione dei valori e la selezione iniziale del pannello sono escluse dai
+tempi di entrambi. Ogni coppia verifica lo stesso documento iniziale e gli
+stessi documenti/SVG dopo aggiunta e rimozione, errore senza mutazione,
+Worker effettivo e assenza di anteprima server. I tempi includono Playwright,
+Worker e rendering: non sono tempi CPU né misure dell'intera applicazione.
+
+```sh
+BIKECRAFT_BROWSER_CHANNEL=chrome BIKECRAFT_SLEEVE_SAMPLES=10 \
+  node pilot/leptos/sleeve-benchmark.cjs
+```
+
+Il comando salva i campioni in `build/leptos-pilot/sleeve-benchmark.json`.
+Un browser viene riutilizzato con un contesto nuovo per osservazione; due
+coppie preliminari sono escluse e l'ordine alterna. Cache e carico dell'host
+non sono controllati. Le impronte del codice, Worker, WASM e output sono nel
+report. [Campioni grezzi di questa esecuzione](evidence/sleeve-comparison-3af0bb0.json).
+
+Su macOS arm64, Chrome 156.0.8078.81, Node 22.23.4, viewport 1366 × 768,
+scala 1 e lingua italiana, base `3af0bb0ba295d4bb22a97c68d85fa2fed1c4c121`
+con script di misura aggiunto (SHA-256
+`39181b1beb6fd607ec91c6144b9743369a56c8b2088b721e719bae8d1bf0fbee`):
+
+| Traguardo | Studio mediana / p95 | Pilot mediana / p95 |
+| --- | ---: | ---: |
+| Dialogo e focus | 11,9 / 19,9 ms | 7,4 / 8,1 ms |
+| Errore e focus | 34,6 / 39,3 ms | 29,6 / 31,0 ms |
+| Applicazione e disegno | 19,7 / 43,2 ms | 31,4 / 38,7 ms |
+| Rimozione e disegno | 27,6 / 44,1 ms | 28,9 / 31,0 ms |
+
+Sono dieci coppie: il p95 nearest-rank coincide col massimo e non rappresenta
+una coda stabile. I WASM e il binario nativo usati erano quelli già compilati
+per il pilot `3af0bb0`; il binario nativo ha SHA-256
+`d199608f82a0b203d2dca2e2581c025305ad7789a77eaafd1b5a25fb3b652c2e`.
+Questa misura non comprende memoria, screen reader o uso prolungato e non
+permette conclusioni causali sul framework o sull'adozione.
+
+### Superficie di manutenzione osservata
+
+- Studio usa `src/bikecraft/studio_assets/seat-sleeve.js` (103 righe per
+  superiore **e** inferiore), il dialogo in `index.html`, i messaggi di Studio
+  nelle sei lingue e il collegamento `commitProjectEdit` in `studio.js` per
+  progetto corrente, blocchi e cronologia.
+- Il pilot aggiunge `pilot/leptos/src/sleeve.rs` (198 righe, solo superiore),
+  funzioni nel `pilot-bridge.js` condiviso e stile nel `pilot-style.css`;
+  `sleeve-compare.cjs` contiene 126 righe di confronto funzionale. Riusa
+  `CoreClient`, `core-worker.js`, `project.geometry`, riepilogo e messaggi di
+  errore dal catalogo Studio. Etichette e alcuni stati del pilot restano invece
+  scritti in italiano nel componente.
+- Il pilot usa quattro dipendenze Rust dirette dichiarate nel proprio manifest;
+  il lock contiene 194 voci di pacchetto per l'intero pilot. Non equivale a
+  194 dipendenze aggiunte dal pannello e non è un punteggio di rischio.
+
+Questi inventari descrivono file e duplicazioni, non il costo o la produttività
+per riga. Il pilot non copre inferiore, selezione del progetto attivo, blocchi,
+salvataggio, cronologia Studio, altre lingue o recupero completo del Worker;
+lo screen reader non è stato provato. La prova è limitata al dialogo superiore.
