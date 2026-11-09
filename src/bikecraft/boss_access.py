@@ -1,4 +1,6 @@
 """Nominal boss approach capsule against modeled obstructions."""
+import math
+
 from pydantic import Field
 from .front_clearance import FixedTube, capsule_distance, cylinder_distance
 from .geometry import add, norm, scale, sub
@@ -11,13 +13,33 @@ class BossAccessConfiguration(StrictModel):
     approach_length_mm: float = Field(ge=5, le=300, strict=True)
     include_frame_tubes: bool = Field(default=False, strict=True)
     include_seat_tube: bool = Field(default=False, strict=True)
+    include_cage_rings: bool = Field(default=False, strict=True)
+
+
+def _ring_distance(point, ring):
+    relative = sub(point, ring['center_mm'])
+    axis = ring['axis']
+    axial = sum(a * b for a, b in zip(relative, axis))
+    radial = norm(sub(relative, scale(axis, axial)))
+    r = max(ring['inner_radius_mm'] - radial, radial - ring['outer_radius_mm'])
+    z = abs(axial) - ring['thickness_mm'] / 2
+    return math.hypot(max(r, 0), max(z, 0)) + min(max(r, z), 0)
 
 
 def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
     tubes = FixedTube.frame(solved['geometry'], head_diameters) if config.include_frame_tubes else {}
     seat = FixedTube.seat(solved['geometry'], seat_diameter) if config.include_seat_tube else None
     bottles = []
+    rings = []
+    rails = []
     for part in solved.get('accessories', {}).get('primitives', []):
+        if config.include_cage_rings:
+            role = part['id'].removeprefix(part['mount_id'])
+            if part['kind'] == 'annulus' and role in ('_cage_1', '_cage_2'):
+                rings.append(part)
+            if part['kind'] == 'oriented_box' and role == '_rail':
+                rails.append({'rail_id': part['id'], 'mount_id': part['mount_id'],
+                              'status': 'not_evaluated', 'reason': 'rail_fastener_openings_not_modeled'})
         if part['kind'] != 'cylinder':
             continue
         start = part['start_mm']
@@ -31,17 +53,19 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
             face, axis = boss['face_mm'], boss['axis']
             end = add(face, scale(axis, config.approach_length_mm))
             points = [add(face, scale(axis, config.approach_length_mm * i / 128)) for i in range(129)]
+            def bounds(samples):
+                best = min(samples)
+                witness_index = next(i for i, value in enumerate(samples) if value <= best + numeric_margin_mm)
+                lower = best - config.approach_length_mm / 256 - numeric_margin_mm
+                upper = samples[witness_index] + numeric_margin_mm
+                return {'lower_mm': lower, 'upper_mm': upper, 'status': classify(lower, upper),
+                        'witness_center_mm': points[witness_index]}
+
             pairs = []
             for bottle, start, direction, length, radius in bottles:
                 samples = [cylinder_distance(point, start, direction, length, radius) - config.tool_radius_mm
                            for point in points]
-                best = min(samples)
-                witness_index = next(i for i, value in enumerate(samples) if value <= best + numeric_margin_mm)
-                witness = points[witness_index]
-                lower = best - config.approach_length_mm / 256 - numeric_margin_mm
-                upper = samples[witness_index] + numeric_margin_mm
-                pairs.append({'bottle_id': bottle, 'lower_mm': lower, 'upper_mm': upper,
-                              'status': classify(lower, upper), 'witness_center_mm': witness})
+                pairs.append({'bottle_id': bottle, **bounds(samples)})
             row = {'mount_id': mount['id'], 'boss_index': index, 'face_mm': face,
                          'insertion_direction': scale(axis, -1), 'corridor': {'kind': 'capsule',
                          'start_mm': face, 'end_mm': end, 'radius_mm': config.tool_radius_mm,
@@ -59,6 +83,18 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
                     else:
                         row['frame_tube_pairs'].append({**seat.clearance(capsule_distance(face,end,config.tool_radius_mm),1.),
                                                         'tube_id':'seat_tube','tube_basis':seat.basis})
+            if config.include_cage_rings:
+                row['cage_ring_pairs'] = [
+                    {'ring_id': ring['id'], 'mount_id': ring['mount_id'],
+                     **bounds([_ring_distance(point, ring) - config.tool_radius_mm for point in points])}
+                    for ring in rings
+                ]
+                row['cage_rail_pairs'] = rails
             rows.append(row)
-    scope = 'modeled_bottle_and_frame_tube_pairs' if config.include_frame_tubes or config.include_seat_tube else 'modeled_bottle_pairs_only'
+    scope = {
+        (True, True): 'modeled_bottle_frame_tube_and_cage_ring_pairs',
+        (True, False): 'modeled_bottle_and_frame_tube_pairs',
+        (False, True): 'modeled_bottle_and_cage_ring_pairs',
+        (False, False): 'modeled_bottle_pairs_only',
+    }[config.include_frame_tubes or config.include_seat_tube, config.include_cage_rings]
     return {'scope': scope, 'rows': rows}

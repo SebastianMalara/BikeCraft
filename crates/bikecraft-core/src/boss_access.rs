@@ -10,6 +10,27 @@ use crate::{
 };
 use serde_json::{json, Value};
 
+struct CageRing<'a> {
+    id: &'a str,
+    mount: &'a str,
+    center: [f64; 3],
+    axis: [f64; 3],
+    inner: f64,
+    outer: f64,
+    half: f64,
+}
+
+impl CageRing<'_> {
+    fn signed_distance(&self, point: [f64; 3]) -> f64 {
+        let relative = add(point, scale(self.center, -1.));
+        let axial: f64 = relative.iter().zip(self.axis).map(|(a, b)| a * b).sum();
+        let radial = distance(relative, scale(self.axis, axial));
+        let r = (self.inner - radial).max(radial - self.outer);
+        let z = axial.abs() - self.half;
+        r.max(0.).hypot(z.max(0.)) + r.max(z).min(0.)
+    }
+}
+
 pub(crate) fn analyze(
     solved: &Value,
     configuration: &Value,
@@ -37,24 +58,20 @@ pub(crate) fn analyze(
         300.,
         "Approach length must be 5–300 mm",
     )?;
-    let include_frame_tubes = configuration
-        .get("include_frame_tubes")
-        .map(|value| {
-            value
-                .as_bool()
-                .ok_or_else(|| field_error("include_frame_tubes", "Expected true or false"))
-        })
-        .transpose()?
-        .unwrap_or(false);
-    let include_seat_tube = configuration
-        .get("include_seat_tube")
-        .map(|value| {
-            value
-                .as_bool()
-                .ok_or_else(|| field_error("include_seat_tube", "Expected true or false"))
-        })
-        .transpose()?
-        .unwrap_or(false);
+    let flag = |field| {
+        configuration
+            .get(field)
+            .map(|value| {
+                value
+                    .as_bool()
+                    .ok_or_else(|| field_error(field, "Expected true or false"))
+            })
+            .transpose()
+            .map(|value| value.unwrap_or(false))
+    };
+    let include_frame_tubes = flag("include_frame_tubes")?;
+    let include_seat_tube = flag("include_seat_tube")?;
+    let include_cage_rings = flag("include_cage_rings")?;
     let seat = match seat_diameter {
         Some(diameter) => FixedTube::seat(&solved["geometry"], diameter)?,
         None => None,
@@ -74,6 +91,7 @@ pub(crate) fn analyze(
                     | "approach_length_mm"
                     | "include_frame_tubes"
                     | "include_seat_tube"
+                    | "include_cage_rings"
             )
         })
     {
@@ -97,6 +115,35 @@ pub(crate) fn analyze(
             ))
         })
         .collect::<CoreResult<Vec<_>>>()?;
+    let mut rings = Vec::new();
+    let mut rails = Vec::new();
+    if include_cage_rings {
+        for part in solved["accessories"]["primitives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let id = part["id"].as_str().unwrap_or("");
+            let mount = part["mount_id"].as_str().unwrap_or("");
+            let role = id.strip_prefix(mount).unwrap_or("");
+            match (part["kind"].as_str(), role) {
+                (Some("annulus"), "_cage_1" | "_cage_2") => rings.push(CageRing {
+                    id,
+                    mount,
+                    center: vector(&part["center_mm"])?,
+                    axis: vector(&part["axis"])?,
+                    inner: part["inner_radius_mm"].as_f64().unwrap_or(0.),
+                    outer: part["outer_radius_mm"].as_f64().unwrap_or(0.),
+                    half: part["thickness_mm"].as_f64().unwrap_or(0.) / 2.,
+                }),
+                (Some("oriented_box"), "_rail") => rails.push(json!({
+                    "rail_id": id, "mount_id": mount, "status": "not_evaluated",
+                    "reason": "rail_fastener_openings_not_modeled"
+                })),
+                _ => {}
+            }
+        }
+    }
     let mut rows = Vec::new();
     for mount in solved["accessories"]["mounts"]
         .as_array()
@@ -126,6 +173,16 @@ pub(crate) fn analyze(
                     )
                 })
                 .collect();
+            let bounds = |samples: &[f64]| {
+                let best = samples.iter().copied().fold(f64::INFINITY, f64::min);
+                let index = samples
+                    .iter()
+                    .position(|&value| value <= best + NUMERIC_MARGIN_MM)
+                    .ok_or_else(|| CoreError::geometry("Missing finite boss access witness"))?;
+                let lower =
+                    best - approach_length_mm / (2. * f64::from(SEGMENTS)) - NUMERIC_MARGIN_MM;
+                Ok::<_, CoreError>((lower, samples[index] + NUMERIC_MARGIN_MM, points[index]))
+            };
             let mut pairs = Vec::new();
             for (id, start, direction, length, radius) in &bottles {
                 let samples: Vec<_> = points
@@ -135,15 +192,7 @@ pub(crate) fn analyze(
                             - tool_radius_mm
                     })
                     .collect();
-                let best = samples.iter().copied().fold(f64::INFINITY, f64::min);
-                let index = samples
-                    .iter()
-                    .position(|&value| value <= best + NUMERIC_MARGIN_MM)
-                    .ok_or_else(|| CoreError::geometry("Missing finite boss access witness"))?;
-                let witness = points[index];
-                let lower =
-                    best - approach_length_mm / (2. * f64::from(SEGMENTS)) - NUMERIC_MARGIN_MM;
-                let upper = samples[index] + NUMERIC_MARGIN_MM;
+                let (lower, upper, witness) = bounds(&samples)?;
                 pairs.push(json!({"bottle_id":id,"lower_mm":lower,"upper_mm":upper,"status":status(lower,upper),"witness_center_mm":witness}));
             }
             let mut row = json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
@@ -176,13 +225,29 @@ pub(crate) fn analyze(
                 }
                 row["frame_tube_pairs"] = json!(frame_pairs);
             }
+            if include_cage_rings {
+                let mut ring_pairs = Vec::new();
+                for ring in &rings {
+                    let samples: Vec<_> = points
+                        .iter()
+                        .map(|&point| ring.signed_distance(point) - tool_radius_mm)
+                        .collect();
+                    let (lower, upper, witness) = bounds(&samples)?;
+                    ring_pairs.push(json!({"ring_id":ring.id, "mount_id":ring.mount,
+                        "lower_mm":lower, "upper_mm":upper, "status":status(lower,upper),
+                        "witness_center_mm":witness}));
+                }
+                row["cage_ring_pairs"] = json!(ring_pairs);
+                row["cage_rail_pairs"] = json!(rails);
+            }
             rows.push(row);
         }
     }
-    let scope = if include_frame_tubes || include_seat_tube {
-        "modeled_bottle_and_frame_tube_pairs"
-    } else {
-        "modeled_bottle_pairs_only"
+    let scope = match (include_frame_tubes || include_seat_tube, include_cage_rings) {
+        (true, true) => "modeled_bottle_frame_tube_and_cage_ring_pairs",
+        (true, false) => "modeled_bottle_and_frame_tube_pairs",
+        (false, true) => "modeled_bottle_and_cage_ring_pairs",
+        (false, false) => "modeled_bottle_pairs_only",
     };
     Ok(json!({"scope":scope, "rows":rows}))
 }

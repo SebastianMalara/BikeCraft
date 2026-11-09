@@ -18,7 +18,7 @@ La documentazione pubblica descrive boss e gabbie a due o tre fori, posizionamen
 
 `project.boss_access` studia il verso nominale di inserimento e una capsula utensile dichiarata, alla posa salvata. Richiede `configuration` con `tool_radius_mm` fra 1 e 30 e `approach_length_mm` fra 5 e 300. La linea centrale parte dal centro della faccia del boss e si estende verso l’esterno lungo l’asse del boss per la lunghezza dichiarata; la direzione di inserimento punta verso l’interno. La capsula include due semisfere: quella alla faccia si estende all’interno del boss nominale per il raggio dichiarato. È un inviluppo di studio, non una forma verificata di utensile.
 
-Per ogni boss il rapporto confronta la capsula con i cilindri delle borracce modellate, inclusa l’eventuale borraccia sullo stesso attacco. Il primo dei 129 campioni della linea centrale entro 0,0000001 mm dal minimo campionato dà il testimone e il limite superiore con margine. Il limite inferiore parte dal minimo campionato e sottrae metà del passo e il margine numerico. `separated` dimostra la separazione solo per quella coppia di inviluppi; `overlap` dimostra un’intersezione dei modelli; `indeterminate` comprende lo zero. Senza borracce il risultato è `not_evaluated`. Gabbie, altri oggetti, utensili reali, viti, dita e il percorso di un utensile non assiale restano fuori. Nessuna assenza di sovrapposizione prova montaggio o sicurezza.
+Per ogni boss il rapporto confronta la capsula con i cilindri delle borracce modellate, inclusa l’eventuale borraccia sullo stesso attacco. Il primo dei 129 campioni della linea centrale entro 0,0000001 mm dal minimo campionato dà il testimone e il limite superiore con margine. Il limite inferiore parte dal minimo campionato e sottrae metà del passo e il margine numerico. `separated` dimostra la separazione solo per quella coppia di inviluppi; `overlap` dimostra un’intersezione dei modelli; `indeterminate` comprende lo zero. Senza borracce lo stato del confronto con le borracce è `not_evaluated`. Altri oggetti, utensili reali, viti, dita e il percorso di un utensile non assiale restano fuori dal controllo predefinito. Nessuna assenza di sovrapposizione prova montaggio o sicurezza.
 
 Usa `bikecraft boss-access progetto.json --configuration utensile.json` oppure MCP `project_boss_access(document, configuration)`. La richiesta non modifica il progetto. [Prove](../../tests/test_boss_access.py)
 
@@ -34,6 +34,26 @@ indipendente da `include_frame_tubes` e parte disattivata, così i risultati del
 richieste precedenti rimangono invariati. Il controllo riguarda soltanto la
 capsula e il piantone nominali alla posa salvata, non la compatibilità fisica
 della vite o l'accesso a componenti e utensili non modellati.
+
+### Anelli della gabbia nominale
+
+Con `include_cage_rings: true`, lo stesso comando CLI e tool MCP
+aggiungono `cage_ring_pairs` per ogni boss. Ogni confronto usa il
+solido anulare risolto, con asse, raggi interno ed esterno e
+spessore. La distanza firmata dal solido si calcola nella sezione
+radiale–assiale. La capsula usa gli stessi campioni e limiti
+conservativi del confronto con la borraccia, con un testimone
+nella posizione misurata. Anche gli anelli della gabbia del boss
+entrano nel confronto. Gli anelli che rappresentano i boss restano
+separati dai corpi della gabbia.
+
+Il binario pieno del modello non rappresenta i fori per la bulloneria.
+`cage_rail_pairs` lo elenca come `not_evaluated`. Un anello separato
+dall’inviluppo non basta a dimostrare l’accesso all’attacco.
+La prova distingue la sovrapposizione con un anello e la separazione
+dal secondo con distanze indipendenti. L’opzione è disattivata per
+impostazione predefinita. Foderi, portapacchi, viti, utensile reale e
+accessibilità di montaggio restano verifiche separate.
 
 ### Esperimento CAD: gabbia e corridoio cilindrico
 

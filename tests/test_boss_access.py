@@ -68,11 +68,40 @@ def test_boss_capsule_witness_and_unmodeled_scope(core):
                for row in clear['rows'])
 
 
+def test_cage_ring_obstructions_bound_independent_wall_and_axial_witnesses(core):
+    document = fixture(core, offset=-41.8, equipment='cage')
+    config = {'tool_radius_mm':2, 'approach_length_mm':32}
+    legacy = core('project.boss_access', {'document':document, 'configuration':config})
+    assert legacy == core('project.boss_access', {
+        'document':document, 'configuration':{**config, 'include_cage_rings':False}})
+    assert all('cage_ring_pairs' not in row for row in legacy['rows'])
+    result = core('project.boss_access', {
+        'document':document, 'configuration':{**config, 'include_cage_rings':True}})
+    assert result['scope'] == 'modeled_bottle_and_cage_ring_pairs'
+    row = result['rows'][0]
+    assert row['bottle_status'] == 'not_evaluated'
+    assert row['cage_rail_pairs'] == [{'rail_id':'water_rail', 'mount_id':'water',
+                                      'status':'not_evaluated', 'reason':'rail_fastener_openings_not_modeled'}]
+    first, second = row['cage_ring_pairs']
+    assert (first['ring_id'], first['status']) == ('water_cage_1', 'overlap')
+    assert (second['ring_id'], second['status']) == ('water_cage_2', 'separated')
+    # At 5 mm from the first boss face the tool center lies midway through
+    # the 2 mm radial wall at the first ring's axial midplane.
+    face, witness = row['face_mm'], first['witness_center_mm']
+    assert math.dist(face, witness) == pytest.approx(5)
+    # The second ring is axially 68.4 mm away. In the same radial band the
+    # exact gap subtracts its 3 mm half-thickness and the 2 mm tool radius.
+    for pair, exact in [(first, -3.), (second, 190 * (.58 - .22) - 3 - 2)]:
+        assert pair['lower_mm'] <= exact <= pair['upper_mm']
+        assert pair['upper_mm'] == pytest.approx(exact, abs=2e-7)
+
+
 @pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1},
     {'tool_radius_mm':5,'approach_length_mm':100,'include_frame_tubes':1},
-    {'tool_radius_mm':5,'approach_length_mm':100,'include_seat_tube':1}])
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_seat_tube':1},
+    {'tool_radius_mm':5,'approach_length_mm':100,'include_cage_rings':1}])
 def test_invalid_tool_geometry_is_rejected(core, configuration):
     doc = fixture(core)
     original = copy.deepcopy(doc)
@@ -87,7 +116,7 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path):
         assert response['ok'], response
         return response['result']
     document = fixture(ref)
-    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True, 'include_seat_tube':True}
+    configuration = {'tool_radius_mm':5, 'approach_length_mm':100, 'include_frame_tubes':True, 'include_seat_tube':True, 'include_cage_rings':True}
     project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
     project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}

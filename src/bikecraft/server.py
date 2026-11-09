@@ -461,8 +461,10 @@ def project_boss_access(document: dict, configuration: dict) -> dict:
     enters the nominal boss. Direction of insertion points inward. Set
     include_frame_tubes=true for the top, down and head tubes except the boss
     host. Set include_seat_tube=true for a straight or modeled custom seat tube;
-    an unsupported standard bent seat is reported as not evaluated. Results
-    apply to reported study pairs at the saved pose.
+    an unsupported standard bent seat is reported as not evaluated. Set
+    include_cage_rings=true for modeled cage annuli. Cage rails without
+    modeled fastener openings stay not evaluated. Results apply to reported
+    study pairs at the saved pose.
     """
     return native_runtime.run("project.boss_access", {"document": document, "configuration": configuration})
 
