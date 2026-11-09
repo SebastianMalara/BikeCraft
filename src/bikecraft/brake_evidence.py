@@ -205,6 +205,14 @@ class RearFlatMountLateralDatums(RearFlatMountPlaneEvidence):
     rear_slot: ForkDatumAxis | None = None
 
 
+class FrontFlatMountLateralDatums(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    dropout_face: BrakeDatumPlane = Field(description='Brake-side hub seating plane, with outward_normal toward the hub.')
+    upper_bore: ForkDatumAxis | None = None
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each lateral distance.')
+
+
 class FrontFlatMountBracketDatums(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -212,6 +220,7 @@ class FrontFlatMountBracketDatums(BaseModel):
     upper_face: BrakeDatumPlane
     lower_face: BrakeDatumPlane
     lower_bore: ForkDatumAxis | None = None
+    lateral: FrontFlatMountLateralDatums | None = None
     uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each reported distance.')
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -549,7 +558,7 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
     nominal_a, nominal_b = FRONT_FLAT_MOUNT_BRACKET_MM[rotor_pair]
     uncertainty = Decimal(str(datums.uncertainty_mm))
 
-    def row(nominal, value=None, reason=None, *, nonnegative=False):
+    def row(nominal, value=None, reason=None, *, nonnegative=False, uncertainty=uncertainty):
         measurement = {'nominal_mm': nominal, 'published_tolerance_mm': None, 'measured_mm': None,
                        'deviation_mm': None, 'interval_mm': None, 'reason': reason}
         if value is not None:
@@ -589,11 +598,11 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
         side_direction = unit(cross(axle_direction, lower_normal))
         b = row(nominal_b, abs(dot(delta, side_direction)), nonnegative=True)
 
-    return {
+    report = {
         'check': 'sram_front_flat_mount_bracket',
         'source': FRONT_FLAT_MOUNT_BRACKET_SOURCE.copy(),
         'rotor_pair': rotor_pair,
-        'datums': datums.model_dump(mode='json'),
+        'datums': datums.model_dump(mode='json', exclude={'lateral'} if datums.lateral is None else None),
         'dimension_a': a_faces,
         'dimension_b': b,
         'status': 'measured' if b['reason'] is None and all(face['reason'] is None for face in a_faces.values())
@@ -603,6 +612,40 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
                   'comparisons. GD&T, bore identity on physical parts, threads, rotor position, compatibility '
                   'and installation safety are outside this check.'),
     }
+    if (lateral := datums.lateral) is not None:
+        normal = unit(lateral.dropout_face.outward_normal)
+        axle_normal = math.hypot(*cross(axle_direction, normal)) <= 1e-8
+        lateral_uncertainty = Decimal(str(lateral.uncertainty_mm))
+        lower, upper = datums.lower_bore, lateral.upper_bore
+        same_axis = False
+        if lower is not None and upper is not None:
+            direction = unit(lower.direction)
+            same_axis = (math.hypot(*cross(direction, unit(upper.direction))) <= 1e-8
+                         and math.hypot(*cross(direction, sub(upper.point_mm, lower.point_mm))) <= 1e-8)
+        bores = {}
+        for role, bore in (('lower_bore', lower), ('upper_bore', upper)):
+            reason = None
+            offset = None
+            if bore is None:
+                reason = 'bore_missing_or_ambiguous'
+            elif same_axis:
+                reason = 'upper_and_lower_bore_share_axis'
+            elif not axle_normal:
+                reason = 'axle_not_normal_to_dropout_face'
+            elif abs(dot(unit(bore.direction), normal)) > 1e-8:
+                reason = 'bore_not_parallel_to_dropout_face'
+            else:
+                offset = dot(sub(lateral.dropout_face.point_mm, bore.point_mm), normal)
+            bores[role] = row(1.7, offset, reason, uncertainty=lateral_uncertainty)
+        report['lateral'] = {
+            'bores': bores,
+            'status': 'measured' if all(bore['reason'] is None for bore in bores.values()) else 'unknown',
+            'scope': ('Basic distance from brake-side hub seating plane D to each hole axis, positive '
+                      'away from the hub. The bore axes are compared independently. The drawing defers '
+                      'the rotor mounting face to the hub specification. The position GD&T is not a '
+                      'scalar offset tolerance.'),
+        }
+    return report
 
 
 def is_fork_axle_datum(configuration=None, datums: ISForkAxleDatums | None = None):

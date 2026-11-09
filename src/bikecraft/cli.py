@@ -371,7 +371,7 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with dropout face and slot axes')
     source.add_argument('--cad', type=Path, help='Read selected dropout face and slot ends from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
-    p=sub.add_parser('brake-front-flat-mount-bracket', help='Measure SRAM front bracket Flat Mount dimensions A and B')
+    p=sub.add_parser('brake-front-flat-mount-bracket', help='Measure SRAM front bracket Flat Mount A, B and optional lateral offset')
     p.add_argument('--rotor-pair', required=True, choices=('140/160', '160/180', '180/200', '200/220'))
     source = p.add_mutually_exclusive_group(required=True)
     source.add_argument('--datums', type=Path, help='JSON with the axle, mating planes and lower bore axis')

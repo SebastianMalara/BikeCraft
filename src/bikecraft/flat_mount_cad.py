@@ -121,6 +121,14 @@ async def rear_flat_mount_lateral_from_cad(path: Path, hub_spacing_mm: RearFlatM
 
 
 
+class FrontFlatMountCADLateralSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    dropout_face: CADPlaneSelector
+    upper_bore: CADBoreSelector | None = None
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+
+
 class FrontFlatMountCADBracketSelection(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -128,6 +136,7 @@ class FrontFlatMountCADBracketSelection(BaseModel):
     upper_face: CADPlaneSelector
     lower_face: CADPlaneSelector
     lower_bore: CADBoreSelector
+    lateral: FrontFlatMountCADLateralSelection | None = None
     uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
     evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
@@ -140,20 +149,37 @@ async def front_flat_mount_bracket_from_cad(path: Path, rotor_pair: FrontFlatMou
         raise ValueError('Select the lower bore and lower mating face on the same CAD body')
     if selection.axle == selection.lower_bore:
         raise ValueError('Select distinct axle and lower bore axes')
+    lateral = selection.lateral
+    upper = lateral.upper_bore if lateral is not None else None
+    if upper is not None and (upper.body != selection.upper_face.body or upper in (selection.axle, selection.lower_bore)):
+        raise ValueError('Select a distinct upper bore on the same CAD body as the upper mating face')
+    if lateral is not None and lateral.dropout_face in (selection.upper_face, selection.lower_face):
+        raise ValueError('Select a dropout face distinct from the bracket mating faces')
     async with open_brake_cad(path) as (call, bodies, digest):
         axle = await measure_bore(call, selection.axle, 'axle', bodies)
         lower_bore = await measure_bore(call, selection.lower_bore, 'lower_bore', bodies)
         planes = {role: await measure_plane(call, getattr(selection, role), role, bodies)
                   for role in ('upper_face', 'lower_face')}
-    datums = FrontFlatMountBracketDatums.model_validate({
+        if lateral is not None:
+            dropout_face = await measure_plane(call, lateral.dropout_face, 'dropout_face', bodies)
+            upper_bore = await measure_bore(call, upper, 'upper_bore', bodies) if upper is not None else None
+    datums = {
         'axle': {key: axle[key] for key in ('point_mm', 'direction')},
         'lower_bore': {key: lower_bore[key] for key in ('point_mm', 'direction')},
         **{role: {key: plane[key] for key in ('point_mm', 'outward_normal')}
            for role, plane in planes.items()},
         'uncertainty_mm': selection.uncertainty_mm,
         'evidence': selection.evidence,
-    })
-    report = front_flat_mount_bracket(rotor_pair, datums)
-    report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(), 'axle': axle,
-                                 'lower_bore': lower_bore, 'faces': planes}
+    }
+    measurement = {'sha256': digest, 'backend': backend_identity(), 'axle': axle,
+                   'lower_bore': lower_bore, 'faces': planes}
+    if lateral is not None:
+        datums['lateral'] = {
+            'dropout_face': {key: dropout_face[key] for key in ('point_mm', 'outward_normal')},
+            'upper_bore': {key: upper_bore[key] for key in ('point_mm', 'direction')} if upper_bore else None,
+            'uncertainty_mm': lateral.uncertainty_mm,
+        }
+        measurement['lateral'] = {'dropout_face': dropout_face, 'upper_bore': upper_bore}
+    report = front_flat_mount_bracket(rotor_pair, FrontFlatMountBracketDatums.model_validate(datums))
+    report['cad_measurement'] = measurement
     return report

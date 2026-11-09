@@ -70,6 +70,39 @@ def test_front_bracket_reports_unknown_geometry(change, reason):
         assert report['dimension_a']['lower_face']['measured_mm'] == 16.7
 
 
+@pytest.mark.parametrize(('change', 'expected_upper'), [
+    ({}, None),
+    ({'upper_bore': None}, 'bore_missing_or_ambiguous'),
+    ({'upper_bore': {'point_mm': [81, 40, 62], 'direction': [-1, 0, 0]}}, 'upper_and_lower_bore_share_axis'),
+    ({'upper_bore': {'point_mm': [81, 43, 132], 'direction': [1, .1, 0]}}, 'bore_not_parallel_to_dropout_face'),
+    ({'dropout_face': {'point_mm': [11, 41.7, 21], 'outward_normal': [.1, 1, 0]}}, 'axle_not_normal_to_dropout_face'),
+])
+def test_front_bracket_lateral_uses_signed_dropout_datum(change, expected_upper):
+    payload = declared_datums(16.7, 32)
+    original = front_flat_mount_bracket('160/180', FrontFlatMountBracketDatums.model_validate(payload))
+    assert 'lateral' not in original and 'lateral' not in original['datums']
+    payload['lateral'] = {
+        'dropout_face': {'point_mm': [11, 41.7, 21], 'outward_normal': [0, 3, 0]},
+        'upper_bore': {'point_mm': [81, 43, 132], 'direction': [2, 0, 0]},
+        'uncertainty_mm': .03,
+        **change,
+    }
+    report = front_flat_mount_bracket('160/180', FrontFlatMountBracketDatums.model_validate(payload))
+    for key in ('dimension_a', 'dimension_b', 'status'):
+        assert report[key] == original[key]
+    bores = report['lateral']['bores']
+    assert bores['upper_bore']['reason'] == expected_upper
+    assert bores['upper_bore']['published_tolerance_mm'] is None
+    if expected_upper is None:
+        assert report['lateral']['status'] == 'measured'
+        assert bores['upper_bore']['measured_mm'] == -1.3
+        assert bores['upper_bore']['deviation_mm'] == -3
+        assert bores['lower_bore']['interval_mm'] == [1.67, 1.73]
+    else:
+        assert report['lateral']['status'] == 'unknown'
+        assert bores['upper_bore']['measured_mm'] is None
+
+
 async def cli(env, *arguments):
     proc = await asyncio.create_subprocess_exec(
         sys.executable, '-m', 'bikecraft.cli', 'brake-front-flat-mount-bracket', *arguments, env=env,
@@ -110,48 +143,52 @@ async def test_front_bracket_from_native_and_step(tmp_path):
     async with stdio_client(cad) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            for b in (32, 34):
-                await call(session, 'new_design', name=f'Bracket B {b}')
+            for b, upper_y in ((32, 40), (34, 40), (32, 41)):
+                await call(session, 'new_design', name=f'Bracket B {b}, upper Y {upper_y}')
                 commands = [
-                    command('solid.cylinder', diameter=18, height=8, base=[0, 20, 0],
+                    command('solid.cylinder', diameter=18, height=8, base=[0, 33.7, 0],
                             axis=[0, 1, 0], operation='new', body_name='axle'),
-                    command('solid.cylinder', diameter=12, height=10, base=[0, 19, 0],
+                    command('solid.cylinder', diameter=12, height=10, base=[0, 32.7, 0],
                             axis=[0, 1, 0], operation='cut', targets=['axle']),
                 ]
-                for role, z in [('lower', b), ('upper', b + 70)]:
+                for role, y, z in [('lower', 40, b), ('upper', upper_y, b + 70)]:
                     commands.extend([
-                        command('solid.cylinder', diameter=26, height=10, base=[6.7, 40, z],
+                        command('solid.cylinder', diameter=26, height=10, base=[6.7, y, z],
                                 axis=[1, 0, 0], operation='new', body_name=role),
-                        command('solid.cylinder', diameter=5, height=12, base=[5.7, 40, z],
+                        command('solid.cylinder', diameter=5, height=12, base=[5.7, y, z],
                                 axis=[1, 0, 0], operation='cut', targets=[role]),
                     ])
                 # Same-diameter distractor on the lower boss to require a unique axis selector.
                 commands.append(command('solid.cylinder', diameter=5, height=12, base=[5.7, 47, b],
                                         axis=[1, 0, 0], operation='cut', targets=['lower']))
                 await call(session, 'batch', commands=commands, verbose=False, rollback=True)
-                native = tmp_path / f'bracket-{b}.solidcraft'
-                step = tmp_path / f'bracket-{b}.step'
+                native = tmp_path / f'bracket-{b}-{upper_y}.solidcraft'
+                step = tmp_path / f'bracket-{b}-{upper_y}.step'
                 await call(session, 'save', path=str(native))
                 await call(session, 'export', path=str(step))
                 for file in (native, step):
                     assert not (await call(session, 'open', path=str(file))).get('errors')
                     selection = {'axle': {'body': 'axle', 'diameter_mm': 12},
                                  'uncertainty_mm': .02, 'evidence': 'Isolated CAD coupon'}
+                    topology = await call(session, 'body_topology', body='axle', faces='all')
+                    dropout, = [f for f in topology['faces'] if f.get('plane_normal') and f['plane_normal'][1] > .99]
+                    selection['lateral'] = {'dropout_face': {'body': 'axle', 'face': dropout['name']},
+                                            'uncertainty_mm': .03}
                     axes = []
-                    for role in ('lower', 'upper'):
+                    for role, y in [('lower', 40), ('upper', upper_y)]:
                         topology = await call(session, 'body_topology', body=role, faces='all')
                         face, = [f for f in topology['faces'] if f.get('plane_normal') and f['plane_normal'][0] > .99]
                         selection[f'{role}_face'] = {'body': role, 'face': face['name']}
                         topology = await call(session, 'body_topology', body=role, faces='cylinders')
                         bore, = [c for c in topology['cylinders']
-                                 if c['radius'] == pytest.approx(2.5) and c['origin'][1] == pytest.approx(40)]
+                                 if c['radius'] == pytest.approx(2.5) and c['origin'][1] == pytest.approx(y)]
                         axes.append(bore['origin'][2])
-                        if role == 'lower':
-                            selection['lower_bore'] = {'body': role, 'diameter_mm': 5, 'face': bore['names'][0]}
+                        target = selection if role == 'lower' else selection['lateral']
+                        target[f'{role}_bore'] = {'body': role, 'diameter_mm': 5, 'face': bore['names'][0]}
                     assert axes[1] - axes[0] == pytest.approx(70, abs=.001)
-                    artifacts.append((file, b, selection))
+                    artifacts.append((file, b, upper_y, selection))
 
-    for file, b, selection in artifacts:
+    for file, b, upper_y, selection in artifacts:
         selection_path.write_text(json.dumps(selection))
         original = file.read_bytes()
         code, stdout, stderr = await cli(env, '--rotor-pair', '160/180', '--cad', str(file),
@@ -165,7 +202,13 @@ async def test_front_bracket_from_native_and_step(tmp_path):
         assert result['dimension_b']['deviation_mm'] == b - 32
         assert all(face['measured_mm'] == 16.7 for face in result['dimension_a'].values())
 
-    file, _, selection = artifacts[0]
+        assert result['lateral']['status'] == 'measured'
+        bores = result['lateral']['bores']
+        assert bores['lower_bore']['measured_mm'] == 1.7
+        assert bores['upper_bore']['measured_mm'] == (1.7 if upper_y == 40 else .7)
+        assert bores['upper_bore']['deviation_mm'] == 40 - upper_y
+
+    file, _, _, selection = artifacts[0]
     del selection['lower_bore']['face']
     selection_path.write_text(json.dumps(selection))
     code, stdout, stderr = await cli(env, '--rotor-pair', '160/180', '--cad', str(file),

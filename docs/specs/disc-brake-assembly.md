@@ -230,9 +230,33 @@ esatte. Per un forcellino aperto fornire un asse ruota misurato con
 segnala l’errore senza scegliere un asse. Il rapporto CAD include
 l’hash del file originale e i datum riutilizzabili in MCP.
 
-I provini CAD mantengono 70 mm di interasse e A a 16,7 mm. Uno
+#### Offset laterale del pattern rispetto alla battuta
+
+La vista frontale di p. 83 indica anche **1,7 mm** di base fra la
+battuta del mozzo lato freno, datum D, e la linea comune dei fori della
+staffa. Il segno è positivo allontanandosi dal mozzo. La stessa vista
+rimanda alla specifica del mozzo per la distanza fra la battuta e la
+faccia di montaggio del rotore. L’offset dei fori non determina quella
+faccia né il piano mediano della pista frenante.
+
+Per aggiungere la misura allo stesso comando CLI o tool MCP, usare
+`lateral` con `dropout_face`, `upper_bore` e `uncertainty_mm`.
+`dropout_face.outward_normal` punta dalla battuta verso il mozzo.
+Si riutilizzano l’asse ruota e `lower_bore` del rapporto A/B. I due
+fori sono misurati separatamente per rendere visibile un disallineamento
+della linea comune. Un foro mancante, un asse condiviso fra i due fori
+o un orientamento inadatto alla proiezione lascia sconosciuta la misura
+interessata. La sezione laterale ha uno stato separato da A/B.
+L’incertezza è quella della misura. Il controllo mostra lo scostamento
+da 1,7 mm senza usare la tolleranza di posizione GD&T come tolleranza
+scalare. In CAD si selezionano la faccia piana della battuta e il foro
+superiore come per le altre superfici e assi.
+
+I provini CAD mantengono una proiezione longitudinale di 70 mm e A a 16,7 mm. Uno
 sposta entrambi i fori di 2 mm e passa da B = 32 a B = 34 mm, misurati
-sui file nativi e STEP riaperti. Sono provini a fori lisci, senza
+sui file nativi e STEP riaperti. Un altro mantiene A/B e sposta solo il
+foro superiore di 1 mm verso il mozzo, riducendone l’offset da 1,7 a
+0,7 mm. Sono provini a fori lisci, senza
 filetti né parti commerciali. Il rapporto riguarda la sola forcella
 con staffa anteriore di p. 83. Interasse, GD&T, filetti, ingaggio,
 piano rotore, accoppiamento e sicurezza restano fuori dalla misura.
