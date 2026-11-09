@@ -1002,3 +1002,9 @@ export, riepilogo, tavola, libreria, archivio, officina e visore CAD.
 Archivio e trasporto della mesh usano risposte di prova. Le verifiche manuali di contrasto
 segnalate dal motore e le prove con screen reader restano distinte.
 [Motore di audit](https://github.com/dequelabs/axe-core)
+
+Con **Annulla** e **Ripeti** da tastiera, il riepilogo conserva il focus sulla
+stessa voce quando è ancora presente. Se la voce sparisce, il focus torna
+al riepilogo o allo stato del progetto quando non restano avvisi. La prova
+riproduce la perdita del focus prima della correzione e verifica i tre
+esiti a 390, 720 e 1366 CSS px e con zoom Chrome effettivo al 200%.

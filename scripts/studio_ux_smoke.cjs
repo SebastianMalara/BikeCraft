@@ -3118,7 +3118,19 @@ async function exerciseProjectChecks(page) {
 
   await review.press('Enter');
   const bent = page.locator('#accessory-list [data-mount="bent"]');
-  await checks.getByRole('button',{name:'Boss disallineati per la gabbia bent'}).press('Enter');
+  const bentWarning = checks.getByRole('button',{name:'Boss disallineati per la gabbia bent'});
+  await bentWarning.focus();
+  await editAndReadPreview(page, () => page.keyboard.press('Control+z'));
+  assert.equal(await review.innerText(), 'Controlli da rivedere (2)');
+  assert.equal(await bentWarning.evaluate(el => el === document.activeElement), true);
+  await editAndReadPreview(page, () => page.keyboard.press('Control+Shift+z'));
+  assert.equal(await review.innerText(), 'Controlli da rivedere (1)');
+  assert.equal(await bentWarning.evaluate(el => el === document.activeElement), true);
+  await editAndReadPreview(page, () => page.keyboard.press('Control+z'));
+  await checks.getByRole('button',{name:'La gabbia single richiede almeno due boss'}).focus();
+  await editAndReadPreview(page, () => page.keyboard.press('Control+Shift+z'));
+  assert.equal(await summary.evaluate(el => el === document.activeElement), true);
+  await bentWarning.press('Enter');
   assert.equal(await bent.evaluate(el => el === document.activeElement), true);
   await bent.press('Enter');
   await cageEditor.locator('[name=distance_mm]').fill('210');
@@ -3127,6 +3139,13 @@ async function exerciseProjectChecks(page) {
     ['aligned','aligned','bosses_only']);
   await page.waitForFunction(() => document.activeElement?.dataset.mount === 'bent');
   assert.equal(await review.isHidden(), true);
+  await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  await review.press('Enter');
+  await bentWarning.focus();
+  const reapplied = await editAndReadPreview(page, () => page.keyboard.press('Control+Shift+z'));
+  assert.deepEqual(reapplied.document, correctedCages.document);
+  assert.equal(await review.isHidden(), true);
+  assert.equal(await page.locator('#status').evaluate(el => el === document.activeElement), true);
   const correctedDownload = page.waitForEvent('download');
   await page.locator('#save').press('Enter');
   const correctedFile = await correctedDownload;

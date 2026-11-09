@@ -3318,6 +3318,7 @@ function syncProjectChecks(result, reset) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
+    button.dataset.reviewCheck = label + ":" + (part ?? mountId ?? "");
     if (mountId) bindMessage(button, label, {id:mountId});
     else bindMessage(button, label, () => part ? {part:text(part)} : {});
     button.addEventListener("click", () => {
@@ -3529,6 +3530,8 @@ function recordEdit(document) {
 
 async function restoreHistory(from, to, message, trigger) {
   const target = from.at(-1);
+  const active = document.activeElement;
+  const reviewHadFocus = !trigger && (active === reviewProjectChecks || projectChecks.contains(active));
   replacing = true;
   syncControls();
   try {
@@ -3554,6 +3557,18 @@ async function restoreHistory(from, to, message, trigger) {
     if (trigger && coreState === "ready") {
       const opposite = trigger === undoEdit ? redoEdit : undoEdit;
       (trigger.disabled ? opposite : trigger).focus();
+    } else if (reviewHadFocus && coreState === "ready" &&
+               (document.activeElement === document.body || document.activeElement === active)) {
+      if (projectChecks.hidden) {
+        $("#status").focus();
+      } else if (projectChecks.open && active !== reviewProjectChecks) {
+        const key = active.dataset.reviewCheck;
+        const match = Array.from($("#project-checks-list").querySelectorAll("button"))
+          .find(button => button.dataset.reviewCheck === key);
+        (match ?? projectChecksTitle).focus({preventScroll:true});
+      } else {
+        reviewProjectChecks.focus({preventScroll:true});
+      }
     }
   }
 }
