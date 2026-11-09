@@ -183,7 +183,7 @@ def frame_color_commands(bodies, geometry, look):
     return commands
 
 
-def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, look=None):
+def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, look=None, include_rear=True):
     p=geometry['points']
     proxies = geometry['study_proxies']
     custom_tubes = geometry.get('tubing') or {}
@@ -192,7 +192,9 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
     cmds.append(command('sketch.create',plane={'origin':[0,0,0],'x_dir':[1,0,0],'y_dir':[0,0,1]},name='Frame_centerlines_reference'))
     paths=[('head',[p['head_bottom'],p['head_top']]),
            ('down',[p['bb'],p['down_head_joint']]),('seat',geometry['seat_path']),
-           ('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])]
+           ]
+    if include_rear:
+        paths.extend([('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])])
     if 'top_tube' in geometry['tubes']:
         paths.insert(1, ('top', [geometry['tubes']['top_tube']['start'], p['top_head_joint']]))
     paths.extend((extra_tube_name(tube), [tube['start'], tube['end']]) for tube in geometry.get('extra_tubes', []))
@@ -255,27 +257,28 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
         poly = [[s, r + sleeve['wall_mm']] for s, r in profile] + list(reversed(profile))
         cmds += revolve_profile(name, sleeve['start_mm'], sleeve['axis'],
                                 radial_axis(sleeve['axis']), poly)
-    if geometry.get('rear_triangle'):
-        cmds += rear_triangle_cad.compile_rear(geometry['rear_triangle'])
-    else:
-        for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
-            stay = geometry['chainstay_paths'][side]
-            start, *middle, end = stay['points']
-            if spec.chainstay_layout == 'tubular':
-                cmds += bent_tube(side+'_chainstay_PROXY', stay, proxies['chainstay']['od'], proxies['chainstay']['wall'])
-            elif side == 'Drive':
-                # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
-                yoke_end=middle[0]
-                delta=sub(yoke_end,start)
-                cmds.append(command('solid.cylinder',diameter=proxies['legacy_yoke']['diameter'],height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
-                start=yoke_end
-            if spec.chainstay_layout == 'legacy_yoke':
-                length=norm(sub(end,start))
-                cmds+=round_tube(side+'_chainstay_PROXY',start,end,proxies['chainstay']['od'],[(0,proxies['chainstay']['wall']),(length,proxies['chainstay']['wall'])])
-            seatstay = proxies['seatstays'][side]
-            upper, end = seatstay['start'], seatstay['end']
-            length=norm(sub(end,upper))
-            cmds+=round_tube(side+'_seatstay_PROXY',upper,end,seatstay['od'],[(0,seatstay['wall']),(length,seatstay['wall'])])
+    if include_rear:
+        if geometry.get('rear_triangle'):
+            cmds += rear_triangle_cad.compile_rear(geometry['rear_triangle'])
+        else:
+            for side,y in [('Left',spec.rear_old/2),('Drive',-spec.rear_old/2)]:
+                stay = geometry['chainstay_paths'][side]
+                start, *middle, end = stay['points']
+                if spec.chainstay_layout == 'tubular':
+                    cmds += bent_tube(side+'_chainstay_PROXY', stay, proxies['chainstay']['od'], proxies['chainstay']['wall'])
+                elif side == 'Drive':
+                    # Deliberately separate and labelled: this is NOT the catalogued BFS yoke.
+                    yoke_end=middle[0]
+                    delta=sub(yoke_end,start)
+                    cmds.append(command('solid.cylinder',diameter=proxies['legacy_yoke']['diameter'],height=norm(delta),base=start,axis=unit(delta),operation='new',body_name='Drive_yoke_ENVELOPE_ONLY',name='Yoke_clearance_proxy'))
+                    start=yoke_end
+                if spec.chainstay_layout == 'legacy_yoke':
+                    length=norm(sub(end,start))
+                    cmds+=round_tube(side+'_chainstay_PROXY',start,end,proxies['chainstay']['od'],[(0,proxies['chainstay']['wall']),(length,proxies['chainstay']['wall'])])
+                seatstay = proxies['seatstays'][side]
+                upper, end = seatstay['start'], seatstay['end']
+                length=norm(sub(end,upper))
+                cmds+=round_tube(side+'_seatstay_PROXY',upper,end,seatstay['od'],[(0,seatstay['wall']),(length,seatstay['wall'])])
     bodies=[c['params']['body_name'] for c in cmds if c['command'].startswith('solid.') and 'body_name' in c['params']]
     cmds += [command('browser.visibility',folder='sketches',visible=False),
              command('material.assign',bodies=bodies,material='Steel'),
@@ -302,6 +305,72 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
                              if 'seat_sleeve' in geometry or 'seat_sleeve_lower' in geometry else []),
                            'Cockpit, wheels, fork and existing cage assembly are not generated by this first compiler.']}
 
+
+
+def compile_tandem(document, configuration=None):
+    """Compile a nominal, planar tandem frame from the native tandem datums.
+
+    The stoker tubes and BB are assumed circular sections; they are not a
+    design for manufacture. Unsupported source frame shapes are rejected.
+    """
+    import copy
+    from .assembly import load_project
+    source = load_project(document)
+    if not isinstance(source, SpecDocument):
+        raise ValueError('Tandem CAD study requires a frame document, not an assembly')
+    spec = source.geometry
+    raw = source.model_dump(mode='json')
+    tandem_response, digest = _native_resolve('project.tandem', raw, **({} if configuration is None else {'configuration': configuration}))
+    tandem = tandem_response['result']
+    frame_response, frame_digest = _native_resolve('frame.solve', raw)
+    if digest != frame_digest:
+        raise ValueError('Native engine changed between tandem and frame resolution')
+    geometry = copy.deepcopy(frame_response['result'])
+    if (geometry['seat_curve'].get('radius') is not None or geometry.get('tubing')
+            or geometry.get('extra_tubes') or geometry.get('rear_triangle')
+            or geometry.get('seat_sleeve') or geometry.get('seat_sleeve_lower')
+            or spec.chainstay_layout != 'tubular' or 'top_tube' not in geometry['tubes']):
+        raise ValueError('Tandem CAD study supports only a straight standard diamond frame without custom tubes, sleeves or rear triangle')
+    plan = _compile_frame(spec, geometry, frame_response, digest, include_rear=False, look=raw.get('appearance'))
+    members = {member['id']:member['points'] for member in tandem['members']}
+    sections = {'boom': (38., 1.), 'stoker-seat': (28.6, .8),
+                'stoker-top': (31.8, .9), 'seat-stay': (16., .8), 'chain-stay': (19., .9)}
+    for role, (diameter, wall) in sections.items():
+        points = members[role]
+        if len(points) != 2:
+            raise ValueError(f'Tandem CAD does not support a shaped {role}')
+        start, end = points
+        length = norm(sub(end, start))
+        if length <= 0 or not math.isfinite(length):
+            raise ValueError(f'Invalid tandem {role} length')
+        name = 'tandem_' + role.replace('-', '_')
+        profile = [(0,wall),(length,wall)]
+        plan['commands'] += round_tube(name,start,end,diameter,profile)
+        geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
+            'profile':profile,'volume_mm3':math.pi * (diameter*wall-wall*wall) * length}
+    bb = tandem['stoker']['bb_mm']
+    start = [bb[0],bb[1]-spec.bb_width/2,bb[2]]
+    end = [bb[0],bb[1]+spec.bb_width/2,bb[2]]
+    wall = (spec.bb_od-spec.bb_bore)/2 if spec.bb_bore is not None else geometry['study_proxies']['bb_default_wall']
+    name = 'tandem_stoker_bb'
+    plan['commands'] += round_tube(name,start,end,spec.bb_od,[(0,wall),(spec.bb_width,wall)])
+    geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':spec.bb_od},
+        'profile':[(0,wall),(spec.bb_width,wall)],
+        'volume_mm3':math.pi*(spec.bb_od*wall-wall*wall)*spec.bb_width}
+    plan['tandem'] = tandem
+    plan['limitations'] = [
+        'Nominal tandem study: stoker tubes and second BB dimensions are assumed circular sections; both stays are single centre-plane members.',
+        'Separate unmitered intersecting bodies; no welds, joints, dropouts, fork, wheels, chain or construction/structural qualification.',
+        'Native CAD is a fixed study; edit BikeCraft inputs and rebuild to change the geometry.'
+    ]
+    return plan
+
+
+async def build_tandem(document, configuration=None, *, root=None):
+    from .assembly import load_project
+    source = load_project(document)
+    plan = compile_tandem(source.model_dump(mode='json'), configuration)
+    return await build_plan(source.geometry, plan, source, root=root)
 
 def decode_result(result):
     texts=[c.text for c in result.content if getattr(c,'type',None)=='text']
@@ -831,6 +900,9 @@ async def _certify_step_straight_stays(call, geometry, original, reopened, miter
     else:
         candidates = {side + '_seatstay_PROXY':stay
                       for side,stay in geometry.get('study_proxies', {}).get('seatstays', {}).items()}
+    candidates.update({name:{'start':tube['start'], 'end':tube['end'],
+                             'od':tube['stock']['od'], 'wall':tube['profile'][0][1]}
+                       for name,tube in geometry['tubes'].items() if name.startswith('tandem_')})
     proofs = {}
     native = {body['name']: body for body in original['bodies']}
     step_names = Counter(body['name'] for body in reopened['bodies'])

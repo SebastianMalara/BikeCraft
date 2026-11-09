@@ -17,3 +17,21 @@ bikecraft tandem progetto.json --configuration studio-tandem.json
 Senza configurazione si usano i parametri di studio. Su MCP, `project_tandem` accetta `document` e `configuration` facoltativa. `core_execute` espone la stessa operazione come `project.tandem`. Studio, CLI e MCP usano il core Rust. Il calcolo legge il progetto come riferimento e mantiene separati i parametri del tandem.
 
 P83 resta parziale. Il modello ha due postazioni, geometria schematica e catene a lunghezza teorica continua. Restano il documento CAD tandem completo, più di due postazioni, fasi e interferenze delle pedivelle, collegamenti e tensionamento reali e confronto diretto con Pro. [Guida tandem BikeCAD](https://www.bikecad.ca/tandems)
+
+### Studio CAD nominale
+
+`bikecraft tandem progetto.json --configuration configurazione.json --build` e il tool MCP
+`tandem_build` generano uno studio SolidCraft e STEP in millimetri. I riferimenti dei due
+movimenti e dei tubi posteriori derivano da `project.tandem`; il triangolo anteriore conserva
+la geometria risolta del progetto. Il secondo movimento assume diametro, larghezza e parete
+del primo; boom 38 × 1 mm, tubo sella posteriore 28,6 × 0,8 mm, orizzontale posteriore
+31,8 × 0,9 mm, foderi 16 × 0,8 e 19 × 0,9 mm sono sezioni circolari ipotizzate.
+I foderi sono singoli elementi nel piano centrale, non una coppia destra/sinistra.
+
+I corpi restano separati e sovrapposti, senza sgolature o saldature: non sono specificati
+forcellini, ruote, forcella, catene, giunzioni o idoneità strutturale. Il file CAD è uno
+studio fisso: per cambiare le dimensioni occorre rigenerarlo dal progetto. Sono accettati
+solo documenti telaio diamond standard con tubo sella rettilineo, senza sezioni personalizzate,
+tubi aggiuntivi, manicotti o carro esplicito; le altre forme vengono rifiutate. Il fascicolo
+verifica dimensioni e volumi nominali e la riapertura dei corpi nativi e STEP; non dimostra
+la costruibilità né la compatibilità fisica.

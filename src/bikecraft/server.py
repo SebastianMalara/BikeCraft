@@ -14,7 +14,7 @@ from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
 from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
-from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
+from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, output_root
 from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, flat_mount_bolt_projection, post_mount_complete_thread_depth,
@@ -337,6 +337,12 @@ def project_power_unit(document: dict, configuration: dict | None = None) -> dic
 async def power_unit_build(document: dict, configuration: dict | None = None) -> dict:
     """Build the frame with rectangular power-unit and battery envelopes in SolidCraft and STEP."""
     return await build_power_unit(document, configuration)
+
+
+@mcp.tool()
+async def tandem_build(document: dict, configuration: dict | None = None) -> dict:
+    """Build a nominal tandem frame study with separate bodies in SolidCraft and STEP."""
+    return await build_tandem(document, configuration)
 
 
 @mcp.tool()
