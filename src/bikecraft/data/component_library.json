@@ -191,6 +191,18 @@
       "generator_version": "brakes-0.1.0"
     },
     {
+      "family": "frame_bag",
+      "label": "Borsa da telaio",
+      "slots": [
+        "frame_bag"
+      ],
+      "parameter_fields": [
+        "width_mm",
+        "gap_mm"
+      ],
+      "generator_version": "cargo-0.1.0"
+    },
+    {
       "family": "frame_pump",
       "label": "Pompa da telaio",
       "slots": [
@@ -1161,6 +1173,31 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/track_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-frame-bag",
+      "revision": 1,
+      "name": "Borsa da telaio generica",
+      "family": "frame_bag",
+      "generator_version": "cargo-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "width_mm": 64.0,
+        "gap_mm": 12.0
+      },
+      "evidence": {
+        "/parameters/width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/gap_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."

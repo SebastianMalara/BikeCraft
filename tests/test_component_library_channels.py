@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 19
+    assert len(families) == 20
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -387,3 +387,26 @@ async def test_suspension_fork_preset_builds_reopened_study(tmp_path):
     assert all(row['passed'] for row in checks)
     assert any('fork_stanchion_left' in row['body'] for row in checks)
     assert Path(result['step']).read_bytes().startswith(b'ISO-10303-21')
+
+
+@pytest.mark.asyncio
+async def test_frame_bag_preset_cli_mcp(tmp_path):
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            async def call(name,payload):
+                result=await session.call_tool(name,payload)
+                assert not result.isError,result
+                return decode_result(result)
+            item=next(p for p in (await call('component_library',{}))['presets'] if p['family']=='frame_bag')
+            project=(await call('project_new',{'preset':'road'}))['document']
+            target=(await call('assembly_cargo',{'document':project,'changes':{'frame_bag':{'area_percent':75,'offset_x_mm':9}}}))['document']
+            result=await call('component_preset_apply',{'document':target,'slot':'frame_bag','preset':item})
+            assert result['document']['cargo']['frame_bag']['area_percent']==75
+            assert result['document']['cargo']['frame_bag']['offset_x_mm']==9
+    project_path=tmp_path/'project.json';project_path.write_text(json.dumps(target))
+    preset_path=tmp_path/'preset.json';preset_path.write_text(json.dumps(item))
+    cli_result=cli('component-apply',project_path,preset_path,'--slot','frame_bag','--document')
+    assert cli_result.returncode==0,cli_result.stderr
+    assert json.loads(cli_result.stdout)==result['document']

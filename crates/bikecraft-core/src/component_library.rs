@@ -283,6 +283,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "frame_bag" => {
+            let cargo: crate::cargo::Cargo = parse(json!({"frame_bag":value["parameters"]}))?;
+            model_error(cargo.validate())?;
+        }
         "pannier" => {
             let cargo: crate::cargo::Cargo = parse(json!({"pannier_left":value["parameters"]}))?;
             model_error(cargo.validate())?;
@@ -411,7 +415,7 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
         &document["drivetrain"]["rear_derailleur"]
-    } else if name == "pannier" {
+    } else if name == "frame_bag" || name == "pannier" {
         &document["cargo"][slot]
     } else if name == "rear_rack" {
         &document["rack"]
@@ -766,14 +770,15 @@ pub fn apply(
         let side = slot.strip_prefix("rim_pad_").unwrap();
         component.insert("kind".into(), json!("rim"));
         edits["brake_changes"] = json!({(side): component.clone()});
-    } else if family != "frame_pump"
+    } else if family != "frame_bag"
+        && family != "frame_pump"
         && family != "fender"
         && family != "rear_rack"
         && family != "pannier"
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "pannier" {
+    doc = if family == "frame_bag" || family == "pannier" {
         assembly::set_cargo(&doc, &json!({(slot): component.clone()}), resources)?
     } else if family == "rear_rack" {
         assembly::set_rack(&doc, &Value::Object(component.clone()), resources)?
@@ -844,6 +849,10 @@ pub fn apply(
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "frame_bag" {
+        warnings
+            .push("Generic frame bag envelope only; mounting and compatibility are not verified.");
     }
     if family == "frame_pump" {
         warnings.push("Generic pump envelope only; mounting and compatibility are not verified.");

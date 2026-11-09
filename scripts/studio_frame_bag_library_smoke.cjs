@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+/* Frame bag reuse preserves its shape and refuses an absent automatic host. */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const path=require('node:path');const {execFileSync}=require('node:child_process');const {chromium}=require('playwright');
+const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+const python=process.env.BIKECRAFT_PYTHON || 'python3';
+const custom=JSON.parse(execFileSync(python,['-c',"import json; from bikecraft import native_runtime as n; d=n.run('project.new',{'preset':'road'})['document']; print(json.dumps(n.run('assembly.cargo',{'document':d,'changes':{'frame_bag':{'area_percent':75,'offset_x_mm':9,'width_mm':80}}})['document']))"],{encoding:'utf8'}));
+(async()=>{const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});try {
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{window.__bagPreview=e.detail;window.__bagCount=(window.__bagCount||0)+1;}));
+ await page.goto(base);await page.waitForFunction(()=>window.__bagPreview&&!document.querySelector('#save').disabled);
+ async function load(doc){const n=await page.evaluate(()=>window.__bagCount);await page.locator('#file').setInputFiles({name:'bag.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});await page.waitForFunction(n=>window.__bagCount>n,n);return page.evaluate(()=>window.__bagPreview.document);}
+ async function open(){const panel=page.locator('#panel-project');if(await panel.getAttribute('open')===null)await panel.locator(':scope > summary').press('Enter');await page.locator('#open-component-library').press('Enter');const dialog=page.locator('#component-library');await dialog.locator('#library-fields:enabled').waitFor();await dialog.locator('#library-family').selectOption('frame_bag');await dialog.locator('#library-preset').selectOption(JSON.stringify(['generic-frame-bag',1]));return dialog;}
+ const noDown=JSON.parse(fs.readFileSync(path.join(__dirname,'../examples/no-downtube-study.json')));const invalid=await load(noDown);let dialog=await open();
+ await dialog.getByRole('button',{name:'Verifica applicazione'}).press('Enter');await dialog.locator('#library-error').filter({hasText:/sagoma/i}).waitFor();assert.deepEqual(await page.evaluate(()=>window.__bagPreview.document),invalid);assert.equal(await dialog.getByRole('button',{name:'Applica al progetto'}).isVisible(),false);await dialog.locator('#close-component-library').press('Enter');
+ const before=await load(custom);dialog=await open();await dialog.getByRole('button',{name:'Verifica applicazione'}).press('Enter');const apply=dialog.getByRole('button',{name:'Applica al progetto'});await apply.waitFor();await dialog.getByText(/Solo ingombro generico della borsa/).waitFor();assert.deepEqual(await page.evaluate(()=>window.__bagPreview.document),before);assert.ok(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth));const n=await page.evaluate(()=>window.__bagCount);await apply.press('Enter');await page.waitForFunction(n=>window.__bagCount>n,n);const after=await page.evaluate(()=>window.__bagPreview.document);assert.equal(after.cargo.frame_bag.width_mm,64);assert.equal(after.cargo.frame_bag.gap_mm,12);assert.equal(after.cargo.frame_bag.area_percent,75);assert.equal(after.cargo.frame_bag.offset_x_mm,9);assert.equal(after.component_presets.frame_bag.id,'generic-frame-bag');
+ console.log('Frame bag preset browser witness passed.');
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

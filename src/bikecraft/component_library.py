@@ -97,6 +97,9 @@ def validate_preset(value, *, allow_unsupported=False):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
+    elif family=='frame_bag':
+        from .cargo import FrameBag
+        FrameBag.model_validate(params)
     elif family=='pannier':
         from .cargo import Pannier
         Pannier.model_validate(params)
@@ -140,6 +143,9 @@ def parameters(document,slot):
     elif family=='rear_derailleur':
         if document.drivetrain is None or document.drivetrain.rear_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.rear_derailleur.model_dump(mode='json')
+    elif family=='frame_bag':
+        if not document.cargo or document.cargo.frame_bag is None: raise ValueError('Component slot is not present')
+        data=document.cargo.frame_bag.model_dump(mode='json')
     elif family=='pannier':
         pannier=getattr(document.cargo,slot) if document.cargo else None
         if pannier is None: raise ValueError('Component slot is not present')
@@ -288,10 +294,10 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
-    if family=='pannier':
+    if family in ('pannier','frame_bag'):
         from .cargo import apply_cargo
         from .assembly import resolve_assembly
         cargo=apply_cargo(doc.cargo,{slot:group_changes})
@@ -339,6 +345,7 @@ def apply(document,slot,preset):
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
+    if family=='frame_bag': warnings.append('Generic frame bag envelope only; mounting and compatibility are not verified.')
     if family=='frame_pump': warnings.append('Generic pump envelope only; mounting and compatibility are not verified.')
     if family=='fender': warnings.append('Generic fender shell only; mounting and compatibility are not verified.')
     if family=='rear_rack': warnings.append('Generic rack envelope only; mounting, load capacity and compatibility are not verified.')

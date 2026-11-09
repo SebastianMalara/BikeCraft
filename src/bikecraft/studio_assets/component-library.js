@@ -4,7 +4,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -21,7 +21,7 @@ const fields = new Set([
   "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
   "front_derailleur", "cage_width_mm", "rear_derailleur", "cage_length_mm", "guide_teeth", "tension_teeth",
-  "cargo", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
+  "cargo", "frame_bag", "gap_mm", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
   "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
   "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
@@ -46,6 +46,7 @@ const warningsByMessage = new Map([
   ["Added generic fender installation assumptions; mounting dimensions require review.", "library.warning.fenderDefaults"],
   ["Generic fender shell only; mounting and compatibility are not verified.", "library.warning.fender"],
   ["Added generic pump installation assumptions; mounting dimensions require review.", "library.warning.pumpDefaults"],
+  ["Generic frame bag envelope only; mounting and compatibility are not verified.", "library.warning.frameBag"],
   ["Generic pump envelope only; mounting and compatibility are not verified.", "library.warning.pump"],
   ["Added generic brake installation assumptions; mounting dimensions require review.", "library.warning.discBrakeDefaults"],
   ["Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.", "library.warning.discBrake"],
@@ -59,6 +60,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["An open frame requires a custom frame bag outline.", "topology.customBagRequired"],
   ["Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.", "library.error.derailleurPulleys"],
   ["Rack cargo requires a configured rear rack.", "library.error.pannierRack"],
   ["Remove the existing disc brake before applying a rim brake pad preset.", "library.error.rimPadDisc"],
@@ -402,11 +404,16 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     return choices.get(presetSelect.value);
   }
 
+  function displayName(preset, personal) {
+    return !personal && preset.id === "generic-frame-bag" && preset.revision === 1
+      ? text("library.builtin.frameBag") : preset.name;
+  }
+
   function syncSelection() {
     const choice = selectedPreset();
     const note = byId("library-selection");
     note.textContent = choice
-      ? [choice.preset.name, text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)}),
+      ? [displayName(choice.preset, choice.personal), text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)}),
         text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
       : text("library.noMatches");
     const binding = bindings.get(slot.value);
@@ -430,9 +437,9 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       const group = document.createElement("optgroup");
       group.label = text(label);
       for (const preset of items.filter((item) => item.family === family.value &&
-        item.name.toLocaleLowerCase(language).includes(term)).sort((a, b) => a.name.localeCompare(b.name, language) || b.revision - a.revision)) {
+        displayName(item, isPersonal).toLocaleLowerCase(language).includes(term)).sort((a, b) => a.name.localeCompare(b.name, language) || b.revision - a.revision)) {
         const key = keyOf(preset);
-        group.append(localizedOption("library.itemRevision", key, () => ({name:preset.name, revision:number(preset.revision, 0)})));
+        group.append(localizedOption("library.itemRevision", key, () => ({name:displayName(preset, isPersonal), revision:number(preset.revision, 0)})));
         choices.set(key, {preset, personal: isPersonal});
       }
       if (group.children.length) presetSelect.append(group);

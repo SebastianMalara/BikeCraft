@@ -660,3 +660,29 @@ def test_suspension_fork_preserves_compression_and_replaces_binding(engine):
     call(engine,'component.extract',{'document':rigid,'slot':'suspension_fork','id':'bad','name':'Bad'},ok=False)
     promoted=call(engine,'component.apply',{'document':frame(),'slot':'suspension_fork','preset':item})['document']
     assert promoted['front_end']['suspension']=={'travel_mm':100,'compression_mm':0}
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_frame_bag_preset_preserves_shape_and_rejects_missing_host(engine):
+    import json
+    from pathlib import Path
+    item=preset('frame_bag')
+    for changes in ({'area_percent':75,'offset_x_mm':10,'offset_z_mm':-4},
+                    {'outline_mm':[[75,145],[145,275],[-10,280]],'offset_x_mm':9}):
+        doc=call(engine,'assembly.cargo',{'document':frame(),'changes':{'frame_bag':changes}})['document']
+        before=copy.deepcopy(doc)
+        result=call(engine,'component.apply',{'document':doc,'slot':'frame_bag','preset':item})
+        assert doc==before
+        bag=result['document']['cargo']['frame_bag']
+        assert bag['width_mm']==64 and bag['gap_mm']==12
+        for key in ('outline_mm','area_percent','offset_x_mm','offset_z_mm'):
+            assert bag.get(key)==before['cargo']['frame_bag'].get(key)
+        extracted=call(engine,'component.extract',{'document':result['document'],'slot':'frame_bag','id':'copy','name':'Copy'})['preset']
+        assert extracted['parameters']==item['parameters'] and extracted['evidence']==item['evidence']
+    open_frame=json.loads((Path(__file__).resolve().parents[1]/'examples/no-downtube-study.json').read_text())
+    before=copy.deepcopy(open_frame)
+    errors=call(engine,'component.apply',{'document':open_frame,'slot':'frame_bag','preset':item},ok=False)
+    assert 'custom frame bag outline' in errors[0]['message'] and open_frame==before
+    custom=call(engine,'assembly.cargo',{'document':open_frame,'changes':{'frame_bag':{'outline_mm':[[75,145],[145,275],[-10,280]]}}})['document']
+    installed=call(engine,'component.apply',{'document':custom,'slot':'frame_bag','preset':item})['document']
+    assert installed['cargo']['frame_bag']['outline_mm']==custom['cargo']['frame_bag']['outline_mm']

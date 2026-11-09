@@ -353,6 +353,17 @@ def main():
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
         target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
+    bag_preset = next(p for p in library['presets'] if p['id'] == 'generic-frame-bag')
+    installed_bag = execute({'contract_version':1,'operation':'assembly.cargo','payload':{
+        'document':road,'changes':{'frame_bag':{'area_percent':75,'offset_x_mm':9}}}})
+    if not installed_bag['ok']:
+        raise RuntimeError('Frame bag witness could not be created')
+    add('library-bag-preserve-placement','component.apply',{'document':installed_bag['result']['document'],
+        'slot':'frame_bag','preset':bag_preset})
+    add('library-bag-extract','component.extract',{'document':installed_bag['result']['document'],
+        'slot':'frame_bag','id':'bag-copy','name':'Bag copy'})
+    no_down = json.loads((ROOT / 'examples/no-downtube-study.json').read_text())
+    add('library-bag-open-frame-rejected','component.apply',{'document':no_down,'slot':'frame_bag','preset':bag_preset})
     pump_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-frame-pump')
     pump_installed = execute({'contract_version':1, 'operation':'assembly.pump', 'payload':{
         'document':road, 'changes':{'tube':'down_tube','reference':'end','distance_mm':35,
