@@ -4,7 +4,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
+const families = new Set(["wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur"]);
 const fields = new Set([
   "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -21,7 +21,7 @@ const fields = new Set([
   "rotor_inset_mm", "caliper_angle_deg", "mount_family", "mount_radius_mm", "mount_inset_mm", "adapter", "reach", "stack", "head_angle", "head_length", "seat_angle",
   "seat_length", "chainstay", "rear_old", "bb_drop", "revision",
   "front_derailleur", "cage_width_mm", "rear_derailleur", "cage_length_mm", "guide_teeth", "tension_teeth",
-  "rear_triangle", "dropouts", "plate_length_mm", "plate_height_mm", "plate_thickness_mm", "cargo", "frame_bag", "gap_mm", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
+  "rear_triangle", "bridges", "diameter_mm", "wall_mm", "dropouts", "plate_length_mm", "plate_height_mm", "plate_thickness_mm", "cargo", "frame_bag", "gap_mm", "pannier_left", "pannier_right", "length_mm", "width_mm", "height_mm",
   "rack", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "rod_diameter_mm",
   "fenders", "sweep_deg", "inner_width_mm", "lip_depth_mm",
   "pump", "extended_length_mm", "travel_mm", "barrel_diameter_mm", "compression_mm",
@@ -46,6 +46,7 @@ const warningsByMessage = new Map([
   ["Added generic fender installation assumptions; mounting dimensions require review.", "library.warning.fenderDefaults"],
   ["Generic fender shell only; mounting and compatibility are not verified.", "library.warning.fender"],
   ["Added generic pump installation assumptions; mounting dimensions require review.", "library.warning.pumpDefaults"],
+  ["Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.", "library.warning.stayBridge"],
   ["Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.", "library.warning.rearDropout"],
   ["Generic frame bag envelope only; mounting and compatibility are not verified.", "library.warning.frameBag"],
   ["Generic pump envelope only; mounting and compatibility are not verified.", "library.warning.pump"],
@@ -61,6 +62,7 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Configure the selected stay bridge before applying a preset.", "library.error.stayBridge"],
   ["Configure the rear triangle before applying a dropout plate preset.", "library.error.rearDropout"],
   ["An open frame requires a custom frame bag outline.", "topology.customBagRequired"],
   ["Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.", "library.error.derailleurPulleys"],
@@ -407,6 +409,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   function displayName(preset, personal) {
+    if (!personal && preset.id === "generic-stay-bridge" && preset.revision === 1) return text("library.builtin.stayBridge");
     if (!personal && preset.id === "generic-rear-dropout-plate" && preset.revision === 1) return text("library.builtin.rearDropout");
     return !personal && preset.id === "generic-frame-bag" && preset.revision === 1
       ? text("library.builtin.frameBag") : preset.name;

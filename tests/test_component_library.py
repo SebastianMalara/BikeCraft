@@ -720,3 +720,39 @@ def test_rear_dropout_preset_preserves_context_and_rejects_incompatible(engine):
     original_locked=copy.deepcopy(locked)
     assert call(engine,'component.apply',{'document':locked,'slot':'rear_dropout','preset':item},ok=False)
     assert locked==original_locked
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('slot,station',[('chain_bridge',100),('seat_bridge',350)])
+def test_stay_bridge_preset_preserves_installation_and_rejects_errors(engine,slot,station):
+    item=preset('stay_bridge');empty=frame();before=copy.deepcopy(empty)
+    err=call(engine,'component.apply',{'document':empty,'slot':slot,'preset':item},ok=False)
+    assert 'Configure the selected stay bridge' in err[0]['message'] and empty==before
+    frame_with_triangle=call(engine,'project.rear_triangle',{'document':empty})['document']
+    triangle=copy.deepcopy(frame_with_triangle['geometry']['rear_triangle'])
+    triangle['bridges']={slot:{'from_dropout_mm':station,'diameter_mm':14,'normal_diameter_mm':18,
+                               'wall_mm':1.2,'drive_offset_mm':3,'rise_mm':10}}
+    if slot=='seat_bridge':
+        triangle['bridges'][slot].update({'brake_hole_diameter_mm':3,
+            'brake_nut_recess':{'diameter_mm':4.5,'depth_mm':.8,'side':'negative'}})
+    doc=call(engine,'project.rear_triangle',{'document':frame_with_triangle,'configuration':triangle})['document']
+    before=copy.deepcopy(doc)
+    result=call(engine,'component.apply',{'document':doc,'slot':slot,'preset':item})
+    assert doc==before
+    old=before['geometry']['rear_triangle'];new=result['document']['frame']['geometry']['rear_triangle']
+    assert new['bridges'][slot]=={**old['bridges'][slot],**item['parameters']}
+    assert {k:v for k,v in new.items() if k!='bridges'}=={k:v for k,v in old.items() if k!='bridges'}
+    assert 'Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.' in result['warnings']
+    copy_preset=call(engine,'component.extract',{'document':result['document'],'slot':slot,'id':'copy','name':'Copy'})['preset']
+    assert copy_preset['parameters']==item['parameters'] and copy_preset['evidence']==item['evidence']
+    bad=copy.deepcopy(item);bad['parameters']['wall_mm']=9
+    assert call(engine,'component.validate',{'preset':bad},ok=False)
+    narrow=copy.deepcopy(triangle);narrow['bridges'][slot].pop('brake_hole_diameter_mm',None);narrow['bridges'][slot].pop('brake_nut_recess',None);narrow['bridges'][slot]['normal_diameter_mm']=6
+    narrow_doc=call(engine,'project.rear_triangle',{'document':frame_with_triangle,'configuration':narrow})['document']
+    incompatible=copy.deepcopy(item);incompatible['parameters']['wall_mm']=3
+    assert call(engine,'component.validate',{'preset':incompatible})
+    original_narrow=copy.deepcopy(narrow_doc)
+    assert call(engine,'component.apply',{'document':narrow_doc,'slot':slot,'preset':incompatible},ok=False)
+    assert narrow_doc==original_narrow
+    locked=copy.deepcopy(doc);locked['constraints']['frame_locked']=True;snapshot=copy.deepcopy(locked)
+    assert call(engine,'component.apply',{'document':locked,'slot':slot,'preset':item},ok=False) and locked==snapshot

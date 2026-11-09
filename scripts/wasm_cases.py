@@ -364,11 +364,24 @@ def main():
     for preset in library['presets']:
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
         add('library-validate-' + preset['id'], 'component.validate', {'preset':preset})
-        if preset['family'] == 'rear_dropout':
+        if preset['family'] == 'stay_bridge':
+            target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
+            triangle = copy.deepcopy(target['geometry']['rear_triangle'])
+            triangle['bridges'] = {'chain_bridge':{'from_dropout_mm':100,'diameter_mm':14,'wall_mm':1}}
+            target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':target,'configuration':triangle}})['result']['document']
+        elif preset['family'] == 'rear_dropout':
             target = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
         else:
             target = pannier_rack['result']['document'] if preset['family'] == 'pannier' else road
         add('library-apply-' + preset['id'], 'component.apply', {'document':target, 'slot':slot, 'preset':preset})
+    bridge_preset = next(p for p in library['presets'] if p['id']=='generic-stay-bridge')
+    add('library-bridge-no-host','component.apply',{'document':road,'slot':'seat_bridge','preset':bridge_preset})
+    bridge_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
+    bridge_triangle = copy.deepcopy(bridge_doc['geometry']['rear_triangle'])
+    bridge_triangle['bridges'] = {'seat_bridge':{'from_dropout_mm':350,'diameter_mm':14,'wall_mm':1.2,'rise_mm':10}}
+    bridge_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':bridge_doc,'configuration':bridge_triangle}})['result']['document']
+    add('library-bridge-preserve-placement','component.apply',{'document':bridge_doc,'slot':'seat_bridge','preset':bridge_preset})
+    add('library-bridge-extract','component.extract',{'document':bridge_doc,'slot':'seat_bridge','id':'bridge-copy','name':'Bridge copy'})
     dropout_preset = next(p for p in library['presets'] if p['id']=='generic-rear-dropout-plate')
     dropout_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
     add('library-dropout-preserve-references','component.apply',{'document':dropout_doc,'slot':'rear_dropout','preset':dropout_preset})

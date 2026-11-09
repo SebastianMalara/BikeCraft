@@ -283,6 +283,12 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let drive: Drivetrain = parse(drive)?;
             model_error(drive.validate())?;
         }
+        "stay_bridge" => {
+            let mut component = value["parameters"].clone();
+            component["from_dropout_mm"] = json!(100.);
+            let item: crate::rear_triangle::Bridge = parse(component)?;
+            model_error(item.validate())?;
+        }
         "rear_dropout" => {
             let item: crate::rear_triangle::Dropouts = parse(value["parameters"].clone())?;
             model_error(item.validate())?;
@@ -419,6 +425,8 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         &document["drivetrain"]["front_derailleur"]
     } else if name == "rear_derailleur" {
         &document["drivetrain"]["rear_derailleur"]
+    } else if name == "stay_bridge" {
+        &document["frame"]["geometry"]["rear_triangle"]["bridges"][slot]
     } else if name == "rear_dropout" {
         &document["frame"]["geometry"]["rear_triangle"]["dropouts"]
     } else if name == "frame_bag" || name == "pannier" {
@@ -656,6 +664,11 @@ pub fn apply(
             "Added generic rear derailleur pose assumptions; mounting dimensions require review.",
         );
     }
+    if family == "stay_bridge"
+        && doc["frame"]["geometry"]["rear_triangle"]["bridges"][slot].is_null()
+    {
+        return error("Configure the selected stay bridge before applying a preset.");
+    }
     if family == "rear_dropout" && doc["frame"]["geometry"]["rear_triangle"].is_null() {
         return error("Configure the rear triangle before applying a dropout plate preset.");
     }
@@ -745,7 +758,14 @@ pub fn apply(
         );
     }
     let mut edits = json!({"changes":geometry});
-    if family == "rear_dropout" {
+    if family == "stay_bridge" {
+        let mut triangle = doc["frame"]["geometry"]["rear_triangle"].clone();
+        triangle["bridges"][slot]
+            .as_object_mut()
+            .unwrap()
+            .extend(component.clone());
+        edits["changes"]["rear_triangle"] = triangle;
+    } else if family == "rear_dropout" {
         let mut triangle = doc["frame"]["geometry"]["rear_triangle"].clone();
         triangle["dropouts"]
             .as_object_mut()
@@ -865,6 +885,9 @@ pub fn apply(
         warnings.push(
             "Generic rim brake pad envelopes only; mounting and compatibility are not verified.",
         );
+    }
+    if family == "stay_bridge" {
+        warnings.push("Generic stay bridge section only; mounting, manufacturing and compatibility are not verified.");
     }
     if family == "rear_dropout" {
         warnings.push("Generic paired dropout plate envelopes only; axle interface, mounting and compatibility are not verified.");

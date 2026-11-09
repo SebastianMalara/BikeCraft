@@ -191,6 +191,19 @@
       "generator_version": "brakes-0.1.0"
     },
     {
+      "family": "stay_bridge",
+      "label": "Ponticello carro",
+      "slots": [
+        "chain_bridge",
+        "seat_bridge"
+      ],
+      "parameter_fields": [
+        "diameter_mm",
+        "wall_mm"
+      ],
+      "generator_version": "rear_triangle-0.1.0"
+    },
+    {
       "family": "rear_dropout",
       "label": "Piastre forcellini posteriori",
       "slots": [
@@ -1189,6 +1202,31 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-stay-bridge",
+      "revision": 1,
+      "name": "Ponticello carro generico",
+      "family": "stay_bridge",
+      "generator_version": "rear_triangle-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "diameter_mm": 16.0,
+        "wall_mm": 1.0
+      },
+      "evidence": {
+        "/parameters/diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic bridge section; not a vendor part or measured installation."
+        },
+        "/parameters/wall_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic bridge section; not a vendor part or measured installation."
         }
       }
     },

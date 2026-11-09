@@ -47,6 +47,6 @@ async def test_cli_mcp_same_current_coverage():
             assert not result.isError
             assert decode_result(result) == expected
     families = expected['reusable_presets']['families']
-    assert len(families) == 21 and sum(row['preset_count'] for row in families) == 22
+    assert len(families) == 22 and sum(row['preset_count'] for row in families) == 23
     assert all(row['geometry_levels'] == {'envelope':row['preset_count']} for row in families)
     assert expected['catalog']['tube_records'] == 23

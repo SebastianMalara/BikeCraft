@@ -300,7 +300,7 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    fn validate(&self) -> CoreResult<()> {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
         let normal = self.normal_diameter_mm.unwrap_or(self.diameter_mm);
         let valid = matches!((self.from_dropout_mm, self.axle_to_center_xz_mm, self.axle_to_hole_face_xz_mm),
             (Some(x), None, None) | (None, Some(x), None) | (None, None, Some(x)) if x > 0. && x <= 1000.)
