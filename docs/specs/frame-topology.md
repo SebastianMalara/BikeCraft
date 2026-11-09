@@ -1,6 +1,6 @@
 # Topologia del telaio e tubi aggiuntivi
 
-In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite, anche se curvo. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
+In Studio apri **Tubi e costruzione**, poi **Topologia del telaio**. Puoi togliere o ripristinare i tubi orizzontale e obliquo standard e aggiungere fino a otto tubi tondi dritti. Ogni tubo collega due ospiti distinti tra piantone, orizzontale, obliquo, sterzo, scatola movimento, riferimento dell’asse posteriore e altri tubi aggiuntivi. L’attacco segue l’asse risolto dell’ospite, anche se curvo. Lo 0% corrisponde al suo inizio e il 100% alla fine. Per un ospite aggiuntivo le percentuali seguono l’asse rettilineo dall’attacco iniziale all’attacco finale. Il diametro e la parete sono uniformi.
 
 Il progetto con rinforzo concatenato elenca il rinforzo prima del suo ospite per dimostrare che l’ordine dei membri non governa la risoluzione. [Progetto concatenato](../../examples/chained-reinforcement-study.json)
 
@@ -54,8 +54,7 @@ La [fixture spaziale](../../examples/bb-shell-braced-study.json) collega i due
 estremi della scatola a uno stesso riferimento sullo sterzo tramite due tubi
 cavi distinti; conserva orizzontale e obliquo. Le due aste possono intersecare
 altri corpi e non sono sgolate o saldate. Non è un telaio beam né una verifica
-strutturale o di costruibilità. Il grafo non è ancora generico e la rimozione
-dell'obliquo resta da implementare. [Prove](../../tests/test_frame_topology.py)
+strutturale o di costruibilità. La scatola è un ospite nominale anche nel [rapporto di connettività](#connettività-nominale). [Prove](../../tests/test_frame_topology.py)
 
 ### Telaio senza obliquo standard
 
