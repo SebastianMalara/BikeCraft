@@ -491,7 +491,9 @@ BIKECRAFT_BROWSER_CHANNEL=chrome node pilot/leptos/host-experiment/studio-benchm
 Per la misura di memoria, separata dai tempi, riavvia il server del pilota
 con `--memory-isolation` ed esegui lo stesso comando con `--memory`.
 Le stime Chromium includono la pagina e i Worker associati, quando l'API
-è disponibile. I campioni e le impronte degli asset sono sotto
+è disponibile; la scomposizione per attribuzione è in
+[Memoria pagina e Worker](#memoria-pagina-e-worker-nello-stesso-flusso). I
+campioni e le impronte degli asset sono sotto
 `build/leptos-pilot/`. Queste misure riguardano un solo pannello e non
 quantificano memoria del processo, uso prolungato o accessibilità assistiva.
 
@@ -539,6 +541,73 @@ pilota separatamente.
 
 [Campioni dei tempi](evidence/embedded-comparison-1634a36.json) ·
 [Campioni della memoria](evidence/embedded-memory-1634a36.json)
+
+### Memoria pagina e Worker nello stesso flusso
+
+Il gap della prova del 9 novembre era il solo totale Chromium. La modalità
+`--memory` del confronto integrato ora scompone ogni stima secondo
+l'attribuzione che Chromium dichiara: **pagina** (solo scope `Window`),
+**Worker** (solo `core-worker.js`), **misto** e **non attribuito** (DOM e
+memoria `Shared`, che non hanno scope). Lo stesso documento e le stesse
+operazioni (manicotto superiore, errore, applica, annulla, poi altri nove
+cicli) girano nello stesso Studio con e senza l'opzione, in coppie alternate,
+con un processo Chrome nuovo per campione, `ForceEagerMeasureMemory`,
+server `--memory-isolation` e Chrome headless; documenti e SVG sono
+confrontati in ogni coppia. Non usa desktop, VoiceOver, BikeCAD né byte
+trasferiti (Resource Timing non è memoria).
+
+```sh
+BIKECRAFT_PILOT_URL=http://127.0.0.1:8777 BIKECRAFT_BROWSER_CHANNEL=chrome \
+  BIKECRAFT_EMBEDDED_SAMPLES=5 node pilot/leptos/host-experiment/studio-benchmark.cjs --memory
+```
+
+Cinque coppie, base `e6b82a3` (albero pulito, sorgenti di `acc10e4` più lo
+script di misura), Chrome 156.0.8078.81 su macOS arm64, Node 22.23.4,
+1366 × 768, lingua italiana. Mediane per gruppo e mediana delle differenze appaiate (Leptos meno
+standard) con intervallo tra le coppie, in byte; il WASM del core, il WASM
+Leptos e il binario nativo provengono da una compilazione precedente con crate,
+lockfile e sorgenti Rust del pilot identici (impronte nel
+[JSON](evidence/embedded-memory-split-e6b82a3.json); binario nativo SHA-256
+`6fd615a7ded5533156c6da871d41b30addc26f1f1c1a936c51a590c22816ae19`).
+
+| Voce Chromium | Avvio standard | Avvio Leptos | Differenza appaiata (min…max) |
+| --- | ---: | ---: | ---: |
+| Totale | 11.360.575 | 12.049.125 | +688.550 (+685.858…+691.960) |
+| Attribuito al Worker | 475.638 | 475.742 | +104 (costante) |
+| Attribuito alla pagina | 3.083.244 | 8.550.342 | +4.394.011 (+2.179.445…+6.233.614) |
+| Non attribuito | 7.790.642 | 3.023.041 | −3.708.205 (−5.545.168…−1.493.691) |
+
+| Voce Chromium | Dopo 10 cicli standard | Dopo 10 cicli Leptos | Differenza appaiata (min…max) |
+| --- | ---: | ---: | ---: |
+| Totale | 12.696.310 | 12.942.382 | +253.303 (+218.426…+487.038) |
+| Attribuito al Worker | 512.886 | 512.990 | +104 (costante) |
+| Attribuito alla pagina | 9.004.078 | 5.351.878 | −2.931.185 (−4.126.656…+5.200.237) |
+| Non attribuito | 3.123.923 | 7.077.119 | +3.418.119 (−4.947.038…+4.428.047) |
+
+Lettura, con i limiti:
+
+- Solo il **totale** e il **byte attribuito al Worker** sono stabili. Il
+  totale Leptos supera lo standard di circa 0,69 MB all'avvio (circa 6%) e di
+  circa 0,25 MB dopo i cicli, con differenze appaiate da +218 a +487 kB.
+- Il Worker è lo stesso nelle due varianti: Chromium gli attribuisce 104 byte in
+  più, una differenza trascurabile. Quel valore è solo l'heap JavaScript
+  attribuito a `core-worker.js` (circa 0,5 MB); la memoria lineare del
+  WASM del core non vi compare con scope e sta con tutta probabilità nella
+  voce `Shared` senza attribuzione. **La memoria totale del Worker non è
+  separabile** con questo metodo e non va dedotta né dai totali né dai byte
+  trasferiti.
+- La ripartizione fra pagina e non attribuito oscilla di milioni di byte tra
+  coppie e tra esecuzioni (due esecuzioni della stessa variante standard danno mediane di 4,0 e
+  3,1 MB di pagina all'avvio): dipende dal momento del GC e da come Chromium aggrega
+  `Shared`. Non deve essere letta come "Leptos usa 4 MB in più nella pagina".
+  L'unico dato robusto sul costo del pannello è il totale; la somma di pagina, misto e non attribuito (totale meno
+  Worker) segue quasi del tutto il totale.
+- Cinque coppie e un solo pannello: i valori massimi/minimi non sono code
+  stabili. Chromium può omettere regioni; non è memoria del processo OS, picco o
+  prova di assenza di perdite. Nessuna decisione di migrazione segue da un solo
+  pannello: la decisione resta quella sopra (opzione sperimentale).
+
+[Campioni con scomposizione](evidence/embedded-memory-split-e6b82a3.json)
 
 ### Confronto accessibile durante una richiesta
 

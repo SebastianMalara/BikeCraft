@@ -1,0 +1,1391 @@
+{
+  "mode": "memory",
+  "sleeve": "upper",
+  "scope": "Chromium measureUserAgentSpecificMemory estimate for the page and associated workers, not total OS memory. Bytes are split only by the attribution Chromium reports: page (Window only), worker (core-worker.js only), mixed (several scopes) and unattributed; a worker figure is what Chromium attributes, not the Worker total. Fresh browser per sample, initial and after ten edit/undo cycles. Transfer bytes are not memory.",
+  "conditions": {
+    "revision": "e6b82a352e6fbb9aa2bb19773a1a335f84f0ecf8",
+    "dirty": false,
+    "script_sha256": "cb5a65714c484233b3f63e2fee9226f4523ac4260151d1f52e068a25f2e7793e",
+    "assets": {
+      "src/bikecraft/studio_assets/studio.js": "da3d7e502f2cdfc1f5b410709e2adef7c8301e3b6e189f3f97045432e1c7237f",
+      "src/bikecraft/studio_assets/seat-sleeve.js": "b3ea975c501c68016183322633f4e9881aed56df2d0f9ac039ce2d76d08ae73b",
+      "src/bikecraft/studio_assets/core-worker.js": "5c454612ee77f4662e095f3c6f5784ad65c83ff7c12ac8811dbb53bff16f94c1",
+      "pilot/leptos/host-experiment/bridge.mjs": "a0a5076c4520fdb81df49b4f7dd46367915780a7ecec372453e168d5c745874f",
+      "src/bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm": "0e53ee5b3e523a2ea9586bc0af1e659b1a245d584d524cf47c1935facb2f6085",
+      "pilot/leptos/assets/studio-sleeve-experiment.js": "ffcce93f180513216a66e93453aa0fc26c945c8e3031162f375040ceb92de3a7",
+      "build/leptos-pilot/bikecraft_leptos_pilot_bg.wasm": "82f4fbccacc1ebbf3b022b67a3b5b3746a18509cfb98c8351197159582eb4c67"
+    },
+    "browser": "156.0.8078.81",
+    "channel": "chrome",
+    "node": "v22.23.4",
+    "os": "darwin",
+    "arch": "arm64",
+    "viewport": [
+      1366,
+      768
+    ],
+    "locale": "it-IT",
+    "order": "alternating per pair",
+    "browser_flag": "ForceEagerMeasureMemory"
+  },
+  "summary": {
+    "standard": {
+      "initial_total_bytes": {
+        "count": 5,
+        "median": 11360575,
+        "p95": 11384851
+      },
+      "initial_page_bytes": {
+        "count": 5,
+        "median": 3083244,
+        "p95": 6468487
+      },
+      "initial_worker_bytes": {
+        "count": 5,
+        "median": 475638,
+        "p95": 475638
+      },
+      "initial_mixed_bytes": {
+        "count": 5,
+        "median": 0,
+        "p95": 0
+      },
+      "initial_unattributed_bytes": {
+        "count": 5,
+        "median": 7790642,
+        "p95": 8568209
+      },
+      "after_total_bytes": {
+        "count": 5,
+        "median": 12696310,
+        "p95": 12704556
+      },
+      "after_page_bytes": {
+        "count": 5,
+        "median": 9004078,
+        "p95": 9169616
+      },
+      "after_worker_bytes": {
+        "count": 5,
+        "median": 512886,
+        "p95": 512886
+      },
+      "after_mixed_bytes": {
+        "count": 5,
+        "median": 0,
+        "p95": 0
+      },
+      "after_unattributed_bytes": {
+        "count": 5,
+        "median": 3123923,
+        "p95": 8030927
+      }
+    },
+    "leptos": {
+      "initial_total_bytes": {
+        "count": 5,
+        "median": 12049125,
+        "p95": 12070709
+      },
+      "initial_page_bytes": {
+        "count": 5,
+        "median": 8550342,
+        "p95": 8650945
+      },
+      "initial_worker_bytes": {
+        "count": 5,
+        "median": 475742,
+        "p95": 475742
+      },
+      "initial_mixed_bytes": {
+        "count": 5,
+        "median": 0,
+        "p95": 0
+      },
+      "initial_unattributed_bytes": {
+        "count": 5,
+        "median": 3023041,
+        "p95": 4082437
+      },
+      "after_total_bytes": {
+        "count": 5,
+        "median": 12942382,
+        "p95": 13187183
+      },
+      "after_page_bytes": {
+        "count": 5,
+        "median": 5351878,
+        "p95": 9352734
+      },
+      "after_worker_bytes": {
+        "count": 5,
+        "median": 512990,
+        "p95": 512990
+      },
+      "after_mixed_bytes": {
+        "count": 5,
+        "median": 0,
+        "p95": 0
+      },
+      "after_unattributed_bytes": {
+        "count": 5,
+        "median": 7077119,
+        "p95": 8654197
+      }
+    }
+  },
+  "paired_leptos_minus_standard": {
+    "initial_total_bytes": {
+      "count": 5,
+      "median": 688550,
+      "p95": 691960,
+      "values": [
+        688550,
+        685910,
+        691960,
+        685858,
+        690184
+      ]
+    },
+    "initial_page_bytes": {
+      "count": 5,
+      "median": 4394011,
+      "p95": 6233614,
+      "values": [
+        6233614,
+        4394011,
+        5731424,
+        2179445,
+        4148243
+      ]
+    },
+    "initial_worker_bytes": {
+      "count": 5,
+      "median": 104,
+      "p95": 104,
+      "values": [
+        104,
+        104,
+        104,
+        104,
+        104
+      ]
+    },
+    "initial_mixed_bytes": {
+      "count": 5,
+      "median": 0,
+      "p95": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "initial_unattributed_bytes": {
+      "count": 5,
+      "median": -3708205,
+      "p95": -1493691,
+      "values": [
+        -5545168,
+        -3708205,
+        -5039568,
+        -1493691,
+        -3458163
+      ]
+    },
+    "after_total_bytes": {
+      "count": 5,
+      "median": 253303,
+      "p95": 487038,
+      "values": [
+        247516,
+        218426,
+        301495,
+        487038,
+        253303
+      ]
+    },
+    "after_page_bytes": {
+      "count": 5,
+      "median": -2931185,
+      "p95": 5200237,
+      "values": [
+        -3749379,
+        -1568427,
+        -4126656,
+        -2931185,
+        5200237
+      ]
+    },
+    "after_worker_bytes": {
+      "count": 5,
+      "median": 104,
+      "p95": 104,
+      "values": [
+        104,
+        104,
+        104,
+        104,
+        104
+      ]
+    },
+    "after_mixed_bytes": {
+      "count": 5,
+      "median": 0,
+      "p95": 0,
+      "values": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "after_unattributed_bytes": {
+      "count": 5,
+      "median": 3418119,
+      "p95": 4428047,
+      "values": [
+        3996791,
+        1786749,
+        4428047,
+        3418119,
+        -4947038
+      ]
+    }
+  },
+  "rows": [
+    {
+      "sample": 1,
+      "kind": "standard",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 2316728,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 6316289,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 2251920,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 475638,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 822504,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 512886,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 9101257,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 2257824,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 11360575,
+        "initial_page_bytes": 2316728,
+        "initial_worker_bytes": 475638,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 8568209,
+        "after_total_bytes": 12694471,
+        "after_page_bytes": 9101257,
+        "after_worker_bytes": 512886,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 3080328
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 1,
+      "kind": "leptos",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 770385,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2252656,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 8550342,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 475742,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 4811415,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 5351878,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 2265704,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 512990,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 12049125,
+        "initial_page_bytes": 8550342,
+        "initial_worker_bytes": 475742,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 3023041,
+        "after_total_bytes": 12941987,
+        "after_page_bytes": 5351878,
+        "after_worker_bytes": 512990,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 7077119
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 2,
+      "kind": "leptos",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 1829781,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2252656,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 7477255,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 475742,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 512990,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 6388493,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2265704,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 3755795,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 12035434,
+        "initial_page_bytes": 7477255,
+        "initial_worker_bytes": 475742,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 4082437,
+        "after_total_bytes": 12922982,
+        "after_page_bytes": 3755795,
+        "after_worker_bytes": 512990,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 8654197
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 2,
+      "kind": "standard",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 3083244,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 2251920,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 5538722,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 475638,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 4609624,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 2257824,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 5324222,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 512886,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 11349524,
+        "initial_page_bytes": 3083244,
+        "initial_worker_bytes": 475638,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 7790642,
+        "after_total_bytes": 12704556,
+        "after_page_bytes": 5324222,
+        "after_worker_bytes": 512886,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 6867448
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 3,
+      "kind": "standard",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 2919521,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 5686101,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 475638,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 2251920,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 866099,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2257824,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 9004078,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 512886,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 11333180,
+        "initial_page_bytes": 2919521,
+        "initial_worker_bytes": 475638,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 7938021,
+        "after_total_bytes": 12640887,
+        "after_page_bytes": 9004078,
+        "after_worker_bytes": 512886,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 3123923
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 3,
+      "kind": "leptos",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 2252656,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 475742,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 645797,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 8650945,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 4877422,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 5286266,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 512990,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 2265704,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 12025140,
+        "initial_page_bytes": 8650945,
+        "initial_worker_bytes": 475742,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 2898453,
+        "after_total_bytes": 12942382,
+        "after_page_bytes": 4877422,
+        "after_worker_bytes": 512990,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 7551970
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 4,
+      "kind": "leptos",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 694379,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 8647932,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 2252656,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 475742,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 6238431,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 512990,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 2265704,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 4170058,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 12070709,
+        "initial_page_bytes": 8647932,
+        "initial_worker_bytes": 475742,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 2947035,
+        "after_total_bytes": 13187183,
+        "after_page_bytes": 6238431,
+        "after_worker_bytes": 512990,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 6435762
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 4,
+      "kind": "standard",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 2188806,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2251920,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 475638,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 6468487,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 759819,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 9169616,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 512886,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 2257824,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 11384851,
+        "initial_page_bytes": 6468487,
+        "initial_worker_bytes": 475638,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 4440726,
+        "after_total_bytes": 12700145,
+        "after_page_bytes": 9169616,
+        "after_worker_bytes": 512886,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 3017643
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 5,
+      "kind": "standard",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 2251920,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 4511094,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 4123706,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 475638,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 2257824,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 512886,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 4152497,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 5773103,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 11362358,
+        "initial_page_bytes": 4123706,
+        "initial_worker_bytes": 475638,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 6763014,
+        "after_total_bytes": 12696310,
+        "after_page_bytes": 4152497,
+        "after_worker_bytes": 512886,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 8030927
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    },
+    {
+      "sample": 5,
+      "kind": "leptos",
+      "breakdown": {
+        "initial": [
+          {
+            "bytes": 1052195,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 2252656,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          },
+          {
+            "bytes": 8271949,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 475742,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          }
+        ],
+        "after_ten_edit_undo": [
+          {
+            "bytes": 818185,
+            "types": [
+              "Shared"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 512990,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "DedicatedWorkerGlobalScope",
+                "path": "/core-worker.js"
+              }
+            ]
+          },
+          {
+            "bytes": 9352734,
+            "types": [
+              "JavaScript"
+            ],
+            "attribution": [
+              {
+                "scope": "Window",
+                "path": "/"
+              }
+            ]
+          },
+          {
+            "bytes": 2265704,
+            "types": [
+              "DOM"
+            ],
+            "attribution": []
+          },
+          {
+            "bytes": 0,
+            "types": [],
+            "attribution": []
+          }
+        ]
+      },
+      "metrics": {
+        "initial_total_bytes": 12052542,
+        "initial_page_bytes": 8271949,
+        "initial_worker_bytes": 475742,
+        "initial_mixed_bytes": 0,
+        "initial_unattributed_bytes": 3304851,
+        "after_total_bytes": 12949613,
+        "after_page_bytes": 9352734,
+        "after_worker_bytes": 512990,
+        "after_mixed_bytes": 0,
+        "after_unattributed_bytes": 3083889
+      },
+      "outputs": {
+        "initial": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50",
+        "accepted": "08e9dba8e52595c677dbbee5348677b0ed89218f87236cf517747cdce10d71fd",
+        "restored": "634c6eda3532da7d984f07ea1627d14e05f57123c142887520b9c2e6998afd50"
+      }
+    }
+  ]
+}
