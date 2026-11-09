@@ -417,6 +417,7 @@ def _main():
     p.add_argument('--check-rear-tire', action='store_true', help='Check the mounted rear tire study solid')
     p.add_argument('--check-crank-arms', action='store_true', help='Check both crank arms in the saved pose')
     p.add_argument('--check-crank-sweep', action='store_true', help='Check the full rotation of both modeled crank arms')
+    p.add_argument('--check-chainstay-crank-sweep', action='store_true', help='Check both rotating crank envelopes against the explicit CAD chainstays')
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -838,7 +839,8 @@ def _main():
         result = asyncio.run(mount_supplied_yoke(json.loads(args.spec.read_text()), parameters, target, data,
                                                  args.chainring_id, check_rear_tire=args.check_rear_tire,
                                                  check_crank_arms=args.check_crank_arms,
-                                                 check_crank_sweep=args.check_crank_sweep))
+                                                 check_crank_sweep=args.check_crank_sweep,
+                                                 check_chainstay_crank_sweep=args.check_chainstay_crank_sweep))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}

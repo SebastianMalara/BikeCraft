@@ -346,3 +346,75 @@ async def test_supplied_yoke_crank_sweep_detects_overlap_missed_at_saved_phase(t
         assert 'BikeCraft_envelope_' not in Path(output['step']).read_text()
         with ZipFile(output['native']) as package:
             assert all(b'BikeCraft_envelope_' not in package.read(entry) for entry in package.namelist())
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
+async def test_chainring_yoke_and_crank_chainstay_in_same_cad_study(tmp_path):
+    import base64
+    import math
+    from test_project_tasks import original_yoke
+    from bikecraft import native_runtime
+
+    asset = tmp_path / 'yoke.step'
+    data = await original_yoke(asset)
+    datum = {'origin_mm': [0, 0, 0], 'x_axis': [1, 0, 0], 'y_axis': [0, 1, 0], 'z_axis': [0, 0, 1]}
+    parameters = {'metadata': {'sha256': hashlib.sha256(data).hexdigest(), 'unit': 'mm',
+        'license_id': 'CC0-1.0', 'rights_source_id': 'bikecraft-test',
+        'attribution': 'BikeCraft test', 'datum': datum},
+        'expected_size_mm': [40, 70, 8], 'size_tolerance_mm': .01}
+    fixture = Path('tests/fixtures/rear_clearance_assumed_29.json')
+    document = json.loads(fixture.read_text())
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            response = await session.call_tool('project_task_mount_supplied_yoke', {
+                'document': document, 'parameters': parameters, 'target': datum,
+                'step_base64': base64.b64encode(data).decode(), 'chainring_id': 'chainring_0_outer',
+                'check_chainstay_crank_sweep': True})
+            assert not response.isError, response
+            mcp = decode_result(response)
+
+    params_file, target_file = (tmp_path / name for name in ('params.json', 'datum.json'))
+    params_file.write_text(json.dumps(parameters))
+    target_file.write_text(json.dumps(datum))
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
+        str(fixture), str(asset), '--parameters', str(params_file), '--target', str(target_file),
+        '--chainring-id', 'chainring_0_outer', '--check-chainstay-crank-sweep'], env=env, timeout=150))
+
+    # The Y support planes bound these pairs. Their closest planes have a
+    # common XZ point, so the plane gap is the exact solid-to-solid distance.
+    solved = native_runtime.run('assembly.solve', {'document': document})
+    left = solved['geometry']['rear_triangle']['stays']['chain_left']
+    start, end = left['start_mm'], left['end_mm']
+    assert len(left['segments']) == 1 and left['segments'][0]['kind'] == 'line'
+    axis = [(b-a)/math.dist(start, end) for a, b in zip(start, end)]
+    radius = left['diameter_mm']/2
+    side_normal = [(axis[i]*axis[1] - (i == 1))/math.sqrt(1-axis[1]**2) for i in range(3)]
+    closest = [a + radius*n for a, n in zip(start, side_normal)]
+    assert axis[1] > 0 and math.hypot(closest[0], closest[2]) < 170
+    expected_cross_gap = closest[1] + 60  # right crank cylinder's inboard plane is Y = −60
+
+    def readings(report):
+        evidence = report['evidence']
+        assert evidence['native_reopened'] and evidence['step_reopened']
+        assert 'BikeCraft_envelope_' not in Path(report['step']).read_text()
+        with ZipFile(report['native']) as package:
+            assert all(b'BikeCraft_envelope_' not in package.read(entry) for entry in package.namelist())
+        ring = evidence['chainring_envelope']
+        assert ring['status'] == 'separated'
+        assert ring['distance_mm'] == pytest.approx(47.5 - 1.5 - 35, abs=.002)
+        sweep = evidence['chainstay_crank_sweep_clearance']
+        assert sweep['rotation_deg'] == 360
+        sides = sweep['sides']
+        assert set(sides) == {'left', 'right'}
+        assert all(set(rows) == {'rear_chain_left', 'rear_chain_drive'} for rows in sides.values())
+        for rows in sides.values():
+            assert all(row['status'] == 'separated' for row in rows.values()), rows
+        assert sides['right']['rear_chain_left']['distance_mm'] == pytest.approx(expected_cross_gap, abs=.002)
+        assert sides['left']['rear_chain_drive']['distance_mm'] == pytest.approx(expected_cross_gap, abs=.002)
+        return [[row['distance_mm'] for row in rows.values()] for rows in sides.values()]
+
+    assert readings(cli) == readings(mcp)

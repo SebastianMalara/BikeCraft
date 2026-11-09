@@ -64,3 +64,26 @@ sintetico, ma il suo giro produce 1.200 mm³ di volume comune. Il
 controllo riguarda il box nominale di ciascun braccio. Geometrie
 commerciali, pedali, asse, deformazioni e tolleranze richiedono
 verifiche distinte. [Prova](../../tests/test_reference_mount.py)
+
+### Verifica congiunta corona–yoke e pedivelle–foderi bassi
+
+Con un carro esplicito e una trasmissione montata, usa
+`check_chainstay_crank_sweep: true` in MCP o
+`--check-chainstay-crank-sweep` nella CLI. Il rapporto
+`evidence.chainstay_crank_sweep_clearance` confronta il giro
+nominale di ciascun braccio con entrambi i solidi CAD
+`rear_chain_left` e `rear_chain_drive`. Le coppie prive di
+un risultato CAD identificabile restano `unknown`. I proxy
+del carro legacy sono fuori dal controllo.
+
+Nella stessa copia di studio si può selezionare
+`--chainring-id chainring_0_outer` per il confronto con lo
+yoke STEP posizionato. Nella fixture nominale, lo yoke è
+posizionato con datum coincidenti e dista 11 mm dall’inviluppo
+della corona. Per la pedivella e il fodero del lato opposto,
+la prova ritrova la distanza calcolata dai piani di supporto
+dei due solidi. CLI e MCP concordano sulle quattro coppie.
+I cilindri dei giri sono temporanei e restano fuori dagli
+artefatti. Gli esiti riguardano i solidi dichiarati, senza
+misure di prodotti, carichi, tolleranze o verifica costruttiva.
+[Prova CAD e geometrica](../../tests/test_reference_mount.py)
