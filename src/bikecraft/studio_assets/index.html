@@ -1088,6 +1088,13 @@
       <details class="advanced-controls">
         <summary data-l10n="power.housing">Corpo e uscita</summary>
         <div id="power-unit-housing" class="input-grid"></div>
+        <details id="power-unit-housing-presets" class="advanced-controls">
+          <summary data-l10n="power.housingPreset.title">Preset involucro</summary>
+          <p data-l10n="power.housingPreset.help">Sostituisce solo le dimensioni dell’involucro generico; non verifica meccanismo, attacchi o compatibilità.</p>
+          <label><span data-l10n="power.housingPreset.choose">Involucro dalla libreria</span><select id="power-unit-housing-preset" disabled></select></label>
+          <button id="power-unit-housing-preset-apply" type="button" disabled data-l10n="power.housingPreset.apply">Applica involucro</button>
+          <p id="power-unit-housing-preset-status" role="status"></p>
+        </details>
       </details>
       <details class="advanced-controls">
         <summary data-l10n="power.battery">Posizione e ingombro della batteria</summary>
@@ -1096,13 +1103,6 @@
           <option value="downtube_outer" data-l10n="power.outer">Obliquo, lato esterno</option><option value="rear_rack" data-l10n="power.rack">Portapacchi posteriore</option>
         </select></label>
         <div id="power-unit-battery" class="input-grid"></div>
-        <details id="power-unit-housing-presets" class="advanced-controls">
-          <summary data-l10n="power.housingPreset.title">Preset involucro</summary>
-          <p data-l10n="power.housingPreset.help">Sostituisce solo le dimensioni dell’involucro generico; non verifica meccanismo, attacchi o compatibilità.</p>
-          <label><span data-l10n="power.housingPreset.choose">Involucro dalla libreria</span><select id="power-unit-housing-preset" disabled></select></label>
-          <button id="power-unit-housing-preset-apply" type="button" disabled data-l10n="power.housingPreset.apply">Applica involucro</button>
-          <p id="power-unit-housing-preset-status" role="status"></p>
-        </details>
         <details id="power-unit-presets" class="advanced-controls">
           <summary data-l10n="power.batteryPreset.title">Preset batteria</summary>
           <p data-l10n="power.batteryPreset.help">Calcola lo studio con una batteria montata. Il preset sostituisce solo le dimensioni dell’ingombro e conserva la posa.</p>

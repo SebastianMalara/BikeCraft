@@ -4015,6 +4015,8 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   }
   await open();
   const disclosure = dialog.getByText('Documento dello studio',{exact:true});
+  const housing = dialog.getByText('Corpo e uscita',{exact:true});
+  const housingPreset = dialog.getByText('Preset involucro',{exact:true});
   const save = dialog.getByRole('button',{name:'Salva studio motore e batteria'});
   const openFile = dialog.getByLabel('Apri studio motore e batteria');
   const mount = dialog.getByLabel('Supporto batteria');
@@ -4045,7 +4047,9 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   await applyPreset.press('Enter');
   const bound = dialog.getByText('Preset applicato: Batteria campione, revisione 3.',{exact:true});
   await bound.waitFor();
-  await dialog.getByText('Preset involucro',{exact:true}).press('Space');
+  assert.equal(await housingPreset.isHidden(),true);
+  await housing.press('Enter');
+  await housingPreset.press('Space');
   const housingChoice = dialog.getByLabel('Involucro dalla libreria');
   await housingChoice.selectOption(JSON.stringify(['generic-power-housing',1]));
   await dialog.getByRole('button',{name:'Applica involucro'}).press('Enter');
@@ -4077,7 +4081,7 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   assert.equal(await mount.inputValue(),'rear_rack');
   assert.equal(await angle.inputValue(),'-25');
   assert.deepEqual(await saveStudy(),saved);
-  await dialog.getByText('Corpo e uscita',{exact:true}).press('Enter');
+  await housing.press('Enter');
   await dialog.getByLabel('Larghezza corpo (mm)').fill('119');
   await dialog.getByRole('button',{name:'Calcola ingombri'}).press('Enter');
   await dialog.locator('#power-unit-freshness').waitFor({state:'hidden'});
