@@ -613,3 +613,18 @@ verso il solo asse posteriore lascia i due gruppi separati. Il rapporto
 distingue i foderi semplificati dalle geometrie esplicite e gli offset dai
 collegamenti. P81 resta parziale per le topologie e gli attacchi ancora
 assenti. Il confronto diretto resta **3/90**. [Contratto e limiti](frame-topology.md#connettività-nominale)
+
+### FreeCAD nativo, STEP e tandem step-through
+
+P09 include ora il percorso diretto FreeCAD da Studio, CLI e MCP. Il
+file nativo conserva gli elementi modificabili documentati per i profili
+supportati. Lo STEP esporta i solidi e il controllo li riapre in FreeCAD
+per verificare unità, validità, volume, baricentro e ingombri.
+[Formati e perimetro](freecad-export.md)
+
+P83 estende il CAD nominale a un frontale step-through con traverso e
+ospiti anteriori supportati. Verificati FCStd e STEP e il download da
+Studio. Restano la topologia generale e le interfacce costruttive.
+P09 resta disponibile e P83 resta parziale. Il registro delle capacità
+resta a **71/90** e quello dei confronti diretti Pro a **3/90**.
+[Studio tandem](tandem-study.md)
