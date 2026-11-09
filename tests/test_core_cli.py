@@ -34,6 +34,57 @@ def test_contract_cli_schema_success_and_structured_failure(tmp_path):
     assert 'error:' in result.stderr
 
 
+def test_core_run_missing_reference_adapter_is_actionable(tmp_path):
+    from bikecraft.core_contract import CoreResponse
+
+    request = tmp_path / 'request.json'
+    request.write_text(json.dumps({'contract_version':1, 'operation':'project.new',
+                                   'payload':{'preset':'road'}, 'request_id':'missing-reference'}))
+    program = """
+import importlib.abc
+import sys
+
+mode = sys.argv.pop(1)
+if mode == 'missing':
+    sys.modules['bikecraft.reference_engine'] = None
+else:
+    class BrokenReference(importlib.abc.MetaPathFinder):
+        def find_spec(self, fullname, path=None, target=None):
+            if fullname == 'bikecraft.reference_engine':
+                raise ModuleNotFoundError('broken dependency', name='missing_reference_dependency')
+    sys.meta_path.insert(0, BrokenReference())
+from bikecraft.cli import main
+main()
+"""
+
+    def masked(mode, *args):
+        return subprocess.run(
+            [sys.executable, '-c', program, mode, 'core-run', str(request), *args],
+            capture_output=True, text=True,
+            env={**os.environ, 'PYTHONPATH':str(Path('src').resolve())},
+        )
+
+    unavailable = masked('missing', '--reference')
+    assert unavailable.returncode == 2 and not unavailable.stderr
+    payload = json.loads(unavailable.stdout)
+    assert 'result' not in payload
+    response = CoreResponse.model_validate(payload)
+    assert not response.ok and response.engine.id == 'python-reference'
+    assert response.request_id == 'missing-reference'
+    error, = response.errors
+    assert error.code == 'reference_unavailable' and error.path == ''
+    assert 'matching BikeCraft source checkout' in error.message and 'omit --reference' in error.message
+
+    native = masked('missing')
+    assert native.returncode == 0 and json.loads(native.stdout)['engine']['id'] == 'rust-native'
+    reference = invoke('core-run', str(request), '--reference')
+    assert reference.returncode == 0 and json.loads(reference.stdout)['engine']['id'] == 'python-reference'
+
+    broken = masked('broken', '--reference')
+    assert broken.returncode != 0 and not broken.stdout
+    assert 'ModuleNotFoundError: broken dependency' in broken.stderr
+
+
 def test_benchmark_report_is_reproducible_in_structure(tmp_path):
     output = tmp_path/'baseline.json'
     result = subprocess.run([sys.executable,'scripts/benchmark_core.py','--iterations','2',

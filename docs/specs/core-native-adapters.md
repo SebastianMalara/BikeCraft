@@ -226,6 +226,10 @@ env -u PYTHONPATH -u BIKECRAFT_CORE_BINARY \
   /percorso/bikecraft-precedente/bin/bikecraft core-run /percorso/request.json --reference
 ```
 
+Se il modulo di riferimento manca, `core-run --reference` restituisce un
+errore JSON `reference_unavailable` con codice di uscita 2. Per ripetere
+il confronto usare un checkout sorgente della stessa revisione.
+
 Senza `--reference` lo stesso comando usa il core nativo incluso; controlla
 `engine.id` nella risposta. Il riferimento è un percorso di confronto esplicito,
 non un fallback automatico né una garanzia che tutte le operazioni native siano

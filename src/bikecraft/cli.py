@@ -512,15 +512,34 @@ def _main():
         else: result={'job-status':jobs.status,'job-cancel':jobs.cancel,'job-retry':jobs.retry}[args.command](args.job_id)
         print(json.dumps(result,indent=2,allow_nan=False)); return
     if args.command=='core-run':
-        if args.reference:
-            from .reference_engine import execute
-        else:
-            execute=native_runtime.execute
         try:
             request=json.loads(args.request.read_text())
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             parser.error(str(exc))
-        response=execute(request)
+        if args.reference:
+            try:
+                from .reference_engine import execute
+            except ModuleNotFoundError as exc:
+                if exc.name != 'bikecraft.reference_engine':
+                    raise
+                from . import __version__
+                from .core_contract import CoreResponse
+
+                request_id = request.get('request_id') if isinstance(request, dict) else None
+                response = CoreResponse(
+                    engine={'id':'python-reference', 'version':__version__},
+                    generator_versions={}, host_adapter={},
+                    request_id=request_id if isinstance(request_id, str) else None,
+                    ok=False,
+                    errors=[{'code':'reference_unavailable', 'path':'',
+                             'message':'The Python reference adapter is unavailable in this installation. '
+                                       'Run this request from a matching BikeCraft source checkout with '
+                                       '--reference, or omit --reference to use the native core.'}],
+                ).model_dump(mode='json', exclude={'result'})
+            else:
+                response = execute(request)
+        else:
+            response = native_runtime.execute(request)
         print(json.dumps(response,indent=2,allow_nan=False))
         if not response['ok']: raise SystemExit(2)
         return
