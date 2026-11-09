@@ -378,7 +378,7 @@ const seatingInspector = disclosure("panel-seating", "panel.seating", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "drivetrain");
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
 const projectPanel = disclosure("panel-project", "panel.project", "file");
-projectPanel.append($("label[for='field-name']"), nameInput, $("#component-library-entry"));
+projectPanel.append($("label[for='field-name']"), nameInput, $("#project-checks"), $("#component-library-entry"));
 projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
@@ -3268,6 +3268,34 @@ function syncBoardMetrics(result) {
   }
 }
 
+function syncProjectChecks(result, reset) {
+  const checks = [];
+  if (result.front_hub_fit === "matched_old_only") {
+    checks.push({label:"projectChecks.axle", target:"#front-end-fork_axle_diameter_mm"});
+  }
+  for (const [side, fender] of Object.entries(result.fenders?.sides ?? {})) {
+    if (fender.shell_clearance.status === "overlap") {
+      checks.push({label:"projectChecks.fender", part:"fender." + side, target:"#fender-" + side});
+    }
+  }
+  if (Object.values(result.rack?.clearance ?? {}).some(row => row.status === "overlap")) {
+    checks.push({label:"projectChecks.rack", target:"#rack-open"});
+  }
+  const details = $("#project-checks");
+  details.hidden = checks.length === 0;
+  if (reset || details.hidden) details.open = false;
+  bindMessage($("#project-checks-title"), "projectChecks.title", () => ({count:number(checks.length)}));
+  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target}) => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    bindMessage(button, label, () => part ? {part:text(part)} : {});
+    button.addEventListener("click", () => revealControl($(target), true));
+    row.append(button);
+    return row;
+  }));
+}
+
 function render(result, resetInputs) {
   const previousControls = lastResult?.controls;
   for (const input of fields.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
@@ -3317,6 +3345,7 @@ function render(result, resetInputs) {
   fenders.sync(documentState, result.fenders);
   pump.sync(documentState, result.pump);
   rack.sync(documentState, result.rack);
+  syncProjectChecks(result, resetInputs);
   cables.sync(documentState, result.cables);
   cableSteering.sync(documentState);
   cargo.sync(documentState, result.cargo);

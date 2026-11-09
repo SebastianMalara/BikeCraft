@@ -35,6 +35,11 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#20**. Una fixture long-john riproduce la chiusura del tirante e il contatto a terra con ruote di raggio diverso. È uno studio cinematico su geometria illustrativa. Il telaio cargo completo e le collisioni richiedono altre prove. [Fixture](bakfiets-study.md)
 - **#38**. Il confronto dei lotti di tavole riapre gli ZIP SVG e PDF e verifica ordine, file e manifesto. Una prova separata riapre progetti JSON precedenti in Studio offline dalla wheel installata. [Contratto](core-wasm-studio.md)
 
+- **#6**. Il preset generico del portapacchi conserva la posa della piattaforma e le regolazioni degli attacchi. Il modello rifiuta un sostegno di lunghezza nulla, mentre portata e compatibilità con componenti reali richiedono verifiche ulteriori. [Contratto](component-library.md)
+- **#10**. Il core calcola limiti conservativi per tutta la corsa della forcella durante un intervallo di sterzo dichiarato. Il confronto riguarda pneumatico–obliquo e pneumatico–corona nominali. CLI e MCP espongono il nuovo studio. [Contratto](steering-study.md)
+- **#18**. Studio raccoglie in Progetto il diametro asse forcella mancante e le sovrapposizioni modellate di parafanghi e portapacchi. Ogni voce porta da tastiera alla relativa impostazione. [Flusso e prove](studio-ux.md#controlli-da-rivedere)
+- **#38**. Un test dalla wheel confronta gli import BCAD e CSV del server locale con la CLI e verifica che il documento possa essere confermato, salvato e riaperto in Studio offline dopo il parsing. [Confini dell’importazione](core-wasm-studio.md)
+
 ## Stato per famiglia
 
 Le evidenze BikeCraft nelle righe parziali descrivono capacità interne. I tre casi di equivalenza diretta sono registrati separatamente sopra. La matrice collegata contiene fonti ufficiali e criteri di uscita per ogni ID.

@@ -853,3 +853,9 @@ In **Progetto → Fonti delle quote**, il dialogo mostra solo quote numeriche pr
 ### Sterzata delle guaine
 
 In **Guide e percorsi cavi**, **Studia sterzata guaine** apre uno studio temporaneo. I punti liberi da ruotare si scelgono per percorso; le guide sono indicate come fisse. Intervallo e passo sono modificabili. I risultati distinguono pose fattibili e non fattibili e mostrano limiti solo per le pose fattibili campionate. Modifica dei dati e cambio progetto invalidano il rapporto; la chiusura restituisce il focus. Non sono verificati pose intermedie, lunghezza costante, gioco, attrito o collisioni. Verificati tastiera, errori e recupero, risultato obsoleto, cinque guaine, pose tutte non fattibili, progetto invariato, 390 px e reflow a 720 px. Lo stesso flusso è passato con zoom reale al 200% in Chrome (720 px CSS, DPR 2). Screen reader da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
+
+### Controlli da rivedere
+
+In **Progetto**, il dettaglio inizialmente chiuso appare quando l’ultima anteprima valida segnala un diametro asse forcella mancante oppure una sovrapposizione nel modello di parafango o portapacchi. Il riepilogo conta le voci. Ogni comando apre la sezione pertinente e porta il focus alla quota o al pulsante di configurazione. Dopo una correzione il conteggio si aggiorna, e il dettaglio sparisce quando queste voci sono risolte. Le voci sono derivate dall’anteprima e non vengono salvate nel progetto. Il riepilogo copre i controlli elencati e le geometrie nominali dello studio.
+
+La prova in browser parte da tre voci, naviga da tastiera ai tre controlli, corregge asse e parafango, poi salva e riapre il progetto. Verificati 390, 720 e 1366 px e Chrome con zoom reale al 200% (720 px CSS, DPR 2). Lo screen reader resta da verificare.

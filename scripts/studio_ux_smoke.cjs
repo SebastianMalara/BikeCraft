@@ -2896,6 +2896,52 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   await assertNoHorizontalOverflow(page);
 }
 
+async function exerciseProjectChecks(page) {
+  const checks = page.locator('#project-checks');
+  const summary = checks.locator('summary');
+  assert.equal(await checks.isHidden(), true);
+  const fixture = path.join(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const sample = JSON.parse(await fs.readFile(fixture, 'utf8'));
+  sample.fenders = {rear:{fixed_inner_radius_mm:320}};
+  sample.rack = {deck_height_mm:315};
+  const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:'checks.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(sample)),
+  }));
+  await openPanel(page, 'panel-project', 'Enter');
+  assert.equal(await summary.innerText(), 'Controlli da rivedere (3)');
+  await summary.press('Enter');
+  await checks.getByRole('button', {name:'Diametro asse forcella da specificare'}).press('Enter');
+  const axle = page.locator('#front-end-fork_axle_diameter_mm');
+  assert.equal(await axle.evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), loaded.document);
+  await editAndReadPreview(page, () => axle.fill(String(sample.wheels.front.axle_diameter_mm)));
+  await openPanel(page, 'panel-project', 'Enter');
+  assert.equal(await summary.innerText(), 'Controlli da rivedere (2)');
+  if (await checks.getAttribute('open') === null) await summary.press('Enter');
+  await checks.getByRole('button', {name:'Sovrapposizione del portapacchi'}).press('Enter');
+  assert.equal(await page.locator('#rack-open').evaluate(el => el === document.activeElement), true);
+  await openPanel(page, 'panel-project', 'Enter');
+  await checks.getByRole('button', {name:'Sovrapposizione con la gomma (Parafango posteriore)'}).press('Enter');
+  const fender = page.locator('#fender-rear');
+  assert.equal(await fender.evaluate(el => el === document.activeElement), true);
+  await fender.press('Enter');
+  const editor = page.locator('#fender-dialog');
+  await editor.locator('summary').press('Enter');
+  await editor.getByLabel(/Raggio interno fisso/).fill('');
+  const corrected = await editAndReadPreview(page, () => editor.getByRole('button', {name:'Salva parafango'}).press('Enter'));
+  await openPanel(page, 'panel-project', 'Enter');
+  assert.equal(await summary.innerText(), 'Controlli da rivedere (1)');
+  const saved = page.waitForEvent('download');
+  await page.locator('#save').press('Enter');
+  const file = await saved;
+  const bytes = await fs.readFile(await file.path());
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
+    name:file.suggestedFilename(), mimeType:'application/json', buffer:bytes,
+  }));
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), corrected.document);
+  await assertNoHorizontalOverflow(page);
+}
+
 async function exerciseProjectEnglish(page) {
   const switchLanguage = async value => {
     await page.locator('#open-preferences').press('Enter');
@@ -9100,6 +9146,9 @@ async function run() {
     projectEnglishPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(projectEnglishPage);
     await projectEnglishPage.goto(studioUrl.href);
+    await waitUntilReady(projectEnglishPage);
+    await exerciseProjectChecks(projectEnglishPage);
+    await projectEnglishPage.reload();
     await waitUntilReady(projectEnglishPage);
     await exerciseProjectEnglish(projectEnglishPage);
     await projectEnglishPage.close();
