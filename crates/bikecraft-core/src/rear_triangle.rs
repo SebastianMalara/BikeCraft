@@ -215,6 +215,8 @@ pub struct Stay {
     pub wall_mm: f64,
     pub start_offset_mm: P,
     pub end_offset_mm: P,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub end_on_dropout: bool,
     #[serde(default)]
     pub bends: Vec<Bend>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -402,6 +404,12 @@ impl RearTriangle {
             let plate = x.abs() < d.plate_length_mm / 2.
                 && z.abs() < d.plate_height_mm / 2.
                 && (0. ..=d.plate_thickness_mm).contains(&outward);
+            if s.end_on_dropout && (d.mode != "fixed" || d.hub_seat_diameter_mm.is_some() || !plate)
+            {
+                return invalid(&format!(
+                    "{role}: Declared dropout endpoint requires a fixed plate without a hub recess and an endpoint on the plate"
+                ));
+            }
             let hood = s
                 .dropout_flange
                 .as_ref()
@@ -453,6 +461,7 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
                 wall_mm: wall,
                 start_offset_mm: start,
                 end_offset_mm: [18., 0., 0.],
+                end_on_dropout: false,
                 bends: vec![],
                 dropout_flange: None,
             },

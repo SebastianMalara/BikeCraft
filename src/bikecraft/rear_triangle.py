@@ -1,7 +1,7 @@
 """Parametric generic rear frame construction; dimensions are study geometry."""
 import math
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 class StrictModel(BaseModel):
     model_config=ConfigDict(extra='forbid', allow_inf_nan=False)
@@ -89,6 +89,7 @@ class Stay(StrictModel):
     wall_mm: float=Field(gt=0,lt=20)
     start_offset_mm: tuple[float,float,float]
     end_offset_mm: tuple[float,float,float]
+    end_on_dropout: StrictBool=Field(default=False,exclude_if=lambda value: not value)
     bends: list[Bend]=Field(default_factory=list,max_length=3)
     dropout_flange: DropoutFlange|None=Field(default=None,exclude_if=lambda value: value is None)
     @field_validator('diameter_mm','wall_mm',mode='before')
@@ -163,6 +164,8 @@ class RearTriangle(StrictModel):
             side, outward = ('left',y) if role.endswith('_left') else ('drive',-y)
             in_outline = abs(x)<d.plate_length_mm/2 and abs(z)<d.plate_height_mm/2
             plate = in_outline and 0<=outward<=d.plate_thickness_mm
+            if stay.end_on_dropout and (d.mode != 'fixed' or d.hub_seat_diameter_mm is not None or not plate):
+                raise ValueError(f'{role}: Declared dropout endpoint requires a fixed plate without a hub recess and an endpoint on the plate')
             hood = stay.dropout_flange.cylinder if stay.dropout_flange else d.hoods.get(side)
             if not plate and not (hood and hood.inward_limit_mm<=outward<=hood.outward_limit_mm
                                   and math.hypot(x-hood.center_x_mm,z-hood.center_z_mm)<hood.diameter_mm/2):

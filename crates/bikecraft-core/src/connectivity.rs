@@ -74,8 +74,8 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
         for (role, stay) in &rear.stays {
             let id = format!("rear_{role}");
             add(&mut members, &id, &id, "declared_rear_geometry");
-            // Offsets are expressed relative to datum frames; they are not
-            // declarations that an endpoint contacts a modeled host.
+            // Offsets always record their abstract coordinate reference.
+            // Only the opt-in, validated endpoint adds a plate connection.
             let host = if role.starts_with("chain_") {
                 "bb"
             } else {
@@ -91,6 +91,14 @@ pub fn report(spec: &FrameSpec) -> CoreResult<Value> {
             anchors.push(json!({"member":id,"endpoint":"end",
                 "host":format!("rear_dropout_reference_{side}"),
                 "host_kind":"abstract_datum","offset_mm":stay.end_offset_mm}));
+            if stay.end_on_dropout {
+                link(
+                    &mut links,
+                    &id,
+                    &format!("rear_dropout_{side}"),
+                    "declared_dropout_endpoint",
+                );
+            }
             if stay
                 .dropout_flange
                 .as_ref()

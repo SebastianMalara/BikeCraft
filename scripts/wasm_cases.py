@@ -94,6 +94,10 @@ def main():
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
     add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
     add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})
+    declared_dropout_mixte = copy.deepcopy(curved_mixte)
+    for role in ('chain_left','seat_left'):
+        declared_dropout_mixte['rear_triangle']['stays'][role]['end_on_dropout'] = True
+    add('declared-dropout-mixte-connectivity', 'frame.connectivity', {'document':declared_dropout_mixte})
     legacy_road = json.loads((FIXTURES / 'legacy_road.json').read_text())
     add('legacy-road-normalize', 'document.normalize', {'document':legacy_road})
     add('legacy-road-solve', 'frame.solve', {'document':legacy_road})
@@ -1542,6 +1546,11 @@ def main():
         expected_link = {f'extra_tube_longherone-{side}', f'rear_chain_{side}'}
         if not any({link['a'], link['b']} == expected_link for link in mixte_links):
             raise RuntimeError('The mixte is missing its declared rear host on the ' + side + ' side')
+    dropout_graph = by_label['declared-dropout-mixte-connectivity']['result']
+    plate_links = [{edge['a'], edge['b']} for edge in dropout_graph['connections']
+                   if edge['basis'] == 'declared_dropout_endpoint']
+    if plate_links != [{'rear_chain_left','rear_dropout_left'}, {'rear_seat_left','rear_dropout_left'}]:
+        raise RuntimeError('Declared stay ends must connect only to the corresponding dropout')
     if by_label['rear-chain-host-missing']['ok'] or not by_label['rear-chain-host-bent']['ok']:
         raise RuntimeError('Rear-chain host must reject missing geometry and follow declared bends')
     if by_label['cargo-generated-bag-area-open-frame-rejected']['ok']:

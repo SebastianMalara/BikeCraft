@@ -120,7 +120,22 @@ non dimostra che componenti reali siano separati.
 Le estremità dei foderi espliciti sono descritte tramite offset da datum BB,
 sella e forcellini: questi offset non dichiarano di per sé un collegamento a un
 corpo, quindi compaiono in `anchors` come riferimenti astratti e non aggiungono
-archi. Solo i ponticelli collegano i foderi loro ospiti nel grafo nominale.
+archi. I ponticelli collegano i foderi loro ospiti. Per dichiarare un
+collegamento nominale tra l’estremità di un fodero e la piastra dello stesso
+lato, imposta `end_on_dropout: true` nella riga del fodero in
+`rear_triangle.stays` tramite il documento o `project.geometry`.
+È ammesso per piastre fisse senza incasso mozzo, con l’estremità
+entro il profilo e lo spessore della piastra e fuori dal foro asse.
+Un’estremità sostenuta solo dalla cuffia non basta. Il rapporto
+aggiunge `declared_dropout_endpoint` e conserva l’ancoraggio al
+datum. Il valore omesso o falso lascia invariato il grafo precedente.
+
+Nella [fixture mixte con fodero curvo](../../examples/mixte-curved-host-study.json),
+la prova attiva la dichiarazione su `chain_left` e `seat_left`. I
+due foderi si connettono alla stessa piastra senza cambiare geometria.
+La piastra opposta e l’asse astratto restano distinti. Il CAD verifica
+i corpi separati, senza attestare contatto dell’intera sezione, sgolatura
+o giunzione.
 
 I foderi del modello semplificato sono indicati come
 `simplified_rear_stay_proxy`; il proxy di ingombro del vecchio yoke non è un

@@ -774,6 +774,87 @@ MIXTE_REAR = FIXTURE.with_name('mixte-rear-stay-study.json')
 CURVED_MIXTE = FIXTURE.with_name('mixte-curved-host-study.json')
 
 
+def _declare_left_dropout(document):
+    rear = document['rear_triangle']
+    for role in ('chain_left','seat_left'):
+        rear['stays'][role]['end_on_dropout'] = True
+    return document
+
+
+@pytest.mark.asyncio
+async def test_declared_dropout_joins_only_same_side_plate_without_changing_geometry(tmp_path):
+    legacy = json.loads(CURVED_MIXTE.read_text())
+    raw = _declare_left_dropout(copy.deepcopy(legacy))
+    before = native_runtime.run('frame.solve', {'document':legacy})
+    after = native_runtime.run('frame.solve', {'document':raw})
+    normalized = native_runtime.run('document.normalize', {'document':raw})['document']
+    stays = normalized['geometry']['rear_triangle']['stays']
+    assert stays['chain_left']['end_on_dropout'] is stays['seat_left']['end_on_dropout'] is True
+    assert 'end_on_dropout' not in stays['chain_drive']
+    edited = native_runtime.run('project.geometry', {'document':normalized,
+        'changes':{'reach':normalized['geometry']['reach'] + 5}})['document']
+    assert edited['geometry']['rear_triangle']['stays'] == stays
+    assert after['rear_triangle'] == before['rear_triangle']
+    assert after['extra_tubes'] == before['extra_tubes']
+    reference = solve(FrameSpec.model_validate(raw))
+    assert reference['rear_triangle']['stays']['chain_left']['end_mm'] == pytest.approx(
+        before['rear_triangle']['stays']['chain_left']['end_mm'])
+    graph = native_runtime.run('frame.connectivity', {'document':raw})
+    baseline = native_runtime.run('frame.connectivity', {'document':legacy})
+    assert graph['anchors'] == baseline['anchors']
+    added = [link for link in graph['connections'] if link not in baseline['connections']]
+    assert len(added) == 2 and all(link['basis'] == 'declared_dropout_endpoint' for link in added)
+    assert [{link['a'],link['b']} for link in added] == [
+        {'rear_chain_left','rear_dropout_left'}, {'rear_seat_left','rear_dropout_left'},
+    ]
+    assert any({'rear_chain_left','rear_seat_left','rear_dropout_left'} <= set(group)
+               and 'rear_dropout_drive' not in group for group in graph['components'])
+    assert any(group == ['rear_dropout_drive'] for group in graph['components'])
+
+    source = tmp_path/'mixte.json'
+    source.write_text(json.dumps(raw))
+    env = {**os.environ,'PYTHONPATH':str(FIXTURE.parents[1]/'src')}
+    cli = json.loads(subprocess.check_output([
+        sys.executable,'-m','bikecraft.cli','connectivity',str(source),
+    ], env=env, text=True))
+    params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
+    async with stdio_client(params) as (reader,writer), ClientSession(reader,writer) as session:
+        await session.initialize()
+        mcp = await session.call_tool('frame_connectivity', {'document':raw})
+        assert not mcp.isError
+        assert decode_result(mcp) == cli == graph
+
+
+@pytest.mark.parametrize('scenario', ['outside','bore','hood_only','slider','recess'])
+def test_declared_dropout_endpoint_rejects_unsupported_edits_atomically(scenario):
+    from bikecraft.specifications import from_geometry
+    raw = _declare_left_dropout(json.loads(CURVED_MIXTE.read_text()))
+    document = from_geometry(FrameSpec.model_validate(raw)).model_dump(mode='json')
+    original = copy.deepcopy(document)
+    rear = copy.deepcopy(document['geometry']['rear_triangle'])
+    stay = rear['stays']['chain_left']
+    if scenario in ('outside','hood_only'):
+        stay['end_offset_mm'][0] = 30
+        if scenario == 'hood_only':
+            rear['dropouts']['hoods'] = {'left':dict(diameter_mm=16, center_x_mm=30,
+                center_z_mm=0, inward_limit_mm=0, outward_limit_mm=8)}
+            legacy = copy.deepcopy(rear)
+            legacy['stays']['chain_left'].pop('end_on_dropout')
+            FrameSpec.model_validate({**raw,'rear_triangle':legacy})
+    elif scenario == 'bore':
+        stay['end_offset_mm'][0] = 0
+    elif scenario == 'slider':
+        rear['dropouts']['mode'] = 'slider'
+    else:
+        rear['dropouts']['hub_seat_diameter_mm'] = 15
+    message = 'axle slot' if scenario == 'bore' else 'Declared dropout endpoint requires a fixed plate'
+    with pytest.raises(ValueError,match=message):
+        FrameSpec.model_validate({**raw,'rear_triangle':rear})
+    with pytest.raises(native_runtime.NativeCoreError,match=message):
+        native_runtime.run('project.geometry', {'document':document,'changes':{'rear_triangle':rear}})
+    assert document == original
+
+
 @pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
 @pytest.mark.parametrize('fraction', [0, .37, 1])
 def test_declared_straight_stay_hosts_follow_member_and_reject_changes(stay, fraction):
@@ -878,10 +959,14 @@ async def test_mixte_two_sided_stay_hosts_cli_mcp_atomic(tmp_path):
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
 @pytest.mark.parametrize('fixture', [MIXTE_REAR, CURVED_MIXTE], ids=['straight','curved'])
 async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path, fixture):
-    spec=FrameSpec.model_validate_json(fixture.read_text()); frame=solve(spec)
+    raw = json.loads(fixture.read_text())
+    if fixture == CURVED_MIXTE:
+        _declare_left_dropout(raw)
+    spec=FrameSpec.model_validate(raw); frame=solve(spec)
     study=await build_frame(spec,root=tmp_path); folder=Path(study['directory'])
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
-    assert {'rear_chain_left','rear_chain_drive','extra_tube_longherone_left','extra_tube_longherone_drive'} <= bodies.keys()
+    assert {'rear_chain_left','rear_chain_drive','extra_tube_longherone_left','extra_tube_longherone_drive',
+            'rear_dropout_left','rear_dropout_drive'} <= bodies.keys()
     for tube in frame['extra_tubes']:
         name='extra_tube_'+tube['id'].replace('-','_')
         measure=json.loads((folder/(name+'-measure.json')).read_text())
