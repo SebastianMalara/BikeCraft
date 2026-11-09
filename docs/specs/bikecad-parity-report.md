@@ -56,6 +56,10 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#10**. Lo studio di sterzata confronta le sagome di mani e leve con i cilindri nominali della pompa da telaio installata. Il rapporto separa la posa dai limiti sull’intervallo. [Contratto](steering-study.md#mani-leve-e-borracce-sul-telaio)
 - **#13**. Misure indipendenti del PDF, DXF e CSV verificano scala digitale, contorni interni ed esterni e riferimenti di attrezzaggio. La misura su carta resta aperta. [Procedura](miter-templates.md#geometria-e-scala)
 - **#18**. I controlli da rivedere sono raggiungibili accanto allo stato del progetto. Il riepilogo include la sovrapposizione laterale della ruota posteriore con piantone o scatola movimento. [Flusso e prove](studio-ux.md#controlli-da-rivedere)
+- **#14**. CLI e MCP confrontano le misure dichiarate e l’incertezza dei due fori IS della forcella con le quote pubblicate da SRAM. Il controllo riguarda interasse e diametri. Assi, piani di montaggio e compatibilità con adattatore o pinza richiedono verifiche separate. [Contratto](disc-brake-assembly.md#fori-dellattacco-is-della-forcella-secondo-sram)
+- **#18**. Studio può scegliere una modifica precedente dalla cronologia della sessione e usarla come riferimento per la vista laterale. La selezione lascia intatti progetto corrente, Annulla e Ripeti. [Flusso](drawing-comparison.md#studio)
+- **#20**. CLI e MCP esportano uno studio CAD long-john con secondo tubo sterzo e rinvio alla posa calcolata. Verificati volumi, posizioni e riapertura SolidCraft e STEP. Giunti, costruzione, ruote e struttura sono fuori dal modello nominale. [Contratto](bakfiets-study.md#studio-cad-nominale-long-john)
+- **#38**. Il controllo della wheel installata confronta documenti legacy e import CSV/BCAD selezionati su CLI, MCP e Studio, e registra impronte dei binari e limiti delle prove. La copertura completa e la dismissione del riferimento Python rimangono aperte. [Contratto](core-wasm-studio.md)
 
 ## Stato per famiglia
 
