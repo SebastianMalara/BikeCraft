@@ -4852,6 +4852,7 @@ async function exerciseCadPreview(page) {
   assert.equal(await measure.evaluate(node=>node.open),false);
   await measure.locator('summary').press('Enter');
   assert.equal(await measure.getByText('Approximate 3D distance: 80 mm').count(),1);
+  assert.equal(await measure.locator('#cad-preview-measure-bodies').isHidden(),true);
   assert.equal(await measure.getByText('First: X -40, Y -10, Z -10 mm').count(),1);
   const firstVertex = measure.getByRole('combobox',{name:'First vertex'});
   const second = measure.getByRole('combobox',{name:'Second vertex'});
@@ -4881,6 +4882,55 @@ async function exerciseCadPreview(page) {
   assert.equal(await dialog.locator('#cad-preview-measure').evaluate(node=>node.open),false);
   await dialog.locator('#cad-preview-measure summary').press('Enter');
   await dialog.getByText('Approximate 3D distance: 80 mm').waitFor();
+  await page.keyboard.press('Escape');
+}
+
+async function exerciseCadBodyMeasurement(page) {
+  await setBuildTestEnglish(page);
+  const mesh = [
+    'o front', 'v 0 0 0', 'v 4 0 0', 'v 0 3 0', 'vn 0 0 1', 'f 1//1 2//1 3//1',
+    'o rear', 'v 10 5 2', 'v 14 5 2', 'v 10 8 2', 'f 4//1 5//1 6//1',
+    'o empty',
+  ].join('\n');
+  await page.route('**/api/build/start', route => route.fulfill({
+    json:{job_id:'body-test',status:'complete',input_sha256:'c'.repeat(64),
+      attempt:1,body_count:2,download:{mesh:'/download/body-test/mesh'}},
+  }));
+  await page.route('**/download/body-test/mesh', route => route.fulfill({body:mesh}));
+  await page.locator('#build').press('Enter');
+  const entry = page.locator('#open-cad-preview');
+  await entry.waitFor();
+  await entry.press('Enter');
+  const dialog = page.locator('#cad-preview-dialog');
+  const measure = dialog.locator('#cad-preview-measure');
+  const group = measure.locator('#cad-preview-measure-bodies');
+  const ready = dialog.getByRole('status').filter({hasText:'Preview of the generated revision.'});
+  await ready.waitFor();
+  await measure.locator('summary').first().press('Enter');
+  await measure.getByText('Approximate 3D distance: 15 mm',{exact:true}).waitFor();
+  assert.equal(await group.getAttribute('open'),null);
+  await group.locator('summary').press('Space');
+  const first = group.getByRole('combobox',{name:'First body'});
+  const second = group.getByRole('combobox',{name:'Second body'});
+  await group.locator('summary').press('Tab');
+  assert.equal(await first.evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(await first.locator('option').allTextContents(),['Whole mesh','front','rear']);
+  await first.selectOption({label:'rear'});
+  await second.selectOption({label:'front'});
+  await measure.getByText('Approximate 3D distance: 8.06 mm',{exact:true}).waitFor();
+  await measure.getByText('First: X 10, Y 5, Z 2 mm',{exact:true}).waitFor();
+  await measure.getByText('Second: X 4, Y 0, Z 0 mm',{exact:true}).waitFor();
+  await second.selectOption({label:'rear'});
+  await group.locator('summary').press('Enter');
+  await measure.getByText('Approximate 3D distance: 4 mm',{exact:true}).waitFor();
+  await assertNoHorizontalOverflow(page);
+  assert.ok(await dialog.evaluate(node=>node.scrollWidth <= node.clientWidth + 1));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  await entry.press('Enter');
+  await ready.waitFor();
+  await measure.locator('summary').first().press('Enter');
+  await measure.getByText('Approximate 3D distance: 15 mm',{exact:true}).waitFor();
   await page.keyboard.press('Escape');
 }
 
@@ -9426,6 +9476,13 @@ async function run() {
     await cadPreviewPage.goto(studioUrl.href);
     await waitUntilReady(cadPreviewPage);
     await exerciseCadPreview(cadPreviewPage);
+    const cadBodyPage = await browser.newPage({viewport:{width:390,height:844}});
+    cadBodyPage.on('pageerror', error => pageErrors.push(error.message));
+    await observePreview(cadBodyPage);
+    await cadBodyPage.goto(studioUrl.href);
+    await waitUntilReady(cadBodyPage);
+    await exerciseCadBodyMeasurement(cadBodyPage);
+    await cadBodyPage.close();
     await cadPreviewPage.close();
     for (const exercise of [exerciseBuildJobs, exerciseBuildUpdates]) {
       const buildContext = await browser.newContext({viewport:{width:390,height:844}});

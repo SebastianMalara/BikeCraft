@@ -1,4 +1,4 @@
-import {bindMessage, number} from "./i18n.js";
+import {bindMessage, localizedOption, number} from "./i18n.js";
 import {sectionSegments} from "./cad-section.js";
 
 const maxFaces = 450_000;
@@ -14,6 +14,18 @@ function bodyColor(name) {
   return material.metal;
 }
 
+function extendExtrema(extrema, buffer, offset) {
+  for (let axis = 0; axis < 3; axis++) {
+    const value = buffer[offset + axis];
+    for (let side = 0; side < 2; side++) {
+      const index = axis * 2 + side, previous = extrema[index];
+      if (!previous || (side ? value > previous[axis] : value < previous[axis])) {
+        extrema[index] = [buffer[offset], buffer[offset + 1], buffer[offset + 2]];
+      }
+    }
+  }
+}
+
 export function parseCadMesh(source) {
   const faces = [...source.matchAll(/^f[ \t]/gm)].length;
   if (!faces || faces > maxFaces) throw new Error("Invalid CAD mesh face count");
@@ -21,10 +33,14 @@ export function parseCadMesh(source) {
   const first = [Infinity, Infinity, Infinity];
   const last = [-Infinity, -Infinity, -Infinity];
   const buffer = new Float32Array(faces * 27);
+  const extrema = Array(6).fill(null), bodies = [];
+  let body = {name:"", extrema:Array(6).fill(null)};
   let cursor = 0, color = material.metal;
   for (const line of source.split(/\r?\n/)) {
     if (line.startsWith("o ")) {
-      color = bodyColor(line.slice(2).toLowerCase());
+      const name = line.slice(2).trim();
+      body = {name, extrema:Array(6).fill(null)};
+      color = bodyColor(name.toLowerCase());
     } else if (/^v[n]?[ \t]/.test(line)) {
       const [kind, ...coordinates] = line.trim().split(/\s+/);
       const values = coordinates.map(Number);
@@ -42,6 +58,7 @@ export function parseCadMesh(source) {
     } else if (/^f[ \t]/.test(line)) {
       const indices = line.trim().split(/\s+/).slice(1);
       if (indices.length !== 3) throw new Error("Invalid CAD mesh triangle");
+      if (!body.extrema[0]) bodies.push(body);
       for (const index of indices) {
         const [vertex, , normal] = index.split("/");
         const v = vertices[Number(vertex) - 1], n = normals[Number(normal) - 1];
@@ -49,6 +66,9 @@ export function parseCadMesh(source) {
         buffer.set(v, cursor);
         buffer.set(n, cursor + 3);
         buffer.set(color, cursor + 6);
+        // Ties keep the first referenced vertex in the coordinates sent to WebGL.
+        extendExtrema(extrema, buffer, cursor);
+        extendExtrema(body.extrema, buffer, cursor);
         cursor += 9;
       }
     }
@@ -56,21 +76,7 @@ export function parseCadMesh(source) {
   const center = first.map((value, axis) => (value + last[axis]) / 2);
   const radius = Math.hypot(...last.map((value, axis) => value - center[axis]));
   if (!(radius > 0 && Number.isFinite(radius))) throw new Error("Invalid CAD mesh bounds");
-  // Only vertices actually referenced by triangles count; use the same float32
-  // coordinates sent to WebGL. Ties retain the first rendered vertex.
-  const extrema = Array(6).fill(null);
-  for (let i = 0; i < buffer.length; i += 9) {
-    for (let axis = 0; axis < 3; axis++) {
-      const value = buffer[i + axis];
-      for (const side of [0, 1]) {
-        const index = axis * 2 + side, previous = extrema[index];
-        if (!previous || (side ? value > previous[axis] : value < previous[axis])) {
-          extrema[index] = [buffer[i], buffer[i + 1], buffer[i + 2]];
-        }
-      }
-    }
-  }
-  return {buffer, center, radius, first, last, extrema};
+  return {buffer, center, radius, first, last, extrema, bodies};
 }
 
 const vertexSource = `
@@ -227,6 +233,7 @@ export function bindCadPreview({entry, dialog, current}) {
   const reversedInput = byId("section-reverse");
   const measurePanel = byId("measure");
   const pointA = byId("measure-a"), pointB = byId("measure-b");
+  const bodiesPanel = byId("measure-bodies"), bodyA = byId("measure-body-a"), bodyB = byId("measure-body-b");
   const coordsA = byId("measure-coords-a"), coordsB = byId("measure-coords-b");
   const distance = byId("measure-distance"), delta = byId("measure-delta");
   let renderer, controller, source, drag, mesh;
@@ -276,13 +283,44 @@ export function bindCadPreview({entry, dialog, current}) {
 
   function updateMeasurement() {
     if (!mesh) return;
-    const a = mesh.extrema[Number(pointA.value)], b = mesh.extrema[Number(pointB.value)];
+    const point = (vertex, body) => (mesh.bodies[body.value]?.extrema ?? mesh.extrema)[Number(vertex.value)];
+    const a = point(pointA, bodyA), b = point(pointB, bodyB);
     const differences = b.map((value, i) => value - a[i]);
     const coords = point => () => ({x:number(point[0], 2), y:number(point[1], 2), z:number(point[2], 2)});
     bindMessage(coordsA, "cadPreview.measure.coordsA", coords(a));
     bindMessage(coordsB, "cadPreview.measure.coordsB", coords(b));
     bindMessage(delta, "cadPreview.measure.delta", coords(differences));
     bindMessage(distance, "cadPreview.measure.distance", () => ({distance:number(Math.hypot(...differences), 2)}));
+  }
+
+  function resetMeasurement() {
+    const labels = new Set();
+    const duplicates = new Set();
+    for (const {name} of mesh.bodies) {
+      if (labels.has(name)) duplicates.add(name);
+      labels.add(name);
+    }
+    for (const control of [bodyA, bodyB]) {
+      const options = document.createDocumentFragment();
+      options.append(localizedOption("cadPreview.measure.whole", ""));
+      mesh.bodies.forEach(({name}, index) => {
+        if (!name) {
+          options.append(localizedOption("cadPreview.measure.unnamed", String(index), {index:index + 1}));
+        } else {
+          const option = document.createElement("option");
+          option.value = String(index);
+          option.textContent = duplicates.has(name) ? name + " · " + (index + 1) : name;
+          options.append(option);
+        }
+      });
+      control.replaceChildren(options);
+      control.value = "";
+    }
+    measurePanel.open = bodiesPanel.open = false;
+    bodiesPanel.hidden = mesh.bodies.length <= 1;
+    pointA.value = "0";
+    pointB.value = "1";
+    updateMeasurement();
   }
 
   async function load() {
@@ -301,10 +339,7 @@ export function bindCadPreview({entry, dialog, current}) {
       renderer ??= createRenderer(canvas);
       renderer.load(mesh);
       canvas.hidden = controls.hidden = sectionPanel.hidden = measurePanel.hidden = false;
-      measurePanel.open = false;
-      pointA.value = "0";
-      pointB.value = "1";
-      updateMeasurement();
+      resetMeasurement();
       sectionPanel.open = sectionEnabled.checked = reversedInput.checked = false;
       axisInput.value = "2";
       reset();
@@ -331,6 +366,7 @@ export function bindCadPreview({entry, dialog, current}) {
   });
   byId("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     controller?.abort();
     controller = drag = mesh = undefined;
     renderer?.clear();
@@ -338,8 +374,9 @@ export function bindCadPreview({entry, dialog, current}) {
   byId("reset").addEventListener("click", reset);
   byId("in").addEventListener("click", () => scaleBy(1.2));
   byId("out").addEventListener("click", () => scaleBy(1 / 1.2));
-  pointA.addEventListener("change", updateMeasurement);
-  pointB.addEventListener("change", updateMeasurement);
+  for (const control of [pointA, pointB, bodyA, bodyB]) {
+    control.addEventListener("change", updateMeasurement);
+  }
   sectionEnabled.addEventListener("change", () => updateSection());
   axisInput.addEventListener("change", setSectionAxis);
   positionInput.addEventListener("input", () => updateSection({outline: false}));

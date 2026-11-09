@@ -917,3 +917,15 @@ l’opzione via automazione del browser. Restano la selezione da tastiera nel
 menu nativo e la prova con screen reader. Verificato Chrome con zoom effettivo
 al 200% e viewport CSS di 720 px. Una prova separata su un job SolidCraft reale
 confronta la distanza visualizzata con le coordinate dei vertici nell’OBJ.
+
+### Distanze fra singoli corpi nella mesh
+
+Quando la mesh contiene più corpi, **Limita ai singoli corpi** parte chiuso
+dentro il dettaglio delle misure. Ogni estremo può riferirsi all’intera mesh
+o a uno dei corpi effettivamente triangolati. Chiudere il dettaglio conserva
+la scelta, mentre riaprire l’anteprima ripristina la mesh intera. I nomi
+provengono dall’OBJ della revisione mostrata. Una prova separata in Chrome
+confronta la distanza fra due corpi di un job SolidCraft reale con le coordinate
+dei vertici referenziati dall’OBJ. Verificati focus, mobile, desktop e zoom
+reale 200%. La misura resta approssimata e vale per la mesh della revisione
+mostrata.
