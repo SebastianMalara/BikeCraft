@@ -45,13 +45,15 @@ def test_rear_beam_plan_reuses_dropout_centres_and_abstract_axle():
     support = beam['rear_support']
     plan = make_freecad_plan(document)
     assert plan['profile'] == 'explicit-beam-graph-rear-v1'
-    assert len(plan['bodies']) == 10
+    assert len(plan['bodies']) == 9
     names = {body['name'] for body in plan['bodies']}
-    assert names == set(beam['modeled_bodies'])
+    assert names == set(beam['modeled_bodies']) - {'beam_rear_axle'}
     assert names == {'Head_tube_PROXY', 'BB_shell_PROXY', 'extra_tube_beam_front',
                      'extra_tube_chain_left', 'extra_tube_chain_drive',
                      'extra_tube_rear_left', 'extra_tube_rear_drive',
-                     'rear_dropout_left', 'rear_dropout_drive', 'beam_rear_axle'}
+                     'rear_dropout_left', 'rear_dropout_drive'}
+    assert 'beam_rear_axle' not in names
+    assert plan['datums']['rear_axle']['origin_mm'] == support['dropouts']['rear_axle_mm']
     left, drive = (next(body for body in plan['bodies'] if body['name'] ==
                         'rear_dropout_' + side) for side in ('left', 'drive'))
     assert left['origin'] == [support['dropouts']['carrier_origin_mm'][0],
@@ -61,10 +63,8 @@ def test_rear_beam_plan_reuses_dropout_centres_and_abstract_axle():
                                support['dropouts']['drive_reference_y_mm'],
                                support['dropouts']['carrier_origin_mm'][2]]
     assert left['y_axis'] == [0, 0, -1] and drive['y_axis'] == [0, 0, 1]
-    axle = next(body for body in plan['bodies'] if body['name'] == 'beam_rear_axle')
-    assert axle['start'] == support['axle']['start_mm']
-    assert axle['end'] == support['axle']['end_mm']
     assert not any('bridge' in name or 'axle_join' in name for name in names)
+    assert plan['datums']['rear_axle']['origin_mm'] == support['dropouts']['rear_axle_mm']
     assert FIXTURE.read_text() == before
 
 
@@ -74,7 +74,7 @@ def test_real_freecad_rear_beam_fcstd_and_step_reopen(tmp_path):
     document = fixture()
     plan = make_freecad_plan(document)
     native = build_freecad(document, tmp_path / 'beam-rear.FCStd')
-    assert native['profile'] == plan['profile'] and len(native['bodies']) == 10
+    assert native['profile'] == plan['profile'] and len(native['bodies']) == 9
     support = json.loads(FIXTURE.read_text())
     for body in plan['bodies']:
         if body['kind'] == 'dropout_plate':
@@ -85,11 +85,10 @@ def test_real_freecad_rear_beam_fcstd_and_step_reopen(tmp_path):
             expected_volume = (body['length'] * body['height'] * body['thickness']
                               - math.pi * (body['hole_diameter'] / 2) ** 2 * body['thickness'])
             assert native['bodies'][body['name']]['volume_mm3'] == pytest.approx(expected_volume)
-    axle = native['bodies']['beam_rear_axle']
-    assert axle['volume_mm3'] == pytest.approx(math.pi * (11.8 / 2) ** 2 * 162)
+    assert 'beam_rear_axle' not in native['bodies']
     step = build_freecad_step(document, tmp_path / 'beam-rear.step')
     assert step['profile'] == plan['profile'] and step['units'] == 'mm'
-    assert step['solid_count'] == step['validated_bodies'] == 10
+    assert step['solid_count'] == step['validated_bodies'] == 9
     assert step['matching'] == 'geometry_multiset'
 
 
@@ -102,7 +101,7 @@ async def test_real_freecad_rear_beam_cli_and_mcp(tmp_path):
     report = json.loads(subprocess.check_output(
         [sys.executable, '-m', 'bikecraft.cli', 'freecad-build', str(FIXTURE), str(target)],
         env=env, text=True, timeout=120))
-    assert report['profile'] == 'explicit-beam-graph-rear-v1' and len(report['bodies']) == 10
+    assert report['profile'] == 'explicit-beam-graph-rear-v1' and len(report['bodies']) == 9
     params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
         await session.initialize()

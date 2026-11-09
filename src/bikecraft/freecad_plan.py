@@ -216,12 +216,9 @@ def _beam_freecad_plan(document):
                 'thickness': dropouts['plate_thickness_mm'],
                 'hole_diameter': dropouts['axle_diameter_mm'],
             })
-        axle = rear['axle']
-        axle_length = norm(sub(axle['end_mm'], axle['start_mm']))
-        bodies.append(_revolution('beam_rear_axle', axle['start_mm'], axle['end_mm'],
-                                  [[0, 0], [0, axle['diameter_mm'] / 2],
-                                   [axle_length, axle['diameter_mm'] / 2], [axle_length, 0]]))
-    expected = set(beam['modeled_bodies'])
+    # The FreeCAD profile covers frame members only. The rear axle remains the
+    # abstract datum from the reference interfaces and is not modeled as a body.
+    expected = set(beam['modeled_bodies']) - {'beam_rear_axle'}
     actual = {body['name'] for body in bodies}
     if expected != actual:
         raise ValueError('FreeCAD beam body inventory differs from the beam CAD plan.')

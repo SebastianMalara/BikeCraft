@@ -137,8 +137,10 @@ beam senza piantone: canotto, scatola movimento e tubi beam. La fixture
 
 Il profilo `explicit-beam-graph-rear-v1` aggiunge il supporto posteriore
 dichiarato di [`beam-plate-path-study.json`](../../examples/beam-plate-path-study.json):
-due piastre forcellino e l'asse separato, senza ponti fra le piastre e senza
-ruota o mozzo. La fixture è riaperta con dieci corpi e dieci solidi STEP; il
+due piastre forcellino come corpi separati, senza ponti fra loro e senza ruota
+o mozzo. L'asse resta un datum di `rear_support`, non un solido del profilo:
+l'inventario atteso è `modeled_bodies` meno `beam_rear_axle`, nove corpi per
+questa fixture. La fixture è riaperta con nove corpi e nove solidi STEP; il
 telaio ordinario senza piantone resta un contratto di sola connettività.
 
 La risoluzione dei membri usa il core nativo; la validazione del percorso e

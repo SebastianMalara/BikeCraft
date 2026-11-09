@@ -54,12 +54,17 @@ bikecraft freecad-step examples/beam-plate-path-study.json beam-rear.step
 ```
 
 Il profilo aggiunge le due piastre `rear_dropout_left` e `rear_dropout_drive`
-e l'asse separato `beam_rear_axle`, tutti corpi distinti. Le piastre usano il
-centro forcellino, lo spessore e il foro dichiarati; l'asse resta astratto e
-non crea un ponte fra le piastre. Il profilo accetta solo forcellini fissi,
-senza asola slider o sede mozzo; altre varianti vengono rifiutate. Sono esclusi mozzo, ruota, perni, filetti,
-saldature e resistenza. La fixture è riaperta con dieci corpi e dieci solidi
-STEP. Il telaio ordinario seatless non è ancora un profilo costruttivo
+come corpi distinti. L'asse `beam_rear_axle` resta un datum astratto di
+`rear_support` e non viene esportato come solido, coerentemente con il
+perimetro dei soli membri del telaio. L'inventario atteso è quindi
+`modeled_bodies` meno `beam_rear_axle`: nove corpi per questa fixture. Le
+piastre usano il centro forcellino, lo spessore e il foro dichiarati e non
+creano un ponte fra loro. Il profilo accetta solo forcellini fissi, senza
+asola slider o sede mozzo; altre varianti vengono rifiutate. Sono esclusi
+mozzo, ruota, perni, filetti, saldature e resistenza. La fixture è riaperta con
+nove corpi e nove solidi STEP.
+
+Il telaio ordinario seatless non è ancora un profilo costruttivo
 completo: la sola connettività non basta per esportarlo. La fixture mixte base
 (`mixte-study.json`) era già esportabile con il profilo `frame` e non viene
 ripetuta come caso nuovo; il carro dichiarato di `mixte-rear-stay-study.json`
