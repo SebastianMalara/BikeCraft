@@ -49,6 +49,28 @@ def _oval_loft(body):
     return outer.cut(inner).removeSplitter()
 
 
+def _custom_fillet(body):
+    solids = []
+    for segment in body['segments']:
+        station = segment['station']
+        section = station['section']
+        if body['major'] is None:
+            profile = _annulus(V(*station['origin_mm']), V(*station['tangent']),
+                               section['width_mm'], section['wall_mm'])
+        else:
+            outer, inner = (Part.Face(_oval_wire(station, body['major'], hollow))
+                            for hollow in (False, True))
+            profile = outer.cut(inner).Faces[0]
+        if segment['kind'] == 'arc':
+            solid = profile.revolve(V(*segment['center_mm']), V(*segment['normal']),
+                                    math.degrees(segment['angle_rad']))
+        else:
+            solid = profile.extrude(V(*segment['end_mm']) - V(*segment['start_mm']))
+        solids.append(solid)
+    first, middle, last = solids
+    return first.fuse(middle).fuse(last).removeSplitter()
+
+
 def _bent_tube(body):
     samples = [V(*point) for point in body['samples']]
     start, entry, exit, end = samples[0], samples[1], samples[-2], samples[-1]
@@ -120,7 +142,8 @@ def build(plan, path):
         if body['kind'] == 'bb_shell':
             feature = _bottom_bracket(document, body)
         else:
-            shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft}[body['kind']](body)
+            shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
+                     'custom_fillet': _custom_fillet}[body['kind']](body)
             feature = document.addObject('Part::Feature', name)
             feature.Shape = shape
         feature.Label = name

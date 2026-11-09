@@ -46,6 +46,93 @@ def _custom_profile_frame():
     return document
 
 
+def _constant_fillet_frame():
+    document = _fixture('road')
+    document['geometry']['tube_overrides'] = {
+        name: {'stock_length_mm':900, 'trim_start_mm':12, 'reverse':True, 'roll_deg':roll,
+               'source':'FreeCAD constant fillet witness',
+               'bends':[{'fraction':.5, 'offset_mm':25, 'radius_mm':80}],
+               'stations':[dict(s_mm=s, kind=kind, width_mm=width, height_mm=height, wall_mm=.8)
+                           for s in (0,900)]}
+        for name, kind, width, height, roll in (
+            ('top_tube','oval',26,36,-23), ('down_tube','round',36,36,37))
+    }
+    return document
+
+
+@pytest.mark.parametrize('scenario', ['taper','multiple','ambiguous'])
+def test_freecad_rejects_unverified_curved_profile(scenario):
+    document = _constant_fillet_frame()
+    stock = document['geometry']['tube_overrides']['top_tube']
+    if scenario == 'taper':
+        stock['stations'][1]['width_mm'] += 1
+    elif scenario == 'multiple':
+        stock['bends'] = [{'fraction':.3,'offset_mm':15,'radius_mm':80},
+                          {'fraction':.65,'offset_mm':-12,'radius_mm':75}]
+    else:
+        for station in stock['stations']:
+            station['height_mm'] = 26.0000001
+    with pytest.raises(ValueError, match='constant section and one certified planar bend'):
+        make_freecad_plan(document)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
+                    reason='Requires a local FreeCAD Python runtime')
+async def test_constant_custom_fillet_cli_mcp_and_reopened_roll(tmp_path):
+    document = _constant_fillet_frame()
+    plan = make_freecad_plan(document)
+    bodies = {body['name']:body for body in plan['bodies']}
+    for name, major in [('top_tube','v'), ('down_tube',None)]:
+        body = bodies[name]
+        assert body['kind'] == 'custom_fillet' and body['major'] == major
+        assert [segment['kind'] for segment in body['segments']] == ['line','arc','line']
+    source, destination = tmp_path/'project.json', tmp_path/'curved.FCStd'
+    source.write_text(json.dumps(document))
+    cli = json.loads(subprocess.check_output([
+        sys.executable, '-m', 'bikecraft.cli', 'freecad-build', str(source), str(destination),
+    ], text=True, timeout=120))
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR':str(tmp_path/'mcp')}
+    async with stdio_client(StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'],
+                                                  env=env)) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            response = await session.call_tool('freecad_build', {'document':document})
+            assert not response.isError, response.content
+            mcp = decode_result(response)
+    assert cli['bodies'] == mcp['bodies']
+    solved = run('frame.solve', {'document':document})['tubing']
+    for name, diameters in [('top_tube',(26,36)), ('down_tube',(36,36))]:
+        a,b = [value/2 for value in diameters]
+        expected_volume = math.pi*(a*b-(a-.8)*(b-.8))*solved[name]['path']['length_mm']
+        assert cli['bodies'][name]['volume_mm3'] == pytest.approx(expected_volume, abs=1e-6)
+
+    arc = solved['top_tube']['path']['segments'][1]
+    sample = next(s for s in solved['top_tube']['sections'] if arc['s0_mm'] < s['s_mm'] < arc['s1_mm'])
+    probe = tmp_path/'probe.py'
+    probe.write_text("""import json, sys
+import FreeCAD as App
+import Part
+doc = App.openDocument(sys.argv[1])
+shape = doc.getObject(sys.argv[2]).Shape
+shape.check(True)
+sample = json.loads(sys.argv[3])
+origin = App.Vector(*sample['origin_mm'])
+radii = []
+for key in ('axis_u','axis_v'):
+    ray = Part.makeLine(origin, origin + 30 * App.Vector(*sample[key]))
+    radii.append(sorted((point.Point-origin).Length for point in shape.section(ray).Vertexes))
+print(json.dumps(radii))
+""")
+    for result in (cli,mcp):
+        path = Path(result['path'])
+        assert result['sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+        measurements = run_freecad_script(probe, [str(path), result['bodies']['top_tube']['object'], json.dumps(sample)])
+        u, v = json.loads(measurements.stdout)
+        assert u == pytest.approx([12.2,13], abs=1e-7)
+        assert v == pytest.approx([17.2,18], abs=1e-7)
+
+
 def test_freecad_plan_declares_scope_and_uses_resolved_reference_frames():
     plan = make_freecad_plan(_fixture('road'))
     assert plan['units'] == 'mm'

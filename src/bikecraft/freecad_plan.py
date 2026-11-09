@@ -4,9 +4,9 @@ from .geometry import norm, sub
 from .tubing_cad import section_envelope
 
 
-_FRAME_SCOPE = ('FreeCAD requires tubular chainstays and supports custom profiles only for straight '
-                'round or oval tubes with distinct stations and a fixed major axis, '
-                'without sleeves or a custom rear triangle.')
+_FRAME_SCOPE = ('FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. '
+                'Custom round or oval profiles require distinct stations and a fixed major axis for ovals. '
+                'A curved profile must have a constant section and one certified planar bend.')
 
 
 def _round_profile(length, diameter, walls):
@@ -29,14 +29,45 @@ def _constant_tube(name, path, diameter, wall):
     return _revolution(name, start, end, _round_profile(length, diameter, [(0, wall), (length, wall)]))
 
 
+def _oval_major(sections, separation=0.):
+    if all(section['width_mm'] - section['height_mm'] > separation for section in sections):
+        return 'u'
+    if all(section['height_mm'] - section['width_mm'] > separation for section in sections):
+        return 'v'
+    raise ValueError(_FRAME_SCOPE)
+
+
+def _custom_fillet(name, tube):
+    segments = tube['path']['segments']
+    if ([segment['kind'] for segment in segments] != ['line', 'arc', 'line']
+            or tube['minimum_section_wall_exact_mm'] is None):
+        raise ValueError(_FRAME_SCOPE)
+    section = tube['stations'][0]['section']
+    kind = section['kind']
+    if kind == 'round' and section['width_mm'] == section['height_mm']:
+        major = None
+    elif kind == 'oval':
+        # Keep a clear distinction between the ellipse's two geometric axes.
+        major = _oval_major([section], separation=1e-6)
+    else:
+        raise ValueError(_FRAME_SCOPE)
+    samples = {sample['s_mm']: sample for sample in tube['sections']}
+    return {'name': name, 'kind': 'custom_fillet', 'major': major,
+            'segments': [{**segment, 'station': samples[segment['s0_mm']]} for segment in segments],
+            'volume_mm3': tube['volume_mm3']}
+
+
 def _custom_tube(name, tube, stock):
     path, stations = tube['path'], tube['stations']
     trim = tube['trim_start_mm']
     material_positions = [stock['stock_length_mm'] - station['s_mm'] if stock['reverse'] else station['s_mm']
                           for station in stock['stations']]
     interior_count = sum(trim < position < trim + path['length_mm'] for position in material_positions)
-    if (len(path['segments']) != 1 or path['segments'][0]['kind'] != 'line' or
-            tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count):
+    if tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count:
+        raise ValueError(_FRAME_SCOPE)
+    if len(path['segments']) != 1:
+        return _custom_fillet(name, tube)
+    if path['segments'][0]['kind'] != 'line':
         raise ValueError(_FRAME_SCOPE)
     kind = stations[0]['section']['kind']
     if kind == 'round':
@@ -46,12 +77,7 @@ def _custom_tube(name, tube, stock):
         return _revolution(name, segment['start_mm'], segment['end_mm'], [*outer, *reversed(inner)])
     if kind == 'oval':
         sections = [station['section'] for station in stations]
-        if all(section['width_mm'] > section['height_mm'] for section in sections):
-            major = 'u'
-        elif all(section['height_mm'] > section['width_mm'] for section in sections):
-            major = 'v'
-        else:
-            raise ValueError(_FRAME_SCOPE)
+        major = _oval_major(sections)
         bbox = section_envelope(tube)
         return {'name': name, 'kind': 'oval_loft', 'major': major, 'stations': stations,
                 'volume_mm3': tube['volume_mm3'], 'bbox_mm': [bbox['min'], bbox['max']]}

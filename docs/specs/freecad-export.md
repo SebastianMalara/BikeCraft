@@ -41,6 +41,12 @@ inesistente. Sono stati riaperti sia il telaio sia l’assieme con avantreno.
   devono rimanere distinte. Il tondo usa una rivoluzione assiale. L'ovale
   usa due loft rigati sulle stazioni risolte con sottrazione della cavità.
   Sono verificati ingombri, volume e topologia dopo la riapertura.
+- I profili personalizzati tondi e ovali supportano anche un raccordo
+  planare certificato tra due tratti tangenti, con sezione e parete
+  costanti lungo il taglio. L'ovale richiede assi distinti di oltre
+  0,000001 mm. FreeCAD estrude e ruota gli anelli sulle sezioni risolte,
+  fonde i tre solidi e verifica volume, ingombri alla riapertura e BOP.
+  Curve multiple e profili curvi variabili restano fuori da questo ambito.
 - Il profilo assieme aggiunge cerchi, pneumatici e mozzi nominali sulle
   posizioni risolte delle due ruote. Quando presente, l’avantreno comprende
   gli inviluppi cilindrici risolti di forcella, serie sterzo, attacco e manubrio.
