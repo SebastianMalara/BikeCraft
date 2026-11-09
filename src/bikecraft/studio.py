@@ -57,6 +57,7 @@ ASSETS = {
     "/lean.js": ("lean.js", "text/javascript; charset=utf-8"),
     "/power-unit.js": ("power-unit.js", "text/javascript; charset=utf-8"),
     "/tandem.js": ("tandem.js", "text/javascript; charset=utf-8"),
+    "/beam-study.js": ("beam-study.js", "text/javascript; charset=utf-8"),
     "/bakfiets.js": ("bakfiets.js", "text/javascript; charset=utf-8"),
     "/steering.js": ("steering.js", "text/javascript; charset=utf-8"),
     "/fork-travel.js": ("fork-travel.js", "text/javascript; charset=utf-8"),
@@ -327,7 +328,8 @@ def make_server(document, port, shared_archive_relay=None):
                         path = target['path']; data = path.read_bytes()
                         manifest_bytes=target['manifest'].read_bytes()
                         if (hashlib.sha256(manifest_bytes).hexdigest()!=target['manifest_sha256'] or
-                                hashlib.sha256(data).hexdigest()!=target['artifact_sha256']):
+                                hashlib.sha256(data).hexdigest()!=target['artifact_sha256'] or
+                                ('document' in target and hashlib.sha256(target['document'].read_bytes()).hexdigest()!=target['document_sha256'])):
                             raise JobNotFound('Artefatto non disponibile.')
                     self.send_data(200, data, "application/octet-stream", filename=path.name)
                 except JobNotFound:
@@ -350,6 +352,7 @@ def make_server(document, port, shared_archive_relay=None):
                 "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry",
                 "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
+                "/api/beam-document", "/api/beam-build",
             }:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
@@ -424,6 +427,46 @@ def make_server(document, port, shared_archive_relay=None):
                     else:
                         raise ValueError('Documento motore e batteria non valido.')
                     self.reply(200, {'study': source.model_dump(mode='json')})
+                    return
+                if self.path == "/api/beam-document":
+                    from .beam_study import load_beam_document
+                    if set(payload) != {'study'}:
+                        raise ValueError('Documento beam non valido.')
+                    source, solved = load_beam_document(payload['study'])
+                    self.reply(200, {'study':source.model_dump(mode='json'), 'beam':solved})
+                    return
+                if self.path == "/api/beam-build":
+                    from .beam_study import BeamStudyDocument, build_beam
+                    if set(payload) != {'study','core'}:
+                        raise ValueError('Richiesta beam non valida.')
+                    if not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or payload['core'] != resource_metadata['core']:
+                        self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
+                        return
+                    if not build_lock.acquire(blocking=False):
+                        self.reply(409, {'error':'È già in corso una generazione SolidCraft.'})
+                        return
+                    try:
+                        result = asyncio.run(build_beam(payload['study']))
+                        folder=Path(result['directory']); manifest_path=folder/'manifest.json'
+                        manifest_bytes=manifest_path.read_bytes(); manifest=json.loads(manifest_bytes)
+                        manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest()
+                        document_bytes=(folder/'document.json').read_bytes()
+                        if (hashlib.sha256(document_bytes).hexdigest() != manifest.get('document_sha256') or
+                                json.loads(document_bytes) != BeamStudyDocument.model_validate(payload['study']).model_dump(mode='json')):
+                            raise ValueError('Il documento generato non corrisponde allo studio aperto.')
+                        prefix=f"/download/{secrets.token_urlsafe(18)}"; downloads={}
+                        for kind, filename in (('native','frame.solidcraft'),('step','frame.step')):
+                            path=Path(result[kind]); entry=manifest['artifacts'].get(filename)
+                            data=path.read_bytes()
+                            if path.resolve() != (folder/filename).resolve() or not entry or len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
+                                raise ValueError('Artefatto non valido nel manifest.')
+                            downloads[kind]=f'{prefix}/{kind}'
+                            artifacts[downloads[kind]]={'path':path,'artifact_sha256':entry['sha256'],
+                                                       'manifest':manifest_path,'manifest_sha256':manifest_sha256,
+                                                       'document':folder/'document.json','document_sha256':manifest['document_sha256']}
+                        self.reply(200, {'body_count':result['body_count'], 'download':downloads})
+                    finally:
+                        build_lock.release()
                     return
                 if self.path == "/api/tandem-document":
                     from .tandem_document import create_tandem_document, load_tandem_document

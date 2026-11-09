@@ -1219,3 +1219,14 @@ prima della conferma. Un percorso incompatibile lascia il progetto invariato e
 indica quale canale controllare. Modificare destinazione invalida l'anteprima.
 Il preset conserva posa, canali e percorsi e non certifica il componente reale.
 [Contratto](component-library.md#guida-cavo-esterna-associata-a-un-id)
+
+### Studio beam separato
+
+Il comando è nel dettaglio chiuso **Topologia del telaio**. Il dialogo apre
+un documento beam già esistente, mostra corpi dichiarati e datum posteriore
+astratto e avvia su richiesta una build locale sincrona. I link compaiono solo
+dopo verifica degli artefatti. Errori e occupazione consentono di riprovare;
+chiudere durante la build non ferma il processo e la risposta tardiva non viene
+applicata a una successiva apertura. Il progetto corrente e la cronologia
+restano invariati. Provati da tastiera errore e recupero, risposta tardiva,
+reflow e zoom; il dialogo non è stato verificato con screen reader.

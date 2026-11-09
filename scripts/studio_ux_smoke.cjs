@@ -4139,6 +4139,99 @@ async function exerciseTandem(page) {
   await page.waitForFunction(()=>document.activeElement?.id==='open-tandem');
 }
 
+async function exerciseBeamStudyDocument(page) {
+  const road=path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
+  await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(road));
+  await editAndReadPreview(page,()=>page.locator('#field-reach').fill('400'));
+  const current=await page.evaluate(()=>window.__lastPreview.document);
+  const undo=await page.locator('#undo-edit').isEnabled();
+  const fixture=JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/explicit-beam-study.json'),'utf8'));
+  await openPanel(page,'panel-tubes','Enter');
+  const topology=page.locator('#topology-details');
+  if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  await page.locator('#open-beam-study').press('Enter');
+  const dialog=page.locator('#beam-study-dialog'), input=dialog.locator('#beam-study-file');
+  assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+  await input.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await dialog.locator('#beam-study-error').filter({hasText:'Documento beam non valido'}).waitFor();
+  await page.route('**/api/beam-document',route=>route.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-error').filter({hasText:'Validazione non disponibile'}).waitFor();
+  let releaseFocus,startedFocus; const focusStarted=new Promise(resolve=>{startedFocus=resolve}),focusHeld=new Promise(resolve=>{releaseFocus=resolve});
+  await page.route('**/api/beam-document',async route=>{startedFocus();await focusHeld;await route.continue();},{times:1});
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await focusStarted; await dialog.locator('#beam-study-close').focus(); releaseFocus();
+  await dialog.locator('#beam-study-result').waitFor();
+  assert.equal(await dialog.locator('#beam-study-close').evaluate(el=>document.activeElement===el),true);
+  let release,started; const begun=new Promise(resolve=>{started=resolve}),held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/beam-document',async route=>{started();await held;await route.continue();},{times:1});
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await begun; await dialog.locator('#beam-study-close').press('Enter'); await dialog.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'open-beam-study');
+  await page.locator('#open-beam-study').press('Enter');
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/beam-document')); release();await response;
+  assert.equal(await dialog.locator('#beam-study-result').isHidden(),true);
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-result').waitFor();
+  assert.equal(await dialog.locator('#beam-study-bodies > li').count(),8);
+  assert.match(await dialog.locator('#beam-study-axle').innerText(),/X .* mm.*Y .* mm.*Z .* mm/);
+  assert.match(await dialog.innerText(),/datum non rappresenta un asse fisico/);
+  await page.route('**/api/beam-build',route=>route.fulfill({status:409,json:{code:'core_mismatch',error:'version'}}),{times:1});
+  await dialog.locator('#beam-study-build').press('Enter');
+  await dialog.locator('#beam-study-error').filter({hasText:'Ricarica Studio'}).waitFor();
+  await page.route('**/api/beam-build',route=>route.fulfill({status:503,json:{error:'offline'}}),{times:1});
+  await dialog.locator('#beam-study-build').press('Enter');
+  await dialog.locator('#beam-study-error').filter({hasText:'Generazione non riuscita'}).waitFor();
+  let finishBuild,startedBuild; const buildStarted=new Promise(resolve=>{startedBuild=resolve}),buildHeld=new Promise(resolve=>{finishBuild=resolve});
+  await page.route('**/api/beam-build',async route=>{startedBuild();await buildHeld;
+    await route.fulfill({json:{body_count:8,download:{native:'/download/old_token/native',step:'/download/old_token/step'}}});},{times:1});
+  await dialog.locator('#beam-study-build').press('Enter'); await buildStarted;
+  await dialog.locator('#beam-study-progress').filter({hasText:'Generazione CAD locale in corso'}).waitFor();
+  await dialog.locator('#beam-study-close').press('Enter'); await dialog.waitFor({state:'hidden'});
+  await page.locator('#open-beam-study').press('Enter');
+  const oldBuild=page.waitForResponse(r=>r.url().endsWith('/api/beam-build'));finishBuild();await oldBuild;
+  assert.equal(await dialog.locator('#beam-study-result').isHidden(),true);
+  assert.equal(await dialog.locator('#beam-study-downloads').isHidden(),true);
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-result').waitFor();
+  let sent;
+  await page.route('**/api/beam-build',async route=>{sent=route.request().postDataJSON();
+    if (process.env.BIKECRAFT_BEAM_REAL_JOB==='1') await route.continue();
+    else await route.fulfill({json:{body_count:8,download:{native:'/download/mock_token/native',step:'/download/mock_token/step'}}});
+  },{times:1});
+  await dialog.locator('#beam-study-build').press('Enter');
+  await dialog.locator('#beam-study-downloads').waitFor({state:'visible',timeout:300000});
+  assert.deepEqual(sent.study,fixture);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  assert.equal(await page.locator('#undo-edit').isEnabled(),undo);
+  if (process.env.BIKECRAFT_BEAM_REAL_JOB==='1') {
+    for (const kind of ['native','step']) {
+      const href=await dialog.locator('#beam-study-'+kind).getAttribute('href');
+      const response=await page.request.get(new URL(href,studioUrl).href);
+      assert.equal(response.status(),200); assert.ok((await response.body()).length>100);
+    }
+  }
+  await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await dialog.locator('#beam-study-close').press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'open-beam-study');
+  const previous=await editAndReadPreview(page,()=>page.locator('#undo-edit').press('Enter'));
+  assert.notDeepEqual(previous.document,current);
+  const redone=await editAndReadPreview(page,()=>page.locator('#redo-edit').press('Enter'));
+  assert.deepEqual(redone.document,current);
+  await page.locator('#open-preferences').press('Enter');
+  await page.locator('#preferences-ui-language').selectOption('en');
+  await page.locator('#preferences-save').press('Enter');
+  await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+  await page.locator('#open-beam-study').press('Enter');
+  await input.setInputFiles({name:'beam.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
+  await dialog.locator('#beam-study-result').waitFor();
+  assert.match(await dialog.innerText(),/Rear axle: abstract datum/);
+  assert.match(await dialog.innerText(),/No standard seat tube, seatpost, dropout/);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),current);
+  await dialog.locator('#beam-study-close').press('Enter');
+}
+
 async function exerciseTandemStudyDocument(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -10627,7 +10720,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
+    const focusedStudy = process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
+      : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--relative-joint-loop-only') ? exerciseRelativeJointLoop
       : process.argv.includes('--nominal-joint-loop-only') ? exerciseNominalJointLoop
       : process.argv.includes('--bakfiets-document-only') ? exerciseBakfietsStudyDocument

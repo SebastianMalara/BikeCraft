@@ -20,6 +20,7 @@ import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
+import {bindBeamStudy} from "./beam-study.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
 import {bindForkTravel} from "./fork-travel.js";
@@ -485,6 +486,12 @@ const componentLibrary = bindComponentLibrary({
   applyDocument: (document, onSuccess, onError) =>
     commitProjectEdit(undefined, {document}, {id:"library.applied"}, onSuccess, onError),
   download,
+});
+const beamStudy = bindBeamStudy({
+  entry: $("#open-beam-study"), dialog: $("#beam-study-dialog"),
+  currentDocument: () => documentState,
+  solve: payload => api("/api/beam-document", payload),
+  build: study => api("/api/beam-build", {study, core:coreResources.core}),
 });
 const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
@@ -3136,6 +3143,7 @@ function syncControls() {
   forkTravel.setReady(ready);
   bakfiets.setReady(ready);
   tandem.setReady(ready);
+  beamStudy.setReady(ready);
   powerUnit.setReady(ready);
   workshop.setReady(ready);
   miterCnc.setReady(ready);
@@ -3239,7 +3247,8 @@ async function api(path, payload) {
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
-      || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
+      || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
+  else if (path === "/api/beam-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();

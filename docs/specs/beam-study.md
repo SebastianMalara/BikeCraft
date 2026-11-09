@@ -36,8 +36,16 @@ bikecraft beam-document-build beam.json
 I corrispondenti strumenti MCP sono `beam_document_create`,
 `beam_document_load`, `beam_document_solve` e `beam_document_build`.
 La build è sincrona, usa il backend SolidCraft locale e riporta i percorsi
-ai file prodotti. Questo studio non è ancora disponibile nell'editor Studio né
-nel sistema di job persistenti.
+ai file prodotti. Non usa il sistema di job persistenti.
+
+In Studio, apri **Tubi e costruzione → Topologia del telaio → Apri studio
+beam** e scegli un documento beam JSON già creato. Il dialogo mostra i corpi
+dichiarati e la posizione dell'asse posteriore come datum astratto. Il comando
+**Genera CAD dello studio** offre SolidCraft e STEP dopo la verifica del
+manifest; il progetto aperto e la cronologia non cambiano. Se si chiude il
+dialogo durante la build, il processo locale continua, ma la risposta non
+viene associata a un dialogo successivo: riaprilo e riprova dopo la fine.
+Un errore lascia disponibile il documento dello studio per un nuovo tentativo.
 
 L'esempio termina i tubi posteriori presso posizioni di riferimento dell'asse,
 ma non modella forcellini, asse o ruota posteriore: non prova appoggio ruota,

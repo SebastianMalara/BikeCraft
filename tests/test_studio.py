@@ -648,3 +648,44 @@ def test_bakfiets_document_endpoint_validates_pose_and_requires_session(studio):
     assert request(studio, 'POST', '/api/bakfiets-document', {'study':invalid}, token)[0] == 422
     assert request(studio, 'POST', '/api/bakfiets-document', {'study':study,'extra':True}, token)[0] == 422
     assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_beam_endpoints_guard_session_and_verify_artifacts(studio,tmp_path,monkeypatch):
+    import hashlib
+    _, initial=request(studio,'GET','/api/project');token=initial['token']
+    study=json.loads(Path('examples/explicit-beam-study.json').read_text())
+    assert request(studio,'POST','/api/beam-document',{'study':study})[0]==403
+    status,loaded=request(studio,'POST','/api/beam-document',{'study':study},token)
+    assert status==200 and loaded['study']==study and len(loaded['beam']['modeled_bodies'])==8
+    invalid=json.loads(json.dumps(study));invalid['reference_assembly']['seating']['independent_fit_datum']=None
+    assert request(studio,'POST','/api/beam-document',{'study':invalid},token)[0]==422
+    assert request(studio,'POST','/api/beam-document',{'study':study,'extra':True},token)[0]==422
+    assert request(studio,'POST','/api/beam-build',{'study':study,'core':initial['core']})[0]==403
+    assert request(studio,'POST','/api/beam-build',{'study':study,'core':{}},token)==(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
+    files={'frame.solidcraft':b'native-model','frame.step':b'step-model'}
+    for name,data in files.items(): (tmp_path/name).write_bytes(data)
+    manifest={'artifacts':{name:{'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)} for name,data in files.items()}}
+    document_bytes=(json.dumps(study,indent=2)+'\n').encode()
+    (tmp_path/'document.json').write_bytes(document_bytes)
+    manifest['document_sha256']=hashlib.sha256(document_bytes).hexdigest()
+    (tmp_path/'manifest.json').write_text(json.dumps(manifest))
+    async def fake_build(payload):
+        assert payload==study
+        return {'directory':str(tmp_path),'native':str(tmp_path/'frame.solidcraft'),'step':str(tmp_path/'frame.step'),'body_count':8}
+    monkeypatch.setattr('bikecraft.beam_study.build_beam',fake_build)
+    code,result=request(studio,'POST','/api/beam-build',{'study':study,'core':initial['core']},token)
+    assert code==200 and result['body_count']==8 and set(result['download'])=={'native','step'}
+    native=result['download']['native']
+    assert request(studio,'GET',native,raw_response=True)[2]==b'native-model'
+    (tmp_path/'document.json').write_bytes(b'{}')
+    assert request(studio,'GET',result['download']['step'])[0]==404
+    (tmp_path/'document.json').write_bytes(document_bytes)
+    (tmp_path/'frame.solidcraft').write_bytes(b'tampered')
+    assert request(studio,'GET',native)[0]==404
+    (tmp_path/'frame.solidcraft').write_bytes(files['frame.solidcraft'])
+    wrong=json.loads(document_bytes);wrong['reference_assembly']['frame']['geometry']['reach']+=1
+    changed=json.dumps(wrong).encode();(tmp_path/'document.json').write_bytes(changed)
+    manifest['document_sha256']=hashlib.sha256(changed).hexdigest()
+    (tmp_path/'manifest.json').write_text(json.dumps(manifest))
+    assert request(studio,'POST','/api/beam-build',{'study':study,'core':initial['core']},token)[0]==422
+    assert request(studio,'GET','/api/project')[1]['document']==initial['document']

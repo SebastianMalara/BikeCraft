@@ -274,6 +274,7 @@
               <summary data-l10n="topology.title">Topologia del telaio</summary>
               <p></p>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
+              <button id="open-beam-study" type="button" disabled data-l10n="beam.open">Apri studio beam</button>
               <details id="connectivity-details">
                 <summary data-l10n="connectivity.title">Collegamenti nominali</summary>
                 <p data-l10n="connectivity.scope">Il rapporto considera solo i collegamenti dichiarati tra membri del telaio. I datum astratti non collegano materiale; i foderi proxy sono semplificati. Non verifica contatto, separazione fisica, saldature o resistenza. Ruote, forcella e altri componenti sono esclusi.</p>
@@ -1139,6 +1140,29 @@
         <button type="button" id="power-unit-export" disabled data-l10n="special.export">Scarica parametri JSON</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="beam-study-dialog" aria-labelledby="beam-study-title">
+    <h2 id="beam-study-title" data-l10n="beam.title">Studio beam separato</h2>
+    <p data-l10n="beam.help">Apri un documento beam esplicito. Il progetto corrente e la sua cronologia non cambiano.</p>
+    <p data-l10n="beam.scope">Nessun piantone, reggisella, forcellino, ruota, giunto o saldatura standard è modellato. Non sono verificati supporto sella, montaggio o resistenza.</p>
+    <label><span data-l10n="beam.file">Documento beam JSON</span><input id="beam-study-file" type="file" accept="application/json,.json"></label>
+    <p id="beam-study-progress" aria-hidden="true" hidden></p>
+    <p id="beam-study-status" role="status" aria-live="polite"></p>
+    <p id="beam-study-error" role="alert" class="dialog-error" hidden></p>
+    <section id="beam-study-result" hidden aria-labelledby="beam-study-inventory-title">
+      <h3 id="beam-study-inventory-title" data-l10n="beam.inventory">Corpi CAD dichiarati</h3>
+      <ul id="beam-study-bodies"></ul>
+      <h3 data-l10n="beam.axle">Asse posteriore: datum astratto</h3>
+      <p id="beam-study-axle"></p>
+      <p data-l10n="beam.axleHelp">Il datum non rappresenta un asse fisico, un forcellino o un attacco verificato.</p>
+      <button id="beam-study-build" type="button" data-l10n="beam.build">Genera CAD dello studio</button>
+      <p data-l10n="beam.buildHelp">La generazione locale continua se chiudi il dialogo; riaprilo e riprova quando è terminata.</p>
+      <div id="beam-study-downloads" hidden>
+        <a id="beam-study-native" data-l10n="beam.native">Scarica SolidCraft</a>
+        <a id="beam-study-step" data-l10n="beam.step">Scarica STEP</a>
+      </div>
+    </section>
+    <button id="beam-study-close" type="button" data-l10n="beam.close">Chiudi</button>
   </dialog>
   <dialog id="tandem-dialog" aria-labelledby="tandem-title">
     <form>
