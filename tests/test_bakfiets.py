@@ -17,6 +17,9 @@ from bikecraft.solidcraft import decode_result
 ROOT = Path(__file__).resolve().parents[1]
 ROAD = ROOT / 'tests/fixtures/core_contract/v1/road.json'
 ASSEMBLY = ROAD.with_name('assembly_flat.json')
+STEP_THROUGH = ROOT / 'examples/step-through-study.json'
+LONG_JOHN = ROOT / 'examples/bakfiets-long-john-study.json'
+LONG_JOHN_ANGLE = 32
 
 
 def payload(angle, options=None, fixture=ROAD):
@@ -51,10 +54,32 @@ def test_nonparallel_pose_and_ground_geometry():
                          (neutral['front_axle_mm'], config['front_tire_radius_mm'])):
         assert axle[0]*math.sin(theta) + axle[2]*math.cos(theta) - radius == pytest.approx(neutral['ground_z_mm'])
     assert neutral['wheelbase_ground_mm'] > 1400
-    step = run('project.bakfiets', payload(22, fixture=ROOT / 'examples/step-through-study.json'))
+    step = run('project.bakfiets', payload(22, fixture=STEP_THROUGH))
     assert step['state'] == 'solved' and step['pose']['fork_deg'] != 0
     assert [b-a for a,b in zip(neutral['bucket_min_mm'], neutral['bucket_max_mm'])] == pytest.approx(
         [config[key] for key in ('bucket_length_mm', 'bucket_width_mm', 'bucket_height_mm')])
+
+
+def test_long_john_study_fixture():
+    config = json.loads(LONG_JOHN.read_text())
+    result = run('project.bakfiets', payload(LONG_JOHN_ANGLE, config, STEP_THROUGH))
+    assert result['state'] == 'solved'
+    assert result['configuration'] == config
+    pose, neutral = result['pose'], result['neutral']
+    assert pose['fork_deg'] == pytest.approx(21.7814875592, abs=1e-8)
+    assert math.dist(result['input_pin_mm'], pose['fork_pin_mm']) == pytest.approx(
+        result['tie_rod_length_mm'], abs=1e-8)
+    assert abs(pose['front_axle_mm'][1]) > 10
+    assert neutral['rear_tire_radius_mm'] == 359
+    assert config['front_tire_radius_mm'] == 250
+    pitch = math.radians(neutral['ground_pitch_deg'])
+    for axle, radius in ((neutral['rear_axle_mm'], neutral['rear_tire_radius_mm']),
+                         (neutral['front_axle_mm'], config['front_tire_radius_mm'])):
+        assert axle[0]*math.sin(pitch) + axle[2]*math.cos(pitch) - radius == pytest.approx(
+            neutral['ground_z_mm'], abs=1e-8)
+    assert neutral['wheelbase_ground_mm'] == pytest.approx(1760.2248948132, abs=1e-6)
+    assert [b-a for a,b in zip(neutral['bucket_min_mm'], neutral['bucket_max_mm'])] == pytest.approx(
+        [670, 520, 340])
 
 
 def test_unreachable_pose_and_invalid_options():
@@ -71,20 +96,16 @@ def test_unreachable_pose_and_invalid_options():
 @pytest.mark.asyncio
 async def test_cli_and_mcp_read_only(tmp_path):
     env = {**os.environ, 'PYTHONPATH': str(ROOT / 'src'), 'BIKECRAFT_OUTPUT_DIR': str(tmp_path)}
-    config = {'fork_arm_mm': 92}
-    file = tmp_path / 'configuration.json'
-    file.write_text(json.dumps(config))
-    cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'bakfiets', str(ROAD),
-                          '--configuration', str(file), '--angle-deg', '23'],
+    config = json.loads(LONG_JOHN.read_text())
+    cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'bakfiets', str(STEP_THROUGH),
+                          '--configuration', str(LONG_JOHN), '--angle-deg', str(LONG_JOHN_ANGLE)],
                          check=True, text=True, capture_output=True, env=env)
     parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(parameters) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             assert any(tool.name == 'project_bakfiets' for tool in (await session.list_tools()).tools)
-            document = json.loads(ROAD.read_text())
-            result = await session.call_tool('project_bakfiets', {
-                'document':document, 'handlebar_deg':23, 'configuration':config})
+            result = await session.call_tool('project_bakfiets', payload(LONG_JOHN_ANGLE, config, STEP_THROUGH))
             assert not result.isError
             assert decode_result(result) == json.loads(cli.stdout)
             assert not list(tmp_path.glob('frame-*'))

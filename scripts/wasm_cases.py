@@ -52,9 +52,11 @@ def main():
         'stack':{'basis':'catalog','reference':'Catalog fixture','note':'Illustrative only'}}})
     add('evidence-invalid-reference', 'project.evidence', {'document':road, 'changes':{
         'reach':{'basis':'assumed'},'stack':{'basis':'measured'}}})
+    long_john = json.loads((ROOT / 'examples/bakfiets-long-john-study.json').read_text())
     for label, document, angle, options in [
         ('cargo-steering-neutral', road, 0, {}),
         ('cargo-steering-step-through', documents['step_through'], 22, {}),
+        ('cargo-long-john-study', documents['step_through'], 32, long_john),
         ('cargo-steering-turned', assembly, -43, {'handlebar_arm_mm':66, 'fork_arm_mm':92}),
         ('cargo-steering-unreachable', road, 65, {'handlebar_arm_mm':150, 'fork_arm_mm':25}),
         ('cargo-steering-invalid', road, 71, {}),

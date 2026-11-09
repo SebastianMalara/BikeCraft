@@ -18,4 +18,22 @@ bikecraft bakfiets progetto.json --configuration studio-bakfiets.json --angle-de
 
 Omettendo `--configuration` si usano i valori di studio. Su MCP, `project_bakfiets` riceve `document`, `configuration` facoltativa e `handlebar_deg`. `core_execute` espone la stessa operazione come `project.bakfiets`. I parametri sono validati nel core Rust usato da CLI, MCP e WebAssembly.
 
+## Esempio riproducibile
+
+L’esempio combina il [telaio step-through](../../examples/step-through-study.json)
+con una [configurazione sintetica a passo lungo](../../examples/bakfiets-long-john-study.json).
+Le due ruote hanno raggi nominali di 250 mm davanti e 359 mm dietro.
+Le leve misurano 65 e 88 mm e gli assi sono inclinati rispettivamente
+di 71° al manubrio e 79° alla forcella.
+
+```sh
+bikecraft bakfiets examples/step-through-study.json \
+  --configuration examples/bakfiets-long-john-study.json --angle-deg 32
+```
+
+A 32° di comando il tirante di circa 827,015 mm chiude la posa e la
+forcella ruota di circa 21,781°. L’interasse neutro a terra è circa
+1760,225 mm. Il cassone è un inviluppo di 670 × 520 × 340 mm.
+Le quote sono dichiarate per lo studio geometrico.
+
 P82 resta parziale. Lo studio tratta pose puntuali, tirante rigido, ruote nominali e ingombro del cassone. Restano telaio cargo come documento CAD completo, cerniere e finecorsa reali, interferenze lungo la corsa, verifica strutturale e confronto diretto con Pro. [Guida cargo BikeCAD](https://www.bikecad.ca/bakfiets)

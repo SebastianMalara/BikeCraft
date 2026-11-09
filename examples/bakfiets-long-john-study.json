@@ -1,0 +1,16 @@
+{
+  "front_offset_x_mm": 820,
+  "front_offset_z_mm": -105,
+  "front_head_angle_deg": 79,
+  "front_head_length_mm": 120,
+  "fork_length_mm": 315,
+  "fork_offset_mm": 37,
+  "front_tire_radius_mm": 250,
+  "handlebar_arm_mm": 65,
+  "fork_arm_mm": 88,
+  "bucket_offset_x_mm": 85,
+  "bucket_offset_z_mm": -125,
+  "bucket_length_mm": 670,
+  "bucket_width_mm": 520,
+  "bucket_height_mm": 340
+}
