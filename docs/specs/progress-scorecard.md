@@ -4,9 +4,14 @@ Questa scheda separa **stato delle issue**, **capacità BikeCraft** e **confront
 
 ## Snapshot delle issue
 
-Snapshot GitHub del 9 novembre 2026, dopo la chiusura di #38 e #33.
-**37 issue**, **27 chiuse** e **10 aperte**. Il conteggio esclude le pull request e misura lo stato
-amministrativo del backlog. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
+Snapshot GitHub del 9 novembre 2026, dopo la chiusura di #7, #13, #14 e #21
+e l'apertura di #111, #112 e #113. **40 issue**, **31 chiuse** e **9 aperte**.
+Il conteggio riguarda lo stato amministrativo del backlog e comprende soltanto
+le issue. [Issue del repository](https://github.com/SebastianMalara/BikeCraft/issues)
+
+La #21 copre personalizzazione, distribuzione e archivio nel perimetro
+verificato. La voce funzionale P88 rimane parziale per account individuali
+e ruoli granulari. [Issue #21](https://github.com/SebastianMalara/BikeCraft/issues/21)
 
 Il rapporto raggruppa 22 famiglie BC. In ciascuna è presente almeno una capacità parziale, compresa BC-019 per l’automazione BikeCraft. BC-020 include i tubi aggiuntivi, l’orizzontale facoltativo, studi di sterzo cargo e tandem e uno studio per motore, gearbox e batteria. BC-022 include i controlli dimensionali UCI e la simulazione CNC X/A. BC-013 comprende sgolature, dime in scala e quote d’officina generiche. [Rapporto di parità](bikecad-parity-report.md)
 
