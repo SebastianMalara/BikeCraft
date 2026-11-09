@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from zipfile import ZipFile
 
@@ -118,3 +119,13 @@ async def test_mcp_mounts_supplied_yoke_at_declared_rotated_datum(tmp_path, fixt
         assert len(content) == artifact['bytes']
     with ZipFile(report['native']) as archive:
         assert hashlib.sha256(archive.read(f'blobs/{digest}.step')).hexdigest() == digest
+    if fixture.endswith('/road.json'):
+        parameter_file = tmp_path / 'parameters.json'
+        target_file = tmp_path / 'target.json'
+        parameter_file.write_text(json.dumps(parameters))
+        target_file.write_text(json.dumps(target))
+        cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
+            fixture, str(tmp_path / 'input.step'), '--parameters', str(parameter_file),
+            '--target', str(target_file)], env=environment))
+        for key in ('measurement', 'placement', 'target_datum', 'matrix_row_major_3x4', 'evidence'):
+            assert cli[key] == report[key]

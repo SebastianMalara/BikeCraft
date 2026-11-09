@@ -16,7 +16,8 @@ from mcp.client.stdio import stdio_client
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
 from .project_tasks import YokeImport, _normalize, _yoke
-from .interfaces import Datum, PlacementRequest, place_component
+from .interfaces import Datum, PlacementRequest
+from . import native_runtime
 from .solidcraft import (
     BuildValidationError, _sha256, backend_identity, build_assembly,
     build_frame, decode_result, output_root,
@@ -146,9 +147,9 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
     _, measurement = await _yoke(original, parameters, data)
     if measurement['status'] != 'passed':
         raise ValueError('The supplied yoke dimensions exceed the declared tolerance.')
-    placement = place_component(PlacementRequest(
-        source=_declared_datum(parameters.metadata.datum, 'supplied_yoke'),
-        target=_declared_datum(target, 'frame_target')))
+    request = PlacementRequest(source=_declared_datum(parameters.metadata.datum, 'supplied_yoke'),
+                               target=_declared_datum(target, 'frame_target'))
+    placement = native_runtime.run('component.place', {'request': request.model_dump(mode='json')})
     matrix = [value for row in placement['matrix4x4'][:3] for value in row]
     project = load_project(original)
     executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')

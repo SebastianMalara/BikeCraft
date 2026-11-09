@@ -356,6 +356,11 @@ def _main():
     p.add_argument('path', type=Path); p.add_argument('--metadata', type=Path, required=True)
     p=sub.add_parser('mount-reference', help='Place a bundled STEP in a separate datum-aligned CAD study')
     p.add_argument('spec', type=Path); p.add_argument('component_id')
+    p=sub.add_parser('mount-yoke', help='Verify and position a supplied yoke STEP as a separate CAD reference')
+    p.add_argument('spec', type=Path)
+    p.add_argument('step', type=Path)
+    p.add_argument('--parameters', type=Path, required=True, help='STEP metadata and expected dimensions JSON')
+    p.add_argument('--target', type=Path, required=True, help='Target datum in frame coordinates JSON')
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
@@ -692,6 +697,16 @@ def _main():
     elif args.command=='mount-reference':
         from .reference_mount import mount_catalog_reference
         result = asyncio.run(mount_catalog_reference(json.loads(args.spec.read_text()), args.component_id))
+    elif args.command=='mount-yoke':
+        from .asset_verification import MAX_ASSET_BYTES
+        from .catalog_schema import AssetDatum
+        from .project_tasks import YokeImport
+        from .reference_mount import mount_supplied_yoke
+        parameters = YokeImport.model_validate_json(args.parameters.read_text())
+        target = AssetDatum.model_validate_json(args.target.read_text())
+        with args.step.open('rb') as stream:
+            data = stream.read(MAX_ASSET_BYTES + 1)
+        result = asyncio.run(mount_supplied_yoke(json.loads(args.spec.read_text()), parameters, target, data))
     elif args.command=='catalog-validate':
         catalog=Catalog.model_validate_json(args.path.read_text())
         result={'valid':True,'components':len(catalog.components),'tubes':len(catalog.tubes),'sources':len(catalog.sources)}

@@ -1,5 +1,10 @@
 """Atomic provenance edits use the same domain transaction in both engines."""
 import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -69,3 +74,30 @@ def test_native_reference_documents_match():
     native = native_runtime.execute(request)
     assert reference['ok'] and native['ok']
     assert native['result'] == reference['result']
+
+
+@pytest.mark.asyncio
+async def test_frame_evidence_cli_matches_mcp_and_preserves_source(tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    from bikecraft.solidcraft import decode_result
+
+    source = Path('tests/fixtures/core_contract/v1/assembly_flat.json')
+    original = source.read_bytes()
+    document = json.loads(original)
+    changes = {'reach': {'basis': 'measured', 'reference': 'Bench log 17'}}
+    change_file = tmp_path / 'sources.json'
+    change_file.write_text(json.dumps(changes))
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'frame-evidence',
+        str(source), str(change_file)], env=env))
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = await session.call_tool('project_evidence', {'document': document, 'changes': changes})
+            assert not result.isError
+            assert decode_result(result)['document'] == cli
+    assert cli['frame']['evidence']['reach'] == {'basis': 'measured', 'reference': 'Bench log 17', 'note': ''}
+    assert source.read_bytes() == original

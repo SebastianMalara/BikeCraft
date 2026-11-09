@@ -6,7 +6,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import StrictBool, StrictFloat
 from .templates import TemplateKind
 from .catalog import load_catalog, search, export_sqlite
-from .catalog_schema import Catalog, DimensionFilter
+from .catalog_schema import AssetDatum, Catalog, DimensionFilter
 from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
@@ -19,7 +19,6 @@ from .build_jobs import BuildJobs
 from .brake_evidence import BoltProjection, flat_mount_bolt_projection
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
-from .catalog_schema import AssetDatum
 from .reference_mount import ReferenceTarget, mount_catalog_reference, mount_supplied_yoke
 from . import native_runtime
 from .annotations import AnnotationList

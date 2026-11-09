@@ -45,6 +45,11 @@ def main():
     add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
     add('presets', 'project.presets', {})
+    add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
+        'reach':{'basis':'measured','reference':'Bench fixture'},
+        'stack':{'basis':'catalog','reference':'Catalog fixture','note':'Illustrative only'}}})
+    add('evidence-invalid-reference', 'project.evidence', {'document':road, 'changes':{
+        'reach':{'basis':'assumed'},'stack':{'basis':'measured'}}})
     for label, document, angle, options in [
         ('cargo-steering-neutral', road, 0, {}),
         ('cargo-steering-step-through', documents['step_through'], 22, {}),
