@@ -172,6 +172,15 @@ class RearISMountLug(BaseModel):
     hub_face_offset: ForkMountDimension | None = None
 
 
+class RearISClocking(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    rotor_diameter_mm: StrictFloat = Field(gt=0, le=1000)
+    angle_i_deg: StrictFloat = Field(ge=0, le=360)
+    uncertainty_deg: StrictFloat | None = Field(default=None, ge=0, le=180)
+    evidence: str | None = Field(default=None, max_length=500)
+
+
 class RearISMountReportInput(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -180,6 +189,7 @@ class RearISMountReportInput(BaseModel):
     spacing: ForkMountDimension | None = None
     lug_m: RearISMountLug | None = None
     lug_n: RearISMountLug | None = None
+    clocking: RearISClocking | None = None
 
 
 class FrontFlatThruSlotDimensions(BaseModel):
@@ -493,6 +503,28 @@ def is_fork_hole_dimensions(configuration=None, spacing=None, upper_bore=None, l
     }
 
 
+def _rear_is_clocking_report(mount, measurement):
+    minimum, maximum = (Decimal(56), None) if mount == 'chainstay' else (None, Decimal(201))
+    supported_rotor = 140 <= measurement.rotor_diameter_mm <= 203
+    interval = None
+    status = 'unknown'
+    if measurement.uncertainty_deg is not None:
+        angle = Decimal(str(measurement.angle_i_deg))
+        uncertainty = Decimal(str(measurement.uncertainty_deg))
+        interval = angle - uncertainty, angle + uncertainty
+        if supported_rotor and 0 <= interval[0] <= interval[1] <= 360:
+            status = _classification(interval, (measurement.evidence or '').strip(), minimum or 0, maximum)
+    return {
+        'source': {**REAR_IS_SOURCE, 'figure': 'C-077', 'page': 10, 'url': f'{REAR_IS_SOURCE["url"]}#page=10'},
+        'datum': 'Angle I, as drawn for the selected C-074 mount type.',
+        'published_rotor_range_mm': [140, 203],
+        'published_minimum_deg': float(minimum) if minimum is not None else None,
+        'published_maximum_deg': float(maximum) if maximum is not None else None,
+        'measurement': {**measurement.model_dump(), 'interval_deg': list(map(float, interval)) if interval else None},
+        'status': status,
+    }
+
+
 def rear_is_mount_interface_report(request: RearISMountReportInput):
     """Compare declared rear IS datums with the selected Shimano C-074 drawing."""
     def row(measurement, bounds, datum, *, signed=False):
@@ -534,8 +566,10 @@ def rear_is_mount_interface_report(request: RearISMountReportInput):
         'hub': request.hub,
         'dimensions': dimensions,
         'status': _overall_status(dimensions),
-        'scope': ('Selected archived drawing dimensions and declared uncertainty only. Clocking, '
-                  'face flatness, caliper envelope, rotor, adapter and safe installation require separate checks.'),
+        'clocking': _rear_is_clocking_report(request.mount, request.clocking) if request.clocking else None,
+        'scope': ('Selected archived drawing dimensions and optional angle I with declared uncertainty. '
+                  'Face flatness, caliper envelope, rotor compatibility, adapter and safe installation '
+                  'require separate checks.'),
     }
 
 

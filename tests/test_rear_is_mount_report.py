@@ -65,10 +65,33 @@ def test_boundaries_incomplete_evidence_and_wrong_hub_remain_distinct():
         report(payload)
 
 
+@pytest.mark.parametrize(('mount', 'angle', 'uncertainty', 'rotor', 'status', 'bounds'), [
+    ('seat_stay', 200, 1, 140, 'within', (None, 201)),
+    ('seat_stay', 201, .1, 180, 'unknown', (None, 201)),
+    ('seat_stay', 203, 1, 203, 'outside', (None, 201)),
+    ('chainstay', 57, 1, 180, 'within', (56, None)),
+    ('chainstay', 55, 0, 160, 'outside', (56, None)),
+    ('chainstay', 80, 0, 220, 'unknown', (56, None)),
+])
+def test_clocking_applies_only_the_published_one_sided_limit(mount, angle, uncertainty, rotor, status, bounds):
+    payload = mount_input(mount)
+    payload['clocking'] = {'rotor_diameter_mm': rotor, 'angle_i_deg': angle,
+                           'uncertainty_deg': uncertainty, 'evidence': 'Angle I on a synthetic frame'}
+    result = report(payload)
+    assert result['status'] == 'within'
+    clocking = result['clocking']
+    assert clocking['source']['figure'] == 'C-077'
+    assert clocking['source']['url'].endswith('#page=10')
+    assert clocking['status'] == status
+    assert (clocking['published_minimum_deg'], clocking['published_maximum_deg']) == bounds
+
+
 @pytest.mark.asyncio
 async def test_cli_and_mcp_report_the_same_independent_lug_failure(tmp_path):
     payload = mount_input()
     payload['lug_n']['axle_radius'] = measured(40.5)
+    payload['clocking'] = {'rotor_diameter_mm': 160, 'angle_i_deg': 80,
+                           'uncertainty_deg': 1, 'evidence': 'Angle I on a synthetic frame'}
     source = tmp_path / 'rear-is-datums.json'
     source.write_text(json.dumps(payload))
     environment = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
@@ -87,3 +110,4 @@ async def test_cli_and_mcp_report_the_same_independent_lug_failure(tmp_path):
     assert result['dimensions']['spacing']['status'] == 'within'
     assert result['dimensions']['lug_m']['status'] == 'within'
     assert result['dimensions']['lug_n']['dimensions']['axle_radius']['status'] == 'outside'
+    assert result['clocking']['status'] == 'within'

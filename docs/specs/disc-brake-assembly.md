@@ -463,11 +463,18 @@ scelta e mantenere il verso di K→J mostrato in sezione.
 (`seat_stay` o `chainstay`), `hub` (`135_qr`, `142_e_thru` o
 `148_e_thru`), `spacing`, `lug_m` e `lug_n`. Ogni aletta accetta
 `bore`, `axle_radius`, `thickness` e `hub_face_offset`.
-Ogni misura riporta `value_mm`, `uncertainty_mm` ed `evidence`.
+Ogni misura lineare riporta `value_mm`, `uncertainty_mm` ed `evidence`.
 Il rapporto distingue intervallo entro i limiti, interamente fuori
 oppure incerto. I datumi devono provenire da un rilievo dichiarato.
-Orientamento attorno all’asse, planarità, volumi richiesti da ciascuna
-pinza, adattatore, rotore e sicurezza del montaggio richiedono prove separate.
+Il gruppo facoltativo `clocking` confronta l’angolo I della stessa
+tavola con il limite unilaterale C-077, **massimo 201°** sui foderi
+alti o **minimo 56°** sui foderi bassi, per rotori da 140 a 203 mm.
+Il risultato angolare resta distinto da quello delle quote lineari.
+Indicare `rotor_diameter_mm`, `angle_i_deg`, `uncertainty_deg` ed
+`evidence`. Il rapporto non deduce l’angolo da una vista né esprime
+compatibilità con un rotore. Planarità, volumi richiesti da ciascuna pinza,
+adattatore e sicurezza del montaggio richiedono prove separate.
+[Tavola C-077](https://alexmeadetools.com/wp-content/uploads/2022/02/Website-Disc-Mount-Fixture-Instructions-with-Shimano-Drawings-2022-.pdf#page=10)
 Due provini sintetici sono stati riaperti e misurati in FreeCAD da STEP.
 Con interasse 51 mm e battute a 3,5 mm, l’aletta N da 7,5 mm rientra
 nel disegno e quella da 8,3 mm è fuori quota.

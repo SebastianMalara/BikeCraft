@@ -1120,7 +1120,8 @@ def brake_is_rear_mount_report(request: RearISMountReportInput) -> dict:
 
     Select the actual seat-stay or chainstay drawing and hub family. Supply
     measured values, symmetric uncertainty, and evidence. This dimension
-    check does not establish caliper clearance or installation safety.
+    check optionally reports angle I against C-077 separately from the
+    linear dimensions. Caliper clearance and installation safety are separate.
     """
     return rear_is_mount_interface_report(request)
 
