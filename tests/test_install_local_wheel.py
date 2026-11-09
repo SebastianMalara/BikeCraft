@@ -47,11 +47,17 @@ def test_success_uses_offline_snapshot_and_only_writes_completed_marker(tmp_path
         assert kwargs['env']['PIP_CONFIG_FILE'] == '/dev/null'
         assert 'PYTHONPATH' not in kwargs['env']
         if 'pip' in command:
-            assert '--no-index' in command and str(wheel) not in command
+            assert '--no-index' in command and '--only-binary=:all:' in command
+            assert str(wheel) not in command
             assert Path(command[-1]).read_bytes() == wheel.read_bytes()
         return subprocess.CompletedProcess(command, 0)
     monkeypatch.setattr(installer.subprocess, 'run', run)
-    monkeypatch.setattr(installer.subprocess, 'check_output', lambda *a, **k: project.read_bytes())
+    def normalize(command, **kwargs):
+        snapshot = Path(command[-1])
+        assert snapshot != project
+        assert snapshot.read_bytes() == project.read_bytes()
+        return snapshot.read_bytes()
+    monkeypatch.setattr(installer.subprocess, 'check_output', normalize)
     result = installer.install(wheel, digest, wheelhouse, destination, project)
     assert len(commands) == 3 and result['project_checked'] is True
     assert json.loads((destination/'BIKECRAFT-INSTALL-VERIFIED.json').read_text()) == result

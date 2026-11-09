@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -44,8 +45,8 @@ def install(wheel, expected, wheelhouse, destination, project=None):
     if destination.exists() or destination.is_symlink():
         raise ValueError('The destination already exists; choose a new environment.')
     if project is not None:
-        project = Path(project).resolve(strict=True)
-        original = json.loads(project.read_text(encoding='utf-8'))
+        project_text = Path(project).read_text(encoding='utf-8')
+        original = json.loads(project_text)
     env = clean_environment()
     with tempfile.TemporaryDirectory(prefix='bikecraft-wheel-update-') as temporary:
         temporary = Path(temporary)
@@ -59,17 +60,22 @@ def install(wheel, expected, wheelhouse, destination, project=None):
         try:
             subprocess.run([sys.executable, '-m', 'venv', str(destination)], check=True, cwd=temporary, env=env)
             python = destination / 'bin/python'
-            subprocess.run([str(python), '-I', '-m', 'pip', 'install', '--no-index', '--find-links',
+            subprocess.run([str(python), '-I', '-m', 'pip', 'install', '--no-index', '--only-binary=:all:', '--find-links',
                             str(wheelhouse.resolve()), str(snapshot)], check=True, cwd=temporary, env=env)
             subprocess.run([str(python), '-I', '-c', RUNTIME_CHECK], check=True, cwd=temporary, env=env)
             if project is not None:
-                normalized = subprocess.check_output([str(python), '-I', '-m', 'bikecraft.cli', 'normalize', str(project)],
+                project_snapshot = temporary / 'project.json'
+                project_snapshot.write_text(project_text, encoding='utf-8')
+                normalized = subprocess.check_output([str(python), '-I', '-m', 'bikecraft.cli', 'normalize', str(project_snapshot)],
                                                      cwd=temporary, env=env, timeout=30)
                 if json.loads(normalized) != original:
                     raise ValueError('Project normalization changed its JSON; retain the old environment and review compatibility.')
             evidence = {'wheel_sha256':actual, 'project_checked':project is not None,
                         'native_and_wasm_record_verified':True}
-            (destination / 'BIKECRAFT-INSTALL-VERIFIED.json').write_text(json.dumps(evidence, indent=2)+'\n', encoding='utf-8')
+            marker = destination / 'BIKECRAFT-INSTALL-VERIFIED.json'
+            pending = marker.with_suffix('.json.tmp')
+            pending.write_text(json.dumps(evidence, indent=2)+'\n', encoding='utf-8')
+            pending.replace(marker)
         except BaseException:
             print(f'Installation incomplete at {destination}; the previous environment was not changed.', file=sys.stderr)
             raise
@@ -89,7 +95,8 @@ def main():
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f'Installation failed: {exc}', file=sys.stderr)
         return 1
-    print(f'Installed and verified. Start: {args.destination.absolute() / "bin/bikecraft"} studio')
+    executable = shlex.quote(str(args.destination.absolute() / 'bin/bikecraft'))
+    print(f'Installed and verified. Start: {executable} studio')
     return 0
 
 

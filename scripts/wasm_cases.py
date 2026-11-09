@@ -26,6 +26,7 @@ def main():
                  for entry in manifest['documents']}
     documents['step_through'] = json.loads((ROOT / 'examples/step-through-study.json').read_text())
     documents['chained_reinforcement'] = json.loads((ROOT / 'examples/chained-reinforcement-study.json').read_text())
+    documents['mixte_study'] = json.loads((ROOT / 'examples/mixte-study.json').read_text())
     requests = []
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
@@ -1350,7 +1351,8 @@ def main():
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             # The Python reference checks the sleeve in frame.solve. Its older rear-gap
             # solver does not support a tapered seat tube in the full preview.
-            native = name == 'seat_sleeve_taper'
+            # The mixte's two lateral tubes use the production SVG projection.
+            native = name in ('seat_sleeve_taper', 'mixte_study')
             expected = native_preview(document, view) if native else preview(model, view)
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference'})
