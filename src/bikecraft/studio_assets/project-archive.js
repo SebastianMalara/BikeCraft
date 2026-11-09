@@ -1,6 +1,6 @@
 import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
 
-export function bindProjectArchive({entry, dialog, current, request, openRevision, compareRevision, saved, download}) {
+export function bindProjectArchive({entry, dialog, current, request, openRevision, compareRevision, shareRevision, saved, download}) {
   const get = id => dialog.querySelector("#archive-" + id);
   const list = get("list");
   let ready = false;
@@ -63,6 +63,17 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
           dialog.showModal();
           button.focus();
         });
+      }],
+      ["archive.share", async button => {
+        const {document} = await request("get", {revision:entry.revision});
+        if (!dialog.open) return;
+        dialog.close();
+        const restore = () => {
+          dialog.showModal();
+          if (button.isConnected) button.focus();
+        };
+        try { shareRevision(document, entry, restore); }
+        catch (failure) { restore(); throw failure; }
       }],
       ["archive.download", async () => {
         const {document} = await request("get", {revision:entry.revision});

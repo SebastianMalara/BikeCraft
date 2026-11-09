@@ -2481,6 +2481,8 @@ export const spanish = {
   "archive.compare": "Comparar",
   "comparison.archiveReference": "Revisión archivada · {revision}",
   "archive.open": "Abrir",
+  "archive.share": "Compartir cifrado",
+  "share.archiveSource": "Revisión seleccionada: {name} · {revision}",
   "archive.download": "Descargar JSON",
   "archive.action": "{action} · {name} · {revision}",
   "archive.downloadReady": "Revisión lista para descargar.",

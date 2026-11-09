@@ -2481,6 +2481,8 @@ export const messages = {
   "archive.compare": {"it": "Confronta", "en": "Compare"},
   "comparison.archiveReference": {"it": "Revisione archiviata · {revision}", "en": "Archived revision · {revision}"},
   "archive.open": {"it": "Apri", "en": "Open"},
+  "archive.share": {"it": "Condividi cifrato", "en": "Share encrypted"},
+  "share.archiveSource": {"it": "Revisione selezionata: {name} · {revision}", "en": "Selected revision: {name} · {revision}"},
   "archive.download": {"it": "Scarica JSON", "en": "Download JSON"},
   "archive.action": {"it": "{action} · {name} · {revision}", "en": "{action} · {name} · {revision}"},
   "archive.downloadReady": {"it": "Revisione pronta per il download.", "en": "Revision ready to download."},

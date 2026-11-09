@@ -403,6 +403,7 @@ const projectArchive = bindProjectArchive({
     status({id:"archive.saved"});
   },
   compareRevision: (document, revision, restore) => drawingComparison.openArchive(document, revision, restore),
+  shareRevision: (document, entry, restore) => openArchiveShare(document, entry, restore),
   openRevision: async (revision, reportError) => {
     if (dirty && !window.confirm(text("archive.discard"))) return;
     await replaceProject(async (view, ticket) => {
@@ -4048,6 +4049,8 @@ const shareFile = $("#share-file");
 const shareHeader = new TextEncoder().encode("BikeCraft share v1\n");
 const shareMaxBytes = 512_000;
 let shareBusy = false;
+let shareArchive = null;
+let shareRestore = null;
 
 function shareMessage(message = "") {
   shareError.textContent = message;
@@ -4069,7 +4072,27 @@ function shareKeyBytes(text) {
   if (decoded.length !== 32 || shareKeyText(decoded) !== value) throw new Error("invalid key");
   return decoded;
 }
+function openArchiveShare(document, entry, restore) {
+  shareArchive = {document, revision:entry.revision, name:entry.name};
+  shareRestore = restore;
+  const source = $("#share-archive-source");
+  source.hidden = false;
+  bindMessage(source, "share.archiveSource", () => ({name:entry.name, revision:entry.revision}));
+  $("#share-import-section").hidden = true;
+  shareMessage(); shareStatus.textContent = "";
+  try { shareDialog.showModal(); }
+  catch (failure) {
+    shareArchive = null; shareRestore = null;
+    bindMessage(source, null); source.hidden = true;
+    $("#share-import-section").hidden = false;
+    throw failure;
+  }
+  $("#share-export").focus();
+}
 $("#open-encrypted-share").addEventListener("click", () => {
+  shareArchive = null; shareRestore = null;
+  $("#share-archive-source").hidden = true;
+  $("#share-import-section").hidden = false;
   shareMessage(); shareStatus.textContent = "";
   shareDialog.showModal();
   $("#share-export").focus();
@@ -4079,12 +4102,19 @@ shareDialog.addEventListener("cancel", event => { if (shareBusy || replacing) ev
 shareDialog.addEventListener("close", () => {
   shareExportKey.value = ""; shareImportKey.value = ""; shareFile.value = "";
   shareMessage(); shareStatus.textContent = "";
+  shareArchive = null;
+  bindMessage($("#share-archive-source"), null);
+  $("#share-archive-source").hidden = true;
+  $("#share-import-section").hidden = false;
+  const restore = shareRestore; shareRestore = null;
+  if (restore) restore();
 });
 $("#share-export").addEventListener("click", async () => {
-  if (shareBusy || !documentState) return;
+  const source = shareArchive?.document ?? documentState;
+  if (shareBusy || !source) return;
   shareSetBusy(true); shareMessage(); shareStatus.textContent = ""; shareExportKey.value = "";
   try {
-    const plaintext = new TextEncoder().encode(JSON.stringify(documentState));
+    const plaintext = new TextEncoder().encode(JSON.stringify(source));
     if (plaintext.length > shareMaxBytes) throw new Error("too large");
     const keyBytes = crypto.getRandomValues(new Uint8Array(32));
     const nonce = crypto.getRandomValues(new Uint8Array(12));

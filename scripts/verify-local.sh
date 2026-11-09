@@ -93,6 +93,7 @@ verify vendor-references "$node_bin" scripts/studio_vendor_reference_smoke.cjs
 verify detached-drawing "$node_bin" scripts/studio_detached_drawing_smoke.cjs
 verify worker-recovery "$node_bin" scripts/studio_worker_recovery.cjs
 verify studio-encrypted-share "$node_bin" scripts/studio_encrypted_share.cjs
+verify archive-encrypted-share "$node_bin" scripts/studio_archive_share_smoke.cjs
 verify wasm-parity "$node_bin" scripts/wasm_parity.cjs
 kill "$studio" 2>/dev/null || true
 wait "$studio" 2>/dev/null || true

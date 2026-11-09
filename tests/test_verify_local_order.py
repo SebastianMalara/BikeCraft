@@ -70,6 +70,7 @@ esac
         'scripts/studio_detached_drawing_smoke.cjs',
         'scripts/studio_worker_recovery.cjs',
         'scripts/studio_encrypted_share.cjs',
+        'scripts/studio_archive_share_smoke.cjs',
         'scripts/wasm_parity.cjs',
     ]
     assert trace == (browser_steps + python_steps if browser_first else python_steps + browser_steps)

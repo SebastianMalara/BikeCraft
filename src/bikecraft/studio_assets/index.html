@@ -2385,6 +2385,7 @@
   <dialog id="encrypted-share-dialog" aria-labelledby="share-heading">
     <h2 id="share-heading" data-l10n="share.entry">Condivisione cifrata</h2>
     <p data-l10n="share.help">Il file è cifrato su questo dispositivo. Invia la chiave separatamente. Chi ha file e chiave può aprire il progetto. Non puoi revocare una chiave già condivisa.</p>
+    <p id="share-archive-source" hidden></p>
     <fieldset id="share-controls">
       <section aria-labelledby="share-export-heading">
         <h3 id="share-export-heading" data-l10n="share.exportHeading">Crea una copia cifrata</h3>
@@ -2393,7 +2394,7 @@
         <label for="share-export-key" data-l10n="share.exportKey">Chiave da inviare separatamente</label>
         <input id="share-export-key" type="text" readonly autocomplete="off" spellcheck="false">
       </section>
-      <section aria-labelledby="share-import-heading">
+      <section id="share-import-section" aria-labelledby="share-import-heading">
         <h3 id="share-import-heading" data-l10n="share.importHeading">Apri una copia cifrata</h3>
         <label for="share-file" data-l10n="share.file">File cifrato</label>
         <input id="share-file" type="file" accept=".bikecraft-share,application/octet-stream">

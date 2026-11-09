@@ -2481,6 +2481,8 @@ export const french = {
   "archive.compare": "Comparer",
   "comparison.archiveReference": "Révision archivée · {revision}",
   "archive.open": "Ouvrir",
+  "archive.share": "Partager chiffré",
+  "share.archiveSource": "Révision sélectionnée : {name} · {revision}",
   "archive.download": "Télécharger le JSON",
   "archive.action": "{action} · {name} · {revision}",
   "archive.downloadReady": "Révision prête à être téléchargée.",

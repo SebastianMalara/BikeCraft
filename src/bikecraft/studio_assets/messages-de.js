@@ -2481,6 +2481,8 @@ export const german = {
   "archive.compare": "Vergleichen",
   "comparison.archiveReference": "Archivierte Revision · {revision}",
   "archive.open": "Öffnen",
+  "archive.share": "Verschlüsselt teilen",
+  "share.archiveSource": "Ausgewählte Revision: {name} · {revision}",
   "archive.download": "JSON herunterladen",
   "archive.action": "{action} · {name} · {revision}",
   "archive.downloadReady": "Revision zum Herunterladen bereit.",

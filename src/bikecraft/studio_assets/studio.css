@@ -607,3 +607,5 @@ body.detached-drawing #detached-help { margin: 0 0 8px; }
 body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px; margin-top: 8px; }
 #detached-status:empty { display: none; }
 #detached-status:not(:empty) { margin: 4px 12px; }
+
+#share-archive-source { overflow-wrap: anywhere; }

@@ -4,6 +4,18 @@ In Studio apri **Progetto → Archivio progetti** e scegli **Archivia revisione 
 
 **Cerca per nome** filtra le revisioni. Le più recenti appaiono per prime. Ogni voce mostra nome, tipo, data e le prime dodici cifre dell’identificatore. **Apri** carica la revisione come progetto salvato. **Confronta** usa la revisione selezionata come riferimento rispetto al progetto corrente, senza aprirla né modificare la cronologia di annullamento. L’identificatore di archivio compare nel confronto; alla chiusura si torna alla riga. **Scarica JSON** scarica il documento di quella revisione senza cambiare il progetto aperto. Chi riceve il JSON lo apre dal normale comando **Apri JSON**. Il file contiene il progetto completo.
 
+## Condividere una revisione archiviata
+
+Nella riga della revisione scegli **Condividi cifrato**. Il dialogo mostra nome
+e identificativo completo della revisione e crea una copia cifrata locale; la
+chiave resta separata e deve essere copiata prima della chiusura. Chiudendo il
+dialogo si torna alla stessa riga dell’archivio. Il progetto aperto e la
+cronologia annulla/ripeti non vengono sostituiti.
+
+La copia può essere consegnata offline oppure pubblicata esplicitamente con il
+relay facoltativo descritto sotto. Studio non invia la copia a un servizio.
+[Prova Studio e interoperabilità CLI](../../scripts/studio_archive_share_smoke.cjs)
+
 ## CLI e MCP
 
 ```sh
