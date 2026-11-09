@@ -314,6 +314,10 @@ def _main():
     p.add_argument('--configuration', help='Select sram_rear_flat_mount_fd0 for the direct rear mount')
     p.add_argument('--bolt-1', type=json.loads, help='JSON with projection_mm, uncertainty_mm and evidence')
     p.add_argument('--bolt-2', type=json.loads, help='JSON with projection_mm, uncertainty_mm and evidence')
+    p=sub.add_parser('brake-post-mount-thread-check', help='Compare declared complete thread depths of both SRAM rear Post Mount bosses')
+    p.add_argument('--configuration', help='Select sram_rear_post_mount for the rear frame bosses')
+    p.add_argument('--boss-1', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
+    p.add_argument('--boss-2', type=json.loads, help='JSON with depth_mm, uncertainty_mm and evidence')
     p=sub.add_parser('brakes', help='Add or edit front and rear brake study envelopes')
     p.add_argument('spec', type=Path)
     p.add_argument('--changes', type=json.loads, default={})
@@ -515,6 +519,11 @@ def _main():
         first = BoltProjection.model_validate(args.bolt_1) if args.bolt_1 is not None else None
         second = BoltProjection.model_validate(args.bolt_2) if args.bolt_2 is not None else None
         result=flat_mount_bolt_projection(args.configuration, first, second)
+    elif args.command=='brake-post-mount-thread-check':
+        from .brake_evidence import CompleteThreadDepth, post_mount_complete_thread_depth
+        first = CompleteThreadDepth.model_validate(args.boss_1) if args.boss_1 is not None else None
+        second = CompleteThreadDepth.model_validate(args.boss_2) if args.boss_2 is not None else None
+        result=post_mount_complete_thread_depth(args.configuration, first, second)
     elif args.command in ('front-end','seating','drivetrain','brakes','fenders','pump','rack','cables','cargo','mass-properties'):
         operation={'front-end':'assembly.front_end','seating':'assembly.seating','drivetrain':'assembly.drivetrain','brakes':'assembly.brakes','fenders':'assembly.fenders','pump':'assembly.pump','rack':'assembly.rack','cables':'assembly.cables','cargo':'assembly.cargo','mass-properties':'assembly.mass_properties'}[args.command]
         result=native_runtime.run(operation,{'document':json.loads(args.spec.read_text()),'changes':args.changes})['document']

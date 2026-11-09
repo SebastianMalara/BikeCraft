@@ -16,7 +16,9 @@ from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, output_root
 from .build_jobs import BuildJobs
-from .brake_evidence import BoltProjection, flat_mount_bolt_projection
+from .brake_evidence import (
+    BoltProjection, CompleteThreadDepth, flat_mount_bolt_projection, post_mount_complete_thread_depth,
+)
 from .project_archive import ProjectArchive
 from .project_tasks import CageCheck, StemChange, TaskContext, YokeImport, run_task
 from .reference_mount import ReferenceTarget, mount_catalog_reference, mount_supplied_yoke
@@ -678,6 +680,18 @@ def brake_bolt_projection_check(configuration: str | None = None, bolt_1: BoltPr
     The result compares projection only and does not modify the project.
     """
     return flat_mount_bolt_projection(configuration, bolt_1, bolt_2)
+
+
+@mcp.tool()
+def brake_post_mount_thread_check(configuration: str | None = None, boss_1: CompleteThreadDepth | None = None,
+                                  boss_2: CompleteThreadDepth | None = None) -> dict:
+    """Compare declared complete thread depth for both SRAM rear Post Mount bosses.
+
+    Select sram_rear_post_mount explicitly. Supply the axial depth of complete
+    internal thread, symmetric uncertainty and evidence for each hole.
+    The result screens that dimension only and does not modify the project.
+    """
+    return post_mount_complete_thread_depth(configuration, boss_1, boss_2)
 
 
 @mcp.tool()

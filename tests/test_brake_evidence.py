@@ -128,3 +128,74 @@ async def test_projection_cli_matches_real_mcp_stdio(second_projection, expected
                 'configuration': configuration, 'bolt_1': bolts[0], 'bolt_2': bolts[1],
             })
             assert decode_result(response) == result
+
+
+@pytest.mark.parametrize('configuration,depth,uncertainty,evidence,second_depth,states,overall', [
+    ('sram_rear_post_mount', 12, 0, 'measured', 13, ('within', 'within'), 'within'),
+    ('sram_rear_post_mount', 12.1, .1, 'measured', 13, ('within', 'within'), 'within'),
+    ('sram_rear_post_mount', 11.9, .1, 'measured', 13, ('unknown', 'within'), 'unknown'),
+    ('sram_rear_post_mount', 11.8, .1, 'measured', None, ('outside', 'unknown'), 'outside'),
+    ('sram_rear_post_mount', 13, .1, 'measured', 10, ('within', 'outside'), 'outside'),
+    ('sram_rear_post_mount', 0, 0, 'unthreaded', None, ('outside', 'unknown'), 'outside'),
+    ('sram_rear_post_mount', 13, None, 'measured', 13, ('unknown', 'within'), 'unknown'),
+    ('sram_rear_post_mount', 13, 0, None, 13, ('unknown', 'within'), 'unknown'),
+    ('sram_rear_post_mount', 14, 0, 'measured', None, ('within', 'unknown'), 'unknown'),
+    ('sram_rear_flat_mount_fd0', 10, 0, 'measured', 13, ('unknown', 'unknown'), 'unknown'),
+    (None, 14, 0, 'measured', 13, ('unknown', 'unknown'), 'unknown'),
+])
+def test_post_mount_complete_thread_depth(configuration, depth, uncertainty, evidence, second_depth, states, overall):
+    from bikecraft.brake_evidence import CompleteThreadDepth, post_mount_complete_thread_depth
+
+    first = CompleteThreadDepth(depth_mm=depth, uncertainty_mm=uncertainty, evidence=evidence)
+    second = CompleteThreadDepth(depth_mm=second_depth, uncertainty_mm=0, evidence='second boss') if second_depth is not None else None
+    result = post_mount_complete_thread_depth(configuration, first, second)
+    assert result['applicable'] is (configuration == 'sram_rear_post_mount')
+    assert result['status'] == overall
+    assert tuple(boss['status'] for boss in result['bosses'].values()) == states
+    assert result['published_minimum_mm'] == 12
+    assert result['published_thread_designation'] == 'M6×1–6H'
+    assert result['source']['document'] == 'GEN.0000000007996'
+    assert result['source']['revision'] == 'C' and result['source']['page'] == 130
+
+
+@pytest.mark.parametrize('boss', [
+    {'depth_mm': True}, {'depth_mm': float('nan')}, {'depth_mm': -1}, {'depth_mm': 1001},
+    {'uncertainty_mm': 1}, {'depth_mm': 12, 'uncertainty_mm': -1}, {'depth_mm': 1, 'uncertainty_mm': 2},
+    {'depth_mm': 12, 'evidence': ' '}, {'drill_depth_mm': 12},
+])
+def test_post_mount_rejects_invalid_measurements(boss):
+    from bikecraft.brake_evidence import CompleteThreadDepth, post_mount_complete_thread_depth
+
+    with pytest.raises(ValueError):
+        post_mount_complete_thread_depth('sram_rear_post_mount', CompleteThreadDepth.model_validate(boss))
+
+
+@pytest.mark.asyncio
+async def test_post_mount_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    configuration = 'sram_rear_post_mount'
+    bosses = [{'depth_mm': value, 'uncertainty_mm': .2, 'evidence': f'bench hole {index}'}
+              for index, value in enumerate((12.2, 11.5), 1)]
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-post-mount-thread-check',
+            '--configuration', configuration, '--boss-1', json.dumps(bosses[0]), '--boss-2', json.dumps(bosses[1])]
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['status'] == 'outside'
+    assert result['bosses']['boss_1']['status'] == 'within'
+    assert result['bosses']['boss_1']['measurement']['interval_mm'] == [12, 12.4]
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tools = await session.list_tools()
+            tool = next(tool for tool in tools.tools if tool.name == 'brake_post_mount_thread_check')
+            assert {'configuration', 'boss_1', 'boss_2'} <= tool.inputSchema['properties'].keys()
+            assert set(tool.inputSchema['$defs']['CompleteThreadDepth']['properties']) == {
+                'depth_mm', 'uncertainty_mm', 'evidence'}
+            response = await session.call_tool(tool.name, {
+                'configuration': configuration, 'boss_1': bosses[0], 'boss_2': bosses[1],
+            })
+            assert decode_result(response) == result

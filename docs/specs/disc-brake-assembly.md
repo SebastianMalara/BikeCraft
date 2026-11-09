@@ -66,6 +66,38 @@ restano da verificare separatamente. Il controllo non modifica il progetto.
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)
 
 
+### Profondità di filetto dei supporti Post Mount posteriori SRAM
+
+`brake-post-mount-thread-check` confronta la profondità dichiarata del
+filetto interno completo nei due fori dei supporti del telaio posteriore.
+La pagina 130 delle specifiche SRAM *2024 MTB Components Frame Fit
+Specifications*, GEN.0000000007996 Rev C (2026), indica per ciascun foro
+M6×1–6H una profondità minima di 12 mm di filetto completo.
+[Disegno del produttore](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=130).
+Il PDF consultato ha SHA-256
+`3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b`.
+
+Seleziona esplicitamente `sram_rear_post_mount` e misura lungo l’asse di
+ciascun foro il tratto continuo di filetto completo, esclusi smusso e
+filetti incompleti. Descrivi foro, metodo e condizioni della misura in
+`evidence`. `uncertainty_mm` indica l’incertezza simmetrica dichiarata.
+
+```sh
+bikecraft brake-post-mount-thread-check --configuration sram_rear_post_mount \
+  --boss-1 '{"depth_mm":12.4,"uncertainty_mm":0.2,"evidence":"Foro anteriore, misura al banco"}' \
+  --boss-2 '{"depth_mm":12.2,"uncertainty_mm":0.2,"evidence":"Foro posteriore, misura al banco"}'
+```
+
+Ogni foro è `within` se il limite inferiore della misura è almeno 12 mm
+e `outside` se il limite superiore è minore di 12 mm. Un intervallo a
+cavallo di 12 mm o una dichiarazione incompleta dà `unknown`. Il risultato
+complessivo è `outside` se almeno un foro è sotto soglia e `within` se
+entrambi la rispettano. Con configurazione diversa o assente è `unknown`.
+Il tool MCP `brake_post_mount_thread_check` accetta gli stessi campi.
+Il controllo riguarda la profondità di filetto completo dichiarata.
+Profondità di foratura, forma del filetto, ingaggio della vite, coppia,
+posizione dei fori e compatibilità richiedono verifiche distinte.
+
 ## Freni a pattino
 
 In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.

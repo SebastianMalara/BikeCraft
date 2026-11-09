@@ -29,6 +29,17 @@ FLAT_MOUNT_SOURCE = {
 FLAT_MOUNT_CONFIGURATION = 'sram_rear_flat_mount_fd0'
 
 
+POST_MOUNT_SOURCE = {
+    **{key: value for key, value in SOURCE.items() if key != 'product'},
+    'year': 2026,
+    'page': 130,
+    'figure': 'Post Mount Frame Specification',
+    'url': SOURCE['url'] + '#page=130',
+}
+POST_MOUNT_CONFIGURATION = 'sram_rear_post_mount'
+POST_MOUNT_MIN_DEPTH_MM = 12.0
+
+
 class BoltProjection(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -38,18 +49,30 @@ class BoltProjection(BaseModel):
     evidence: str | None = Field(default=None, description='Description identifying this measured bolt and setup.')
 
 
-def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=False):
+class CompleteThreadDepth(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    depth_mm: StrictFloat | None = Field(
+        default=None, description='Axial depth of continuous complete internal thread, excluding incomplete threads.')
+    uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
+    evidence: str | None = Field(default=None, description='Description identifying this measured hole and setup.')
+
+
+def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=False, allow_zero=False):
     minimum = -1000 if signed else 0
     for name, value, lower in ((field, value_mm, minimum), ('uncertainty_mm', uncertainty_mm, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
                                   or not lower <= value <= 1000):
             raise ValueError(f'{name} must be a finite number between {lower} and 1000 mm')
-    if not signed and value_mm == 0:
+    if not signed and not allow_zero and value_mm == 0:
         raise ValueError(f'{field} must be positive')
     if uncertainty_mm is not None and value_mm is None:
         raise ValueError(f'uncertainty_mm requires {field}')
-    if not signed and value_mm is not None and uncertainty_mm is not None and uncertainty_mm >= value_mm:
-        raise ValueError('uncertainty interval must remain positive')
+    if not signed and value_mm is not None and uncertainty_mm is not None:
+        if allow_zero and uncertainty_mm > value_mm:
+            raise ValueError('uncertainty interval must remain nonnegative')
+        if not allow_zero and uncertainty_mm >= value_mm:
+            raise ValueError('uncertainty interval must remain positive')
     if evidence is not None and (not isinstance(evidence, str) or not evidence.strip() or len(evidence) > 500):
         raise ValueError('evidence must be a non-empty description of at most 500 characters')
     if value_mm is None or uncertainty_mm is None:
@@ -58,14 +81,21 @@ def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=F
     return value - uncertainty, value + uncertainty
 
 
-def _classification(interval, evidence, minimum, maximum):
+def _classification(interval, evidence, minimum, maximum=None):
     if interval is not None and evidence is not None:
         lower, upper = interval
-        if lower >= minimum and upper <= maximum:
+        if lower >= minimum and (maximum is None or upper <= maximum):
             return 'within'
-        if upper < minimum or lower > maximum:
+        if upper < minimum or (maximum is not None and lower > maximum):
             return 'outside'
     return 'unknown'
+
+
+def _pair_status(results):
+    states = {result['status'] for result in results.values()}
+    if 'outside' in states:
+        return 'outside'
+    return 'within' if states == {'within'} else 'unknown'
 
 
 def shorty_boss_spacing(spacing_mm=None, uncertainty_mm=None, evidence=None):
@@ -101,8 +131,6 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
             'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
             'status': status,
         }
-    states = {bolt['status'] for bolt in bolts.values()}
-    status = 'outside' if 'outside' in states else 'unknown' if 'unknown' in states else 'within'
     return {
         'check': 'sram_rear_flat_mount_bolt_projection',
         'source': FLAT_MOUNT_SOURCE.copy(),
@@ -113,7 +141,37 @@ def flat_mount_bolt_projection(configuration=None, bolt_1=None, bolt_2=None):
                   'to the threaded bolt tip, positive toward the caliper, with the bolt seated in the declared FD0 hardware stack.'),
         'published_range_mm': [5.0, 7.0],
         'bolts': bolts,
-        'status': status,
+        'status': _pair_status(bolts),
         'scope': ('Comparison of user-declared projection intervals only. Usable thread engagement, bottoming, '
                   'clamping, compatibility and installation safety are outside this check.'),
+    }
+
+
+def post_mount_complete_thread_depth(configuration=None, boss_1=None, boss_2=None):
+    """Compare the declared complete internal thread depth of both rear frame bosses."""
+    applicable = configuration == POST_MOUNT_CONFIGURATION
+    bosses = {}
+    for name, measurement in (('boss_1', boss_1), ('boss_2', boss_2)):
+        measured = (measurement or CompleteThreadDepth()).model_dump()
+        interval = _measurement_interval(
+            'depth_mm', measured['depth_mm'], measured['uncertainty_mm'], measured['evidence'], allow_zero=True)
+        status = _classification(interval, measured['evidence'], POST_MOUNT_MIN_DEPTH_MM) if applicable else 'unknown'
+        bosses[name] = {
+            'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
+            'status': status,
+        }
+    return {
+        'check': 'sram_rear_post_mount_complete_thread_depth',
+        'source': POST_MOUNT_SOURCE.copy(),
+        'configuration': configuration,
+        'supported_configuration': POST_MOUNT_CONFIGURATION,
+        'applicable': applicable,
+        'published_thread_designation': 'M6×1–6H',
+        'published_minimum_mm': POST_MOUNT_MIN_DEPTH_MM,
+        'datum': ('Axial span of continuous complete internal thread in each rear frame boss, '
+                  'excluding chamfer and incomplete thread runout.'),
+        'bosses': bosses,
+        'status': _pair_status(bosses),
+        'scope': ('Comparison of user-declared complete thread depth intervals only. Drilled hole depth, thread form, '
+                  'bolt engagement, bottoming, torque, geometry, compatibility and installation safety are outside this check.'),
     }
