@@ -1,6 +1,6 @@
 import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
 
-export function bindProjectArchive({entry, dialog, current, request, openRevision, compareRevision, shareRevision, saved, download}) {
+export function bindProjectArchive({entry, dialog, current, request, publicRequest, openPublic, openRevision, compareRevision, shareRevision, saved, download}) {
   const get = id => dialog.querySelector("#archive-" + id);
   const list = get("list");
   let ready = false;
@@ -151,6 +151,33 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
       }
     });
   });
+  const publicQuery = get("public-query");
+  const publicResults = get("public-results");
+  const publicOpen = get("public-open");
+  const publicStatus = get("public-status");
+  function clearPublicResults() {
+    publicResults.replaceChildren(); publicResults.disabled = true; publicOpen.disabled = true;
+    publicStatus.textContent = "";
+  }
+  publicQuery.addEventListener("input", clearPublicResults);
+  publicResults.addEventListener("change", () => { publicOpen.disabled = !publicResults.value; });
+  get("public-search").addEventListener("click", () => perform(async () => {
+    clearPublicResults();
+    try {
+      const result = await publicRequest("search", {query:publicQuery.value});
+      if (result.snapshots.length) publicResults.add(new Option(text("publicArchive.choose"), ""));
+      for (const item of result.snapshots) publicResults.add(new Option(item.title + " · " + dateTime(item.created_at * 1000), item.id));
+      publicResults.disabled = !result.snapshots.length;
+      publicStatus.textContent = text(result.snapshots.length ? "publicArchive.found" : "publicArchive.empty", {count:result.snapshots.length});
+    } catch { error(text("publicArchive.error")); }
+  }).then(() => { if (!publicResults.disabled && dialog.open && get("error").hidden) publicResults.focus(); }));
+  publicOpen.addEventListener("click", () => perform(async () => {
+    if (!publicResults.value) return;
+    try {
+      const {documentJson} = await publicRequest("fetch", {id:publicResults.value});
+      await openPublic(documentJson, error);
+    } catch { error(text("publicArchive.openError")); }
+  }));
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
   dialog.addEventListener("close", () => {
@@ -158,5 +185,5 @@ export function bindProjectArchive({entry, dialog, current, request, openRevisio
       entry.focus();
     }
   });
-  return {dialog, setReady(value) { ready = value; sync(); }};
+  return {dialog, setPublicAvailable(value) { get("public").hidden = !value; }, setReady(value) { ready = value; sync(); }};
 }

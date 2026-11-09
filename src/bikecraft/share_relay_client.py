@@ -351,3 +351,20 @@ def open_public_project(url: str, destination: Path) -> None:
 def unpublish_public_project(url: str, owner_file: Path) -> None:
     target=_url(url,resource=True,public=True)
     _request(target,'DELETE',target.path,read_token(owner_file),204)
+
+
+def fetch_public_bytes(origin: str, snapshot_id: str) -> bytes:
+    """Fetch a public snapshot only from the operator-configured origin."""
+    from .private_share import MAX_PROJECT_BYTES, _normalize
+    target=_url(origin,resource=False)
+    if not isinstance(snapshot_id,str) or not _ID.fullmatch(snapshot_id):
+        raise ValueError('ID pubblico non valido.')
+    raw=_request(target,'GET','/v1/public/'+snapshot_id,None,200,
+                 limit=MAX_PROJECT_BYTES,content_type='application/json')
+    try:
+        document=json.loads(raw)
+        if not isinstance(document,dict): raise ValueError
+        _normalize(document)
+    except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
+        raise ValueError('Il progetto pubblico non è valido.') from exc
+    return raw

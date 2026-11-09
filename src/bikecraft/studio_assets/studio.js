@@ -399,6 +399,15 @@ const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState,
   request: (action, payload) => api("/api/archive/" + action, payload),
+  publicRequest: (action, payload) => api("/api/public-archive/" + action, payload),
+  openPublic: async (documentJson, reportError) => {
+    const imported = JSON.parse(documentJson);
+    if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("invalid project");
+    if (dirty && !window.confirm(text("archive.discard"))) return;
+    await replaceProject((view, ticket) => core.request(ticket, {documentJson, view:viewForProject(view, imported)}),
+      {unsaved:false, message:{id:"archive.opened"}, dialog:projectArchive.dialog, reportError});
+    if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
+  },
   saved: document => {
     if (document !== documentState) return;
     savedDocumentKey = documentKey;
@@ -3177,6 +3186,7 @@ async function api(path, payload) {
     options.body = JSON.stringify(payload);
   }
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
+      || path.startsWith("/api/public-archive/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document"].includes(path)) options.signal = AbortSignal.timeout(25_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
@@ -4931,6 +4941,7 @@ async function startCore(resume) {
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
+    projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
     if (!documentState) {
       const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});

@@ -1169,3 +1169,12 @@ copia; la chiave di decifratura è separata. Errori di token, rete o chiave
 conservano il progetto e permettono di correggere i campi. La conferma precede
 la sostituzione del documento. Il token non viene salvato e la chiave non viene
 inviata al servizio. [Contratto](project-archive.md#apertura-da-studio)
+
+### Consultazione dell'archivio pubblico
+
+Il dettaglio **Archivio pubblico** nell'archivio progetti parte chiuso e compare
+solo se l'operatore ha configurato un relay all'avvio. Ricerca e selezione sono
+esplicite; l'etichetta distingue i progetti pubblici non cifrati dalle copie
+private. Se un risultato non esiste più, l'errore resta visibile senza sostituire
+il documento. Con modifiche non salvate, l'apertura richiede conferma.
+[Contratto](project-archive.md#consultazione-pubblica-da-studio)

@@ -2464,6 +2464,17 @@
       </form>
       <ul id="archive-list" class="archive-list" aria-label="Revisioni salvate" data-l10n-aria-label="archive.list"></ul>
       <button id="archive-more" type="button" hidden data-l10n="archive.more">Mostra altre revisioni</button>
+      <details id="archive-public" hidden>
+        <summary data-l10n="publicArchive.title">Archivio pubblico</summary>
+        <p data-l10n="publicArchive.help">Cerca nel relay scelto all’avvio. Questi progetti sono pubblici e non cifrati.</p>
+        <label for="archive-public-query" data-l10n="publicArchive.query">Cerca per titolo</label>
+        <input id="archive-public-query" type="search" maxlength="120">
+        <button id="archive-public-search" type="button" data-l10n="publicArchive.search">Cerca</button>
+        <label for="archive-public-results" data-l10n="publicArchive.results">Progetti trovati</label>
+        <select id="archive-public-results" disabled></select>
+        <p id="archive-public-status" role="status" aria-live="polite"></p>
+        <button id="archive-public-open" type="button" disabled data-l10n="publicArchive.open">Apri progetto selezionato</button>
+      </details>
     </fieldset>
     <p id="archive-status" role="status"></p>
     <p id="archive-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>

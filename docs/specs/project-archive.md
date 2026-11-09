@@ -204,3 +204,15 @@ La pubblicazione MCP richiede `confirm_public: true`. Il controllo proprietario
 è condiviso con il relay; non sono presenti account individuali, ruoli di
 pubblicazione o moderazione, né pubblicazione pubblica da Studio. La chiave di
 una copia cifrata precedente non viene usata da questo percorso.
+
+### Consultazione pubblica da Studio
+
+Avvia Studio con `--shared-archive-relay ORIGINE` per scegliere il relay della
+sessione. In **Archivio progetti → Archivio pubblico**, apri il dettaglio,
+cerca un titolo e seleziona un risultato. Questi progetti sono pubblici e non
+cifrati; non richiedono né usano il token dell'archivio privato. L'apertura
+verifica il documento e chiede conferma prima di sostituire modifiche non
+salvate. Un risultato rimosso o non raggiungibile lascia il progetto corrente
+invariato. La destinazione del relay resta quella scelta all'avvio. Senza
+l'opzione il dettaglio non compare. Pubblicazione e revoca pubblica restano
+esplicite via CLI o MCP.

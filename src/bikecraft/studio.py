@@ -344,6 +344,7 @@ def make_server(document, port, shared_archive_relay=None):
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
             if self.path not in _ARCHIVE_ROUTES and self.path not in {
+                "/api/public-archive/search", "/api/public-archive/fetch",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
                 "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry",
                 "/api/new", "/api/import-csv", "/api/import-bcad", "/api/front-end",
@@ -354,13 +355,30 @@ def make_server(document, port, shared_archive_relay=None):
             try:
                 size = int(self.headers.get("Content-Length", "0"))
                 # JSON escaping can expand a valid UTF-8 BCAD by up to 6×.
-                limit = (4096 if self.path.startswith("/api/shared-archive/") else
+                limit = (4096 if self.path.startswith(("/api/shared-archive/", "/api/public-archive/")) else
                          6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000)
                 if not 0 < size <= limit:
                     raise ValueError("Dimensione del progetto non valida.")
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
+                if self.path in {"/api/public-archive/search", "/api/public-archive/fetch"}:
+                    if shared_archive_relay is None:
+                        self.reply(404, {"error": "Archivio pubblico non abilitato."})
+                        return
+                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                        self.reply(403, {"error": "Origine non valida."})
+                        return
+                    from .share_relay_client import list_public_projects, fetch_public_bytes
+                    if self.path.endswith('/search') and set(payload) == {'query'}:
+                        result = list_public_projects(shared_archive_relay, payload['query'])
+                        self.reply(200, {'snapshots':[{'id':row['url'].rsplit('/',1)[1], 'title':row['title'], 'created_at':row['created_at']} for row in result['snapshots']]})
+                    elif self.path.endswith('/fetch') and set(payload) == {'id'}:
+                        raw = fetch_public_bytes(shared_archive_relay, payload['id'])
+                        self.reply(200, {'documentJson':raw.decode('utf-8')})
+                    else:
+                        raise ValueError('Richiesta archivio pubblico non valida.')
+                    return
                 if self.path in {"/api/shared-archive/search", "/api/shared-archive/fetch"}:
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio condiviso non abilitato."})
