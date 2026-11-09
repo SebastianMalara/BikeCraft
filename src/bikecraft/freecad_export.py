@@ -29,6 +29,8 @@ def _revolution_expectations(body):
 def _expected(body):
     if body['kind'] == 'revolution':
         return _revolution_expectations(body)
+    if body['kind'] == 'oval_loft':
+        return body['volume_mm3'], body['bbox_mm']
     if body['kind'] == 'bb_shell':
         width, diameter, bore = (body[key] for key in ('width', 'diameter', 'bore'))
         radius = diameter / 2

@@ -35,14 +35,20 @@ inesistente. Sono stati riaperti sia il telaio sia l’assieme con avantreno.
   scatola movimento con foro cilindrico e riferimenti principali. Conserva
   i profili assiali dei tubi butted e usa raccordi analitici per le curve
   standard risolte.
+- I profili personalizzati diritti possono essere tondi o ovali, anche con
+  diametri e spessori variabili, rifilo, inversione e rotazione di sezione.
+  Per un ovale l'asse maggiore resta lo stesso lungo il tubo e le stazioni
+  devono rimanere distinte. Il tondo usa una rivoluzione assiale. L'ovale
+  usa due loft rigati sulle stazioni risolte con sottrazione della cavità.
+  Sono verificati ingombri, volume e topologia dopo la riapertura.
 - Il profilo assieme aggiunge cerchi, pneumatici e mozzi nominali sulle
   posizioni risolte delle due ruote. Quando presente, l’avantreno comprende
   gli inviluppi cilindrici risolti di forcella, serie sterzo, attacco e manubrio.
   Il telaio, le ruote e i riferimenti usano la geometria effettiva dell’assieme.
   Richieste con sella, trasmissione, freni o altri componenti montati
   vengono rifiutate esplicitamente, come i telai con yoke, sezioni
-  personalizzate, manicotti o carro personalizzato. Aspetto e dati non
-  geometrici restano nel progetto.
+  personalizzate non supportate, manicotti o carro personalizzato. Aspetto
+  e dati non geometrici restano nel progetto.
 - Nella scatola movimento i cilindri e il taglio sono oggetti nativi con
   espressioni. In FreeCAD, modifica **BB outer cylinder (edit width) →
   Height** e ricalcola. Il foro condivide l’altezza e la scatola resta

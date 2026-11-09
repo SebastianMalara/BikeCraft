@@ -13,6 +13,7 @@ import pytest
 from bikecraft.freecad_export import build_freecad
 from bikecraft.freecad_plan import make_freecad_plan
 from bikecraft.freecad_runtime import run_freecad_script
+from bikecraft.native_runtime import run
 from bikecraft.solidcraft import decode_result
 
 
@@ -21,6 +22,28 @@ FIXTURES = Path(__file__).parent / 'fixtures/core_contract/v1'
 
 def _fixture(name):
     return json.loads((FIXTURES / f'{name}.json').read_text())
+
+
+def _custom_profile_frame():
+    document = _fixture('road')
+    document['geometry']['tube_overrides'] = {
+        'top_tube': {
+            'stock_length_mm': 650, 'trim_start_mm': 25, 'reverse': True, 'roll_deg': 25,
+            'source': 'FreeCAD oval witness',
+            'stations': [
+                dict(s_mm=s, kind='oval', width_mm=width, height_mm=height, wall_mm=wall)
+                for s, width, height, wall in [(0, 38, 29, 1), (270, 40, 30, .8), (650, 42, 31, 1.2)]
+            ],
+        },
+        'down_tube': {
+            'stock_length_mm': 750, 'trim_start_mm': 15, 'source': 'FreeCAD round witness',
+            'stations': [
+                dict(s_mm=s, kind='round', width_mm=diameter, height_mm=diameter, wall_mm=wall)
+                for s, diameter, wall in [(0, 38, 1), (300, 34, .7), (750, 36, 1.2)]
+            ],
+        },
+    }
+    return document
 
 
 def test_freecad_plan_declares_scope_and_uses_resolved_reference_frames():
@@ -50,6 +73,28 @@ def test_freecad_existing_destination_is_preserved(tmp_path):
     with pytest.raises(FileExistsError):
         build_freecad(_fixture('road'), path)
     assert path.read_bytes() == b'existing file'
+
+
+def test_freecad_custom_profile_rejects_an_oval_that_changes_major_axis():
+    document = _custom_profile_frame()
+    document['geometry']['tube_overrides']['top_tube']['stations'][-1]['height_mm'] = 44
+    with pytest.raises(ValueError, match='fixed major axis'):
+        make_freecad_plan(document)
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
+                    reason='Requires a local FreeCAD Python runtime')
+def test_freecad_reopens_straight_custom_round_and_oval_profiles(tmp_path):
+    document = _custom_profile_frame()
+    plan = make_freecad_plan(document)
+    bodies = {body['name']: body for body in plan['bodies']}
+    assert bodies['top_tube']['kind'] == 'oval_loft'
+    assert bodies['down_tube']['kind'] == 'revolution'
+    report = build_freecad(document, tmp_path / 'profiles.FCStd')
+    assert len(report['bodies']) == 9
+    tubing = run('frame.solve', {'document': document})['tubing']
+    for name in ('top_tube', 'down_tube'):
+        assert report['bodies'][name]['volume_mm3'] == pytest.approx(tubing[name]['volume_mm3'], rel=1e-6)
 
 
 @pytest.mark.asyncio

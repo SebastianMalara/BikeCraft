@@ -31,6 +31,24 @@ def _annulus(origin, direction, diameter, wall):
     return disk(diameter / 2).cut(disk(diameter / 2 - wall)).Faces[0]
 
 
+def _oval_wire(station, major, inner):
+    origin, u, v = (V(*station[key]) for key in ('origin_mm', 'axis_u', 'axis_v'))
+    section = station['section']
+    wall = section['wall_mm'] if inner else 0
+    first, second = u * (section['width_mm'] / 2 - wall), v * (section['height_mm'] / 2 - wall)
+    if major == 'v':
+        first, second = second, -first
+    ellipse = Part.Ellipse(origin + first, origin + second, origin)
+    return Part.Wire([ellipse.toShape()])
+
+
+def _oval_loft(body):
+    outer, inner = (Part.makeLoft([_oval_wire(station, body['major'], hollow)
+                                  for station in body['stations']], True, True)
+                    for hollow in (False, True))
+    return outer.cut(inner).removeSplitter()
+
+
 def _bent_tube(body):
     samples = [V(*point) for point in body['samples']]
     start, entry, exit, end = samples[0], samples[1], samples[-2], samples[-1]
@@ -102,7 +120,7 @@ def build(plan, path):
         if body['kind'] == 'bb_shell':
             feature = _bottom_bracket(document, body)
         else:
-            shape = {'revolution': _revolution, 'bent_tube': _bent_tube}[body['kind']](body)
+            shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft}[body['kind']](body)
             feature = document.addObject('Part::Feature', name)
             feature.Shape = shape
         feature.Label = name

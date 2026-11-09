@@ -1,6 +1,12 @@
 """Resolve the geometry consumed by the direct FreeCAD backend."""
 from . import native_runtime
 from .geometry import norm, sub
+from .tubing_cad import section_envelope
+
+
+_FRAME_SCOPE = ('FreeCAD requires tubular chainstays and supports custom profiles only for straight '
+                'round or oval tubes with distinct stations and a fixed major axis, '
+                'without sleeves or a custom rear triangle.')
 
 
 def _round_profile(length, diameter, walls):
@@ -23,6 +29,35 @@ def _constant_tube(name, path, diameter, wall):
     return _revolution(name, start, end, _round_profile(length, diameter, [(0, wall), (length, wall)]))
 
 
+def _custom_tube(name, tube, stock):
+    path, stations = tube['path'], tube['stations']
+    trim = tube['trim_start_mm']
+    material_positions = [stock['stock_length_mm'] - station['s_mm'] if stock['reverse'] else station['s_mm']
+                          for station in stock['stations']]
+    interior_count = sum(trim < position < trim + path['length_mm'] for position in material_positions)
+    if (len(path['segments']) != 1 or path['segments'][0]['kind'] != 'line' or
+            tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count):
+        raise ValueError(_FRAME_SCOPE)
+    kind = stations[0]['section']['kind']
+    if kind == 'round':
+        outer = [[station['s_mm'], station['section']['width_mm'] / 2] for station in stations]
+        inner = [[s, radius - station['section']['wall_mm']] for (s, radius), station in zip(outer, stations)]
+        segment = path['segments'][0]
+        return _revolution(name, segment['start_mm'], segment['end_mm'], [*outer, *reversed(inner)])
+    if kind == 'oval':
+        sections = [station['section'] for station in stations]
+        if all(section['width_mm'] > section['height_mm'] for section in sections):
+            major = 'u'
+        elif all(section['height_mm'] > section['width_mm'] for section in sections):
+            major = 'v'
+        else:
+            raise ValueError(_FRAME_SCOPE)
+        bbox = section_envelope(tube)
+        return {'name': name, 'kind': 'oval_loft', 'major': major, 'stations': stations,
+                'volume_mm3': tube['volume_mm3'], 'bbox_mm': [bbox['min'], bbox['max']]}
+    raise ValueError(_FRAME_SCOPE)
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
@@ -35,16 +70,18 @@ def make_freecad_plan(document):
     solved_assembly = native_runtime.run('assembly.solve', {'document': assembly}) if assembly else None
     geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
     if (geometry['chainstay_layout'] != 'tubular' or
-            any(geometry.get(key) for key in ('tube_overrides', 'rear_triangle', 'seat_sleeve', 'seat_sleeve_lower'))):
-        raise ValueError('FreeCAD requires tubular chainstays and the standard frame tube profiles, without sleeves or a custom rear triangle.')
+            any(geometry.get(key) for key in ('rear_triangle', 'seat_sleeve', 'seat_sleeve_lower'))):
+        raise ValueError(_FRAME_SCOPE)
     resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame})
     points, proxies = resolved['points'], resolved['study_proxies']
     datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}})['datums']
+    custom = resolved.get('tubing') or {}
     bodies = [
         _revolution(name, tube['start'], tube['end'],
                     _round_profile(tube['length'], tube['stock']['od'], tube['profile']))
-        for name, tube in resolved['tubes'].items()
+        for name, tube in resolved['tubes'].items() if name not in custom
     ]
+    bodies.extend(_custom_tube(name, tube, geometry['tube_overrides'][name]) for name, tube in custom.items())
     for tube in resolved.get('extra_tubes', []):
         path = {'radius': None, 'points': [tube['start'], tube['end']]}
         bodies.append(_constant_tube('extra_' + tube['id'], path, tube['diameter_mm'], tube['wall_mm']))
@@ -57,8 +94,9 @@ def make_freecad_plan(document):
                     [[0, lower_radius], [head_length, upper_radius], [head_length, head_bore], [0, head_bore]]),
         {'name': 'bb_shell', 'kind': 'bb_shell', 'width': geometry['bb_width'],
          'diameter': geometry['bb_od'], 'bore': geometry['bb_bore'] or geometry['bb_od'] - 2 * proxies['bb_default_wall']},
-        _constant_tube('seat_tube', resolved['seat_curve'], geometry['seat_od'], geometry['seat_wall']),
     ])
+    if 'seat_tube' not in custom:
+        bodies.append(_constant_tube('seat_tube', resolved['seat_curve'], geometry['seat_od'], geometry['seat_wall']))
     for side, path in resolved['chainstay_paths'].items():
         chainstay, seatstay = proxies['chainstay'], proxies['seatstays'][side]
         bodies.append(_constant_tube('chainstay_' + side.lower(), path, chainstay['od'], chainstay['wall']))
