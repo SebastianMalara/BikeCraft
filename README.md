@@ -4,7 +4,7 @@
 
 [Avvio dello Studio e assieme Albarda](README-BIKECRAFT.md) · [Piano di copertura e specifiche](docs/specs/README.md)
 
-BikeCraft è un prototipo di progettazione ciclistica con Studio web, core geometrico Rust/WASM, CLI e server MCP. Genera modelli SolidCraft e STEP da geometria e componenti parametrici. Offre preset strada, gravel e MTB rigida; la Nordest Albarda rimane un caso di regressione, non l’unico progetto supportato.
+BikeCraft è un prototipo di progettazione ciclistica con Studio web, core geometrico Rust/WASM, CLI e server MCP. Genera modelli SolidCraft, STEP e documenti nativi FreeCAD nei perimetri documentati. Offre preset strada, gravel e MTB rigida; la Nordest Albarda rimane un caso di regressione, non l’unico progetto supportato.
 
 Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. Questo prototipo è indipendente.
 
@@ -20,6 +20,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 - [Profili e curve personalizzati](docs/specs/advanced-tubing.md) per orizzontale, obliquo e piantone: tondi, ovali, rettangolari anche arrotondati e a goccia generica; rastremazione, stazioni di spessore, taglio e inversione del grezzo, orientamento e fino a tre pieghe. Editor su richiesta e sezione ispezionabile; i controlli geometrici di studio non certificano fabbricazione o assenza continua di auto-intersezioni.
 - Piantone standard piegato, tubo sterzo, scatola movimento, foderi e un ingombro separato dello yoke. Questi elementi standard sono **proxy**, non disegni OEM; il piantone personalizzato usa invece il profilo cavo dichiarato.
 - Generazione di `.solidcraft`, STEP, piano comandi, specifica e rapporti di verifica, in una **sessione MCP headless indipendente** per ogni build. [Aggiornamento da una revisione verificata](docs/specs/cad-revision-updates.md), con storia nativa conservata dove possibile e sostituzioni esplicite.
+- Generazione diretta di `.FCStd` da un telaio tubolare o un assieme con ruote e avantreno nominale. [Setup FreeCAD, CLI e MCP](docs/specs/freecad-export.md)
 - Specifiche versionate con migrazione legacy, confronto e provenienza per campo: [guida](docs/SPECIFICATIONS.md).
 - Importazione CSV singola o multi-modello con [preset riutilizzabili](docs/IMPORT_PRESETS.md), unità per colonna e separatore decimale esplicito. Adatta a un export tabellare configurato di BikeCAD. Studio offre anche una [revisione delle quote supportate da file BCAD](docs/specs/bcad-import.md).
 - [Carro generico opzionale](docs/specs/rear-triangle.md) con quattro foderi, piani forcellini separati dall’OLD e slider; modelli e distanze restano di studio e non certificano componenti reali. Le prove dedicate CAD, MCP e browser sono passate; i risultati della suite sono dettagliati nel rapporto di parità.
@@ -28,7 +29,7 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 
 ## Avvio
 
-Richiede Python 3.11+ e il core Rust compilato; `solidcraft-cli` serve per costruire il CAD. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md). Catalogo e calcolo geometrico funzionano anche senza SolidCraft.
+Richiede Python 3.11+ e il core Rust compilato. Per il percorso SolidCraft e STEP serve `solidcraft-cli`. La generazione `.FCStd` usa un runtime Python FreeCAD locale. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md).
 
 Per l’installazione locale, usa la wheel runtime con core nativo e WASM per [macOS Apple Silicon](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64) o [Debian ARM64](docs/specs/core-native-adapters.md#wheel-locale-linux-aarch64). Il [riferimento Python](docs/specs/core-native-adapters.md#wheel-runtime-per-la-distribuzione-locale) resta riproducibile dal sorgente della stessa revisione.
 
