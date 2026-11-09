@@ -401,3 +401,30 @@ In un'installazione temporanea e modificabile, eseguire con quell'interprete
 `python /percorso/BikeCraft/pilot/leptos/wheel-witness.py`: controlla rotte,
 contenuto e rifiuto di un asset alterato, ripristinandolo al termine. Il pilot
 resta indipendente e non è un'integrazione nel progetto aperto in Studio.
+
+### Prerequisito di transazione Studio con guardia
+
+`commitProjectEdit` accetta facoltativamente un settimo argomento
+`{signal, isCurrent, onRecovered?}`. La guardia non crea una transazione né
+aggira i lock: il chiamante deve far sì che `isCurrent()` controlli generazione,
+contesto e permessi, inclusi i lock. Una funzione che non restituisce `true` o
+che genera un'eccezione rifiuta la modifica. Il documento corrente all'avvio
+(o `expectedDocument`, se dato) deve rimanere identico; segnale e guardia sono
+controllati prima dell'invio e dopo la risposta, prima di history/render.
+Una richiesta scartata restituisce `false` e non invoca callback di successo o
+fallimento; se lo stato mostra ancora l'attesa della sola richiesta scartata,
+lo stato precedente viene ripristinato.
+
+Se il Worker fallisce, la richiesta con guardia restituisce `false`: **Riprova**
+riavvia il Worker ma non ripete la modifica. Dopo il riavvio viene richiamato
+`onRecovered`, se fornito, soltanto se la guardia è ancora valida. Il chiamante
+può quindi richiedere una nuova azione esplicita. I chiamanti senza guardia
+mantengono il retry precedente. Il segnale non annulla un calcolo già avviato;
+impedisce di applicarne il risultato. Il test reale con risposte Worker
+sospese è `node scripts/guarded_transaction_smoke.cjs` con Studio locale e
+Playwright in `NODE_PATH`: copre cancellazione, predicato cambiato durante la
+richiesta, lock reale e rifiuto del motore, modifica concorrente, undo/redo,
+salvataggio/riapertura e recovery guardato/non guardato. Il cambio di predicato
+in volo simula il lock comunicato dal futuro host; l'editor reale non permette
+un cambio lock interattivo mentre Studio è occupato. Il componente Leptos non
+è ancora collegato a questa API.

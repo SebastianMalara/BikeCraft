@@ -3845,19 +3845,37 @@ function scheduleUpdate(changed, control = null) {
   }
 }
 
-async function commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument) {
+// A guarded caller owns its cancellation/lock predicate and must resubmit after
+// Worker recovery. Unguarded callers retain the historical automatic retry.
+export async function commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument, guard) {
+  const originalDocument = expectedDocument ?? documentState;
+  const guardCurrent = () => {
+    if (!guard) return true;
+    try {
+      return !guard.signal?.aborted && documentState === originalDocument && guard.isCurrent() === true;
+    } catch { return false; }
+  };
+  if (!guardCurrent()) return false;
   if (expectedDocument && documentState !== expectedDocument) {
     const message = text("frameEvidence.projectChanged");
     status(message, true);
     onError?.(new Error(message));
     return false;
   }
+  const previousStatus = lastStatus;
+  const previousError = $("#status").classList.contains("error");
+  const pendingStatus = {id: "project.updating"};
+  const restoreGuardedStatus = () => {
+    if (guard && lastStatus === pendingStatus && previousStatus !== undefined) status(previousStatus, previousError);
+  };
   replacing = true;
   syncControls();
-  status({id: "project.updating"});
+  status(pendingStatus);
   let succeeded = false;
   try {
     const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
+    // The Worker can reply after cancellation, a project replacement or lock change.
+    if (!guardCurrent()) { restoreGuardedStatus(); return false; }
     recordEdit(result.document);
     if (operation === "project.template.apply") {
       view = viewForProject(view, result.document);
@@ -3868,8 +3886,15 @@ async function commitProjectEdit(operation, changes, message, onSuccess, onError
     succeeded = true;
   } catch (error) {
     if (error instanceof CoreUnavailableError) {
-      coreFailed(error, () => commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument));
+      const resume = guard
+        ? () => {
+          status({id: "core.study"});
+          if (guardCurrent()) guard.onRecovered?.();
+        }
+        : () => commitProjectEdit(operation, changes, message, onSuccess, onError, expectedDocument);
+      coreFailed(error, resume);
     } else {
+      if (!guardCurrent()) { restoreGuardedStatus(); return false; }
       const seatingEdit = operation === "assembly.seating" || changes.seating_changes;
       const message = seatingEdit ? seatingErrorMessage(error)
         : operation === "project.annotations" ? {id:annotationErrorId(error)}
