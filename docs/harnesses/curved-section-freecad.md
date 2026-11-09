@@ -128,7 +128,20 @@ Il valore nominale calcolato indipendentemente dal risultato BikeCraft è
 0,788951577 mm. Entrambe le facce di ogni taglio concordano. Lo scarto
 massimo è stato 0,000001685 mm nella prova locale. La procedura usa una
 soglia di verifica di 0,002 mm per queste due sezioni. L’indice del
-solido è specifico della fixture. Questa misura numerica riguarda due
-piani interni del loft. Restano da verificare il minimo fra i piani, la
-distanza tridimensionale fra le superfici, la forma continua della
-curva CAD e l’auto-intersezione globale.
+solido è specifico della fixture.
+
+Nello stesso rapporto, `lateral_wall` misura anche la distanza tridimensionale
+tra le pareti dell’intero STEP. Tolte le due facce anulari terminali, le facce
+laterali si separano per spigoli condivisi in due gruppi da 20. I due contorni
+delle facce terminali identificano la parete interna e quella esterna.
+Il controllo esteso BRep/BOP di FreeCAD termina senza errori per questo
+solido chiuso. La distanza numerica restituita dal kernel è
+**0,788949961 mm**. Le due coppie di punti appartengono alle rispettive
+pareti e riproducono la distanza. Due esecuzioni hanno generato lo stesso
+JSON, incluso l’hash dello STEP.
+
+La distanza riguarda le due superfici laterali di un solo modello, con
+profilo e parete costanti. È un risultato numerico del kernel. Restano
+aperte una garanzia formale del minimo, la validazione di loft con sezione
+variabile o fuori piano, il confronto sistematico dei raggi CAD e la
+resistenza strutturale. La verifica non è integrata in Studio o MCP.

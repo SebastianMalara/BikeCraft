@@ -54,7 +54,9 @@ Le prove confrontano il risultato con una minimizzazione numerica indipendente,
 inclusi ellisse ruotata, tubo curvo e scambio degli assi. Per una fixture
 ovale curva esportata in STEP, una misura indipendente FreeCAD dei due
 contorni BRep a metà di ciascuna piega concorda col valore nominale entro
-0,000002 mm. La prova riguarda quelle due sezioni.
+0,000002 mm. Lo stesso STEP supera il controllo esteso BRep/BOP di FreeCAD e
+restituisce una distanza tridimensionale tra le pareti laterali di
+0,788949961 mm. Il risultato riguarda questa fixture a sezione costante.
 [Procedura](../harnesses/curved-section-freecad.md#distanza-minima-fra-i-contorni-di-una-sezione-ovale-curva)
 
 In Studio il risultato è visibile sotto **Profili e curve** e il limite di parete in **Sezione del tubo**. I risultati sono disponibili anche in `frame.solve` e `assembly.solve`.

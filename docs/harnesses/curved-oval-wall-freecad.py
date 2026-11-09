@@ -1,4 +1,4 @@
-"""Measure complete inner-to-outer STEP section distance inside both bends."""
+"""Measure inner-to-outer distances on a curved oval STEP witness."""
 import hashlib
 import json
 import math
@@ -10,12 +10,54 @@ import Part
 from BOPTools import SplitAPI
 
 
-def witness(step, tube):
-    solids = Part.read(str(step)).Solids
-    # Fixed index for curved-section-generate.py --curved-oval only.
-    assert len(solids) == 10
-    shape = solids[4]
-    assert shape.isValid() and 37_000 < shape.Volume < 39_000
+def lateral_wall_witness(shape):
+    # Removing the two annular caps leaves two edge-connected wall surfaces.
+    caps = [face for face in shape.Faces if isinstance(face.Surface, Part.Plane)]
+    walls = [face for face in shape.Faces if not isinstance(face.Surface, Part.Plane)]
+    assert len(caps) == 2 and all(len(cap.Wires) == 2 for cap in caps)
+    assert len(walls) == 40 and all(isinstance(face.Surface, Part.BSplineSurface) for face in walls)
+    wall_edges = [face.Edges for face in walls]
+    adjacency = [set() for face in walls]
+    for index, edges in enumerate(wall_edges):
+        for other_index, other_edges in enumerate(wall_edges[:index]):
+            if any(edge.isSame(other) for edge in edges for other in other_edges):
+                adjacency[index].add(other_index)
+                adjacency[other_index].add(index)
+
+    def incident_faces(wire):
+        return {index for index, edges in enumerate(wall_edges)
+                if any(edge.isSame(rim_edge) for edge in edges for rim_edge in wire.Edges)}
+
+    def connected_to(wire):
+        remaining = incident_faces(wire)
+        connected = set()
+        while remaining:
+            index = remaining.pop()
+            connected.add(index)
+            remaining.update(adjacency[index] - connected)
+        return connected
+
+    first_inner, first_outer = sorted(caps[0].Wires, key=lambda wire: wire.Length)
+    second_inner, second_outer = sorted(caps[1].Wires, key=lambda wire: wire.Length)
+    inner_faces, outer_faces = connected_to(first_inner), connected_to(first_outer)
+    assert len(inner_faces) == len(outer_faces) == 20
+    assert inner_faces.isdisjoint(outer_faces)
+    assert incident_faces(second_inner) and incident_faces(second_inner) <= inner_faces
+    assert incident_faces(second_outer) and incident_faces(second_outer) <= outer_faces
+
+    inner = Part.makeCompound([walls[index] for index in sorted(inner_faces)])
+    outer = Part.makeCompound([walls[index] for index in sorted(outer_faces)])
+    distance, pairs, _ = outer.distToShape(inner)
+    assert pairs and distance > 0
+    for outer_point, inner_point in pairs:
+        assert abs((outer_point - inner_point).Length - distance) < 1e-7
+        assert Part.Vertex(outer_point).distToShape(outer)[0] < 1e-6
+        assert Part.Vertex(inner_point).distToShape(inner)[0] < 1e-6
+    return {'distance_mm': distance, 'faces_per_wall': len(inner_faces),
+            'pairs_mm': [[list(a), list(b)] for a, b in pairs]}
+
+
+def section_witness(shape, tube):
     segments = [segment for segment in tube['path']['segments'] if segment['kind'] == 'arc']
     assert len(segments) == 2
     assert all(segment['radius_mm'] == 80 for segment in segments)
@@ -74,13 +116,23 @@ def main(folder, output):
     assert expected < min(a-ai, b-bi)
     step = folder / 'frame.step'
     digest = hashlib.sha256(step.read_bytes()).hexdigest()
-    rows = list(witness(step, tube))
+    solids = Part.read(str(step)).Solids
+    # Fixed index for curved-section-generate.py --curved-oval only.
+    assert len(solids) == 10
+    shape = solids[4]
+    assert shape.isValid() and shape.isClosed() and 37_000 < shape.Volume < 39_000
+    shape.check(True)
+    rows = list(section_witness(shape, tube))
+    lateral = lateral_wall_witness(shape)
     assert hashlib.sha256(step.read_bytes()).hexdigest() == digest
     error = max(abs(half['distance_mm'] - expected) for row in rows for half in row['halves'])
     report = {'step_sha256': digest, 'nominal_section_minimum_mm': expected,
-              'max_difference_mm': error, 'sections': rows}
+              'max_difference_mm': error, 'sections': rows,
+              'lateral_wall': lateral}
     output.write_text(json.dumps(report, indent=2) + '\n')
     assert error < .002, f'CAD section distance differs from nominal by {error:.6g} mm'
+    lateral_error = abs(lateral['distance_mm'] - expected)
+    assert lateral_error < .002, f'CAD lateral wall differs from nominal by {lateral_error:.6g} mm'
 
 
 if __name__ == '__main__':
