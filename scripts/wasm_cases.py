@@ -1340,6 +1340,14 @@ def main():
     if not legacy_cases['legacy-road-miter-pdf']['result']['template_export']['content_base64']:
         raise RuntimeError('The legacy miter PDF is empty')
     by_label = {case['label']:case['native'] for case in requests}
+    bent = by_label['bent_seat']['result']
+    fit = bent['seat_fit_datum']
+    if fit['basis'] != 'seat_parameters' or fit['origin_mm'] != bent['points']['seat_top']:
+        raise RuntimeError('The seat fit datum is missing or misplaced')
+    upper = [a-b for a,b in zip(bent['seat_path'][-1], bent['seat_path'][-2])]
+    length = sum(x*x for x in upper)**.5
+    if any(abs(a-b/length)>1e-9 for a,b in zip(fit['axis'],upper)):
+        raise RuntimeError('The seat fit datum does not follow the upper tangent')
     lateral = by_label['tubing-straight-round-lateral-wall']['result']['tubing']['down_tube']['minimum_lateral_wall_mm']
     if abs(lateral - .7 / (1 + .02**2)**.5) > 1e-9:
         raise RuntimeError('The global lateral wall differs from the independent cone distance')

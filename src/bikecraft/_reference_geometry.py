@@ -108,6 +108,9 @@ def solve(spec: FrameSpec):
                         "Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.",
                         "Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.",
                         "Butt transition interpolation is linear; actual mandrel profile is not specified."]}
+    from .geometry import seat_fit_datum
+    fit_origin, fit_axis = seat_fit_datum(spec)
+    result['seat_fit_datum'] = {'origin_mm':fit_origin, 'axis':fit_axis, 'basis':'seat_parameters'}
     custom_seat = tubing.get('seat_tube')
     for key, lower in [('seat_sleeve', False), ('seat_sleeve_lower', True)]:
         if sleeve := getattr(spec, key):

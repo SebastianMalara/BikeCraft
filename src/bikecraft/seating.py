@@ -74,8 +74,8 @@ class SeatingSpec(StrictModel):
 
 
 def resolve_seating(spec, geometry, frame):
-    seat_top = geometry['points']['seat_top']
-    axis = unit(sub(seat_top, geometry['seat_path'][-2]))
+    seat_top = geometry['seat_fit_datum']['origin_mm']
+    axis = geometry['seat_fit_datum']['axis']
     along = lambda distance: add(seat_top, scale(axis, distance))
     post_top = along(spec.exposed_length_mm - spec.dropper_compression_mm)
     clamp = add(post_top, [-spec.post_setback_mm, 0, 0])
@@ -195,14 +195,8 @@ def resolve_seating(spec, geometry, frame):
 
 
 def seat_installation(frame):
-    from .geometry import seat_points
-    from .tubing import _path
-    top, corner = seat_points(frame)
-    tube = frame.tube_overrides.get('seat_tube')
-    if tube is not None:
-        points, _, _ = _path([0, 0, 0], top, tube.bends)
-        corner = points[-2]
-    return top, unit(sub(top, corner))
+    from .geometry import seat_fit_datum
+    return seat_fit_datum(frame)
 
 
 def saddle_reference_offset(spec):

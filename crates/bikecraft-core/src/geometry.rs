@@ -77,6 +77,22 @@ pub(crate) fn seat_points(spec: &FrameSpec) -> (P, P) {
     (st, bend)
 }
 
+/// Position and upward direction used by the saddle-fit model. This is a
+/// datum, not evidence that a seatpost can be inserted into a physical tube.
+pub(crate) fn seat_fit_datum(spec: &FrameSpec) -> CoreResult<(P, P)> {
+    let (top, bend) = seat_points(spec);
+    let corner = match spec.tube_overrides.get("seat_tube") {
+        Some(tube) => crate::tubing::end_corner([0.; 3], top, &tube.bends)?,
+        None => bend,
+    };
+    let leg = sub(top, corner);
+    let length = norm(leg);
+    if !length.is_finite() || length <= 1e-9 {
+        return Err(CoreError::geometry("Invalid upper seat-tube tangent"));
+    }
+    Ok((top, scale(leg, 1. / length)))
+}
+
 pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
     let (cap, bend) = seat_points(spec);
     if spec.seat_joint_inset == 0. {
@@ -290,6 +306,9 @@ pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
         "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
     let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]});
+    let (fit_origin, fit_axis) = seat_fit_datum(spec)?;
+    result["seat_fit_datum"] =
+        json!({"origin_mm":fit_origin,"axis":fit_axis,"basis":"seat_parameters"});
     let custom_seat = tubing.get("seat_tube");
     for (key, sleeve, lower) in [
         ("seat_sleeve", &spec.seat_sleeve, false),

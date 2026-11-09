@@ -155,17 +155,7 @@ impl Seating {
     }
 }
 fn seat_installation(frame: &FrameSpec) -> CoreResult<(Vector, Vector)> {
-    let (top, bend) = crate::geometry::seat_points(frame);
-    let corner = match frame.tube_overrides.get("seat_tube") {
-        Some(tube) => crate::tubing::end_corner([0.; 3], top, &tube.bends)?,
-        None => bend,
-    };
-    let leg = sub(top, corner);
-    let length = norm(leg);
-    if !length.is_finite() || length <= 1e-9 {
-        return Err(CoreError::geometry("Invalid upper seat-tube tangent"));
-    }
-    Ok((top, scale(leg, 1. / length)))
+    crate::geometry::seat_fit_datum(frame)
 }
 
 fn saddle_reference_offset(s: &Seating) -> Vector {
@@ -419,22 +409,8 @@ fn norm(v: Vector) -> f64 {
 }
 pub(crate) fn resolve(s: &Seating, g: &Value, frame: &FrameSpec) -> CoreResult<Value> {
     s.validate()?;
-    let top = vector(&g["points"]["seat_top"])?;
-    let path = g["seat_path"]
-        .as_array()
-        .ok_or_else(|| CoreError::geometry("Invalid seat path"))?;
-    let corner = vector(
-        &path[path
-            .len()
-            .checked_sub(2)
-            .ok_or_else(|| CoreError::geometry("Invalid seat path"))?],
-    )?;
-    let leg = sub(top, corner);
-    let length = norm(leg);
-    if !length.is_finite() || length <= 1e-9 {
-        return Err(CoreError::geometry("Invalid upper seat-tube tangent"));
-    }
-    let axis = scale(leg, 1. / length);
+    let top = vector(&g["seat_fit_datum"]["origin_mm"])?;
+    let axis = vector(&g["seat_fit_datum"]["axis"])?;
     let along = |v| add(top, scale(axis, v));
     let post_top = along(s.exposed_length_mm - s.dropper_compression_mm);
     let clamp = add(post_top, [-s.post_setback_mm, 0., 0.]);

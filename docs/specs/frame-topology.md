@@ -203,3 +203,11 @@ il datum di posizione sella dal tubo materiale e aggiornare in modo coerente
 inserimento e foro del reggisella, manicotti, guide e accessori ospitati,
 disegno, distinta, CAD e analisi che richiedono quel tubo. Non basta nascondere
 il suo corpo nel disegno.
+
+Il risultato di geometria espone `seat_fit_datum` con origine, asse e fonte
+`seat_parameters`; il calcolo della posizione sella legge questo datum senza
+leggere il percorso materiale `seat_path`. Per i documenti attuali il datum
+è ancora derivato dai parametri del piantone e dal suo profilo personalizzato.
+Non è ancora un datum salvato indipendente e non consente di rimuovere il tubo.
+L'asse è un riferimento di posizione: non prova inserimento, contatto o tenuta
+del reggisella. [Verifica](../../tests/test_seat_fit_datum.py)

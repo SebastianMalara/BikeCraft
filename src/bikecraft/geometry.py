@@ -47,6 +47,17 @@ def seat_points(spec: FrameSpec):
     return top, bend
 
 
+def seat_fit_datum(spec: FrameSpec):
+    """Fit origin and direction; this does not establish physical insertion."""
+    from .tubing import _path
+    top, corner = seat_points(spec)
+    tube = spec.tube_overrides.get('seat_tube')
+    if tube is not None:
+        points, _, _ = _path([0, 0, 0], top, tube.bends)
+        corner = points[-2]
+    return top, unit(sub(top, corner))
+
+
 def top_seat_joint(spec: FrameSpec):
     cap, bend = seat_points(spec)
     if spec.seat_joint_inset == 0:
