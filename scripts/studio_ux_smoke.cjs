@@ -8360,9 +8360,10 @@ async function exerciseTubingEnglish(page) {
   await section.getByText(/Nominal wall 1\.2 mm/).waitFor();
   const constantMinimum = profile.tubing.top_tube.minimum_section_wall_exact_mm;
   assert.ok(constantMinimum > 1.1 && constantMinimum < 1.2);
+  assert.equal(profile.tubing.top_tube.minimum_lateral_wall_mm, constantMinimum);
   const minimumEn = new Intl.NumberFormat('en',{maximumFractionDigits:3}).format(constantMinimum);
   assert.equal(await section.locator('#tube-wall-bound').textContent(),
-    'Minimum wall in each cross-section along the tube · ≈ ' + minimumEn + ' mm');
+    'Minimum distance between walls in the theoretical 3D geometry · ≈ ' + minimumEn + ' mm');
   assert.equal(await section.locator('#tube-section-wall').isHidden(),true);
   await section.getByRole('img',{name:'Outer and inner cross-section in the tube’s local axes'}).waitFor();
   await language('it');
@@ -8370,7 +8371,7 @@ async function exerciseTubingEnglish(page) {
   await section.getByText(/Parete nominale 1,2 mm/).waitFor();
   const minimumIt = new Intl.NumberFormat('it',{maximumFractionDigits:3}).format(constantMinimum);
   assert.equal(await section.locator('#tube-wall-bound').textContent(),
-    'Parete minima in ciascuna sezione del tratto · ≈ ' + minimumIt + ' mm');
+    'Distanza minima tra le pareti nella geometria 3D teorica · ≈ ' + minimumIt + ' mm');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),profile.document);
   await language('en');
 
@@ -8402,7 +8403,7 @@ async function exerciseTubingEnglish(page) {
   await apply.press('Enter');
   await topologyEditor.getByRole('alert').filter({hasText:'two different tubes'}).waitFor();
   await endpoint.selectOption('down_tube');
-  await assertNoHorizontalOverflow(page);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   const reinforced = await editAndReadPreview(page,() => apply.press('Enter'));
   assert.equal(reinforced.document.geometry.topology.extra_tubes[0].id,'aggiuntivo-1');
   await topology.getByText(/1 extra tube/).waitFor();
@@ -8428,7 +8429,7 @@ async function exerciseTubingEnglish(page) {
   const sectionSummary = section.locator(':scope > summary');
   if (!await section.evaluate(element => element.open)) await sectionSummary.press('Enter');
   await section.getByText('Minimum distance between walls in the theoretical 3D geometry · ≈ 0.698 mm').waitFor();
-  await assertNoHorizontalOverflow(page);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 }
 
 async function exerciseFrameTopology(page) {
@@ -10675,7 +10676,8 @@ async function run() {
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary
-    : process.argv.includes('--oval-lateral-wall-zoom') ? exerciseOvalLateralWallBound : null;
+    : process.argv.includes('--oval-lateral-wall-zoom') ? exerciseOvalLateralWallBound
+    : process.argv.includes('--tubing-english-zoom') ? exerciseTubingEnglish : null;
   if (zoomStudy) {
     const profile = await fs.mkdtemp(path.join(artifacts,'studio-zoom-chrome-'));
     let chrome;

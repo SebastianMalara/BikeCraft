@@ -343,13 +343,20 @@ def resolve_tube(stock: TubeOverride,start,end):
                            and all(section[k] == shapes[0][k] for k in ('kind', 'width_mm', 'height_mm', 'wall_mm'))
                            for section in shapes)):
             exact_wall = shapes[0]['minimum_wall_exact_mm']
+    lateral_wall = None
+    if len(stock.bends) == 1 and envelope['reason'] is None:
+        # Every tangent supports its planar offset curve through a single
+        # turn. Cross-station separation cannot improve on the section gap.
+        lateral_wall = exact_wall
+    elif within_stock and not stock.bends:
+        lateral_wall = _straight_round_lateral_wall(material_sections)
     return {'path':{'points':points,'segments':segments,'length_mm':length},'stations':material_sections,'sections':sections,
             'volume_mm3':volume,'volume_method':'composite Simpson integration of section area and curved-centroid Jacobian','volume_error_bound_mm3':None,
             'trim_start_mm':stock.trim_start_mm,'trim_end_mm':stock.stock_length_mm-stock.trim_start_mm-length,
             'source':stock.source,'self_intersection_status':'not_certified','continuous_envelope':envelope,
             'minimum_section_wall_bound_mm':minimum_wall,
             'minimum_lateral_wall_bound_mm':_straight_oval_lateral_wall_bound(stock, length, minimum_wall, exact_wall) if minimum_wall is not None else None,
-            'minimum_lateral_wall_mm':_straight_round_lateral_wall(material_sections) if within_stock and not stock.bends else None,
+            'minimum_lateral_wall_mm':lateral_wall,
             'minimum_section_wall_exact_mm':exact_wall,'warnings':['Generic study section; no vendor or manufacturing qualification.',
               'The continuous envelope result applies to the analytic sweep. The sampled loft is not certified.',
               'Rendered contours and curved loft planes are sampled approximations.']}

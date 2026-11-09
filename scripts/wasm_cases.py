@@ -1236,6 +1236,12 @@ def main():
         (0,28,27.95,1,0), (900,190,189.95,1,0),
     ], stock_length=900, trim_start_mm=40, roll_deg=12)}
     add('tubing-straight-oval-lateral-wall-bound', 'frame.solve', {'document':oval_wall_document})
+    curved_wall_document = copy.deepcopy(road)
+    curved_wall_document['geometry']['tube_overrides'] = {'top_tube': tubing_stock('oval', [
+        (0,36,26,.8,0), (900,36,26,.8,0),
+    ], stock_length=900, trim_start_mm=12, reverse=True, roll_deg=37,
+       bends=[{'fraction':.5, 'offset_mm':25, 'radius_mm':80}])}
+    add('tubing-single-fillet-lateral-wall', 'frame.solve', {'document':curved_wall_document})
     add('tubing-edit', 'project.geometry', {'document':road, 'changes':{'tube_overrides':tubes}})
     sleeve = {'length_mm':60, 'setback_mm':8, 'wall_mm':1.5, 'radial_gap_mm':.2}
     sleeved = rear_document('project.geometry', {'document':tubing_document,
@@ -1390,6 +1396,10 @@ def main():
     if (oval['minimum_lateral_wall_mm'] is not None
             or abs(oval['minimum_lateral_wall_bound_mm'] - (35.15 / 35.2) / (1 + .09**2)**.5) > 1e-9):
         raise RuntimeError('The straight oval bound differs from the stock witness')
+    curved = by_label['tubing-single-fillet-lateral-wall']['result']['tubing']['top_tube']
+    if (curved['minimum_lateral_wall_mm'] != curved['minimum_section_wall_exact_mm']
+            or abs(curved['minimum_lateral_wall_mm'] - .7889515769) > 1e-9):
+        raise RuntimeError('The single-fillet oval distance differs from the independent section minimum')
     if (not by_label['no-down-edit']['ok'] or not by_label['no-down-restore']['ok']
             or not by_label['no-down-workshop']['ok'] or by_label['no-down-miter-rejected']['ok']):
         raise RuntimeError('No-downtube edit, restore, workshop or miter rejection failed')

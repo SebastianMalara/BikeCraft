@@ -660,11 +660,6 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         .collect::<CoreResult<Vec<_>>>()?;
     let minimum_wall = (within_stock && envelope["reason"] != "non_planar_path")
         .then(|| minimum_section_wall(&station_values));
-    let lateral_wall = if within_stock && stock.bends.is_empty() {
-        straight_round_lateral_wall(&station_values)
-    } else {
-        None
-    };
     let exact_wall = if within_stock && envelope["reason"] != "non_planar_path" {
         let first = &station_values[0]["section"];
         let fields = ["kind", "width_mm", "height_mm", "wall_mm"];
@@ -679,6 +674,18 @@ pub fn resolve(stock: &TubeOverride, start: P, end: P) -> CoreResult<Value> {
         } else {
             None
         }
+    } else {
+        None
+    };
+    // At each offset, a single planar fillet turns in one direction
+    // through less than pi. The section fits inside its bend radius, so
+    // offset tangents do not reverse. Each tangent supports the entire
+    // offset curve: projecting from the larger outward offset bounds any
+    // cross-station gap below by the corresponding same-section gap.
+    let lateral_wall = if stock.bends.len() == 1 && envelope["reason"].is_null() {
+        exact_wall
+    } else if within_stock && stock.bends.is_empty() {
+        straight_round_lateral_wall(&station_values)
     } else {
         None
     };

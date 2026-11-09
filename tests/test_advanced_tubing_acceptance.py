@@ -353,7 +353,51 @@ def test_exact_oval_distance_tracks_rotated_sections_but_not_varying_or_nonplana
     assert resolve_tube(stock(length=500, stations=varied), [0,0,0], [400,0,0])['minimum_section_wall_exact_mm'] is None
     nonplanar = resolve_tube(stock(length=500, stations=sections), [0,0,0], [400,10,0])
     assert nonplanar['minimum_section_wall_exact_mm'] is None
+    assert nonplanar['minimum_lateral_wall_mm'] is None
     assert all('minimum_wall_exact_mm' not in s['section'] for s in nonplanar['sections'])
+
+
+def test_single_fillet_exact_3d_gap_against_independent_sweep_points():
+    stations = [dict(s_mm=s, kind='oval', width_mm=36, height_mm=26, wall_mm=.8) for s in (0,500)]
+    profile = stock(length=500, trim=12, reverse=True, stations=stations,
+                    bends=[dict(fraction=.5, offset_mm=25, radius_mm=80)])
+    profile.roll_deg = 37
+    tube = resolve_tube(profile, [0,0,0], [400,0,0])
+    expected = _independent_ellipse_gap(36, 26, .8)
+    assert tube['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
+    assert tube['continuous_envelope']['status'] == 'separated'
+
+    # Independently parameterize the symmetric circular fillet and its legs.
+    # The vertex is (200,-25) in XZ and the circle centre lies above it.
+    alpha = math.atan2(25, 200)
+    centre_z = -25 + 80 / math.cos(alpha)
+    arc = [(200 + 80*math.sin(t), centre_z - 80*math.cos(t), t)
+           for t in (-alpha, -alpha + 1e-5, -alpha/2, 0, alpha/2, alpha - 1e-5, alpha)]
+    poses = [(0,0,-alpha), (arc[0][0]/2,arc[0][1]/2,-alpha), *arc,
+             ((400+arc[-1][0])/2,arc[-1][1]/2,alpha), (400,0,alpha)]
+    roll = math.radians(37)
+
+    def perimeter(pose, wall):
+        x, z, heading = pose
+        for j in range(64):
+            angle = j * math.tau / 64
+            a, b = (18-wall)*math.cos(angle), (13-wall)*math.sin(angle)
+            y = a*math.cos(roll) - b*math.sin(roll)
+            v = a*math.sin(roll) + b*math.cos(roll)
+            yield (x-v*math.sin(heading), y, z+v*math.cos(heading))
+
+    outside = [list(perimeter(pose, 0)) for pose in poses]
+    inside = [list(perimeter(pose, .8)) for pose in poses]
+    cross_station = min(math.dist(a, b) for i, section in enumerate(outside)
+                        for j, other in enumerate(inside) if i != j for a in section for b in other)
+    assert cross_station > expected
+    middle = len(poses) // 2
+    same_station = min(math.dist(a, b) for a in outside[middle] for b in inside[middle])
+    assert same_station == pytest.approx(expected, abs=.02)
+
+    profile.bends[0].offset_mm *= -1
+    opposite = resolve_tube(profile, [0,0,0], [400,0,0])
+    assert opposite['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
 
 
 def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
@@ -373,6 +417,8 @@ def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
     expected = _independent_ellipse_gap(36,26,.8)
     assert tube['minimum_section_wall_exact_mm'] == pytest.approx(expected, abs=1e-10)
     assert tube['minimum_section_wall_exact_mm'] == pytest.approx(reference['minimum_section_wall_exact_mm'], abs=1e-10)
+    assert tube['minimum_lateral_wall_mm'] == pytest.approx(expected, abs=1e-10)
+    assert tube['minimum_lateral_wall_mm'] == pytest.approx(reference['minimum_lateral_wall_mm'], abs=1e-10)
     assert [x['section']['minimum_wall_exact_mm'] for x in tube['stations']] == pytest.approx(
         [x['section']['minimum_wall_exact_mm'] for x in reference['stations']], abs=1e-10)
     for roll in (0, 90):
@@ -382,4 +428,5 @@ def test_exact_oval_minimum_native_matches_reference_with_changing_tangent():
     document['geometry']['tube_overrides']['top_tube']['stations'][1]['width_mm'] = 35
     varying = run('frame.solve', {'document':document})['tubing']['top_tube']
     assert varying['minimum_section_wall_exact_mm'] is None
+    assert varying['minimum_lateral_wall_mm'] is None
     assert all('minimum_wall_exact_mm' in station['section'] for station in varying['stations'])

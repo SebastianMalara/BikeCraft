@@ -59,9 +59,27 @@ inversione del grezzo. Le due superfici coassiali raggiungono la distanza
 minima alla stessa posizione angolare. Nel piano meridiano diventano due
 polilinee disgiunte, la cui minima distanza si trova proiettando i vertici
 di ciascuna sui segmenti dell’altra. Il valore è disponibile in Studio e
-in `frame.solve` tramite CLI e MCP. Per tubi curvi o sezioni diverse è
-`null` e Studio mostra la misura in sezione, se disponibile. Il calcolo
-descrive la geometria analitica prima delle lavorazioni.
+in `frame.solve` tramite CLI, MCP e WASM. Il calcolo descrive la
+geometria analitica prima delle lavorazioni.
+
+Lo stesso campo restituisce il minimo esatto per un tubo piano con un
+solo raccordo circolare fra due tratti tangenti, interamente nel grezzo e
+a sezione tonda o ovale costante. Il raggio del raccordo deve superare
+l'ingombro radiale della sezione. Indichiamo con `v` l'offset nel piano
+di curvatura, positivo verso l'esterno, e con `u` l'offset lungo
+l'asse laterale comune. Ogni curva a offset `v` è formata da due rette
+tangenti e un arco di raggio `R+v`. Le tangenti ruotano in un solo
+verso per meno di 180° e ciascuna lascia l'intera curva dal lato interno.
+Per due punti a stazioni anche diverse, proiettiamo la loro differenza
+sulla normale uscente nel punto con offset `v` maggiore. La proiezione
+è almeno `|v₁−v₂|` e la componente laterale è `u₁−u₂`. La distanza
+non scende quindi sotto la corrispondente distanza nella stessa sezione.
+Il minimo è raggiunto nella stessa sezione e resta invariato con la
+rotazione costante del profilo. In Studio compare la stessa voce del
+minimo 3D analitico. Per più curve o per una sezione variabile sulla curva
+rimane disponibile solo la misura in sezione, quando calcolabile. Questa
+dimostrazione riguarda le superfici analitiche e lascia distinta la
+validità CAD.
 
 Per un tubo ovale diritto nel piano, a rotazione di sezione costante e
 interamente ricavato dal grezzo, `frame.solve` espone anche
@@ -70,8 +88,7 @@ continuo della distanza 3D fra le superfici laterali analitiche prima delle
 lavorazioni, esclusi gli anelli terminali. Il campo è `null` fuori da
 questo ambito o se la pendenza non è finita. In Studio il limite compare
 nel dettaglio **Sezione del tubo** accanto alle misure in sezione,
-arrotondato per difetto al millesimo di millimetro. Il campo del minimo
-esatto laterale continua a riguardare solo il tubo tondo.
+arrotondato per difetto al millesimo di millimetro.
 
 Sia `b` il limite inferiore in sezione e `L` la maggiore pendenza assoluta
 di uno dei due semiassi interni negli intervalli del grezzo che toccano il

@@ -156,7 +156,23 @@ def test_constant_straight_oval_uses_exact_section_gap_for_3d_bound():
         assert tube['minimum_lateral_wall_mm'] is None
 
 
-def test_lateral_wall_omits_curves_and_non_circular_sections():
+def test_lateral_wall_reports_constant_single_round_bend_but_omits_s_bend():
+    one_bend = stock('round', [{'fraction':.5, 'offset_mm':15, 'radius_mm':70}])
+    for station in one_bend['stations']:
+        station['wall_mm'] = 1
+    s_bend = {**one_bend, 'bends':[
+        {'fraction':.3, 'offset_mm':15, 'radius_mm':70},
+        {'fraction':.65, 'offset_mm':-10, 'radius_mm':80},
+    ]}
+    spec = FrameSpec(tube_overrides={'top_tube':one_bend, 'down_tube':s_bend})
+    native = run('frame.solve', {'document':from_geometry(spec).model_dump(mode='json')})
+    for result in (solve(spec), native):
+        assert result['tubing']['top_tube']['minimum_lateral_wall_mm'] == pytest.approx(1)
+        assert result['tubing']['down_tube']['minimum_section_wall_exact_mm'] == pytest.approx(1)
+        assert result['tubing']['down_tube']['minimum_lateral_wall_mm'] is None
+
+
+def test_lateral_wall_omits_varying_bends_and_varying_straight_ovals():
     spec = FrameSpec(tube_overrides={
         'top_tube':stock('oval'),
         'seat_tube':stock('round', [{'fraction':.5, 'offset_mm':15, 'radius_mm':70}]),
