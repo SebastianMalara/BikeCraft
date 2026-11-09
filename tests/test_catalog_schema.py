@@ -367,3 +367,36 @@ async def test_shimano_grx_rx820_crankset_dimensions_cli_mcp():
     assert source['sha256']=='c55491c105a91d003cdfe9f4bf4b859de738dbf46593b253440f54daa975f61d'
     assert source['url'].endswith('2024-2025_Specifications_v032_en.pdf#page=103')
     assert search('GRX FC-RX820-2',dimensions=[DimensionFilter(name='q_factor',unit='mm',minimum=152)])==[]
+
+
+@pytest.mark.asyncio
+async def test_sram_paceline_x_160_cli_mcp():
+    dim={'name':'rotor_diameter','unit':'mm','minimum':160,'maximum':160}
+    filters={'query':'Paceline X 160','kind':'brake_rotor','geometry_quality':'dimensioned','dimensions':[dim]}
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    cli=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','catalog','Paceline X 160','--kind','brake_rotor','--geometry-quality','dimensioned','--dimension',json.dumps(dim)],env=env))
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (read,write):
+        async with ClientSession(read,write) as session:
+            await session.initialize()
+            report=decode_result(await session.call_tool('catalog_search',filters))
+            sources=decode_result(await session.call_tool('catalog_sources',{}))['sources']
+    assert report['compatibility']=='not_evaluated' and report['records']==cli
+    row,=cli
+    assert row['id']=='sram-paceline-x-160-cl'
+    assert row['dimensions_mm']=={
+        'rotor_diameter':160,
+        'rotor_thickness':1.85,
+        'carrier_diameter':115,
+        'rotor_outer_face_to_rivet_flange':0.3,
+        'rotor_inner_face_to_rivet_flange':2.6,
+        'rotor_mounting_face_to_lockring_spline':10.8,
+        'spline_diameter':40.3,
+    }
+    assert row['interfaces']=={'rotor_mount':'CENTER LOCK'}
+    assert all(ids==['sram-road-frame-fit-2024'] for ids in row['field_sources'].values())
+    assert 'asset' not in row and 'envelope_mm' not in row
+    source,=[x for x in sources if x['id']=='sram-road-frame-fit-2024']
+    assert source['url'].endswith('2024-road-frame-fit-specifications.pdf#page=92')
+    assert source['sha256']=='1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a'
+    assert source['page_numbering']=='Printed page 92; PDF page 92 of 132'
+    assert search('Paceline X 160',dimensions=[DimensionFilter(name='rotor_diameter',unit='mm',minimum=161)])==[]

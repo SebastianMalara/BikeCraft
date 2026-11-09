@@ -219,6 +219,16 @@
       "title": "SRAM RED FC-RED-E1 product specifications",
       "reviewed_on": "2026-11-09",
       "url": "https://www.sram.com/en/sram/models/fc-red-e1"
+    },
+    {
+      "id": "sram-road-frame-fit-2024",
+      "title": "SRAM Road Frame Fit Specifications 2024, Paceline X rotor dimensions, printed page 92 (PDF page 92)",
+      "reviewed_on": "2026-11-09",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92",
+      "sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a",
+      "filename": "2024-road-frame-fit-specifications.pdf",
+      "page_numbering": "Printed page 92; PDF page 92 of 132",
+      "redistribution": "Not established; source PDF not bundled"
     }
   ],
   "tubes": [
@@ -1463,6 +1473,62 @@
       ],
       "notes": [
         "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+      ]
+    },
+    {
+      "id": "sram-paceline-x-160-cl",
+      "kind": "brake_rotor",
+      "brand": "SRAM",
+      "name": "Paceline X 160 mm Center Lock",
+      "source_ids": [
+        "sram-road-frame-fit-2024"
+      ],
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "dimensions_mm": {
+        "rotor_diameter": 160,
+        "rotor_thickness": 1.85,
+        "carrier_diameter": 115,
+        "rotor_outer_face_to_rivet_flange": 0.3,
+        "rotor_inner_face_to_rivet_flange": 2.6,
+        "rotor_mounting_face_to_lockring_spline": 10.8,
+        "spline_diameter": 40.3
+      },
+      "interfaces": {
+        "rotor_mount": "CENTER LOCK"
+      },
+      "field_sources": {
+        "dimensions_mm.rotor_diameter": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.rotor_thickness": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.carrier_diameter": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.rotor_outer_face_to_rivet_flange": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.rotor_inner_face_to_rivet_flange": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.rotor_mounting_face_to_lockring_spline": [
+          "sram-road-frame-fit-2024"
+        ],
+        "dimensions_mm.spline_diameter": [
+          "sram-road-frame-fit-2024"
+        ],
+        "interfaces.rotor_mount": [
+          "sram-road-frame-fit-2024"
+        ]
+      },
+      "compatibility_conditions": [
+        "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+      ],
+      "notes": [
+        "SRAM Road Frame Fit Specifications 2024, printed page 92 (PDF page 92), table SRAM Paceline X — Two-piece Center Locking Rotor Dimensions: the 160 mm row gives radiused outer diameter A 160 mm, rotor thickness B 1.85 mm and carrier diameter C 115 mm. Section Z-Z gives 0.3 mm rotor outer face to rivet flange, 2.6 mm rotor inner face to rivet flange, Ø40.3 mm at the lockring spline and 10.8 mm rotor mounting face to lockring spline; seven rivets and a 40 N·m (354 in-lb) lockring torque are shown but not modeled.",
+        "Only these declared dimensions are recorded. The complete rotor profile, 3D envelope, installed clearance, current model equivalence and any CAD asset are not established."
       ]
     },
     {
