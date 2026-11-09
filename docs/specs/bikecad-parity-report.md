@@ -74,6 +74,7 @@ L'[audit](bikecad-pro-audit.md) ha censito menu e pannelli della **20.1** in ese
 - **#14**. CLI e MCP confrontano la quota laterale X del Post Mount posteriore con il nominale SRAM relativo al mozzo dichiarato. Il disegno fornisce il nominale e il controllo espone scarto e incertezza. La verifica geometrica completa dei freni resta aperta. [Contratto](disc-brake-assembly.md)
 - **#18**. La misura fra estremi della mesh può limitare ciascun punto a un corpo distinto della revisione visualizzata. Verificata anche su un file OBJ prodotto da un job SolidCraft. [Flusso](studio-ux.md#distanze-fra-singoli-corpi-nella-mesh)
 - **#38**. La wheel installata offline verifica lo scambio cifrato tra Studio, CLI e MCP, con prove di chiave errata e file alterato. Il rapporto registra gli esiti senza credenziali. [Prove](core-wasm-studio.md)
+- **#3**. CLI e MCP verificano una stazione interna dichiarata su copie temporanee di un tubo tondo rettilineo rastremato in SolidCraft e STEP. La prova misura i due lati della sezione e verifica che il fascicolo originale resti invariato. Lo spessore minimo globale resta aperto. [Contratto](advanced-tubing.md)
 
 ## Stato per famiglia
 
