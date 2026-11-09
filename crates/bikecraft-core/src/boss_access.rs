@@ -8,6 +8,7 @@ use crate::{
     },
     CoreError, CoreResult,
 };
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 struct CageRing<'a> {
@@ -94,6 +95,48 @@ impl RackPart {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolApproach {
+    mount_id: String,
+    boss_index: usize,
+    outward_direction: Vector,
+}
+
+impl ToolApproach {
+    fn parse(configuration: &Value) -> CoreResult<Option<Self>> {
+        let error = |message: &str| {
+            CoreError::new(
+                "validation_error",
+                "/payload/configuration/tool_approach",
+                message,
+            )
+        };
+        let Some(value) = configuration
+            .get("tool_approach")
+            .filter(|value| !value.is_null())
+        else {
+            return Ok(None);
+        };
+        let mut approach: Self =
+            serde_json::from_value(value.clone()).map_err(|err| error(&err.to_string()))?;
+        let mut chars = approach.mount_id.bytes();
+        if approach.mount_id.len() > 32
+            || !chars.next().is_some_and(|c| c.is_ascii_lowercase())
+            || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+            || !(1..=3).contains(&approach.boss_index)
+        {
+            return Err(error("Invalid tool approach boss target"));
+        }
+        let length = distance(approach.outward_direction, [0.; 3]);
+        if !length.is_finite() || (length - 1.).abs() > 1e-6 {
+            return Err(error("Tool approach direction must be a unit vector"));
+        }
+        approach.outward_direction = scale(approach.outward_direction, 1. / length);
+        Ok(Some(approach))
+    }
+}
+
 pub(crate) fn analyze(
     solved: &Value,
     configuration: &Value,
@@ -136,6 +179,7 @@ pub(crate) fn analyze(
     let include_seat_tube = flag("include_seat_tube")?;
     let include_cage_rings = flag("include_cage_rings")?;
     let include_rear_rack = flag("include_rear_rack")?;
+    let approach = ToolApproach::parse(configuration)?;
     let seat = match seat_diameter {
         Some(diameter) => FixedTube::seat(&solved["geometry"], diameter)?,
         None => None,
@@ -157,6 +201,7 @@ pub(crate) fn analyze(
                     | "include_seat_tube"
                     | "include_cage_rings"
                     | "include_rear_rack"
+                    | "tool_approach"
             )
         })
     {
@@ -220,6 +265,7 @@ pub(crate) fn analyze(
         Vec::new()
     };
     let mut rows = Vec::new();
+    let mut matched_approach = false;
     for mount in solved["accessories"]["mounts"]
         .as_array()
         .into_iter()
@@ -234,7 +280,27 @@ pub(crate) fn analyze(
         for (index, boss) in mount["bosses"].as_array().into_iter().flatten().enumerate() {
             let face = vector(&boss["face_mm"])?;
             let axis = vector(&boss["axis"])?;
-            let end = add(face, scale(axis, approach_length_mm));
+            let mut tool_axis = axis;
+            let mut angle = None;
+            if let Some(approach) = &approach {
+                if mount["id"] == approach.mount_id && index + 1 == approach.boss_index {
+                    let projection: f64 = axis
+                        .iter()
+                        .zip(approach.outward_direction)
+                        .map(|(a, b)| a * b)
+                        .sum();
+                    if projection <= 1e-6 {
+                        return Err(field_error(
+                            "tool_approach",
+                            "Tool approach direction must point outward from the boss face",
+                        ));
+                    }
+                    angle = Some(projection.min(1.).acos().to_degrees());
+                    tool_axis = approach.outward_direction;
+                    matched_approach = true;
+                }
+            }
+            let end = add(face, scale(tool_axis, approach_length_mm));
             const SEGMENTS: u32 = 128;
             const NUMERIC_MARGIN_MM: f64 = 1e-7;
             let points: Vec<_> = (0..=SEGMENTS)
@@ -242,7 +308,7 @@ pub(crate) fn analyze(
                     add(
                         face,
                         scale(
-                            axis,
+                            tool_axis,
                             approach_length_mm * f64::from(i) / f64::from(SEGMENTS),
                         ),
                     )
@@ -273,6 +339,10 @@ pub(crate) fn analyze(
             let mut row = json!({"mount_id":mount["id"],"boss_index":index+1,"face_mm":face,
                 "insertion_direction":scale(axis,-1.), "corridor":{"kind":"capsule","start_mm":face,"end_mm":end,"radius_mm":tool_radius_mm,"end_caps":"hemispherical","inward_cap_depth_mm":tool_radius_mm},
                 "bottle_status":if pairs.is_empty() {"not_evaluated"} else {"pairs_evaluated"},"bottle_pairs":pairs});
+            if let Some(angle) = angle {
+                row["tool_approach"] = json!({"outward_direction":tool_axis,
+                    "angle_from_boss_axis_deg":angle, "basis":"declared_world_direction"});
+            }
             if include_frame_tubes || include_seat_tube {
                 let mut frame_pairs: Vec<_> = tubes
                     .iter()
@@ -335,6 +405,12 @@ pub(crate) fn analyze(
             }
             rows.push(row);
         }
+    }
+    if approach.is_some() && !matched_approach {
+        return Err(field_error(
+            "tool_approach",
+            "Tool approach target boss does not exist",
+        ));
     }
     let scope = match (include_frame_tubes || include_seat_tube, include_cage_rings) {
         (true, true) => "modeled_bottle_frame_tube_and_cage_ring_pairs",

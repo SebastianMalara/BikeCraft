@@ -155,6 +155,63 @@ def test_rack_tool_obstructions_use_finite_rods_and_oriented_deck(core):
         assert 'rear_rack_pairs' not in legacy['rows'][0]
 
 
+def test_declared_tool_pose_avoids_a_rod_without_changing_bolt_axis(core):
+    document = rack_tool_fixture(core)
+    document['accessories'].append({'id':'other','tube':'down_tube','equipment':'bosses','count':1})
+    document = core('assembly.rack', {'document':document, 'changes':{
+        'deck_offset_mm':200,'deck_height_mm':380,'deck_length_mm':350,
+        'upper_fraction':.08,'rod_diameter_mm':18}})['document']
+    original = copy.deepcopy(document)
+    configuration = {'tool_radius_mm':2,'approach_length_mm':80,'include_rear_rack':True}
+    baseline = core('project.boss_access', {'document':document,'configuration':configuration})
+    direction = [math.sqrt(3)/2, .5, 0]
+    approach = {'mount_id':'seat','boss_index':1,'outward_direction':direction}
+    tilted = core('project.boss_access', {'document':document,'configuration':{
+        **configuration,'tool_approach':approach}})
+    before, other = baseline['rows']
+    after, unaffected = tilted['rows']
+    assert unaffected == other
+    assert after['insertion_direction'] == before['insertion_direction'] == [0,-1,0]
+    assert after['corridor']['start_mm'] == before['corridor']['start_mm']
+    end = after['corridor']['end_mm']
+    assert [b-a for a,b in zip(after['face_mm'],end)] == pytest.approx([80*v for v in direction])
+    assert after['tool_approach']['outward_direction'] == pytest.approx(direction)
+    assert after['tool_approach']['angle_from_boss_axis_deg'] == pytest.approx(60)
+    assert before['rear_rack_pairs'][1]['part_id'] == after['rear_rack_pairs'][1]['part_id'] == 'upper_left'
+    assert before['rear_rack_pairs'][1]['status'] == 'overlap'
+    assert after['rear_rack_pairs'][1]['status'] == 'separated'
+
+    # Independent lower bound: distance between the infinite axis lines
+    # minus the two radii. Restricting both axes to their segments can only
+    # increase this gap, and the flat-ended rod is inside its full capsule.
+    rod = core('assembly.solve', {'document':document})['rack']['primitives'][1]
+    dx, dy, dz = [b-a for a,b in zip(rod['start_mm'],rod['end_mm'])]
+    x, y, _ = direction
+    normal = [y*dz, -x*dz, x*dy-y*dx]
+    offset = [a-b for a,b in zip(after['face_mm'],rod['start_mm'])]
+    gap = abs(sum(a*b for a,b in zip(offset,normal))) / math.hypot(*normal) - rod['diameter_mm']/2 - 2
+    assert gap == pytest.approx(6.0366644) and gap > 0
+    assert after['rear_rack_pairs'][1]['lower_mm'] > 0
+    assert core('project.boss_access', {'document':document,'configuration':{
+        **configuration,'tool_approach':None}}) == baseline
+    assert document == original
+
+
+@pytest.mark.parametrize('changes', [
+    {'outward_direction':[0,-1,0]}, {'outward_direction':[1,0,0]},
+    {'outward_direction':[0,2,0]}, {'outward_direction':[0,True,0]},
+    {'outward_direction':[0,1]}, {'mount_id':'missing'}, {'boss_index':2},
+    {'boss_index':True}, {'extra':0},
+])
+def test_invalid_declared_tool_orientation_is_rejected(core, changes):
+    document = rack_tool_fixture(core)
+    original = copy.deepcopy(document)
+    approach = {'mount_id':'seat','boss_index':1,'outward_direction':[0,1,0],**changes}
+    error = core('project.boss_access', {'document':document,'configuration':{
+        'tool_radius_mm':2,'approach_length_mm':80,'tool_approach':approach}}, ok=False)
+    assert 'result' not in error and document == original
+
+
 @pytest.mark.parametrize('configuration', [{}, {'tool_radius_mm':0,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':301}, {'tool_radius_mm':True,'approach_length_mm':100},
     {'tool_radius_mm':5,'approach_length_mm':100,'unknown':1},
@@ -183,6 +240,8 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path, rack):
         document = ref('assembly.rack', {'document':rack_tool_fixture(ref), 'changes':{
             'deck_offset_mm':150, 'deck_height_mm':370, 'deck_thickness_mm':16}})['document']
         configuration['include_rear_rack'] = True
+        configuration['tool_approach'] = {'mount_id':'seat','boss_index':1,
+                                           'outward_direction':[math.sqrt(3)/2,.5,0]}
     project, parameters = tmp_path/'project.json', tmp_path/'tool.json'
     project.write_text(json.dumps(document)); parameters.write_text(json.dumps(configuration))
     env = {**os.environ, 'PYTHONPATH':str(Path('src').resolve())}
@@ -198,6 +257,7 @@ async def test_cli_mcp_agree_for_same_saved_assembly(tmp_path, rack):
             assert report == decode_result(result)
             if rack:
                 assert report['rows'][0]['rear_rack_pairs'][0]['status'] == 'overlap'
+                assert report['rows'][0]['tool_approach']['angle_from_boss_axis_deg'] == pytest.approx(60)
 
 
 def test_tangent_is_indeterminate_in_both_engines():

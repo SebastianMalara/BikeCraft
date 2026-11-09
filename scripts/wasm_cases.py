@@ -806,6 +806,10 @@ def main():
                                       {'document':rack_mount, 'changes':changes})
         add(f'boss-tool-rack-{label}-pairs', 'project.boss_access', {'document':rack_tool, 'configuration':{
             'tool_radius_mm':2, 'approach_length_mm':80, 'include_rear_rack':True}})
+        if label == 'rod':
+            add('boss-tool-rack-declared-direction', 'project.boss_access', {'document':rack_tool, 'configuration':{
+                'tool_radius_mm':2, 'approach_length_mm':80, 'include_rear_rack':True,
+                'tool_approach':{'mount_id':'seat','boss_index':1,'outward_direction':[math.sqrt(3)/2,.5,0]}}})
     mounted_tool = seat_control_step('boss-tool-frame-assembly', 'assembly.accessories', {
         'document':road, 'mounts':[{'id':'tool','tube':'down_tube','distance_mm':400,
                                   'clock_deg':90,'count':1,'equipment':'bosses'}]})

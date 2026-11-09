@@ -582,7 +582,10 @@ def project_boss_access(document: dict, configuration: dict) -> dict:
     include_cage_rings=true for modeled cage annuli. Cage rails without
     modeled fastener openings stay not evaluated. Set include_rear_rack=true
     to include the modeled rear rack deck and rods as obstructions. Results
-    apply to reported study pairs at the saved pose.
+    apply to reported study pairs at the saved pose. Optional tool_approach
+    identifies one existing boss with mount_id and boss_index (1-based) and
+    supplies an outward_direction unit vector in frame XYZ. The bolt insertion
+    axis stays independent. This compares one static tool envelope.
     """
     return native_runtime.run("project.boss_access", {"document": document, "configuration": configuration})
 

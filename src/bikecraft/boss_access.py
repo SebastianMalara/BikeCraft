@@ -1,11 +1,17 @@
 """Nominal boss approach capsule against modeled obstructions."""
 import math
 
-from pydantic import Field
+from pydantic import Field, StrictFloat
 from .front_clearance import FixedTube, box_distance, capsule_distance, cylinder_distance
 from .geometry import add, norm, scale, sub
 from .models import StrictModel
-from .steering import classify
+from .steering import classify, dot
+
+
+class ToolApproach(StrictModel):
+    mount_id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,31}$')
+    boss_index: int = Field(ge=1, le=3, strict=True)
+    outward_direction: tuple[StrictFloat, StrictFloat, StrictFloat]
 
 
 class BossAccessConfiguration(StrictModel):
@@ -15,6 +21,7 @@ class BossAccessConfiguration(StrictModel):
     include_seat_tube: bool = Field(default=False, strict=True)
     include_cage_rings: bool = Field(default=False, strict=True)
     include_rear_rack: bool = Field(default=False, strict=True)
+    tool_approach: ToolApproach | None = None
 
 
 def _ring_distance(point, ring):
@@ -64,11 +71,27 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
     rack_parts = list(_rack_parts(solved)) if config.include_rear_rack else []
     numeric_margin_mm = 1e-7
     rows = []
+    approach = config.tool_approach
+    matched_approach = False
+    if approach:
+        length = norm(approach.outward_direction)
+        if not math.isfinite(length) or abs(length - 1) > 1e-6:
+            raise ValueError('Tool approach direction must be a unit vector')
+        declared = scale(approach.outward_direction, 1 / length)
     for mount in solved.get('accessories', {}).get('mounts', []):
         for index, boss in enumerate(mount['bosses'], 1):
             face, axis = boss['face_mm'], boss['axis']
-            end = add(face, scale(axis, config.approach_length_mm))
-            points = [add(face, scale(axis, config.approach_length_mm * i / 128)) for i in range(129)]
+            tool_axis = axis
+            angle = None
+            if approach and (mount['id'], index) == (approach.mount_id, approach.boss_index):
+                projection = dot(axis, declared)
+                if projection <= 1e-6:
+                    raise ValueError('Tool approach direction must point outward from the boss face')
+                angle = math.degrees(math.acos(min(1., projection)))
+                tool_axis = declared
+                matched_approach = True
+            end = add(face, scale(tool_axis, config.approach_length_mm))
+            points = [add(face, scale(tool_axis, config.approach_length_mm * i / 128)) for i in range(129)]
             def bounds(samples):
                 best = min(samples)
                 witness_index = next(i for i, value in enumerate(samples) if value <= best + numeric_margin_mm)
@@ -87,6 +110,9 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
                          'start_mm': face, 'end_mm': end, 'radius_mm': config.tool_radius_mm,
                          'end_caps': 'hemispherical', 'inward_cap_depth_mm': config.tool_radius_mm},
                          'bottle_status': 'pairs_evaluated' if pairs else 'not_evaluated', 'bottle_pairs': pairs}
+            if angle is not None:
+                row['tool_approach'] = {'outward_direction': tool_axis, 'angle_from_boss_axis_deg': angle,
+                                        'basis': 'declared_world_direction'}
             if config.include_frame_tubes or config.include_seat_tube:
                 row['frame_tube_pairs'] = [
                     {**tube.clearance(capsule_distance(face, end, config.tool_radius_mm), 1.), 'tube_id': role, 'tube_basis': tube.basis}
@@ -114,6 +140,8 @@ def analyze(solved, config, hosts, head_diameters, seat_diameter=None):
                     for identifier, distance, args in rack_parts
                 ]
             rows.append(row)
+    if approach and not matched_approach:
+        raise ValueError('Tool approach target boss does not exist')
     scope = {
         (True, True): 'modeled_bottle_frame_tube_and_cage_ring_pairs',
         (True, False): 'modeled_bottle_and_frame_tube_pairs',

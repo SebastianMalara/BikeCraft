@@ -252,12 +252,12 @@
       "id": "project.boss_access",
       "boundary": "core-target",
       "required_payload_fields": ["document", "configuration"],
-      "result": "nominal per-boss approach capsule with bounded clearance for modeled bottles and optional nonhost frame tubes, cage annuli and rear rack parts",
+      "result": "nominal per-boss approach capsule, with optional declared orientation at one boss and bounded clearance for modeled bottles and optional nonhost frame tubes, cage annuli and rear rack parts",
       "fixtures": ["road.json"],
-      "independent_proof": "Check datum and inward direction, independently place overlap witnesses within the bottle, nonhost seat tube, rear rack deck and rod, reject invalid tools and verify uncertainty and native/reference parity.",
+      "independent_proof": "Check datum and inward direction, independently place overlap witnesses within the bottle, nonhost seat tube, rear rack deck and rod, verify a tilted corridor with an independently bounded rack rod gap, reject invalid tools and check native/reference parity.",
       "proof_suite": "tests/test_boss_access.py",
-      "tests": ["test_boss_capsule_witness_and_unmodeled_scope", "test_invalid_tool_geometry_is_rejected", "test_tangent_is_indeterminate_in_both_engines", "test_frame_pair_witness_lies_inside_nonhost_tube", "test_seat_tube_tool_obstruction_has_independent_witness", "test_seat_host_excluded_and_unsupported_bend_explicit", "test_rack_tool_obstructions_use_finite_rods_and_oriented_deck"],
-      "comparison": ["exact", "length_mm_absolute", "unit_vector_component_absolute"]
+      "tests": ["test_boss_capsule_witness_and_unmodeled_scope", "test_invalid_tool_geometry_is_rejected", "test_tangent_is_indeterminate_in_both_engines", "test_frame_pair_witness_lies_inside_nonhost_tube", "test_seat_tube_tool_obstruction_has_independent_witness", "test_seat_host_excluded_and_unsupported_bend_explicit", "test_rack_tool_obstructions_use_finite_rods_and_oriented_deck", "test_declared_tool_pose_avoids_a_rod_without_changing_bolt_axis"],
+      "comparison": ["exact", "length_mm_absolute", "unit_vector_component_absolute", "angle_deg_absolute"]
     },
     {
       "id": "project.cable_steering",

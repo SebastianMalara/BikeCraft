@@ -35,6 +35,32 @@ richieste precedenti rimangono invariati. Il controllo riguarda soltanto la
 capsula e il piantone nominali alla posa salvata, non la compatibilità fisica
 della vite o l'accesso a componenti e utensili non modellati.
 
+### Orientamento dichiarato dell’utensile
+
+Nel JSON della configurazione CLI o MCP, `tool_approach` seleziona un
+solo boss esistente (indice da uno) e dichiara il verso uscente della
+capsula nelle coordinate XYZ del telaio.
+
+```json
+{"tool_radius_mm":2,"approach_length_mm":80,"include_rear_rack":true,
+ "tool_approach":{"mount_id":"seat","boss_index":1,
+                  "outward_direction":[0.8660254037844386,0.5,0]}}
+```
+
+Il vettore deve avere norma uno entro 0,000001. Il motore lo normalizza
+e richiede una proiezione sul verso uscente del boss maggiore di
+0,000001. Una destinazione assente o una direzione tangente o entrante
+rifiuta la richiesta. La riga scelta riporta l’angolo fra i due assi e
+la capsula inclinata con origine sulla faccia. `insertion_direction`
+continua a descrivere l’asse nominale della vite. Gli altri boss
+mantengono la capsula coassiale. Le stesse distanze limitate si
+applicano a tutti gli ostacoli richiesti.
+
+Il risultato riguarda un solo ingombro statico. Per stabilire se
+l’utensile può raggiungere quella posa, ruotare o serrare la vite
+servono geometria reale, percorso e spazio operativo. Studio mantiene
+il controllo coassiale. [Prove](../../tests/test_boss_access.py)
+
 ### Ostacoli del portapacchi
 
 Con `include_rear_rack: true`, `rear_rack_pairs` confronta la capsula del

@@ -42,3 +42,24 @@ usa una sagoma personalizzata. Il rapporto fornisce `side_area_mm2`,
 sagoma personalizzata gli ultimi due valori non sono disponibili. Il
 controllo di posizione e interferenze resta separato. L’area descrive
 il contorno nominale e non misura un volume o una borsa commerciale.
+
+### Riferimento commerciale Kicking Donkey Standard
+
+La scheda **Frame Bag Standard** collega un PDF di una pagina e
+mostra una tabella PNG. Per Half Frame Adventure XS entrambe le
+figure indicano le cifre `0.39` e `0.08`. Il PDF non esplicita l’unità
+e la didascalia della PNG indica centimetri. La lettura di quelle
+cifre come metri sarebbe un’interpretazione. Le figure non
+forniscono larghezza, contorno completamente quotato o tolleranze.
+Le fonti sono identificabili dalle impronte del PDF
+`da1a337160cfacc0763fef3da6875c7b00a39c01344ab13cdaad83be27421c7b`
+e della PNG
+`896c10f3f6e4b798be27d3ff88040819bac74fabeb631c03b91949d345e39c34`.
+[Prodotto](https://kickingdonkeybags.com/shop/frame-bag-standard/) ·
+[PDF](https://kickingdonkeybags.com/wp-content/uploads/2022/11/framebag-kicking-standard-misure.pdf) ·
+[Tabella PNG](https://kickingdonkeybags.com/wp-content/uploads/2022/04/Tabella-misure.png)
+
+La linea Standard è distinta dalle borse su misura. Per la borsa
+personalizzata al 75–80% servono le quote e la sagoma del campione
+o della dima concordata con il produttore, oltre alla convenzione di
+area del telaio. [Borse su misura](https://kickingdonkeybags.com/borsa-telaio-su-misura/)
