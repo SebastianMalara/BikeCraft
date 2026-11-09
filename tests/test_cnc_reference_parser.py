@@ -351,7 +351,7 @@ def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
         pytest.skip('LinuxCNC virtual XYZA planner is optional')
     witness = Path(__file__).with_name('linuxcnc_planner_witness.py').read_text()
     for name, program, machine, _ in linuxcnc_program_cases(tmp_path):
-        if name not in {'chain-start', 'top-drill'}:
+        if name not in {'chain-start', 'chain-end', 'top-drill'}:
             continue
         result = subprocess.run([python, '-c', witness], input=program, text=True,
                                 capture_output=True, timeout=175)
@@ -367,7 +367,7 @@ def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
         # Six-decimal HAL samples are one nominal servo cycle apart.
         assert 0 < x_rate <= machine['x_max_mm_min']/60 + .002
         assert 0 < a_rate <= machine['a_max_deg_min']/60 + .002
-        if name == 'chain-start':
+        if name in {'chain-start', 'chain-end'}:
             _, (x, a), _ = decode(program)[-1]
             assert report['final'] == pytest.approx([float(x), 0., 0., float(a)], abs=1e-5, rel=0)
             assert min_z == max_z == z_rate == 0.
@@ -379,6 +379,31 @@ def test_linuxcnc_virtual_planner_runs_miter_and_drill(tmp_path):
                                                     abs=1e-5, rel=0)
             assert min_z == pytest.approx(-drill['depth_mm'], abs=.001)
             assert report['minimum_z_during_index'] >= retract - .001
+
+
+def test_linuxcnc_virtual_planner_rejects_profile_beyond_travel(tmp_path):
+    python = os.environ.get('BIKECRAFT_LINUXCNC_SIMULATOR')
+    if not python:
+        pytest.skip('LinuxCNC virtual XYZA planner is optional')
+    profile = tmp_path / 'too-wide-for-virtual-machine.json'
+    profile.write_text(json.dumps({
+        **json.loads(MACHINE.read_text()), 'x_origin_mm': 700, 'x_range_mm': [-30, 800],
+    }))
+    program = subprocess.check_output(
+        [sys.executable, '-m', 'bikecraft.cli', 'miter-cnc', str(ROAD), 'top_head',
+         '--machine', str(profile), '--format', 'gcode'],
+        text=True,
+    )
+    _, (x, _), _ = decode(program)[0]
+    assert x > 650  # Independent limit of the virtual controller.
+    witness = Path(__file__).with_name('linuxcnc_planner_witness.py').read_text()
+    result = subprocess.run([python, '-c', witness], input=program, text=True,
+                            capture_output=True, timeout=25)
+    assert result.returncode == 1 and result.stdout, result.stderr
+    report = json.loads(result.stdout)
+    assert re.search(r"(?:X's|axis X|joint 0(?:'s)?) positive limit",
+                     report['rejected'], re.IGNORECASE), report
+    assert report['position'] == [0., 0., 0., 0.]
 
 
 CANONICAL = """PROGRAM_STOP()

@@ -145,7 +145,8 @@ utensile e controller reale restano fuori da questa prova.
 ### Pianificatore LinuxCNC con assi virtuali
 
 La prova facoltativa `test_linuxcnc_virtual_planner_runs_miter_and_drill`
-esegue due programmi generati dalla CLI in LinuxCNC, su quattro giunti
+esegue in LinuxCNC entrambi i programmi delle estremità di un fodero
+e il programma di foratura, tutti generati dalla CLI, su quattro giunti
 virtuali XYZA. Ogni giunto rimanda la posizione comandata al proprio
 ingresso virtuale. Il profilo non carica driver hardware e usa una tabella
 parametri nuova. La prova verifica l'arresto M0 prima di qualsiasi
@@ -154,6 +155,12 @@ durante l'indicizzazione X/A. Il campionatore HAL registra X, Z e A nello
 stesso ciclo nominale da 1 ms. La prova respinge lacune nella traccia e usa
 una tolleranza di 0,001 mm sulla retrazione.
 [Campionatore HAL](https://www.linuxcnc.org/docs/2.9/html/man/man9/sampler.9.html)
+
+Una seconda prova carica un programma generato con un profilo che
+consente una corsa X maggiore di quella del controller virtuale. Il primo
+rapido supera il limite positivo del controller. La prova richiede il
+messaggio di rifiuto sull'asse X e verifica la posizione dei quattro assi
+al momento del rifiuto. [Limiti macchina LinuxCNC](https://linuxcnc.org/docs/html/config/ini-config.html)
 
 Eseguire in un container Docker dedicato, senza device aggiunti e senza
 esporre il controller. Esempio provato su Debian 13 arm64:

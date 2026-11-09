@@ -22,6 +22,12 @@ LIMITS = (
 )
 
 
+class ControllerError(RuntimeError):
+    def __init__(self, message, position):
+        super().__init__(message)
+        self.position = position
+
+
 def configure(directory):
     ui = directory / 'wait-ui'
     ui.write_text('#!/bin/sh\nexec sleep 300\n')
@@ -130,7 +136,7 @@ def run(directory, program):
             status.poll()
             message = errors.poll()
             if message and message[0] in (linuxcnc.NML_ERROR, linuxcnc.OPERATOR_ERROR):
-                raise RuntimeError(message[1])
+                raise ControllerError(message[1], status.actual_position[:4])
             return predicate()
 
         def complete():
@@ -198,4 +204,8 @@ with TemporaryDirectory(prefix='bikecraft-motion-') as folder:
     os.chdir(directory)
     os.environ["HOME"] = folder
     configure(directory)
-    print(json.dumps(run(directory, sys.stdin.read()), allow_nan=False))
+    try:
+        print(json.dumps(run(directory, sys.stdin.read()), allow_nan=False))
+    except ControllerError as error:
+        print(json.dumps({'rejected': str(error), 'position': error.position}, allow_nan=False))
+        raise SystemExit(1) from None
