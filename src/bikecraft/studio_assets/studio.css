@@ -599,3 +599,11 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #boss-access-fields .choice { display: flex; align-items: center; gap: 7px; }
 #boss-access-fields .choice input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 #boss-access-results { overflow-wrap: anywhere; }
+
+/* The separate view is read-only and follows the originating Studio window. */
+body.detached-drawing { padding: 12px; }
+body.detached-drawing h1 { font-size: 1.15rem; margin: 0 0 6px; }
+body.detached-drawing #detached-help { margin: 0 0 8px; }
+body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px; margin-top: 8px; }
+#detached-status:empty { display: none; }
+#detached-status:not(:empty) { margin: 4px 12px; }

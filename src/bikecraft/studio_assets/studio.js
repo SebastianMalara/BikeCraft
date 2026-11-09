@@ -29,6 +29,7 @@ import {bindConstructionExport} from "./construction-export.js";
 import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
+import {bindDetachedDrawing} from "./detached-drawing.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindPreferences} from "./preferences.js";
@@ -47,6 +48,7 @@ import {bindMassSupport} from "./mass-support.js";
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
 const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
+bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing});
 const fields = $("#fields");
 const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,

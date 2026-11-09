@@ -340,6 +340,13 @@ def test_worker_assets_are_same_origin_and_missing_build_is_recoverable(studio, 
     assert request(studio, 'GET', '/wasm/../../data/catalog.json')[0] == 404
 
 
+def test_detached_view_module_is_same_origin(studio):
+    status, headers, _ = request(studio, 'GET', '/detached-drawing.js', raw_response=True)
+    assert status == 200
+    assert b'text/javascript' in headers
+    assert request(studio, 'GET', '/detached-drawing.js', host='attacker.example')[0] == 403
+
+
 @pytest.mark.parametrize('name', [
     'bikecraft_wasm.js', 'bikecraft_wasm_bg.wasm',
     'bikecraft_sheet_pdf.js', 'bikecraft_sheet_pdf_bg.wasm',

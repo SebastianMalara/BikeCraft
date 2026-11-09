@@ -122,12 +122,14 @@
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
           </div>
           <div class="actions board-actions">
+            <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
             <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
             <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
             <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
         </div>
+        <p id="detached-status" role="status" aria-live="polite"></p>
         <details id="drawing-view-tools" class="drawing-view-tools">
           <summary data-l10n="drawing.viewTools">Inquadratura <span id="drawing-lock-indicator" hidden data-l10n="drawing.scaleLocked">· Scala bloccata</span><span id="drawing-pan-indicator" hidden data-l10n="drawing.panning"> · Spostamento</span></summary>
           <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">

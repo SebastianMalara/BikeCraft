@@ -17,3 +17,20 @@ Il PDF incorpora il carattere DejaVu scelto. Le immagini usano gli stessi font d
 ## Copertura
 
 P87 è parziale. Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli. Il registro dei confronti diretti rimane a 1/90. [Personalizzazione di BikeCAD Pro](https://bikecad.ca/customize)
+
+## Vista disegno separata
+
+In Studio, **Apri vista separata** apre una finestra di sola lettura da
+spostare su un altro monitor. Segue automaticamente il disegno corrente,
+la vista selezionata e l’inquadratura della finestra Studio che l’ha aperta.
+Le modifiche si fanno nella finestra originale. **Mostra vista separata**
+riporta in primo piano quella già aperta; il pulsante **Chiudi** nella vista
+separata la chiude. Se il browser blocca l’apertura, consenti le finestre a
+comparsa per Studio e riprova.
+
+Ogni finestra Studio mantiene un riferimento privato alla propria vista. Non
+sono usati canali condivisi o archivi per trasferire il progetto: resta solo
+una copia temporanea del disegno visualizzato. La chiusura o navigazione della
+finestra separata interrompe gli aggiornamenti; chiudere Studio chiude la sua
+vista. La posizione sul monitor è gestita dal sistema e non viene salvata.
+[Prova di isolamento e sincronizzazione](../../scripts/studio_detached_drawing_smoke.cjs)

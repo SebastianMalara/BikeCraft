@@ -81,6 +81,7 @@ ASSETS = {
     "/construction-export.js": ("construction-export.js", "text/javascript; charset=utf-8"),
     "/drawing-comparison.js": ("drawing-comparison.js", "text/javascript; charset=utf-8"),
     "/drawing-parts.js": ("drawing-parts.js", "text/javascript; charset=utf-8"),
+    "/detached-drawing.js": ("detached-drawing.js", "text/javascript; charset=utf-8"),
     "/drawing-view.js": ("drawing-view.js", "text/javascript; charset=utf-8"),
     "/drawing-export.js": ("drawing-export.js", "text/javascript; charset=utf-8"),
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
