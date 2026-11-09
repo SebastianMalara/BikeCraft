@@ -10,7 +10,7 @@ import Part
 from BOPTools import SplitAPI
 
 
-def lateral_wall_witness(shape):
+def lateral_wall_witness(shape, solidcraft_points=()):
     # Removing the two annular caps leaves two edge-connected wall surfaces.
     caps = [face for face in shape.Faces if isinstance(face.Surface, Part.Plane)]
     walls = [face for face in shape.Faces if not isinstance(face.Surface, Part.Plane)]
@@ -53,8 +53,16 @@ def lateral_wall_witness(shape):
         assert abs((outer_point - inner_point).Length - distance) < 1e-7
         assert Part.Vertex(outer_point).distToShape(outer)[0] < 1e-6
         assert Part.Vertex(inner_point).distToShape(inner)[0] < 1e-6
-    return {'distance_mm': distance, 'faces_per_wall': len(inner_faces),
-            'pairs_mm': [[list(a), list(b)] for a, b in pairs]}
+    report = {'distance_mm': distance, 'faces_per_wall': len(inner_faces),
+              'pairs_mm': [[list(a), list(b)] for a, b in pairs]}
+    if solidcraft_points:
+        report['solidcraft_step_measurements'] = [
+            {'distance_mm': row['min'],
+             'outer_point_residual_mm': Part.Vertex(App.Vector(*row['from'])).distToShape(outer)[0],
+             'inner_point_residual_mm': Part.Vertex(App.Vector(*row['to'])).distToShape(inner)[0]}
+            for row in solidcraft_points
+        ]
+    return report
 
 
 def section_witness(shape, tube):
@@ -98,7 +106,7 @@ def section_witness(shape, tube):
         yield {'station_mm': station, 'point_mm': list(point), 'tangent': list(normal), 'halves': measured}
 
 
-def main(folder, output):
+def main(folder, output, solidcraft_report=None):
     plan = json.loads((folder / 'plan.json').read_text())
     tube = plan['geometry']['tubing']['seat_tube']
     for row in tube['sections']:
@@ -123,7 +131,12 @@ def main(folder, output):
     assert shape.isValid() and shape.isClosed() and 37_000 < shape.Volume < 39_000
     shape.check(True)
     rows = list(section_witness(shape, tube))
-    lateral = lateral_wall_witness(shape)
+    solidcraft_points = ()
+    if solidcraft_report is not None:
+        comparison = json.loads(solidcraft_report.read_text())
+        assert comparison['step_sha256'] == digest
+        solidcraft_points = comparison['measurements']['step_roundtrip']
+    lateral = lateral_wall_witness(shape, solidcraft_points)
     assert hashlib.sha256(step.read_bytes()).hexdigest() == digest
     error = max(abs(half['distance_mm'] - expected) for row in rows for half in row['halves'])
     report = {'step_sha256': digest, 'nominal_section_minimum_mm': expected,

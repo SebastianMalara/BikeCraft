@@ -145,3 +145,27 @@ profilo e parete costanti. È un risultato numerico del kernel. Restano
 aperte una garanzia formale del minimo, la validazione di loft con sezione
 variabile o fuori piano, il confronto sistematico dei raggi CAD e la
 resistenza strutturale. La verifica non è integrata in Studio o MCP.
+
+### Riscontro della misura SolidCraft
+
+Con lo stesso STEP e il rapporto appena generato, eseguire:
+
+```sh
+PYTHONPATH=src python docs/harnesses/curved-oval-wall-solidcraft.py \
+  CARTELLA build/curved-oval-witness/wall-freecad.json build/curved-oval-witness/wall-solidcraft.json
+```
+
+Ripetere il comando FreeCAD con un percorso di output diverso e con
+`build/curved-oval-witness/wall-solidcraft.json` come terzo argomento.
+L’operazione SolidCraft seleziona facce mediante le coordinate delle coppie
+FreeCAD e registra la distanza e i punti restituiti, prima sul nativo e poi
+sullo STEP. FreeCAD misura quanto distano i punti SolidCraft sullo STEP
+dalle rispettive superfici BRep. I due passaggi verificano l’hash dello STEP.
+
+SolidCraft CLI 0.30.1 ha riportato **0,753420018 mm** sia sul nativo sia
+sullo STEP. Sullo STEP lo scostamento dal risultato FreeCAD è circa
+0,035530 mm. Il punto interno SolidCraft giace sulla parete interna
+entro 10⁻⁶ mm. Il punto esterno dista circa **0,046912 mm** dalla parete
+esterna del BRep importato in FreeCAD. Questa coppia SolidCraft non
+fornisce una misura concorde della distanza fra le due superfici.
+Il confronto non identifica la causa dello scostamento.
