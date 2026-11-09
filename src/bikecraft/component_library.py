@@ -18,7 +18,8 @@ SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slot
 
 OVERLAPPING_WHEEL_SLOTS = {'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
                            'rim_front':('wheel_front',), 'rim_rear':('wheel_rear',),
-                           'wheel_front':('tire_front','rim_front'), 'wheel_rear':('tire_rear','rim_rear')}
+                           'hub_front':('wheel_front',), 'hub_rear':('wheel_rear',),
+                           'wheel_front':('tire_front','rim_front','hub_front'), 'wheel_rear':('tire_rear','rim_rear','hub_rear')}
 
 
 def slot_family(slot):
@@ -89,6 +90,14 @@ def validate_preset(value, *, allow_unsupported=False):
     if family=='wheel':
         from .assembly import WheelSpec
         WheelSpec.model_validate(params)
+    elif family=='hub':
+        from .assembly import WheelSpec
+        diameter=params['hub_diameter_mm']
+        if diameter>=900: raise ValueError('Hub diameter exceeds the supported wheel range')
+        bsd=max(101,(diameter+900)/2)
+        WheelSpec.model_validate({**params, 'tire_label':'Generic assumed tire','tire_bsd_mm':bsd,
+            'tire_height_mm':30,'tire_width_mm':35,'rim_bsd_mm':bsd,'rim_internal_width_mm':19,
+            'rim_width_mm':23,'rim_depth_mm':min(10,(bsd-diameter)/4)})
     elif family=='rim':
         from .assembly import WheelSpec
         WheelSpec.model_validate({**params, 'tire_label':'Generic assumed tire', 'tire_bsd_mm':params['rim_bsd_mm'],
@@ -195,7 +204,7 @@ def parameters(document,slot):
         item=next((m for m in document.accessories if m.id==slot.removeprefix('accessory_mount:') and m.equipment=='bottle'),None)
         if item is None: raise ValueError('Configure the selected accessory mount as a bottle.')
         data=item.model_dump(mode='json')
-    elif family in ('wheel','tire','rim'): data=getattr(document.wheels,slot.split('_',1)[1]).model_dump(mode='json')
+    elif family in ('wheel','tire','rim','hub'): data=getattr(document.wheels,slot.split('_',1)[1]).model_dump(mode='json')
     elif family=='front_derailleur':
         if document.drivetrain is None or document.drivetrain.front_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.front_derailleur.model_dump(mode='json')
@@ -315,7 +324,7 @@ def apply(document,slot,preset):
         warnings.append('The existing fork preset binding will be replaced.')
     overlap=OVERLAPPING_WHEEL_SLOTS.get(slot,())
     if any(other in existing_bindings for other in overlap):
-        warnings.append('The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
+        warnings.append('The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -333,6 +342,10 @@ def apply(document,slot,preset):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
     if family=='cable_guide': parameters(doc,slot)
     if family=='bottle': parameters(doc,slot)
+    if slot=='hub_rear' and doc.frame.geometry.rear_triangle is not None:
+        hole=doc.frame.geometry.rear_triangle.dropouts.axle_diameter_mm
+        if preset['parameters']['axle_diameter_mm'] > hole + 1e-6:
+            raise ValueError('Rear hub axle diameter exceeds the declared dropout hole.')
     if family=='seat_sleeve' and getattr(doc.frame.geometry,slot) is None:
         raise ValueError('Configure the selected seat sleeve before applying a preset.')
     if family=='stay_bridge' and (doc.frame.geometry.rear_triangle is None or slot not in doc.frame.geometry.rear_triangle.bridges):
@@ -383,7 +396,7 @@ def apply(document,slot,preset):
         triangle['dropouts'].update(group_changes)
         changes['rear_triangle']=triangle
         kwargs['wheel_changes']={}
-    elif family in ('wheel','tire','rim'): kwargs['wheel_changes']={slot.split('_',1)[1]:group_changes}
+    elif family in ('wheel','tire','rim','hub'): kwargs['wheel_changes']={slot.split('_',1)[1]:group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
     elif family=='front_derailleur':
@@ -448,10 +461,12 @@ def apply(document,slot,preset):
     from .geometry import solve
     from .assembly import effective_frame
     solve(effective_frame(doc))
-    if slot in ('fork','suspension_fork','wheel_front'):
+    if slot in ('fork','suspension_fork','wheel_front','hub_front'):
         if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if slot=='hub_rear': warnings.append('Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.')
+    if family=='hub': warnings.append('Generic hub envelope only; axle interface, endcaps and compatibility are not certified.')
     if family=='rim': warnings.append('Generic rim envelope only; tire and hub compatibility are not certified.')
     if family=='tire': warnings.append('Nominal tire envelope only; installed fit and clearance require separate checks.')
     if family=='suspension_fork': warnings.append('Generic suspension fork envelope only; mounting, damping and compatibility are not verified.')

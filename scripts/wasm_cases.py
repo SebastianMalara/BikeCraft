@@ -402,7 +402,7 @@ def main():
             invalid_battery['parameters']['battery_length_mm'] = 651
             add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
             continue
-        slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else slots[preset['family']]
+        slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'hub_rear' if preset['id'] == 'generic-hub-rear' else slots[preset['family']]
         if preset['family'] == 'cable_guide':
             target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'guide-a','channels':2,'width_mm':8}], 'routes':[{'id':'brake','diameter_mm':4,'waypoints':[[0,-100,0],{'guide':'guide-a','channel':2},[400,-100,400]]}]}}})['result']['document']
             add('library-guide-extract','component.extract',{'document':target,'slot':slot,'id':'guide-copy','name':'Guide copy'})
@@ -439,6 +439,14 @@ def main():
     incompatible_rim = copy.deepcopy(rim)
     incompatible_rim['parameters']['rim_bsd_mm'] = 584
     add('library-rim-incompatible-bsd', 'component.apply', {'document':assembly,'slot':'rim_front','preset':incompatible_rim})
+    hub = copy.deepcopy(next(p for p in library['presets'] if p['id']=='generic-hub-rear'))
+    mismatched_hub = copy.deepcopy(hub)
+    mismatched_hub['parameters']['hub_old_mm'] = 135
+    add('library-hub-rear-incompatible-old', 'component.apply', {'document':road,'slot':'hub_rear','preset':mismatched_hub})
+    dropout_doc = execute({'contract_version':1,'operation':'project.rear_triangle','payload':{'document':road}})['result']['document']
+    bad_axle = copy.deepcopy(hub)
+    bad_axle['parameters'].update(hub_diameter_mm=50,axle_diameter_mm=dropout_doc['geometry']['rear_triangle']['dropouts']['axle_diameter_mm']+1)
+    add('library-hub-rear-incompatible-axle', 'component.apply', {'document':dropout_doc,'slot':'hub_rear','preset':bad_axle})
     sleeve_preset = next(p for p in library['presets'] if p['id']=='generic-seat-sleeve')
     sleeve_doc = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}})['result']['document']
     add('library-sleeve-preserve-placement','component.apply',{'document':sleeve_doc,'slot':'seat_sleeve_lower','preset':sleeve_preset})

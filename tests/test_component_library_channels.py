@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 30
+    assert len(families) == 31
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -42,7 +42,7 @@ def test_registry_presets_validate_across_channels():
             assert not study_family['slots'] and study_family['study_slot'] == ('power_unit:battery' if preset['family'] == 'battery' else 'power_unit:housing')
             continue
         slot = (('wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'wheel_front')
-                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else preset['family'])
+                if preset['family'] == 'wheel' else 'tire_front' if preset['family'] == 'tire' else 'rim_front' if preset['family'] == 'rim' else ('hub_rear' if preset['id']=='generic-hub-rear' else 'hub_front') if preset['family'] == 'hub' else 'brake_front' if preset['family'] == 'disc_brake' else 'fender_front' if preset['family'] == 'fender' else 'rim_pad_front' if preset['family'] == 'rim_brake_pad' else 'pannier_left' if preset['family'] == 'pannier' else 'chain_bridge' if preset['family'] == 'stay_bridge' else 'accessory_mount:bottle-a' if preset['family'] == 'bottle' else 'cable_guide:guide-a' if preset['family'] == 'cable_guide' else preset['family'])
         project = server.project_new('gravel')['document']
         if preset['family'] == 'cable_guide':
             project = server.assembly_cables(project,{'guides':[{'id':'guide-a'}]})['document']
@@ -683,4 +683,31 @@ async def test_rim_cli_mcp_atomic_reuse(tmp_path):
             assert (await session.call_tool('component_preset_apply',{**payload,'preset':bad})).isError
             part.write_text(json.dumps(bad))
             assert cli('component-apply',project,part,'--slot','rim_front').returncode==2
+    assert json.loads(project.read_text())==source
+
+
+@pytest.mark.asyncio
+async def test_hub_cli_mcp_rejects_old_and_preserves_source(tmp_path):
+    from bikecraft.reference_engine import execute as reference
+    item=copy.deepcopy(next(x for x in server.component_library()['presets'] if x['id']=='generic-hub-rear'))
+    item['parameters']['hub_diameter_mm']=28
+    source=server.project_new('road')['document']
+    project,part=tmp_path/'frame.json',tmp_path/'hub.json'
+    project.write_text(json.dumps(source));part.write_text(json.dumps(item))
+    output=cli('component-apply',project,part,'--slot','hub_rear')
+    assert output.returncode==0,output.stderr
+    expected=json.loads(output.stdout)
+    payload={'document':source,'slot':'hub_rear','preset':item}
+    ref=reference({'contract_version':1,'operation':'component.apply','payload':payload})
+    assert ref['ok'] and ref['result']==expected
+    params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env={**os.environ,'PYTHONPATH':str(Path('src').resolve())})
+    async with stdio_client(params) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            reply=await session.call_tool('component_preset_apply',payload)
+            assert not reply.isError and decode_result(reply)==expected
+            bad=copy.deepcopy(item);bad['parameters']['hub_old_mm']=135
+            assert (await session.call_tool('component_preset_apply',{**payload,'preset':bad})).isError
+            part.write_text(json.dumps(bad))
+            assert cli('component-apply',project,part,'--slot','hub_rear').returncode==2
     assert json.loads(project.read_text())==source

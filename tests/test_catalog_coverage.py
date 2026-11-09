@@ -47,7 +47,7 @@ async def test_cli_mcp_same_current_coverage():
             assert not result.isError
             assert decode_result(result) == expected
     families = expected['reusable_presets']['families']
-    assert len(families) == 30 and sum(row['preset_count'] for row in families) == 31
+    assert len(families) == 31 and sum(row['preset_count'] for row in families) == 33
     assert next(row for row in families if row['family'] == 'cable_guide')['slot_pattern'] == 'cable_guide:<id>'
     assert next(row for row in families if row['family'] == 'bottle')['slot_pattern'] == 'accessory_mount:<id>'
     assert next(row for row in families if row['family'] == 'battery')['study_slot'] == 'power_unit:battery'

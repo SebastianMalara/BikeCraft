@@ -51,10 +51,10 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
 }
 fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
-        "tire_front" | "rim_front" => &["wheel_front"],
-        "tire_rear" | "rim_rear" => &["wheel_rear"],
-        "wheel_front" => &["tire_front", "rim_front"],
-        "wheel_rear" => &["tire_rear", "rim_rear"],
+        "tire_front" | "rim_front" | "hub_front" => &["wheel_front"],
+        "tire_rear" | "rim_rear" | "hub_rear" => &["wheel_rear"],
+        "wheel_front" => &["tire_front", "rim_front", "hub_front"],
+        "wheel_rear" => &["tire_rear", "rim_rear", "hub_rear"],
         _ => &[],
     }
 }
@@ -273,6 +273,19 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
     match name {
         "wheel" => {
             let wheel: assembly::Wheel = parse(value["parameters"].clone())?;
+            model_error(wheel.validate())?;
+        }
+        "hub" => {
+            let diameter = params["hub_diameter_mm"].as_f64().unwrap();
+            if diameter >= 900. {
+                return error("Hub diameter exceeds the supported wheel range");
+            }
+            let bsd = ((diameter + 900.) / 2.).max(101.);
+            let wheel =
+                assembly::Wheel::assumed(bsd, 30., 35., params["hub_old_mm"].as_f64().unwrap());
+            let mut sample = combined(json!(wheel), &value["parameters"], false);
+            sample["rim_depth_mm"] = json!(((bsd - diameter) / 4.).min(10.));
+            let wheel: assembly::Wheel = parse(sample)?;
             model_error(wheel.validate())?;
         }
         "rim" => {
@@ -547,7 +560,7 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             .ok_or_else(|| {
                 CoreError::geometry("Configure the selected accessory mount as a bottle.")
             })?
-    } else if matches!(name, "wheel" | "tire" | "rim") {
+    } else if matches!(name, "wheel" | "tire" | "rim" | "hub") {
         &document["wheels"][slot.split_once('_').unwrap().1]
     } else if name == "front_derailleur" {
         &document["drivetrain"]["front_derailleur"]
@@ -797,7 +810,13 @@ pub fn apply(
         .any(|other| original["component_presets"].get(*other).is_some())
     {
         warnings.push(
-            if slot.starts_with("rim_")
+            if slot.starts_with("hub_")
+                || overlap.iter().any(|other| {
+                    other.starts_with("hub_") && original["component_presets"].get(*other).is_some()
+                })
+            {
+                "The overlapping wheel or component preset bindings will be replaced."
+            } else if slot.starts_with("rim_")
                 || overlap.iter().any(|other| {
                     other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
                 })
@@ -831,6 +850,16 @@ pub fn apply(
     }
     if family == "bottle" {
         parameters(&doc, slot)?;
+    }
+    if slot == "hub_rear" {
+        if let Some(hole) =
+            doc["frame"]["geometry"]["rear_triangle"]["dropouts"]["axle_diameter_mm"].as_f64()
+        {
+            let axle = preset["parameters"]["axle_diameter_mm"].as_f64().unwrap();
+            if axle > hole + 1e-6 {
+                return error("Rear hub axle diameter exceeds the declared dropout hole.");
+            }
+        }
     }
     if family == "seat_sleeve" && doc["frame"]["geometry"][slot].is_null() {
         return error("Configure the selected seat sleeve before applying a preset.");
@@ -947,7 +976,7 @@ pub fn apply(
             .unwrap()
             .extend(component.clone());
         edits["changes"]["rear_triangle"] = triangle;
-    } else if matches!(family, "wheel" | "tire" | "rim") {
+    } else if matches!(family, "wheel" | "tire" | "rim" | "hub") {
         let side = slot.split_once('_').unwrap().1;
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
@@ -1051,7 +1080,7 @@ pub fn apply(
     doc = assembly::normalize(&doc)?;
     let spec = models::frame_spec(&assembly::effective_geometry(&doc)?)?;
     crate::geometry::solve(&spec, resources)?;
-    if slot == "fork" || slot == "suspension_fork" || slot == "wheel_front" {
+    if slot == "fork" || slot == "suspension_fork" || slot == "wheel_front" || slot == "hub_front" {
         if doc["front_end"].is_null() {
             warnings.push("Front hub fit is not evaluated without a fork.");
         } else if doc["front_end"]["fork_axle_diameter_mm"].is_null() {
@@ -1061,6 +1090,12 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if slot == "hub_rear" {
+        warnings.push("Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.");
+    }
+    if family == "hub" {
+        warnings.push("Generic hub envelope only; axle interface, endcaps and compatibility are not certified.");
     }
     if family == "rim" {
         warnings.push("Generic rim envelope only; tire and hub compatibility are not certified.");

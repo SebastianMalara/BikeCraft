@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "cable_guide"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -31,6 +31,9 @@ const familyName = id => families.has(id) ? text("library.family." + id) : id;
 const slotName = id => id.startsWith("cable_guide:") ? id.slice("cable_guide:".length) : id.startsWith("accessory_mount:") ? id.slice("accessory_mount:".length) : id === "seat_sleeve" ? text("library.slot.seatSleeveUpper") : familyName(id);
 const fieldName = id => fields.has(id) ? text("library.field." + id) : id.replace(/_(mm|deg|rpm)$/, "").replaceAll("_", " ");
 const warningsByMessage = new Map([
+  ["Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.", "library.warning.hubRear"],
+  ["The overlapping wheel or component preset bindings will be replaced.", "library.warning.hubBinding"],
+  ["Generic hub envelope only; axle interface, endcaps and compatibility are not certified.", "library.warning.hub"],
   ["The overlapping wheel, tire or rim preset bindings will be replaced.", "library.warning.rimBinding"],
   ["Generic rim envelope only; tire and hub compatibility are not certified.", "library.warning.rim"],
   ["Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified.", "library.bbShell.warning"],
@@ -72,6 +75,10 @@ const warningsByMessage = new Map([
   ["Rear hub fit checks OLD only; dropout and axle standards are not evaluated.", "library.warning.7"],
 ]);
 const errorMessages = new Map([
+  ["Front hub OLD differs from fork hub OLD", "library.error.hubFrontOld"],
+  ["Front axle diameter differs from fork axle diameter", "library.error.hubFrontAxle"],
+  ["Rear hub OLD differs from the frame rear OLD", "library.error.hubRearOld"],
+  ["Rear hub axle diameter exceeds the declared dropout hole.", "library.error.hubRearAxle"],
   ["Tire BSD differs from rim BSD", "library.error.tireBsd"],
   ["Rim internal width must fit within the rim and tire widths", "library.error.rimWidth"],
   ["Seat sleeve dimensions are out of bounds", "sleeve.dimensions"],
@@ -166,7 +173,7 @@ function reviewRow(path, description, evidence) {
   value.textContent = description;
   if (evidence) {
     const source = document.createElement("small");
-    const note = evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
+    const note = evidence.note === "Generic hub envelope only; axle interface, endcaps and compatibility are not certified." ? text("library.warning.hub") : evidence.note === "Generic rim envelope; tire and hub compatibility are not certified." ? text("library.warning.rim") : evidence.note === "Extracted from project; not independently verified."
       ? text("library.evidenceExtracted")
       : evidence.note === "Generic unthreaded shell envelope; automatic bore is OD minus 4 mm when omitted. Interface and compatibility are not verified."
         ? text("library.bbShell.note") : evidence.note;
@@ -448,6 +455,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   function displayName(preset, personal) {
+    if (!personal && preset.id === "generic-hub-front" && preset.revision === 1) return text("library.builtin.hubFront");
+    if (!personal && preset.id === "generic-hub-rear" && preset.revision === 1) return text("library.builtin.hubRear");
     if (!personal && preset.id === "generic-rim-622" && preset.revision === 1) return text("library.builtin.rim");
     if (!personal && preset.id === "generic-tire-622" && preset.revision === 1) return text("library.builtin.tire");
     if (!personal && preset.id === "generic-bb-shell" && preset.revision === 1) return text("library.builtin.bbShell");

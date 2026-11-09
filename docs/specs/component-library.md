@@ -156,3 +156,7 @@ La famiglia `bb_shell` applica esclusivamente larghezza, diametro esterno e foro
 ### Cerchio riutilizzabile
 
 Il preset `rim` contiene BSD, larghezza interna, larghezza esterna e profondità del solo inviluppo cerchio. Le destinazioni `rim_front` e `rim_rear` mantengono pneumatico, relative misure, mozzo e asse. L'applicazione rifiuta quote incompatibili con quelli già presenti e non certifica compatibilità o sicurezza. I preset di cerchio e pneumatico possono coesistere sullo stesso lato; applicare una ruota intera sostituisce entrambi i legami, mentre un cerchio sostituisce l'eventuale legame della ruota intera. L'estrazione conserva le evidenze delle quote rimaste invariate.
+
+### Mozzo riutilizzabile
+
+La famiglia `hub` trasferisce solo OLD, diametro nominale del corpo e diametro asse a `hub_front` o `hub_rear`, conservando cerchio e pneumatico. La transazione confronta l'OLD posteriore con il telaio e, se la forcella è presente, OLD e asse anteriori con le quote dichiarate. Se è dichiarato il foro del forcellino posteriore, rifiuta un asse più grande del foro; altrimenti il confronto non è disponibile. Questi confronti dimensionali non certificano standard, filettatura, terminali, montaggio o compatibilità. I legami separati di mozzo, cerchio e pneumatico coesistono; il preset della ruota completa li sostituisce tutti conservando le evidenze delle quote invariate.

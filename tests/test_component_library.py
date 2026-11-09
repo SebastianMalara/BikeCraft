@@ -877,3 +877,51 @@ def test_rim_preset_preserves_tire_hub_and_overlapping_evidence(engine,side):
         invalid=copy.deepcopy(rim);invalid['parameters'][key]=value
         call(engine,'component.apply',{'document':mounted,'slot':'rim_'+side,'preset':invalid},ok=False)
         assert mounted['component_presets']['rim_'+side]==rim
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('side',['front','rear'])
+def test_hub_reuse_preserves_tire_rim_and_bindings(engine,side):
+    wheel=preset('wheel')
+    if side=='rear': wheel['parameters']['hub_old_mm']=142
+    wheel['evidence']['/parameters/hub_diameter_mm']={'basis':'measured','reference':'Hub sample','note':'Measured'}
+    source=call(engine,'component.apply',{'document':frame(),'slot':'wheel_'+side,'preset':wheel})['document']
+    before=copy.deepcopy(source)
+    item=call(engine,'component.extract',{'document':source,'slot':'hub_'+side,'id':'my-hub','name':'Hub'})['preset']
+    assert item['evidence']['/parameters/hub_diameter_mm']['reference']=='Hub sample'
+    item['parameters']['hub_diameter_mm']=28
+    mounted=call(engine,'component.apply',{'document':source,'slot':'hub_'+side,'preset':item})['document']
+    assert before==source and 'wheel_'+side not in mounted['component_presets']
+    for key,value in source['wheels'][side].items():
+        if key not in item['parameters']: assert mounted['wheels'][side][key]==value
+    rim=preset('rim'); tire=preset('tire')
+    rim['evidence']['/parameters/rim_depth_mm']={'basis':'measured','reference':'Rim sample','note':''}
+    tire['evidence']['/parameters/tire_width_mm']={'basis':'measured','reference':'Tire sample','note':''}
+    mounted=call(engine,'component.apply',{'document':mounted,'slot':'rim_'+side,'preset':rim})['document']
+    mounted=call(engine,'component.apply',{'document':mounted,'slot':'tire_'+side,'preset':tire})['document']
+    assert {'rim_'+side,'tire_'+side,'hub_'+side} <= mounted['component_presets'].keys()
+    bindings=call(engine,'component.inspect',{'document':mounted})['bindings']
+    assert all(row['status']=='matching' for row in bindings if row['slot'] in {'rim_'+side,'tire_'+side,'hub_'+side})
+    copied=call(engine,'component.extract',{'document':mounted,'slot':'wheel_'+side,'id':'copy-wheel','name':'Wheel copy'})['preset']
+    assert copied['evidence']['/parameters/hub_diameter_mm']['reference']=='Hub sample'
+    assert copied['evidence']['/parameters/rim_depth_mm']['reference']=='Rim sample'
+    assert copied['evidence']['/parameters/tire_width_mm']['reference']=='Tire sample'
+    rebound=call(engine,'component.apply',{'document':mounted,'slot':'wheel_'+side,'preset':copied})['document']
+    assert all(x+'_'+side not in rebound['component_presets'] for x in ('hub','rim','tire'))
+    invalid=copy.deepcopy(item);invalid['parameters']['hub_old_mm']+=20
+    snapshot=copy.deepcopy(mounted)
+    call(engine,'component.apply',{'document':mounted,'slot':'hub_'+side,'preset':invalid},ok=False)
+    assert mounted==snapshot
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_hub_axle_rejects_declared_fork_or_dropout_mismatch(engine):
+    front=call(engine,'assembly.front_end',{'document':frame(),'changes':{'fork_axle_diameter_mm':10}})['document']
+    h=preset('hub'); h['parameters']['axle_diameter_mm']=12
+    call(engine,'component.apply',{'document':front,'slot':'hub_front','preset':h},ok=False)
+    rear=call(engine,'project.rear_triangle',{'document':frame()})['document']
+    hole=rear['geometry']['rear_triangle']['dropouts']['axle_diameter_mm']
+    h['parameters'].update(hub_old_mm=rear['geometry']['rear_old'],hub_diameter_mm=50,axle_diameter_mm=hole+1)
+    before=copy.deepcopy(rear)
+    call(engine,'component.apply',{'document':rear,'slot':'hub_rear','preset':h},ok=False)
+    assert before==rear

@@ -9810,6 +9810,61 @@ async function exerciseRimLibrary(page, label = 'mobile') {
   assert.deepEqual(reopened.document,mounted.document);
 }
 
+async function exerciseHubLibrary(page, label = 'mobile') {
+  const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const bike = JSON.parse(await fs.readFile(fixture));
+  const registry = JSON.parse(await fs.readFile(path.resolve(__dirname,'../src/bikecraft/data/component_library.json')));
+  const template = registry.presets.find(preset=>preset.id==='generic-hub-front');
+  Object.assign(bike.wheels.front,{rim_internal_width_mm:22,rim_width_mm:29,hub_diameter_mm:31});
+  const whole = {...registry.presets.find(preset=>preset.id==='generic-wheel'),parameters:bike.wheels.front};
+  bike.component_presets = {wheel_front:whole};
+  const file = page.locator('#file');
+  const original = await editAndReadPreview(page,()=>file.setInputFiles({name:'pneumatici.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(bike))}));
+  const entry = page.locator('#open-component-library');
+  await openPanel(page,'panel-project','Enter');
+  await entry.press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Libreria parti'});
+  await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('hub');
+  const slot = dialog.locator('#library-slot');
+  await slot.selectOption('hub_rear');
+  await slot.selectOption('hub_front');
+  const measured = {...template,id:'hub-sample',name:'Mozzo misurato',revision:2,
+    parameters:{...template.parameters,hub_diameter_mm:30}, evidence:{...template.evidence,
+      '/parameters/hub_diameter_mm':{basis:'measured',reference:'Calibro campione B',note:''}}};
+  const bad = {...template,id:'hub-110',name:'Mozzo 110',parameters:{...template.parameters,hub_old_mm:110}};
+  await dialog.locator('#library-file-details summary').press('Enter');
+  await dialog.locator('#library-file').setInputFiles({name:'libreria-pneumatici.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({library_version:1,presets:[bad,measured]}))});
+  const choice = dialog.locator('#library-preset');
+  const verify = dialog.getByRole('button',{name:'Verifica applicazione'});
+  const apply = dialog.getByRole('button',{name:'Applica al progetto'});
+  await choice.selectOption(JSON.stringify([bad.id,bad.revision]));
+  await verify.press('Enter');
+  const error = dialog.locator('#library-error').filter({hasText:'larghezza del mozzo anteriore non coincide'});
+  await error.waitFor();
+  assert.equal(await error.evaluate(node=>node===document.activeElement),true);
+  assert.equal(await apply.isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  await choice.selectOption(JSON.stringify([measured.id,measured.revision]));
+  await verify.press('Enter');
+  await dialog.getByText('I collegamenti ai preset sovrapposti di ruota o suoi componenti sullo stesso lato saranno sostituiti.',{exact:true}).waitFor();
+  await dialog.getByText('Inviluppo generico del mozzo: interfaccia asse, terminali e compatibilità non certificati.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),original.document);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),true);
+  assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth),true);
+  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-hub-preset-${label}.png`)});
+  const mounted = await editAndReadPreview(page,()=>apply.press('Enter'));
+  await dialog.waitFor({state:'hidden'});
+  assert.deepEqual(mounted.document.wheels.front,{...original.document.wheels.front,...measured.parameters});
+  assert.deepEqual(mounted.document.wheels.rear,original.document.wheels.rear);
+  assert.deepEqual(mounted.document.component_presets,{hub_front:measured});
+  const [saved] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened = await editAndReadPreview(page,async()=>file.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseComponentLibrary(page) {
   const dialog = page.getByRole('dialog', { name: 'Libreria parti' });
   const open = page.locator('#open-component-library');
@@ -10817,6 +10872,7 @@ async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
+    : process.argv.includes('--hub-library-zoom') ? exerciseHubLibrary
     : process.argv.includes('--rim-library-zoom') ? exerciseRimLibrary
     : process.argv.includes('--tire-library-zoom') ? exerciseTireLibrary
     : process.argv.includes('--oval-lateral-wall-zoom') ? exerciseOvalLateralWallBound
@@ -10880,6 +10936,7 @@ async function run() {
       : process.argv.includes('--open-branched-only') ? exerciseOpenBranchedFixture
       : process.argv.includes('--uci-only') ? exerciseUci
       : process.argv.includes('--boss-access-only') ? exerciseBossAccess
+      : process.argv.includes('--hub-library-only') ? exerciseHubLibrary
       : process.argv.includes('--rim-library-only') ? exerciseRimLibrary
       : process.argv.includes('--tire-library-only') ? exerciseTireLibrary
       : process.argv.includes('--cargo-only') ? exerciseCargo
@@ -11692,6 +11749,13 @@ async function run() {
     await waitUntilReady(rimLibraryPage);
     await exerciseRimLibrary(rimLibraryPage);
     await rimLibraryPage.close();
+    const hubLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    hubLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(hubLibraryPage);
+    await hubLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(hubLibraryPage);
+    await exerciseHubLibrary(hubLibraryPage);
+    await hubLibraryPage.close();
     const libraryEnglish = await browser.newPage({viewport:{width:390,height:844}});
     libraryEnglish.on('pageerror', error=>pageErrors.push(error.message));
     await observePreview(libraryEnglish);

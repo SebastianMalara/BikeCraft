@@ -416,6 +416,20 @@
       "generator_version": "wheels-0.1.0"
     },
     {
+      "family": "hub",
+      "label": "Mozzo",
+      "slots": [
+        "hub_front",
+        "hub_rear"
+      ],
+      "parameter_fields": [
+        "hub_old_mm",
+        "hub_diameter_mm",
+        "axle_diameter_mm"
+      ],
+      "generator_version": "wheels-0.1.0"
+    },
+    {
       "family": "cable_guide",
       "label": "Guida cavo",
       "slots": [],
@@ -1833,6 +1847,68 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic rim envelope; tire and hub compatibility are not certified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-hub-front",
+      "revision": 1,
+      "name": "Mozzo generico anteriore",
+      "family": "hub",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "hub_old_mm": 100.0,
+        "hub_diameter_mm": 25.0,
+        "axle_diameter_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
+        },
+        "/parameters/hub_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
+        },
+        "/parameters/axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-hub-rear",
+      "revision": 1,
+      "name": "Mozzo generico posteriore",
+      "family": "hub",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "hub_old_mm": 142.0,
+        "hub_diameter_mm": 25.0,
+        "axle_diameter_mm": 10.0
+      },
+      "evidence": {
+        "/parameters/hub_old_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
+        },
+        "/parameters/hub_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
+        },
+        "/parameters/axle_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic hub envelope only; axle interface, endcaps and compatibility are not certified."
         }
       }
     },
