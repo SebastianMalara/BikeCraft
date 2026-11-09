@@ -49,7 +49,16 @@ async function exercise(page) {
   await page.locator('#shared-archive-open').press('Enter'); await accepted;
   await dialog.waitFor({state:'hidden'});
   await page.waitForFunction(() => window.__preview.document.geometry.name === 'Archivio Alpina');
-  assert.equal(await token.inputValue(),''); assert.equal(await field.inputValue(),'');
+  // The browser dispatches the dialog close event after hiding the modal.
+  await page.waitForFunction(() => ['shared-archive-token', 'shared-archive-key'].every(id =>
+    document.getElementById(id).value === ''));
+  if (await panel.getAttribute('open') === null) await panel.locator(':scope > summary').press('Enter');
+  await page.locator('#open-encrypted-share').press('Enter');
+  await dialog.locator('#shared-archive > summary').press('Enter');
+  assert.ok(await token.evaluate(input => input.value === ''));
+  assert.ok(await field.evaluate(input => input.value === ''));
+  await page.locator('#share-close').press('Enter');
+  await dialog.waitFor({state:'hidden'});
   assert.ok(bodies.length >= 3 && bodies.every(body => !body.includes(key)));
 }
 
