@@ -82,6 +82,26 @@ IS_FORK_SOURCE = {
 IS_FORK_CONFIGURATION = 'sram_is_fork_mount'
 
 
+FRONT_FLAT_MOUNT_BRACKET_SOURCE = {
+    'manufacturer': 'SRAM',
+    'title': '2024 Road Components Frame Fit Specifications',
+    'document': 'GEN.0000000007844',
+    'revision': 'J',
+    'year': 2026,
+    'page': 83,
+    'figure': 'Flat Mount Fork with Front Bracket Specification',
+    'url': 'https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83',
+    'pdf_sha256': '1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a',
+}
+FrontFlatMountBracketRow = Literal['140/160', '160/180', '180/200', '200/220']
+FRONT_FLAT_MOUNT_BRACKET_MM = {
+    '140/160': (11, 23.5),
+    '160/180': (16.7, 32),
+    '180/200': (22.4, 40.5),
+    '200/220': (28.1, 49),
+}
+
+
 ZIPP_ROTOR_SEAT_SOURCE = {
     'manufacturer': 'SRAM / Zipp',
     'title': '2024 Road Components Frame Fit Specifications',
@@ -183,6 +203,17 @@ class RearFlatMountLateralDatums(RearFlatMountPlaneEvidence):
     dropout_face: BrakeDatumPlane
     forward_slot: ForkDatumAxis | None = None
     rear_slot: ForkDatumAxis | None = None
+
+
+class FrontFlatMountBracketDatums(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    axle: ForkDatumAxis
+    upper_face: BrakeDatumPlane
+    lower_face: BrakeDatumPlane
+    lower_bore: ForkDatumAxis | None = None
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000, description='Symmetric uncertainty of each reported distance.')
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class BoltProjection(BaseModel):
@@ -506,6 +537,71 @@ def rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
                   'slot centreline, positive toward the hub. The drawing supplies no explicit dimensional '
                   'tolerance on C. The rotor seating plane depends on the hub specification. Slot form, '
                   'GD&T, compatibility and installation safety are outside this check.'),
+    }
+
+
+def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: FrontFlatMountBracketDatums) -> dict:
+    """Measure dimensions A and B from the declared fork datums in section Z–Z."""
+    from .geometry import cross, sub, unit
+
+    if rotor_pair not in FRONT_FLAT_MOUNT_BRACKET_MM:
+        raise ValueError('Select a published SRAM front bracket rotor pair')
+    nominal_a, nominal_b = FRONT_FLAT_MOUNT_BRACKET_MM[rotor_pair]
+    uncertainty = Decimal(str(datums.uncertainty_mm))
+
+    def row(nominal, value=None, reason=None, *, nonnegative=False):
+        measurement = {'nominal_mm': nominal, 'published_tolerance_mm': None, 'measured_mm': None,
+                       'deviation_mm': None, 'interval_mm': None, 'reason': reason}
+        if value is not None:
+            measured = Decimal(str(round(value, 9)))
+            lower = measured - uncertainty
+            if nonnegative:
+                lower = max(Decimal(0), lower)
+            measurement.update(measured_mm=float(measured), deviation_mm=float(measured - Decimal(str(nominal))),
+                               interval_mm=[float(lower), float(measured + uncertainty)])
+        return measurement
+
+    def dot(a, b):
+        return math.fsum(x * y for x, y in zip(a, b))
+
+    axle_direction = unit(datums.axle.direction)
+    upper_normal = unit(datums.upper_face.outward_normal)
+    lower_normal = unit(datums.lower_face.outward_normal)
+    common_orientation = math.dist(upper_normal, lower_normal) <= 1e-8
+    a_faces = {}
+    for role, normal in (('upper_face', upper_normal), ('lower_face', lower_normal)):
+        if not common_orientation:
+            a_faces[role] = row(nominal_a, reason='inconsistent_mount_face_normals')
+        elif abs(dot(axle_direction, normal)) > 1e-8:
+            a_faces[role] = row(nominal_a, reason='axle_not_parallel_to_mount_face')
+        else:
+            delta = sub(getattr(datums, role).point_mm, datums.axle.point_mm)
+            a_faces[role] = row(nominal_a, dot(delta, normal))
+
+    if datums.lower_bore is None:
+        b = row(nominal_b, reason='lower_bore_missing_or_ambiguous')
+    elif a_faces['lower_face']['reason'] is not None:
+        b = row(nominal_b, reason=a_faces['lower_face']['reason'])
+    elif math.hypot(*cross(unit(datums.lower_bore.direction), lower_normal)) > 1e-8:
+        b = row(nominal_b, reason='lower_bore_not_normal_to_mount_face')
+    else:
+        delta = sub(datums.lower_bore.point_mm, datums.axle.point_mm)
+        side_direction = unit(cross(axle_direction, lower_normal))
+        b = row(nominal_b, abs(dot(delta, side_direction)), nonnegative=True)
+
+    return {
+        'check': 'sram_front_flat_mount_bracket',
+        'source': FRONT_FLAT_MOUNT_BRACKET_SOURCE.copy(),
+        'rotor_pair': rotor_pair,
+        'datums': datums.model_dump(mode='json'),
+        'dimension_a': a_faces,
+        'dimension_b': b,
+        'status': 'measured' if b['reason'] is None and all(face['reason'] is None for face in a_faces.values())
+        else 'unknown',
+        'scope': ('Front bracket fork only. A is signed toward the bracket. B is the magnitude projected '
+                  'along the mounting faces in side view, to the declared lower bore. A and B are nominal '
+                  'comparisons. GD&T, bore identity on physical parts, threads, rotor position, compatibility '
+                  'and installation safety are outside this check.'),
     }
 
 

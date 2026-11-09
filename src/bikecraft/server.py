@@ -20,6 +20,7 @@ from .rear_flat_mount_report import RearFlatMountReportInput, rear_flat_mount_in
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, ISForkAxleDatums, flat_mount_bolt_projection,
     is_fork_axle_datum, is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
+    FrontFlatMountBracketDatums, FrontFlatMountBracketRow, front_flat_mount_bracket,
     RearFlatMountHeightDatums, RearFlatMountRotor, rear_flat_mount_height,
     RearFlatMountThickness, RearFlatMountThicknessDatums, rear_flat_mount_thickness,
     RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_lateral,
@@ -874,6 +875,17 @@ def brake_rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
     nominal deviations. Dimension C does not establish the rotor position.
     """
     return rear_flat_mount_lateral(hub_spacing_mm, datums)
+
+
+@mcp.tool()
+def brake_front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: FrontFlatMountBracketDatums) -> dict:
+    """Report nominal A/B deviations for the selected SRAM front-bracket fork row.
+
+    Declare the axle, two outward bracket mating planes and the lower bore
+    axis. An unavailable or ambiguous lower bore leaves B unknown. The
+    measurements do not establish fit or manufacturing conformance.
+    """
+    return front_flat_mount_bracket(rotor_pair, datums)
 
 
 @mcp.tool()

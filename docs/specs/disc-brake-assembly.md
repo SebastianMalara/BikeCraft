@@ -188,6 +188,57 @@ rimangono fuori da questo rapporto.
 [Disegno SRAM Rev C, p. 131](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131) ·
 [Prova CLI e MCP](../../tests/test_rear_flat_mount_report.py)
 
+### Quote A e B del Flat Mount anteriore SRAM
+
+La sezione Z–Z di *Flat Mount Fork with Front Bracket Specification*,
+SRAM GEN.0000000007844 Rev J, p. 83, identifica la quota **A**
+dall’asse ruota alle facce di appoggio della staffa e la quota **B**
+fra l’asse ruota e la mezzeria del foro inferiore, proiettata lungo le
+facce nella vista laterale. Si sceglie la riga della geometria della
+forcella. Il solo diametro del rotore non identifica la riga.
+
+| Riga rotori (mm) | A (mm) | B (mm) |
+|---|---:|---:|
+| 140/160 | 11 | 23,5 |
+| 160/180 | 16,7 | 32 |
+| 180/200 | 22,4 | 40,5 |
+| 200/220 | 28,1 | 49 |
+
+`bikecraft brake-front-flat-mount-bracket --rotor-pair 160/180 --datums misure.json`
+e il tool MCP `brake_front_flat_mount_bracket` condividono i dati
+`axle` e `lower_bore` (punto in mm e direzione), `upper_face` e
+`lower_face` (punto in mm e normale verso la staffa),
+`uncertainty_mm` (incertezza simmetrica di ciascuna distanza) ed
+`evidence`. I campi del piano sono `point_mm` e `outward_normal`;
+quelli dell’asse sono `point_mm` e `direction`. A è firmata verso
+la staffa e viene misurata su entrambe le facce. B è il modulo della
+proiezione ortogonale sia all’asse ruota sia alle normali delle facce.
+Omettere `lower_bore` se il foro inferiore non è identificabile
+univocamente. A resta disponibile e B rimane sconosciuta.
+Il rapporto espone gli scostamenti e l’incertezza della misura.
+Le tolleranze geometriche della tavola non sono tolleranze scalari di
+A e B e non entrano nel confronto.
+
+Con `--cad modello.step --selection selezione.json`, anche per un
+file nativo SolidCraft, i quattro ruoli selezionano i corpi e le
+superfici nel file. Le facce richiedono `body` e `face`; gli assi
+richiedono `body` e `diameter_mm`, con `face` se necessaria per
+distinguere cilindri dello stesso diametro. Il diametro è un filtro
+di selezione. L’estrazione richiede fori cilindrici e superfici piane
+esatte. Per un forcellino aperto fornire un asse ruota misurato con
+`--datums`. Se il selettore del foro non è univoco, l’estrazione
+segnala l’errore senza scegliere un asse. Il rapporto CAD include
+l’hash del file originale e i datum riutilizzabili in MCP.
+
+I provini CAD mantengono 70 mm di interasse e A a 16,7 mm. Uno
+sposta entrambi i fori di 2 mm e passa da B = 32 a B = 34 mm, misurati
+sui file nativi e STEP riaperti. Sono provini a fori lisci, senza
+filetti né parti commerciali. Il rapporto riguarda la sola forcella
+con staffa anteriore di p. 83. Interasse, GD&T, filetti, ingaggio,
+piano rotore, accoppiamento e sicurezza restano fuori dalla misura.
+[Disegno SRAM Rev J, p. 83](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83) ·
+[Prove CLI, MCP e CAD](../../tests/test_front_flat_mount_bracket.py)
+
 ## Confronto con BikeCAD
 
 La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)

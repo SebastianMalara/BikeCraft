@@ -369,6 +369,12 @@ def _main():
     source.add_argument('--datums', type=Path, help='JSON with dropout face and slot axes')
     source.add_argument('--cad', type=Path, help='Read selected dropout face and slot ends from a local CAD file')
     p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
+    p=sub.add_parser('brake-front-flat-mount-bracket', help='Measure SRAM front bracket Flat Mount dimensions A and B')
+    p.add_argument('--rotor-pair', required=True, choices=('140/160', '160/180', '180/200', '200/220'))
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--datums', type=Path, help='JSON with the axle, mating planes and lower bore axis')
+    source.add_argument('--cad', type=Path, help='Read selected planes and bores from a local CAD file')
+    p.add_argument('--selection', type=Path, help='JSON selecting CAD bodies and faces; required with --cad')
     p=sub.add_parser('brake-rear-flat-mount-report', help='Summarize rear Flat Mount interface dimensions')
     p.add_argument('input', type=Path, help='JSON with shared datums and selected nominal dimensions')
     p=sub.add_parser('brake-is-fork-hole-check', help='Compare measured SRAM IS fork mount hole spacing and bore diameters')
@@ -656,6 +662,17 @@ def _main():
         else:
             datums = RearFlatMountLateralDatums.model_validate_json(args.datums.read_text())
             result = rear_flat_mount_lateral(args.hub_spacing_mm, datums)
+    elif args.command=='brake-front-flat-mount-bracket':
+        from .brake_evidence import FrontFlatMountBracketDatums, front_flat_mount_bracket
+        if (args.cad is None) != (args.selection is None):
+            raise ValueError('--cad and --selection must be supplied together')
+        if args.cad is not None:
+            from .flat_mount_cad import FrontFlatMountCADBracketSelection, front_flat_mount_bracket_from_cad
+            selection = FrontFlatMountCADBracketSelection.model_validate_json(args.selection.read_text())
+            result = asyncio.run(front_flat_mount_bracket_from_cad(args.cad, args.rotor_pair, selection))
+        else:
+            datums = FrontFlatMountBracketDatums.model_validate_json(args.datums.read_text())
+            result = front_flat_mount_bracket(args.rotor_pair, datums)
     elif args.command=='brake-rear-flat-mount-report':
         from .rear_flat_mount_report import RearFlatMountReportInput, rear_flat_mount_interface_report
         result = rear_flat_mount_interface_report(RearFlatMountReportInput.model_validate_json(args.input.read_text()))

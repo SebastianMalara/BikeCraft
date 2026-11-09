@@ -1,13 +1,15 @@
-"""Rear Flat Mount dimensions from selected CAD datums."""
+"""Flat Mount dimensions from selected CAD datums."""
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StringConstraints
 
 from .brake_cad import (
     CADBoreSelector, CADPlaneSelector, CADSlotSelector, measure_bore, measure_plane,
     measure_slot_center, open_brake_cad,
 )
 from .brake_evidence import (
+    FrontFlatMountBracketDatums, FrontFlatMountBracketRow, front_flat_mount_bracket,
     RearFlatMountHeightDatums, RearFlatMountPlaneEvidence, RearFlatMountThicknessDatums,
     RearFlatMountHubSpacing, RearFlatMountLateralDatums, rear_flat_mount_height,
     rear_flat_mount_lateral, rear_flat_mount_thickness,
@@ -115,4 +117,43 @@ async def rear_flat_mount_lateral_from_cad(path: Path, hub_spacing_mm: RearFlatM
     report = rear_flat_mount_lateral(hub_spacing_mm, datums)
     report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(),
                                  'dropout_face': dropout, 'slots': measured}
+    return report
+
+
+
+class FrontFlatMountCADBracketSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    axle: CADBoreSelector
+    upper_face: CADPlaneSelector
+    lower_face: CADPlaneSelector
+    lower_bore: CADBoreSelector
+    uncertainty_mm: StrictFloat = Field(ge=0, le=1000)
+    evidence: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+async def front_flat_mount_bracket_from_cad(path: Path, rotor_pair: FrontFlatMountBracketRow,
+                                            selection: FrontFlatMountCADBracketSelection) -> dict:
+    if selection.upper_face == selection.lower_face:
+        raise ValueError('Select two distinct bracket mating faces')
+    if selection.lower_face.body != selection.lower_bore.body:
+        raise ValueError('Select the lower bore and lower mating face on the same CAD body')
+    if selection.axle == selection.lower_bore:
+        raise ValueError('Select distinct axle and lower bore axes')
+    async with open_brake_cad(path) as (call, bodies, digest):
+        axle = await measure_bore(call, selection.axle, 'axle', bodies)
+        lower_bore = await measure_bore(call, selection.lower_bore, 'lower_bore', bodies)
+        planes = {role: await measure_plane(call, getattr(selection, role), role, bodies)
+                  for role in ('upper_face', 'lower_face')}
+    datums = FrontFlatMountBracketDatums.model_validate({
+        'axle': {key: axle[key] for key in ('point_mm', 'direction')},
+        'lower_bore': {key: lower_bore[key] for key in ('point_mm', 'direction')},
+        **{role: {key: plane[key] for key in ('point_mm', 'outward_normal')}
+           for role, plane in planes.items()},
+        'uncertainty_mm': selection.uncertainty_mm,
+        'evidence': selection.evidence,
+    })
+    report = front_flat_mount_bracket(rotor_pair, datums)
+    report['cad_measurement'] = {'sha256': digest, 'backend': backend_identity(), 'axle': axle,
+                                 'lower_bore': lower_bore, 'faces': planes}
     return report
