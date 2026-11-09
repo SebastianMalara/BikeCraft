@@ -24,6 +24,15 @@ misura operativa del campione. La soglia del progetto Leptos richiede un
 perimetro di copertura rappresentativo concordato. Il [registro diretto](bikecad-parity-ledger-v1.md)
 rimane separato e conserva **3 confronti su 90**.
 
+Gli incrementi successivi aggiungono studi cargo ed elettrici portabili,
+nodi nominali riutilizzabili con riferimenti al telaio e un archivio
+cifrato ricercabile su relay. Per lo spessore dei tubi tondi diritti il
+calcolo ora copre tutto il tratto analitico, con un riscontro di distanza
+su STEP e un avviso di validità estesa registrato separatamente. Il
+controllo utensile può includere gli ingombri del portapacchi presso
+l’attacco selezionato. Queste prove sono interne a BikeCraft. Il
+conteggio funzionale sopra rimane quello della revisione sottoposta ad audit.
+
 ## Come leggere il rapporto
 
 - **Operazione verificata**: un'operazione circoscritta ha un confronto ripetibile con un risultato BikeCAD identificato, con versione, input, convenzioni e tolleranza dichiarati. Non estende la conclusione ad altre operazioni o configurazioni.
