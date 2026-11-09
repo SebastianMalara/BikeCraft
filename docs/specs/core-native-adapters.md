@@ -298,18 +298,23 @@ i report già generati dal confronto WASM e dalla verifica della wheel installat
 python scripts/core_readiness_matrix.py \
   --parity build/wasm/parity-report.json \
   --installed /percorso/installed-wheel-report.json \
+  --worker-recovery /percorso/studio-worker-recovery.json \
   --expected-revision COMMIT_COMPLETO \
   --output build/readiness-matrix.json
 ```
 
-I due report sono facoltativi. La matrice conserva per ogni operazione testimoni,
+I report sono facoltativi. La matrice conserva per ogni operazione testimoni,
 esiti, confronto dichiarato, fixture e numero di casi confrontati anche con il
 riferimento Python; riporta separatamente presentazione, riaperture legacy e
 importazioni host. Le tolleranze e i campi dichiarati informativi provengono
 dall'inventario; i messaggi diagnostici possono differire anche quando codice e
 percorso del primo errore coincidono. Il riepilogo indica i report assenti,
 revisioni diverse o sporche, e confronta gli hash WASM dove entrambi i report
-li contengono. Il report wheel corrente non registra la revisione sorgente:
+li contengono. Il rapporto Worker conserva a parte gli esiti e le fixture
+delle riaperture e degli import dal browser. I suoi risultati non cambiano
+lo stato delle operazioni WASM o della wheel. Il file Worker non riporta il
+commit. Per attribuirlo a un gate, conservare anche cartella e registro della
+verifica che l’ha prodotto. Il report wheel corrente non registra la revisione sorgente:
 hash uguali non dimostrano da soli provenienza comune. Gli SHA-256 degli input
 consentono di identificare i report riassunti, non di autenticarli.
 

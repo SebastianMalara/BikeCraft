@@ -13,7 +13,30 @@ def read_json(path):
     return json.loads(data), hashlib.sha256(data).hexdigest()
 
 
-def build_matrix(inventory, parity=None, installed=None, *, expected_revision=None):
+def worker_evidence(report):
+    if report is None:
+        return None
+    scenarios = report.get('scenarios')
+    if (not isinstance(scenarios, list) or not isinstance(report.get('browser'), str)
+            or not isinstance(report.get('pageErrors'), list)
+            or not isinstance(report.get('forbiddenPosts'), list)):
+        raise ValueError('Unsupported or incomplete Worker recovery report')
+    if any(not isinstance(row, dict) or not isinstance(row.get('name'), str)
+           or type(row.get('passed')) is not bool for row in scenarios):
+        raise ValueError('Invalid Worker recovery scenario')
+    if len({row['name'] for row in scenarios}) != len(scenarios):
+        raise ValueError('Duplicate Worker recovery scenario')
+    return {
+        'browser':report['browser'],
+        'scenarios':scenarios,
+        'page_errors':report['pageErrors'],
+        'forbidden_posts':report['forbiddenPosts'],
+        'revision':'not_recorded_in_report',
+        'scope':'Studio Worker report only. This does not bind the browser run to the parity revision or a wheel.',
+    }
+
+
+def build_matrix(inventory, parity=None, installed=None, *, worker=None, expected_revision=None):
     rows = inventory['operations']
     ids = [row['id'] for row in rows]
     if len(ids) != len(set(ids)):
@@ -63,6 +86,7 @@ def build_matrix(inventory, parity=None, installed=None, *, expected_revision=No
         'presentation':coverage.get('presentation', []),
         'legacy_and_import_workflows':coverage.get('project_compatibility'),
         'host_compatibility':coverage.get('host_compatibility', []),
+        'studio_worker_recovery':worker_evidence(worker),
         'installed_wheel':None if installed is None else {
             'comparison_scope':installed['comparison_scope'],
             'legacy_browser_reopens':installed.get('legacy_browser_reopens'),
@@ -94,14 +118,18 @@ def main():
     parser.add_argument('--inventory',type=Path,default=ROOT/'docs/specs/core-operations-v1.json')
     parser.add_argument('--parity',type=Path)
     parser.add_argument('--installed',type=Path)
+    parser.add_argument('--worker-recovery',type=Path)
     parser.add_argument('--expected-revision')
     parser.add_argument('--output',type=Path)
     args=parser.parse_args()
     inventory, inventory_hash=read_json(args.inventory)
     parity, parity_hash=read_json(args.parity) if args.parity else (None,None)
     installed, installed_hash=read_json(args.installed) if args.installed else (None,None)
-    result=build_matrix(inventory,parity,installed,expected_revision=args.expected_revision)
+    worker, worker_hash=read_json(args.worker_recovery) if args.worker_recovery else (None,None)
+    result=build_matrix(inventory,parity,installed,worker=worker,expected_revision=args.expected_revision)
     result['input_sha256']={'inventory':inventory_hash,'parity':parity_hash,'installed':installed_hash}
+    if worker_hash is not None:
+        result['input_sha256']['worker_recovery'] = worker_hash
     encoded=json.dumps(result,ensure_ascii=False,indent=2)+'\n'
     if args.output:
         args.output.write_text(encoded,encoding='utf-8')

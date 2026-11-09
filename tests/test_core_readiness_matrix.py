@@ -71,3 +71,23 @@ def test_cli_is_deterministic_and_records_input_hashes(tmp_path):
     first=subprocess.check_output(command);assert first==subprocess.check_output(command)
     result=json.loads(first);assert all(len(x)==64 for x in result['input_sha256'].values())
     assert all((ROOT/row['path']).is_file() for row in result['python_host_paths'])
+
+
+
+def test_worker_proof_is_separate_and_does_not_upgrade_parity():
+    scenarios = [
+        {'name':'legacyProjectReplay','passed':True,'fixtures':['legacy.json']},
+        {'name':'legacyAssemblyEditReplay','passed':False},
+        {'name':'hostImportReplay','passed':True,'fixtures':[{'format':'bcad','sha256':'a'*64}]},
+    ]
+    report = {'browser':'Chrome test','scenarios':scenarios,'pageErrors':['error'],'forbiddenPosts':[]}
+    result = module.build_matrix(inventory(), parity(), worker=report, expected_revision='a'*40)
+    assert result['revision_assessment'] == 'matches_expected'
+    assert result['studio_worker_recovery']['revision'] == 'not_recorded_in_report'
+    assert result['studio_worker_recovery']['scenarios'] == scenarios
+    assert result['studio_worker_recovery']['page_errors'] == ['error']
+    assert result['legacy_and_import_workflows'] == {'legacy_normalize_witnesses':['legacy']}
+    assert result['host_compatibility'][0]['status'] == 'not_compared'
+    scenarios.append(scenarios[0])
+    with pytest.raises(ValueError, match='Duplicate Worker'):
+        module.build_matrix(inventory(), worker=report)
