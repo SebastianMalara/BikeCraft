@@ -3570,4 +3570,10 @@ export const messages = {
   "library.field.bb_bore": {"it": "Foro interno", "en": "Bore"},
   "library.bbShell.note": {"it": "Inviluppo generico senza filettatura; foro automatico pari al diametro esterno meno 4 mm se non specificato. Interfaccia e compatibilità non verificate.", "en": "Generic unthreaded envelope; unspecified bore defaults to outside diameter minus 4 mm. Interface and compatibility are not verified."},
   "library.bbShell.warning": {"it": "Scatola generica di ingombro: filettatura, interfaccia e compatibilità non verificate.", "en": "Generic shell envelope: thread, interface and compatibility are not verified."},
+  "library.family.rim": {"it": "Cerchio", "en": "Rim"},
+  "library.family.rim_front": {"it": "Cerchio anteriore", "en": "Front rim"},
+  "library.family.rim_rear": {"it": "Cerchio posteriore", "en": "Rear rim"},
+  "library.builtin.rim": {"it": "Cerchio generico 622", "en": "Generic 622 rim"},
+  "library.warning.rimBinding": {"it": "I collegamenti ai preset sovrapposti di ruota, pneumatico o cerchio sullo stesso lato saranno sostituiti.", "en": "Overlapping wheel, tire or rim preset bindings on the same side will be replaced."},
+  "library.warning.rim": {"it": "Inviluppo generico del cerchio: compatibilità con pneumatico e mozzo non certificata.", "en": "Generic rim envelope: tire and hub compatibility are not certified."},
 };

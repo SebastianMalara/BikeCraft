@@ -3570,4 +3570,10 @@ export const spanish = {
   "library.field.bb_bore": "Diámetro interior",
   "library.bbShell.note": "Envolvente genérica sin rosca; el diámetro interior no indicado es el exterior menos 4 mm. Interfaz y compatibilidad sin verificar.",
   "library.bbShell.warning": "Envolvente de caja genérica: rosca, interfaz y compatibilidad sin verificar.",
+  "library.family.rim": "Llanta",
+  "library.family.rim_front": "Llanta delantera",
+  "library.family.rim_rear": "Llanta trasera",
+  "library.builtin.rim": "Llanta genérica 622",
+  "library.warning.rimBinding": "Se sustituirán los vínculos de preajustes superpuestos de rueda, neumático o llanta del mismo lado.",
+  "library.warning.rim": "Envolvente de llanta genérica: compatibilidad con neumático y buje no certificada.",
 };

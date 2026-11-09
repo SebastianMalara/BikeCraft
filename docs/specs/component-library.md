@@ -152,3 +152,7 @@ storica non è ricostruibile. Evita il riuso dell'ID dopo un downgrade.
 ### Scatola movimento generica
 
 La famiglia `bb_shell` applica esclusivamente larghezza, diametro esterno e foro cilindrico della scatola telaio; `bb_bore: null` conserva il foro automatico (diametro esterno meno 4 mm). È un inviluppo assunto, senza filettatura CAD o dichiarazione di standard e compatibilità. La normale transazione geometrica verifica blocchi e dimensioni prima di applicare la modifica; gli altri parametri del telaio restano quelli del progetto. CLI e MCP usano gli stessi comandi di estrazione e applicazione della Libreria parti.
+
+### Cerchio riutilizzabile
+
+Il preset `rim` contiene BSD, larghezza interna, larghezza esterna e profondità del solo inviluppo cerchio. Le destinazioni `rim_front` e `rim_rear` mantengono pneumatico, relative misure, mozzo e asse. L'applicazione rifiuta quote incompatibili con quelli già presenti e non certifica compatibilità o sicurezza. I preset di cerchio e pneumatico possono coesistere sullo stesso lato; applicare una ruota intera sostituisce entrambi i legami, mentre un cerchio sostituisce l'eventuale legame della ruota intera. L'estrazione conserva le evidenze delle quote rimaste invariate.

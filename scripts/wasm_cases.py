@@ -434,6 +434,11 @@ def main():
     invalid_bb = copy.deepcopy(bb_preset)
     invalid_bb['parameters']['bb_bore'] = 42
     add('library-bb-shell-invalid-bore', 'component.validate', {'preset':invalid_bb})
+    rim = copy.deepcopy(next(p for p in library['presets'] if p['id']=='generic-rim-622'))
+    add('library-rim-valid', 'component.apply', {'document':assembly,'slot':'rim_front','preset':rim})
+    incompatible_rim = copy.deepcopy(rim)
+    incompatible_rim['parameters']['rim_bsd_mm'] = 584
+    add('library-rim-incompatible-bsd', 'component.apply', {'document':assembly,'slot':'rim_front','preset':incompatible_rim})
     sleeve_preset = next(p for p in library['presets'] if p['id']=='generic-seat-sleeve')
     sleeve_doc = execute({'contract_version':1,'operation':'project.geometry','payload':{'document':road,'changes':{'seat_sleeve_lower':{'length_mm':60,'wall_mm':1.5,'setback_mm':8,'radial_gap_mm':.2}}}})['result']['document']
     add('library-sleeve-preserve-placement','component.apply',{'document':sleeve_doc,'slot':'seat_sleeve_lower','preset':sleeve_preset})

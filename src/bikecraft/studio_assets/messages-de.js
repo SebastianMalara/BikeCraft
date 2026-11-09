@@ -3570,4 +3570,10 @@ export const german = {
   "library.field.bb_bore": "Bohrung",
   "library.bbShell.note": "Generische Hülle ohne Gewinde; eine nicht angegebene Bohrung entspricht dem Außendurchmesser minus 4 mm. Schnittstelle und Kompatibilität sind nicht geprüft.",
   "library.bbShell.warning": "Generische Gehäusehülle: Gewinde, Schnittstelle und Kompatibilität sind nicht geprüft.",
+  "library.family.rim": "Felge",
+  "library.family.rim_front": "Vordere Felge",
+  "library.family.rim_rear": "Hintere Felge",
+  "library.builtin.rim": "Generische Felge 622",
+  "library.warning.rimBinding": "Überlappende Laufrad-, Reifen- oder Felgenvorgaben derselben Seite werden ersetzt.",
+  "library.warning.rim": "Generische Felgenhülle: Reifen- und Nabenkompatibilität sind nicht zertifiziert.",
 };

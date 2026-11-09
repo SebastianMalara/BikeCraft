@@ -401,6 +401,21 @@
       "generator_version": "wheels-0.1.0"
     },
     {
+      "family": "rim",
+      "label": "Cerchio",
+      "slots": [
+        "rim_front",
+        "rim_rear"
+      ],
+      "parameter_fields": [
+        "rim_bsd_mm",
+        "rim_internal_width_mm",
+        "rim_width_mm",
+        "rim_depth_mm"
+      ],
+      "generator_version": "wheels-0.1.0"
+    },
+    {
       "family": "cable_guide",
       "label": "Guida cavo",
       "slots": [],
@@ -1781,6 +1796,43 @@
           "basis": "assumed",
           "reference": null,
           "note": "Dimensioni generiche di studio."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-rim-622",
+      "revision": 1,
+      "name": "Cerchio generico 622",
+      "family": "rim",
+      "generator_version": "wheels-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rim_bsd_mm": 622.0,
+        "rim_internal_width_mm": 19.0,
+        "rim_width_mm": 23.0,
+        "rim_depth_mm": 18.0
+      },
+      "evidence": {
+        "/parameters/rim_bsd_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rim envelope; tire and hub compatibility are not certified."
+        },
+        "/parameters/rim_internal_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rim envelope; tire and hub compatibility are not certified."
+        },
+        "/parameters/rim_width_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rim envelope; tire and hub compatibility are not certified."
+        },
+        "/parameters/rim_depth_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic rim envelope; tire and hub compatibility are not certified."
         }
       }
     },

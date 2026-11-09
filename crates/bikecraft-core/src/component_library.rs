@@ -49,13 +49,13 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
             .is_some_and(|a| a.iter().any(|s| s == slot))
     })
 }
-fn overlapping_wheel_slot(slot: &str) -> Option<&'static str> {
+fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
-        "tire_front" => Some("wheel_front"),
-        "tire_rear" => Some("wheel_rear"),
-        "wheel_front" => Some("tire_front"),
-        "wheel_rear" => Some("tire_rear"),
-        _ => None,
+        "tire_front" | "rim_front" => &["wheel_front"],
+        "tire_rear" | "rim_rear" => &["wheel_rear"],
+        "wheel_front" => &["tire_front", "rim_front"],
+        "wheel_rear" => &["tire_rear", "rim_rear"],
+        _ => &[],
     }
 }
 
@@ -273,6 +273,17 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
     match name {
         "wheel" => {
             let wheel: assembly::Wheel = parse(value["parameters"].clone())?;
+            model_error(wheel.validate())?;
+        }
+        "rim" => {
+            let bsd = params["rim_bsd_mm"].as_f64().unwrap();
+            let width = ((params["rim_internal_width_mm"].as_f64().unwrap() + 150.) / 2.).max(11.);
+            let radial = (bsd - 2. * params["rim_depth_mm"].as_f64().unwrap()).max(0.);
+            let wheel = assembly::Wheel::assumed(bsd, 30., width, 100.);
+            let mut sample = combined(json!(wheel), &value["parameters"], false);
+            sample["axle_diameter_mm"] = json!(radial / 4.);
+            sample["hub_diameter_mm"] = json!(radial / 2.);
+            let wheel: assembly::Wheel = parse(sample)?;
             model_error(wheel.validate())?;
         }
         "tire" => {
@@ -536,7 +547,7 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             .ok_or_else(|| {
                 CoreError::geometry("Configure the selected accessory mount as a bottle.")
             })?
-    } else if matches!(name, "wheel" | "tire") {
+    } else if matches!(name, "wheel" | "tire" | "rim") {
         &document["wheels"][slot.split_once('_').unwrap().1]
     } else if name == "front_derailleur" {
         &document["drivetrain"]["front_derailleur"]
@@ -610,23 +621,21 @@ pub fn extract(
         family_for_slot(&reg, slot).ok_or_else(|| CoreError::geometry("Unknown component slot"))?;
     let doc = normalized_document(document)?;
     let params = parameters(&doc, slot)?;
-    let previous = doc["component_presets"]
-        .get(slot)
-        .and_then(|p| validate(p, false).ok())
-        .filter(|p| p["family"] == row["family"])
-        .or_else(|| {
-            let other = overlapping_wheel_slot(slot)?;
-            let family = family_for_slot(&reg, other)?;
-            let preset = validate(doc["component_presets"].get(other)?, false).ok()?;
+    let previous: Vec<Value> = std::iter::once(slot)
+        .chain(overlapping_wheel_slots(slot).iter().copied())
+        .filter_map(|candidate| {
+            let family = family_for_slot(&reg, candidate)?;
+            let preset = validate(doc["component_presets"].get(candidate)?, false).ok()?;
             (preset["family"] == family["family"]).then_some(preset)
-        });
+        })
+        .collect();
     let mut paths = vec![];
     leaves(&params, "/parameters", &mut paths);
     let mut evidence = Map::new();
     for path in paths {
         let mut entry = json!({"basis":"assumed","reference":null,"note":"Extracted from project; not independently verified."});
         let mut retained = false;
-        if let Some(old) = &previous {
+        for old in &previous {
             if let (Some(before), Some(after), Some(e)) = (
                 param_leaf(&old["parameters"], &path),
                 param_leaf(&params, &path),
@@ -662,6 +671,7 @@ pub fn extract(
                 if same_item && equal(before, after) {
                     entry = e.clone();
                     retained = true;
+                    break;
                 }
             }
         }
@@ -781,9 +791,22 @@ pub fn apply(
     {
         warnings.push("The existing fork preset binding will be replaced.");
     }
-    let overlap = overlapping_wheel_slot(slot);
-    if overlap.is_some_and(|other| original["component_presets"].get(other).is_some()) {
-        warnings.push("The overlapping wheel or tire preset binding will be replaced.");
+    let overlap = overlapping_wheel_slots(slot);
+    if overlap
+        .iter()
+        .any(|other| original["component_presets"].get(*other).is_some())
+    {
+        warnings.push(
+            if slot.starts_with("rim_")
+                || overlap.iter().any(|other| {
+                    other.starts_with("rim_") && original["component_presets"].get(*other).is_some()
+                })
+            {
+                "The overlapping wheel, tire or rim preset bindings will be replaced."
+            } else {
+                "The overlapping wheel or tire preset binding will be replaced."
+            },
+        );
     }
     if original.get("assembly_version").is_none() {
         warnings.push("Promoted frame to assembly with generic wheel assumptions.");
@@ -924,7 +947,7 @@ pub fn apply(
             .unwrap()
             .extend(component.clone());
         edits["changes"]["rear_triangle"] = triangle;
-    } else if matches!(family, "wheel" | "tire") {
+    } else if matches!(family, "wheel" | "tire" | "rim") {
         let side = slot.split_once('_').unwrap().1;
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
@@ -1018,11 +1041,11 @@ pub fn apply(
             .unwrap()
             .remove(other);
     }
-    if let Some(other) = overlap {
+    for other in overlap {
         doc["component_presets"]
             .as_object_mut()
             .unwrap()
-            .remove(other);
+            .remove(*other);
     }
     doc["component_presets"][slot] = preset.clone();
     doc = assembly::normalize(&doc)?;
@@ -1038,6 +1061,9 @@ pub fn apply(
     if slot == "wheel_rear" {
         warnings
             .push("Rear hub fit checks OLD only; dropout and axle standards are not evaluated.");
+    }
+    if family == "rim" {
+        warnings.push("Generic rim envelope only; tire and hub compatibility are not certified.");
     }
     if family == "tire" {
         warnings.push(

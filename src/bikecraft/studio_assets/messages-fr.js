@@ -3570,4 +3570,10 @@ export const french = {
   "library.field.bb_bore": "Alésage",
   "library.bbShell.note": "Enveloppe générique sans filetage ; alésage non précisé égal au diamètre extérieur moins 4 mm. Interface et compatibilité non vérifiées.",
   "library.bbShell.warning": "Enveloppe de boîtier générique : filetage, interface et compatibilité non vérifiés.",
+  "library.family.rim": "Jante",
+  "library.family.rim_front": "Jante avant",
+  "library.family.rim_rear": "Jante arrière",
+  "library.builtin.rim": "Jante générique 622",
+  "library.warning.rimBinding": "Les liens de préréglages superposés de roue, pneu ou jante du même côté seront remplacés.",
+  "library.warning.rim": "Enveloppe de jante générique : compatibilité avec pneu et moyeu non certifiée.",
 };

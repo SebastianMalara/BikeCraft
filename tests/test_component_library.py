@@ -844,3 +844,36 @@ def test_cable_guide_preset_preserves_routes_and_recovers_atomically(engine):
     removed=call(engine,'assembly.cables',{'document':result,'changes':{'guides':[guides[1]],'routes':[]}})['document']
     assert slot not in removed.get('component_presets',{})
     call(engine,'component.apply',{'document':removed,'slot':slot,'preset':item},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+@pytest.mark.parametrize('side',['front','rear'])
+def test_rim_preset_preserves_tire_hub_and_overlapping_evidence(engine,side):
+    wheel=preset('wheel')
+    if side=='rear': wheel['parameters']['hub_old_mm']=142
+    wheel['evidence']['/parameters/rim_depth_mm']={'basis':'measured','reference':'Rim sample','note':'Observed'}
+    source=call(engine,'component.apply',{'document':frame(),'slot':'wheel_'+side,'preset':wheel})['document']
+    original=copy.deepcopy(source)
+    rim=call(engine,'component.extract',{'document':source,'slot':'rim_'+side,'id':'sample-rim','name':'Sample rim'})['preset']
+    assert rim['evidence']['/parameters/rim_depth_mm']['reference']=='Rim sample'
+    rim['parameters']['rim_depth_mm']+=2
+    result=call(engine,'component.apply',{'document':source,'slot':'rim_'+side,'preset':rim})
+    mounted=result['document']
+    assert source==original
+    for key,value in source['wheels'][side].items():
+        if key not in rim['parameters']: assert mounted['wheels'][side][key]==value
+    assert 'wheel_'+side not in mounted['component_presets']
+    assert mounted['component_presets']['rim_'+side] == rim
+    tire=preset('tire')
+    tire['evidence']['/parameters/tire_width_mm']={'basis':'measured','reference':'Tire sample','note':'Observed'}
+    combined=call(engine,'component.apply',{'document':mounted,'slot':'tire_'+side,'preset':tire})['document']
+    assert {'rim_'+side,'tire_'+side} <= combined['component_presets'].keys()
+    copied=call(engine,'component.extract',{'document':combined,'slot':'wheel_'+side,'id':'copy','name':'Wheel copy'})['preset']
+    assert copied['evidence']['/parameters/rim_depth_mm']['reference']=='Rim sample'
+    assert copied['evidence']['/parameters/tire_width_mm']['reference']=='Tire sample'
+    rebound=call(engine,'component.apply',{'document':combined,'slot':'wheel_'+side,'preset':copied})['document']
+    assert 'tire_'+side not in rebound['component_presets'] and 'rim_'+side not in rebound['component_presets']
+    for key,value in [('rim_bsd_mm',584),('rim_internal_width_mm',100),('rim_depth_mm',400)]:
+        invalid=copy.deepcopy(rim);invalid['parameters'][key]=value
+        call(engine,'component.apply',{'document':mounted,'slot':'rim_'+side,'preset':invalid},ok=False)
+        assert mounted['component_presets']['rim_'+side]==rim

@@ -3570,4 +3570,10 @@ export const portuguese = {
   "library.field.bb_bore": "Diâmetro interior",
   "library.bbShell.note": "Invólucro genérico sem rosca; o diâmetro interior não indicado é o exterior menos 4 mm. Interface e compatibilidade não verificadas.",
   "library.bbShell.warning": "Invólucro genérico da caixa: rosca, interface e compatibilidade não verificadas.",
+  "library.family.rim": "Aro",
+  "library.family.rim_front": "Aro dianteiro",
+  "library.family.rim_rear": "Aro traseiro",
+  "library.builtin.rim": "Aro genérico 622",
+  "library.warning.rimBinding": "As ligações às predefinições sobrepostas de roda, pneu ou aro do mesmo lado serão substituídas.",
+  "library.warning.rim": "Invólucro de aro genérico: compatibilidade com pneu e cubo não certificada.",
 };
