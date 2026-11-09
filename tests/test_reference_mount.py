@@ -350,7 +350,7 @@ async def test_supplied_yoke_crank_sweep_detects_overlap_missed_at_saved_phase(t
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='requires SolidCraft')
-async def test_chainring_yoke_and_crank_chainstay_in_same_cad_study(tmp_path):
+async def test_tire_ring_and_crank_clearance_in_same_cad_study(tmp_path):
     import base64
     import math
     from test_project_tasks import original_yoke
@@ -365,24 +365,36 @@ async def test_chainring_yoke_and_crank_chainstay_in_same_cad_study(tmp_path):
         'expected_size_mm': [40, 70, 8], 'size_tolerance_mm': .01}
     fixture = Path('tests/fixtures/rear_clearance_assumed_29.json')
     document = json.loads(fixture.read_text())
+    wheel = document['wheels']['rear']
+    geometry = document['frame']['geometry']
+    axle_z = geometry['bb_drop']
+    axle_x = -math.sqrt(geometry['chainstay']**2 - axle_z**2)
+    outer_radius = wheel['tire_bsd_mm']/2 + wheel['tire_height_mm']
+    # The web starts at local X=0 and contains local Y=Z=0. The tire's
+    # forward support point lies at the same Y and Z, 14 mm behind it.
+    target_x = axle_x + outer_radius + 14
+    target = {**datum, 'origin_mm': [target_x, 0, axle_z]}
+    # The near ring and yoke side planes also share an XZ point on the
+    # outer wing at local X=39, Z=0, inside the declared disc radius.
+    assert math.hypot(target_x + 39, axle_z) < 90
     env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             response = await session.call_tool('project_task_mount_supplied_yoke', {
-                'document': document, 'parameters': parameters, 'target': datum,
+                'document': document, 'parameters': parameters, 'target': target,
                 'step_base64': base64.b64encode(data).decode(), 'chainring_id': 'chainring_0_outer',
-                'check_chainstay_crank_sweep': True})
+                'check_rear_tire': True, 'check_chainstay_crank_sweep': True})
             assert not response.isError, response
             mcp = decode_result(response)
 
     params_file, target_file = (tmp_path / name for name in ('params.json', 'datum.json'))
     params_file.write_text(json.dumps(parameters))
-    target_file.write_text(json.dumps(datum))
+    target_file.write_text(json.dumps(target))
     cli = json.loads(subprocess.check_output([sys.executable, '-m', 'bikecraft.cli', 'mount-yoke',
         str(fixture), str(asset), '--parameters', str(params_file), '--target', str(target_file),
-        '--chainring-id', 'chainring_0_outer', '--check-chainstay-crank-sweep'], env=env, timeout=150))
+        '--chainring-id', 'chainring_0_outer', '--check-rear-tire', '--check-chainstay-crank-sweep'], env=env, timeout=150))
 
     # The Y support planes bound these pairs. Their closest planes have a
     # common XZ point, so the plane gap is the exact solid-to-solid distance.
@@ -403,6 +415,12 @@ async def test_chainring_yoke_and_crank_chainstay_in_same_cad_study(tmp_path):
         assert 'BikeCraft_envelope_' not in Path(report['step']).read_text()
         with ZipFile(report['native']) as package:
             assert all(b'BikeCraft_envelope_' not in package.read(entry) for entry in package.namelist())
+        tire = evidence['rear_tire_clearance']
+        assert tire['status'] == 'separated'
+        assert tire['envelope_body'] == 'wheel_rear_tire'
+        assert tire['distance_mm'] == pytest.approx(14, abs=.002)
+        assert tire['tire']['center_mm'] == pytest.approx([axle_x, 0, axle_z])
+        assert report['target_datum']['origin_mm'] == pytest.approx([target_x, 0, axle_z])
         ring = evidence['chainring_envelope']
         assert ring['status'] == 'separated'
         assert ring['distance_mm'] == pytest.approx(47.5 - 1.5 - 35, abs=.002)
@@ -415,6 +433,7 @@ async def test_chainring_yoke_and_crank_chainstay_in_same_cad_study(tmp_path):
             assert all(row['status'] == 'separated' for row in rows.values()), rows
         assert sides['right']['rear_chain_left']['distance_mm'] == pytest.approx(expected_cross_gap, abs=.002)
         assert sides['left']['rear_chain_drive']['distance_mm'] == pytest.approx(expected_cross_gap, abs=.002)
-        return [[row['distance_mm'] for row in rows.values()] for rows in sides.values()]
+        return [tire['distance_mm'], ring['distance_mm'],
+                *[row['distance_mm'] for rows in sides.values() for row in rows.values()]]
 
     assert readings(cli) == readings(mcp)

@@ -92,3 +92,9 @@ La [fixture salvata](../../tests/fixtures/rear_clearance_assumed_29.json) usa un
 Per il fodero basso lato trasmissione, nella posa salvata il report indica **overlap** con la gomma (circa −3,35 a −2,35 mm), **clear** con l'inviluppo esterno della corona (circa 1,05 a 2,05 mm) e **clear** sul giro completo della pedivella destra (circa 6,02 a 7,02 mm). La prova confronta i testimoni e i limiti con distanze indipendenti e un campionamento più fitto; verifica anche il cambio di fase e la riapertura dello stesso documento. CLI `assembly-solve` e MCP `assembly_solve` restituiscono le stesse righe. [Prova](../../tests/test_rear_clearance_fixture.py)
 
 I valori descrivono esclusivamente gli inviluppi dichiarati e non certificano spazio fisico o idoneità alla costruzione. Mancano profili e tolleranze misurati, deformazioni, catena, pedali e geometria reale dello yoke; il contatto fra inviluppi conservativi non prova da solo il contatto tra pareti reali. L’issue #8 resta aperta per questi limiti e per gli altri obiettivi non ancora modellati.
+
+La stessa fixture è stata usata in una copia CAD con uno yoke
+sintetico e un datum dichiarato. La prova congiunta verifica
+gomma–yoke e corona–yoke nella posa montata e pedivelle–foderi
+bassi sul giro nominale completo.
+[Condizioni, distanze e limiti](../harnesses/project-tasks.md#verifica-congiunta-di-gomma-corona-e-pedivelle)

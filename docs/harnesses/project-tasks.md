@@ -65,7 +65,7 @@ controllo riguarda il box nominale di ciascun braccio. Geometrie
 commerciali, pedali, asse, deformazioni e tolleranze richiedono
 verifiche distinte. [Prova](../../tests/test_reference_mount.py)
 
-### Verifica congiunta corona–yoke e pedivelle–foderi bassi
+### Verifica congiunta di gomma, corona e pedivelle
 
 Con un carro esplicito e una trasmissione montata, usa
 `check_chainstay_crank_sweep: true` in MCP o
@@ -76,14 +76,30 @@ nominale di ciascun braccio con entrambi i solidi CAD
 un risultato CAD identificabile restano `unknown`. I proxy
 del carro legacy sono fuori dal controllo.
 
-Nella stessa copia di studio si può selezionare
-`--chainring-id chainring_0_outer` per il confronto con lo
-yoke STEP posizionato. Nella fixture nominale, lo yoke è
-posizionato con datum coincidenti e dista 11 mm dall’inviluppo
-della corona. Per la pedivella e il fodero del lato opposto,
-la prova ritrova la distanza calcolata dai piani di supporto
-dei due solidi. CLI e MCP concordano sulle quattro coppie.
-I cilindri dei giri sono temporanei e restano fuori dagli
-artefatti. Gli esiti riguardano i solidi dichiarati, senza
-misure di prodotti, carichi, tolleranze o verifica costruttiva.
+Nella stessa copia di studio si possono selezionare
+`--check-rear-tire` e `--chainring-id chainring_0_outer`.
+La [fixture](../../tests/fixtures/rear_clearance_assumed_29.json)
+usa gomma 622 × 55,88 mm, disco di inviluppo della corona Ø180 mm
+per 3 mm a linea catena 47,5 mm e bracci rettangolari da
+170 × 15 × 25 mm con Q-factor 150 mm. I foderi bassi sono
+diritti, Ø19 mm. Le quote sono nominali di studio.
+
+Lo yoke sintetico a U di 40 × 70 × 8 mm conserva gli assi
+del telaio. Il suo datum di destinazione è a X = −47,606 mm,
+Y = 0 e Z = 75 mm rispetto al movimento. La prova ricava X
+dall’asse e dal raggio esterno della gomma più 14 mm di
+separazione. Nella stessa posa, la corona dista 11 mm dallo
+yoke. Entrambi i valori derivano da piani di supporto con
+un punto proiettato comune. Il giro nominale di ciascuna
+pedivella dista circa 6,991 mm dal fodero del proprio lato
+e 76,559 mm da quello opposto. Per il lato opposto, la prova
+calcola anche la distanza indipendente fra i piani di supporto.
+CLI e MCP concordano sulle sei coppie, nella stessa geometria.
+I cilindri temporanei restano fuori dal nativo e dallo STEP.
+
+L’esito della coppia gomma–yoke riguarda solo la posa montata
+in questo studio. Il controllo separato sui foderi della
+stessa fixture rileva una sovrapposizione gomma–fodero.
+Denti e profili commerciali, deformazioni, fango, tolleranze
+e verifiche costruttive restano fuori dalle prove.
 [Prova CAD e geometrica](../../tests/test_reference_mount.py)
