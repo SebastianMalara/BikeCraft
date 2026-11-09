@@ -66,7 +66,7 @@ fn HostSleeve() -> impl IntoView {
     };
     view! { <section aria-labelledby="host-sleeve-title">
       <h2 id="host-sleeve-title">"Manicotto superiore del piantone"</h2>
-      <p>"Esperimento: le modifiche sono gestite dall’host."</p>
+      <p>"Le modifiche vengono applicate al progetto aperto."</p>
       <p id="host-sleeve-error" role="alert" tabindex="-1" hidden=move || p.error.get().is_empty()>{move || p.error.get()}</p>
       <p id="host-sleeve-status" role="status">{move || p.status.get()}</p>
       <form id="host-sleeve-form" on:submit=apply>

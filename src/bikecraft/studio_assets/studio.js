@@ -159,6 +159,7 @@ let renderedView = view;
 let revision = 0;
 let timer;
 let replacing = 0;
+let experimentalSleeve;
 let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
@@ -2795,6 +2796,7 @@ function syncTubeInspector(reset = false) {
   if (tubeMember.selectedOptions[0]?.disabled) tubeMember.value = !down.disabled ? "down_tube" : "seat_tube";
   const role = tubeMember.value;
   seatSleeve.sync(role === "seat_tube", lastResult, reset);
+  experimentalSleeve?.notify();
   const override = tubeOverride(role);
   const resolved = selectedTube();
   const samples = resolved?.stations ?? [];
@@ -3200,6 +3202,7 @@ function syncControls() {
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   frameConnectivity.setReady(ready);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
+  experimentalSleeve?.notify();
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
   syncMassControls(ready);
@@ -5133,3 +5136,50 @@ retryCore.addEventListener("click", () => {
   startCore(retryCoreAction);
 });
 startCore();
+
+// Explicit, source-pilot-only opt-in. Ordinary Studio and installed wheels do
+// not supply this module and keep their existing editor.
+if (new URLSearchParams(location.search).get("leptos_sleeve") === "1" && preferences.current().ui_language === "it") {
+  let observedDocument, observedGeneration, hostRevision = 0, ownEdit = false;
+  const snapshot = () => {
+    if (observedDocument !== documentState || observedGeneration !== projectGeneration) {
+      observedDocument = documentState; observedGeneration = projectGeneration; hostRevision++;
+    }
+    return {revision:String(hostRevision),
+      ready:Boolean(documentState && coreState === "ready" && previewState === "ready" &&
+        !frameFieldLocked("seat_sleeve") && (!replacing || ownEdit && replacing === 1)),
+      value:lastResult?.effective_geometry?.seat_sleeve ?? null};
+  };
+  const sleeveErrors = new Map([
+    ["Seat sleeve dimensions are out of bounds", "sleeve.dimensions"],
+    ["Seat sleeve requires a circular seat tube section", "sleeve.roundOnly"],
+    ["Seat sleeve must stay on the upper straight segment", "sleeve.upperFit"],
+    ["Seat sleeves overlap on the straight seat tube", "sleeve.overlap"],
+  ]);
+  const commit = async (value, expected, signal) => {
+    const initial = documentState, generation = projectGeneration;
+    if (!snapshot().ready || snapshot().revision !== expected || signal.aborted) return {ok:false};
+    let failure;
+    const guard = {signal, isCurrent:() => documentState === initial && projectGeneration === generation &&
+      coreState === "ready" && !frameFieldLocked("seat_sleeve") && replacing <= 1};
+    ownEdit = true;
+    try {
+      const ok = await commitProjectEdit("project.geometry", {changes:{seat_sleeve:value}},
+        {id:"sleeve.updated"}, undefined, error => {failure=error;}, initial, guard);
+      experimentalSleeve?.notify();
+      if (ok) return {ok:true, revision:snapshot().revision};
+      const id = sleeveErrors.get(failure?.message);
+      return {ok:false, unavailable:coreState !== "ready", message:id ? text(id) : failure?.message || "Modifica non applicata."};
+    } finally { ownEdit = false; }
+  };
+  import("/studio-sleeve-experiment.js").then(({installStudioSleeve}) => installStudioSleeve({
+    entry:$("#seat-sleeve-edit"), snapshot, commit, language:() => preferences.current().ui_language,
+    onUnavailable:() => { if (!retryCore.hidden) retryCore.focus(); },
+  })).then(adapter => { experimentalSleeve = adapter; document.documentElement.dataset.leptosSleeve = "ready"; }).catch(() => {
+    document.documentElement.dataset.leptosSleeve = "unavailable";
+    const notice = document.createElement("p");
+    notice.className = "dialog-error";
+    notice.textContent = "Editor sperimentale non disponibile; resta attivo l’editor standard.";
+    $("#seat-sleeve-entry").append(notice);
+  });
+}

@@ -183,6 +183,13 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 #drawing .selected-seating, #drawing .selected-drivetrain { filter: drop-shadow(0 0 2px #48764c); }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: var(--accent); stroke-width: 5; }
 dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); }
+/* Source-only opt-in sleeve pilot; ordinary Studio dialogs do not use this class. */
+.leptos-sleeve-dialog { width: min(610px, calc(100% - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; }
+.leptos-sleeve-dialog .sleeve-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap: 8px; }
+.leptos-sleeve-dialog .sleeve-grid label { display: grid; gap: 4px; min-width: 0; }
+.leptos-sleeve-dialog .sleeve-grid input { width: 100%; box-sizing: border-box; }
+.leptos-sleeve-dialog #host-sleeve-error { color: var(--warning); white-space: pre-line; }
+:root[data-large-text="true"] .leptos-sleeve-dialog .sleeve-grid label { font-size: 15px; }
 dialog::backdrop { background: rgb(16 29 44 / 55%); }
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }

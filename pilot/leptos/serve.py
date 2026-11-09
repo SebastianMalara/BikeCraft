@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'pilot/leptos/assets'
 GENERATED = ROOT / 'build/leptos-pilot'
 FILES = {
+    '/studio-sleeve-experiment.js': (ASSETS/'studio-sleeve-experiment.js', 'text/javascript; charset=utf-8'),
     '/pilot-host-sleeve': (ASSETS/'host-sleeve.html', 'text/html; charset=utf-8'),
     '/host-sleeve.js': (ASSETS/'host-sleeve.js', 'text/javascript; charset=utf-8'),
     '/host-sleeve-bridge.mjs': (ROOT/'pilot/leptos/host-experiment/bridge.mjs', 'text/javascript; charset=utf-8'),

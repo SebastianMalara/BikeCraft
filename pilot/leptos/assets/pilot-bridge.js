@@ -59,5 +59,5 @@ export function sleeveSummary(raw) {
 }
 
 // The experiment supplies this controller; no CoreClient is started on this page.
-export function isHostPage() { return location.pathname === '/pilot-host-sleeve'; }
+export function isHostPage() { return location.pathname === '/pilot-host-sleeve' || (location.pathname === '/' && new URLSearchParams(location.search).get('leptos_sleeve') === '1'); }
 export function hostSubmit(value) { window.__hostSleeveSubmit(JSON.parse(value)); }
