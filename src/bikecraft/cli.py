@@ -355,6 +355,10 @@ def _main():
     p.add_argument('--configuration', help='Select sram_is_fork_mount')
     for dimension in ('spacing', 'upper-bore', 'lower-bore'):
         p.add_argument('--' + dimension, type=json.loads, help='JSON with value_mm, uncertainty_mm and evidence')
+    p=sub.add_parser('brake-is-fork-thickness-check', help='Compare measured SRAM IS fork lug thicknesses')
+    p.add_argument('--configuration', help='Select sram_is_fork_mount')
+    for lug in ('upper-lug', 'lower-lug'):
+        p.add_argument('--' + lug, type=json.loads, help='JSON with value_mm, uncertainty_mm and evidence')
     p=sub.add_parser('brake-post-mount-lateral-check', help='Compare measured SRAM rear Post Mount lateral datum X with the published nominal')
     p.add_argument('--configuration', help='Select sram_rear_post_mount')
     p.add_argument('--hub-standard', help='Select 10x135_qr, 12x142, 12x148_boost or 12x157_super_boost')
@@ -591,6 +595,11 @@ def _main():
         dimensions = [ForkMountDimension.model_validate(value) if value is not None else None
                       for value in (args.spacing, args.upper_bore, args.lower_bore)]
         result=is_fork_hole_dimensions(args.configuration, *dimensions)
+    elif args.command=='brake-is-fork-thickness-check':
+        from .brake_evidence import ForkMountDimension, is_fork_lug_thickness
+        dimensions = [ForkMountDimension.model_validate(value) if value is not None else None
+                      for value in (args.upper_lug, args.lower_lug)]
+        result=is_fork_lug_thickness(args.configuration, *dimensions)
     elif args.command=='brake-post-mount-lateral-check':
         from .brake_evidence import post_mount_lateral_datum
         result=post_mount_lateral_datum(args.configuration, args.hub_standard, args.offset_mm,

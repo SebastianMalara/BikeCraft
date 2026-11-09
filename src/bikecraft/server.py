@@ -18,7 +18,7 @@ from .solidcraft import compile_frame, build_frame, build_assembly, build_power_
 from .build_jobs import BuildJobs
 from .brake_evidence import (
     BoltProjection, CompleteThreadDepth, ForkMountDimension, flat_mount_bolt_projection,
-    is_fork_hole_dimensions, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
+    is_fork_hole_dimensions, is_fork_lug_thickness, post_mount_complete_thread_depth, post_mount_lateral_datum, zipp_rear_rotor_seat,
 )
 from .project_archive import ProjectArchive
 from .front_stack import FrontStackMeasurements, check_front_stack
@@ -779,6 +779,18 @@ def brake_is_fork_hole_check(configuration: str | None = None, spacing: ForkMoun
     and evidence. The check covers the three dimensions only.
     """
     return is_fork_hole_dimensions(configuration, spacing, upper_bore, lower_bore)
+
+
+@mcp.tool()
+def brake_is_fork_thickness_check(configuration: str | None = None, upper_lug: ForkMountDimension | None = None,
+                                  lower_lug: ForkMountDimension | None = None) -> dict:
+    """Compare declared IS fork lug thicknesses with the SRAM drawing.
+
+    Select sram_is_fork_mount and measure each lug between opposing faces,
+    parallel to its bolt-hole axis. Supply uncertainty and evidence for each.
+    This checks only those dimensions, not complete brake compatibility.
+    """
+    return is_fork_lug_thickness(configuration, upper_lug, lower_lug)
 
 
 @mcp.tool()

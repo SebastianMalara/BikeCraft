@@ -192,6 +192,25 @@ se tutte e tre rientrano. Una configurazione diversa resta
 fori, facce di montaggio, adattatore, spazio della pinza e
 compatibilità richiedono verifiche separate.
 
+### Spessore delle alette IS della forcella
+
+Lo stesso disegno SRAM Rev C, pagina 129, indica `2X 4 +1,3/−0,3 mm`:
+ciascuna aletta deve avere uno spessore compreso fra **3,7 e 5,3 mm**,
+estremi inclusi. Misurare tra le due facce opposte, parallelamente all'asse
+del foro, dichiarando separatamente incertezza ed evidenza per ogni aletta.
+
+```sh
+bikecraft brake-is-fork-thickness-check --configuration sram_is_fork_mount \
+  --upper-lug '{"value_mm":4,"uncertainty_mm":0.1,"evidence":"Calibro aletta superiore"}' \
+  --lower-lug '{"value_mm":4,"uncertainty_mm":0.1,"evidence":"Calibro aletta inferiore"}'
+```
+
+Il tool MCP `brake_is_fork_thickness_check` riceve `configuration`,
+`upper_lug` e `lower_lug` con gli stessi campi. Usa gli stessi stati e
+regole d'incertezza del controllo fori; la valutazione è indipendente da
+quest'ultimo. Posizione e planarità delle facce, adattatore, rotore, pinza,
+compatibilità e sicurezza di montaggio restano da verificare.
+
 ## Freni a pattino
 
 In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.

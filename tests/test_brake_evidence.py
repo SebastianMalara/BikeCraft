@@ -398,3 +398,71 @@ async def test_zipp_rear_rotor_seat_cli_matches_real_mcp_stdio():
             response = await session.call_tool(tool.name, payload)
             assert not response.isError
             assert decode_result(response) == result
+
+
+@pytest.mark.parametrize('config,upper,lower,status', [
+    ('sram_is_fork_mount', (3.7, 0), (5.3, 0), 'within'),
+    ('sram_is_fork_mount', (3.8, .1), (5.2, .1), 'within'),
+    ('sram_is_fork_mount', (3.6, 0), None, 'outside'),
+    ('sram_is_fork_mount', (4, 0), (5.4, 0), 'outside'),
+    ('sram_is_fork_mount', (3.7, .1), (4, 0), 'unknown'),
+    ('sram_is_fork_mount', (4, 0), (5.3, .1), 'unknown'),
+    ('sram_is_fork_mount', (4, None), (4, 0), 'unknown'),
+    ('rear_is', (4, 0), (4, 0), 'unknown'),
+    (None, (4, 0), (4, 0), 'unknown'),
+])
+def test_is_fork_lug_thickness_limits(config, upper, lower, status):
+    from bikecraft.brake_evidence import ForkMountDimension, is_fork_lug_thickness
+
+    def measurement(values):
+        return ForkMountDimension(value_mm=values[0], uncertainty_mm=values[1], evidence='bench gauge') if values else None
+
+    result = is_fork_lug_thickness(config, measurement(upper), measurement(lower))
+    assert result['status'] == status
+    assert result['published_nominal_mm'] == 4
+    assert result['published_tolerance_mm'] == {'minus': .3, 'plus': 1.3}
+    assert result['published_range_mm'] == [3.7, 5.3]
+    assert result['source']['revision'] == 'C' and result['source']['page'] == 129
+
+
+@pytest.mark.asyncio
+async def test_is_fork_thickness_cli_matches_real_mcp_stdio():
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    measurements = {
+        'upper_lug': {'value_mm': 3.8, 'uncertainty_mm': .1, 'evidence': 'upper caliper'},
+        'lower_lug': {'value_mm': 5.4, 'uncertainty_mm': 0, 'evidence': 'lower caliper'},
+    }
+    args = [sys.executable, '-m', 'bikecraft.cli', 'brake-is-fork-thickness-check',
+            '--configuration', 'sram_is_fork_mount']
+    for name, value in measurements.items():
+        args.extend(['--' + name.replace('_', '-'), json.dumps(value)])
+    result = json.loads(subprocess.check_output(args, env=env, text=True))
+    assert result['lugs']['upper_lug']['measurement']['interval_mm'] == [3.7, 3.9]
+    assert result['lugs']['upper_lug']['status'] == 'within'
+    assert result['lugs']['lower_lug']['status'] == result['status'] == 'outside'
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            tool = next(t for t in (await session.list_tools()).tools if t.name == 'brake_is_fork_thickness_check')
+            assert {'configuration', *measurements} <= tool.inputSchema['properties'].keys()
+            response = await session.call_tool(tool.name, {'configuration': 'sram_is_fork_mount', **measurements})
+            assert not response.isError
+            assert decode_result(response) == result
+
+
+def test_is_fork_lug_missing_evidence_and_invalid_values():
+    from bikecraft.brake_evidence import ForkMountDimension, is_fork_lug_thickness
+
+    no_evidence = ForkMountDimension(value_mm=4, uncertainty_mm=0)
+    valid = ForkMountDimension(value_mm=4, uncertainty_mm=0, evidence='bench')
+    result = is_fork_lug_thickness('sram_is_fork_mount', no_evidence, valid)
+    assert result['status'] == result['lugs']['upper_lug']['status'] == 'unknown'
+    for value in ({'value_mm': True}, {'value_mm': -1}, {'value_mm': float('nan')},
+                  {'value_mm': 4, 'uncertainty_mm': 5}, {'value_mm': 4, 'evidence': ' '}):
+        with pytest.raises(ValueError):
+            is_fork_lug_thickness('sram_is_fork_mount', ForkMountDimension.model_validate(value), valid)

@@ -79,7 +79,7 @@ ZIPP_ROTOR_SEAT_NOMINAL_MM = {
 class ForkMountDimension(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    value_mm: StrictFloat | None = Field(default=None, description='Measured centre spacing or bore diameter in mm.')
+    value_mm: StrictFloat | None = Field(default=None, description='Measured spacing, bore diameter or lug thickness in mm.')
     uncertainty_mm: StrictFloat | None = Field(default=None, description='Declared symmetric measurement uncertainty.')
     evidence: str | None = Field(default=None, description='Description identifying the measurement and setup.')
 
@@ -251,6 +251,37 @@ def is_fork_hole_dimensions(configuration=None, spacing=None, upper_bore=None, l
         'status': _overall_status(dimensions),
         'scope': ('Comparison of declared hole spacing and bore diameters only. Axle-relative position, axes, '
                   'mount faces, adapter, rotor and caliper clearance, and installation safety are outside this check.'),
+    }
+
+
+def is_fork_lug_thickness(configuration=None, upper_lug=None, lower_lug=None):
+    """Compare both IS fork lug thicknesses with the SRAM drawing's 2X callout."""
+    applicable = configuration == IS_FORK_CONFIGURATION
+    bounds = (Decimal('3.7'), Decimal('5.3'))  # 4 +1.3/-0.3 mm
+    lugs = {}
+    for name, measurement in (('upper_lug', upper_lug), ('lower_lug', lower_lug)):
+        measured = (measurement or ForkMountDimension()).model_dump()
+        interval = _measurement_interval('value_mm', **measured)
+        lugs[name] = {
+            'measurement': {**measured, 'interval_mm': list(map(float, interval)) if interval else None},
+            'status': _classification(interval, measured['evidence'], *bounds) if applicable else 'unknown',
+        }
+    return {
+        'check': 'sram_is_fork_lug_thickness',
+        'source': IS_FORK_SOURCE.copy(),
+        'configuration': configuration,
+        'supported_configuration': IS_FORK_CONFIGURATION,
+        'applicable': applicable,
+        'datum': ('Thickness of each fork mounting lug between its two opposed faces, '
+                 'measured parallel to the bolt-hole axis as shown in the end view.'),
+        'published_nominal_mm': 4.0,
+        'published_tolerance_mm': {'minus': 0.3,'plus': 1.3},
+        'published_range_mm': list(map(float, bounds)),
+        'lugs': lugs,
+        'status': _overall_status(lugs),
+        'scope': ('Comparison of the two user-declared lug thickness intervals only. Hole position, '
+                 'mounting face position and flatness, adapter, rotor, caliper, compatibility and '
+                 'installation safety remain outside this check.'),
     }
 
 
