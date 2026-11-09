@@ -7587,6 +7587,33 @@ async function exerciseDiscBrakeLibrary(page) {
   await dialog.waitFor({state:'hidden'});
 }
 
+async function exerciseFrontDerailleurLibrary(page, hidden=false) {
+  const python=process.env.BIKECRAFT_PYTHON || 'python3';
+  const fixture=JSON.parse(execFileSync(python,['-c',
+    "import json,sys; from bikecraft import native_runtime; from bikecraft.specifications import from_geometry; from bikecraft.models import FrameSpec; d=from_geometry(FrameSpec()).model_dump(mode='json'); print(json.dumps(native_runtime.run('assembly.drivetrain',{'document':d,'changes':{'selected_chainring':1,'front_derailleur':{'mount_family':'direct','mount_height_mm':110,'direct_spacing_mm':26,'swing':'lateral','pitch_gap_mm':6,'cage_angle_deg':12,'cage_yaw_deg':5,'show_cage':sys.argv[1]=='true','cage_length_mm':75,'cage_width_mm':15}}})['document']))", String(!hidden)],{encoding:'utf8'}));
+  const input=page.locator('#file');
+  const original=await editAndReadPreview(page,()=>input.setInputFiles({name:'deragliatore.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))}));
+  await openPanel(page,'panel-project','Enter');await page.locator('#open-component-library').press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Libreria parti'});await dialog.locator('#library-fields:enabled').waitFor();
+  await dialog.locator('#library-family').selectOption('front_derailleur');
+  assert.equal(await dialog.locator('#library-slot-label').isVisible(),false);
+  await dialog.locator('#library-preset').selectOption(JSON.stringify(['generic-front-derailleur',1]));
+  await dialog.getByRole('button',{name:'Verifica applicazione'}).press('Enter');
+  const apply=dialog.getByRole('button',{name:'Applica al progetto'});await apply.waitFor();
+  await dialog.getByText('Inviluppo generico della gabbia. Verifica montaggio, funzionamento e compatibilità sul componente.',{exact:true}).waitFor();
+  if(hidden) await dialog.getByText('La gabbia del deragliatore anteriore rimane nascosta nel progetto.',{exact:true}).waitFor();
+  assert.match(await dialog.locator('#library-changes').textContent(),/Larghezza gabbia/);await assertNoHorizontalOverflow(page);
+  const mounted=await editAndReadPreview(page,()=>apply.press('Enter'));await dialog.waitFor({state:'hidden'});
+  for(const key of ['mount_family','mount_height_mm','direct_spacing_mm','swing','pitch_gap_mm','cage_angle_deg','cage_yaw_deg','show_cage'])
+    assert.deepEqual(mounted.document.drivetrain.front_derailleur[key],original.document.drivetrain.front_derailleur[key]);
+  assert.equal(mounted.document.drivetrain.selected_chainring,1);
+  assert.equal(mounted.document.drivetrain.front_derailleur.cage_width_mm,12);
+  assert.equal(mounted.document.component_presets.front_derailleur.id,'generic-front-derailleur');
+  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
+  const reopened=await editAndReadPreview(page,async()=>input.setInputFiles(await saved.path()));
+  assert.deepEqual(reopened.document,mounted.document);
+}
+
 async function exerciseRearDerailleurLibrary(page) {
   const python=process.env.BIKECRAFT_PYTHON || 'python3';
   const fixture=JSON.parse(execFileSync(python,['-c',
@@ -9545,6 +9572,13 @@ async function run() {
     await waitUntilReady(libraryEnglish);
     await exerciseComponentLibraryEnglish(libraryEnglish);
     await libraryEnglish.close();
+    const frontDerailleurLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
+    frontDerailleurLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
+    await observePreview(frontDerailleurLibraryPage);
+    await frontDerailleurLibraryPage.goto(studioUrl.href);
+    await waitUntilReady(frontDerailleurLibraryPage);
+    await exerciseFrontDerailleurLibrary(frontDerailleurLibraryPage, true);
+    await frontDerailleurLibraryPage.close();
     const derailleurLibraryPage = await browser.newPage({viewport:{width:390,height:844}});
     derailleurLibraryPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(derailleurLibraryPage);

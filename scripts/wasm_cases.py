@@ -245,6 +245,18 @@ def main():
     slots = {row['family']: row['slots'][0] for row in library['families']}
     add('library-catalog', 'component.library', {})
     add('library-collection', 'component.validate_library', {'library':preset_collection})
+    front_derailleur_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-front-derailleur')
+    installed_front = execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{
+        'document':road,'changes':{'selected_chainring':1,'front_derailleur':{
+            'mount_family':'direct','direct_spacing_mm':26,'cage_yaw_deg':5,'show_cage':False}}}})
+    if not installed_front['ok']:
+        raise RuntimeError('Front derailleur installation witness could not be created')
+    add('library-front-derailleur-preserve-pose', 'component.apply',
+        {'document':installed_front['result']['document'],'slot':'front_derailleur','preset':front_derailleur_preset})
+    invalid_front = copy.deepcopy(front_derailleur_preset)
+    invalid_front['parameters']['cage_width_mm'] = 36
+    add('library-front-derailleur-invalid-width', 'component.apply',
+        {'document':installed_front['result']['document'],'slot':'front_derailleur','preset':invalid_front})
     derailleur_preset = next(preset for preset in library['presets'] if preset['id'] == 'generic-rear-derailleur')
     installed_derailleur = execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{
         'document':road, 'changes':{'chain_pitch_mm':15,'selected_cog':2,'rear_derailleur':{

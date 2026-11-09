@@ -16,7 +16,7 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 FRAME_FIELDS={'fork_length','fork_offset','lower_headset_stack'}
-GROUPS={'fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain'}
+GROUPS={'fork':'front_end','headset':'front_end','stem':'front_end','handlebar':'front_end','seatpost':'seating','saddle':'seating','crankset':'drivetrain','cassette':'drivetrain','pedals':'drivetrain','rear_derailleur':'drivetrain','front_derailleur':'drivetrain'}
 
 
 def _leaves(value,path='/parameters'):
@@ -84,6 +84,9 @@ def validate_preset(value, *, allow_unsupported=False):
         if family=='handlebar': front['stem_bar_clamp_diameter_mm']=front['handlebar_clamp_diameter_mm']
         FrontEndSpec.model_validate(front)
         FrameSpec.model_validate({k:v for k,v in params.items() if k in FRAME_FIELDS})
+    elif family=='front_derailleur':
+        from .front_derailleur import FrontDerailleurSpec
+        FrontDerailleurSpec.model_validate(params)
     elif family=='rear_derailleur':
         from .rear_derailleur import RearDerailleurSpec
         RearDerailleurSpec.model_validate(params)
@@ -128,6 +131,9 @@ def parameters(document,slot):
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=SLOTS[slot]
     if family=='wheel': data=getattr(document.wheels,slot.removeprefix('wheel_')).model_dump(mode='json')
+    elif family=='front_derailleur':
+        if document.drivetrain is None or document.drivetrain.front_derailleur is None: raise ValueError('Component slot is not present')
+        data=document.drivetrain.front_derailleur.model_dump(mode='json')
     elif family=='rear_derailleur':
         if document.drivetrain is None or document.drivetrain.rear_derailleur is None: raise ValueError('Component slot is not present')
         data=document.drivetrain.rear_derailleur.model_dump(mode='json')
@@ -226,6 +232,8 @@ def apply(document,slot,preset):
                 if existing!=preset: raise ValueError('Existing component revision conflicts with this preset')
     if not isinstance(doc,AssemblyDocument): doc=promote_assembly(doc);warnings.append('Promoted frame to assembly with generic wheel assumptions.')
     family=preset['family'];group=GROUPS.get(family)
+    if family=='front_derailleur' and (doc.drivetrain is None or doc.drivetrain.front_derailleur is None):
+        warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
     if family=='pannier' and doc.rack is None:
@@ -257,6 +265,9 @@ def apply(document,slot,preset):
     if family=='wheel': kwargs['wheel_changes']={slot.removeprefix('wheel_'):group_changes}
     elif family=='disc_brake': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('brake_'):group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
+    elif family=='front_derailleur':
+        previous=doc.drivetrain.front_derailleur.model_dump(mode='json') if doc.drivetrain.front_derailleur else {}
+        kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'front_derailleur':{**previous,**group_changes}}
     elif family=='rear_derailleur':
         previous=doc.drivetrain.rear_derailleur.model_dump(mode='json') if doc.drivetrain.rear_derailleur else {}
         pitch=doc.drivetrain.chain_pitch_mm
@@ -303,6 +314,12 @@ def apply(document,slot,preset):
         if doc.front_end is None: warnings.append('Front hub fit is not evaluated without a fork.')
         elif doc.front_end.fork_axle_diameter_mm is None: warnings.append('Front hub fit checks OLD only; fork axle diameter is unknown.')
     if slot=='wheel_rear': warnings.append('Rear hub fit checks OLD only; dropout and axle standards are not evaluated.')
+    if family=='front_derailleur':
+        warnings.append('Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.')
+        if not doc.drivetrain.front_derailleur.show_cage:
+            warnings.append('The front derailleur cage remains hidden in this project.')
+        elif len(doc.drivetrain.chainrings)<2:
+            warnings.append('The front derailleur cage requires multiple chainrings to appear.')
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')

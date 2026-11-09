@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 17
+    assert len(families) == 18
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -312,4 +312,38 @@ def test_rear_derailleur_preset_reaches_existing_cad_plan():
     doc=server.component_preset_apply(server.project_new('road')['document'],'rear_derailleur',item)['document']
     plan=compile_assembly(AssemblyDocument.model_validate(doc))
     for part in ('derailleur_cage','derailleur_guide','derailleur_tension'):
+        assert 'drivetrain_'+part in json.dumps(plan['commands'])
+
+
+@pytest.mark.asyncio
+async def test_front_derailleur_preset_roundtrip_through_cli_and_mcp(tmp_path):
+    env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
+    async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
+        async with ClientSession(reader,writer) as session:
+            await session.initialize()
+            async def call(name,payload):
+                result=await session.call_tool(name,payload)
+                assert not result.isError,result
+                return decode_result(result)
+            item=next(p for p in (await call('component_library',{}))['presets'] if p['family']=='front_derailleur')
+            frame=(await call('project_new',{'preset':'road'}))['document']
+            target=(await call('assembly_drivetrain',{'document':frame,'changes':{'selected_chainring':1,
+                'front_derailleur':{'mount_family':'direct','direct_spacing_mm':26,'cage_yaw_deg':5}}}))['document']
+            doc=(await call('component_preset_apply',{'document':target,'slot':'front_derailleur','preset':item}))['document']
+            for key in ('mount_family','direct_spacing_mm','cage_yaw_deg'):
+                assert doc['drivetrain']['front_derailleur'][key]==target['drivetrain']['front_derailleur'][key]
+            assert (await call('component_presets_inspect',{'document':doc}))['bindings'][0]['status']=='matching'
+    project=tmp_path/'project.json';project.write_text(json.dumps(target))
+    preset_path=tmp_path/'derailleur.json';preset_path.write_text(json.dumps(item))
+    result=cli('component-apply',project,preset_path,'--slot','front_derailleur','--document')
+    assert result.returncode==0,result.stderr
+    assert json.loads(result.stdout)==doc
+
+
+def test_front_derailleur_preset_reaches_existing_cad_plan():
+    from bikecraft.solidcraft import compile_assembly
+    item=next(p for p in server.component_library()['presets'] if p['family']=='front_derailleur')
+    doc=server.component_preset_apply(server.project_new('road')['document'],'front_derailleur',item)['document']
+    plan=compile_assembly(AssemblyDocument.model_validate(doc))
+    for part in ('front_derailleur_inner','front_derailleur_outer','front_derailleur_bridge'):
         assert 'drivetrain_'+part in json.dumps(plan['commands'])

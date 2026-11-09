@@ -555,3 +555,57 @@ def test_rear_derailleur_preset_rejects_touching_pulleys_at_installed_pitch(engi
     for changes in ({'cage_length_mm':24},{'guide_teeth':11.5},{'tension_teeth':True}):
         invalid=copy.deepcopy(item);invalid['parameters'].update(changes)
         call(engine,'component.validate',{'preset':invalid},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_front_derailleur_preset_preserves_mount_pose_gear_and_evidence(engine):
+    target=call(engine,'assembly.drivetrain',{'document':frame(),'changes':{
+        'selected_chainring':1,'front_derailleur':{'mount_family':'direct','mount_height_mm':110,
+        'direct_spacing_mm':26,'swing':'lateral','pitch_gap_mm':6,'cage_angle_deg':12,
+        'cage_yaw_deg':5,'show_cage':True,'cage_length_mm':75,'cage_width_mm':15}}})['document']
+    before=copy.deepcopy(target); item=preset('front_derailleur')
+    item['evidence']['/parameters/cage_width_mm']={'basis':'measured','reference':'caliper','note':'study'}
+    result=call(engine,'component.apply',{'document':target,'slot':'front_derailleur','preset':item})
+    assert target==before
+    doc=result['document'];old=target['drivetrain'];drive=doc['drivetrain'];front=drive['front_derailleur']
+    for key in ('mount_family','mount_height_mm','direct_spacing_mm','swing','pitch_gap_mm',
+                'cage_angle_deg','cage_yaw_deg','show_cage'):
+        assert front[key]==old['front_derailleur'][key]
+    for key in ('chain_pitch_mm','selected_cog','selected_chainring','cassette','chainrings'):
+        assert drive[key]==old[key]
+    assert {k:front[k] for k in item['parameters']}==item['parameters']
+    assert 'Generic front derailleur cage envelope only; shifting, mounting and compatibility are not verified.' in result['warnings']
+    assert call(engine,'component.inspect',{'document':doc})['bindings'][0]['status']=='matching'
+    copied=call(engine,'component.extract',{'document':doc,'slot':'front_derailleur','id':'copy','name':'Copy'})['preset']
+    assert copied['evidence']['/parameters/cage_width_mm']['reference']=='caliper'
+    modified=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'front_derailleur':{
+        **front,'cage_width_mm':14}}})['document']
+    assert call(engine,'component.inspect',{'document':modified})['bindings'][0]['status']=='modified'
+    copied=call(engine,'component.extract',{'document':modified,'slot':'front_derailleur','id':'changed','name':'Changed'})['preset']
+    assert copied['evidence']['/parameters/cage_width_mm']['basis']=='assumed'
+    assert call(engine,'document.normalize',{'document':modified})['document']['component_presets']==modified['component_presets']
+    solved=call(engine,'assembly.solve',{'document':doc})
+    assert {'front_derailleur_inner','front_derailleur_outer','front_derailleur_bridge'} <= {p['id'] for p in solved['drivetrain']['primitives']}
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_front_derailleur_defaults_hidden_single_ring_and_atomic_invalid(engine):
+    source=frame();saved=copy.deepcopy(source);item=preset('front_derailleur')
+    result=call(engine,'component.apply',{'document':source,'slot':'front_derailleur','preset':item})
+    assert source==saved
+    assert 'Added generic front derailleur pose assumptions; mounting dimensions require review.' in result['warnings']
+    doc=result['document'];front=doc['drivetrain']['front_derailleur']
+    hidden=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'front_derailleur':{**front,'show_cage':False}}})['document']
+    result=call(engine,'component.apply',{'document':hidden,'slot':'front_derailleur','preset':item})
+    assert result['document']['drivetrain']['front_derailleur']['show_cage'] is False
+    assert 'The front derailleur cage remains hidden in this project.' in result['warnings']
+    single=call(engine,'assembly.drivetrain',{'document':doc,'changes':{'chainrings':doc['drivetrain']['chainrings'][:1],
+        'selected_chainring':0}})['document']
+    result=call(engine,'component.apply',{'document':single,'slot':'front_derailleur','preset':item})
+    assert 'The front derailleur cage requires multiple chainrings to appear.' in result['warnings']
+    assert call(engine,'assembly.solve',{'document':result['document']})['drivetrain']['front_derailleur']['cage_status']=='requires_multiple_chainrings'
+    for changes in ({'cage_length_mm':24},{'cage_width_mm':36},{'cage_width_mm':True}):
+        bad=copy.deepcopy(item);bad['parameters'].update(changes)
+        call(engine,'component.validate',{'preset':bad},ok=False)
+        call(engine,'component.apply',{'document':source,'slot':'front_derailleur','preset':bad},ok=False)
+        assert source==saved

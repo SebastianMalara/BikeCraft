@@ -254,6 +254,18 @@
         "tension_teeth"
       ],
       "generator_version": "drivetrain-0.1.0"
+    },
+    {
+      "family": "front_derailleur",
+      "label": "Deragliatore anteriore",
+      "slots": [
+        "front_derailleur"
+      ],
+      "parameter_fields": [
+        "cage_length_mm",
+        "cage_width_mm"
+      ],
+      "generator_version": "drivetrain-0.1.0"
     }
   ],
   "presets": [
@@ -1269,6 +1281,31 @@
           "note": "Generic study dimension; not a vendor part or measured installation."
         },
         "/parameters/tension_teeth": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "generic-front-derailleur",
+      "revision": 1,
+      "name": "Gabbia deragliatore anteriore generica",
+      "family": "front_derailleur",
+      "generator_version": "drivetrain-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "cage_length_mm": 65.0,
+        "cage_width_mm": 12.0
+      },
+      "evidence": {
+        "/parameters/cage_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Generic study dimension; not a vendor part or measured installation."
+        },
+        "/parameters/cage_width_mm": {
           "basis": "assumed",
           "reference": null,
           "note": "Generic study dimension; not a vendor part or measured installation."
