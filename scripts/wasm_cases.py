@@ -560,6 +560,9 @@ def main():
                                    'upper_fraction':.4, 'lower_reference':'axle'}}})
     if not installed_rack['ok']:
         raise RuntimeError('Rack installation witness could not be created')
+    add('power-unit-rack-placement', 'project.power_unit',
+        {'document':installed_rack['result']['document'],
+         'configuration':{'battery_mount':'rear_rack', 'battery_station_pct':67}})
     add('library-rack-preserve-installation', 'component.apply',
         {'document':installed_rack['result']['document'], 'slot':'rear_rack', 'preset':rack_preset})
     invalid_rack = copy.deepcopy(rack_preset)

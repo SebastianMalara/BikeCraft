@@ -195,14 +195,14 @@ fn battery(
     spec: &FrameSpec,
     document: &Value,
     resources: &Resources,
-) -> CoreResult<Option<(Value, Prism)>> {
+) -> CoreResult<Option<(Value, Prism, Value)>> {
     let dimensions = [
         config.battery_length_mm,
         config.battery_width_mm,
         config.battery_height_mm,
     ];
     let station = config.battery_station_pct / 100.;
-    let (base, axes) = match config.battery_mount {
+    let (base, axes, host_datum, outward, host, host_kind, face) = match config.battery_mount {
         BatteryMount::None => return Ok(None),
         BatteryMount::DowntubeInner | BatteryMount::DowntubeOuter => {
             let host = Host::for_tube("down_tube", frame, spec, &Value::Null)?;
@@ -214,7 +214,19 @@ fn battery(
             let outward = if inner { z } else { scale(z, -1.) };
             let surface = sample.surface_radius(outward)?;
             let gap = config.battery_gap_mm + if inner { 0. } else { dimensions[2] };
-            (add(sample.origin, scale(outward, surface + gap)), [x, y, z])
+            (
+                add(sample.origin, scale(outward, surface + gap)),
+                [x, y, z],
+                add(sample.origin, scale(outward, surface)),
+                outward,
+                "down_tube",
+                "frame_member",
+                if inner {
+                    "negative_local_z"
+                } else {
+                    "positive_local_z"
+                },
+            )
         }
         BatteryMount::RearRack => {
             if document.get("assembly_version").is_none() || document["rack"].is_null() {
@@ -224,20 +236,42 @@ fn battery(
             }
             let solved = assembly::solve(document, resources)?;
             let deck = RackDeck::parse(&solved["rack"])?;
+            let station_origin = add(
+                deck.center,
+                scale(deck.axes[0], (station - 0.5) * deck.dimensions[0]),
+            );
             let base = add(
-                add(
-                    deck.center,
-                    scale(deck.axes[0], (station - 0.5) * deck.dimensions[0]),
-                ),
+                station_origin,
                 scale(
                     deck.axes[2],
                     deck.dimensions[2] / 2. + config.battery_gap_mm,
                 ),
             );
-            (base, deck.axes)
+            let surface = add(station_origin, scale(deck.axes[2], deck.dimensions[2] / 2.));
+            (
+                base,
+                deck.axes,
+                surface,
+                deck.axes[2],
+                "rear_rack",
+                "assembly_reference",
+                "negative_local_z",
+            )
         }
     };
-    Ok(Some(box_prism("battery", base, axes, dimensions)))
+    let (body, prism) = box_prism("battery", base, axes, dimensions);
+    let envelope_datum = if face == "positive_local_z" {
+        add(base, scale(axes[2], dimensions[2]))
+    } else {
+        base
+    };
+    let link = json!({
+        "member":"battery","host":host,"host_kind":host_kind,"basis":"nominal_surface_offset",
+        "station_pct":config.battery_station_pct,"gap_mm":config.battery_gap_mm,
+        "host_datum_mm":host_datum,"outward_axis":outward,
+        "member_face":face,"member_datum_mm":envelope_datum,
+    });
+    Ok(Some((body, prism, link)))
 }
 
 fn clearances(
@@ -312,7 +346,16 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let housing_rows = clearances(&housing_prism, &frame, &spec, false)?;
     let mut primitives = vec![housing];
     let mut battery_rows = Map::new();
-    if let Some((body, prism)) = battery(&config, &frame, &spec, document, resources)? {
+    let crank_axis = json!({"origin_mm":[0.,0.,0.],"axis":[0.,1.,0.]});
+    let mut members = json!({"housing":"power_unit_housing"});
+    let mut links = vec![json!({
+        "member":"housing","host":"crank_axis","host_kind":"abstract_datum",
+        "basis":"crank_referenced_pose","host_datum_mm":crank_axis["origin_mm"],
+        "axis":crank_axis["axis"],
+    })];
+    if let Some((body, prism, link)) = battery(&config, &frame, &spec, document, resources)? {
+        members["battery"] = json!("power_unit_battery");
+        links.push(link);
         battery_rows = clearances(&prism, &frame, &spec, true)?;
         let mut distance =
             prism_clearance(&prism, |point| shape_distance(point, &housing_prism), 0.5);
@@ -332,7 +375,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     Ok(json!({
         "configuration":config, "effective_geometry":effective, "frame_geometry":frame,
         "primitives":primitives, "mounting":mounts(&config,axes),
-        "crank_axis":{"origin_mm":[0.,0.,0.],"axis":[0.,1.,0.]},
+        "crank_axis":crank_axis,
+        "frame_connectivity":{"basis":"nominal_placement_references","members":members,"links":links},
         "output_mm":output,
         "output_to_rear_center_distance_mm":(axle[0]-output[0]).hypot(axle[2]-output[2]),
         "clearance":{"housing":housing_rows,"battery":battery_rows},

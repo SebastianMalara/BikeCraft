@@ -519,9 +519,12 @@ async def build_power_unit(document, configuration=None, *, root=None):
     spec = FrameSpec.model_validate(report['effective_geometry'])
     frame = raw.get('frame', raw)
     plan = _compile_frame(spec, report['frame_geometry'], response, binary_sha256, include_bb=False, look=frame.get('appearance'))
+    graph = report.get('frame_connectivity')
+    if graph is None:
+        raise ValueError('Power-unit CAD requires a native core with frame connectivity support')
     plan['power_unit'] = {key:value for key,value in report.items() if key not in ('frame_geometry','effective_geometry')}
     for primitive in report['primitives']:
-        name = 'power_unit_' + primitive['id']
+        name = graph['members'][primitive['id']]
         plan['commands'] += compile_oriented_box(name, primitive)
         plan['commands'].append(command('appearance.assign', bodies=[name],
             color='#8e684c' if primitive['id']=='housing' else '#516976'))

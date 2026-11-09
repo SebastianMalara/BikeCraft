@@ -85,6 +85,16 @@ bikecraft power-unit progetto.json --configuration examples/power-unit-study.jso
 
 Su MCP, `project_power_unit` calcola lo studio e `power_unit_build` genera il modello. Entrambi accettano `document` e `configuration` facoltativa. `core_execute` espone il calcolo come `project.power_unit`. Il comando di build esporta il telaio di riferimento con gli ingombri rettangolari al posto della scatola movimento convenzionale. La cartella contiene il piano con configurazione, controlli e file SolidCraft e STEP.
 
+Il rapporto CLI, MCP e WASM include `frame_connectivity`, conservato nel
+piano CAD sotto `power_unit`. I collegamenti indicano riferimenti nominali
+di posa. Il corpo del gruppo usa l'asse pedivelle come riferimento astratto.
+La batteria, se presente, riporta il punto sulla superficie dell'obliquo o
+del piano del portapacchi, il punto sulla faccia dell'inviluppo e la distanza
+dichiarata tra i due. Il portapacchi risolto rimane un riferimento
+dell'assieme e il CAD di questo studio genera soltanto il telaio e gli
+inviluppi del gruppo e della batteria. Le coppie `mount_pairs` restano
+confronti di coordinate prive di un corpo ospite dichiarato.
+
 P84 resta parziale. Restano interfacce di prodotto con staffe e forature, corpi reali o integrati nell’obliquo, verifiche di montaggio e confronto diretto con Pro. [Gearbox in BikeCAD](https://www.bikecad.ca/pinion) · [Motore e batteria in BikeCAD](https://www.bikecad.ca/shimano_steps) · [Motore integrato in BikeCAD](https://www.bikecad.ca/vinka)
 
 ### Involucro riutilizzabile

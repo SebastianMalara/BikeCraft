@@ -43,6 +43,30 @@ def test_rotation_keeps_crank_datum_and_compares_mounts():
     assert pair['axial_offset_mm'] == pytest.approx(-1)
 
 
+def assert_battery_placement(result, host, host_kind, face_sign):
+    graph = result['frame_connectivity']
+    assert graph['basis'] == 'nominal_placement_references'
+    assert graph['members'] == {'housing':'power_unit_housing', 'battery':'power_unit_battery'}
+    housing, battery = graph['links']
+    assert housing == {
+        'member':'housing', 'host':'crank_axis', 'host_kind':'abstract_datum',
+        'basis':'crank_referenced_pose', 'host_datum_mm':[0,0,0], 'axis':[0,1,0],
+    }
+    assert (battery['member'], battery['host'], battery['host_kind'], battery['basis']) == (
+        'battery', host, host_kind, 'nominal_surface_offset')
+    assert battery['member_face'] == ('positive_local_z' if face_sign > 0 else 'negative_local_z')
+    body = next(row for row in result['primitives'] if row['id'] == 'battery')
+    outward = [-face_sign * axis for axis in body['z_axis']]
+    assert battery['outward_axis'] == pytest.approx(outward)
+    assert battery['member_datum_mm'] == pytest.approx([
+        center + face_sign * axis * body['dimensions_mm'][2] / 2
+        for center, axis in zip(body['center_mm'], body['z_axis'])])
+    assert battery['member_datum_mm'] == pytest.approx([
+        datum + normal * result['configuration']['battery_gap_mm']
+        for datum, normal in zip(battery['host_datum_mm'], outward)])
+    return battery
+
+
 def test_battery_uses_tube_surface_and_optional_rack():
     inner = study(battery_mount='downtube_inner')
     outer = study(battery_mount='downtube_outer')
@@ -51,15 +75,27 @@ def test_battery_uses_tube_surface_and_optional_rack():
     span = math.dist(inside['center_mm'],outside['center_mm'])
     assert span == pytest.approx(tube['stock']['od'] + 16 + inside['dimensions_mm'][2])
     assert inside['z_axis'] == pytest.approx(outside['z_axis'])
+    inner_link = assert_battery_placement(inner, 'down_tube', 'frame_member', -1)
+    outer_link = assert_battery_placement(outer, 'down_tube', 'frame_member', 1)
+    assert math.dist(inner_link['host_datum_mm'], outer_link['host_datum_mm']) == pytest.approx(
+        tube['stock']['od'])
     assert inner['clearance']['battery']['housing']['lower_mm'] <= inner['clearance']['battery']['housing']['upper_mm']
-    assert study(battery_mount='none')['clearance']['battery'] == {}
+    absent = study(battery_mount='none')
+    assert absent['clearance']['battery'] == {}
+    assert absent['frame_connectivity']['members'] == {'housing':'power_unit_housing'}
+    assert [link['host'] for link in absent['frame_connectivity']['links']] == ['crank_axis']
     invalid = execute({'contract_version':1,'operation':'project.power_unit','payload':
                        {'document':DOCUMENT,'configuration':{'battery_mount':'rear_rack'}}})
     assert not invalid['ok'] and 'configured rear rack' in invalid['errors'][0]['message']
-    rack = run('assembly.rack', {'document':DOCUMENT,'changes':{}})['document']
-    result = run('project.power_unit', {'document':rack,'configuration':{'battery_mount':'rear_rack'}})
+    rack = run('assembly.rack', {'document':DOCUMENT,'changes':{'deck_pitch_deg':12}})['document']
+    result = run('project.power_unit', {'document':rack,'configuration':{
+        'battery_mount':'rear_rack', 'battery_station_pct':67}})
     deck = run('assembly.solve',{'document':rack})['rack']['primitives'][0]
     body = result['primitives'][1]
+    rack_link = assert_battery_placement(result, 'rear_rack', 'assembly_reference', -1)
+    assert rack_link['host_datum_mm'] == pytest.approx([
+        center + x * .17 * deck['dimensions_mm'][0] + z * deck['dimensions_mm'][2] / 2
+        for center, x, z in zip(deck['center_mm'], deck['x_axis'], deck['z_axis'])])
     assert body['x_axis'] == pytest.approx(deck['x_axis'])
     delta = [b-a for a,b in zip(deck['center_mm'],body['center_mm'])]
     assert sum(a*b for a,b in zip(delta,deck['z_axis'])) == pytest.approx(
@@ -103,6 +139,7 @@ async def test_named_power_unit_fixture_replays_in_cli_and_mcp():
     assert all(pair['radial_offset_mm'] == pair['axial_offset_mm'] == 0
                for pair in solved['mounting']['pairs'])
     assert {item['id'] for item in solved['primitives']} == {'housing','battery'}
+    assert_battery_placement(solved, 'down_tube', 'frame_member', -1)
 
     params = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(params) as (reader,writer):
@@ -123,12 +160,17 @@ async def test_power_unit_native_and_step_roundtrip(tmp_path):
     portable, solved = load_power_unit_document(fixture)
     result = await build_power_unit(portable.document.model_dump(mode='json'), portable.configuration, root=tmp_path)
     folder = Path(result['directory'])
+    plan = json.loads((folder/'plan.json').read_text())
+    assert plan['power_unit']['frame_connectivity'] == solved['frame_connectivity']
+    graph = solved['frame_connectivity']
     checks = json.loads((folder/'validation.json').read_text())
     assert {row['body'] for row in checks['power_unit_checks']} == {'power_unit_housing','power_unit_battery'}
     assert all(row['passed'] for row in checks['power_unit_checks'])
     for section in ('native_roundtrip','step_roundtrip'):
         assert checks[section]['body_checks']
         assert all(body['closed'] and body['passed'] for body in checks[section]['body_checks'])
+        assert {*graph['members'].values(), 'down_tube'} <= {
+            body['body'] for body in checks[section]['body_checks']}
     primitives = {primitive['id']:primitive for primitive in solved['primitives']}
     for artifact in ('native', 'step'):
         report = json.loads((folder/f'{artifact}-measurements.json').read_text())
