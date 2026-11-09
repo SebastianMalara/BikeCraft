@@ -16,6 +16,7 @@ from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
 from .freecad_runtime import FreeCADRuntimeError
 from .project_archive import ArchiveUnavailable, ProjectArchive
+from .project_connectivity import query_project_connectivity
 from . import miters_cad, native_runtime
 
 
@@ -114,7 +115,7 @@ def _main():
         if name in ('plan', 'build'): miter_options(p)
     p=sub.add_parser('project-connectivity', help='Inspect nominal connectivity for a frame or topology study')
     p.add_argument('spec', type=Path)
-    p.add_argument('--kind', choices=get_args(ConnectivityKind), required=True)
+    p.add_argument('--kind', choices=get_args(ConnectivityKind), help='Required for frame and assembly files')
     p.add_argument('--configuration', type=Path, help='Study configuration JSON')
     p.add_argument('--angle-deg', type=float, help='Handlebar angle for bakfiets only')
     p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
@@ -1250,12 +1251,14 @@ def _main():
     elif args.command=='schema': result=SpecDocument.model_json_schema()
     elif args.command=='compare': result=native_runtime.run('document.compare',{'before':json.loads(args.before.read_text()),'after':json.loads(args.after.read_text())})
     elif args.command=='project-connectivity':
-        payload = {'document': json.loads(args.spec.read_text()), 'kind': args.kind}
+        payload = {'document': json.loads(args.spec.read_text())}
+        if args.kind is not None:
+            payload['kind'] = args.kind
         if args.configuration is not None:
             payload['configuration'] = json.loads(args.configuration.read_text())
         if args.angle_deg is not None:
             payload['handlebar_deg'] = args.angle_deg
-        result = native_runtime.run('project.connectivity', payload)
+        result = query_project_connectivity(payload)
     elif args.command=='normalize': result=native_runtime.run('document.normalize',{'document':json.loads(args.spec.read_text())})['document']
     elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status,args.geometry_quality)
     elif args.command=='export-db': result=export_sqlite(args.path)

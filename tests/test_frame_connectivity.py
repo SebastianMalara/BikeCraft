@@ -193,3 +193,54 @@ def test_project_connectivity_unavailable_and_rejects_misrouted_options():
                    'payload': {'document': fixture(), **options}}
         result = native_runtime.execute(request)
         assert not result['ok'] and result['errors'][0]['path'] == path
+
+
+@pytest.mark.asyncio
+async def test_project_connectivity_reads_saved_studies_through_cli_and_mcp(tmp_path):
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+
+    def cli(path, *options):
+        return subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'project-connectivity',
+                               str(path), *options], env=env, text=True, capture_output=True)
+
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for name, kind in (('bakfiets', 'bakfiets'), ('tandem', 'tandem'), ('power-unit', 'power_unit')):
+            path = Path('examples') / f'{name}-study-document.json'
+            study = json.loads(path.read_text())
+            payload = {key: study[key] for key in ('document', 'configuration', 'handlebar_deg') if key in study}
+            source = native_runtime.run('project.connectivity', {'kind': kind, **payload})
+            assert source['state'] == 'available'
+            output = cli(path)
+            assert output.returncode == 0 and json.loads(output.stdout) == source
+            response = await session.call_tool('project_connectivity', {'document': study})
+            assert not response.isError and decode_result(response) == source
+
+        assert json.loads(cli(path, '--kind', 'power_unit').stdout) == source
+        config = tmp_path / 'configuration.json'
+        config.write_text('{}')
+        for options, message in (
+            (('--kind', 'tandem'), 'does not match'),
+            (('--configuration', str(config)), 'remove overrides'),
+            (('--angle-deg', '0'), 'remove overrides'),
+        ):
+            output = cli(path, *options)
+            assert output.returncode == 2 and message in output.stderr and not output.stdout
+        for arguments, message in (
+            ({'kind': 'tandem'}, 'does not match'),
+            ({'configuration': {}}, 'remove overrides'),
+            ({'handlebar_deg': 0}, 'remove overrides'),
+        ):
+            response = await session.call_tool('project_connectivity', {'document': study, **arguments})
+            assert response.isError and message in response.content[0].text
+
+        # The portable parser must reject a field that a raw solve would default.
+        invalid = copy.deepcopy(study)
+        del invalid['configuration']['rotation_deg']
+        invalid_path = tmp_path / 'incomplete.json'
+        invalid_path.write_text(json.dumps(invalid))
+        output = cli(invalid_path)
+        assert output.returncode == 2 and 'every resolved field' in output.stderr
+        response = await session.call_tool('project_connectivity', {'document': invalid})
+        assert response.isError and 'every resolved field' in response.content[0].text

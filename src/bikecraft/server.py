@@ -29,6 +29,7 @@ from .brake_evidence import (
     RearISMountReportInput, rear_is_mount_interface_report,
 )
 from .project_archive import ProjectArchive
+from .project_connectivity import query_project_connectivity
 from .front_stack import FrontStackMeasurements, check_front_stack
 from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
 from .reference_mount import (
@@ -1693,15 +1694,17 @@ def frame_connectivity(document: dict) -> dict:
     return native_runtime.run("frame.connectivity", {"document": document})
 
 @mcp.tool()
-def project_connectivity(document: dict, kind: ConnectivityKind, configuration: dict | None = None,
-                         handlebar_deg: float | None = None) -> dict:
-    """Get the existing nominal graph for the selected topology. Use handlebar_deg only for bakfiets."""
-    payload = {"document": document, "kind": kind}
+def project_connectivity(document: dict, kind: ConnectivityKind | None = None,
+                         configuration: dict | None = None, handlebar_deg: float | None = None) -> dict:
+    """Get the nominal graph for a frame, assembly or saved study. Saved studies select their own kind and options."""
+    payload = {"document": document}
+    if kind is not None:
+        payload["kind"] = kind
     if configuration is not None:
         payload["configuration"] = configuration
     if handlebar_deg is not None:
         payload["handlebar_deg"] = handlebar_deg
-    return native_runtime.run("project.connectivity", payload)
+    return query_project_connectivity(payload)
 
 
 @mcp.tool()

@@ -123,9 +123,16 @@ Per consultare più topologie attraverso lo stesso comando, usa
 `--configuration configurazione.json`. `--angle-deg` è riservato al long-john.
 MCP `project_connectivity` e il core nativo/WASM `project.connectivity`
 accettano `document`, `kind` e le stesse opzioni (`configuration` e
-`handlebar_deg`). Per uno studio portabile, passa separatamente il documento
-e la configurazione al comando, oppure usa il comando di risoluzione
-dedicato per validare e risolvere l'intero file.
+`handlebar_deg`).
+
+CLI e MCP possono anche aprire direttamente un file portabile. Per esempio,
+`bikecraft project-connectivity examples/bakfiets-study-document.json` legge
+tipo, configurazione e posa dal file. In MCP passa l'intero studio come
+`document`. Un `kind` esplicito deve coincidere con quello salvato e le
+opzioni di configurazione o angolo non si sovrappongono al file.
+I due canali applicano la stessa validazione dei comandi di risoluzione
+portabile. Il core nativo/WASM continua ad accettare documento telaio o
+assieme e opzioni separati. Il decoder del file portabile appartiene all'host.
 
 Il risultato comune contiene `kind`, `state` e `graph`. Con `available`,
 `graph` conserva integralmente il rapporto della topologia selezionata.
