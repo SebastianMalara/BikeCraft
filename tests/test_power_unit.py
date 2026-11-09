@@ -346,3 +346,77 @@ async def test_housing_preset_portable_cli_mcp_and_validation(tmp_path):
             result = await session.call_tool('power_unit_document_apply_housing',{'study':portable,'preset':preset})
             assert not result.isError and decode_result(result) == applied
             assert (await session.call_tool('power_unit_document_apply_housing',{'study':portable,'preset':battery})).isError
+
+
+def _power_common(document, configuration):
+    result = run('project.connectivity', {'kind': 'power_unit', 'document': document,
+                                          'configuration': configuration})
+    assert result['graph']['basis'] == 'nominal_placement_references'
+    return result, result['nominal_graph']
+
+
+def test_common_nominal_graph_covers_power_unit_battery_variants():
+    rack = run('assembly.rack', {'document': DOCUMENT, 'changes': {'deck_pitch_deg': 12}})['document']
+    cases = (
+        ('absent', DOCUMENT, {'battery_mount': 'none'}, None, None),
+        ('downtube', DOCUMENT, {'battery_mount': 'downtube_outer'}, 'down_tube', 'frame_member'),
+        ('rear-rack', rack, {'battery_mount': 'rear_rack', 'battery_station_pct': 67},
+         'rear_rack', 'assembly_reference'),
+    )
+    for label, document, configuration, host, host_kind in cases:
+        result, common = _power_common(document, configuration)
+        graph = result['graph']
+        assert common['topology'] == 'power_unit'
+        assert common['status'] == 'nominal_placement_only'
+        assert common['connections'] == [] and common['paths'] == []
+        assert common['abstract_datums'] == ['crank_axis']
+        member_ids = [member['id'] for member in common['members']]
+        expected_members = {'housing'} if host is None else {'housing', 'battery'}
+        assert set(member_ids) == expected_members
+        assert all(member['kind'] == 'physical' for member in common['members'])
+        assert 'rear_rack' not in member_ids and 'rear_axle' not in member_ids
+        assert all('rear_rack' not in (edge['a'], edge['b'])
+                   and 'rear_axle' not in (edge['a'], edge['b'])
+                   for edge in common['connections'])
+        anchors = {anchor['member']: anchor for anchor in common['anchors']}
+        links = {link['member']: link for link in graph['links']}
+        assert anchors == links
+        if host is not None:
+            assert anchors['battery']['host'] == host
+            assert anchors['battery']['host_kind'] == host_kind
+            for key in ('basis', 'host_datum_mm', 'outward_axis', 'member_face',
+                        'member_datum_mm', 'station_pct', 'gap_mm'):
+                assert key in anchors['battery'], (label, key)
+        else:
+            assert set(anchors) == {'housing'}
+
+
+@pytest.mark.asyncio
+async def test_power_unit_common_nominal_graph_cli_mcp_variants(tmp_path):
+    rack = run('assembly.rack', {'document': DOCUMENT, 'changes': {'deck_pitch_deg': 12}})['document']
+    cases = (
+        ('absent', DOCUMENT, {'battery_mount': 'none'}),
+        ('downtube', DOCUMENT, {'battery_mount': 'downtube_outer'}),
+        ('rear-rack', rack, {'battery_mount': 'rear_rack', 'battery_station_pct': 67}),
+    )
+    env = {**os.environ, 'PYTHONPATH': str(ROOT / 'src')}
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            for label, document, configuration in cases:
+                expected = run('project.connectivity', {
+                    'kind': 'power_unit', 'document': document, 'configuration': configuration})
+                frame_file = tmp_path / f'{label}-frame.json'
+                configuration_file = tmp_path / f'{label}-options.json'
+                frame_file.write_text(json.dumps(document))
+                configuration_file.write_text(json.dumps(configuration))
+                output = subprocess.check_output([
+                    sys.executable, '-m', 'bikecraft.cli', 'project-connectivity',
+                    str(frame_file), '--kind', 'power_unit',
+                    '--configuration', str(configuration_file)], env=env, text=True)
+                assert json.loads(output) == expected
+                reply = await session.call_tool('project_connectivity', {
+                    'document': document, 'kind': 'power_unit',
+                    'configuration': configuration})
+                assert not reply.isError and decode_result(reply) == expected

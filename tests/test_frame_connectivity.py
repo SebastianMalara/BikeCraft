@@ -165,7 +165,7 @@ async def test_project_connectivity_cli_mcp_preserve_each_source_graph(tmp_path)
             expected = native_runtime.run('project.connectivity', {'kind': kind, **options})
             assert expected['graph'] == source_graph
             assert set(expected) == ({'kind', 'state', 'graph', 'nominal_graph'}
-                                     if kind in ('frame', 'bakfiets', 'tandem')
+                                     if kind in ('frame', 'bakfiets', 'tandem', 'power_unit')
                                      else {'kind', 'state', 'graph'})
             spec_file = tmp_path / 'project.json'
             spec_file.write_text(json.dumps(options['document']))
@@ -281,7 +281,9 @@ async def test_project_connectivity_reads_saved_beam_reports(tmp_path):
             assert ('rear_support' in beam) == (path.name != 'explicit-beam-study.json')
             assert beam['connectivity']['head_to_bb_path'][0] == 'head_tube'
             assert beam['connectivity']['head_to_bb_path'][-1] == 'bb_shell'
-            expected = {'kind': 'beam', 'state': 'available', 'graph': beam['connectivity']}
+            from bikecraft.nominal_graph import beam_nominal_graph
+            expected = {'kind': 'beam', 'state': 'available', 'graph': beam['connectivity'],
+                        'nominal_graph': beam_nominal_graph(beam)}
             output = cli('project-connectivity', path)
             assert output.returncode == 0 and json.loads(output.stdout) == expected
             reply = await session.call_tool('project_connectivity', {'document': study, 'kind': 'beam'})
@@ -352,11 +354,14 @@ async def test_saved_special_studies_preserve_direct_graph_and_additive_fields(
     graph = solved[field]
     assert graph
     expected = {'kind': kind, 'state': 'available', 'graph': graph}
-    if kind in ('tandem', 'bakfiets'):
+    if kind in ('tandem', 'bakfiets', 'power_unit'):
         payload = {key: study[key] for key in ('document', 'configuration', 'handlebar_deg')
                    if key in study}
         expected['nominal_graph'] = native_runtime.run(
             'project.connectivity', {'kind': kind, **payload})['nominal_graph']
+    elif kind == 'beam':
+        from bikecraft.nominal_graph import beam_nominal_graph
+        expected['nominal_graph'] = beam_nominal_graph(solved)
     if additive:
         assert graph[additive]['members']
         shared = graph[f'{additive}_shared_cad_bodies']
@@ -494,3 +499,69 @@ async def test_common_nominal_graph_saved_studies_cli_and_mcp(tmp_path):
             assert common['topology'] == kind and common['shared_cad_bodies']
             assert common['status'] == 'nominal_connected'
             assert 'bucket' not in json.dumps(common) and 'top_tube' not in json.dumps(common)
+
+
+@pytest.mark.asyncio
+async def test_common_nominal_graph_beam_and_power_unit_saved_studies(tmp_path):
+    from bikecraft.beam_study import load_beam_document
+    from bikecraft.nominal_graph import beam_nominal_graph
+    from bikecraft.power_unit_document import load_power_unit_document
+
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+
+    beam_study = json.loads(Path('examples/beam-plate-path-study.json').read_text())
+    _, beam_solved = load_beam_document(beam_study)
+    beam_graph = beam_solved['connectivity']
+    beam_common = beam_nominal_graph(beam_solved)
+    assert beam_common['topology'] == 'beam' and beam_common['status'] == 'nominal_connected'
+    beam_members = {member['id']: member for member in beam_common['members']}
+    assert beam_members['joint:beam-knee']['kind'] == 'nominal_joint'
+    assert beam_members['joint:beam-knee']['cad_body'] is None
+    assert beam_members['dropout:drive']['kind'] == 'virtual_plate'
+    assert beam_members['dropout:drive']['cad_body'] == 'rear_dropout_drive'
+    assert beam_common['connections'] == beam_graph['connections']
+    assert beam_common['paths'] == [{'name': 'head_to_bb',
+                                     'members': beam_graph['head_to_bb_path']}]
+    assert 'rear_axle' in beam_common['abstract_datums']
+    assert 'beam_rear_axle' not in beam_members
+    assert not any('rear_axle' in (edge['a'], edge['b']) for edge in beam_common['connections'])
+    beam_expected = {'kind': 'beam', 'state': 'available', 'graph': beam_graph,
+                     'nominal_graph': beam_common}
+
+    power_study = json.loads(Path('examples/power-unit-study-document.json').read_text())
+    _, power_solved = load_power_unit_document(power_study)
+    power_graph = power_solved['frame_connectivity']
+    power_expected = native_runtime.run('project.connectivity', {
+        'kind': 'power_unit', 'document': power_study['document'],
+        'configuration': power_study['configuration']})
+    assert power_expected['graph'] == power_graph
+    power_common = power_expected['nominal_graph']
+    assert power_common['topology'] == 'power_unit'
+    assert power_common['status'] == 'nominal_placement_only'
+    assert power_common['connections'] == []
+    assert {member['id'] for member in power_common['members']} == {'housing', 'battery'}
+    assert 'crank_axis' in power_common['abstract_datums']
+    anchors = {anchor['member']: anchor for anchor in power_common['anchors']}
+    assert anchors['housing']['host'] == 'crank_axis'
+    assert anchors['housing']['host_kind'] == 'abstract_datum'
+    assert anchors['battery']['host'] == 'down_tube'
+    assert anchors['battery']['host_kind'] == 'frame_member'
+    assert 'down_tube' not in {member['id'] for member in power_common['members']}
+
+    cases = (('beam', beam_study, beam_expected), ('power-unit', power_study, power_expected))
+    async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
+        await session.initialize()
+        for label, study, expected in cases:
+            saved = tmp_path / f'{label}.json'
+            saved.write_text(json.dumps(study))
+            output = subprocess.run([sys.executable, '-m', 'bikecraft.cli',
+                                     'project-connectivity', str(saved)], env=env,
+                                    text=True, capture_output=True)
+            assert output.returncode == 0, output.stderr
+            cli = json.loads(output.stdout)
+            reply = await session.call_tool('project_connectivity', {'document': study})
+            assert not reply.isError
+            mcp = decode_result(reply)
+            assert cli == mcp == expected
+            assert cli['graph'] == expected['graph']

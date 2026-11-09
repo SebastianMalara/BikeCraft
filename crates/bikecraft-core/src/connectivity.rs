@@ -328,6 +328,7 @@ pub fn common(kind: &str, graph: &Value) -> CoreResult<Value> {
             out.add_frame("bakfiets_base", base);
             out.add_fixed("bakfiets_fixed", graph, &BTreeSet::new());
         }
+        "power_unit" => out.add_power_unit(graph),
         _ => return Ok(Value::Null),
     }
     Ok(out.finish(kind))
@@ -410,6 +411,7 @@ impl Common {
                     json!({
                         "id": canonical.clone(),
                         "cad_body": cad_body,
+                        "kind": "physical",
                         "basis": basis,
                         "sources": [source_entry],
                     }),
@@ -421,6 +423,7 @@ impl Common {
                 json!({
                     "id": canonical.clone(),
                     "cad_body": cad_body,
+                    "kind": "physical",
                     "basis": basis,
                     "sources": [source_entry],
                 }),
@@ -514,6 +517,30 @@ impl Common {
             .flatten()
         {
             self.non_material.push(proxy.clone());
+        }
+    }
+
+    fn add_power_unit(&mut self, graph: &Value) {
+        let Some(members) = graph["members"].as_object() else {
+            return;
+        };
+        for (id, body) in members {
+            let Some(body) = body.as_str() else {
+                continue;
+            };
+            self.insert_member("power_unit", id, body, "nominal_placement_reference");
+        }
+        for link in graph["links"].as_array().into_iter().flatten() {
+            let mut value = link.clone();
+            if let Some(member) = link["member"].as_str() {
+                value["member"] = json!(self.mapped("power_unit", member));
+            }
+            if link["host_kind"].as_str() == Some("abstract_datum") {
+                if let Some(host) = link["host"].as_str() {
+                    self.abstracts.insert(host.to_string());
+                }
+            }
+            self.anchors.push(value);
         }
     }
 
@@ -626,10 +653,17 @@ impl Common {
                 value
             })
             .collect::<Vec<_>>();
-        let status = if components.len() == 1 {
+        let status = if topology == "power_unit" {
+            "nominal_placement_only"
+        } else if components.len() == 1 {
             "nominal_connected"
         } else {
             "nominal_disconnected"
+        };
+        let scope = if topology == "power_unit" {
+            "Nominal placement references only. Housing and battery are not connected to the crank axis or frame; the declared surface gap is not a mount. No physical joint, contact or strength is verified."
+        } else {
+            "Nominal union of the resolved topology subgraphs. Duplicate CAD bodies are merged only when the topology declares them shared. Shared anchors are nominal meeting points, not physical joints. Abstract datums never connect material. No physical contact, welding, interference, fabrication or strength is verified."
         };
         json!({
             "schema_version": 1,
@@ -641,9 +675,10 @@ impl Common {
             "abstract_datums": self.abstracts.into_iter().collect::<Vec<_>>(),
             "shared_cad_bodies": self.shared.into_iter().collect::<Vec<_>>(),
             "non_material_proxies": self.non_material,
+            "paths": Vec::<Value>::new(),
             "components": components,
             "status": status,
-            "scope": "Nominal union of the resolved topology subgraphs. Duplicate CAD bodies are merged only when the topology declares them shared. Shared anchors are nominal meeting points, not physical joints. Abstract datums never connect material. No physical contact, welding, interference, fabrication or strength is verified."
+            "scope": scope
         })
     }
 }
@@ -861,5 +896,32 @@ mod common_tests {
         assert!(ids.contains("extra_tube_trave-principale"));
         assert!(ids.contains("extra_tube_montante-ramo"));
         assert!(!ids.contains("rear_axle"));
+    }
+    #[test]
+    fn power_unit_remains_a_placement_report_without_connections() {
+        let graph = json!({
+            "members": {"housing": "power_unit_housing", "battery": "power_unit_battery"},
+            "links": [
+                {"member": "housing", "host": "crank_axis", "host_kind": "abstract_datum",
+                 "basis": "crank_referenced_pose"},
+                {"member": "battery", "host": "down_tube", "host_kind": "frame_member",
+                 "basis": "nominal_surface_offset", "gap_mm": 8.0}
+            ]
+        });
+        let common = common("power_unit", &graph).expect("common graph");
+        assert_eq!(common["status"], "nominal_placement_only");
+        assert_eq!(common["connections"], json!([]));
+        assert_eq!(common["abstract_datums"], json!(["crank_axis"]));
+        assert_eq!(common["members"].as_array().expect("members").len(), 2);
+        assert!(common["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .all(|member| member["kind"] == "physical"));
+        assert!(!common["members"]
+            .as_array()
+            .expect("members")
+            .iter()
+            .any(|member| member["id"] == "down_tube"));
     }
 }

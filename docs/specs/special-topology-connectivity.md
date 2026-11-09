@@ -2,7 +2,7 @@
 
 Questa pagina confronta i criteri di
 [#20](https://github.com/SebastianMalara/BikeCraft/issues/20) con i grafi
-nominali già integrati per tandem, cargo, gruppo motore e beam. Elenca le
+nominali integrati per telaio, tandem, cargo, gruppo motore e beam. Elenca le
 fixture salvate, il campo restituito da CLI e MCP e le prove che li collegano.
 
 Il rapporto è **nominale**. Descrive membri, collegamenti dichiarati e datum
@@ -18,8 +18,8 @@ resistenza o costruibilità. Questi temi restano fuori anche quando una fixture
 | Tandem step-through | [`examples/tandem-step-through-study-document.json`](../../examples/tandem-step-through-study-document.json) | Come sopra, senza tubo orizzontale fantasma | `front_frame` | CLI, MCP, `tandem-document-load`, CAD tandem |
 | Bakfiets long-john | [`examples/bakfiets-study-document.json`](../../examples/bakfiets-study-document.json) | Quattro membri fissi fra i due sterzi | `base_frame` | CLI, MCP, `project.bakfiets`, CAD cargo |
 | Bakfiets con cassone | [`examples/bakfiets-bucket-study-document.json`](../../examples/bakfiets-bucket-study-document.json) | Come sopra; il cassone non aggiunge membri | `base_frame` | CLI, MCP, `bakfiets-document-load`, CAD cargo |
-| Gruppo motore e batteria | [`examples/power-unit-study-document.json`](../../examples/power-unit-study-document.json) | Riferimenti di posa del gruppo e della batteria | — | CLI, MCP, `project.power_unit`, CAD del gruppo |
-| Beam con percorso e piastre | [`examples/beam-plate-path-study.json`](../../examples/beam-plate-path-study.json) | `head_to_bb_path` e collegamenti verificati alle piastre | — | CLI, MCP, `beam-document-solve`, CAD beam |
+| Gruppo motore e batteria | [`examples/power-unit-study-document.json`](../../examples/power-unit-study-document.json) | Riferimenti di posa del gruppo e della batteria; batteria assente, su obliquo o su portapacchi | `nominal_graph` di sola posa, senza archi | CLI, MCP, `project.power_unit`, CAD del gruppo |
+| Beam con percorso e piastre | [`examples/beam-plate-path-study.json`](../../examples/beam-plate-path-study.json) | `head_to_bb_path` e collegamenti verificati alle piastre | `nominal_graph` con nodi nominali e piastre virtuali espliciti | CLI, MCP, `beam-document-solve`, CAD beam |
 
 Le topologie che restano nel documento telaio non hanno un tipo di studio
 separato e usano `frame.connectivity` oppure
@@ -33,7 +33,7 @@ separato e usano `frame.connectivity` oppure
 | Telaio aperto ramificato | [`examples/open-branched-frame-study.json`](../../examples/open-branched-frame-study.json) | Orizzontale e obliquo assenti, asta e ramo dichiarati |
 
 Le prove delle varianti del documento telaio sono in `tests/test_frame_topology.py`;
-quelle dei quattro studi salvati con un tipo proprio, del gruppo motore e del
+quelle degli studi salvati con un tipo proprio, del gruppo motore e del
 beam sono in `tests/test_frame_connectivity.py`.
 
 ## Cosa dimostrano le prove
@@ -65,17 +65,18 @@ nominali, non giunti realizzati.
 
 ## Formato comune `nominal_graph`
 
-`project.connectivity` restituisce, per `frame`, `tandem` e `bakfiets`, il
-campo additivo `nominal_graph`. È la vista comune con cui interrogare membri e
-collegamenti senza assumere un solo triangolo. Il campo `graph` esistente
+`project.connectivity` restituisce, per `frame`, `tandem`, `bakfiets`,
+`power_unit` e per lo studio beam salvato, il campo additivo `nominal_graph`.
+È la vista comune con cui interrogare membri e collegamenti senza assumere un
+solo triangolo. Il campo `graph` esistente
 resta invariato: la vista comune è una composizione dei sottografi già
 risolti, non una seconda geometria.
 
 Il formato ha questi campi:
 
 - `schema_version`: versione dello schema comune;
-- `topology`: `frame`, `tandem` o `bakfiets`;
-- `members`: elenco di `{id, cad_body, basis, sources}`; `sources` conserva
+- `topology`: `frame`, `tandem`, `bakfiets`, `power_unit` o `beam`;
+- `members`: elenco di `{id, cad_body, kind, basis, sources}`; `sources` conserva
   il grafo di origine (`frame`, `tandem_front`, `tandem_stations`,
   `bakfiets_base`, `bakfiets_fixed`), l'ID originale e la sua base;
 - `connections`: elenco di `{a, b, basis}`; per i punti di ancoraggio
@@ -83,6 +84,7 @@ Il formato ha questi campi:
 - `anchors`: gli ancoraggi dichiarati, compresi quelli verso datum astratti;
 - `anchor_groups`: i punti di ancoraggio condivisi e i membri che vi
   concorrono, con `position_mm` quando il sottografo lo espone;
+- `paths`: percorsi nominali risolti, come `head_to_bb` nel beam;
 - `abstract_datums`, `shared_cad_bodies`, `non_material_proxies`, `components` e `status`.
 
 Le regole di composizione sono deliberate:
@@ -103,6 +105,17 @@ Le regole di composizione sono deliberate:
 - `rear_axle` e gli altri datum astratti restano in `anchors` e
   `abstract_datums`; non generano collegamenti. Un membro ancorato solo a un
   datum resta separato.
+- Nel beam i nodi `joint:*` sono membri con `kind: nominal_joint` e
+  `cad_body: null`; le piastre `dropout:*` hanno `kind: virtual_plate` e il
+  corpo CAD verificato. Non sono giunti fisici. Il percorso e tutte le
+  connessioni sono quelli del rapporto beam, senza archi aggiunti.
+- Nel gruppo motore `housing` e `battery` sono membri fisici ma non hanno
+  collegamenti materiali. I riferimenti `crank_axis`, `down_tube` e
+  `rear_rack` restano ancoraggi di posa con tutti i campi originali
+  (`host_datum_mm`, `outward_axis`, `member_datum_mm`, `station_pct`,
+  `gap_mm`, `member_face`). Il portapacchi e l'asse non diventano membri o
+  corpi fittizi e il gap dichiarato non diventa un montaggio. Lo `status` è
+  `nominal_placement_only`; con batteria assente resta solo `housing`.
 - Se due fonti usano lo stesso `id` per un corpo **non** condiviso, il secondo
   membro riceve un ID qualificato `<source>:<id>` e resta separato. Gli host
   materiali degli ancoraggi sono rimappati sull'ID canonico; per i tubi extra
@@ -113,10 +126,14 @@ Le regole di composizione sono deliberate:
 Le prove sono in `tests/test_frame_connectivity.py`:
 `test_common_nominal_graph_reuses_frame_report_without_renaming`,
 `test_common_nominal_graph_for_step_through_and_cargo` e
-`test_common_nominal_graph_saved_studies_cli_and_mcp`. Il caso tandem
+`test_common_nominal_graph_saved_studies_cli_and_mcp` e
+`test_common_nominal_graph_beam_and_power_unit_saved_studies`, più le varianti batteria in `tests/test_power_unit.py`. Il caso tandem
 step-through conserva il traverso basso e non ricrea il tubo orizzontale; il
 caso cargo con cassone non aggiunge il cassone né il rinvio e mantiene
-`rear_axle` astratto. CLI e MCP restituiscono lo stesso oggetto del core. La fixture
+`rear_axle` astratto. Il beam conserva percorso, nodi nominali e piastre
+virtuali; il gruppo motore resta di sola posa, senza archi. CLI e MCP
+restituiscono lo stesso oggetto del core per `project.connectivity`; il beam
+salvato è composto nell'host perché il core non decodifica quel documento. La fixture
 `examples/open-branched-frame-study.json` verifica l'host
 `trave-principale` → `extra_tube_trave-principale`, mentre il tandem
 step-through verifica la rimappatura di `seat_tube` → `Bent_seat_tube_PROXY`.
@@ -130,7 +147,7 @@ invariati.
 
 | Criterio | Stato | Evidenza | Residuo |
 | --- | --- | --- | --- |
-| Grafo telaio generico senza assumere un solo triangolo | Parziale | [Topologia del telaio](frame-topology.md#connettività-nominale) e `crates/bikecraft-core/src/connectivity.rs`: membri fissi per movimento, sterzo e piantone, ospiti enumerati, tubi aggiuntivi dritti e tondi; `nominal_graph` compone i tre domini senza un triangolo unico | Non è un grafo arbitrario di membri e giunzioni. Tandem, cargo e beam usano grafi dedicati; un telaio senza piantone materiale resta fuori dal documento ordinario |
+| Grafo telaio generico senza assumere un solo triangolo | Parziale | [Topologia del telaio](frame-topology.md#connettività-nominale) e `crates/bikecraft-core/src/connectivity.rs`: membri fissi per movimento, sterzo e piantone, ospiti enumerati, tubi aggiuntivi dritti e tondi; `nominal_graph` compone i domini senza un triangolo unico | Non è un grafo arbitrario di membri e giunzioni. Tandem, cargo, beam e power_unit usano grafi dedicati; un telaio senza piantone materiale resta fuori dal documento ordinario |
 | Cinematica cargo separata dal caso bici normale | Soddisfatto nello studio nominale | [Studio cargo](bakfiets-study.md): operazione separata, due assi, tirante e posa risolta; prove CLI, MCP e WASM | Cerniere, finecorsa e interferenze lungo la corsa restano fuori |
 | Interfacce motore documentate | Soddisfatto nello studio nominale | [Gruppo motore](power-unit-study.md): asse pedivelle, uscita, batteria e confronto dei punti dichiarati | Staffe, forature e montaggio di prodotto restano fuori |
 | Una fixture completa per ciascuna topologia supportata | Aperto | Le fixture nominali coprono tutte le topologie supportate: gli studi salvati e le varianti del documento telaio elencati sopra | «Completa» include assiemi e interfacce costruttive non ancora integrati. Non viene ridefinita come «nominale» per chiudere il criterio |

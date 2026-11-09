@@ -93,7 +93,14 @@ del piano del portapacchi, il punto sulla faccia dell'inviluppo e la distanza
 dichiarata tra i due. Il portapacchi risolto rimane un riferimento
 dell'assieme e il CAD di questo studio genera soltanto il telaio e gli
 inviluppi del gruppo e della batteria. Le coppie `mount_pairs` restano
-confronti di coordinate prive di un corpo ospite dichiarato.
+confronti di coordinate prive di un corpo ospite dichiarato. `project.connectivity`
+espone anche `nominal_graph`: contiene `housing` e `battery` come membri, ma
+`connections` resta vuoto e lo stato è `nominal_placement_only`. Gli host
+`crank_axis`, `down_tube` e `rear_rack` restano ancoraggi di posa con i campi
+originali di stazione, gap e datum; il gap dichiarato non è un montaggio e
+nessuno degli host entra nei membri del gruppo motore. Con batteria assente
+resta il solo `housing`; su portapacchi l'host è un `assembly_reference`, senza
+membri o corpi fittizi per portapacchi o asse.
 
 In Studio, apri **Riferimenti di posa nominale** nel risultato per leggere
 l’asse pedivelle astratto e il riferimento della batteria, se presente, con

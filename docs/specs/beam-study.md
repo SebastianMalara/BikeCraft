@@ -115,7 +115,12 @@ entrano soltanto dopo la verifica geometrica delle estremità. La piastra
 sinistra e quella destra restano distinte; il datum dell'asse e il cilindro
 con gioco non sono trattati come collegamenti fra le piastre. Un percorso
 che richiederebbe l'asse per unirle viene respinto. Il percorso è nominale,
-non una verifica di giunzione, contatto completo o resistenza.
+non una verifica di giunzione, contatto completo o resistenza. `project.connectivity`
+restituisce anche `nominal_graph`: conserva percorso e connessioni del rapporto,
+rappresenta i nodi `joint:*` come `nominal_joint` senza corpo CAD e le piastre
+come `virtual_plate`; l'asse resta un datum astratto e non un collegamento.
+La composizione avviene nell'host CLI/MCP, perché il documento beam non è
+decodificato dal core.
 
 La build di questa fixture contiene dieci corpi. Native e STEP sono stati
 riaperti; lo stesso [testimone FreeCAD](../harnesses/beam-rear-freecad.py)

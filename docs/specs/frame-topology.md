@@ -147,12 +147,14 @@ appartengono. La [matrice delle topologie speciali](special-topology-connectivit
 riepiloga fixture, canali e criteri #20 residui. Un collegamento nominale non
 è un giunto fisico né una prova di saldatura o resistenza.
 
-Per le tre topologie `frame`, `tandem` e `bakfiets`, `project.connectivity`
+Per `frame`, `tandem`, `bakfiets` e `power_unit`, `project.connectivity`
 aggiunge anche `nominal_graph`: una vista comune con membri, collegamenti,
 ancoraggi e gruppi di ancoraggio. È composta dai sottografi risolti già
 restituiti in `graph`; il telaio conserva i propri ID, mentre tandem e cargo
 fondono soltanto i corpi elencati nei rispettivi campi `shared_cad_bodies`.
-I datum astratti restano ancoraggi e non diventano collegamenti. Il campo
+Nel gruppo motore la vista resta di sola posa: `connections` è vuoto e gli
+host restano riferimenti, non montaggi. I datum astratti restano ancoraggi e
+non diventano collegamenti. Il campo
 `graph` e gli altri campi pubblici non cambiano. Schema, regole e prove sono
 nella [matrice delle topologie speciali](special-topology-connectivity.md#formato-comune-nominal_graph).
 
@@ -164,8 +166,10 @@ dichiarati e gli eventuali collegamenti validati alle piastre posteriori. Il dec
 questo rapporto beam sono disponibili nell'host CLI/MCP; l'operazione
 `project.connectivity` del core nativo/WASM conserva i suoi quattro tipi.
 
-Il risultato comune contiene `kind`, `state` e `graph`; per `frame`, `tandem`
-e `bakfiets` contiene anche la vista additiva `nominal_graph` descritta sopra.
+Il risultato comune contiene `kind`, `state` e `graph`; per `frame`, `tandem`,
+`bakfiets`, `power_unit` e per lo studio beam salvato contiene anche la vista
+additiva `nominal_graph` descritta sopra. Il beam è composto nell'host perché
+il suo documento non è decodificato dal core.
 Con `available`,
 `graph` conserva integralmente il rapporto della topologia selezionata.
 Con `unavailable` e `graph: null`, lo studio si risolve ma non dispone di un

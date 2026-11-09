@@ -427,13 +427,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 "available"
             };
             let kind_name = kind.as_str().unwrap_or("");
-            let nominal = if matches!(kind_name, "frame" | "tandem" | "bakfiets") {
+            let nominal = if matches!(kind_name, "frame" | "tandem" | "bakfiets" | "power_unit") {
                 connectivity::common(kind_name, &graph)?
             } else {
                 Value::Null
             };
             let mut result = json!({"kind":kind,"state":state,"graph":graph});
-            if matches!(kind_name, "frame" | "tandem" | "bakfiets") {
+            if matches!(kind_name, "frame" | "tandem" | "bakfiets" | "power_unit") {
                 result["nominal_graph"] = nominal;
             }
             Ok(result)
