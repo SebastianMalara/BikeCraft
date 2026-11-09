@@ -25,6 +25,10 @@ cartella del modulo `FreeCAD`. Una configurazione assente o incompatibile
 produce un errore prima di pubblicare un artefatto. Le altre piattaforme
 richiedono una prova del proprio runtime.
 
+Una prova di installazione del wheel macOS arm64 ha verificato il comando
+CLI, il worker incluso nel pacchetto e il messaggio con un interprete
+inesistente. Sono stati riaperti sia il telaio sia l’assieme con avantreno.
+
 ## Geometria ed editabilità
 
 - Il profilo telaio include tubi tondi standard, chainstay tubolari, sterzo,
@@ -52,6 +56,10 @@ Il caso telaio ha 9 corpi e il caso con ruote e avantreno ne ha 27, entrambi con
 riferimenti. Il controllo di modifica ricalcola una scatola da 68 a 72 mm.
 I corpi restano nominali e separati. Accoppiamenti, sgolature, filettatura e
 resistenza richiedono una verifica distinta.
+
+La [prova STEP indipendente](../harnesses/freecad-road-step.md) riguarda
+l’esportazione e la riapertura del provino road in FreeCAD, separatamente
+dai percorsi di esportazione del prodotto.
 
 ```sh
 BIKECRAFT_FREECAD_INTEGRATION=1 pytest tests/test_freecad_export.py tests/test_freecad_runtime.py
