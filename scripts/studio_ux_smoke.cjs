@@ -6846,7 +6846,14 @@ async function exerciseOvalMiters(page) {
   await format.selectOption('pdf');
   const [pdf] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica PDF 1:1'}).press('Enter')]);
-  assert.match(await fs.readFile(await pdf.path(),'latin1'),/Sezione 26\.00 x 34\.00 mm/);
+  const studioPdf = await fs.readFile(await pdf.path());
+  assert.match(studioPdf.toString('latin1'),/Sezione 26\.00 x 34\.00 mm/);
+  const cliPdf = execFileSync(process.env.BIKECRAFT_PYTHON || 'python3', ['-m','bikecraft.cli','miter',
+    path.resolve(__dirname, '../tests/fixtures/core_contract/v1/oval_miter.json'), 'top_head',
+    '--head-diameters','55','48','--format','pdf'], {
+      env:{...process.env, PYTHONPATH:path.resolve(__dirname, '../src')},
+    });
+  assert.deepEqual(studioPdf, cliPdf);
   const payload = await page.evaluate(() => window.__miterPayload);
   assert.deepEqual(payload.head_diameters_mm,[55,48]);
   assert.deepEqual(payload.document,before.document);
