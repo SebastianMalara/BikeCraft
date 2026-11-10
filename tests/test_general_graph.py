@@ -104,12 +104,20 @@ async def test_general_graph_rejects_wrong_kind_and_overrides(tmp_path):
         assert reply.isError and 'does not match' in reply.content[0].text
 
 
-@pytest.mark.parametrize('override', [{'configuration': {}}, {'configuration': None},
-                                     {'handlebar_deg': None}])
-def test_native_graph_rejects_override_keys_even_without_values(override):
-    with pytest.raises(ValueError, match='do not accept configuration or handlebar overrides'):
-        native_runtime.run('project.connectivity',
-                           {'kind': 'graph', 'document': fixture(), **override})
+@pytest.mark.parametrize('overrides', [
+    {'configuration': {}},
+    {'configuration': None},
+    {'configuration': 'not-an-object'},
+    {'handlebar_deg': 0},
+    {'handlebar_deg': None},
+])
+def test_graph_rejects_override_key_presence(overrides):
+    envelope = native_runtime.execute({
+        'contract_version': 1, 'operation': 'project.connectivity',
+        'payload': {'kind': 'graph', 'document': fixture(), **overrides},
+        'request_id': 'graph-overrides'})
+    assert envelope['ok'] is False
+    assert 'configuration or handlebar' in envelope['errors'][0]['message']
 
 
 def test_existing_frame_connectivity_is_unchanged():

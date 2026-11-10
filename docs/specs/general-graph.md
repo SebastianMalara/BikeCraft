@@ -49,7 +49,10 @@ Il loader rifiuta senza modificare il documento:
 `bikecraft project-connectivity file.json --kind graph` e MCP
 `project_connectivity` con `kind: graph` restituiscono lo stesso rapporto.
 Un file salvato seleziona il tipo anche senza `--kind`; un tipo diverso, una
-configurazione o un angolo vengono rifiutati. Il contratto di validazione e
+configurazione o un angolo vengono rifiutati. Per `kind: graph` il rifiuto
+scatta per **presenza della chiave**, quindi anche `configuration: {}`,
+`configuration: null` e `handlebar_deg: 0` sono respinti sia dal core sia
+dall’host. Il contratto di validazione e
 rapporto è implementato in Rust ed è esposto da `project.connectivity kind:
 graph`; CLI, MCP e `engine.execute` WASM usano la stessa implementazione. Il
 FreeCAD resta un servizio host che consuma il rapporto risolto, senza una

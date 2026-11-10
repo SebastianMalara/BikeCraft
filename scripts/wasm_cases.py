@@ -183,10 +183,14 @@ def main():
     coaxial_graph = json.loads((ROOT / 'examples/general-graph-coaxial-joint-study.json').read_text())
     add('project-connectivity-general-graph', 'project.connectivity',
         {'kind':'graph','document':general_graph})
-    add('project-connectivity-general-graph-empty-override', 'project.connectivity',
-        {'kind':'graph','document':general_graph,'configuration':{}})
     add('project-connectivity-general-graph-coaxial', 'project.connectivity',
         {'kind':'graph','document':coaxial_graph})
+    add('project-connectivity-general-graph-empty-config', 'project.connectivity',
+        {'kind':'graph','document':general_graph,'configuration':{}})
+    add('project-connectivity-general-graph-null-config', 'project.connectivity',
+        {'kind':'graph','document':general_graph,'configuration':None})
+    add('project-connectivity-general-graph-angle', 'project.connectivity',
+        {'kind':'graph','document':general_graph,'handlebar_deg':0})
     overflow_graph = copy.deepcopy(general_graph)
     overflow_graph['datums'][0]['origin_mm'] = [1e308, 0, 0]
     overflow_graph['members'][0]['start']['offset_mm'] = [1e308, 0, 0]
