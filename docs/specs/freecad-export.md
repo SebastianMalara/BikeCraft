@@ -265,3 +265,9 @@ dichiarati), senza piantone proxy, foderi semplificati o retrotreno. `bb_bore`
 può essere omesso; l'obliquo è accettato solo dritto e tondo e gli override
 ovali vengono rifiutati. La fixture ha cinque corpi e cinque solidi STEP. La
 guardia di `frame.solve`, fit e preview resta attiva.
+Le fixture hosted già dichiarate sono esportabili senza nuove geometrie:
+`beam-hosted-joint-study.json` produce 9 corpi con asse astratto come datum,
+`mixte-hosted-joint-study.json` produce 13 corpi con foderi dritti e dropout.
+Il `mixte-curved-host-study.json` viene rifiutato esplicitamente perché
+`chain_left` contiene un arco: il profilo rear accetta solo quattro foderi
+diritti e tondi. Il CAD verificato non dimostra contatti o saldature ai giunti.
