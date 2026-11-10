@@ -126,4 +126,3 @@ def test_seatless_plan_rejects_nonround_down_tube_profiles():
         ]}}
     with pytest.raises(ValueError, match='straight round down_tube'):
         make_freecad_plan(document)
-
