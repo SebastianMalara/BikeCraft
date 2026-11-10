@@ -100,3 +100,39 @@ creati piantone, scatola movimento, foderi o altri membri telaio. CLI e MCP
 Restano fuori saldature, contatti, interferenze, resistenza e fabbricazione.
 Il profilo è host-only: non è un'operazione core/WASM e non trasforma il
 documento telaio in un grafo generale.
+
+## Giunto coassiale di testa
+
+Un joint può dichiarare `type: coaxial_butt` con esattamente due `members`:
+
+```json
+{"id": "splice", "type": "coaxial_butt",
+ "members": ["boom-rear", "boom-front"], "position_mm": [400, 0, 0]}
+```
+
+La validazione richiede che entrambi i membri abbiano **un estremo nel joint**,
+che i loro altri estremi siano in direzioni opposte (assi coassiali) e che
+diametro esterno e parete coincidano. Il rapporto descrive il contatto come
+`annular_butt` con area anulare, posizione e asse; non deduce saldatura,
+fusione, pressione, resistenza o fabbricabilità.
+
+La fixture [`general-graph-coaxial-joint-study.json`](../../examples/general-graph-coaxial-joint-study.json)
+ha quattro tubi e due joint nominali oltre allo splice coassiale. FreeCAD reale
+esporta quattro corpi separati: le due facce anulari a `x=400` hanno la stessa
+area (`146,2726 mm²`), distanza zero e volume comune zero. Lo STEP viene
+riaperto con quattro solidi indipendenti. Il profilo resta
+`explicit-general-graph-v1`; nessun solido viene creato per datum o joint.
+
+## Topologie ancora senza fixture costruttiva
+
+- Il telaio ordinario senza piantone resta un contratto di **sola
+  connettività**: la guardia impedisce l'export.
+- I joint generali di tipo `nominal` documentano solo un incontro dichiarato;
+  non hanno contatto anulare o prova CAD.
+- I carri personalizzati/curvi fuori dal perimetro del profilo frame restano
+  rifiutati; le varianti supportate non vengono estese da questo lavoro.
+- Il profilo grafo non modella saldature, contatti pressati, superfici non
+  anulari, resistenza o fabbricazione.
+
+Questo lavoro non chiude #20: aggiunge una fixture costruttiva verificata per
+**un** tipo di giunto, non per tutte le topologie.

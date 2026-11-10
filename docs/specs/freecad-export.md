@@ -44,6 +44,13 @@ coordinate e i joint restano riferimenti, senza corpi. La fixture ha sei membri
 e viene riaperta con sei corpi e sei solidi STEP. Non è un'operazione
 core/WASM e non estende il documento telaio.
 
+Per il joint `coaxial_butt` la fixture
+[`general-graph-coaxial-joint-study.json`](../../examples/general-graph-coaxial-joint-study.json)
+esporta quattro corpi separati con facce anulari corrispondenti; la verifica
+FreeCAD misura distanza zero, volume comune zero e STEP con quattro solidi.
+Non viene creato alcun solido per datum o joint e non si deduce saldatura o
+resistenza.
+
 Per uno studio beam esplicito senza piantone e senza supporto posteriore è
 disponibile un profilo separato:
 

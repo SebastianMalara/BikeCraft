@@ -65,6 +65,8 @@ class GraphDatum(StrictModel):
 
 class GraphJoint(StrictModel):
     id: str = Field(pattern=r'^[a-z][a-z0-9-]{0,23}$')
+    type: Literal['nominal', 'coaxial_butt'] = 'nominal'
+    members: list[str] = Field(default_factory=list, max_length=2)
     position_mm: Vector | None = None
     datum: str | None = None
     offset_mm: Vector | None = None
@@ -77,6 +79,11 @@ class GraphJoint(StrictModel):
             raise ValueError('Absolute joint position cannot carry an offset')
         if self.datum is not None and self.offset_mm is None:
             self.offset_mm = (0, 0, 0)
+        if self.type == 'coaxial_butt':
+            if len(self.members) != 2 or len(set(self.members)) != 2:
+                raise ValueError('Coaxial butt joint requires exactly two distinct members')
+        elif self.members:
+            raise ValueError('Nominal joint cannot declare a member pair')
         return self
 
 
@@ -126,6 +133,9 @@ class GeneralGraphDocument(StrictModel):
         for joint in self.joints:
             if joint.datum is not None and joint.datum not in datums:
                 raise ValueError(f'Joint {joint.id} references missing datum {joint.datum}')
+            for member_id in joint.members:
+                if member_id not in {member.id for member in self.members}:
+                    raise ValueError(f'Joint {joint.id} references missing member {member_id}')
         for member in self.members:
             for anchor in (member.start, member.end):
                 if anchor.datum is not None and anchor.datum not in datums:
@@ -139,6 +149,50 @@ def _datum_position(datum, offset):
     x, y, z = datum.axes()
     return _add(_add(_add(datum.origin_mm, _scale(x, offset[0])),
                      _scale(y, offset[1])), _scale(z, offset[2]))
+
+
+def _coaxial_contacts(graph, joints, positions):
+    members_by_id = {member.id: member for member in graph.members}
+    contacts = {}
+    for joint in graph.joints:
+        if joint.type != 'coaxial_butt':
+            continue
+        directions = []
+        selected = []
+        for member_id in joint.members:
+            member = members_by_id[member_id]
+            ends = [index for index, anchor in enumerate((member.start, member.end))
+                    if anchor.joint == joint.id]
+            if len(ends) != 1:
+                raise ValueError(
+                    f'Coaxial butt joint {joint.id} requires one endpoint of {member_id}')
+            selected.append(member)
+            connection = joints[joint.id]
+            other = positions[member.id][1 - ends[0]]
+            direction = _unit(tuple(other[i] - connection[i] for i in range(3)))
+            directions.append(direction)
+        if not math.isclose(_dot(directions[0], directions[1]), -1, abs_tol=1e-7):
+            raise ValueError(
+                f'Coaxial butt joint {joint.id} members must leave the joint in opposite directions')
+        first, second = selected
+        if not (math.isclose(first.diameter_mm, second.diameter_mm, abs_tol=1e-9)
+                and math.isclose(first.wall_mm, second.wall_mm, abs_tol=1e-9)):
+            raise ValueError(
+                f'Coaxial butt joint {joint.id} requires matching outer and inner diameters')
+        inner = first.diameter_mm - 2 * first.wall_mm
+        contacts[joint.id] = {
+            'kind': 'annular_butt',
+            'status': 'declared_nominal_contact',
+            'basis': 'coaxial_butt',
+            'outer_diameter_mm': first.diameter_mm,
+            'inner_diameter_mm': inner,
+            'annular_area_mm2': math.pi * ((first.diameter_mm / 2) ** 2 - (inner / 2) ** 2),
+            'axis': list(directions[1]),
+            'position_mm': list(joints[joint.id]),
+            'members': list(joint.members),
+            'note': 'Matching annular end faces only; no weld, fusion, pressure or strength is asserted.',
+        }
+    return contacts
 
 
 def load_general_graph(document):
@@ -165,12 +219,14 @@ def load_general_graph(document):
         if endpoints[0] == endpoints[1]:
             raise ValueError(f'Member {member.id} has identical endpoints')
         positions[member.id] = endpoints
+    _coaxial_contacts(graph, joints, positions)
     return graph, datums, joints, positions
 
 
 def graph_connectivity(document):
     """Return the nominal common graph for a standalone declared graph."""
     graph, datums, joints, positions = load_general_graph(document)
+    contacts = _coaxial_contacts(graph, joints, positions)
     members = []
     anchors = []
     for member in graph.members:
@@ -203,9 +259,11 @@ def graph_connectivity(document):
     declared_joints = []
     for joint in graph.joints:
         attached = sorted(by_joint[joint.id])
-        declared_joints.append({'id': joint.id, 'members': attached,
+        declared_joints.append({'id': joint.id, 'type': joint.type,
+                                'members': attached,
                                 'basis': 'declared_joint',
-                                'position_mm': list(joints[joint.id])})
+                                'position_mm': list(joints[joint.id]),
+                                'contact': contacts.get(joint.id)})
         for index, a in enumerate(attached):
             for b in attached[index + 1:]:
                 connections.append({'a': a, 'b': b, 'basis': f'declared_joint:{joint.id}'})
@@ -245,6 +303,7 @@ def graph_connectivity(document):
         'components': components,
         'status': status,
         'scope': ('Declared nominal graph only. Datums are coordinate references and joints are '
-                  'declared meeting points; no tube, body, contact, weld, fabrication or strength '
+                  'declared meeting points. A coaxial_butt joint records matching annular end faces '
+                  'as nominal geometry; no weld, fusion, contact pressure, fabrication or strength '
                   'is certified.'),
     }

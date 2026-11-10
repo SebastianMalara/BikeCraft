@@ -1,0 +1,100 @@
+{
+  "graph_version": 1,
+  "kind": "graph",
+  "name": "Giunto coassiale dichiarato con superfici anulari",
+  "datums": [
+    {
+      "id": "rear",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "front",
+      "origin_mm": [
+        800,
+        0,
+        0
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "splice",
+      "type": "coaxial_butt",
+      "members": [
+        "boom-rear",
+        "boom-front"
+      ],
+      "position_mm": [
+        400,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nose",
+      "position_mm": [
+        800,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "crown",
+      "position_mm": [
+        400,
+        0,
+        300
+      ]
+    }
+  ],
+  "members": [
+    {
+      "id": "boom-rear",
+      "start": {
+        "datum": "rear"
+      },
+      "end": {
+        "joint": "splice"
+      },
+      "diameter_mm": 40,
+      "wall_mm": 1.2
+    },
+    {
+      "id": "boom-front",
+      "start": {
+        "joint": "splice"
+      },
+      "end": {
+        "joint": "nose"
+      },
+      "diameter_mm": 40,
+      "wall_mm": 1.2
+    },
+    {
+      "id": "fork",
+      "start": {
+        "joint": "nose"
+      },
+      "end": {
+        "joint": "crown"
+      },
+      "diameter_mm": 30,
+      "wall_mm": 1
+    },
+    {
+      "id": "brace",
+      "start": {
+        "joint": "crown"
+      },
+      "end": {
+        "datum": "rear"
+      },
+      "diameter_mm": 20,
+      "wall_mm": 1
+    }
+  ]
+}

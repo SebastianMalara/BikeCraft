@@ -265,9 +265,10 @@ def _explicit_rear_bodies(rear):
 
 def _graph_freecad_plan(document):
     """Export only the members declared by the general graph document."""
-    from .general_graph import load_general_graph
+    from .general_graph import graph_connectivity, load_general_graph
 
     graph, datums, _joints, positions = load_general_graph(document)
+    report = graph_connectivity(document)
     bodies = [
         _constant_tube(member.id, {'radius': None,
                                    'points': [positions[member.id][0], positions[member.id][1]]},
@@ -284,9 +285,11 @@ def _graph_freecad_plan(document):
                               'z_axis': list(unit(datum.z_axis))}
                    for datum in graph.datums},
         'bodies': bodies,
+        'joints': report['declared_joints'],
         'limitations': [
             'General graph study: only declared circular straight members are modeled.',
-            'Datums and declared joints are references; no solid, contact, weld, fabrication or strength is modeled.',
+            'Datums and joints are references; members are separate bodies.',
+            'A coaxial_butt joint has matching annular faces but no weld, fusion, pressure, fabrication or strength model.',
         ],
     }
 
