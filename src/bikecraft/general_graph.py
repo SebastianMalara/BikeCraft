@@ -18,6 +18,13 @@ def _vector(value):
     return tuple(float(component) for component in value)
 
 
+def _finite_vector(value, label):
+    vector = _vector(value)
+    if not all(math.isfinite(component) for component in vector):
+        raise ValueError(f'{label} must contain finite coordinates')
+    return vector
+
+
 def _unit(value):
     value = _vector(value)
     length = math.sqrt(sum(component * component for component in value))
@@ -146,9 +153,13 @@ class GeneralGraphDocument(StrictModel):
 
 
 def _datum_position(datum, offset):
+    _finite_vector(datum.origin_mm, f'Datum {datum.id} origin')
+    _finite_vector(offset, f'Datum {datum.id} anchor offset')
     x, y, z = datum.axes()
-    return _add(_add(_add(datum.origin_mm, _scale(x, offset[0])),
-                     _scale(y, offset[1])), _scale(z, offset[2]))
+    position = _add(_add(_add(_finite_vector(datum.origin_mm, f'Datum {datum.id} origin'),
+                             _scale(x, offset[0])),
+                         _scale(y, offset[1])), _scale(z, offset[2]))
+    return _finite_vector(position, f'Datum {datum.id} resolved position')
 
 
 def _coaxial_contacts(graph, joints, positions):
@@ -201,10 +212,14 @@ def load_general_graph(document):
         raise ValueError('General graph document must be an object')
     graph = GeneralGraphDocument.model_validate(document)
     datums = {row.id: row for row in graph.datums}
+    for datum in graph.datums:
+        _finite_vector(datum.origin_mm, f'Datum {datum.id} origin')
+        _finite_vector(datum.x_axis, f'Datum {datum.id} x axis')
+        _finite_vector(datum.z_axis, f'Datum {datum.id} z axis')
     joints = {}
     for joint in graph.joints:
         if joint.position_mm is not None:
-            joints[joint.id] = _vector(joint.position_mm)
+            joints[joint.id] = _finite_vector(joint.position_mm, f'Joint {joint.id} position')
         else:
             joints[joint.id] = _datum_position(datums[joint.datum], joint.offset_mm)
     positions = {}
@@ -216,8 +231,13 @@ def load_general_graph(document):
             else:
                 endpoint = joints[anchor.joint]
             endpoints.append(endpoint)
+        endpoints = [_finite_vector(endpoint, f'Member {member.id} endpoint')
+                     for endpoint in endpoints]
         if endpoints[0] == endpoints[1]:
             raise ValueError(f'Member {member.id} has identical endpoints')
+        length = math.dist(endpoints[0], endpoints[1])
+        if not math.isfinite(length) or length <= 0:
+            raise ValueError(f'Member {member.id} resolved length must be finite and positive')
         positions[member.id] = endpoints
     _coaxial_contacts(graph, joints, positions)
     return graph, datums, joints, positions

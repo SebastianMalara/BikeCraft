@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from bikecraft.freecad_plan import make_freecad_plan
 from bikecraft.general_graph import graph_connectivity, load_general_graph
 from bikecraft.solidcraft import decode_result
 
@@ -88,3 +89,16 @@ async def test_coaxial_fixture_cli_and_mcp_use_the_same_report(tmp_path):
         reply = await session.call_tool('project_connectivity', {'document': document, 'kind': 'graph'})
         assert not reply.isError
         assert decode_result(reply)['nominal_graph'] == expected
+
+def test_resolved_geometry_must_be_finite_before_graph_or_cad():
+    document = fixture()
+    document['datums'][0]['origin_mm'] = [1e308, 0, 0]
+    document['members'][0]['start']['offset_mm'] = [1e308, 0, 0]
+    before = copy.deepcopy(document)
+    with pytest.raises(ValueError, match='finite'):
+        load_general_graph(document)
+    with pytest.raises(ValueError, match='finite'):
+        graph_connectivity(document)
+    with pytest.raises(ValueError, match='finite'):
+        make_freecad_plan(document)
+    assert document == before

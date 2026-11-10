@@ -41,7 +41,8 @@ Il loader rifiuta senza modificare il documento:
   o joint assenti;
 - joint con posizione assoluta e datum insieme;
 - estremi coincidenti o parete che chiude la sezione;
-- assi del datum degeneri o non ortogonali.
+- coordinate risolte da datum/offset non finite, o lunghezze risolte non finite;
+- assi del datum degeneri, non finiti o non ortogonali.
 
 ## Canali
 
