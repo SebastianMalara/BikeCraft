@@ -1543,7 +1543,14 @@ def main():
     native = [json.loads(line) for line in result.stdout.splitlines()]
     if len(native) != len(requests): raise RuntimeError('Native engine returned an unexpected number of responses')
     for case, response in zip(requests, native):
-        if case['label'] in native_rear_cases:
+        if case['label'] == 'frame-solve-seatless-rear-rejected':
+            # The legacy Python solver predates the native seatless guard.
+            errors = response.get('errors', [])
+            if response['ok'] or not errors or (
+                errors[0]['code'], errors[0]['path']
+            ) != ('validation_error', '/payload/document/geometry/topology/omit_seat_tube'):
+                raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
+        elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
         elif case['request']['operation'] not in ('frame.connectivity', 'frame.connectivity_geometry', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
