@@ -258,3 +258,8 @@ Per il tandem è disponibile il profilo opt-in
 diametro esterno e foro indipendenti dall'anteriore, due datum di faccia e
 riapertura STEP con 11 solidi. Non modella cuscinetti, filetti o montaggio
 commerciale.
+Per il telaio senza piantone è disponibile il profilo conservativo
+`seat-tube-less-frame-members-v1`: esporta solo i membri materiali risolti
+(canotto, scatola movimento, obliquo e tubi extra dichiarati), senza piantone
+proxy, foderi semplificati o retrotreno. La fixture ha cinque corpi e cinque
+solidi STEP. La guardia di `frame.solve`, fit e preview resta attiva.

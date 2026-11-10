@@ -125,6 +125,7 @@ pub const OPERATIONS: &[&str] = &[
     "frame.solve",
     "frame.interfaces",
     "frame.connectivity",
+    "frame.connectivity_geometry",
     "project.connectivity",
     "frame.miter",
     "frame.miter_cnc",
@@ -223,6 +224,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         | "frame.solve"
         | "frame.interfaces"
         | "frame.connectivity"
+        | "frame.connectivity_geometry"
         | "assembly.solve"
         | "project.frame_bag_template" => &["document"],
         "project.connectivity" => &["kind", "document", "configuration", "handlebar_deg"],
@@ -448,6 +450,27 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             let spec = models::frame_spec(&geometry)?;
             geometry::solve_connectivity(&spec, resources)?;
             connectivity::report(&spec)
+        }
+        "frame.connectivity_geometry" => {
+            let document = object_member(p, "document")?;
+            let geometry = if document.get("assembly_version").is_some() {
+                assembly::effective_geometry(document)?
+            } else {
+                documents::load_document(document)?["geometry"].clone()
+            };
+            let spec = models::frame_spec(&geometry)?;
+            if !spec
+                .topology
+                .as_ref()
+                .is_some_and(|topology| topology.omit_seat_tube)
+            {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/document/geometry/topology/omit_seat_tube",
+                    "Connectivity geometry is available only for a seat-tube-less topology",
+                ));
+            }
+            geometry::solve_connectivity(&spec, resources)
         }
         "frame.solve" | "frame.interfaces" => {
             let doc = documents::load_document(object_member(p, "document")?)?;

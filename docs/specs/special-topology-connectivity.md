@@ -29,7 +29,7 @@ limiti dichiarati e non vengono usati per promuovere o chiudere #20.
 | Mixte con host/giunto | [`mixte-hosted-joint-study.json`](../../examples/mixte-hosted-joint-study.json), [`mixte-curved-host-study.json`](../../examples/mixte-curved-host-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py) (host/giunto, CLI/MCP) | `frame.connectivity`, CLI/MCP | Nessuna prova CAD dedicata | **Sì, criterio 4**: il grafo nominale non ha ancora un artefatto costruttivo |
 | Mixte con foderi dichiarati | [`mixte-rear-stay-study.json`](../../examples/mixte-rear-stay-study.json) | [`test_freecad_mixte_rear.py`](../../tests/test_freecad_mixte_rear.py) | CLI/MCP FreeCAD | FreeCAD + STEP: 12 corpi, inventario e volumi verificati | No per il criterio 4; giunti e prodotto restano fuori perimetro |
 | Telaio aperto ramificato | [`open-branched-frame-study.json`](../../examples/open-branched-frame-study.json) | [`test_open_branched_fixture_cad_native_and_step`](../../tests/test_frame_topology.py) | `frame.connectivity`, CLI/MCP; SolidCraft/STEP | SolidCraft + STEP dei membri dichiarati | No per il criterio 4; FreeCAD dedicato assente |
-| Senza piantone | [`seat-tube-less-connectivity-study.json`](../../examples/seat-tube-less-connectivity-study.json) | [`test_seat_tube_less.py`](../../tests/test_seat_tube_less.py) | `frame.connectivity`, `project.connectivity`; altre operazioni rifiutate | **Nessuna**: la guardia impedisce l'export | **Sì, criterio 4**: resta solo connettività; il beam senza piantone è una topologia separata, non un sostituto |
+| Senza piantone | [`seat-tube-less-connectivity-study.json`](../../examples/seat-tube-less-connectivity-study.json) | [`test_seat_tube_less.py`](../../tests/test_seat_tube_less.py), [`test_freecad_seatless_frame.py`](../../tests/test_freecad_seatless_frame.py) | `frame.connectivity`, `project.connectivity` core/CLI/MCP; `frame.connectivity_geometry` per il CAD; FreeCAD CLI/MCP | FreeCAD + STEP: 5 membri materiali (`head_tube`, `bb_shell`, `down_tube`, due extra); niente piantone proxy | **Parziale, criterio 4**: il profilo conservativo non esporta foderi proxy, retrotreno o telaio completo; fit/preview restano rifiutati |
 | Giunto su membri personalizzati | [`custom-joint-frame-study.json`](../../examples/custom-joint-frame-study.json) | [`test_custom_joint_frame.py`](../../tests/test_custom_joint_frame.py), [`test_freecad_step.py`](../../tests/test_freecad_step.py) | Core/CLI/MCP nominale; FreeCAD reale per STEP | Profilo `frame`: 11 solidi riaperti e confrontati | La prova non verifica il contatto fisico al giunto |
 
 ### Tandem, cargo, motore
@@ -80,7 +80,7 @@ mantiene le due righe separate.
 | Grafo telaio generico senza assumere un solo triangolo | **Parziale** | [`frame-topology.md`](frame-topology.md); [`general-graph.md`](general-graph.md); `crates/bikecraft-core/src/connectivity.rs` | Il documento telaio ha ancora ruoli e ospiti enumerati; il grafo arbitrario è solo host/standalone e non è core/WASM |
 | Cinematica cargo separata dal caso bici normale | **Soddisfatto nel perimetro nominale** | [`bakfiets-study.md`](bakfiets-study.md); [`test_bakfiets.py`](../../tests/test_bakfiets.py); [`test_bakfiets_cad.py`](../../tests/test_bakfiets_cad.py) | Cerniere, finecorsa, collisioni e corsa completa restano fuori, ma non sono criteri espliciti |
 | Interfacce motore documentate | **Soddisfatto nel perimetro dichiarato** | [`power-unit-study.md`](power-unit-study.md); [`test_power_unit_mount_interface.py`](../../tests/test_power_unit_mount_interface.py) | Supporto reale, viti, filetti, motore e compatibilità commerciale non sono modellati; sono idee future, non criteri espliciti |
-| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | La riapertura STEP copre step-through e custom-joint; restano i limiti documentati per il giunto custom, il mixte hosted, il seatless e il beam hosted. Inoltre il grafo standalone non è nativo |
+| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | Restano senza prova costruttiva mixte hosted/curved e beam hosted; il seatless ha solo il profilo conservativo dei membri materiali, non un telaio completo. Il grafo standalone non è nativo |
 
 ## Formato comune `nominal_graph`
 
@@ -106,7 +106,12 @@ per FreeCAD e `BIKECRAFT_INTEGRATION=1` per SolidCraft.
 
 ## Prossimo cambiamento unico proposto
 
-**Estendere la copertura CAD del telaio senza piantone** a partire dalla fixture salvata. Oggi la guardia del documento consente solo la connettività: una regressione di export non basta. La geometria esportata dovrà contenere soltanto i membri dichiarati, senza introdurre un piantone proxy.
+**Aggiungere una prova costruttiva dedicata per il mixte hosted/curved e per
+il beam hosted**, usando i piani FreeCAD esistenti e registrando il confine se
+la geometria non è rappresentabile. È il prossimo cambiamento con più impatto
+sul criterio 4: copre le due famiglie ancora prive di prova costruttiva senza
+inventare membri, giunti o saldature. Il seatless resta conservativo e non
+viene promosso a telaio completo.
 
 ## Fuori perimetro (idee future, non criteri #20)
 

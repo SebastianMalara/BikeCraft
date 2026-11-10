@@ -446,6 +446,63 @@ def _power_unit_freecad_plan(document):
     }
 
 
+def _seatless_frame_freecad_plan(document):
+    """Conservative profile for declared material members of a seatless frame."""
+    if not isinstance(document, dict) or document.get('kind') == 'assembly':
+        raise ValueError('Seat-tube-less FreeCAD profile requires a frame document, not an assembly.')
+    geometry = document.get('geometry')
+    topology = geometry.get('topology') if isinstance(geometry, dict) else None
+    if not isinstance(topology, dict) or topology.get('omit_seat_tube') is not True:
+        raise ValueError('Seat-tube-less FreeCAD profile requires omit_seat_tube.')
+    resolved = native_runtime.run('frame.connectivity_geometry', {'document': document})
+    if resolved.get('rear_triangle'):
+        raise ValueError('Seat-tube-less FreeCAD profile does not support an explicit rear triangle.')
+    points = resolved['points']
+    if norm(points['bb']) > 1e-9:
+        raise ValueError('Seat-tube-less FreeCAD profile requires the bottom bracket at the origin.')
+    head_bottom, head_top = points['head_bottom'], points['head_top']
+    head_length = norm(sub(head_top, head_bottom))
+    lower = geometry['head_od'] / 2
+    upper = (geometry.get('head_upper_od') or geometry['head_od']) / 2
+    bore = geometry['head_id'] / 2
+    bodies = [
+        _revolution('head_tube', head_bottom, head_top,
+                    [[0, lower], [head_length, upper], [head_length, bore], [0, bore]]),
+        {'name': 'bb_shell', 'kind': 'bb_shell', 'width': geometry['bb_width'],
+         'diameter': geometry['bb_od'],
+         'bore': geometry['bb_bore'] or geometry['bb_od'] - 4},
+    ]
+    for name in ('down_tube',):
+        tube = resolved['tubes'][name]
+        bodies.append(_revolution(name, tube['start'], tube['end'],
+                                  _round_profile(tube['length'], tube['stock']['od'], tube['profile'])))
+    for tube in resolved.get('extra_tubes', []):
+        bodies.append(_constant_tube('extra_' + tube['id'].replace('-', '_'),
+                                     {'radius': None, 'points': [tube['start'], tube['end']]},
+                                     tube['diameter_mm'], tube['wall_mm']))
+    head_axis = unit(sub(head_top, head_bottom))
+    seed = [1, 0, 0] if abs(head_axis[0]) < .9 else [0, 0, 1]
+    projection = sum(head_axis[i] * seed[i] for i in range(3))
+    head_x = unit(sub(seed, [head_axis[i] * projection for i in range(3)]))
+    datums = {
+        'bb_axis': {'origin_mm': points['bb'], 'x_axis': [1, 0, 0], 'z_axis': [0, 1, 0]},
+        'head_bottom': {'origin_mm': head_bottom, 'x_axis': head_x, 'z_axis': head_axis},
+        'head_top': {'origin_mm': head_top, 'x_axis': head_x, 'z_axis': head_axis},
+        'rear_axle': {'origin_mm': points['rear_axle'], 'x_axis': [1, 0, 0], 'z_axis': [0, 0, 1]},
+        'seat_top': {'origin_mm': points['seat_top'], 'x_axis': [1, 0, 0], 'z_axis': [0, 0, 1]},
+    }
+    return {
+        'version': 1, 'units': 'mm', 'label': geometry['name'],
+        'profile': 'seat-tube-less-frame-members-v1',
+        'datums': datums, 'bodies': bodies,
+        'limitations': [
+            'Seat-tube-less frame profile exports only material members that the connectivity policy resolves.',
+            'Seat tube, simplified rear-stay proxies and abstract axle are not exported; no proxy seat tube is created.',
+            'No fit, preview, workshop, miter, strength, weld or fabrication operation is covered by this profile.',
+        ],
+    }
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document, dict) and document.get('kind') == 'tandem':
@@ -458,6 +515,11 @@ def make_freecad_plan(document):
         return _graph_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'power_unit':
         return _power_unit_freecad_plan(document)
+    if (isinstance(document, dict)
+            and isinstance(document.get('geometry'), dict)
+            and isinstance(document['geometry'].get('topology'), dict)
+            and document['geometry']['topology'].get('omit_seat_tube') is True):
+        return _seatless_frame_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized

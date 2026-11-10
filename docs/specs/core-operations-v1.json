@@ -122,6 +122,18 @@
       "comparison": ["exact"]
     },
     {
+      "id": "frame.connectivity_geometry",
+      "proof_suite": "tests/test_freecad_seatless_frame.py",
+      "boundary": "core-target",
+      "required_payload_fields": ["document"],
+      "result": "resolved material geometry for the conservative seat-tube-less CAD profile; ordinary frames are rejected",
+      "fixtures": [],
+      "other_inputs": ["examples/seat-tube-less-connectivity-study.json"],
+      "independent_proof": "Resolve the seatless frame through the connectivity policy and verify only declared material members and resolved references reach the FreeCAD plan; ordinary frames are rejected.",
+      "tests": ["test_seatless_geometry_is_explicit_and_has_no_seat_tube", "test_seatless_geometry_rejects_ordinary_frames_and_unscoped_entries"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "project.connectivity",
       "proof_suite": "tests/test_frame_connectivity.py",
       "boundary": "core-target",

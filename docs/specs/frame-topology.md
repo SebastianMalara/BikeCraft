@@ -77,7 +77,7 @@ I rinforzi della fixture sono grezzi che possono intersecare altri corpi;
 non sono verificate giunzioni, accessibilità, resistenza o costruibilità.
 Non è un telaio beam né un grafo generale completo.
 
-### Telaio senza piantone materiale: solo connettività
+### Telaio senza piantone materiale: connettività e CAD conservativo
 
 Il campo additivo `geometry.topology.omit_seat_tube` dichiara un telaio senza
 tubo del piantone materiale. Richiede `omit_top_tube: true` e rifiuta gli
@@ -86,14 +86,16 @@ manicotti, carro dichiarato e override del piantone. La retta di assetto e i
 datum `seat_top` restano riferimenti: non vengono creati un tubo, un bordo o
 una saldatura.
 
-Sono supportati solo `frame.connectivity` e `project.connectivity` (CLI, MCP e
-core). La guardia è nel solver geometrico comune: `frame.solve`,
-`frame.interfaces`, `frame.workshop`, `frame.miter`, `project.geometry`,
-`assembly.solve`, `studio.preview`, `studio.sheet`, `studio.dxf`, disegno e
-build/FreeCAD rifiutano il documento con un errore esplicito, perché manca la
-geometria ordinaria. Anche `project.fit` e `project.fit.apply` sono rifiutati:
-leggerebbero o applicherebbero quote su una geometria che il contratto non
-fornisce.
+Sono supportati `frame.connectivity` e `project.connectivity` (CLI, MCP e
+core). Per il solo CAD esiste `frame.connectivity_geometry`, che risolve la
+geometria con la policy di connettività e la espone al profilo conservativo;
+rifiuta i telai ordinari. La guardia resta nel solver geometrico comune:
+`frame.solve`, `frame.interfaces`, `frame.workshop`, `frame.miter`,
+`project.geometry`, `assembly.solve`, `studio.preview`, `studio.sheet`,
+`studio.dxf`, disegno e le altre operazioni di build/FreeCAD non conservative
+rifiutano il documento con un errore esplicito. Anche `project.fit` e
+`project.fit.apply` sono rifiutati: leggerebbero o applicherebbero quote su una
+geometria che il contratto non fornisce.
 
 Sono ammesse le operazioni puramente documentali che non risolvono la
 geometria: `document.normalize` e `document.compare` conservano il flag e non
@@ -106,6 +108,12 @@ grafo resta `nominal_disconnected` per i foderi alti proxy, che non vengono
 ricollegati con archi inventati. La prova è in `tests/test_seat_tube_less.py`.
 Il contratto è minimo: un documento generale versionato per tutte le operazioni
 resta fuori da questa consegna.
+
+Il profilo FreeCAD/STEP conservativo `seat-tube-less-frame-members-v1` esporta
+solo i membri materiali risolti: `head_tube`, `bb_shell`, `down_tube` e i due
+tubi extra dichiarati. Non crea un piantone proxy e non esporta i foderi
+simplificati o il retrotreno. La fixture ha cinque corpi e cinque solidi STEP
+verificati in FreeCAD reale; `frame.solve`, fit e preview restano rifiutati.
 
 ### Telaio aperto con asta ramificata
 
