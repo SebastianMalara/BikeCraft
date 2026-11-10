@@ -82,7 +82,9 @@ Non è un telaio beam né un grafo generale completo.
 Il campo additivo `geometry.topology.omit_seat_tube` dichiara un telaio senza
 tubo del piantone materiale. Richiede `omit_top_tube: true` e rifiuta gli
 ospiti materiali `seat_tube`, `rear_seat_left` e `rear_seat_drive`, oltre a
-manicotti, carro dichiarato e override del piantone. La retta di assetto e i
+manicotti e override del piantone. Un `rear_triangle` dichiarato è invece
+ammesso: è l'unico modo di avere un retrotreno, perché non ne viene creato uno
+implicito (vedi sotto). La retta di assetto e i
 datum `seat_top` restano riferimenti: non vengono creati un tubo, un bordo o
 una saldatura.
 
@@ -117,6 +119,32 @@ non esporta i foderi semplificati o il retrotreno. L'obliquo è accettato solo
 dritto e tondo; override, ovali o profili personalizzati vengono rifiutati
 esplicitamente, non ridotti a tondi. La fixture ha cinque corpi e cinque solidi
 STEP verificati in FreeCAD reale; `frame.solve`, fit e preview restano rifiutati.
+
+Se il documento dichiara un `rear_triangle`, il profilo diventa
+`seat-tube-less-frame-explicit-rear-v1` e aggiunge, con gli stessi corpi del
+percorso ordinario con carro esplicito (`rear_chain_*`, `rear_seat_*`,
+`rear_dropout_*`), i quattro foderi dritti tondi e le due piastre fisse. Sono
+11 corpi e 11 solidi STEP; i cinque corpi del telaio sono identici a quelli del
+profilo senza retrotreno. Senza `rear_triangle` non compare nessun fodero, né
+proxy né implicito. Piastre mobili (slider), sede mozzo, ponticelli, flange e
+curve diverse da un solo arco sono rifiutati con errore, come nel carro
+esplicito ordinario; manicotti e override del piantone restano rifiutati.
+
+**Foderi alti e `seat_top`.** I foderi alti partono da un offset del datum
+astratto `seat_top`. Nel senza piantone quel datum non è un membro materiale: gli
+estremi non arrivano a nessun membro dichiarato. Nella fixture
+[`seat-tube-less-rear-study.json`](../../examples/seat-tube-less-rear-study.json)
+l'inizio dei foderi alti è a oltre 400 mm dal tubo più vicino e l'altro estremo
+è alla piastra del forcellino, senza il flag `end_on_dropout`. I foderi bassi
+partono invece da una coordinata che cade dentro l'ingombro della scatola
+movimento (distanza dall'asse minore del raggio), ma questo è un fatto di
+coordinate: il grafo registra solo l'ancora astratta `bb` e non crea un
+collegamento. Il grafo non cambia contratto e resta `nominal_disconnected`:
+tutti i membri `rear_*` sono componenti separati, senza connessioni, con ancore
+`abstract_datum` (`seat_top`, `bb`, riferimenti del forcellino). Rispetto al
+grafo senza retrotreno spariscono solo i quattro proxy dei foderi, sostituiti dai
+membri dichiarati. La prova è in
+[`test_freecad_seatless_rear.py`](../../tests/test_freecad_seatless_rear.py).
 
 ### Telaio aperto con asta ramificata
 

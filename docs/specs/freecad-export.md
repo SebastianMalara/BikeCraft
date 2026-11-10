@@ -261,10 +261,15 @@ commerciale.
 Per il telaio senza piantone è disponibile il profilo conservativo
 `seat-tube-less-frame-members-v1`: usa la geometria normalizzata, esporta solo
 i membri materiali risolti (canotto, scatola movimento, obliquo e tubi extra
-dichiarati), senza piantone proxy, foderi semplificati o retrotreno. `bb_bore`
-può essere omesso; l'obliquo è accettato solo dritto e tondo e gli override
-ovali vengono rifiutati. La fixture ha cinque corpi e cinque solidi STEP. La
-guardia di `frame.solve`, fit e preview resta attiva.
+dichiarati), senza piantone proxy, foderi semplificati o retrotreno implicito.
+`bb_bore` può essere omesso; l'obliquo è accettato solo dritto e tondo e gli override
+ovali vengono rifiutati. La fixture ha cinque corpi e cinque solidi STEP. Con un `rear_triangle`
+dichiarato il profilo è `seat-tube-less-frame-explicit-rear-v1` e aggiunge i
+quattro foderi e le due piastre dichiarati, con gli stessi corpi del carro
+esplicito ordinario: 11 corpi e 11 solidi STEP riaperti in FreeCAD
+([`seat-tube-less-rear-study.json`](../../examples/seat-tube-less-rear-study.json)).
+I foderi alti partono dal datum astratto `seat_top`, che non è un ospite
+materiale. La guardia di `frame.solve`, fit e preview resta attiva.
 Le fixture hosted già dichiarate sono esportabili senza nuove geometrie:
 `beam-hosted-joint-study.json` produce 9 corpi con asse astratto come datum,
 `mixte-hosted-joint-study.json` produce 13 corpi con foderi dritti e dropout.

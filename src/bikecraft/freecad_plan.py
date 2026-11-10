@@ -481,8 +481,7 @@ def _seatless_frame_freecad_plan(document):
     if not isinstance(topology, dict) or topology.get('omit_seat_tube') is not True:
         raise ValueError('Seat-tube-less FreeCAD profile requires omit_seat_tube.')
     resolved = native_runtime.run('frame.connectivity_geometry', {'document': normalized})
-    if resolved.get('rear_triangle'):
-        raise ValueError('Seat-tube-less FreeCAD profile does not support an explicit rear triangle.')
+    rear = resolved.get('rear_triangle')
     points = resolved['points']
     if norm(points['bb']) > 1e-9:
         raise ValueError('Seat-tube-less FreeCAD profile requires the bottom bracket at the origin.')
@@ -508,6 +507,10 @@ def _seatless_frame_freecad_plan(document):
         bodies.append(_constant_tube('extra_' + tube['id'].replace('-', '_'),
                                      {'radius': None, 'points': [tube['start'], tube['end']]},
                                      tube['diameter_mm'], tube['wall_mm']))
+    if rear:
+        # Only a rear triangle the document declares: the same stay and plate
+        # bodies as the ordinary explicit-rear path, never a proxy.
+        bodies.extend(_explicit_rear_bodies(rear))
     head_axis = unit(sub(head_top, head_bottom))
     seed = [1, 0, 0] if abs(head_axis[0]) < .9 else [0, 0, 1]
     projection = sum(head_axis[i] * seed[i] for i in range(3))
@@ -521,11 +524,13 @@ def _seatless_frame_freecad_plan(document):
     }
     return {
         'version': 1, 'units': 'mm', 'label': geometry['name'],
-        'profile': 'seat-tube-less-frame-members-v1',
+        'profile': 'seat-tube-less-frame-explicit-rear-v1' if rear else 'seat-tube-less-frame-members-v1',
         'datums': datums, 'bodies': bodies,
         'limitations': [
             'Seat-tube-less frame profile exports only material members that the connectivity policy resolves.',
             'Seat tube, simplified rear-stay proxies and abstract axle are not exported; no proxy seat tube is created.',
+            *(['The declared rear triangle is exported as declared: seat stays start at offsets from the abstract seat_top datum and have no material host, so no joint to a seat tube or to the other members is modeled.']
+              if rear else ['No rear triangle is exported because the document declares none.']),
             'No fit, preview, workshop, miter, strength, weld or fabrication operation is covered by this profile.',
         ],
     }

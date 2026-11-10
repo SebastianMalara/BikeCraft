@@ -188,11 +188,10 @@ impl FrameSpec {
             if topology.omit_seat_tube
                 && (self.seat_sleeve.is_some()
                     || self.seat_sleeve_lower.is_some()
-                    || self.rear_triangle.is_some()
                     || self.tube_overrides.contains_key("seat_tube"))
             {
                 return Err(CoreError::validation(
-                    "Seat-tube-less topology does not support sleeves, a custom rear triangle or a seat tube override",
+                    "Seat-tube-less topology does not support sleeves or a seat tube override",
                 ));
             }
         }

@@ -113,7 +113,6 @@ class FrameSpec(StrictModel):
             raise ValueError("Head tube junctions cross")
         if self.fork_offset >= self.fork_length: raise ValueError("Fork offset exceeds length")
         if self.topology and self.topology.omit_seat_tube and (
-                self.seat_sleeve or self.seat_sleeve_lower or self.rear_triangle
-                or 'seat_tube' in self.tube_overrides):
-            raise ValueError("Seat-tube-less topology does not support sleeves, a custom rear triangle or a seat tube override")
+                self.seat_sleeve or self.seat_sleeve_lower or 'seat_tube' in self.tube_overrides):
+            raise ValueError("Seat-tube-less topology does not support sleeves or a seat tube override")
         return self
