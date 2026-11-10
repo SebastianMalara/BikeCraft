@@ -98,17 +98,25 @@ function fieldGroup(container, definitions) {
   }));
 }
 
+// The rider study lives in the Ciclista category panel. The dialog element is shown non-modally
+// inside that panel, so opening the panel opens the study and closing the panel closes it.
 export function bindRider({
-  entry, viewEntry, dialog, shoeControls, current, language, request, requestAnimation, save, saveShoes, download,
+  panel, viewEntry, dialog, current, language, request, requestAnimation, save, download,
 }) {
   const get = id => dialog.querySelector("#rider-" + id);
-  const shoeHome = shoeControls.parentElement;
-  let opener = entry;
+  const summary = panel.querySelector(":scope > summary");
+  let opener = summary;
   const phase = get("phase");
   const torso = get("torso");
   const variable = get("variable-pitch");
   const fields = {...fieldGroup(get("body-fields"), bodyFields), ...fieldGroup(get("foot-fields"), footFields)};
   const pitch = fieldGroup(get("pitch-fields"), pitchFields);
+  // The study sits inside the project form's fieldset; its inputs belong to their own form so that an empty
+  // or invalid rider field can never make the frame geometry look invalid.
+  for (const control of dialog.querySelectorAll("input, select")) {
+    if (!control.closest("form")) control.setAttribute("form", "rider-fields");
+  }
+  for (const control of Object.values({...fields, ...pitch})) control.setAttribute("form", "rider-fields");
   let ready = false;
   let saving = false;
   let exporting = false;
@@ -122,8 +130,8 @@ export function bindRider({
   let timer;
 
   function sync() {
-    entry.disabled = viewEntry.disabled = !ready || exporting;
-    get("shoes-form").disabled = saving || exporting || !ready;
+    viewEntry.disabled = !ready || exporting;
+    panel.toggleAttribute("data-busy", saving || exporting);
     get("controls").disabled = saving || exporting;
     get("close").disabled = saving;
     const usable = ready && report?.status === "ready" && !saving && !loading && !exporting;
@@ -293,7 +301,9 @@ export function bindRider({
         initialized = true;
       }
       show(data);
-      if (first && data.status === "ready") phase.focus();
+      // Move focus into the study only when the user just opened the panel; another control may own it.
+      const active = document.activeElement;
+      if (first && data.status === "ready" && (active === document.body || active === summary || active === viewEntry)) phase.focus();
     } catch (error) {
       if (revision === ticket && dialog.open) {
         get("result").hidden = true;
@@ -336,16 +346,7 @@ export function bindRider({
     timer = setTimeout(() => calculate({configuration,phase_deg:phase.valueAsNumber}, revision), 100);
   }
 
-  function open(event) {
-    opener = event.currentTarget;
-    const dedicated = opener === viewEntry;
-    dialog.toggleAttribute("data-rider-view", dedicated);
-    const equipped = Boolean(current()?.drivetrain);
-    get("shoes").hidden = !dedicated;
-    get("shoes-setup").hidden = equipped;
-    get("shoes-form").hidden = !equipped;
-    if (dedicated && equipped) get("shoes-slot").append(shoeControls);
-    bindMessage(get("shoes-status"), undefined);
+  function open() {
     initialized = false;
     saved = false;
     report = undefined;
@@ -354,38 +355,36 @@ export function bindRider({
     get("result").hidden = true;
     for (const details of dialog.querySelectorAll("details")) details.open = false;
     message();
-    get("status").textContent = text("rider.reading");
     get("gif-status").textContent = "";
-    dialog.showModal();
+    // show() would move focus to the first button; keep it where the user (or another control) put it.
+    const previous = document.activeElement;
+    dialog.show();
+    if (previous instanceof HTMLElement && previous !== document.body && !dialog.contains(previous)) previous.focus({preventScroll: true});
+    if (!ready) {
+      loading = false;
+      get("status").textContent = text("core.loading");
+      sync();
+      return;
+    }
+    get("status").textContent = text("rider.reading");
     sync();
     void calculate({}, ++ticket);
   }
-  entry.addEventListener("click", open);
-  viewEntry.addEventListener("click", open);
-  shoeControls.addEventListener("input", () => bindMessage(get("shoes-status"), undefined));
-  get("shoes-save").addEventListener("click", async () => {
-    const invalid = shoeControls.querySelector("input:invalid");
-    if (invalid) {
-      for (let details = invalid.closest("details"); details && details !== get("shoes");
-        details = details.parentElement.closest("details")) {
-        details.open = true;
-      }
-      invalid.reportValidity();
-      return;
-    }
-    saving = true;
-    message();
-    sync();
-    let applied;
-    try {
-      applied = await saveShoes(error => message(error.message, true));
-      if (applied) bindMessage(get("shoes-status"), "rider.shoesSaved");
-    } finally {
-      saving = false;
-      sync();
-      if (document.activeElement === dialog || document.activeElement === document.body) get("shoes-save").focus();
-    }
-    if (applied) schedule();
+  // Re-read the saved rider after another route (the rider survey) changed it.
+  function refresh() {
+    if (dialog.open && ready && !saving && !exporting) open();
+  }
+  panel.addEventListener("toggle", () => {
+    if (panel.open && !dialog.open) {
+      open();
+    } else if (!panel.open && dialog.open) dialog.close();
+  });
+  viewEntry.addEventListener("click", () => {
+    opener = viewEntry;
+    panel.returnFocusTo = viewEntry;
+    panel.open = true;
+    summary.focus();
+    if (dialog.open) refresh();
   });
   get("controls").addEventListener("input", schedule);
   get("play").addEventListener("click", async () => {
@@ -463,15 +462,23 @@ export function bindRider({
   get("save").addEventListener("click", () => { if (report?.status === "ready") void persist(report.configuration); });
   get("remove").addEventListener("click", () => void persist(null));
   get("close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
   dialog.addEventListener("close", () => {
     ticket++;
     clearTimeout(timer);
     clearPlayback();
-    if (shoeControls.parentElement !== shoeHome) shoeHome.append(shoeControls);
+    if (panel.open) panel.open = false;
     if (!opener.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
       opener.focus();
     }
+    opener = summary;
+    panel.returnFocusTo = undefined;
   });
-  return {dialog, setReady(value) { ready = value; sync(); }};
+  return {
+    dialog, refresh,
+    setReady(value) {
+      ready = value;
+      sync();
+      if (ready && dialog.open && !initialized && !loading) open();
+    },
+  };
 }

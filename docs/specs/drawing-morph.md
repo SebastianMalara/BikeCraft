@@ -28,7 +28,7 @@ MCP `steering_gif` restituisce il GIF, la revisione, l’inquadratura e i campio
 
 ## GIF della pedalata
 
-In **Sella → Studia la postura → GIF della pedalata**, scegli fotogrammi, larghezza, intervallo e ripetizione. Il GIF segue un giro in avanti dalla fase corrente, a bici e busto fermi. La camera laterale include tutte le pose. Le quote del manichino sono quelle in uso al momento dell’export, anche se sono ancora nella bozza del dialogo. Il salvataggio del progetto rimane separato.
+In **Ciclista → GIF della pedalata**, scegli fotogrammi, larghezza, intervallo e ripetizione. Il GIF segue un giro in avanti dalla fase corrente, a bici e busto fermi. La camera laterale include tutte le pose. Le quote del manichino sono quelle in uso al momento dell’export, anche se sono ancora nella bozza del dialogo. Il salvataggio del progetto rimane separato.
 
 ```sh
 bikecraft rider-gif progetto.json --phase-deg 90 --frames 36 --width-px 640 --delay-ms 140 > pedalata.gif

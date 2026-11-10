@@ -7,6 +7,7 @@ import {bindProjectWizard} from "./project-wizard.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
+import {bindPanelDrag} from "./panel-drag.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
 import {bindCables} from "./cables.js";
@@ -172,6 +173,8 @@ let buildJob, completedBuild, buildTimer, buildError;
 let unavailableUpdateSource;
 let buildRequestInFlight = false;
 let freecadBusy = false;
+let freecadFormat = "fcstd";
+const buildDialog = $("#build-dialog");
 const freecadResults = new Map();
 let buildPollGeneration = 0;
 let documentFingerprint, projectFingerprint;
@@ -219,7 +222,16 @@ function studioIcon(name) {
 
 // Native disclosures keep keyboard operation and expanded state in the browser.
 // Opening a group never replaces controls or changes the project document.
+// Each category is a launcher tile in the dock; opening one shows it as a floating panel.
+// The shared `name` keeps exactly one category open, and the controls inside never change.
+const launchers = document.createElement("div");
+launchers.id = "inspector-launchers";
+launchers.className = "launcher-grid";
+launchers.setAttribute("role", "group");
+bindAriaLabel(launchers, "panel.launchers");
+fields.append(launchers);
 const inspectorPanels = new Map();
+const panelDrag = bindPanelDrag();
 function disclosure(id, copy, icon, open = false) {
   const panel = document.createElement("details");
   panel.id = id;
@@ -236,11 +248,21 @@ function disclosure(id, copy, icon, open = false) {
   const content = document.createElement("div");
   content.className = "section-content";
   panel.append(summary, content);
-  fields.append(panel);
+  // The slot keeps the tile's place in the dock while the open panel floats above the page.
+  const slot = document.createElement("div");
+  slot.className = "launcher-slot";
+  // While the panel floats away from the dock, its name stays here to mark the active category.
+  const slotLabel = document.createElement("span");
+  slotLabel.className = "slot-label";
+  slotLabel.setAttribute("aria-hidden", "true");
+  bindMessage(slotLabel, copy);
+  slot.append(panel, slotLabel);
+  launchers.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
+  panelDrag.register(panel);
   return content;
 }
-const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry", true);
+const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
 const wheelsPanel = disclosure("panel-wheels", "panel.wheels", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "panel.cockpit", "cockpit");
@@ -267,8 +289,8 @@ const steering = bindSteering({
   },
   openShoes: () => {
     if (documentState.drivetrain) {
-      openInspector("panel-drivetrain");
-      selectDrivetrain("pedals", true);
+      openInspector("panel-rider");
+      pedalFit.select("left");
     } else {
       openInspector("panel-drivetrain");
       attachDrivetrain.scrollIntoView({block: "nearest"});
@@ -426,48 +448,6 @@ const powerUnit = bindPowerUnit({
     }
   },
 });
-const rider = bindRider({
-  entry: $("#open-rider"), viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
-  shoeControls: $("#drivetrain-shoe-controls"), current: () => documentState, download,
-  saveShoes: (onError) => {
-    const pedal_fit = pedalFit.changes(documentState.drivetrain.pedal_fit);
-    if (pedal_fit === undefined) return true;
-    return commitProjectEdit("project.geometry", {drivetrain_changes: {pedal_fit}},
-      {id:"rider.shoesSaved"}, undefined, onError, documentState);
-  },
-  language: () => preferences.current().ui_language,
-  request: async payload => {
-    try {
-      return await core.request(++revision, {operation:"project.rider", payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  requestAnimation: async (operation, payload) => {
-    try {
-      return await core.request(++revision, {operation, payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  save: (configuration, onError) => commitProjectEdit(
-    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
-});
-const fit = bindFit({
-  entry: $("#open-fit"), dialog: $("#fit-dialog"), current: () => documentState, download,
-  request: async payload => {
-    try {
-      return await core.request(++revision, {operation:"project.fit", payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  apply: (payload, onError) => commitProjectEdit(
-    "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
-});
 const uci = bindUci({
   entry: $("#open-uci"), dialog: $("#uci-dialog"), current: () => documentState, download,
   request: async payload => {
@@ -500,6 +480,45 @@ const lean = bindLean({
 const seatingInspector = disclosure("panel-seating", "panel.seating", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "drivetrain");
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
+const riderInspector = disclosure("panel-rider", "panel.rider", "rider");
+riderInspector.append($("#rider-panel"));
+const rider = bindRider({
+  panel: inspectorPanels.get("panel-rider").panel, viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
+  current: () => documentState, download,
+  language: () => preferences.current().ui_language,
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"project.rider", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  requestAnimation: async (operation, payload) => {
+    try {
+      return await core.request(++revision, {operation, payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  save: (configuration, onError) => commitProjectEdit(
+    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
+});
+const fit = bindFit({
+  entry: $("#open-fit"), riderEntry: $("#fit-rider-direct"), dialog: $("#fit-dialog"), current: () => documentState, download,
+  riderSaved: () => rider.refresh(),
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"project.fit", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  apply: (payload, onError) => commitProjectEdit(
+    "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
+});
 const projectPanel = disclosure("panel-project", "panel.project", "file");
 const projectChecks = $("#project-checks");
 const projectChecksTitle = $("#project-checks-title");
@@ -686,6 +705,22 @@ function revealControl(control, focus = false) {
 function openInspector(id) {
   inspectorPanels.get(id).panel.open = true;
 }
+function closeInspector() {
+  for (const {panel} of inspectorPanels.values()) panel.open = false;
+}
+// Escape closes the floating panel that holds focus and returns focus to its launcher.
+// Modal dialogs opened from the panel, and the drawing, keep their own Escape behaviour.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  const open = launchers.querySelector(".inspector-section[open]");
+  if (!open || open.hasAttribute("data-busy") || !open.contains(document.activeElement) || document.querySelector("dialog:modal")) return;
+  event.preventDefault();
+  open.open = false;
+  // A panel opened from another control (the Ciclista view tab) hands focus back to it.
+  const back = open.returnFocusTo?.isConnected && !open.returnFocusTo.disabled ? open.returnFocusTo : open.querySelector(":scope > summary");
+  open.returnFocusTo = undefined;
+  back.focus();
+});
 
 const studioTasks = $("#studio-tasks-dialog");
 const openStudioTasks = $("#open-studio-tasks");
@@ -858,6 +893,8 @@ const drivetrainDetails = $("#drivetrain-details");
 const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));
 const frontDerailleur = bindFrontDerailleur($("#drivetrain-front-derailleur"));
 const pedalFit = bindPedalFit($("#drivetrain-pedals"));
+// The shoe editors belong to the rider; they keep one state and the same live edit pipeline, now in the Ciclista panel.
+$("#rider-shoes-slot").append($("#drivetrain-shoe-controls"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -964,7 +1001,7 @@ function syncMiterBuild() {
     : "miter.hood.cylinder");
   miterBuildOptions.hidden = dropoutStudyOnly || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
-    || $("#build").disabled || selectedMiters().length === 0;
+    || $("#build-solidcraft").disabled || selectedMiters().length === 0;
 }
 const lowerMiterChoices = miterChoices.filter(choice => ["down_bb", "down_bb_seat"].includes(choice.value));
 function enforceLowerMiterChoice(choice) {
@@ -1243,6 +1280,7 @@ miterDownload.addEventListener("click", async () => {
 for (const kind of tubeKinds) tubeKind.add(localizedOption("tube.kind." + kind, kind));
 const massItem = $("#mass-item");
 const attachMass = $("#attach-mass");
+const riderMassItem = $("#rider-mass-item");
 let massReport, massEdit;
 let massRows = new Map();
 const frontEndDetails = $("#front-end-details");
@@ -2162,20 +2200,37 @@ function setMassError(message = "", dialog = false) {
   error.hidden = !message;
 }
 
-function selectMassItem(key = massItem.value) {
-  massItem.value = massRows.has(key) ? key : massRows.keys().next().value ?? "";
-  const row = massRows.get(massItem.value);
-  const selected = $("#mass-item-status");
-  selected.dataset.status = row ? massDisplayStatus(row) : "";
+const isRiderLoad = (row) => row?.type === "load" && row.category === "rider";
+const massSelectable = (key) => massRows.has(key) && !isRiderLoad(massRows.get(key));
+
+function massItemSummary(row) {
   const basis = row?.record?.basis;
   const grams = row?.unit_mass_g ?? row?.record?.mass_g;
-  selected.textContent = row ? [
+  return [
     text("mass.state." + massDisplayStatus(row)),
     basis ? text("mass.basis." + basis) : null,
     Number.isFinite(grams) ? text("mass.perUnit", {grams:decimal(grams, 1)}) : null,
     row.quantity > 1 ? text("mass.quantitySummary", {quantity:number(row.quantity, 0)}) : null, row.variant,
     row.record?.source ? text("mass.sourceSummary", {source:row.record.source}) : null,
-  ].filter(Boolean).join(" · ") : text("mass.empty");
+  ].filter(Boolean).join(" · ");
+}
+
+// The rider's mass entries are the same bill-of-materials loads; Ciclista is their only editor.
+function selectRiderMass(key = riderMassItem.value) {
+  const options = [...riderMassItem.options].map(({value}) => value);
+  riderMassItem.value = options.includes(key) ? key : options[0] ?? "";
+  const row = massRows.get(riderMassItem.value);
+  const selected = $("#rider-mass-item-status");
+  selected.dataset.status = row ? massDisplayStatus(row) : "";
+  selected.textContent = row ? massItemSummary(row) : text("rider.mass.empty");
+}
+
+function selectMassItem(key = massItem.value) {
+  massItem.value = massSelectable(key) ? key : [...massItem.options][0]?.value ?? "";
+  const row = massRows.get(massItem.value);
+  const selected = $("#mass-item-status");
+  selected.dataset.status = row ? massDisplayStatus(row) : "";
+  selected.textContent = row ? massItemSummary(row) : text("mass.empty");
   $("#reconfirm-mass").hidden = row?.status !== "stale" || row.type !== "inventory";
   $("#remove-mass-item").hidden = row?.type !== "load";
 }
@@ -2184,10 +2239,13 @@ function syncMassReport(report, resetInputs) {
   massReport = report;
   attachMass.hidden = Boolean(report);
   $("#mass-details").hidden = !report;
+  $("#rider-mass-setup").hidden = Boolean(report);
+  $("#rider-mass-body").hidden = !report;
   setMassError();
   if (resetInputs || !report) {
     massRows = new Map();
     massItem.replaceChildren();
+    riderMassItem.replaceChildren();
     for (const details of massPanel.querySelectorAll("details")) details.open = false;
   }
   if (report) renderMassReport(report);
@@ -2195,8 +2253,10 @@ function syncMassReport(report, resetInputs) {
 
 function renderMassReport(report) {
   const previous = massItem.value;
+  const previousRider = riderMassItem.value;
   massRows = new Map();
   massItem.replaceChildren();
+  riderMassItem.replaceChildren();
   for (const [type, title, rows] of [
     ["inventory", "mass.inventory", report.inventory],
     ["orphan", "mass.orphans", report.orphan_components],
@@ -2209,13 +2269,16 @@ function renderMassReport(report) {
       const key = type + ":" + row.id;
       const item = {...row, type};
       massRows.set(key, item);
-      group.append(new Option(massRowLabel(item) + " · " + text("mass.state." + massDisplayStatus(row)), key));
+      const option = new Option(massRowLabel(item) + " · " + text("mass.state." + massDisplayStatus(row)), key);
+      if (isRiderLoad(item)) riderMassItem.append(option);
+      else group.append(option);
     }
-    massItem.append(group);
+    if (group.children.length) massItem.append(group);
   }
   selectMassItem(previous);
+  selectRiderMass(previousRider);
   const hasEntries = (key) => key === "bike" || key === "combined" || report.loads.some((row) => row.category === key);
-  massDefinitionList($("#mass-summary"), massGroups.map(key => {
+  const groupSummary = key => {
     const label = text("mass.group." + key);
     if (!hasEntries(key)) return [label, text("mass.noEntries")];
     const group = report.groups[key];
@@ -2225,7 +2288,9 @@ function renderMassReport(report) {
     const stale = group.stale_count ? text("mass.staleCount", {count:number(group.stale_count, 0)}) : "";
     return [label, [text("mass.known", {mass:kg(group.known_mass_g)}), text("mass.unknownTotal"), missing, stale]
       .filter(Boolean).join(" · ")];
-  }));
+  };
+  massDefinitionList($("#mass-summary"), massGroups.map(groupSummary));
+  massDefinitionList($("#rider-mass-summary"), [groupSummary("rider")]);
   const center = (group) => group.center_of_mass_mm
     ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + decimal(value, 1)).join(" · ") + " mm"
     : text("mass.insufficient");
@@ -2254,6 +2319,12 @@ function syncMassControls(ready) {
   massSupport.setReady(ready && Boolean(massReport));
   massItem.disabled = !massReport;
   $("#edit-mass").disabled = !ready || !item || item.type === "orphan";
+  const riderItem = massRows.get(riderMassItem.value);
+  $("#rider-mass-enable").disabled = !ready;
+  riderMassItem.disabled = !massReport || !riderMassItem.options.length;
+  $("#rider-mass-add").disabled = !ready || !massReport;
+  $("#rider-mass-edit").disabled = !ready || !riderItem;
+  $("#rider-mass-remove").disabled = !ready || !riderItem;
   $("#reconfirm-mass").disabled = !ready;
   $("#remove-mass-item").disabled = !ready;
   for (const id of ["add-mass-item", "mass-report-json", "mass-report-csv"]) $("#" + id).disabled = !ready || !massReport;
@@ -2268,17 +2339,19 @@ function syncMassEditorFields() {
   $("#mass-center-fields").hidden = !$("#mass-center-basis").value;
 }
 
-function openMassEditor(row = null) {
-  massEdit = {key: massItem.value, row};
+function openMassEditor(row = null, rider = false) {
+  massEdit = {key: rider ? riderMassItem.value : massItem.value, row, rider};
   const record = row?.record;
   const load = !row || row.type === "load";
-  bindMessage($("#mass-editor-title"), row ? "mass.editTitle" : "mass.add", () => ({
+  bindMessage($("#mass-editor-title"), row ? "mass.editTitle" : rider ? "rider.mass.add" : "mass.add", () => ({
     item:row ? massRowLabel(row) : "",
   }));
   $("#mass-extra-fields").hidden = !load;
+  // A rider entry keeps its category; the picker is only for the other loads.
+  $("#mass-category-field").hidden = rider;
   $("#mass-quantity-field").hidden = !load;
   for (const [id, value] of Object.entries({
-    label: load ? row?.label : null, category: load ? row?.category ?? "extra_component" : null,
+    label: load ? row?.label : null, category: load ? (rider ? "extra_component" : row?.category ?? "extra_component") : null,
     basis: record?.basis ?? "declared", value: record?.mass_g, source: record?.source,
     quantity: record?.quantity ?? 1, variant: record?.variant, uncertainty: record?.mass_uncertainty_g,
     "center-basis": record?.center_basis, "center-source": record?.center_source,
@@ -3290,9 +3363,8 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  $("#freecad-build").disabled = !ready || freecadBusy;
-  $("#freecad-format").disabled = freecadBusy;
-  const outputFormat = $("#freecad-format").value;
+  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy;
+  const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
   bindMessage($("#freecad-status"), freecadBusy ? "freecad.pending"
@@ -3350,7 +3422,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -3619,6 +3691,8 @@ function render(result, resetInputs) {
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
+  $("#rider-shoes-setup").hidden = Boolean(documentState.drivetrain);
+  $("#drivetrain-shoe-controls").hidden = !documentState.drivetrain;
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   accessories.sync(documentState, result.accessories);
   bossAccess.sync(documentState);
@@ -3656,7 +3730,7 @@ function inputChanges(controls, current) {
 }
 
 function previewPayload() {
-  const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid);
+  const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid && !input.closest("#rider-dialog"));
   if (invalid) {
     revealControl(invalid);
     invalid.setAttribute("aria-invalid", "true");
@@ -3818,7 +3892,7 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, {id: "geometry.undone"}, undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, {id: "geometry.redone"}, redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || massSupport.dialog.open || buildOptions.open || rearTriangle.dialog.open ||
+  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || massSupport.dialog.open || buildOptions.open || buildDialog.open || rearTriangle.dialog.open ||
       event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
@@ -4007,6 +4081,19 @@ massItem.addEventListener("change", () => {
 });
 $("#edit-mass").addEventListener("click", () => openMassEditor(massRows.get(massItem.value)));
 $("#add-mass-item").addEventListener("click", () => openMassEditor());
+riderMassItem.addEventListener("change", () => {
+  selectRiderMass();
+  syncControls();
+});
+$("#rider-mass-enable").addEventListener("click", () =>
+  commitMassChanges({}, {id:"mass.enabled"}, () => riderMassItem.focus()));
+$("#rider-mass-add").addEventListener("click", () => openMassEditor(null, true));
+$("#rider-mass-edit").addEventListener("click", () => openMassEditor(massRows.get(riderMassItem.value), true));
+$("#rider-mass-remove").addEventListener("click", () => {
+  const row = massRows.get(riderMassItem.value);
+  const loads = documentState.mass_properties.loads.filter(({id}) => id !== row.id);
+  commitMassChanges({loads}, {id:"mass.removed"}, () => riderMassItem.focus());
+});
 $("#reconfirm-mass").addEventListener("click", () => {
   const row = massRows.get(massItem.value);
   commitMassChanges({reconfirm_components: [row.id]}, {id:"mass.reconfirmed"}, () => massItem.focus());
@@ -4042,7 +4129,7 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
     } else {
       const load = {
         id: row?.id ?? "load_" + crypto.randomUUID(), label: massValue("label", true),
-        category: massValue("category", true), record,
+        category: massEdit.rider ? "rider" : massValue("category", true), record,
       };
       const existing = documentState.mass_properties?.loads ?? [];
       changes = {loads: row ? existing.map((item) => item.id === row.id ? load : item) : [...existing, load]};
@@ -4055,9 +4142,10 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
   setMassError("", true);
   commitMassChanges(changes, {id:row ? "mass.applied" : "mass.added"}, () => {
     if (massEditor.open) massEditor.close();
-    selectMassItem(selection);
+    if (massEdit.rider) selectRiderMass(selection);
+    else selectMassItem(selection);
     syncControls();
-    massItem.focus();
+    (massEdit.rider ? riderMassItem : massItem).focus();
   }, (error) => {
     if (!massEditor.open) massEditor.showModal();
     setMassError(error.message, true);
@@ -4083,7 +4171,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {
@@ -4166,10 +4254,13 @@ drawing.addEventListener("click", event => {
   }
   const drivetrain = event.target.closest("[data-drivetrain]");
   if (drivetrain) {
-    selectDrivetrain(drivetrain.dataset.drivetrain, true);
-    if (drivetrain.dataset.drivetrain === "pedals") {
+    if (drivetrain.dataset.drivetrainPart?.startsWith("shoe_")) {
+      // Shoes belong to the rider; pedals and the rest of the drivetrain stay with the bike.
+      openInspector("panel-rider");
       pedalFit.select(drivetrain.dataset.drivetrainPart.endsWith("_left") ? "left" : "right");
+      return;
     }
+    selectDrivetrain(drivetrain.dataset.drivetrain, true);
     return;
   }
   const seating = event.target.closest("[data-seating]");
@@ -4215,7 +4306,7 @@ async function replaceProject(load, options) {
     selectedComponent = "stem";
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
-    openInspector("panel-geometry");
+    closeInspector();
     resetHistory(result.document, unsaved);
     render(result, true);
     previewState = "ready";
@@ -4800,11 +4891,12 @@ function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
   const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
-  $("#build").disabled = !canStart;
+  $("#build").disabled = !ready;
+  $("#build-solidcraft").disabled = !canStart;
+  bindMessage($("#build-solidcraft"), updateSource() ? "build.dialog.solidcraftUpdate" : "build.dialog.solidcraftAction");
   tandem.setBuildReady(canStart);
   bakfiets.setBuildReady(canStart);
   syncMiterBuild();
-  bindMessage($("#build-action-label"), updateSource() ? "build.update" : "build.generate");
   $("#build-feedback").hidden = !buildJob;
   if (!buildJob) return;
   const feedback = $("#build-status");
@@ -5013,16 +5105,10 @@ function freecadErrorMessage(error) {
       : "freecad.failed";
 }
 
-$("#freecad-format").addEventListener("change", () => {
-  $("#freecad-error").hidden = true;
-  bindMessage($("#freecad-error"), "");
-  syncControls();
-});
-
-$("#freecad-build").addEventListener("click", async () => {
+async function runFreecad(outputFormat) {
   if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
   const key = documentKey, snapshot = structuredClone(documentState);
-  const outputFormat = $("#freecad-format").value;
+  freecadFormat = outputFormat;
   freecadBusy = true;
   $("#freecad-error").hidden = true;
   bindMessage($("#freecad-error"), "");
@@ -5037,9 +5123,14 @@ $("#freecad-build").addEventListener("click", async () => {
     freecadBusy = false;
     syncControls();
   }
-});
+}
+$("#build-fcstd").addEventListener("click", () => runFreecad("fcstd"));
+$("#build-step").addEventListener("click", () => runFreecad("step"));
+$("#close-build-dialog").addEventListener("click", () => buildDialog.close());
 
-$("#build").addEventListener("click", () => {
+$("#build").addEventListener("click", () => buildDialog.showModal());
+$("#build-solidcraft").addEventListener("click", () => {
+  buildDialog.close();
   const source = updateSource();
   if (!source) {
     startBuild();
@@ -5090,7 +5181,6 @@ drawing.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-drag]");
   if (!handle || !canDrag(handle.dataset.drag) || $("#save").disabled || event.button !== 0) return;
   event.preventDefault();
-  openInspector("panel-geometry");
   drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
           x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
   drawing.setPointerCapture(event.pointerId);

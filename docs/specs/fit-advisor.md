@@ -1,6 +1,6 @@
 # Fit assistito
 
-In **Sella → Fit assistito**, scegli una quota, inserisci le misure e usa **Confronta quota**. Il risultato mostra valore attuale, obiettivo e scarto obiettivo meno attuale. **Applica quota** modifica il progetto solo dopo una prova con il risolutore. L’applicazione è una singola modifica annullabile. Il file della bici conserva la quota risultante e la sua modalità pilotante. Le misure e lo schema sono di sessione e si azzerano alla chiusura del dialogo. **Scarica schema** esporta le formule senza le misure.
+In **Ciclista → Fit assistito**, scegli una quota, inserisci le misure e usa **Confronta quota**. Il risultato mostra valore attuale, obiettivo e scarto obiettivo meno attuale. **Applica quota** modifica il progetto solo dopo una prova con il risolutore. L’applicazione è una singola modifica annullabile. Il file della bici conserva la quota risultante e la sua modalità pilotante. Le misure e lo schema sono di sessione e si azzerano alla chiusura del dialogo. **Scarica schema** esporta le formule senza le misure.
 
 Lo schema iniziale **Rilievo bici di riferimento** trasferisce misure in millimetri da una bici o da un banco di posizione. **Schema e formule personalizzate** apre e scarica gli schemi JSON.
 
@@ -16,7 +16,7 @@ X è positiva verso l’anteriore e Z verso l’alto nel riferimento del telaio.
 
 ## Misure del manichino
 
-In **Schema e formule personalizzate → Usa rilievo del ciclista** trovi cinque distanze tra punti anatomici. Inseriscile in millimetri e confronta i valori. **Origine delle quote del manichino** mostra formula, valore di ogni input e se è stato inserito, stimato o manca. Le quote calcolabili compaiono anche quando altre sono incomplete. **Salva misure del manichino** si abilita quando tutto il gruppo è valido e lo salva in una singola modifica annullabile.
+In **Ciclista → Usa rilievo del ciclista** (l'unico editor delle misure anatomiche, assente da Sella e dal Fit assistito) trovi cinque distanze tra punti anatomici. Inseriscile in millimetri e confronta i valori. **Origine delle quote del manichino** mostra formula, valore di ogni input e se è stato inserito, stimato o manca. Le quote calcolabili compaiono anche quando altre sono incomplete. **Salva misure del manichino** si abilita quando tutto il gruppo è valido e lo salva in una singola modifica annullabile.
 
 Nel progetto vengono aggiornate le sole misure comprese nello schema. Restano disponibili inclinazione del busto, profilo del piede e ogni altro valore già salvato. Al primo utilizzo, i campi fuori dallo schema partono dai valori di esempio del manichino. Puoi salvare le misure anche prima di montare i componenti e ritrovarle in [Studia la postura](rider-study.md) quando ci sono gli appoggi. Se il file contiene solo il telaio, il salvataggio crea un assieme con le ruote generiche ricavate dal progetto.
 

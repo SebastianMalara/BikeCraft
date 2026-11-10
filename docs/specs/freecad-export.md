@@ -208,17 +208,20 @@ BIKECRAFT_FREECAD_INTEGRATION=1 pytest tests/test_freecad_export.py tests/test_f
 
 ## Studio
 
-Vicino a **Genera 3D**, apri **Esporta FreeCAD** e scegli il formato, **FCStd**
-(predefinito) o **STEP**, poi **Genera file FreeCAD**. Studio usa la revisione
-corrente e mostra la versione di FreeCAD e l'impronta breve del documento.
-**Scarica FCStd** o **Scarica STEP** recupera il file verificato per il formato
-selezionato. Cambiare formato conserva il download già generato per l'altro
-formato. Lo STEP contiene i solidi verificati alla riapertura in FreeCAD.
+**Genera 3D** apre un dialogo con tre scelte, ciascuna sul percorso già esistente:
+**SolidCraft** (il lavoro di generazione locale, con avanzamento sotto il titolo
+del progetto), **FreeCAD · FCStd** con **Crea FCStd** e **STEP** con **Crea STEP**.
+Lo STEP è prodotto oggi da FreeCAD, con lo stesso profilo dell'FCStd, e richiede
+FreeCAD configurato; un generatore STEP autonomo non è ancora disponibile e il
+dialogo lo dichiara. Un FreeCAD assente emerge come errore al tentativo, non come
+disponibilità presunta. Studio usa la revisione corrente e mostra la versione di
+FreeCAD e l'impronta breve del documento. **Scarica FCStd** o **Scarica STEP**
+recupera il file verificato dell'ultimo formato generato; ogni formato conserva il
+proprio risultato. Lo STEP contiene i solidi verificati alla riapertura in FreeCAD.
 Se il progetto cambia, l'indicazione passa alla revisione precedente e una nuova
 generazione produce un file distinto. Se un tentativo non riesce, il link al
 precedente file verificato rimane disponibile insieme all’avviso. Il percorso richiede FreeCAD locale e
-rispetta i limiti geometrici indicati sopra. Il flusso **Genera 3D** di
-SolidCraft rimane separato. I file sono creati in sottocartelle nuove
+rispetta i limiti geometrici indicati sopra. I file sono creati in sottocartelle nuove
 dell'output BikeCraft, senza sovrascrivere una destinazione esistente.
 
 Nei dialoghi **Cargo a passo lungo** e **Tandem**, apri **Esporta FreeCAD**

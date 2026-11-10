@@ -90,6 +90,7 @@ async function main() {
       const mesh = 'o top_tube\nv -40 -10 -10\nv 40 -10 -10\nv 0 10 40\nvn 0 -1 0\nf 1//1 2//1 3//1\n';
       await page.route('**/download/a11y-mesh/mesh', route => route.fulfill({body:mesh,contentType:'text/plain'}));
       await page.locator('#build').press('Enter');
+      await page.locator('#build-solidcraft').press('Enter');
       await page.locator('#open-cad-preview').waitFor();
       await open('#open-cad-preview','#cad-preview-dialog');
       await page.locator('#cad-preview-measure').waitFor();
