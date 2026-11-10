@@ -45,6 +45,16 @@ L'ispettore è un *dock* di nove launcher compatti, uno per categoria: otto per 
 - **Limiti.** Il pannello può coprire parte del disegno a larghezze intermedie; chiuderlo lo libera. Sotto 760 CSS px il pannello copre anche gli altri launcher, quindi si chiude prima di aprirne un altro. Non è ridimensionabile.
 - **Spostare il pannello (schermi larghi).** L'intestazione aperta è la maniglia: si trascina con il mouse, con Pointer Events, senza far commutare il pannello; pulsanti e campi non sono maniglie. Il pannello resta dentro il viewport con un margine di 8 CSS px e il corpo scorre se lo spazio è ridotto. Ogni categoria ricorda la propria posizione per la sessione; **Ripristina posizione** la riporta alla posizione di default. Da tastiera: **Sposta** attiva le frecce (16 px, Maiusc 64 px) e termina con Esc o Invio; con il focus sull'intestazione, Alt+frecce spostano e Alt+Home ripristina. Esc durante un trascinamento lo annulla. Sotto 760 CSS px, e quindi anche al 200% di zoom, il pannello resta ancorato in basso e scorrevole e i comandi di spostamento non compaiono.
 
+### Direzione visiva
+
+Studio usa un aspetto da strumento CAD: il disegno domina e il resto è cornice.
+
+- **Superfici.** Canvas carta fredda `#f5f7fb`, pagina `#eef1f6`, pannelli e campi bianchi, intestazioni dei pannelli in ardesia chiara `#f3f6fb`, cornice dell'app in grafite `#111b2b`. Niente grigi caldi, beige o verde oliva nell'interfaccia; i colori del disegno e dei materiali non cambiano.
+- **Accento.** Un solo cobalto (`#2855d9`, hover `#1d41b0`) riservato a selezione, azioni principali e focus. Gli stati attivi hanno anche una forma (barra interna, grassetto), gli avvisi hanno testo e icona oltre al colore: errore in rosso `#a3261b`, cautela in ambra scura `#7a4f00`.
+- **Contrasto.** Testo e controlli verificati con rapporti di contrasto calcolati: testo su bianco 17,5:1, testo secondario 7,1:1, testo bianco su accento 6,2:1, accento su bianco 6,2:1, bordo dei campi 3,4:1; il focus è un contorno cobalto di 2 px.
+- **Struttura.** Barra superiore compatta, intestazione di progetto con titolo di 20–26 px, barra delle viste a segmenti, dock a elenco senza riquadri e pannelli con un'unica ombra discreta. I bordi decorativi sono assenti; restano le linee sottili che separano le regioni.
+- **Movimento.** Le transizioni dei pulsanti (100 ms) compaiono solo senza `prefers-reduced-motion`.
+
 ### Verifica ripetibile
 
 La CI esegue `scripts/studio_ux_smoke.cjs` con Playwright 1.62.1 e Chromium e conserva screenshot e log come artefatti `studio-ux`. Per eseguirlo localmente, avviare `bikecraft studio --port 8773` e, con Playwright disponibile a Node, usare `node scripts/studio_ux_smoke.cjs`. `BIKECRAFT_STUDIO_URL`, `BIKECRAFT_BROWSER_CHANNEL` e `BIKECRAFT_UX_ARTIFACTS` configurano server, browser e cartella di output.

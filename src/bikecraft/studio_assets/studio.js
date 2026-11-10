@@ -251,7 +251,12 @@ function disclosure(id, copy, icon, open = false) {
   // The slot keeps the tile's place in the dock while the open panel floats above the page.
   const slot = document.createElement("div");
   slot.className = "launcher-slot";
-  slot.append(panel);
+  // While the panel floats away from the dock, its name stays here to mark the active category.
+  const slotLabel = document.createElement("span");
+  slotLabel.className = "slot-label";
+  slotLabel.setAttribute("aria-hidden", "true");
+  bindMessage(slotLabel, copy);
+  slot.append(panel, slotLabel);
   launchers.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
   panelDrag.register(panel);
