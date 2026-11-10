@@ -11,10 +11,12 @@ dependencies = ["mcp==1.30.0", "pydantic>=2.12,<3", "cryptography>=45"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+step-ocp = ["cadquery-ocp-novtk==8.0.1.1.0"]
 
 [project.scripts]
 bikecraft = "bikecraft.cli:main"
 bikecraft-mcp = "bikecraft.server:main"
+bikecraft-step-ocp = "bikecraft.step_ocp:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bikecraft"]

@@ -19,6 +19,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
 | [Accettazione delle topologie speciali](special-topology-connectivity.md) | Matrice per topologia con fixture, prove, canali, copertura costruttiva e gap; distingue grafo standalone da `nominal_graph` nativo e criteri #20 espliciti da idee future. |
 | [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
+| [Backend STEP diretto con OCP](step-ocp.md) | Export facoltativo di membri cilindrici cavi rettilinei a parete costante, separato da FreeCAD, SolidCraft e UI; rifiuto esplicito degli altri profili. |
 
 ## Base da cui partire
 
