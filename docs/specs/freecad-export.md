@@ -243,3 +243,8 @@ Per i dialoghi degli studi, i casi browser sono disponibili con
 `test_real_freecad_studio_download` riapre i quattro profili con FreeCAD
 locale in entrambi i formati e verifica l'impronta dei file scaricati dal
 server Studio.
+Per il long-john è disponibile anche il profilo opt-in
+`nominal-long-john-tie-v1`: riusa il piano cargo e aggiunge due occhi anulari
+separati ai centri del tirante, con datum di interfaccia separati. Le fixture
+neutra e sterzata a 25° vengono riaperte con 18 corpi/solidi. Non è una verifica
+dell'intera corsa né un montaggio commerciale.

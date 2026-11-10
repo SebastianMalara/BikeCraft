@@ -10,11 +10,31 @@ from .specifications import SpecDocument
 from .solidcraft import compile_bakfiets
 
 
+class TieRodInterfaces(StrictModel):
+    """Explicit, simplified articulation eyes around the two tie-rod centres."""
+    pin_axis: tuple[float, float, float] = (0, 0, 1)
+    outer_diameter_mm: float = Field(gt=0, strict=True)
+    bore_diameter_mm: float = Field(gt=0, strict=True)
+    width_mm: float = Field(gt=0, strict=True)
+
+    @model_validator(mode='after')
+    def valid_eye(self):
+        if not all(math.isfinite(component) for component in self.pin_axis):
+            raise ValueError('Tie-rod pin axis must be finite')
+        if not math.sqrt(sum(component * component for component in self.pin_axis)) > 1e-9:
+            raise ValueError('Tie-rod pin axis must be non-degenerate')
+        if self.bore_diameter_mm >= self.outer_diameter_mm:
+            raise ValueError('Tie-rod eye bore must be smaller than the outer diameter')
+        return self
+
+
 class BakfietsStudyDocument(StrictModel):
     study_document_version: Literal[1]
     kind: Literal['bakfiets']
-    cad_profile: Literal['nominal-long-john-v1', 'nominal-long-john-bucket-v1']
+    cad_profile: Literal['nominal-long-john-v1', 'nominal-long-john-bucket-v1',
+                         'nominal-long-john-tie-v1']
     bucket_wall_mm: float | None = Field(default=None, exclude_if=lambda v: v is None)
+    tie_rod_interfaces: TieRodInterfaces | None = Field(default=None, exclude_if=lambda v: v is None)
     document: SpecDocument
     configuration: dict[str, Any]
     handlebar_deg: float
@@ -30,6 +50,13 @@ class BakfietsStudyDocument(StrictModel):
     def profile_matches_bucket(self):
         if (self.cad_profile == 'nominal-long-john-bucket-v1') != (self.bucket_wall_mm is not None):
             raise ValueError('Cargo profile and bucket wall must be specified together')
+        if self.cad_profile == 'nominal-long-john-tie-v1':
+            if self.tie_rod_interfaces is None:
+                raise ValueError('Tie-rod interface profile requires explicit eye parameters')
+            if self.bucket_wall_mm is not None:
+                raise ValueError('Tie-rod interface profile does not support a cargo bucket')
+        elif self.tie_rod_interfaces is not None:
+            raise ValueError('Tie-rod interface parameters require the tie-rod profile')
         return self
 
     @field_validator('study_document_version', mode='before')
@@ -47,14 +74,22 @@ class BakfietsStudyDocument(StrictModel):
         return value
 
 
-def create_bakfiets_document(document, configuration=None, handlebar_deg=0, bucket_wall_mm=None):
+def create_bakfiets_document(document, configuration=None, handlebar_deg=0, bucket_wall_mm=None,
+                             tie_rod_interfaces=None):
     """Capture the resolved configuration and solved pose, preflighting CAD support."""
     frame = load_project(document)
     if not isinstance(frame, SpecDocument):
         raise ValueError('Cargo CAD study requires a frame document, not an assembly')
+    if bucket_wall_mm is not None and tie_rod_interfaces is not None:
+        raise ValueError('Choose either the cargo bucket or the tie-rod interface profile')
     result = compile_bakfiets(frame.model_dump(mode='json'), configuration, handlebar_deg, bucket_wall_mm)['bakfiets']
-    return BakfietsStudyDocument(study_document_version=1, kind='bakfiets', cad_profile='nominal-long-john-bucket-v1' if bucket_wall_mm is not None else 'nominal-long-john-v1',
-                                 bucket_wall_mm=bucket_wall_mm, document=frame, configuration=result['configuration'], handlebar_deg=result['handlebar_deg'])
+    profile = ('nominal-long-john-bucket-v1' if bucket_wall_mm is not None
+               else 'nominal-long-john-tie-v1' if tie_rod_interfaces is not None
+               else 'nominal-long-john-v1')
+    return BakfietsStudyDocument(study_document_version=1, kind='bakfiets', cad_profile=profile,
+                                 bucket_wall_mm=bucket_wall_mm, tie_rod_interfaces=tie_rod_interfaces,
+                                 document=frame, configuration=result['configuration'],
+                                 handlebar_deg=result['handlebar_deg'])
 
 
 def load_bakfiets_document(payload):

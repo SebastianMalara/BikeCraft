@@ -168,3 +168,36 @@ PYTHONPATH=/Applications/FreeCAD.app/Contents/Resources/lib:/Applications/FreeCA
 
 Il controllo è una verifica geometrica circoscritta, non una prova di
 fissaggio, sicurezza, tolleranze o costruibilità.
+
+### Interfacce del tirante: profilo opt-in
+
+Il profilo `nominal-long-john-tie-v1` aggiunge due occhi anulari parametrici
+attorno ai centri che il solver restituisce per `input_pin_mm` e
+`pose.fork_pin_mm`. È opt-in: i profili `nominal-long-john-v1` e
+`nominal-long-john-bucket-v1` restano invariati.
+
+Parametri espliciti del documento:
+
+```json
+{"pin_axis": [0, 0, 1], "outer_diameter_mm": 24,
+ "bore_diameter_mm": 12, "width_mm": 8}
+```
+
+Il piano FreeCAD riusa il piano long-john e aggiunge:
+
+- `bakfiets_tie_eye_input` e `bakfiets_tie_eye_output`, corpi anulari separati;
+- i datum `tie_rod_input_center` e `tie_rod_output_center`, separati dai corpi;
+- il tirante esistente `bakfiets_tie_rod` resta un corpo distinto.
+
+Le fixture [`bakfiets-tie-interface-study.json`](../../examples/bakfiets-tie-interface-study.json)
+e [`bakfiets-tie-interface-steered-study.json`](../../examples/bakfiets-tie-interface-steered-study.json)
+verificano due pose: manubrio a 0° e a 25°. In entrambe il centro di ciascun
+occhio coincide con il centro solver corrispondente, l'asse resta quello
+dichiarato e lo STEP viene riaperto con 18 solidi (16 del long-john più 2 occhi).
+Non si tratta di una verifica lungo tutta la corsa di sterzo né di un montaggio
+commerciale: sono due campioni di posa.
+
+Limiti: gli occhi sono elementi anulari semplificati, non cuscinetti, snodi
+sferici, perni filettati o collegamenti fisici; non si deducono saldatura,
+resistenza, interferenza, gioco, coassialità del perno o fabbricabilità. Il
+profilo è host/CLI/MCP, non è un'operazione core/WASM.

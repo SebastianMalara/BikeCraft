@@ -146,7 +146,8 @@ def _bakfiets_freecad_plan(document):
     from .solidcraft import compile_bakfiets
 
     checked = BakfietsStudyDocument.model_validate(document)
-    if checked.cad_profile not in ('nominal-long-john-v1', 'nominal-long-john-bucket-v1'):
+    if checked.cad_profile not in ('nominal-long-john-v1', 'nominal-long-john-bucket-v1',
+                                   'nominal-long-john-tie-v1'):
         raise ValueError('Unsupported FreeCAD long-john profile.')
     source, solved = load_bakfiets_document(document)
     frame = source.document.model_dump(mode='json')
@@ -167,8 +168,40 @@ def _bakfiets_freecad_plan(document):
                                'wall_mm': bucket['wall_mm']})
     elif bucket is not None:
         raise ValueError('Cargo bucket body appears outside the bucket profile.')
+    if checked.cad_profile == 'nominal-long-john-tie-v1':
+        interfaces = checked.tie_rod_interfaces
+        if interfaces is None:
+            raise ValueError('Tie-rod interface profile has no explicit parameters.')
+        axis = unit(interfaces.pin_axis)
+        seed = [1, 0, 0] if abs(axis[0]) < .9 else [0, 1, 0]
+        x_axis = unit(sub(seed, [axis[i] * sum(axis[j] * seed[j] for j in range(3))
+                                for i in range(3)]))
+        width = interfaces.width_mm
+        profile = [[0, interfaces.outer_diameter_mm / 2],
+                   [width, interfaces.outer_diameter_mm / 2],
+                   [width, interfaces.bore_diameter_mm / 2],
+                   [0, interfaces.bore_diameter_mm / 2]]
+        for role, center in (('input', solved['input_pin_mm']),
+                             ('output', solved['pose']['fork_pin_mm'])):
+            start = [center[i] - axis[i] * width / 2 for i in range(3)]
+            end = [center[i] + axis[i] * width / 2 for i in range(3)]
+            plan['bodies'].append(_revolution('bakfiets_tie_eye_' + role, start, end, profile))
+            plan['datums']['tie_rod_' + role + '_center'] = {
+                'origin_mm': list(center), 'x_axis': list(x_axis), 'z_axis': list(axis)}
+        plan['tie_rod_interfaces'] = {
+            'profile': 'annular_eye',
+            'pin_axis': list(axis),
+            'outer_diameter_mm': interfaces.outer_diameter_mm,
+            'bore_diameter_mm': interfaces.bore_diameter_mm,
+            'width_mm': width,
+            'input_center_mm': list(solved['input_pin_mm']),
+            'output_center_mm': list(solved['pose']['fork_pin_mm']),
+            'centres_are_solver_values': True,
+        }
     plan['profile'] = checked.cad_profile
-    plan['limitations'] = solidcraft['limitations']
+    plan['limitations'] = solidcraft['limitations'] + [
+        'Tie-rod eyes are simplified annular articulation references, not bearings, ball joints or a full steering-travel validation.'
+    ] if checked.cad_profile == 'nominal-long-john-tie-v1' else solidcraft['limitations']
     return plan
 
 
