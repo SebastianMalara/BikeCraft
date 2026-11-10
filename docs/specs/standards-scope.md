@@ -2,10 +2,11 @@
 
 Questa pagina risponde al criterio «norme/licenze e campo di applicazione» di #22 per i controlli di sterzo e toe clearance. È un perimetro documentale: BikeCraft non implementa soglie ISO o EN, non incorpora requisiti e **non attribuisce conformità** a nessuna norma. Il criterio resta aperto: servono le clausole, oggi non consultabili (vedi sotto).
 
-Le verifiche sono del 9 novembre 2026. Ogni fonte è marcata con il modo in cui è stata letta:
+Le verifiche sono del 9 e 10 novembre 2026. Ogni fonte è marcata con il modo in cui è stata letta:
 
 - **CEN**: pagine del catalogo CEN/TC 333 lette direttamente.
 - **Abstract verificato**: abstract (scopo) nel catalogo pubblico ISO, confermato per ISO 4210-2:2023, ISO 4210-5:2023 e ISO 8098:2023. Vale solo per l’abstract, non per le clausole.
+- **Abstract letto**: abstract riportato dalla scheda pubblica ISO tramite ricerca web, non ancora confermato aprendo la scheda. Vale solo per l’abstract.
 - **Voce di catalogo**: titolo ed edizione letti sulla scheda ISO, senza verifica dell’abstract (nessuna lettura diretta: `iso.org` risponde 403 alle richieste automatiche).
 - **Non consultato**: nessuna fonte ufficiale letta; non è riportato nulla.
 
@@ -17,9 +18,18 @@ Le verifiche sono del 9 novembre 2026. Ogni fonte è marcata con il modo in cui 
 | ISO 4210-5:2023, EN ISO 4210-5:2023 (versione corretta ad agosto 2023). | Abstract verificato: specifica i metodi di prova dello sterzo per la ISO 4210-2. Elenco dei metodi, valori e variazioni rispetto all’edizione 2014 non sono riportati perché non sostenuti da una fonte pubblica ufficiale consultata. | [Catalogo ISO](https://www.iso.org/standard/78080.html) |
 | ISO 4210-3:2023 e ISO 4210-6:2023 (EN ISO 4210-6:2023). | Metodi di prova comuni e metodi di prova di telaio e forcella per la ISO 4210-2. Voci di catalogo: solo titoli letti. | [Catalogo ISO](https://www.iso.org/standard/78078.html) · [ISO 4210-6](https://www.iso.org/standard/78081.html) |
 | ISO 8098:2023 (EN ISO 8098:2023). Emendamento 1 in preparazione. | Abstract verificato: biciclette per bambini con altezza massima della sella **maggiore di 435 mm e minore di 635 mm**, con trasmissione alla ruota posteriore. Esclude le biciclette per acrobazie come le BMX. Per un’altezza massima di 435 mm o meno rimanda alle norme nazionali sui giocattoli da cavalcare, da 635 mm in su alla serie ISO 4210. | [Catalogo ISO](https://www.iso.org/standard/78085.html) |
-| EN 15194:2017+A1:2023, biciclette a pedalata assistita. Revisione prEN 15194 in inchiesta, voto previsto 20 novembre 2026. ISO/TS 4210-10:2020 (specifica tecnica EPAC). | Il catalogo CEN riporta titolo e date. Della specifica ISO è stata letta solo la scheda come voce di catalogo; lo scopo delle due norme non è stato consultato. | [CEN/TC 333](https://standards.cencenelec.eu/ords/f?p=205:32:::::FSP_ORG_ID,FSP_LANG_ID:6314,25&cs=1FE5A8567188A5C6922D63DD8D69E6E2A) · [ISO/TS 4210-10](https://www.iso.org/standard/80890.html) |
+| EN 15194:2017+A1:2023, biciclette a pedalata assistita. Revisione prEN 15194 in inchiesta, voto previsto 20 novembre 2026. | Il catalogo CEN riporta titolo e date. Lo scopo non è stato consultato. | [CEN/TC 333](https://standards.cencenelec.eu/ords/f?p=205:32:::::FSP_ORG_ID,FSP_LANG_ID:6314,25&cs=1FE5A8567188A5C6922D63DD8D69E6E2A) · [ISO/TS 4210-10](https://www.iso.org/standard/80890.html) |
 | EN 17860 «Carrier cycles», parti 1–7 (2024–2026): termini, monotraccia leggeri, pluritraccia leggeri, pesanti, parte elettrica, trasporto passeggeri, rimorchi. | Il catalogo CEN riporta titoli e date. Gli scopi non sono stati consultati. | [CEN/TC 333](https://standards.cencenelec.eu/ords/f?p=205:32:::::FSP_ORG_ID,FSP_LANG_ID:6314,25&cs=1FE5A8567188A5C6922D63DD8D69E6E2A) |
 | EN 17406 e prEN ISO 26544, classificazione delle biciclette per uso. | Solo titoli e stati nel catalogo CEN (la seconda in redazione). Non consultati. | [Pubblicate](https://standards.cencenelec.eu/ords/f?p=205:32:::::FSP_ORG_ID,FSP_LANG_ID:6314,25&cs=1FE5A8567188A5C6922D63DD8D69E6E2A) · [Programma di lavoro](https://standards.cencenelec.eu/ords/f?p=205:22:::::FSP_ORG_ID,FSP_LANG_ID:6314,25&cs=1FE5A8567188A5C6922D63DD8D69E6E2A) |
+
+### Emendamento 1 della ISO 4210-2 e specifica tecnica EPAC
+
+| Documento | Cosa mostra la scheda pubblica ISO | Cosa non è noto |
+|---|---|---|
+| ISO 4210-2:2023/CD Amd 1, bozza di comitato. La scheda porta «CD Amd 1», non «DAmd 1». | Abstract letto: si applica alla ISO 4210-2:2023. Stato in sviluppo, stadio 30.20 sulla scheda dell’emendamento; l’elenco del comitato ISO/TC 149/SC 1 riporta 30.60. CD registrato il 24 febbraio 2026, consultazione avviata il 4 marzo 2026. CEN ha l’omologo *prA1* in redazione. | Le modifiche proposte: il testo dell’abstract non è stato ottenuto oltre il riferimento alla norma di base. Le due pagine ISO indicano stadi diversi e non ho potuto stabilire quello corrente. Una bozza non è un requisito: nulla è dedotto né implementato. |
+| ISO/TS 4210-10:2020, specifica tecnica, 1ª ed., luglio 2020, biciclette a pedalata assistita (EPAC) **a due ruote**. | Abstract letto: progetto, marcatura, assemblaggio e prove, con indicazioni per le istruzioni del fabbricante, e requisiti e metodi di prova per la gestione della potenza del motore e per i circuiti elettrici, caricabatterie incluso, con tensione SELV massima fino a 60 V c.c. | Il rapporto con la ISO 4210-2 e con la EN 15194, eventuali revisioni o sostituzioni, e ogni clausola. Se un progetto con gruppo motore rientri nel suo ambito non è determinato dalle fonti lette. |
+
+BikeCraft non calcola nulla di ciò che la specifica EPAC tratta: ha solo riferimenti di posa dichiarati per gruppo motore e batteria nello studio di [connettività delle topologie](special-topology-connectivity.md), senza potenza, tensione, caricabatterie o gestione del motore. Gli ingombri meccanici di sterzo e toe clearance non dipendono dall’abstract della specifica.
 
 ## Tipi di bicicletta dichiarati da BikeCraft
 
@@ -51,7 +61,7 @@ Le verifiche sono del 9 novembre 2026. Ogni fonte è marcata con il modo in cui 
 
 1. **Testo delle clausole.** ISO 4210-2:2023 e, per i metodi, ISO 4210-3, 4210-5 e 4210-6, da acquistare con licenza da ISO o dall’ente nazionale membro CEN. Per le biciclette da trasporto la EN 17860 dal catalogo CEN/TC 333 tramite l’ente nazionale. Per i bambini la ISO 8098.
 2. **Riuso.** Tre questioni distinte, nessuna risolta qui. *Accesso al testo*: leggere le clausole richiede l’acquisto con licenza d’uso; la licenza non dice da sola cosa si può copiare. *Riproduzione di contenuto protetto*: testo, tabelle e figure nel repository o nel prodotto dipendono dalle condizioni dell’editore ([Copyright ISO](https://www.iso.org/copyright.html)). *Implementazione*: se e come un controllo derivato da una clausola possa essere realizzato va valutato caso per caso, con le condizioni dell’editore e il testo consultato, prima di scrivere codice; qui non è dedotto che una singola soglia sia libera o vietata. Il repository registra già, come per i controlli UCI, identificatori, edizione, impronta del documento consultato e confronti con descrizioni proprie.
-3. **Perimetro.** Prima di qualsiasi soglia occorre fissare edizione e fascia (altezza sella, tipo), poiché l’emendamento 1 della ISO 4210-2 è in preparazione.
+3. **Perimetro.** Prima di qualsiasi soglia occorre fissare edizione e fascia (altezza sella, tipo), poiché l’emendamento 1 della ISO 4210-2 è in bozza di comitato e il suo contenuto non è noto.
 4. **Prove.** Con le clausole in mano, un controllo implementabile va confrontato con un caso risolto indipendentemente. Fino ad allora, nessun risultato BikeCraft è presentato come conforme o non conforme.
 
 Il criterio «Norme/licenze e campo di applicazione verificati» di #22 resta quindi **parziale**: perimetro e titoli sono documentati, le clausole no. Il confronto con BikeCAD Pro è nel [report di parità corrente](bikecad-parity-report.md). [Controlli UCI](uci-checks.md) · [Guida BikeCAD alla toe clearance ISO](https://bikecad.ca/iso_toe_clearance)

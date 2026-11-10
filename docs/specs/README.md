@@ -14,6 +14,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Studio WASM e Worker](core-wasm-studio.md) | Compilazione locale, parità browser, misure e limiti di distribuzione. |
 | [Core Rust nativo](core-rust-native.md) | Operazioni implementate, compilazione WASM, comandi di verifica, misure e limiti del confine. |
 | [Trasmissione generica](drivetrain-assembly.md) | Corone/cassetta, pedivelle, rapporti, primitive e limiti verificati. |
+| [Scheda di qualifica CNC](cnc-qualification.md) | Prove esistenti sulla simulazione CNC, ambiente richiesto, limiti e checklist dei casi non provati; nessun output produttivo. |
 | [Norme per sterzo e toe clearance](standards-scope.md) | Edizioni, ambito per tipo di bicicletta, cosa manca e quale accesso serve; nessuna soglia né conformità. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
 | [Connettività delle topologie speciali](special-topology-connectivity.md) | Matrice delle fixture tandem, cargo, motore e beam, formato comune `nominal_graph`, canali CLI/MCP e criteri #20 ancora aperti. |
