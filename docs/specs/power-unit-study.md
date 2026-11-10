@@ -125,8 +125,10 @@ piastra e dei fori:
 Il profilo FreeCAD `power-unit-mount-plate-v1` usa la posa e le due coppie
 `mount_pairs` già risolte dal solver. Verifica che lo stato sia `aligned`, che
 le coppie siano entro la tolleranza dichiarata e coincidenti fra riferimento
-unit e frame, che i fori siano complanari all'asse scelto e che ciascun foro
-stia dentro la piastra. I centri dei fori e l'interasse sono quindi derivati
+unit e frame, che i fori siano complanari all'asse scelto, che ciascun foro
+stia dentro la piastra e che le due aperture non si tocchino né si sovrappongano
+nel piano. La distanza proiettata deve essere maggiore del diametro del foro;
+non viene aggiunto alcun margine strutturale inventato. I centri dei fori e l'interasse sono quindi derivati
 dai riferimenti, non da quote vendor.
 
 La fixture [`power-unit-mount-interface-study.json`](../../examples/power-unit-mount-interface-study.json)

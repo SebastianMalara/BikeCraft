@@ -1,4 +1,6 @@
 """Resolve the geometry consumed by the direct FreeCAD backend."""
+import math
+
 from . import native_runtime
 from .geometry import cross, norm, sub, unit
 from .tubing_cad import section_envelope
@@ -365,6 +367,11 @@ def _power_unit_freecad_plan(document):
             raise ValueError(f'Mounting hole {index} does not fit inside the declared plate.')
         holes.append({'x_mm': local[0], 'y_mm': local[1],
                       'diameter_mm': support.hole_diameter_mm})
+    if len(holes) == 2:
+        projected = math.dist([holes[0]['x_mm'], holes[0]['y_mm']],
+                              [holes[1]['x_mm'], holes[1]['y_mm']])
+        if projected <= support.hole_diameter_mm:
+            raise ValueError('Mounting holes touch or overlap on the plate plane.')
     body = {'name': 'power_unit_mount_plate', 'kind': 'mounting_plate',
             'origin_mm': centre, 'x_axis': x_axis, 'y_axis': y_axis,
             'normal_axis': axis, 'length_mm': support.plate_length_mm,

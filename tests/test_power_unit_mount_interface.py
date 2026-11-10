@@ -140,3 +140,13 @@ async def test_real_freecad_mount_cli_and_mcp(tmp_path):
         step_reply = await session.call_tool('freecad_step', {'document': fixture()})
         assert not step_reply.isError
         assert decode_result(step_reply)['solid_count'] == 1
+
+def test_mount_holes_cannot_touch_or_overlap_on_the_plate_plane():
+    for diameter in (92.0869154657707, 93.087):
+        document = fixture()
+        document['mounting_support'].update(
+            plate_length_mm=276, plate_height_mm=276, hole_diameter_mm=diameter)
+        before = copy.deepcopy(document)
+        with pytest.raises(ValueError, match='touch or overlap'):
+            make_freecad_plan(document)
+        assert document == before
