@@ -1,0 +1,125 @@
+{
+  "graph_version": 1,
+  "kind": "graph",
+  "name": "Grafo nominale generale senza ruoli telaio",
+  "datums": [
+    {
+      "id": "bb",
+      "origin_mm": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "head",
+      "origin_mm": [
+        400,
+        0,
+        500
+      ]
+    },
+    {
+      "id": "rear",
+      "origin_mm": [
+        -430,
+        0,
+        75
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "knee",
+      "position_mm": [
+        200,
+        0,
+        320
+      ]
+    },
+    {
+      "id": "rear-left",
+      "position_mm": [
+        -420,
+        40,
+        90
+      ]
+    },
+    {
+      "id": "rear-right",
+      "position_mm": [
+        -420,
+        -40,
+        90
+      ]
+    }
+  ],
+  "members": [
+    {
+      "id": "lower",
+      "start": {
+        "datum": "bb"
+      },
+      "end": {
+        "joint": "knee"
+      },
+      "diameter_mm": 40,
+      "wall_mm": 1.2
+    },
+    {
+      "id": "upper",
+      "start": {
+        "joint": "knee"
+      },
+      "end": {
+        "datum": "head"
+      },
+      "diameter_mm": 36,
+      "wall_mm": 1
+    },
+    {
+      "id": "stay-left",
+      "start": {
+        "datum": "bb"
+      },
+      "end": {
+        "joint": "rear-left"
+      },
+      "diameter_mm": 20,
+      "wall_mm": 1
+    },
+    {
+      "id": "stay-right",
+      "start": {
+        "datum": "bb"
+      },
+      "end": {
+        "joint": "rear-right"
+      },
+      "diameter_mm": 20,
+      "wall_mm": 1
+    },
+    {
+      "id": "seat-left",
+      "start": {
+        "joint": "knee"
+      },
+      "end": {
+        "joint": "rear-left"
+      },
+      "diameter_mm": 16,
+      "wall_mm": 0.8
+    },
+    {
+      "id": "seat-right",
+      "start": {
+        "joint": "knee"
+      },
+      "end": {
+        "joint": "rear-right"
+      },
+      "diameter_mm": 16,
+      "wall_mm": 0.8
+    }
+  ]
+}

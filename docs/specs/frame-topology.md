@@ -299,6 +299,11 @@ corpi nominali: costruibilità, spazio componenti, giunzioni e resistenza non
 sono verificati. Il modello conserva ancora piantone, sterzo e movimento
 standard e non è un grafo generale completo.
 
+Il [grafo nominale generale](general-graph.md) è un documento additivo
+separato: dichiara membri, giunzioni e datum senza ruoli telaio fissi. Non
+estende il documento telaio e non produce corpi o giunti fisici; CLI e MCP lo
+interrogano come `kind: graph`, mentre il core/WASM non lo supporta.
+
 La [fixture con giunto su membro personalizzato](../../examples/custom-joint-frame-study.json)
 dichiara un giunto ospitato sulla trave personale e due tubi personalizzati che
 vi terminano. `frame.connectivity` conserva le connessioni

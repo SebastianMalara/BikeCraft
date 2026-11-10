@@ -17,6 +17,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Norme per sterzo e toe clearance](standards-scope.md) | Edizioni, ambito per tipo di bicicletta, cosa manca e quale accesso serve; nessuna soglia né conformità. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
 | [Connettività delle topologie speciali](special-topology-connectivity.md) | Matrice delle fixture tandem, cargo, motore e beam, formato comune `nominal_graph`, canali CLI/MCP e criteri #20 ancora aperti. |
+| [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
 
 ## Base da cui partire
 

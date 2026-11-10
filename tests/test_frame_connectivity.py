@@ -270,6 +270,7 @@ async def test_project_connectivity_reads_saved_beam_reports(tmp_path):
     assert {path.name for path in paths} == {
         'explicit-beam-study.json', 'beam-hosted-joint-study.json',
         'beam-rear-support-study.json', 'beam-plate-path-study.json',
+        'beam-seatless-export-study.json',
     }
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
         await session.initialize()
@@ -278,7 +279,7 @@ async def test_project_connectivity_reads_saved_beam_reports(tmp_path):
             old = cli('beam-document-solve', path)
             assert old.returncode == 0, old.stderr
             beam = json.loads(old.stdout)
-            assert ('rear_support' in beam) == (path.name != 'explicit-beam-study.json')
+            assert ('rear_support' in beam) == (path.name not in ('explicit-beam-study.json','beam-seatless-export-study.json'))
             assert beam['connectivity']['head_to_bb_path'][0] == 'head_tube'
             assert beam['connectivity']['head_to_bb_path'][-1] == 'bb_shell'
             from bikecraft.nominal_graph import beam_nominal_graph

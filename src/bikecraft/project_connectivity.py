@@ -6,11 +6,20 @@ from . import native_runtime
 from .core_contract import ConnectivityKind
 
 
-HostConnectivityKind = Literal[ConnectivityKind, 'beam']
+HostConnectivityKind = Literal[ConnectivityKind, 'beam', 'graph']
 
 
 def query_project_connectivity(payload):
     document = payload['document']
+    if isinstance(document, dict) and document.get('graph_version') == 1 and document.get('kind') == 'graph':
+        if 'kind' in payload and payload['kind'] != 'graph':
+            raise ValueError('Requested connectivity kind does not match the saved graph')
+        if 'configuration' in payload or 'handlebar_deg' in payload:
+            raise ValueError('Saved graphs already contain their datums and joints; remove overrides')
+        from .general_graph import graph_connectivity
+        graph = graph_connectivity(document)
+        return {'kind': 'graph', 'state': 'available', 'graph': graph,
+                'nominal_graph': graph}
     if not isinstance(document, dict) or 'study_document_version' not in document:
         if 'kind' not in payload:
             raise ValueError('Select a connectivity kind for a frame or assembly document')
