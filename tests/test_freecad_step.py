@@ -164,6 +164,8 @@ async def test_real_step_frame_and_long_john_cli_mcp(tmp_path, monkeypatch):
             'frame_wheels_and_front_end',
         ),
         ('examples/tandem-study-document.json', 11, 'nominal-planar-tandem-v1'),
+        ('examples/step-through-study.json', 9, 'frame'),
+        ('examples/custom-joint-frame-study.json', 11, 'frame'),
     ],
 )
 @pytest.mark.skipif(
