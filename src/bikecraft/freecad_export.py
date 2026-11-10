@@ -42,6 +42,11 @@ def _expected(body):
         volume = (body['length'] * body['height'] * body['thickness']
                   - math.pi * (body['hole_diameter'] / 2) ** 2 * body['thickness'])
         return volume, None
+    if body['kind'] == 'mounting_plate':
+        volume = body['length_mm'] * body['height_mm'] * body['thickness_mm']
+        for hole in body['holes']:
+            volume -= math.pi * (hole['diameter_mm'] / 2) ** 2 * body['thickness_mm']
+        return volume, None
     if body['kind'] == 'open_bucket':
         lower, upper = body['min_mm'], body['max_mm']
         length, width, height = [b - a for a, b in zip(lower, upper)]

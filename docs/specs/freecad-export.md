@@ -248,3 +248,8 @@ Per il long-john è disponibile anche il profilo opt-in
 separati ai centri del tirante, con datum di interfaccia separati. Le fixture
 neutra e sterzata a 25° vengono riaperte con 18 corpi/solidi. Non è una verifica
 dell'intera corsa né un montaggio commerciale.
+Per il gruppo motore è disponibile il profilo opt-in
+`power-unit-mount-plate-v1`: una piastra parametrica con due fori derivati
+dalle coppie `mount_pairs` risolte. La fixture neutra esporta un corpo e uno
+STEP con un solido; assi e interasse dei fori sono verificati in FreeCAD reale.
+Non modella motore, viti o resistenza.

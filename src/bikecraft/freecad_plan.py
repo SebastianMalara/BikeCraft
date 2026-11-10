@@ -1,6 +1,6 @@
 """Resolve the geometry consumed by the direct FreeCAD backend."""
 from . import native_runtime
-from .geometry import norm, sub, unit
+from .geometry import cross, norm, sub, unit
 from .tubing_cad import section_envelope
 
 
@@ -327,6 +327,84 @@ def _graph_freecad_plan(document):
     }
 
 
+def _power_unit_freecad_plan(document):
+    """Export an explicit mounting plate at the resolved motor mount pairs."""
+    from .power_unit_document import load_power_unit_document
+
+    source, result = load_power_unit_document(document)
+    support = source.mounting_support
+    if support is None:
+        raise ValueError('Power-unit FreeCAD export requires explicit mounting_support parameters.')
+    mounting = result['mounting']
+    if mounting['status'] != 'aligned' or len(mounting['pairs']) != 2:
+        raise ValueError('Power-unit mounting interface requires exactly two aligned pairs.')
+    tolerance = mounting['tolerance_mm']
+    points = []
+    for pair in mounting['pairs']:
+        if not pair['within_tolerance']:
+            raise ValueError('Power-unit mounting pair is outside the declared tolerance.')
+        if norm(sub(pair['frame_mm'], pair['unit_mm'])) > tolerance + 1e-9:
+            raise ValueError('Power-unit mounting references do not coincide within tolerance.')
+        points.append(pair['frame_mm'])
+    axis = unit(support.hole_axis)
+    projections = [sum(point[i] * axis[i] for i in range(3)) for point in points]
+    if max(projections) - min(projections) > tolerance + 1e-9:
+        raise ValueError('Power-unit mounting holes are not coplanar on the declared hole axis.')
+    centre = [sum(point[i] for point in points) / 2 for i in range(3)]
+    seed = [1, 0, 0] if abs(axis[0]) < .9 else [0, 0, 1]
+    projection = sum(axis[i] * seed[i] for i in range(3))
+    x_axis = unit(sub(seed, [axis[i] * projection for i in range(3)]))
+    y_axis = cross(x_axis, axis)
+    holes = []
+    for index, point in enumerate(points, 1):
+        local = [sum((point[i] - centre[i]) * vector[i] for i in range(3))
+                 for vector in (x_axis, y_axis)]
+        radius = support.hole_diameter_mm / 2
+        if (abs(local[0]) + radius > support.plate_length_mm / 2 + 1e-9
+                or abs(local[1]) + radius > support.plate_height_mm / 2 + 1e-9):
+            raise ValueError(f'Mounting hole {index} does not fit inside the declared plate.')
+        holes.append({'x_mm': local[0], 'y_mm': local[1],
+                      'diameter_mm': support.hole_diameter_mm})
+    body = {'name': 'power_unit_mount_plate', 'kind': 'mounting_plate',
+            'origin_mm': centre, 'x_axis': x_axis, 'y_axis': y_axis,
+            'normal_axis': axis, 'length_mm': support.plate_length_mm,
+            'height_mm': support.plate_height_mm,
+            'thickness_mm': support.plate_thickness_mm, 'holes': holes}
+    datums = {
+        'mounting_plane': {'origin_mm': centre, 'x_axis': x_axis, 'z_axis': axis},
+        'mounting_hole_1': {'origin_mm': points[0], 'x_axis': x_axis, 'z_axis': axis},
+        'mounting_hole_2': {'origin_mm': points[1], 'x_axis': x_axis, 'z_axis': axis},
+    }
+    crank = result.get('crank_axis')
+    if crank:
+        crank_axis = unit(crank['axis'])
+        seed = [1, 0, 0] if abs(crank_axis[0]) < .9 else [0, 0, 1]
+        projection = sum(crank_axis[i] * seed[i] for i in range(3))
+        datums['crank_axis'] = {
+            'origin_mm': list(crank['origin_mm']),
+            'x_axis': unit(sub(seed, [crank_axis[i] * projection for i in range(3)])),
+            'z_axis': crank_axis,
+        }
+    return {
+        'version': 1, 'units': 'mm', 'label': 'Power-unit mounting interface',
+        'profile': 'power-unit-mount-plate-v1', 'datums': datums, 'bodies': [body],
+        'mounting_interface': {
+            'tolerance_mm': tolerance,
+            'hole_axis': axis,
+            'hole_centres_mm': points,
+            'centre_distance_mm': norm(sub(points[1], points[0])),
+            'plate_length_mm': support.plate_length_mm,
+            'plate_height_mm': support.plate_height_mm,
+            'plate_thickness_mm': support.plate_thickness_mm,
+            'hole_diameter_mm': support.hole_diameter_mm,
+        },
+        'limitations': [
+            'Simplified mounting plate at the solver mount pairs; no motor housing, fastener, thread, weld, resistance or fabrication is modeled.',
+            'Hole positions and spacing are derived from the declared mount pairs, not vendor dimensions.',
+        ],
+    }
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document, dict) and document.get('kind') == 'tandem':
@@ -337,6 +415,8 @@ def make_freecad_plan(document):
         return _beam_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'graph':
         return _graph_freecad_plan(document)
+    if isinstance(document, dict) and document.get('kind') == 'power_unit':
+        return _power_unit_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized

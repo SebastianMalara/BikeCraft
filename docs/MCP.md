@@ -109,6 +109,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `freecad_build` / `freecad_step` | document grafo `kind: graph` | Profilo host `explicit-general-graph-v1`: solo i membri dichiarati; datum e joint restano riferimenti. Con `coaxial_butt`, facce anulari corrispondenti in corpi separati, senza saldatura. [Contratto](specs/general-graph.md#giunto-coassiale-di-testa) |
 | `freecad_build` / `freecad_step` | document beam salvato | Profilo `explicit-beam-graph-v1`: otto membri dichiarati senza piantone. Con supporto posteriore, `explicit-beam-graph-rear-v1`: due piastre del telaio, nove corpi; l’asse resta un datum. [Perimetro](specs/beam-study.md#export-freecad-e-step-del-beam-esplicito) |
 | `freecad_build` / `freecad_step` | document long-john salvato con profilo tie | `nominal-long-john-tie-v1`: due occhi anulari ai centri solver, datum separati e 18 corpi/solidi. Due pose campione, non l’intera corsa. [Contratto](specs/bakfiets-study.md#interfacce-del-tirante-profilo-opt-in) |
+| `freecad_build` / `freecad_step` | documento power-unit con `mounting_support` | `power-unit-mount-plate-v1`: piastra parametrica e due fori derivati dalle coppie solver; un corpo/solido. [Contratto](specs/power-unit-study.md#supporto-di-montaggio-opt-in) |
 | `project_wizard` | action, draft, answers e move facoltativi | Avvio, ripresa, modifica e conferma della [bozza portabile](specs/project-wizard.md) |
 | `frame_plan` | spec | Comandi deterministici e limiti |
 | `frame_build` | spec | Percorsi dei nuovi artefatti e stato |

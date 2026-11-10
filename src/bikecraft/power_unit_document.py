@@ -1,12 +1,32 @@
 """Portable inputs for the crank-referenced power-unit study."""
+import math
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from . import native_runtime
 from .assembly import AssemblyDocument, load_project
 from .models import StrictModel
 from .specifications import SpecDocument
+
+
+class MountingSupport(StrictModel):
+    """Explicit plate and hole parameters for the resolved motor mount pair."""
+    plate_length_mm: float = Field(gt=0, strict=True)
+    plate_height_mm: float = Field(gt=0, strict=True)
+    plate_thickness_mm: float = Field(gt=0, strict=True)
+    hole_diameter_mm: float = Field(gt=0, strict=True)
+    hole_axis: tuple[float, float, float] = (0, 1, 0)
+
+    @model_validator(mode='after')
+    def valid_support(self):
+        if not all(math.isfinite(component) for component in self.hole_axis):
+            raise ValueError('Mounting hole axis must be finite')
+        if not math.sqrt(sum(component * component for component in self.hole_axis)) > 1e-9:
+            raise ValueError('Mounting hole axis must be non-degenerate')
+        if self.hole_diameter_mm >= min(self.plate_length_mm, self.plate_height_mm):
+            raise ValueError('Mounting hole diameter does not fit the plate')
+        return self
 
 
 class PowerUnitStudyDocument(StrictModel):
@@ -17,6 +37,7 @@ class PowerUnitStudyDocument(StrictModel):
     battery_preset: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     housing_preset: dict[str, Any] | None = Field(default=None, exclude_if=lambda value: value is None)
+    mounting_support: MountingSupport | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator('study_document_version', mode='before')
     @classmethod
@@ -52,7 +73,8 @@ def _check_housing_binding(configuration, preset):
         raise ValueError('Housing dimensions differ from the preset; remove the binding or reapply the preset')
 
 
-def create_power_unit_document(document, configuration=None, *, battery_preset=None, housing_preset=None):
+def create_power_unit_document(document, configuration=None, *, battery_preset=None, housing_preset=None,
+                               mounting_support=None):
     """Capture the frame or assembly and every resolved study parameter."""
     source = load_project(document)
     payload = {'document': source.model_dump(mode='json')}
@@ -67,7 +89,7 @@ def create_power_unit_document(document, configuration=None, *, battery_preset=N
         _check_housing_binding(result['configuration'], housing_preset)
     return PowerUnitStudyDocument(study_document_version=1, kind='power_unit', document=source,
                                   configuration=result['configuration'], battery_preset=battery_preset,
-                                  housing_preset=housing_preset)
+                                  housing_preset=housing_preset, mounting_support=mounting_support)
 
 
 def load_power_unit_document(payload):

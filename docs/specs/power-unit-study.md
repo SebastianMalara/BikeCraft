@@ -112,7 +112,36 @@ fino al ricalcolo. Verificati tastiera, recupero, salvataggio e riapertura
 su desktop, a 390 px e in reflow a 720 px. Focus e ricalcolo verificati
 anche a zoom reale Chrome 200%. Screen reader non provato.
 
-P84 resta parziale. Restano interfacce di prodotto con staffe e forature, corpi reali o integrati nell’obliquo, verifiche di montaggio e confronto diretto con Pro. [Gearbox in BikeCAD](https://www.bikecad.ca/pinion) · [Motore e batteria in BikeCAD](https://www.bikecad.ca/shimano_steps) · [Motore integrato in BikeCAD](https://www.bikecad.ca/vinka)
+### Supporto di montaggio opt-in
+
+Il documento può includere `mounting_support` con quote esplicite della
+piastra e dei fori:
+
+```json
+{"plate_length_mm": 120, "plate_height_mm": 30,
+ "plate_thickness_mm": 6, "hole_diameter_mm": 8, "hole_axis": [0, 1, 0]}
+```
+
+Il profilo FreeCAD `power-unit-mount-plate-v1` usa la posa e le due coppie
+`mount_pairs` già risolte dal solver. Verifica che lo stato sia `aligned`, che
+le coppie siano entro la tolleranza dichiarata e coincidenti fra riferimento
+unit e frame, che i fori siano complanari all'asse scelto e che ciascun foro
+stia dentro la piastra. I centri dei fori e l'interasse sono quindi derivati
+dai riferimenti, non da quote vendor.
+
+La fixture [`power-unit-mount-interface-study.json`](../../examples/power-unit-mount-interface-study.json)
+esporta un solo corpo `power_unit_mount_plate`: 120×30×6 mm, due fori Ø8 con
+assi `[0,1,0]`, centri `[50,38,12]` e `[-42,38,8]`, interasse
+`92,0869 mm`. FreeCAD 1.1.4 riapre FCStd e STEP con un solido; i datum
+`mounting_hole_1`, `mounting_hole_2`, `mounting_plane` e `crank_axis` restano
+separati dal corpo. Non vengono modellati motore, staffe del telaio, viti,
+filetti, saldature, interferenze, resistenza o fabbricabilità. La piastra è un
+modello nominale, non una verifica di montaggio o compatibilità con un prodotto
+commerciale.
+
+P84 resta parziale. Restano interfacce di prodotto con staffe e forature
+specifiche, corpi reali o integrati nell’obliquo, verifiche di montaggio e
+confronto diretto con Pro. [Gearbox in BikeCAD](https://www.bikecad.ca/pinion) · [Motore e batteria in BikeCAD](https://www.bikecad.ca/shimano_steps) · [Motore integrato in BikeCAD](https://www.bikecad.ca/vinka)
 
 ### Involucro riutilizzabile
 
