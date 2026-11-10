@@ -24,13 +24,13 @@ limiti dichiarati e non vengono usati per promuovere o chiudere #20.
 
 | Topologia | Fixture salvata | Prova effettiva | Canale | Copertura costruttiva | Lacuna per «completa» |
 | --- | --- | --- | --- | --- | --- |
-| Step-through | [`step-through-study.json`](../../examples/step-through-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py) | `frame.connectivity`, `project.connectivity` core/CLI/MCP | Nessuna prova CAD dedicata standalone; è usato solo come base del cargo, quindi il piano frame non viene promosso | **Sì, criterio 4**: manca una prova costruttiva dedicata; l'uso come base cargo non basta |
+| Step-through | [`step-through-study.json`](../../examples/step-through-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py), [`test_freecad_step.py`](../../tests/test_freecad_step.py) | Core/CLI/MCP per connettività; FreeCAD reale per STEP | Profilo `frame`: 9 solidi riaperti e confrontati | Nessuna lacuna nella prova di export di questa fixture |
 | Mixte base | [`mixte-study.json`](../../examples/mixte-study.json) | [`test_mixte_rails_real_cad_and_step_roundtrip`](../../tests/test_frame_topology.py) | `frame.connectivity`, CLI/MCP; SolidCraft/STEP | SolidCraft + STEP reali dei due longheroni (2 corpi verificati) | No per il criterio 4; FreeCAD dedicato non necessario |
 | Mixte con host/giunto | [`mixte-hosted-joint-study.json`](../../examples/mixte-hosted-joint-study.json), [`mixte-curved-host-study.json`](../../examples/mixte-curved-host-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py) (host/giunto, CLI/MCP) | `frame.connectivity`, CLI/MCP | Nessuna prova CAD dedicata | **Sì, criterio 4**: il grafo nominale non ha ancora un artefatto costruttivo |
 | Mixte con foderi dichiarati | [`mixte-rear-stay-study.json`](../../examples/mixte-rear-stay-study.json) | [`test_freecad_mixte_rear.py`](../../tests/test_freecad_mixte_rear.py) | CLI/MCP FreeCAD | FreeCAD + STEP: 12 corpi, inventario e volumi verificati | No per il criterio 4; giunti e prodotto restano fuori perimetro |
 | Telaio aperto ramificato | [`open-branched-frame-study.json`](../../examples/open-branched-frame-study.json) | [`test_open_branched_fixture_cad_native_and_step`](../../tests/test_frame_topology.py) | `frame.connectivity`, CLI/MCP; SolidCraft/STEP | SolidCraft + STEP dei membri dichiarati | No per il criterio 4; FreeCAD dedicato assente |
 | Senza piantone | [`seat-tube-less-connectivity-study.json`](../../examples/seat-tube-less-connectivity-study.json) | [`test_seat_tube_less.py`](../../tests/test_seat_tube_less.py) | `frame.connectivity`, `project.connectivity`; altre operazioni rifiutate | **Nessuna**: la guardia impedisce l'export | **Sì, criterio 4**: resta solo connettività; il beam senza piantone è una topologia separata, non un sostituto |
-| Giunto su membri personalizzati | [`custom-joint-frame-study.json`](../../examples/custom-joint-frame-study.json) | [`test_custom_joint_frame.py`](../../tests/test_custom_joint_frame.py) | Core/CLI/MCP nominale | Nessuna prova CAD dedicata | **Sì, criterio 4**: giunto nominale senza corpo o artefatto costruttivo |
+| Giunto su membri personalizzati | [`custom-joint-frame-study.json`](../../examples/custom-joint-frame-study.json) | [`test_custom_joint_frame.py`](../../tests/test_custom_joint_frame.py), [`test_freecad_step.py`](../../tests/test_freecad_step.py) | Core/CLI/MCP nominale; FreeCAD reale per STEP | Profilo `frame`: 11 solidi riaperti e confrontati | La prova non verifica il contatto fisico al giunto |
 
 ### Tandem, cargo, motore
 
@@ -79,7 +79,7 @@ mantiene le due righe separate.
 | Grafo telaio generico senza assumere un solo triangolo | **Parziale** | [`frame-topology.md`](frame-topology.md); [`general-graph.md`](general-graph.md); `crates/bikecraft-core/src/connectivity.rs` | Il documento telaio ha ancora ruoli e ospiti enumerati; il grafo arbitrario è solo host/standalone e non è core/WASM |
 | Cinematica cargo separata dal caso bici normale | **Soddisfatto nel perimetro nominale** | [`bakfiets-study.md`](bakfiets-study.md); [`test_bakfiets.py`](../../tests/test_bakfiets.py); [`test_bakfiets_cad.py`](../../tests/test_bakfiets_cad.py) | Cerniere, finecorsa, collisioni e corsa completa restano fuori, ma non sono criteri espliciti |
 | Interfacce motore documentate | **Soddisfatto nel perimetro dichiarato** | [`power-unit-study.md`](power-unit-study.md); [`test_power_unit_mount_interface.py`](../../tests/test_power_unit_mount_interface.py) | Supporto reale, viti, filetti, motore e compatibilità commerciale non sono modellati; sono idee future, non criteri espliciti |
-| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | Restano senza prova costruttiva: step-through standalone, mixte host/giunto, seatless, custom-joint e beam hosted. Inoltre il grafo standalone non è nativo |
+| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | La riapertura STEP copre step-through e custom-joint; restano i limiti documentati per il giunto custom, il mixte hosted, il seatless e il beam hosted. Inoltre il grafo standalone non è nativo |
 
 ## Formato comune `nominal_graph`
 
@@ -105,14 +105,7 @@ per FreeCAD e `BIKECRAFT_INTEGRATION=1` per SolidCraft.
 
 ## Prossimo cambiamento unico proposto
 
-**Aggiungere una prova costruttiva dedicata per le varianti telaio già
-supportate che oggi ne sono prive** (step-through standalone e custom-joint;
-se il piano `frame` le rifiuta, registrare il confine invece di aggiungere
-geometria). È il cambiamento con più impatto perché copre più righe del
-criterio 4 usando il piano frame/SolidCraft esistente, senza inventare membri,
-giunti o saldature. Mixte hosted/curved e beam hosted restano il passo
-successivo; il seatless richiede ancora un modello materiale completo e non
-viene promosso da questa modifica.
+**Estendere la copertura CAD del telaio senza piantone** a partire dalla fixture salvata. Oggi la guardia del documento consente solo la connettività: una regressione di export non basta. La geometria esportata dovrà contenere soltanto i membri dichiarati, senza introdurre un piantone proxy.
 
 ## Fuori perimetro (idee future, non criteri #20)
 
