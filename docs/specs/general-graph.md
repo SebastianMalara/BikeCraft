@@ -49,21 +49,25 @@ Il loader rifiuta senza modificare il documento:
 `bikecraft project-connectivity file.json --kind graph` e MCP
 `project_connectivity` con `kind: graph` restituiscono lo stesso rapporto.
 Un file salvato seleziona il tipo anche senza `--kind`; un tipo diverso, una
-configurazione o un angolo vengono rifiutati. Il percorso è nell'host Python:
-non è un'operazione core/WASM.
+configurazione o un angolo vengono rifiutati. Il contratto di validazione e
+rapporto è implementato in Rust ed è esposto da `project.connectivity kind:
+graph`; CLI, MCP e `engine.execute` WASM usano la stessa implementazione. Il
+FreeCAD resta un servizio host che consuma il rapporto risolto, senza una
+seconda validazione Python.
 
 Il rapporto contiene `members`, `connections`, `anchors`, `declared_joints`,
 `datums`, `components` e `status`. `members[].cad_body` è null e
 `members[].kind` è `declared_member`: nessun corpo CAD viene inventato. Il
 campo `nominal_graph` coincide con `graph`; gli output dei telai e degli studi
-esistenti restano invariati.
+esistenti restano invariati. Il target WASM compila e i casi vengono generati
+per `engine.execute`; la parità browser resta da eseguire.
 
 ## Ambito e limiti
 
 Il grafo è **nominale**: non dimostra contatto, saldatura, interferenza,
 resistenza, fabbricazione o un telaio completo. L'export FreeCAD/STEP è un
-servizio host per i soli membri dichiarati; non è un'operazione core/WASM e non
-integra le analisi del telaio. Il documento telaio ordinario continua a usare i
+servizio host per i soli membri dichiarati; usa il rapporto core ma non integra
+le analisi del telaio. Il documento telaio ordinario continua a usare i
 propri ruoli e le proprie guardie.
 La fixture di riferimento è
 [`examples/general-graph-study.json`](../../examples/general-graph-study.json);
@@ -74,8 +78,9 @@ le prove sono in `tests/test_general_graph.py`.
 Il documento riduce la dipendenza del **nuovo** grafo dai membri fissi e dagli
 ospiti enumerati: non assume triangolo, piantone o scatola movimento. Non
 trasforma però il documento telaio esistente in un grafo generale e non
-fornisce core/WASM, giunti fisici o fixture costruttive con contatti e
-resistenza. Il criterio del grafo generale resta quindi **parziale**, e il
+fornisce giunti fisici o fixture costruttive con contatti e resistenza. Il
+contratto grafo è ora core/WASM; il criterio del grafo telaio generale resta
+**parziale** perché il documento telaio conserva ruoli e ospiti enumerati, e il
 criterio delle fixture complete resta aperto. #20 non viene chiusa da questo
 percorso nominale.
 
@@ -99,7 +104,7 @@ creati piantone, scatola movimento, foderi o altri membri telaio. CLI e MCP
 `freecad_build`/`freecad_step` usano lo stesso piano.
 
 Restano fuori saldature, contatti, interferenze, resistenza e fabbricazione.
-Il profilo è host-only: non è un'operazione core/WASM e non trasforma il
+Il profilo CAD è host-only, ma legge il rapporto del core; non trasforma il
 documento telaio in un grafo generale.
 
 ## Giunto coassiale di testa

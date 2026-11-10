@@ -179,6 +179,21 @@ def main():
         {'kind':'frame','document':documents['datum_joint_single']})
     add('project-connectivity-seatless', 'project.connectivity',
         {'kind':'frame','document':seatless})
+    general_graph = json.loads((ROOT / 'examples/general-graph-study.json').read_text())
+    coaxial_graph = json.loads((ROOT / 'examples/general-graph-coaxial-joint-study.json').read_text())
+    add('project-connectivity-general-graph', 'project.connectivity',
+        {'kind':'graph','document':general_graph})
+    add('project-connectivity-general-graph-coaxial', 'project.connectivity',
+        {'kind':'graph','document':coaxial_graph})
+    overflow_graph = copy.deepcopy(general_graph)
+    overflow_graph['datums'][0]['origin_mm'] = [1e308, 0, 0]
+    overflow_graph['members'][0]['start']['offset_mm'] = [1e308, 0, 0]
+    add('project-connectivity-general-graph-overflow', 'project.connectivity',
+        {'kind':'graph','document':overflow_graph})
+    invalid_joint = copy.deepcopy(coaxial_graph)
+    invalid_joint['members'][1]['diameter_mm'] = 42
+    add('project-connectivity-general-graph-joint-mismatch', 'project.connectivity',
+        {'kind':'graph','document':invalid_joint})
     for label, operation, payload in (
         ('project-power-unit-seatless', 'project.power_unit',
          {'document':seatless,'configuration':{}}),

@@ -60,8 +60,8 @@ di chiusura #20.
 | Beam esplicito senza piantone | [`beam-seatless-export-study.json`](../../examples/beam-seatless-export-study.json) | [`test_freecad_beam_seatless.py`](../../tests/test_freecad_beam_seatless.py) | Beam host CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 8 membri dichiarati | No per il criterio 4; senza supporto posteriore |
 | Beam con supporto posteriore | [`beam-plate-path-study.json`](../../examples/beam-plate-path-study.json) | [`test_freecad_beam_rear.py`](../../tests/test_freecad_beam_rear.py) | Beam host CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 9 membri del telaio; asse astratto come datum | No per il criterio 4; piastre generiche, niente mozzo/ruota |
 | Beam con giunto dichiarato | [`beam-hosted-joint-study.json`](../../examples/beam-hosted-joint-study.json) | [`test_frame_connectivity.py`](../../tests/test_frame_connectivity.py), [`test_freecad_hosted_fixtures.py`](../../tests/test_freecad_hosted_fixtures.py) | Beam host CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 9 corpi, estremi risolti; asse astratto come datum | CAD verificato; il nodo dichiarato non prova contatto fisico |
-| Grafo standalone nominale | [`general-graph-study.json`](../../examples/general-graph-study.json) | [`test_general_graph.py`](../../tests/test_general_graph.py), [`test_freecad_general_graph.py`](../../tests/test_freecad_general_graph.py) | **Solo host** CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 6 membri; datum separati, nessun solido per giunti | Non è `nominal_graph` nativo; manca core/WASM |
-| Grafo standalone con giunto coassiale | [`general-graph-coaxial-joint-study.json`](../../examples/general-graph-coaxial-joint-study.json) | [`test_general_graph_coaxial.py`](../../tests/test_general_graph_coaxial.py), [`test_freecad_general_graph_coaxial.py`](../../tests/test_freecad_general_graph_coaxial.py) | **Solo host** CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 4 corpi; facce anulari a contatto, volume comune zero | Non è `nominal_graph` nativo; un solo tipo di giunto |
+| Grafo standalone nominale | [`general-graph-study.json`](../../examples/general-graph-study.json) | [`test_general_graph.py`](../../tests/test_general_graph.py), [`test_freecad_general_graph.py`](../../tests/test_freecad_general_graph.py) | Core/CLI/MCP/WASM; FreeCAD CLI/MCP | FreeCAD + STEP: 6 membri; datum separati, nessun solido per giunti | Non è `nominal_graph` nativo; parità browser da eseguire |
+| Grafo standalone con giunto coassiale | [`general-graph-coaxial-joint-study.json`](../../examples/general-graph-coaxial-joint-study.json) | [`test_general_graph_coaxial.py`](../../tests/test_general_graph_coaxial.py), [`test_freecad_general_graph_coaxial.py`](../../tests/test_freecad_general_graph_coaxial.py) | Core/CLI/MCP/WASM; FreeCAD CLI/MCP | FreeCAD + STEP: 4 corpi; facce anulari a contatto, volume comune zero | Non è `nominal_graph` nativo; un solo tipo di giunto; browser da eseguire |
 
 ### CAD e contatti fisici
 
@@ -80,10 +80,10 @@ Sono due contratti distinti:
   `project_connectivity` chiama `nominal_graph.beam_nominal_graph` nell'host:
   il beam non è una composizione nativa Rust/WASM. Il campo non è un documento
   modificabile e non accetta membri arbitrari.
-- `kind: graph` è un **documento standalone** dell'host Python, con
-  `graph_version: 1`, `datums`, `joints` e `members` propri. CLI e MCP lo
-  selezionano con `project-connectivity --kind graph`; il core/WASM non lo
-  decodifica. Il suo export FreeCAD è `explicit-general-graph-v1`.
+- `kind: graph` è un **documento standalone**, con `graph_version: 1`,
+  `datums`, `joints` e `members` propri. La validazione e il rapporto vivono
+  nel core Rust; CLI, MCP e WASM lo selezionano con `kind: graph`. Il suo export
+  FreeCAD è `explicit-general-graph-v1` e consuma il rapporto core.
 
 Nessuna prova del grafo standalone viene promossa a `nominal_graph` nativo, e
 nessuna fixture nativa viene presentata come grafo generale. La matrice
@@ -93,7 +93,7 @@ mantiene le due righe separate.
 
 | Criterio esplicito | Stato | Evidenza | Residuo reale |
 | --- | --- | --- | --- |
-| Grafo telaio generico senza assumere un solo triangolo | **Parziale** | [`frame-topology.md`](frame-topology.md); [`general-graph.md`](general-graph.md); `crates/bikecraft-core/src/connectivity.rs` | Il documento telaio ha ancora ruoli e ospiti enumerati; il grafo arbitrario è solo host/standalone e non è core/WASM |
+| Grafo telaio generico senza assumere un solo triangolo | **Parziale** | [`frame-topology.md`](frame-topology.md); [`general-graph.md`](general-graph.md); `crates/bikecraft-core/src/general_graph.rs` | Il documento telaio ha ancora ruoli e ospiti enumerati; il grafo arbitrario è core/WASM ma standalone, non il documento telaio |
 | Cinematica cargo separata dal caso bici normale | **Soddisfatto nel perimetro nominale** | [`bakfiets-study.md`](bakfiets-study.md); [`test_bakfiets.py`](../../tests/test_bakfiets.py); [`test_bakfiets_cad.py`](../../tests/test_bakfiets_cad.py) | Cerniere, finecorsa, collisioni e corsa completa restano fuori, ma non sono criteri espliciti |
 | Interfacce motore documentate | **Soddisfatto nel perimetro dichiarato** | [`power-unit-study.md`](power-unit-study.md); [`test_power_unit_mount_interface.py`](../../tests/test_power_unit_mount_interface.py) | Supporto reale, viti, filetti, motore e compatibilità commerciale non sono modellati; sono idee future, non criteri espliciti |
 | Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | Il seatless ha solo il profilo conservativo dei membri materiali, non un telaio completo; il grafo standalone non è nativo. Il mixte curvo ha ora CAD verificato |
@@ -122,10 +122,10 @@ per FreeCAD e `BIKECRAFT_INTEGRATION=1` per SolidCraft.
 
 ## Prossimo cambiamento unico proposto
 
-**Portare il documento `kind: graph` nel core/WASM mantenendo lo stesso
-schema e le stesse prove host**, così il criterio del grafo generico non resta
-limitato a CLI/MCP. È il cambiamento con più impatto sul criterio 1; il
-seatless completo e i contatti fisici restano gap separati.
+**Completare il telaio seatless con un profilo materiale verificato**, non solo
+il sottoinsieme conservativo, così il criterio delle fixture complete non resta
+limitato ai membri anteriori e ai due extra. Il grafo è ora core/WASM; i
+contatti fisici restano un gap separato.
 
 ## Fuori perimetro (idee future, non criteri #20)
 

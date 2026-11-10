@@ -11,7 +11,8 @@ from mcp.client.stdio import stdio_client
 import pytest
 
 from bikecraft.freecad_plan import make_freecad_plan
-from bikecraft.general_graph import graph_connectivity, load_general_graph
+from bikecraft import native_runtime
+from bikecraft.general_graph import graph_connectivity
 from bikecraft.solidcraft import decode_result
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,9 +26,9 @@ def fixture():
 def test_coaxial_butt_reports_matching_annular_contact_without_physical_claims():
     document = fixture()
     before = copy.deepcopy(document)
-    graph, datums, joints, positions = load_general_graph(document)
     assert document == before
-    report = graph_connectivity(document)
+    report = native_runtime.run('project.connectivity', {
+        'kind': 'graph', 'document': document})['graph']
     assert report['status'] == 'nominal_connected'
     splice = next(row for row in report['declared_joints'] if row['id'] == 'splice')
     assert splice['type'] == 'coaxial_butt'
@@ -43,8 +44,9 @@ def test_coaxial_butt_reports_matching_annular_contact_without_physical_claims()
     assert 'no weld' in contact['note']
     nominal = next(row for row in report['declared_joints'] if row['id'] == 'crown')
     assert nominal['type'] == 'nominal' and nominal['contact'] is None
-    assert graph.datums[0].id == 'rear' and datums['rear'].id == 'rear'
-    assert positions['boom-rear'] == [(0, 0, 0), (400, 0, 0)]
+    assert {datum['id'] for datum in report['datums']} == {'rear', 'front'}
+    rear = next(member for member in report['members'] if member['id'] == 'boom-rear')
+    assert rear['start_mm'] == [0, 0, 0] and rear['end_mm'] == [400, 0, 0]
 
 
 def test_coaxial_butt_rejects_incompatible_member_geometry():
@@ -95,8 +97,8 @@ def test_resolved_geometry_must_be_finite_before_graph_or_cad():
     document['datums'][0]['origin_mm'] = [1e308, 0, 0]
     document['members'][0]['start']['offset_mm'] = [1e308, 0, 0]
     before = copy.deepcopy(document)
-    with pytest.raises(ValueError, match='finite'):
-        load_general_graph(document)
+    with pytest.raises(Exception, match='finite'):
+        native_runtime.run('project.connectivity', {'kind': 'graph', 'document': document})
     with pytest.raises(ValueError, match='finite'):
         graph_connectivity(document)
     with pytest.raises(ValueError, match='finite'):

@@ -16,10 +16,7 @@ def query_project_connectivity(payload):
             raise ValueError('Requested connectivity kind does not match the saved graph')
         if 'configuration' in payload or 'handlebar_deg' in payload:
             raise ValueError('Saved graphs already contain their datums and joints; remove overrides')
-        from .general_graph import graph_connectivity
-        graph = graph_connectivity(document)
-        return {'kind': 'graph', 'state': 'available', 'graph': graph,
-                'nominal_graph': graph}
+        return native_runtime.run('project.connectivity', {**payload, 'kind': 'graph'})
     if not isinstance(document, dict) or 'study_document_version' not in document:
         if 'kind' not in payload:
             raise ValueError('Select a connectivity kind for a frame or assembly document')

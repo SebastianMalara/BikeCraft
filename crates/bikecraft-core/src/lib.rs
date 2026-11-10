@@ -19,6 +19,7 @@ mod fenders;
 mod fit;
 mod fork_travel;
 pub mod frontend;
+mod general_graph;
 pub mod geometry;
 pub mod interfaces;
 mod lean;
@@ -401,11 +402,27 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 Some("bakfiets") => "project.bakfiets",
                 Some("tandem") => "project.tandem",
                 Some("power_unit") => "project.power_unit",
+                Some("graph") => {
+                    let document = object_member(p, "document")?;
+                    if p.get("configuration")
+                        .is_some_and(|value| !value.as_object().is_none_or(|map| map.is_empty()))
+                        || p.get("handlebar_deg").is_some()
+                    {
+                        return Err(CoreError::new(
+                            "validation_error",
+                            "/payload",
+                            "Saved graphs do not accept configuration or handlebar overrides",
+                        ));
+                    }
+                    let graph = general_graph::connectivity(document)?;
+                    return Ok(json!({"kind":"graph", "state":"available",
+                                     "graph":graph, "nominal_graph":graph}));
+                }
                 _ => {
                     return Err(CoreError::new(
                         "validation_error",
                         "/payload/kind",
-                        "Expected frame, bakfiets, tandem or power_unit",
+                        "Expected frame, bakfiets, tandem, power_unit or graph",
                     ))
                 }
             };

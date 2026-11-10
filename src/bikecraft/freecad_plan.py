@@ -359,26 +359,25 @@ def _explicit_rear_bodies(rear):
 
 
 def _graph_freecad_plan(document):
-    """Export only the members declared by the general graph document."""
-    from .general_graph import graph_connectivity, load_general_graph
-
-    graph, datums, _joints, positions = load_general_graph(document)
-    report = graph_connectivity(document)
+    """Export only the members resolved by the Rust general-graph contract."""
+    report = native_runtime.run('project.connectivity', {
+        'kind': 'graph', 'document': document})['graph']
     bodies = [
-        _constant_tube(member.id, {'radius': None,
-                                   'points': [positions[member.id][0], positions[member.id][1]]},
-                       member.diameter_mm, member.wall_mm)
-        for member in graph.members
+        _constant_tube(member['id'], {'radius': None,
+                                      'points': [member['start_mm'], member['end_mm']]},
+                       member['diameter_mm'], member['wall_mm'])
+        for member in report['members']
     ]
-    if {body['name'] for body in bodies} != {member.id for member in graph.members}:
+    names = {body['name'] for body in bodies}
+    if names != {member['id'] for member in report['members']}:
         raise ValueError('FreeCAD general graph body inventory differs from the declared members.')
     return {
-        'version': 1, 'units': 'mm', 'label': graph.name,
+        'version': 1, 'units': 'mm', 'label': document.get('name'),
         'profile': 'explicit-general-graph-v1',
-        'datums': {datum.id: {'origin_mm': list(datum.origin_mm),
-                              'x_axis': list(unit(datum.x_axis)),
-                              'z_axis': list(unit(datum.z_axis))}
-                   for datum in graph.datums},
+        'datums': {datum['id']: {'origin_mm': datum['origin_mm'],
+                                 'x_axis': list(unit(datum['x_axis'])),
+                                 'z_axis': list(unit(datum['z_axis']))}
+                   for datum in report['datums']},
         'bodies': bodies,
         'joints': report['declared_joints'],
         'limitations': [

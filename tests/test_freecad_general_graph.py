@@ -12,7 +12,7 @@ import pytest
 
 from bikecraft.freecad_export import build_freecad, build_freecad_step
 from bikecraft.freecad_plan import make_freecad_plan
-from bikecraft.general_graph import load_general_graph
+from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,19 +26,23 @@ def fixture():
 def test_general_graph_plan_uses_members_only_and_resolved_endpoints():
     document = fixture()
     before = FIXTURE.read_text()
-    graph, datums, joints, positions = load_general_graph(document)
+    report = native_runtime.run('project.connectivity', {
+        'kind': 'graph', 'document': document})['graph']
     plan = make_freecad_plan(document)
     assert plan['profile'] == 'explicit-general-graph-v1'
-    assert {body['name'] for body in plan['bodies']} == {member.id for member in graph.members}
-    assert not {body['name'] for body in plan['bodies']} & set(datums)
-    assert not {body['name'] for body in plan['bodies']} & set(joints)
-    assert set(plan['datums']) == set(datums)
+    members = {member['id']: member for member in report['members']}
+    assert {body['name'] for body in plan['bodies']} == set(members)
+    assert not {body['name'] for body in plan['bodies']} & {
+        datum['id'] for datum in report['datums']}
+    assert not {body['name'] for body in plan['bodies']} & {
+        joint['id'] for joint in report['declared_joints']}
+    assert set(plan['datums']) == {datum['id'] for datum in report['datums']}
     by_id = {body['name']: body for body in plan['bodies']}
-    for member in graph.members:
-        body = by_id[member.id]
-        assert body['start'] == positions[member.id][0]
-        assert body['end'] == positions[member.id][1]
-        assert body['profile'][0][1] * 2 == pytest.approx(member.diameter_mm)
+    for name, member in members.items():
+        body = by_id[name]
+        assert body['start'] == member['start_mm']
+        assert body['end'] == member['end_mm']
+        assert body['profile'][0][1] * 2 == pytest.approx(member['diameter_mm'])
     assert FIXTURE.read_text() == before
 
 
@@ -46,15 +50,17 @@ def test_general_graph_plan_uses_members_only_and_resolved_endpoints():
                     reason='Requires a local FreeCAD Python runtime')
 def test_real_freecad_general_graph_fcstd_and_step(tmp_path):
     document = fixture()
-    graph, _, _, positions = load_general_graph(document)
+    report = native_runtime.run('project.connectivity', {
+        'kind': 'graph', 'document': document})['graph']
     native = build_freecad(document, tmp_path / 'graph.FCStd')
     assert native['profile'] == 'explicit-general-graph-v1'
     assert len(native['bodies']) == 6
-    assert set(native['bodies']) == {member.id for member in graph.members}
-    for member in graph.members:
-        length = math.dist(positions[member.id][0], positions[member.id][1])
-        volume = math.pi * member.wall_mm * (member.diameter_mm - member.wall_mm) * length
-        assert native['bodies'][member.id]['volume_mm3'] == pytest.approx(volume, rel=1e-6)
+    members = {member['id']: member for member in report['members']}
+    assert set(native['bodies']) == set(members)
+    for name, member in members.items():
+        length = math.dist(member['start_mm'], member['end_mm'])
+        volume = math.pi * member['wall_mm'] * (member['diameter_mm'] - member['wall_mm']) * length
+        assert native['bodies'][name]['volume_mm3'] == pytest.approx(volume, rel=1e-6)
     step = build_freecad_step(document, tmp_path / 'graph.step')
     assert step['profile'] == native['profile'] and step['units'] == 'mm'
     assert step['solid_count'] == step['validated_bodies'] == 6

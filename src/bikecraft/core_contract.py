@@ -10,7 +10,7 @@ MiterCadJoint = Literal['top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb
                         'seat_left_dropout', 'seat_drive_dropout', 'chain_left_dropout', 'chain_drive_dropout',
                         'seat_bridge_drive', 'seat_bridge_left', 'chain_bridge_drive', 'chain_bridge_left']
 MiterStudyJoint = MiterCadJoint
-ConnectivityKind = Literal['frame', 'bakfiets', 'tandem', 'power_unit']
+ConnectivityKind = Literal['frame', 'bakfiets', 'tandem', 'power_unit', 'graph']
 MiterCncJoint = MiterStudyJoint
 
 
