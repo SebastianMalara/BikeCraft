@@ -1272,6 +1272,7 @@ miterDownload.addEventListener("click", async () => {
 for (const kind of tubeKinds) tubeKind.add(localizedOption("tube.kind." + kind, kind));
 const massItem = $("#mass-item");
 const attachMass = $("#attach-mass");
+const riderMassItem = $("#rider-mass-item");
 let massReport, massEdit;
 let massRows = new Map();
 const frontEndDetails = $("#front-end-details");
@@ -2191,20 +2192,37 @@ function setMassError(message = "", dialog = false) {
   error.hidden = !message;
 }
 
-function selectMassItem(key = massItem.value) {
-  massItem.value = massRows.has(key) ? key : massRows.keys().next().value ?? "";
-  const row = massRows.get(massItem.value);
-  const selected = $("#mass-item-status");
-  selected.dataset.status = row ? massDisplayStatus(row) : "";
+const isRiderLoad = (row) => row?.type === "load" && row.category === "rider";
+const massSelectable = (key) => massRows.has(key) && !isRiderLoad(massRows.get(key));
+
+function massItemSummary(row) {
   const basis = row?.record?.basis;
   const grams = row?.unit_mass_g ?? row?.record?.mass_g;
-  selected.textContent = row ? [
+  return [
     text("mass.state." + massDisplayStatus(row)),
     basis ? text("mass.basis." + basis) : null,
     Number.isFinite(grams) ? text("mass.perUnit", {grams:decimal(grams, 1)}) : null,
     row.quantity > 1 ? text("mass.quantitySummary", {quantity:number(row.quantity, 0)}) : null, row.variant,
     row.record?.source ? text("mass.sourceSummary", {source:row.record.source}) : null,
-  ].filter(Boolean).join(" · ") : text("mass.empty");
+  ].filter(Boolean).join(" · ");
+}
+
+// The rider's mass entries are the same bill-of-materials loads; Ciclista is their only editor.
+function selectRiderMass(key = riderMassItem.value) {
+  const options = [...riderMassItem.options].map(({value}) => value);
+  riderMassItem.value = options.includes(key) ? key : options[0] ?? "";
+  const row = massRows.get(riderMassItem.value);
+  const selected = $("#rider-mass-item-status");
+  selected.dataset.status = row ? massDisplayStatus(row) : "";
+  selected.textContent = row ? massItemSummary(row) : text("rider.mass.empty");
+}
+
+function selectMassItem(key = massItem.value) {
+  massItem.value = massSelectable(key) ? key : [...massItem.options][0]?.value ?? "";
+  const row = massRows.get(massItem.value);
+  const selected = $("#mass-item-status");
+  selected.dataset.status = row ? massDisplayStatus(row) : "";
+  selected.textContent = row ? massItemSummary(row) : text("mass.empty");
   $("#reconfirm-mass").hidden = row?.status !== "stale" || row.type !== "inventory";
   $("#remove-mass-item").hidden = row?.type !== "load";
 }
@@ -2213,10 +2231,13 @@ function syncMassReport(report, resetInputs) {
   massReport = report;
   attachMass.hidden = Boolean(report);
   $("#mass-details").hidden = !report;
+  $("#rider-mass-setup").hidden = Boolean(report);
+  $("#rider-mass-body").hidden = !report;
   setMassError();
   if (resetInputs || !report) {
     massRows = new Map();
     massItem.replaceChildren();
+    riderMassItem.replaceChildren();
     for (const details of massPanel.querySelectorAll("details")) details.open = false;
   }
   if (report) renderMassReport(report);
@@ -2224,8 +2245,10 @@ function syncMassReport(report, resetInputs) {
 
 function renderMassReport(report) {
   const previous = massItem.value;
+  const previousRider = riderMassItem.value;
   massRows = new Map();
   massItem.replaceChildren();
+  riderMassItem.replaceChildren();
   for (const [type, title, rows] of [
     ["inventory", "mass.inventory", report.inventory],
     ["orphan", "mass.orphans", report.orphan_components],
@@ -2238,13 +2261,16 @@ function renderMassReport(report) {
       const key = type + ":" + row.id;
       const item = {...row, type};
       massRows.set(key, item);
-      group.append(new Option(massRowLabel(item) + " · " + text("mass.state." + massDisplayStatus(row)), key));
+      const option = new Option(massRowLabel(item) + " · " + text("mass.state." + massDisplayStatus(row)), key);
+      if (isRiderLoad(item)) riderMassItem.append(option);
+      else group.append(option);
     }
-    massItem.append(group);
+    if (group.children.length) massItem.append(group);
   }
   selectMassItem(previous);
+  selectRiderMass(previousRider);
   const hasEntries = (key) => key === "bike" || key === "combined" || report.loads.some((row) => row.category === key);
-  massDefinitionList($("#mass-summary"), massGroups.map(key => {
+  const groupSummary = key => {
     const label = text("mass.group." + key);
     if (!hasEntries(key)) return [label, text("mass.noEntries")];
     const group = report.groups[key];
@@ -2254,7 +2280,9 @@ function renderMassReport(report) {
     const stale = group.stale_count ? text("mass.staleCount", {count:number(group.stale_count, 0)}) : "";
     return [label, [text("mass.known", {mass:kg(group.known_mass_g)}), text("mass.unknownTotal"), missing, stale]
       .filter(Boolean).join(" · ")];
-  }));
+  };
+  massDefinitionList($("#mass-summary"), massGroups.map(groupSummary));
+  massDefinitionList($("#rider-mass-summary"), [groupSummary("rider")]);
   const center = (group) => group.center_of_mass_mm
     ? group.center_of_mass_mm.map((value, index) => ["X", "Y", "Z"][index] + " " + decimal(value, 1)).join(" · ") + " mm"
     : text("mass.insufficient");
@@ -2283,6 +2311,12 @@ function syncMassControls(ready) {
   massSupport.setReady(ready && Boolean(massReport));
   massItem.disabled = !massReport;
   $("#edit-mass").disabled = !ready || !item || item.type === "orphan";
+  const riderItem = massRows.get(riderMassItem.value);
+  $("#rider-mass-enable").disabled = !ready;
+  riderMassItem.disabled = !massReport || !riderMassItem.options.length;
+  $("#rider-mass-add").disabled = !ready || !massReport;
+  $("#rider-mass-edit").disabled = !ready || !riderItem;
+  $("#rider-mass-remove").disabled = !ready || !riderItem;
   $("#reconfirm-mass").disabled = !ready;
   $("#remove-mass-item").disabled = !ready;
   for (const id of ["add-mass-item", "mass-report-json", "mass-report-csv"]) $("#" + id).disabled = !ready || !massReport;
@@ -2297,17 +2331,19 @@ function syncMassEditorFields() {
   $("#mass-center-fields").hidden = !$("#mass-center-basis").value;
 }
 
-function openMassEditor(row = null) {
-  massEdit = {key: massItem.value, row};
+function openMassEditor(row = null, rider = false) {
+  massEdit = {key: rider ? riderMassItem.value : massItem.value, row, rider};
   const record = row?.record;
   const load = !row || row.type === "load";
-  bindMessage($("#mass-editor-title"), row ? "mass.editTitle" : "mass.add", () => ({
+  bindMessage($("#mass-editor-title"), row ? "mass.editTitle" : rider ? "rider.mass.add" : "mass.add", () => ({
     item:row ? massRowLabel(row) : "",
   }));
   $("#mass-extra-fields").hidden = !load;
+  // A rider entry keeps its category; the picker is only for the other loads.
+  $("#mass-category-field").hidden = rider;
   $("#mass-quantity-field").hidden = !load;
   for (const [id, value] of Object.entries({
-    label: load ? row?.label : null, category: load ? row?.category ?? "extra_component" : null,
+    label: load ? row?.label : null, category: load ? (rider ? "extra_component" : row?.category ?? "extra_component") : null,
     basis: record?.basis ?? "declared", value: record?.mass_g, source: record?.source,
     quantity: record?.quantity ?? 1, variant: record?.variant, uncertainty: record?.mass_uncertainty_g,
     "center-basis": record?.center_basis, "center-source": record?.center_source,
@@ -4037,6 +4073,19 @@ massItem.addEventListener("change", () => {
 });
 $("#edit-mass").addEventListener("click", () => openMassEditor(massRows.get(massItem.value)));
 $("#add-mass-item").addEventListener("click", () => openMassEditor());
+riderMassItem.addEventListener("change", () => {
+  selectRiderMass();
+  syncControls();
+});
+$("#rider-mass-enable").addEventListener("click", () =>
+  commitMassChanges({}, {id:"mass.enabled"}, () => riderMassItem.focus()));
+$("#rider-mass-add").addEventListener("click", () => openMassEditor(null, true));
+$("#rider-mass-edit").addEventListener("click", () => openMassEditor(massRows.get(riderMassItem.value), true));
+$("#rider-mass-remove").addEventListener("click", () => {
+  const row = massRows.get(riderMassItem.value);
+  const loads = documentState.mass_properties.loads.filter(({id}) => id !== row.id);
+  commitMassChanges({loads}, {id:"mass.removed"}, () => riderMassItem.focus());
+});
 $("#reconfirm-mass").addEventListener("click", () => {
   const row = massRows.get(massItem.value);
   commitMassChanges({reconfirm_components: [row.id]}, {id:"mass.reconfirmed"}, () => massItem.focus());
@@ -4072,7 +4121,7 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
     } else {
       const load = {
         id: row?.id ?? "load_" + crypto.randomUUID(), label: massValue("label", true),
-        category: massValue("category", true), record,
+        category: massEdit.rider ? "rider" : massValue("category", true), record,
       };
       const existing = documentState.mass_properties?.loads ?? [];
       changes = {loads: row ? existing.map((item) => item.id === row.id ? load : item) : [...existing, load]};
@@ -4085,9 +4134,10 @@ $("#mass-editor-form").addEventListener("submit", (event) => {
   setMassError("", true);
   commitMassChanges(changes, {id:row ? "mass.applied" : "mass.added"}, () => {
     if (massEditor.open) massEditor.close();
-    selectMassItem(selection);
+    if (massEdit.rider) selectRiderMass(selection);
+    else selectMassItem(selection);
     syncControls();
-    massItem.focus();
+    (massEdit.rider ? riderMassItem : massItem).focus();
   }, (error) => {
     if (!massEditor.open) massEditor.showModal();
     setMassError(error.message, true);
@@ -4113,7 +4163,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {

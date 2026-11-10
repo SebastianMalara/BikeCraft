@@ -303,6 +303,8 @@ Campi, stato e recupero seguono la SOP; input non validi non sostituiscono il do
 
 Il gruppo «Distinta e masse» parte chiuso. Mostra completezza e subtotali; la selezione di una riga apre un dialogo con massa e fonte in primo piano. Quantità, variante, incertezza, baricentro e volume/materiale si aprono quando servono. L’utente può aggiungere ciclista, carico e altri componenti; un record reso obsoleto da una modifica richiede una riconferma esplicita per quella riga. Non viene ricalcolata silenziosamente una massa da un ingombro di studio.
 
+La massa del ciclista è un dato del ciclista: si aggiunge, modifica e rimuove solo in **Ciclista → Massa del ciclista**, con lo stesso dialogo e le stesse voci della distinta (categoria Ciclista). **Masse e carichi** ne mostra il riepilogo e i baricentri, non modificabili, e la voce non compare nell'elenco degli elementi modificabili né tra le categorie del dialogo di aggiunta. Il CSV e il rapporto JSON la includono come prima. Il riepilogo di Ciclista si aggiorna dopo ogni modifica e i testi seguono la lingua scelta.
+
 Gli errori conservano la bozza del dialogo e il focus; annulla/ripristina e JSON conservano i dati. Il report distingue totale completo, subtotale noto e incertezza sconosciuta. Il CSV protegge i testi che un foglio di calcolo potrebbe interpretare come formule. I download diretti conservano documento e analisi della stessa preview; quelli CAD appartengono alla revisione del job. La prova automatica include dati misurati/dichiarati/calcolati, volume qualificato, invalidazione, riconferma, carichi e quantità, riapertura, tastiera e mobile. Screen reader e zoom browser reale al 200% restano non verificati. [Contratto](mass-bom.md).
 
 

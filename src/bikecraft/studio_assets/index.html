@@ -579,6 +579,7 @@
               <div id="mass-details" hidden>
                 <p data-l10n="mass.intro">Masse unitarie in grammi e quantità dichiarate. Le voci mancanti restano visibili nella distinta.</p>
                 <dl id="mass-summary" class="mass-summary"></dl>
+                <p id="mass-rider-note" data-l10n="mass.riderNote">La massa del ciclista compare nel riepilogo e nei calcoli, ma si modifica in Ciclista.</p>
                 <label class="editor-label" for="mass-item" data-l10n="mass.item">Elemento della distinta</label>
                 <select id="mass-item" aria-describedby="mass-item-status"></select>
                 <p id="mass-item-status"></p>
@@ -596,7 +597,7 @@
                   <button id="open-mass-support" type="button" data-l10n="massSupport.title">Tolleranze degli appoggi</button>
                 </details>
                 <details id="mass-extra" class="advanced-controls">
-                  <summary data-l10n="mass.extra">Componenti extra, ciclista e carichi</summary>
+                  <summary data-l10n="mass.extra">Componenti extra e carichi</summary>
                   <p data-l10n="mass.extraHelp">Aggiungi una voce alla distinta e completa i dati quando li hai rilevati.</p>
                   <button id="add-mass-item" type="button" data-l10n="mass.add">Aggiungi elemento</button>
                 </details>
@@ -719,6 +720,26 @@
       <h3 id="rider-shoes-title" data-l10n="rider.shoes">Scarpe e tacchette</h3>
       <p id="rider-shoes-setup" data-l10n="rider.shoesSetup">Aggiungi una trasmissione per impostare scarpe e tacchette.</p>
       <div id="rider-shoes-slot"></div>
+    </section>
+    <section id="rider-mass" class="group" aria-labelledby="rider-mass-title">
+      <h3 id="rider-mass-title" data-l10n="rider.mass.title">Massa del ciclista</h3>
+      <p data-l10n="rider.mass.help">È lo stesso dato della distinta: Masse e carichi ne mostra il riepilogo, non modificabile.</p>
+      <div id="rider-mass-setup">
+        <p data-l10n="rider.mass.setup">Per registrare la massa del ciclista serve l’analisi masse.</p>
+        <button id="rider-mass-enable" type="button" disabled data-l10n="mass.enable">Attiva analisi masse</button>
+      </div>
+      <div id="rider-mass-body" hidden>
+        <dl id="rider-mass-summary" class="mass-summary"></dl>
+        <label class="editor-label" for="rider-mass-item" data-l10n="rider.mass.item">Voce del ciclista</label>
+        <select id="rider-mass-item" aria-describedby="rider-mass-item-status"></select>
+        <p id="rider-mass-item-status"></p>
+        <div class="actions">
+          <button id="rider-mass-add" type="button" disabled data-l10n="rider.mass.add">Aggiungi massa del ciclista</button>
+          <button id="rider-mass-edit" type="button" disabled data-l10n="mass.edit">Modifica dati</button>
+          <button id="rider-mass-remove" type="button" disabled data-l10n="mass.remove">Rimuovi elemento</button>
+        </div>
+      </div>
+      <p id="rider-mass-error" class="dialog-error" hidden></p>
     </section>
   </section>
   <dialog id="rack-dialog" aria-labelledby="rack-title" aria-describedby="rack-help">
@@ -2899,12 +2920,13 @@
         <div id="mass-extra-fields" hidden>
           <label class="editor-label" for="mass-label" data-l10n="mass.itemName">Nome elemento</label>
           <input id="mass-label" type="text">
-          <label class="editor-label" for="mass-category" data-l10n="mass.category">Categoria</label>
-          <select id="mass-category">
-            <option value="extra_component" data-l10n="mass.extraComponent">Componente extra</option>
-            <option value="rider" data-l10n="mass.group.rider">Ciclista</option>
-            <option value="cargo" data-l10n="mass.group.cargo">Carico</option>
-          </select>
+          <div id="mass-category-field">
+            <label class="editor-label" for="mass-category" data-l10n="mass.category">Categoria</label>
+            <select id="mass-category">
+              <option value="extra_component" data-l10n="mass.extraComponent">Componente extra</option>
+              <option value="cargo" data-l10n="mass.group.cargo">Carico</option>
+            </select>
+          </div>
         </div>
         <div class="input-grid">
           <label data-l10n="mass.basis">Base della massa

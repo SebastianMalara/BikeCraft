@@ -234,6 +234,8 @@ async function exerciseRiderPanel(page, label) {
   }
   assert.equal(await rider.locator('#rider-body-fields input').count() > 0, true);
   assert.equal(await rider.locator('#shoe-left-mounting').count(), 1);
+  assert.equal(await rider.locator('#rider-mass-enable').count(), 1, 'Ciclista owns the rider mass');
+  assert.equal(await page.locator('#panel-mass #rider-mass, #panel-mass #rider-mass-add').count(), 0);
   await assertNoHorizontalOverflow(page);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-rider-panel-${label}.png`)});
   // Real clicks: the survey opens from Ciclista and is the only anthropometry editor; Fit has no such route.
@@ -5815,15 +5817,35 @@ async function exerciseMassEnglish(page) {
     page.getByRole('button',{name:'Download JSON report',exact:true}).press('Enter')]);
   const data = JSON.parse(await fs.readFile(await report.path(),'utf8'));
   assert.deepEqual(data.document,edited.document);
+  // Rider mass lives in Rider (English), edits the same state, and the summary in Mass and loads follows.
+  await openPanel(page,'panel-rider','Enter');
+  await page.getByRole('heading',{name:'Rider mass',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add rider mass'}).press('Enter');
+  const riderEditor = page.getByRole('dialog',{name:'Add rider mass'});
+  await riderEditor.locator('#mass-label').fill('Rider on scale');
+  await riderEditor.locator('#mass-value').fill('68000');
+  await riderEditor.locator('#mass-source').fill('Workshop scale');
+  await editAndReadPreview(page,()=>riderEditor.getByRole('button',{name:'Apply data'}).press('Enter'));
+  await page.locator('#rider-mass-summary').filter({hasText:'Rider'}).filter({hasText:'68.000 kg'}).waitFor();
+  await openPanel(page,'panel-mass','Enter');
+  await page.locator('#mass-summary').filter({hasText:'68.000 kg'}).waitFor();
   await changeLanguage('it');
+  await openPanel(page,'panel-rider','Enter');
+  await page.getByRole('heading',{name:'Massa del ciclista',exact:true}).waitFor();
+  await page.locator('#rider-mass-summary').filter({hasText:'Ciclista'}).filter({hasText:'68,000 kg'}).waitFor();
+  await page.getByRole('button',{name:'Aggiungi massa del ciclista'}).waitFor();
+  await openPanel(page,'panel-mass','Enter');
   await status.filter({hasText:'Registrata · Misurata · 2200,5 g per unità · Fonte Bilancia officina'}).waitFor();
   assert.equal(await item.inputValue(),'inventory:frame');
-  assert.deepEqual(await page.evaluate(()=>window.__lastPreview.document),edited.document);
+  const withRider = await page.evaluate(()=>window.__lastPreview.document);
+  assert.equal(withRider.mass_properties.loads[0].category,'rider');
+  assert.deepEqual({...withRider,mass_properties:{...withRider.mass_properties,loads:[]}},
+    {...edited.document,mass_properties:{...edited.document.mass_properties,loads:[]}});
   const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const reopened = await editAndReadPreview(page,async()=>page.locator('#file').setInputFiles({
     name:project.suggestedFilename(),mimeType:'application/json',buffer:await fs.readFile(await project.path()),
   }));
-  assert.deepEqual(reopened.document,edited.document);
+  assert.deepEqual(reopened.document,withRider);
 }
 
 async function exerciseMassSupportEnglish(page) {
@@ -5879,7 +5901,7 @@ async function exerciseMassSupportEnglish(page) {
 
 async function exerciseMass(page) {
   const item = page.getByLabel('Elemento della distinta');
-  const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento/ });
+  const editor = page.getByRole('dialog', { name: /Dati di massa|Aggiungi elemento|Aggiungi massa del ciclista/ });
   const edit = page.getByRole('button', { name: 'Modifica dati' });
   const apply = page.getByRole('button', { name: 'Applica dati' });
   const itemStatus = page.locator('#mass-item-status');
@@ -5940,15 +5962,37 @@ async function exerciseMass(page) {
   await page.locator('#mass-extra summary').press('Space');
   const add = page.getByRole('button', { name: 'Aggiungi elemento' });
   await add.press('Enter');
-  await editor.getByLabel('Categoria').selectOption('rider');
+  // The category picker no longer offers Ciclista: the rider's mass is added and edited in Ciclista only.
+  assert.equal(await editor.getByLabel('Categoria').locator('option[value="rider"]').count(), 0);
+  await page.locator('#cancel-mass-edit').press('Enter');
+  await editor.waitFor({state: 'hidden'});
+  await openPanel(page, 'panel-rider', 'Enter');
+  const riderItem = page.locator('#rider-mass-item');
+  const riderStatus = page.locator('#rider-mass-item-status');
+  const riderSummary = page.locator('#rider-mass-summary');
+  await page.getByRole('button', { name: 'Aggiungi massa del ciclista' }).press('Enter');
+  assert.equal(await editor.locator('#mass-category-field').isVisible(), false);
   await fill({label: 'Ciclista di prova'});
   const rider = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(rider.mass_properties.groups.rider.mass_g, null);
   assert.equal(rider.mass_properties.loads[0].unit_mass_g, null);
-  assert.match(await itemStatus.innerText(), /Sconosciuta/);
-  await edit.press('Enter');
+  assert.equal(rider.document.mass_properties.loads[0].category, 'rider');
+  assert.equal(await riderItem.evaluate((select) => document.activeElement === select), true);
+  assert.match(await riderStatus.innerText(), /Sconosciuta/);
+  assert.match(await riderSummary.innerText(), /Ciclista\s+0,000 kg noti · totale sconosciuto/);
+  await page.getByRole('button', { name: 'Modifica dati', exact: true }).press('Enter');
   await fill({value: 72500, source: 'Bilancia ciclista'});
-  await editAndReadPreview(page, () => apply.press('Enter'));
+  const weighed = await editAndReadPreview(page, () => apply.press('Enter'));
+  assert.equal(weighed.mass_properties.groups.rider.mass_g, 72500);
+  // Same state: the Ciclista summary updates and Masse e carichi shows the value without any editor for it.
+  await riderSummary.filter({ hasText: '72,500 kg' }).waitFor();
+  assert.match(await riderStatus.innerText(), /Dichiarata · 72500,0 g per unità|Dichiarata.*72500/);
+  await openPanel(page, 'panel-mass', 'Enter');
+  assert.match(await page.locator('#mass-summary').innerText(), /Ciclista\s+72,500 kg/);
+  assert.equal(await item.locator('option').filter({ hasText: 'Ciclista di prova' }).count(), 0);
+  assert.match(await page.locator('#mass-rider-note').innerText(), /si modifica in Ciclista/);
+  const csvRows = await page.evaluate(() => window.__lastPreview.document.mass_properties.loads.map(({category}) => category));
+  assert.deepEqual(csvRows, ['rider']);
 
   await add.press('Enter');
   await editor.getByLabel('Categoria').selectOption('cargo');

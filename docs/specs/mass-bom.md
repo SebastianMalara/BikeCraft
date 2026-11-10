@@ -1,6 +1,6 @@
 # Distinta, masse e baricentro
 
-BC-015 aggiunge un inventario di massa esplicito ai componenti modellati, più elementi esterni, ciclista e carico. Il perimetro è **l’inventario rappresentato e inserito**, non una certificazione che una bici reale sia completa. I solidi CAD di studio possono sovrapporsi e non rappresentare gli spessori reali: non vengono sommati automaticamente per ricavare il peso.
+BC-015 aggiunge un inventario di massa esplicito ai componenti modellati, più elementi esterni, ciclista e carico. In Studio la massa del ciclista si modifica in Ciclista; Masse e carichi ne mostra il riepilogo non modificabile. Il perimetro è **l’inventario rappresentato e inserito**, non una certificazione che una bici reale sia completa. I solidi CAD di studio possono sovrapporsi e non rappresentare gli spessori reali: non vengono sommati automaticamente per ricavare il peso.
 
 ## Fonti e dati mancanti
 
