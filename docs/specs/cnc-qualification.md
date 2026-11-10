@@ -24,6 +24,16 @@ Ambiente: **statico** gira con Python e il core Rust; **LinuxCNC** richiede un i
 
 **Esito locale a `1cc0b00`.** `test_miter_cnc.py`, `test_cnc_reference_parser.py` e `test_cnc_simulation_classification.py` passano con 50 test su 56: i 6 saltati sono quelli LinuxCNC e Docker (E8–E11), non rieseguiti per questa scheda. Le esecuzioni LinuxCNC registrate in [miter-cnc.md](miter-cnc.md) sono memoria documentale: i riferimenti di revisione che vi compaiono non sono presenti in questo clone e non sono stati ricontrollati qui.
 
+## Evidenza sperimentale G54 su sgolatura X/A
+
+Nel candidato di prova locale `8a06326`, separato dalla suite di rilascio,
+LinuxCNC virtuale è partito in G55 e ha riportato G54 dopo M0 per entrambi i
+programmi. La traccia HAL ha confermato le pose finali con offset: foratura
+`[256.5, 0, 1.75, 97]` e sgolatura `top_head` `[40.793272, 0, 0, 365]`.
+Il giro ha dato due esiti positivi. Dimostra la selezione di G54 nel giro
+osservato; non risolve la precedente lettura intermittente dell’indice zero.
+Il test sperimentale resta separato e la qualifica produttiva non cambia.
+
 ## Checklist di accettazione per i casi non provati
 
 Nessuna casella è spuntata. La colonna *Serve* dice che cosa manca prima di poter spuntare; *locale* indica che un test senza macchina può bastare.
