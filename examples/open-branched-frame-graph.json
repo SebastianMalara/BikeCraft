@@ -1,0 +1,103 @@
+{
+  "graph_version": 1,
+  "kind": "graph",
+  "name": "Studio aperto a telaio ramificato",
+  "datums": [
+    {
+      "id": "frame-origin",
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "joints": [],
+  "members": [
+    {
+      "id": "bb-shell",
+      "start": {
+        "datum": "frame-origin",
+        "offset_mm": [
+          0.0,
+          -34.0,
+          0.0
+        ]
+      },
+      "end": {
+        "datum": "frame-origin",
+        "offset_mm": [
+          0.0,
+          34.0,
+          0.0
+        ]
+      },
+      "diameter_mm": 40.0,
+      "wall_mm": 2.0
+    },
+    {
+      "id": "head-tube",
+      "start": {
+        "datum": "frame-origin",
+        "offset_mm": [
+          432.4630639408593,
+          0.0,
+          428.4446207821059
+        ]
+      },
+      "end": {
+        "datum": "frame-origin",
+        "offset_mm": [
+          382.0,
+          0.0,
+          575.0
+        ]
+      },
+      "diameter_mm": 52.0,
+      "wall_mm": 4.0
+    },
+    {
+      "id": "seat-tube",
+      "start": {
+        "member": "bb-shell",
+        "fraction": 0.5
+      },
+      "end": {
+        "datum": "frame-origin",
+        "offset_mm": [
+          -137.81867790849958,
+          0.0,
+          480.63084796915945
+        ]
+      },
+      "diameter_mm": 28.6,
+      "wall_mm": 0.8
+    },
+    {
+      "id": "montante-ramo",
+      "start": {
+        "member": "bb-shell",
+        "fraction": 0.5
+      },
+      "end": {
+        "member": "trave-principale",
+        "fraction": 0.45
+      },
+      "diameter_mm": 25.4,
+      "wall_mm": 1.0
+    },
+    {
+      "id": "trave-principale",
+      "start": {
+        "member": "seat-tube",
+        "fraction": 0.7
+      },
+      "end": {
+        "member": "head-tube",
+        "fraction": 0.8
+      },
+      "diameter_mm": 31.8,
+      "wall_mm": 1.0
+    }
+  ]
+}

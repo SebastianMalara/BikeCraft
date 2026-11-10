@@ -124,6 +124,7 @@ Il file `examples/mcp-server.json` contiene questo modello da adattare. `PYTHONP
 | `catalog_export_database` | nessuno | Nuovo SQLite in cartella univoca |
 | `frame_interfaces` | spec | Datum del telaio e convenzioni degli assi |
 | `frame_connectivity` | document | Componenti del grafo nominale dei membri, attacchi dichiarati e datum astratti; non verifica contatti o resistenza. [Contratto](specs/frame-topology.md#connettività-nominale) |
+| `frame_to_graph` | document | Deriva un documento grafo generale da un telaio salvato con tubi rettilinei uniformi; elenca i membri rappresentati e i proxy esclusi, rifiuta con tutte le cause la geometria non rappresentabile. Nominale. [Contratto](specs/general-graph.md#derivazione-da-un-telaio-salvato) |
 | `project_connectivity` | document, kind, configuration e handlebar_deg facoltativi | Grafo nominale di telaio, assieme o studio salvato; gli studi scelgono tipo e opzioni. Per frame, tandem, cargo, power_unit e beam include la vista comune `nominal_graph`; tandem e cargo conservano anche `front_frame` e `base_frame`. Il tipo `graph` accetta un documento generale di membri, giunzioni e datum ed è un’operazione core/WASM. [Formato](specs/special-topology-connectivity.md#formato-comune-nominal_graph) |
 | `component_place` | request con source/target | Trasformazione rigida; compatibilità non valutata |
 

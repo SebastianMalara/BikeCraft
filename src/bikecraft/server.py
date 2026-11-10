@@ -29,6 +29,7 @@ from .brake_evidence import (
     RearISMountReportInput, rear_is_mount_interface_report,
 )
 from .project_archive import ProjectArchive
+from .frame_graph import frame_to_graph as _frame_to_graph
 from .project_connectivity import HostConnectivityKind, query_project_connectivity
 from .front_stack import FrontStackMeasurements, check_front_stack
 from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, CageCheck, StemChange, SuppliedStep, TaskContext, YokeImport, run_task
@@ -1699,6 +1700,12 @@ def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, 
 def frame_connectivity(document: dict) -> dict:
     """Report nominal modeled-frame connections and abstract datums; not physical joints or structural validation."""
     return native_runtime.run("frame.connectivity", {"document": document})
+
+@mcp.tool()
+def frame_to_graph(document: dict) -> dict:
+    """Derive a general kind-graph document from a saved frame with straight uniform round tubes. Unrepresentable geometry (butted or bent tubes, taper, sleeves, rear triangle, joints) is refused with every reason; rear-stay proxies are listed as excluded. Nominal only."""
+    return _frame_to_graph(document)
+
 
 @mcp.tool()
 def project_connectivity(document: dict, kind: HostConnectivityKind | None = None,

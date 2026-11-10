@@ -32,13 +32,27 @@ Un file `kind: graph` con `graph_version: 1` contiene:
 - `joints` sono punti d'incontro dichiarati. I membri che li condividono sono
   collegati nominalmente fra loro; un datum non collega nulla.
 
+### Attacchi a un altro membro
+
+Un estremo può anche essere `{"member": "<id>", "fraction": 0.45}`: il punto a
+`fraction` (0–1) lungo l'asse di un altro membro del documento, senza
+`offset_mm`. È additivo: i documenti esistenti non cambiano. L'estremo resta sul
+membro ospite, che non viene spezzato né cambia corpo. Il rapporto ha un'ancora
+con `host_kind: "member"` e `fraction`, e un collegamento nominale
+`declared_member_attachment` fra i due membri (uno per coppia). I membri si
+risolvono in più passate, indipendentemente dall'ordine nel file. Sono respinti:
+membro mancante, attacco a se stesso, frazione assente o fuori da 0–1, `fraction`
+senza `member`, `offset_mm`, più di un riferimento per estremo e cicli («Member
+attachments contain a cycle»). L'attacco è dichiarato e nominale: non descrive
+contatto, saldatura o sagomatura del giunto.
+
 ## Validazione
 
 Il loader rifiuta senza modificare il documento:
 
 - ID duplicati fra datum, joint e member, o non conformi allo slug;
-- estremi con zero o due riferimenti, offset su un joint, riferimenti a datum
-  o joint assenti;
+- estremi con zero o più di un riferimento (datum, joint o member), offset su un
+  joint, riferimenti a datum, joint o member assenti;
 - joint con posizione assoluta e datum insieme;
 - estremi coincidenti o parete che chiude la sezione;
 - coordinate risolte da datum/offset non finite, o lunghezze risolte non finite;
@@ -80,7 +94,8 @@ le prove sono in `tests/test_general_graph.py`.
 
 Il documento riduce la dipendenza del **nuovo** grafo dai membri fissi e dagli
 ospiti enumerati: non assume triangolo, piantone o scatola movimento. Non
-trasforma però il documento telaio esistente in un grafo generale e non
+sostituisce però il documento telaio esistente: lo deriva solo nel sottoinsieme
+descritto sopra, e non
 fornisce giunti fisici o fixture costruttive con contatti e resistenza. Il
 contratto grafo è ora core/WASM; il criterio del grafo telaio generale resta
 **parziale** perché il documento telaio conserva ruoli e ospiti enumerati, e il
@@ -132,10 +147,48 @@ area (`146,2726 mm²`), distanza zero e volume comune zero. Lo STEP viene
 riaperto con quattro solidi indipendenti. Il profilo resta
 `explicit-general-graph-v1`; nessun solido viene creato per datum o joint.
 
+## Derivazione da un telaio salvato
+
+`bikecraft frame-graph telaio.json` (opzione `--graph-only` per il solo
+documento) e il tool MCP `frame_to_graph` derivano un documento `kind: graph` da
+un telaio salvato, in modo deterministico. La fixture
+[`open-branched-frame-graph.json`](../../examples/open-branched-frame-graph.json) è
+la derivazione del [telaio aperto ramificato](../../examples/open-branched-frame-study.json):
+cinque membri (`bb-shell`, `head-tube`, `seat-tube`, `montante-ramo`,
+`trave-principale`), tutti gli attacchi extra sono interni e usano gli attacchi a
+membro, quindi nessun tubo viene spezzato.
+
+- **Preservato:** estremi e sezioni di ogni membro convertito (uguali alla
+  geometria del solutore), e tutti i collegamenti nominali del telaio fra i
+  membri convertiti. La derivazione verifica da sé entrambe le cose e si ferma se
+  differiscono. Lo STEP reale del grafo derivato ha 5 corpi con volumi e bbox
+  uguali ai corrispondenti corpi del telaio.
+- **Ridotto, dichiarato:** la scatola movimento e il canotto sono tubi uniformi
+  (diametro esterno e foro); la scatola è un tubo lungo Y di lunghezza
+  `bb_width`.
+- **Escluso, elencato in `conversion.excluded`:** i quattro foderi proxy semplificati
+  del telaio, che non sono membri dichiarati.
+- **Rifiutato, con tutte le cause in `FrameGraphError`:** `rear_triangle`
+  dichiarato (piastre, flange, archi), manicotti, override dei tubi, canotto
+  rastremato, piantone curvo, tubi a catalogo con parete variabile (i tubi
+  superiore e obliquo dei telai ordinari), layout dei foderi non tubolare, giunti
+  nominali della topologia, extra tube ancorati ad assi o foderi posteriori e id
+  che collidono; i documenti non-telaio (assieme, tandem, cargo, motore, beam,
+  grafo) non sono telai. Per questo la derivazione di un telaio ordinario con tubi
+  a catalogo viene rifiutata, non approssimata.
+- **Fuori:** forcella, ruote e assieme; la derivazione non trasforma il
+  documento telaio in un formato di lavoro e non è invertibile. Il collegamento è
+  nominale; nessuna saldatura, sagomatura, contatto, resistenza o
+  fabbricabilità.
+
+La prova è in [`test_frame_graph.py`](../../tests/test_frame_graph.py) (derivazione,
+geometria, relazioni, mutazione della sorgente, rifiuti, STEP reale, CLI/MCP) e
+[`test_general_graph_member_anchors.py`](../../tests/test_general_graph_member_anchors.py)
+(contratto degli attacchi). I casi nativo/WASM sono generati; la parità nel
+browser non è stata eseguita.
+
 ## Topologie ancora senza fixture costruttiva
 
-- Il telaio ordinario senza piantone resta un contratto di **sola
-  connettività**: la guardia impedisce l'export.
 - I joint generali di tipo `nominal` documentano solo un incontro dichiarato;
   non hanno contatto anulare o prova CAD.
 - I carri personalizzati/curvi fuori dal perimetro del profilo frame restano

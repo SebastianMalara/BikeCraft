@@ -49,6 +49,11 @@ struct Joint {
 struct Anchor {
     datum: Option<String>,
     joint: Option<String>,
+    /// Another member of the document, attached at `fraction` along its axis.
+    #[serde(default)]
+    member: Option<String>,
+    #[serde(default)]
+    fraction: Option<f64>,
     #[serde(default = "origin")]
     offset_mm: Vector,
 }
@@ -163,21 +168,75 @@ fn datum_position(datum: &Datum, offset: Vector) -> CoreResult<Vector> {
     finite(position, "Datum resolved position")
 }
 
+/// Structural checks that do not need other members resolved.
+fn check_anchor(
+    owner: &str,
+    anchor: &Anchor,
+    members: &HashMap<String, &Member>,
+) -> CoreResult<()> {
+    let targets = [
+        anchor.datum.is_some(),
+        anchor.joint.is_some(),
+        anchor.member.is_some(),
+    ];
+    if targets.iter().filter(|present| **present).count() != 1 {
+        return Err(fail(
+            "Member endpoint requires exactly one datum, joint or member",
+        ));
+    }
+    match (&anchor.member, anchor.fraction) {
+        (Some(id), Some(fraction)) => {
+            if id == owner {
+                return Err(fail(format!("Member {owner} cannot attach to itself")));
+            }
+            if !members.contains_key(id) {
+                return Err(fail(format!(
+                    "Member {owner} attaches to missing member {id}"
+                )));
+            }
+            if !fraction.is_finite() || !(0. ..=1.).contains(&fraction) {
+                return Err(fail(format!(
+                    "Member {owner} attachment fraction must be from 0 to 1"
+                )));
+            }
+            if anchor.offset_mm.iter().any(|component| *component != 0.) {
+                return Err(fail("Member attachment cannot carry an offset"));
+            }
+        }
+        (Some(_), None) => {
+            return Err(fail("Member attachment requires a fraction"));
+        }
+        (None, Some(_)) => {
+            return Err(fail("A fraction is valid only on a member attachment"));
+        }
+        (None, None) => {}
+    }
+    Ok(())
+}
+
+/// `None` when the attached member has not been resolved yet.
 fn anchor_point(
     anchor: &Anchor,
     datums: &HashMap<String, Datum>,
     joints: &HashMap<String, Vector>,
-) -> CoreResult<Vector> {
+    positions: &BTreeMap<String, (Vector, Vector)>,
+) -> CoreResult<Option<Vector>> {
+    if let (Some(id), Some(fraction)) = (&anchor.member, anchor.fraction) {
+        return Ok(positions
+            .get(id)
+            .map(|(start, end)| add(*start, scale(sub(*end, *start), fraction))));
+    }
     match (&anchor.datum, &anchor.joint) {
-        (Some(_), Some(_)) | (None, None) => {
-            Err(fail("Member endpoint requires exactly one datum or joint"))
-        }
+        (Some(_), Some(_)) | (None, None) => Err(fail(
+            "Member endpoint requires exactly one datum, joint or member",
+        )),
         (Some(id), None) => datum_position(
             datums
                 .get(id)
                 .ok_or_else(|| fail(format!("Missing datum {id}")))?,
             anchor.offset_mm,
-        ),
+        )
+        .map(Some),
         (None, Some(id)) => {
             if anchor.offset_mm.iter().any(|component| *component != 0.) {
                 return Err(fail("Joint anchor cannot carry an offset"));
@@ -185,6 +244,7 @@ fn anchor_point(
             joints
                 .get(id)
                 .copied()
+                .map(Some)
                 .ok_or_else(|| fail(format!("Missing joint {id}")))
         }
     }
@@ -269,22 +329,41 @@ pub fn connectivity(document: &Value) -> CoreResult<Value> {
         {
             return Err(fail(format!("Member {} has an invalid section", member.id)));
         }
-        let start = anchor_point(&member.start, &datums, &joints)?;
-        let end = anchor_point(&member.end, &datums, &joints)?;
-        if start == end {
-            return Err(fail(format!(
-                "Member {} has identical endpoints",
-                member.id
-            )));
+        check_anchor(&member.id, &member.start, &members_by_id)?;
+        check_anchor(&member.id, &member.end, &members_by_id)?;
+    }
+    // Member attachments depend on the attached member's resolved axis, so
+    // resolve in passes. A pass without progress means a cycle.
+    let mut pending: Vec<&Member> = parsed.members.iter().collect();
+    while !pending.is_empty() {
+        let before = pending.len();
+        let mut unresolved = Vec::new();
+        for member in pending {
+            let start = anchor_point(&member.start, &datums, &joints, &positions)?;
+            let end = anchor_point(&member.end, &datums, &joints, &positions)?;
+            let (Some(start), Some(end)) = (start, end) else {
+                unresolved.push(member);
+                continue;
+            };
+            if start == end {
+                return Err(fail(format!(
+                    "Member {} has identical endpoints",
+                    member.id
+                )));
+            }
+            let length = norm(sub(end, start));
+            if !length.is_finite() || length <= 0. {
+                return Err(fail(format!(
+                    "Member {} resolved length must be finite and positive",
+                    member.id
+                )));
+            }
+            positions.insert(member.id.clone(), (start, end));
         }
-        let length = norm(sub(end, start));
-        if !length.is_finite() || length <= 0. {
-            return Err(fail(format!(
-                "Member {} resolved length must be finite and positive",
-                member.id
-            )));
+        if unresolved.len() == before {
+            return Err(fail("Member attachments contain a cycle"));
         }
-        positions.insert(member.id.clone(), (start, end));
+        pending = unresolved;
     }
     let mut contacts = BTreeMap::new();
     let mut joint_types = BTreeMap::new();
@@ -358,6 +437,7 @@ pub fn connectivity(document: &Value) -> CoreResult<Value> {
         joint_types.insert(joint.id.clone(), "coaxial_butt".to_string());
     }
     let mut by_joint: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut attachments = BTreeSet::<(String, String)>::new();
     let mut anchors = Vec::new();
     for member in &parsed.members {
         for (endpoint, anchor) in [("start", &member.start), ("end", &member.end)] {
@@ -365,17 +445,25 @@ pub fn connectivity(document: &Value) -> CoreResult<Value> {
                 .datum
                 .clone()
                 .or_else(|| anchor.joint.clone())
+                .or_else(|| anchor.member.clone())
                 .unwrap();
             let host_kind = if anchor.datum.is_some() {
                 "datum"
-            } else {
+            } else if anchor.joint.is_some() {
                 "joint"
+            } else {
+                "member"
             };
-            anchors.push(json!({
+            let mut row = json!({
                 "member":member.id, "endpoint":endpoint, "host":host,
                 "host_kind":host_kind, "offset_mm":anchor.offset_mm,
                 "position_mm":if endpoint == "start" {positions[&member.id].0} else {positions[&member.id].1}
-            }));
+            });
+            if let Some(fraction) = anchor.fraction {
+                row["fraction"] = json!(fraction);
+                attachments.insert((member.id.clone(), host.clone()));
+            }
+            anchors.push(row);
             if let Some(joint) = &anchor.joint {
                 by_joint
                     .entry(joint.clone())
@@ -412,6 +500,15 @@ pub fn connectivity(document: &Value) -> CoreResult<Value> {
         }
     }
     declared_joints.sort_by_key(|row| row["id"].as_str().unwrap_or("").to_string());
+    // A declared attachment of one member to another member's axis, nothing inferred.
+    for (member, host) in &attachments {
+        let (a, b) = if member < host {
+            (member, host)
+        } else {
+            (host, member)
+        };
+        connections.push(json!({"a":a, "b":b, "basis":"declared_member_attachment"}));
+    }
     connections.sort_by_key(|row| {
         (
             row["a"].as_str().unwrap_or("").to_string(),
@@ -474,6 +571,61 @@ pub fn connectivity(document: &Value) -> CoreResult<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn member_graph() -> Value {
+        json!({"graph_version":1, "kind":"graph", "name":"Member anchors",
+            "datums":[{"id":"origin"}],
+            "members":[
+                {"id":"host", "start":{"datum":"origin"},
+                 "end":{"datum":"origin", "offset_mm":[400., 0., 0.]},
+                 "diameter_mm":30., "wall_mm":1.},
+                {"id":"branch", "start":{"member":"host", "fraction":0.25},
+                 "end":{"datum":"origin", "offset_mm":[100., 0., 300.]},
+                 "diameter_mm":20., "wall_mm":1.}]})
+    }
+
+    #[test]
+    fn member_anchor_resolves_on_the_host_axis_without_splitting_it() {
+        let report = connectivity(&member_graph()).unwrap();
+        assert_eq!(report["members"].as_array().unwrap().len(), 2);
+        let branch = report["members"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == "branch")
+            .unwrap();
+        assert_eq!(branch["start_mm"], json!([100., 0., 0.]));
+        assert_eq!(
+            report["connections"][0]["basis"],
+            "declared_member_attachment"
+        );
+        assert_eq!(report["status"], "nominal_connected");
+    }
+
+    #[test]
+    fn member_anchor_rejects_cycles_missing_hosts_and_bad_fractions() {
+        let mut cycle = member_graph();
+        cycle["members"][0]["end"] = json!({"member":"branch", "fraction":0.5});
+        assert!(connectivity(&cycle).unwrap_err().message.contains("cycle"));
+        let mut missing = member_graph();
+        missing["members"][1]["start"]["member"] = json!("ghost");
+        assert!(connectivity(&missing)
+            .unwrap_err()
+            .message
+            .contains("missing member"));
+        let mut range = member_graph();
+        range["members"][1]["start"]["fraction"] = json!(1.5);
+        assert!(connectivity(&range)
+            .unwrap_err()
+            .message
+            .contains("from 0 to 1"));
+        let mut bare = member_graph();
+        bare["members"][1]["start"] = json!({"datum":"origin", "fraction":0.5});
+        assert!(connectivity(&bare)
+            .unwrap_err()
+            .message
+            .contains("only on a member"));
+    }
 
     fn fixture() -> Value {
         serde_json::from_str(include_str!("../../../examples/general-graph-study.json")).unwrap()

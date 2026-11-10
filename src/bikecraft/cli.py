@@ -16,6 +16,7 @@ from .assembly import AssemblyDocument, load_project
 from .build_jobs import BuildJobs
 from .freecad_runtime import FreeCADRuntimeError
 from .project_archive import ArchiveUnavailable, ProjectArchive
+from .frame_graph import frame_to_graph
 from .project_connectivity import HostConnectivityKind, query_project_connectivity
 from . import miters_cad, native_runtime
 
@@ -118,6 +119,9 @@ def _main():
     p.add_argument('--kind', choices=get_args(HostConnectivityKind), help='Required for frame and assembly files')
     p.add_argument('--configuration', type=Path, help='Study configuration JSON')
     p.add_argument('--angle-deg', type=float, help='Handlebar angle for bakfiets only')
+    p=sub.add_parser('frame-graph', help='Derive a general graph document from a saved frame; refuses unrepresentable geometry')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--graph-only', action='store_true', help='Print only the graph document, ready for project-connectivity or freecad-build')
     p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
     p.add_argument('spec',type=Path)
     p.add_argument('joint', choices=get_args(MiterStudyJoint))
@@ -1265,6 +1269,9 @@ def _main():
         if args.angle_deg is not None:
             payload['handlebar_deg'] = args.angle_deg
         result = query_project_connectivity(payload)
+    elif args.command=='frame-graph':
+        derived = frame_to_graph(json.loads(args.spec.read_text()))
+        result = derived['graph'] if args.graph_only else derived
     elif args.command=='normalize': result=native_runtime.run('document.normalize',{'document':json.loads(args.spec.read_text())})['document']
     elif args.command=='catalog': result=search(args.query,args.kind,[DimensionFilter.model_validate_json(d) for d in args.dimension],args.interface,args.geometry_status,args.geometry_quality)
     elif args.command=='export-db': result=export_sqlite(args.path)

@@ -213,6 +213,13 @@ def main():
         {'kind':'graph','document':general_graph})
     add('project-connectivity-general-graph-coaxial', 'project.connectivity',
         {'kind':'graph','document':coaxial_graph})
+    derived_graph = json.loads((ROOT / 'examples/open-branched-frame-graph.json').read_text())
+    add('project-connectivity-general-graph-member-anchors', 'project.connectivity',
+        {'kind':'graph','document':derived_graph})
+    cyclic_graph = copy.deepcopy(derived_graph)
+    cyclic_graph['members'][4]['start'] = {'member':'montante-ramo','fraction':.5}
+    add('project-connectivity-general-graph-member-anchor-cycle-rejected', 'project.connectivity',
+        {'kind':'graph','document':cyclic_graph})
     add('project-connectivity-general-graph-empty-config', 'project.connectivity',
         {'kind':'graph','document':general_graph,'configuration':{}})
     add('project-connectivity-general-graph-null-config', 'project.connectivity',
