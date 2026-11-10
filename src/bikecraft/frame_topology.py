@@ -77,6 +77,23 @@ class FrameTopology(StrictModel):
         self.resolution_order()
         return self
 
+    def has_extra_tube(self, name):
+        return any(tube.id == name for tube in self.extra_tubes)
+
+    def depends_on_rear(self, name, _seen=None):
+        """Whether a member is attached, through joints and extra tubes, to a declared rear stay."""
+        seen = _seen if _seen is not None else set()
+        if name.startswith('joint:'):
+            joint = next((joint for joint in self.joints if joint.id == name[6:]), None)
+            return bool(joint and joint.host and self.depends_on_rear(joint.host.tube, seen))
+        if name.startswith('rear_') and name != 'rear_axle':
+            return True
+        tube = next((tube for tube in self.extra_tubes if tube.id == name), None)
+        if tube is None or name in seen:
+            return False
+        seen.add(name)
+        return self.depends_on_rear(tube.start.tube, seen) or self.depends_on_rear(tube.end.tube, seen)
+
     def resolution_order(self):
         members = {tube.id: tube for tube in self.extra_tubes}
         for tube in self.extra_tubes:

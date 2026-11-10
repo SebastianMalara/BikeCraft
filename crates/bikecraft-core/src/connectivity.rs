@@ -104,8 +104,23 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
             } else {
                 "drive"
             };
-            anchors.push(json!({"member":id,"endpoint":"start","host":host,
-                "host_kind":"abstract_datum","offset_mm":stay.start_offset_mm}));
+            if let Some(start_host) = &stay.start_host {
+                // Explicit, validated attachment: the start is on this member's axis.
+                let target = if matches!(
+                    start_host.tube.as_str(),
+                    "head_tube" | "bb_shell" | "down_tube"
+                ) {
+                    start_host.tube.clone()
+                } else {
+                    format!("extra_tube_{}", start_host.tube)
+                };
+                anchors.push(json!({"member":id,"endpoint":"start","host":target,
+                    "host_kind":"modeled_member","fraction":start_host.fraction}));
+                link(&mut links, &id, &target, "declared_stay_start_host");
+            } else {
+                anchors.push(json!({"member":id,"endpoint":"start","host":host,
+                    "host_kind":"abstract_datum","offset_mm":stay.start_offset_mm}));
+            }
             anchors.push(json!({"member":id,"endpoint":"end",
                 "host":format!("rear_dropout_reference_{side}"),
                 "host_kind":"abstract_datum","offset_mm":stay.end_offset_mm}));

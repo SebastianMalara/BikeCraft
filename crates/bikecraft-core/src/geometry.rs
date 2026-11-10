@@ -373,8 +373,20 @@ fn solve_with_seat_policy(
         result["points"]["top_seat_joint"] = json!(top_seat);
     }
     if let Some(custom) = &spec.rear_triangle {
-        result["rear_triangle"] =
-            crate::rear_triangle::resolve(custom, bb, st, rear, spec.rear_old)?;
+        // Start hosts are modeled members that do not depend on the rear triangle itself.
+        let axes = match (
+            &spec.topology,
+            custom.stays.values().any(|s| s.start_host.is_some()),
+        ) {
+            (Some(topology), true) => topology.independent_axes(&result, spec)?,
+            _ => Default::default(),
+        };
+        let hosts = |tube: &str, fraction: f64| {
+            crate::topology::host_point(tube, fraction, &result, spec, &axes)
+        };
+        let rear_result =
+            crate::rear_triangle::resolve(custom, bb, st, rear, spec.rear_old, &hosts)?;
+        result["rear_triangle"] = rear_result;
         result["rear_triangle"]["clearance"] =
             crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
     }

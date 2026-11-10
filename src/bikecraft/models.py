@@ -115,4 +115,16 @@ class FrameSpec(StrictModel):
         if self.topology and self.topology.omit_seat_tube and (
                 self.seat_sleeve or self.seat_sleeve_lower or 'seat_tube' in self.tube_overrides):
             raise ValueError("Seat-tube-less topology does not support sleeves or a seat tube override")
+        for role, stay in (self.rear_triangle.stays.items() if self.rear_triangle else ()):
+            host = stay.start_host
+            if host is None:
+                continue
+            topology = self.topology if self.topology and self.topology.omit_seat_tube else None
+            if topology is None:
+                raise ValueError(f"{role}: A stay start host requires a seat-tube-less topology")
+            if (host.tube.startswith('rear_') and host.tube != 'rear_axle') or (topology.has_extra_tube(host.tube) and topology.depends_on_rear(host.tube)):
+                raise ValueError(f"{role}: A stay start host cannot depend on a declared rear stay")
+            if not (host.tube in ('head_tube', 'bb_shell') or (host.tube == 'down_tube' and self.has_down_tube())
+                    or topology.has_extra_tube(host.tube)):
+                raise ValueError(f"{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube")
         return self

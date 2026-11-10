@@ -197,6 +197,33 @@ impl FrameSpec {
         }
         if let Some(rear) = &self.rear_triangle {
             rear.validate()?;
+            for (role, stay) in &rear.stays {
+                let Some(host) = &stay.start_host else {
+                    continue;
+                };
+                let Some(topology) = self.topology.as_ref().filter(|t| t.omit_seat_tube) else {
+                    return Err(CoreError::validation(format!(
+                        "{role}: A stay start host requires a seat-tube-less topology"
+                    )));
+                };
+                if (host.tube.starts_with("rear_") && host.tube != "rear_axle")
+                    || (topology.has_extra_tube(&host.tube) && topology.depends_on_rear(&host.tube))
+                {
+                    return Err(CoreError::validation(format!(
+                        "{role}: A stay start host cannot depend on a declared rear stay"
+                    )));
+                }
+                let supported = match host.tube.as_str() {
+                    "head_tube" | "bb_shell" => true,
+                    "down_tube" => self.has_down_tube(),
+                    id => topology.has_extra_tube(id),
+                };
+                if !supported {
+                    return Err(CoreError::validation(format!(
+                        "{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube"
+                    )));
+                }
+            }
         }
         for (key, tube) in &self.tube_overrides {
             if !["top_tube", "down_tube", "seat_tube"].contains(&key.as_str()) {

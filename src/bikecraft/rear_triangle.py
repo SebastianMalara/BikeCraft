@@ -84,10 +84,17 @@ class Bend(StrictModel):
         if isinstance(v,bool) or not isinstance(v,(int,float)): raise ValueError('Bend dimensions must be numeric')
         return v
 
+class StayHost(StrictModel):
+    """Explicit attachment of a seat stay start to a modeled member of a seat-tube-less frame."""
+    tube: str=Field(min_length=1,max_length=24)
+    fraction: float=Field(ge=0,le=1,strict=True)
+
+
 class Stay(StrictModel):
     diameter_mm: float=Field(gt=2,lt=80)
     wall_mm: float=Field(gt=0,lt=20)
     start_offset_mm: tuple[float,float,float]
+    start_host: StayHost|None=Field(default=None,exclude_if=lambda value: value is None)
     end_offset_mm: tuple[float,float,float]
     end_on_dropout: StrictBool=Field(default=False,exclude_if=lambda value: not value)
     bends: list[Bend]=Field(default_factory=list,max_length=3)
@@ -105,6 +112,8 @@ class Stay(StrictModel):
     @model_validator(mode='after')
     def valid(self):
         if 2*self.wall_mm>=self.diameter_mm: raise ValueError('Stay wall must be below its radius')
+        if self.start_host is not None and any(v!=0 for v in self.start_offset_mm):
+            raise ValueError('A stay with a start host must keep a zero start offset')
         if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
         return self
 
@@ -160,6 +169,8 @@ class RearTriangle(StrictModel):
         if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')
         d=self.dropouts
         for role,stay in self.stays.items():
+            if stay.start_host is not None and not role.startswith('seat_'):
+                raise ValueError(f'{role}: Only seat stays can declare a start host')
             x,y,z=stay.end_offset_mm
             side, outward = ('left',y) if role.endswith('_left') else ('drive',-y)
             in_outline = abs(x)<d.plate_length_mm/2 and abs(z)<d.plate_height_mm/2
@@ -531,6 +542,8 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
     depths={'left':rear_old/2-d.left_reference_y_mm,'drive':rear_old/2+d.drive_reference_y_mm}
     stays={}
     for role,stay in spec.stays.items():
+        if stay.start_host is not None:
+            raise ValueError(f'{role}: The Python reference does not resolve stay start hosts')
         left=role.endswith('_left');base=bb if role.startswith('chain_') else seat_top
         if d.hub_seat_diameter_mm is not None:
             depth=depths['left' if left else 'drive']; x,y,z=stay.end_offset_mm

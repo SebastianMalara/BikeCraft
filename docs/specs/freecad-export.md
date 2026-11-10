@@ -269,7 +269,9 @@ quattro foderi e le due piastre dichiarati, con gli stessi corpi del carro
 esplicito ordinario: 11 corpi e 11 solidi STEP riaperti in FreeCAD
 ([`seat-tube-less-rear-study.json`](../../examples/seat-tube-less-rear-study.json)).
 I foderi alti partono dal datum astratto `seat_top`, che non è un ospite
-materiale. La guardia di `frame.solve`, fit e preview resta attiva.
+materiale, salvo `start_host` esplicito su un membro supportato
+([`seat-tube-less-rear-hosted-study.json`](../../examples/seat-tube-less-rear-hosted-study.json),
+stesso profilo e 11 corpi). La guardia di `frame.solve`, fit e preview resta attiva.
 Le fixture hosted già dichiarate sono esportabili senza nuove geometrie:
 `beam-hosted-joint-study.json` produce 9 corpi con asse astratto come datum,
 `mixte-hosted-joint-study.json` produce 13 corpi con foderi dritti e dropout.

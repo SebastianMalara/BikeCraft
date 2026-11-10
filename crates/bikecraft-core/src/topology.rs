@@ -242,11 +242,60 @@ impl FrameTopology {
         Ok(order)
     }
 
+    /// Whether an extra tube is attached, directly or through joints and other
+    /// extra tubes, to a declared rear stay. Such a member cannot host a stay start.
+    pub(crate) fn depends_on_rear(&self, id: &str) -> bool {
+        fn tube_depends(topology: &FrameTopology, name: &str, seen: &mut BTreeSet<String>) -> bool {
+            if let Some(joint_id) = name.strip_prefix("joint:") {
+                return topology
+                    .joints
+                    .iter()
+                    .find(|joint| joint.id == joint_id)
+                    .and_then(|joint| joint.host.as_ref())
+                    .is_some_and(|host| tube_depends(topology, &host.tube, seen));
+            }
+            if name.starts_with("rear_") && name != "rear_axle" {
+                return true;
+            }
+            let Some(tube) = topology.extra_tubes.iter().find(|tube| tube.id == name) else {
+                return false;
+            };
+            if !seen.insert(name.to_string()) {
+                return false;
+            }
+            tube_depends(topology, &tube.start.tube, seen)
+                || tube_depends(topology, &tube.end.tube, seen)
+        }
+        tube_depends(self, id, &mut BTreeSet::new())
+    }
+
+    pub(crate) fn has_extra_tube(&self, id: &str) -> bool {
+        self.extra_tubes.iter().any(|tube| tube.id == id)
+    }
+
+    /// Axes of the extra tubes that do not depend on the rear triangle, so a stay
+    /// start can be hosted on one of them before the rear triangle is resolved.
+    pub(crate) fn independent_axes(&self, frame: &Value, spec: &FrameSpec) -> CoreResult<Axes> {
+        Ok(self.resolve_members(frame, spec, true)?.1)
+    }
+
     pub(crate) fn resolve(&self, frame: &Value, spec: &FrameSpec) -> CoreResult<Vec<Value>> {
-        let mut axes = BTreeMap::<&str, ([f64; 3], [f64; 3])>::new();
+        Ok(self.resolve_members(frame, spec, false)?.0)
+    }
+
+    fn resolve_members(
+        &self,
+        frame: &Value,
+        spec: &FrameSpec,
+        independent_only: bool,
+    ) -> CoreResult<(Vec<Value>, Axes)> {
+        let mut axes = Axes::new();
         let mut members = vec![Value::Null; self.extra_tubes.len()];
         for index in self.resolution_order()? {
             let tube = &self.extra_tubes[index];
+            if independent_only && self.depends_on_rear(&tube.id) {
+                continue;
+            }
             let position = |anchor: &Attachment| {
                 let anchor = if let Some(id) = anchor.tube.strip_prefix("joint:") {
                     let joint = self
@@ -268,55 +317,7 @@ impl FrameTopology {
                 } else {
                     anchor
                 };
-                if matches!(
-                    anchor.tube.as_str(),
-                    "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"
-                ) {
-                    let stay = anchor.tube.strip_prefix("rear_").expect("known host");
-                    let resolved = &frame["rear_triangle"]["stays"][stay];
-                    if resolved.is_null() {
-                        return Err(CoreError::geometry(format!(
-                            "{} requires a declared stay",
-                            anchor.tube
-                        )));
-                    }
-                    return crate::rear_triangle::centerline_point(resolved, anchor.fraction);
-                }
-                if anchor.tube == "bb_shell" {
-                    let bb = frame["points"]["bb"]
-                        .as_array()
-                        .ok_or_else(|| CoreError::geometry("Missing bottom bracket"))?;
-                    return Ok([
-                        bb[0]
-                            .as_f64()
-                            .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
-                        spec.bb_width * (anchor.fraction - 0.5),
-                        bb[2]
-                            .as_f64()
-                            .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
-                    ]);
-                }
-                if anchor.tube == "rear_axle" {
-                    let rear = frame["points"]["rear_axle"]
-                        .as_array()
-                        .ok_or_else(|| CoreError::geometry("Missing rear axle"))?;
-                    return Ok([
-                        rear[0]
-                            .as_f64()
-                            .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
-                        spec.rear_old * (anchor.fraction - 0.5),
-                        rear[2]
-                            .as_f64()
-                            .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
-                    ]);
-                }
-                if let Some(&(start, end)) = axes.get(anchor.tube.as_str()) {
-                    return Ok(std::array::from_fn(|i| {
-                        start[i] + (end[i] - start[i]) * anchor.fraction
-                    }));
-                }
-                let host = Host::for_tube(&anchor.tube, frame, spec, &Value::Null)?;
-                Ok::<_, CoreError>(host.sample(host.length() * anchor.fraction)?.origin)
+                host_point(&anchor.tube, anchor.fraction, frame, spec, &axes)
             };
             let start = position(&tube.start)?;
             let end = position(&tube.end)?;
@@ -327,13 +328,74 @@ impl FrameTopology {
                     tube.id
                 )));
             }
-            axes.insert(&tube.id, (start, end));
+            axes.insert(tube.id.clone(), (start, end));
             members[index] = json!({"id":tube.id,"start":start,"end":end,"length_mm":length,
                 "diameter_mm":tube.diameter_mm,"wall_mm":tube.wall_mm,
                 "volume_mm3":std::f64::consts::PI * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length});
         }
-        Ok(members)
+        Ok((members, axes))
     }
+}
+
+pub(crate) type Axes = BTreeMap<String, ([f64; 3], [f64; 3])>;
+
+/// Point at `fraction` along a modeled member: a declared rear stay, the bottom
+/// bracket shell, the rear axle line, a resolved extra tube or a standard tube.
+pub(crate) fn host_point(
+    tube: &str,
+    fraction: f64,
+    frame: &Value,
+    spec: &FrameSpec,
+    axes: &Axes,
+) -> CoreResult<[f64; 3]> {
+    if matches!(
+        tube,
+        "rear_chain_left" | "rear_chain_drive" | "rear_seat_left" | "rear_seat_drive"
+    ) {
+        let stay = tube.strip_prefix("rear_").expect("known host");
+        let resolved = &frame["rear_triangle"]["stays"][stay];
+        if resolved.is_null() {
+            return Err(CoreError::geometry(format!(
+                "{tube} requires a declared stay"
+            )));
+        }
+        return crate::rear_triangle::centerline_point(resolved, fraction);
+    }
+    if tube == "bb_shell" {
+        let bb = frame["points"]["bb"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing bottom bracket"))?;
+        return Ok([
+            bb[0]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
+            spec.bb_width * (fraction - 0.5),
+            bb[2]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Invalid bottom bracket"))?,
+        ]);
+    }
+    if tube == "rear_axle" {
+        let rear = frame["points"]["rear_axle"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing rear axle"))?;
+        return Ok([
+            rear[0]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
+            spec.rear_old * (fraction - 0.5),
+            rear[2]
+                .as_f64()
+                .ok_or_else(|| CoreError::geometry("Invalid rear axle"))?,
+        ]);
+    }
+    if let Some(&(start, end)) = axes.get(tube) {
+        return Ok(std::array::from_fn(|i| {
+            start[i] + (end[i] - start[i]) * fraction
+        }));
+    }
+    let host = Host::for_tube(tube, frame, spec, &Value::Null)?;
+    Ok(host.sample(host.length() * fraction)?.origin)
 }
 
 #[cfg(test)]

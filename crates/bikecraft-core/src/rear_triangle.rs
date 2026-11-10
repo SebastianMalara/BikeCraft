@@ -208,12 +208,23 @@ pub struct Bend {
     pub offset_z_mm: f64,
     pub radius_mm: f64,
 }
+/// Optional, explicit attachment of a seat stay start to a modeled member of a
+/// seat-tube-less frame. Without it the start is an offset from a datum only.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StayHost {
+    pub tube: String,
+    pub fraction: f64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stay {
     pub diameter_mm: f64,
     pub wall_mm: f64,
     pub start_offset_mm: P,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_host: Option<StayHost>,
     pub end_offset_mm: P,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub end_on_dropout: bool,
@@ -239,6 +250,18 @@ impl Stay {
             || self.bends.len() > 3
         {
             return invalid("Invalid stay dimensions");
+        }
+        if let Some(host) = &self.start_host {
+            if host.tube.is_empty()
+                || host.tube.len() > 24
+                || !host.fraction.is_finite()
+                || !(0. ..=1.).contains(&host.fraction)
+            {
+                return invalid("Invalid stay start host");
+            }
+            if self.start_offset_mm != [0., 0., 0.] {
+                return invalid("A stay with a start host must keep a zero start offset");
+            }
         }
         if self.bends.iter().any(|b| {
             !b.fraction.is_finite()
@@ -378,6 +401,9 @@ impl RearTriangle {
         let d = &self.dropouts;
         for (role, s) in &self.stays {
             s.validate()?;
+            if s.start_host.is_some() && !role.starts_with("seat_") {
+                return invalid(&format!("{role}: Only seat stays can declare a start host"));
+            }
             if s.dropout_flange
                 .as_ref()
                 .is_some_and(|flange| !flange.valid())
@@ -460,6 +486,7 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
                 diameter_mm: diameter,
                 wall_mm: wall,
                 start_offset_mm: start,
+                start_host: None,
                 end_offset_mm: [18., 0., 0.],
                 end_on_dropout: false,
                 bends: vec![],
@@ -1104,7 +1131,17 @@ pub fn interface_check(hole: f64, wheel_axle: Option<f64>) -> Value {
         "axle_status":match wheel_axle {None=>"unknown",Some(x) if x>hole+1e-6=>"diameter_mismatch",Some(_)=>"diameter_only"},
         "hub_seat_fit":"unknown","note":"Diameter comparison only; axle standard, threads and hub endcap fit are not certified."})
 }
-pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> CoreResult<Value> {
+/// Position of a declared stay start host: a modeled member axis point.
+pub type StartHosts<'a> = &'a dyn Fn(&str, f64) -> CoreResult<P>;
+
+pub fn resolve(
+    spec: &RearTriangle,
+    bb: P,
+    seat_top: P,
+    rear: P,
+    old: f64,
+    hosts: StartHosts,
+) -> CoreResult<Value> {
     spec.validate()?;
     let d = &spec.dropouts;
     let carrier = [rear[0] + d.slider_position_mm, 0., rear[2]];
@@ -1144,15 +1181,18 @@ pub fn resolve(spec: &RearTriangle, bb: P, seat_top: P, rear: P, old: f64) -> Co
             seat_top
         };
         let reference = [carrier[0], ref_y, carrier[2]];
-        let (mut resolved, segments) = resolve_stay(
-            stay,
-            add(base, stay.start_offset_mm),
-            add(reference, stay.end_offset_mm),
-        )
-        .map_err(|mut e| {
-            e.message = format!("{role}: {}", e.message);
-            e
-        })?;
+        let start = match &stay.start_host {
+            Some(host) => hosts(&host.tube, host.fraction).map_err(|mut e| {
+                e.message = format!("{role}: {}", e.message);
+                e
+            })?,
+            None => add(base, stay.start_offset_mm),
+        };
+        let (mut resolved, segments) =
+            resolve_stay(stay, start, add(reference, stay.end_offset_mm)).map_err(|mut e| {
+                e.message = format!("{role}: {}", e.message);
+                e
+            })?;
         if !spec.bridges.is_empty() {
             paths.insert(role.as_str(), segments);
         }

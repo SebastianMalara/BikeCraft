@@ -146,6 +146,30 @@ grafo senza retrotreno spariscono solo i quattro proxy dei foderi, sostituiti da
 membri dichiarati. La prova è in
 [`test_freecad_seatless_rear.py`](../../tests/test_freecad_seatless_rear.py).
 
+**Attacco anteriore dichiarato dei foderi alti (`start_host`).** Il campo
+opzionale `start_host: {"tube": ..., "fraction": ...}` di `seat_left` e
+`seat_drive` dichiara che l'inizio del fodero è il punto a `fraction` (0–1) lungo
+l'asse di un membro materiale. È additivo: senza il campo l'inizio resta un
+offset dal datum `seat_top`, come sopra, e nessun collegamento viene creato. Con
+il campo `start_offset_mm` deve essere `[0, 0, 0]` e il punto risolto coincide
+con l'asse del membro. Gli ospiti ammessi sono `head_tube`, `down_tube`,
+`bb_shell` e gli id degli `extra_tubes` dichiarati. Sono rifiutati: ospiti
+mancanti o assenti dalla topologia (`top_tube`, `seat_tube`, `rear_axle`, id
+sconosciuti), qualsiasi ospite `rear_*`, un extra tube che dipende da un fodero
+dichiarato direttamente o tramite giunti e altri extra tube (dipendenza
+circolare), frazioni fuori da 0–1, offset diverso da zero, fodero basso o
+chiavi sconosciute, e l'uso fuori da una topologia senza piantone. Il grafo
+registra un'ancora `modeled_member` e un collegamento nominale
+`declared_stay_start_host` fra fodero e ospite; l'altro estremo, i foderi bassi
+e le piastre restano scollegati e lo stato resta `nominal_disconnected`. Il
+collegamento è nominale: non descrive saldatura, giunto fisico, sgolatura,
+resistenza o costruibilità, e la geometria non è sagomata sull'ospite. La
+fixture [`seat-tube-less-rear-hosted-study.json`](../../examples/seat-tube-less-rear-hosted-study.json)
+attacca entrambi i foderi al 40 % del tubo `beam-base`; FCStd e STEP hanno 11
+corpi e 11 solidi riaperti, senza piantone. Il riferimento Python non risolve
+`start_host` e lo rifiuta. La prova è in
+[`test_freecad_seatless_rear_host.py`](../../tests/test_freecad_seatless_rear_host.py).
+
 ### Telaio aperto con asta ramificata
 
 La [fixture aperta ramificata](../../examples/open-branched-frame-study.json)

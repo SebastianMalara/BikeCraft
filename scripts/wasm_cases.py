@@ -185,6 +185,18 @@ def main():
     add('frame-connectivity-geometry-seatless-rear', 'frame.connectivity_geometry',
         {'document':seatless_rear})
     add('frame-solve-seatless-rear-rejected', 'frame.solve', {'document':seatless_rear})
+    seatless_hosted = json.loads((ROOT / 'examples/seat-tube-less-rear-hosted-study.json').read_text())
+    add('project-connectivity-seatless-hosted-stays', 'project.connectivity',
+        {'kind':'frame','document':seatless_hosted})
+    add('frame-connectivity-geometry-seatless-hosted-stays', 'frame.connectivity_geometry',
+        {'document':seatless_hosted})
+    circular_host = json.loads(json.dumps(seatless_hosted))
+    circular_host['geometry']['topology']['extra_tubes'].append(
+        {'id':'chain-link','start':{'tube':'rear_chain_left','fraction':.5},
+         'end':{'tube':'head_tube','fraction':.5},'diameter_mm':20,'wall_mm':1})
+    circular_host['geometry']['rear_triangle']['stays']['seat_left']['start_host'] = {'tube':'chain-link','fraction':.5}
+    add('frame-connectivity-geometry-seatless-circular-host-rejected', 'frame.connectivity_geometry',
+        {'document':circular_host})
     general_graph = json.loads((ROOT / 'examples/general-graph-study.json').read_text())
     coaxial_graph = json.loads((ROOT / 'examples/general-graph-coaxial-joint-study.json').read_text())
     add('project-connectivity-general-graph', 'project.connectivity',
