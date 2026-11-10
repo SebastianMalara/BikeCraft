@@ -190,7 +190,7 @@ dal componente del telaio. La geometria effettiva è provata: gli inizi
 coincidono con gli assi di `bb_shell` e `beam-base` e le estremità con le
 piastre. FCStd e STEP reale riaperti: 11 corpi e 11 solidi (`geometry_multiset`),
 senza piantone; CLI e MCP (`freecad-build`, `freecad-step`, connettività) e i
-casi nativo/WASM della connettività e della geometria, generati nel nativo con il target `wasm32` che compila; la parità nel browser non è stata eseguita. Il collegamento è
+casi nativo/WASM della connettività e della geometria, compresi nel gate locale e nel report Chromium ([parità](special-topology-connectivity.md#parità-nativowasm-nel-browser)). Il collegamento è
 nominale e deriva solo da dichiarazioni, non da contatto o da datum; non
 descrive saldature, giunti sagomati, sgolature, resistenza o costruibilità, e
 fit e preview restano rifiutati. Senza `end_on_dropout`, o con i soli

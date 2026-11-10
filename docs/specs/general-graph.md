@@ -77,7 +77,7 @@ Il rapporto contiene `members`, `connections`, `anchors`, `declared_joints`,
 `members[].kind` è `declared_member`: nessun corpo CAD viene inventato. Il
 campo `nominal_graph` coincide con `graph`; gli output dei telai e degli studi
 esistenti restano invariati. Il target WASM compila e i casi vengono generati
-per `engine.execute`; la parità browser resta da eseguire.
+per `engine.execute`; la parità nativo–WASM in Chromium è registrata nella [valutazione di #20](special-topology-connectivity.md#parità-nativowasm-nel-browser).
 
 ## Ambito e limiti
 
@@ -184,8 +184,8 @@ membro, quindi nessun tubo viene spezzato.
 La prova è in [`test_frame_graph.py`](../../tests/test_frame_graph.py) (derivazione,
 geometria, relazioni, mutazione della sorgente, rifiuti, STEP reale, CLI/MCP) e
 [`test_general_graph_member_anchors.py`](../../tests/test_general_graph_member_anchors.py)
-(contratto degli attacchi). I casi nativo/WASM sono generati; la parità nel
-browser non è stata eseguita.
+(contratto degli attacchi). I casi nativo/WASM, compresi gli attacchi a membro e il
+ciclo rifiutato, sono nel report Chromium su `a262474` ([parità](special-topology-connectivity.md#parità-nativowasm-nel-browser)).
 
 ## Topologie ancora senza fixture costruttiva
 
