@@ -55,14 +55,15 @@ limiti dichiarati e non vengono usati per promuovere o chiudere #20.
 | Grafo standalone nominale | [`general-graph-study.json`](../../examples/general-graph-study.json) | [`test_general_graph.py`](../../tests/test_general_graph.py), [`test_freecad_general_graph.py`](../../tests/test_freecad_general_graph.py) | **Solo host** CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 6 membri; datum separati, nessun solido per giunti | Non è `nominal_graph` nativo; manca core/WASM |
 | Grafo standalone con giunto coassiale | [`general-graph-coaxial-joint-study.json`](../../examples/general-graph-coaxial-joint-study.json) | [`test_general_graph_coaxial.py`](../../tests/test_general_graph_coaxial.py), [`test_freecad_general_graph_coaxial.py`](../../tests/test_freecad_general_graph_coaxial.py) | **Solo host** CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 4 corpi; facce anulari a contatto, volume comune zero | Non è `nominal_graph` nativo; un solo tipo di giunto |
 
-## Grafo standalone e `nominal_graph` nativo
+## Grafo standalone e composizione `nominal_graph`
 
 Sono due contratti distinti:
 
-- `nominal_graph` è il campo comune restituito da `project.connectivity`. Per
-  frame, tandem, cargo e power_unit la composizione è nativa; per il beam
-  salvato è composta dall'host. Non è un documento modificabile e non accetta
-  membri arbitrari.
+- `nominal_graph` è il campo comune restituito da `project.connectivity`.
+  Rust/WASM compone frame, tandem, bakfiets e power_unit. Per il beam salvato
+  `project_connectivity` chiama `nominal_graph.beam_nominal_graph` nell'host:
+  il beam non è una composizione nativa Rust/WASM. Il campo non è un documento
+  modificabile e non accetta membri arbitrari.
 - `kind: graph` è un **documento standalone** dell'host Python, con
   `graph_version: 1`, `datums`, `joints` e `members` propri. CLI e MCP lo
   selezionano con `project-connectivity --kind graph`; il core/WASM non lo
@@ -83,14 +84,14 @@ mantiene le due righe separate.
 
 ## Formato comune `nominal_graph`
 
-Il campo nativo mantiene i sottografi esistenti e aggiunge la composizione
-comune senza rinominare i membri del telaio. Le regole principali restano:
+La composizione comune mantiene i sottografi esistenti e aggiunge il campo
+`nominal_graph` senza rinominare i membri del telaio. Le regole principali restano:
 
 - tandem e cargo fondono solo i corpi dichiarati in
   `front_frame_shared_cad_bodies`/`base_frame_shared_cad_bodies`;
 - gli `anchor_group` condivisi producono collegamenti nominali
   `shared_nominal_anchor:<anchor>`, non giunti fisici;
-- i datum astratti (`rear_axle`, `stoker_bb`, ecc.) restano ancoraggi e non
+- i datum astratti (`rear_axle`, `stoker_bb` in `frame_connectivity.anchors_mm`, ecc.) restano ancoraggi e non
   creano archi;
 - il beam conserva percorso, nodi nominali e piastre virtuali;
 - nel power_unit `housing`/`battery` restano membri di sola posa e lo stato è
