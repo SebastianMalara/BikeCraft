@@ -170,6 +170,21 @@ corpi e 11 solidi riaperti, senza piantone. Il riferimento Python non risolve
 `start_host` e lo rifiuta. La prova è in
 [`test_freecad_seatless_rear_host.py`](../../tests/test_freecad_seatless_rear_host.py).
 
+**Limite: i foderi bassi non hanno un attacco dichiarato alla scatola BB.** La
+fixture mantiene `end_on_dropout` assente e i foderi bassi sul datum `bb`, quindi
+resta `nominal_disconnected`. Impostando `end_on_dropout` sui quattro foderi (una
+sonda generata nella prova, non una fixture) il grafo diventa
+`nominal_connected` con un solo componente e lo STEP reale ha 11 solidi, ma i
+foderi bassi sono collegati soltanto alle piastre, che sono collegate ai foderi
+alti: nessun collegamento raggiunge `bb_shell` e l'ancora iniziale resta il
+datum astratto `bb`. Senza i flag dei foderi alti i bassi e le piastre
+restano un componente separato. `start_host` è ammesso solo per `seat_left` e
+`seat_drive` (errore «Only seat stays can declare a start host»), quindi manca
+il supporto per dichiarare l'attacco dei foderi bassi alla scatola. La
+connettività della sonda non va letta come attacco al movimento centrale: non
+si deduce un giunto dal contatto né dal datum. Prova:
+[`test_seatless_connectivity_gap.py`](../../tests/test_seatless_connectivity_gap.py).
+
 ### Telaio aperto con asta ramificata
 
 La [fixture aperta ramificata](../../examples/open-branched-frame-study.json)
