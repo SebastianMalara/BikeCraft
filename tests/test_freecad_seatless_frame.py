@@ -107,3 +107,23 @@ def test_seatless_profile_rejects_assemblies_and_explicit_rear_triangles():
     with pytest.raises(Exception):
         make_freecad_plan(rear)
 
+def test_seatless_plan_accepts_omitted_optional_bb_bore():
+    document = fixture()
+    document['geometry'].pop('bb_bore')
+    plan = make_freecad_plan(document)
+    assert plan['profile'] == 'seat-tube-less-frame-members-v1'
+    assert len(plan['bodies']) == 5
+    assert next(body for body in plan['bodies'] if body['name'] == 'bb_shell')['bore'] == 36
+
+
+def test_seatless_plan_rejects_nonround_down_tube_profiles():
+    document = fixture()
+    document['geometry']['tube_overrides'] = {'down_tube': {
+        'stock_length_mm': 750, 'trim_start_mm': 15, 'source': 'oval regression',
+        'stations': [
+            {'s_mm': 0, 'kind': 'oval', 'width_mm': 38, 'height_mm': 30, 'wall_mm': 1},
+            {'s_mm': 750, 'kind': 'oval', 'width_mm': 38, 'height_mm': 30, 'wall_mm': 1},
+        ]}}
+    with pytest.raises(ValueError, match='straight round down_tube'):
+        make_freecad_plan(document)
+

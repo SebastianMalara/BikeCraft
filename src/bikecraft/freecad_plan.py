@@ -450,11 +450,12 @@ def _seatless_frame_freecad_plan(document):
     """Conservative profile for declared material members of a seatless frame."""
     if not isinstance(document, dict) or document.get('kind') == 'assembly':
         raise ValueError('Seat-tube-less FreeCAD profile requires a frame document, not an assembly.')
-    geometry = document.get('geometry')
+    normalized = native_runtime.run('document.normalize', {'document': document})['document']
+    geometry = normalized.get('geometry')
     topology = geometry.get('topology') if isinstance(geometry, dict) else None
     if not isinstance(topology, dict) or topology.get('omit_seat_tube') is not True:
         raise ValueError('Seat-tube-less FreeCAD profile requires omit_seat_tube.')
-    resolved = native_runtime.run('frame.connectivity_geometry', {'document': document})
+    resolved = native_runtime.run('frame.connectivity_geometry', {'document': normalized})
     if resolved.get('rear_triangle'):
         raise ValueError('Seat-tube-less FreeCAD profile does not support an explicit rear triangle.')
     points = resolved['points']
@@ -470,12 +471,14 @@ def _seatless_frame_freecad_plan(document):
                     [[0, lower], [head_length, upper], [head_length, bore], [0, bore]]),
         {'name': 'bb_shell', 'kind': 'bb_shell', 'width': geometry['bb_width'],
          'diameter': geometry['bb_od'],
-         'bore': geometry['bb_bore'] or geometry['bb_od'] - 4},
+         'bore': geometry.get('bb_bore') or geometry['bb_od'] - 4},
     ]
-    for name in ('down_tube',):
-        tube = resolved['tubes'][name]
-        bodies.append(_revolution(name, tube['start'], tube['end'],
-                                  _round_profile(tube['length'], tube['stock']['od'], tube['profile'])))
+    tube = resolved['tubes']['down_tube']
+    if ((resolved.get('tubing') or {}).get('down_tube')
+            or ((geometry.get('tube_overrides') or {}).get('down_tube'))):
+        raise ValueError('Seat-tube-less FreeCAD profile supports only a straight round down_tube.')
+    bodies.append(_revolution('down_tube', tube['start'], tube['end'],
+                              _round_profile(tube['length'], tube['stock']['od'], tube['profile'])))
     for tube in resolved.get('extra_tubes', []):
         bodies.append(_constant_tube('extra_' + tube['id'].replace('-', '_'),
                                      {'radius': None, 'points': [tube['start'], tube['end']]},

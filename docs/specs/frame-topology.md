@@ -111,9 +111,12 @@ resta fuori da questa consegna.
 
 Il profilo FreeCAD/STEP conservativo `seat-tube-less-frame-members-v1` esporta
 solo i membri materiali risolti: `head_tube`, `bb_shell`, `down_tube` e i due
-tubi extra dichiarati. Non crea un piantone proxy e non esporta i foderi
-simplificati o il retrotreno. La fixture ha cinque corpi e cinque solidi STEP
-verificati in FreeCAD reale; `frame.solve`, fit e preview restano rifiutati.
+tubi extra dichiarati. Il piano usa la geometria normalizzata, quindi i campi
+facoltativi come `bb_bore` possono essere omessi. Non crea un piantone proxy e
+non esporta i foderi semplificati o il retrotreno. L'obliquo è accettato solo
+dritto e tondo; override, ovali o profili personalizzati vengono rifiutati
+esplicitamente, non ridotti a tondi. La fixture ha cinque corpi e cinque solidi
+STEP verificati in FreeCAD reale; `frame.solve`, fit e preview restano rifiutati.
 
 ### Telaio aperto con asta ramificata
 
