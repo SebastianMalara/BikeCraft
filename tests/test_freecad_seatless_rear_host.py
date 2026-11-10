@@ -151,7 +151,7 @@ def test_graph_links_only_the_declared_hosts_and_adds_no_seat_tube():
     (lambda g: g['rear_triangle']['stays']['seat_left'].update(start_host={'tube': 'beam-base', 'fraction': .5, 'extra': 1}), None),
     (lambda g: g['rear_triangle']['stays']['seat_left'].update(start_offset_mm=[1, 0, 0]), 'zero start offset'),
     (lambda g: g['rear_triangle']['stays']['chain_left'].update(start_host={'tube': 'beam-base', 'fraction': .5},
-                                                              start_offset_mm=[0, 0, 0]), 'Only seat stays'),
+                                                              start_offset_mm=[0, 0, 0]), 'only on bb_shell'),
 ])
 def test_missing_unsupported_or_circular_hosts_are_rejected(edit, reason):
     document = hosted()

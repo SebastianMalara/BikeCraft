@@ -169,8 +169,8 @@ class RearTriangle(StrictModel):
         if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')
         d=self.dropouts
         for role,stay in self.stays.items():
-            if stay.start_host is not None and not role.startswith('seat_'):
-                raise ValueError(f'{role}: Only seat stays can declare a start host')
+            if stay.start_host is not None and role.startswith('chain_') and stay.start_host.tube != 'bb_shell':
+                raise ValueError(f'{role}: A chain stay can declare a start host only on bb_shell')
             x,y,z=stay.end_offset_mm
             side, outward = ('left',y) if role.endswith('_left') else ('drive',-y)
             in_outline = abs(x)<d.plate_length_mm/2 and abs(z)<d.plate_height_mm/2

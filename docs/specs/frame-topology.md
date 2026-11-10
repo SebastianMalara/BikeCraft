@@ -157,8 +157,8 @@ con l'asse del membro. Gli ospiti ammessi sono `head_tube`, `down_tube`,
 mancanti o assenti dalla topologia (`top_tube`, `seat_tube`, `rear_axle`, id
 sconosciuti), qualsiasi ospite `rear_*`, un extra tube che dipende da un fodero
 dichiarato direttamente o tramite giunti e altri extra tube (dipendenza
-circolare), frazioni fuori da 0–1, offset diverso da zero, fodero basso o
-chiavi sconosciute, e l'uso fuori da una topologia senza piantone. Il grafo
+circolare), frazioni fuori da 0–1, offset diverso da zero, un fodero basso con
+ospite diverso da `bb_shell`, chiavi sconosciute e l'uso fuori da una topologia senza piantone. Il grafo
 registra un'ancora `modeled_member` e un collegamento nominale
 `declared_stay_start_host` fra fodero e ospite; l'altro estremo, i foderi bassi
 e le piastre restano scollegati e lo stato resta `nominal_disconnected`. Il
@@ -170,20 +170,35 @@ corpi e 11 solidi riaperti, senza piantone. Il riferimento Python non risolve
 `start_host` e lo rifiuta. La prova è in
 [`test_freecad_seatless_rear_host.py`](../../tests/test_freecad_seatless_rear_host.py).
 
-**Limite: i foderi bassi non hanno un attacco dichiarato alla scatola BB.** La
-fixture mantiene `end_on_dropout` assente e i foderi bassi sul datum `bb`, quindi
-resta `nominal_disconnected`. Impostando `end_on_dropout` sui quattro foderi (una
-sonda generata nella prova, non una fixture) il grafo diventa
-`nominal_connected` con un solo componente e lo STEP reale ha 11 solidi, ma i
-foderi bassi sono collegati soltanto alle piastre, che sono collegate ai foderi
-alti: nessun collegamento raggiunge `bb_shell` e l'ancora iniziale resta il
-datum astratto `bb`. Senza i flag dei foderi alti i bassi e le piastre
-restano un componente separato. `start_host` è ammesso solo per `seat_left` e
-`seat_drive` (errore «Only seat stays can declare a start host»), quindi manca
-il supporto per dichiarare l'attacco dei foderi bassi alla scatola. La
-connettività della sonda non va letta come attacco al movimento centrale: non
-si deduce un giunto dal contatto né dal datum. Prova:
-[`test_seatless_connectivity_gap.py`](../../tests/test_seatless_connectivity_gap.py).
+**Foderi bassi alla scatola BB.** `start_host` è ammesso anche su `chain_left` e
+`chain_drive`, ma solo con `tube: "bb_shell"`: l'inizio è il punto a `fraction`
+lungo l'asse della scatola (da un lato all'altro della larghezza, nel piano del
+movimento centrale). Con altri ospiti il fodero basso è rifiutato («A chain stay
+can declare a start host only on bb_shell»), in Rust e in Python; gli altri
+vincoli (topologia senza piantone, offset zero, frazione 0–1) valgono come per i
+foderi alti. Senza il campo i foderi bassi restano sul datum astratto `bb`, come
+prima.
+
+**Fixture collegata.** [`seat-tube-less-rear-connected-study.json`](../../examples/seat-tube-less-rear-connected-study.json)
+dichiara `end_on_dropout` sulle quattro piastre fisse, `start_host` su `bb_shell`
+(frazioni 0,85 e 0,15) per i foderi bassi e su `beam-base` (0,4) per i foderi alti.
+Il grafo è `nominal_connected`, un solo componente, con otto collegamenti tutti
+dichiarati (`declared_stay_start_host` e `declared_dropout_endpoint`); gli
+altri collegamenti sono quelli del telaio senza retrotreno. Ogni dichiarazione è
+necessaria al proprio membro: togliendo flag e ospiti di un lato, quel lato esce
+dal componente del telaio. La geometria effettiva è provata: gli inizi
+coincidono con gli assi di `bb_shell` e `beam-base` e le estremità con le
+piastre. FCStd e STEP reale riaperti: 11 corpi e 11 solidi (`geometry_multiset`),
+senza piantone; CLI e MCP (`freecad-build`, `freecad-step`, connettività) e i
+casi nativo/WASM della connettività e della geometria, generati nel nativo con il target `wasm32` che compila; la parità nel browser non è stata eseguita. Il collegamento è
+nominale e deriva solo da dichiarazioni, non da contatto o da datum; non
+descrive saldature, giunti sagomati, sgolature, resistenza o costruibilità, e
+fit e preview restano rifiutati. Senza `end_on_dropout`, o con i soli
+`end_on_dropout`, il grafo resta come descritto sopra: la sola sonda dei flag
+collega i foderi bassi alle piastre ma non al BB
+([prova](../../tests/test_seatless_connectivity_gap.py)). La prova della
+fixture collegata è in
+[`test_freecad_seatless_rear_connected.py`](../../tests/test_freecad_seatless_rear_connected.py).
 
 ### Telaio aperto con asta ramificata
 

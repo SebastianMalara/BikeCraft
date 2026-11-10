@@ -190,6 +190,16 @@ def main():
         {'kind':'frame','document':seatless_hosted})
     add('frame-connectivity-geometry-seatless-hosted-stays', 'frame.connectivity_geometry',
         {'document':seatless_hosted})
+    seatless_connected = json.loads((ROOT / 'examples/seat-tube-less-rear-connected-study.json').read_text())
+    add('project-connectivity-seatless-connected-rear', 'project.connectivity',
+        {'kind':'frame','document':seatless_connected})
+    add('frame-connectivity-geometry-seatless-connected-rear', 'frame.connectivity_geometry',
+        {'document':seatless_connected})
+    chain_host_rejected = json.loads(json.dumps(seatless_connected))
+    chain_host_rejected['geometry']['rear_triangle']['stays']['chain_left']['start_host'] = {
+        'tube':'beam-base','fraction':.5}
+    add('frame-connectivity-geometry-seatless-chain-host-rejected', 'frame.connectivity_geometry',
+        {'document':chain_host_rejected})
     circular_host = json.loads(json.dumps(seatless_hosted))
     circular_host['geometry']['topology']['extra_tubes'].append(
         {'id':'chain-link','start':{'tube':'rear_chain_left','fraction':.5},

@@ -401,8 +401,12 @@ impl RearTriangle {
         let d = &self.dropouts;
         for (role, s) in &self.stays {
             s.validate()?;
-            if s.start_host.is_some() && !role.starts_with("seat_") {
-                return invalid(&format!("{role}: Only seat stays can declare a start host"));
+            if let Some(host) = &s.start_host {
+                if role.starts_with("chain_") && host.tube != "bb_shell" {
+                    return invalid(&format!(
+                        "{role}: A chain stay can declare a start host only on bb_shell"
+                    ));
+                }
             }
             if s.dropout_flange
                 .as_ref()

@@ -1,10 +1,10 @@
-"""What the existing flags can and cannot connect on a seat-tube-less frame.
+"""What ``end_on_dropout`` alone connects on a seat-tube-less frame.
 
-``end_on_dropout`` links a stay to its fixed plate, and ``start_host`` (seat
-stays only) links a seat stay start to a declared member. Nothing declares an
-attachment of the chain stays to the bottom bracket shell, so the graph can
-become one component only through the dropout plates. No joint is inferred
-from contact or from the abstract ``bb`` datum.
+Without a chain stay ``start_host`` the chain stays are linked only to their
+dropout plates, so the graph becomes one component only through the plates and
+the seat stays. The chain stay attachment to ``bb_shell`` is declared by the
+connected fixture (``test_freecad_seatless_rear_connected.py``). No joint is
+inferred from contact or from the abstract ``bb`` datum.
 """
 import copy
 import hashlib
@@ -59,14 +59,21 @@ def test_existing_flags_connect_the_chain_stays_only_through_the_dropout_plates(
     assert ['rear_chain_left', 'rear_dropout_left'] in [sorted(c) for c in chain_only['components']]
 
 
-def test_chain_stays_cannot_declare_a_bottom_bracket_attachment_yet():
+def test_a_chain_stay_host_must_be_the_bottom_bracket_shell():
+    for tube in ('beam-base', 'head_tube', 'down_tube'):
+        document = probe()
+        stay = document['geometry']['rear_triangle']['stays']['chain_left']
+        stay.update(start_host={'tube': tube, 'fraction': .5}, start_offset_mm=[0, 0, 0])
+        message = 'only on bb_shell'
+        with pytest.raises(native_runtime.NativeCoreError, match=message):
+            native_runtime.run('frame.connectivity', {'document': document})
+        with pytest.raises(ValueError, match=message):
+            FrameSpec(**document['geometry'])
     document = probe()
-    stay = document['geometry']['rear_triangle']['stays']['chain_left']
-    stay.update(start_host={'tube': 'bb_shell', 'fraction': .7}, start_offset_mm=[0, 0, 0])
-    with pytest.raises(native_runtime.NativeCoreError, match='Only seat stays can declare a start host'):
-        native_runtime.run('frame.connectivity', {'document': document})
-    with pytest.raises(ValueError, match='Only seat stays can declare a start host'):
-        FrameSpec(**document['geometry'])
+    document['geometry']['rear_triangle']['stays']['chain_left'].update(
+        start_host={'tube': 'bb_shell', 'fraction': .85}, start_offset_mm=[0, 0, 0])
+    report = native_runtime.run('frame.connectivity', {'document': document})
+    assert ('declared_stay_start_host', 'bb_shell') in links_of(report, 'rear_chain_left')
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
