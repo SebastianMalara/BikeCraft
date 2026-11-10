@@ -1,10 +1,10 @@
 # Studio di postura e pedalata
 
-Apri **Sella → Studia la postura** con sella, cockpit e trasmissione già montati. Le misure iniziali sono un esempio modificabile. Regola la fase della pedivella destra e l’inclinazione del busto. La vista laterale e gli angoli di ginocchia e gomito si aggiornano insieme. **Misure e riferimenti del ciclista** raccoglie le lunghezze articolari e la posizione dell’anca rispetto alla sella. **Piedi e variazione durante il giro** raccoglie i riferimenti delle caviglie e, facoltativamente, la posa del piede in due fasi.
+Apri **Ciclista** (launcher o scheda delle viste) con sella, cockpit e trasmissione già montati. Le misure iniziali sono un esempio modificabile. Regola la fase della pedivella destra e l’inclinazione del busto. La vista laterale e gli angoli di ginocchia e gomito si aggiornano insieme. **Misure e riferimenti del ciclista** raccoglie le lunghezze articolari e la posizione dell’anca rispetto alla sella. **Piedi e variazione durante il giro** raccoglie i riferimenti delle caviglie e, facoltativamente, la posa del piede in due fasi.
 
 **Scarica studio** include pose, riferimenti, configurazione e campionamento. **Salva nel progetto** conserva le impostazioni del manichino nel JSON e registra una modifica annullabile. La fase selezionata nel dialogo è temporanea. All’apertura la posa parte dalla fase della trasmissione. **Rimuovi impostazioni** ripristina l’assenza del manichino salvato.
 
-Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa [Fit assistito](fit-advisor.md#misure-del-manichino). Le misure salvate dal fit compaiono negli stessi campi del manichino.
+Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa **Ciclista → Usa rilievo del ciclista** ([misure del manichino](fit-advisor.md#misure-del-manichino)). Le misure salvate dal fit compaiono negli stessi campi del manichino.
 
 ## Riprodurre un giro
 
@@ -45,12 +45,13 @@ di contatto del progetto. Le misure di studio e i valori di esempio restano
 distinti dalle impostazioni salvate. Su uno schermo ampio il disegno affianca
 le misure. Su uno schermo stretto i gruppi si dispongono in una colonna.
 
-**Scarpe e tacchette** riusa i due editor della trasmissione e resta chiuso
-all'apertura. Serve una trasmissione anche se mancano altri componenti per
-calcolare la postura. **Salva scarpe e tacchette** applica solo le due
-impostazioni delle scarpe, con un'unica azione annullabile. Passare da un
-piede all'altro conserva i campi. Un valore non valido riapre il gruppo
-necessario e porta il focus sul campo. Alla chiusura il focus torna al
+**Scarpe e tacchette** sono gli unici editor delle scarpe: stanno nella categoria
+Ciclista, non più sotto Trasmissione, e non esiste una seconda copia dei campi.
+Serve una trasmissione anche se mancano altri componenti per calcolare la
+postura. Ogni modifica valida si applica al progetto con un'azione annullabile,
+come le altre quote; non c'è un pulsante di salvataggio separato. Passare da un
+piede all'altro conserva i campi. Un valore non valido mostra il campo e offre il
+ripristino delle quote valide. Alla chiusura il focus torna al
 comando usato per entrare e il disegno principale resta sulla stessa vista.
 
 Prove browser a 1440 e 390 px e in Chrome al 200% con tastiera, recupero,

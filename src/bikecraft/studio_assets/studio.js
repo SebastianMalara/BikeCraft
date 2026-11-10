@@ -281,8 +281,8 @@ const steering = bindSteering({
   },
   openShoes: () => {
     if (documentState.drivetrain) {
-      openInspector("panel-drivetrain");
-      selectDrivetrain("pedals", true);
+      openInspector("panel-rider");
+      pedalFit.select("left");
     } else {
       openInspector("panel-drivetrain");
       attachDrivetrain.scrollIntoView({block: "nearest"});
@@ -440,48 +440,6 @@ const powerUnit = bindPowerUnit({
     }
   },
 });
-const rider = bindRider({
-  entry: $("#open-rider"), viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
-  shoeControls: $("#drivetrain-shoe-controls"), current: () => documentState, download,
-  saveShoes: (onError) => {
-    const pedal_fit = pedalFit.changes(documentState.drivetrain.pedal_fit);
-    if (pedal_fit === undefined) return true;
-    return commitProjectEdit("project.geometry", {drivetrain_changes: {pedal_fit}},
-      {id:"rider.shoesSaved"}, undefined, onError, documentState);
-  },
-  language: () => preferences.current().ui_language,
-  request: async payload => {
-    try {
-      return await core.request(++revision, {operation:"project.rider", payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  requestAnimation: async (operation, payload) => {
-    try {
-      return await core.request(++revision, {operation, payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  save: (configuration, onError) => commitProjectEdit(
-    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
-});
-const fit = bindFit({
-  entry: $("#open-fit"), dialog: $("#fit-dialog"), current: () => documentState, download,
-  request: async payload => {
-    try {
-      return await core.request(++revision, {operation:"project.fit", payload, resultOnly:true});
-    } catch (error) {
-      onExportCoreError(error);
-      throw error;
-    }
-  },
-  apply: (payload, onError) => commitProjectEdit(
-    "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
-});
 const uci = bindUci({
   entry: $("#open-uci"), dialog: $("#uci-dialog"), current: () => documentState, download,
   request: async payload => {
@@ -514,6 +472,45 @@ const lean = bindLean({
 const seatingInspector = disclosure("panel-seating", "panel.seating", "saddle");
 const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "drivetrain");
 const massInspector = disclosure("panel-mass", "panel.mass", "mass");
+const riderInspector = disclosure("panel-rider", "panel.rider", "rider");
+riderInspector.append($("#rider-panel"));
+const rider = bindRider({
+  panel: inspectorPanels.get("panel-rider").panel, viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
+  current: () => documentState, download,
+  language: () => preferences.current().ui_language,
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"project.rider", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  requestAnimation: async (operation, payload) => {
+    try {
+      return await core.request(++revision, {operation, payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  save: (configuration, onError) => commitProjectEdit(
+    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
+});
+const fit = bindFit({
+  entry: $("#open-fit"), riderEntry: $("#fit-rider-direct"), dialog: $("#fit-dialog"), current: () => documentState, download,
+  riderSaved: () => rider.refresh(),
+  request: async payload => {
+    try {
+      return await core.request(++revision, {operation:"project.fit", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  apply: (payload, onError) => commitProjectEdit(
+    "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
+});
 const projectPanel = disclosure("panel-project", "panel.project", "file");
 const projectChecks = $("#project-checks");
 const projectChecksTitle = $("#project-checks-title");
@@ -708,10 +705,13 @@ function closeInspector() {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
   const open = launchers.querySelector(".inspector-section[open]");
-  if (!open || !open.contains(document.activeElement) || document.querySelector("dialog:modal")) return;
+  if (!open || open.hasAttribute("data-busy") || !open.contains(document.activeElement) || document.querySelector("dialog:modal")) return;
   event.preventDefault();
   open.open = false;
-  open.querySelector(":scope > summary").focus();
+  // A panel opened from another control (the Ciclista view tab) hands focus back to it.
+  const back = open.returnFocusTo?.isConnected && !open.returnFocusTo.disabled ? open.returnFocusTo : open.querySelector(":scope > summary");
+  open.returnFocusTo = undefined;
+  back.focus();
 });
 
 const studioTasks = $("#studio-tasks-dialog");
@@ -885,6 +885,8 @@ const drivetrainDetails = $("#drivetrain-details");
 const rearDerailleur = bindRearDerailleur($("#drivetrain-rear-derailleur"));
 const frontDerailleur = bindFrontDerailleur($("#drivetrain-front-derailleur"));
 const pedalFit = bindPedalFit($("#drivetrain-pedals"));
+// The shoe editors belong to the rider; they keep one state and the same live edit pipeline, now in the Ciclista panel.
+$("#rider-shoes-slot").append($("#drivetrain-shoe-controls"));
 const driveSizing = bindDriveSizing(drivetrainDetails, $("#drivetrain-advanced"));
 const attachDrivetrain = $("#attach-drivetrain");
 const drivetrainInputs = new Map();
@@ -3376,7 +3378,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -3645,6 +3647,8 @@ function render(result, resetInputs) {
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
+  $("#rider-shoes-setup").hidden = Boolean(documentState.drivetrain);
+  $("#drivetrain-shoe-controls").hidden = !documentState.drivetrain;
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
   accessories.sync(documentState, result.accessories);
   bossAccess.sync(documentState);
@@ -3682,7 +3686,7 @@ function inputChanges(controls, current) {
 }
 
 function previewPayload() {
-  const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid);
+  const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid && !input.closest("#rider-dialog"));
   if (invalid) {
     revealControl(invalid);
     invalid.setAttribute("aria-invalid", "true");
@@ -4109,7 +4113,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {
@@ -4192,10 +4196,13 @@ drawing.addEventListener("click", event => {
   }
   const drivetrain = event.target.closest("[data-drivetrain]");
   if (drivetrain) {
-    selectDrivetrain(drivetrain.dataset.drivetrain, true);
-    if (drivetrain.dataset.drivetrain === "pedals") {
+    if (drivetrain.dataset.drivetrainPart?.startsWith("shoe_")) {
+      // Shoes belong to the rider; pedals and the rest of the drivetrain stay with the bike.
+      openInspector("panel-rider");
       pedalFit.select(drivetrain.dataset.drivetrainPart.endsWith("_left") ? "left" : "right");
+      return;
     }
+    selectDrivetrain(drivetrain.dataset.drivetrain, true);
     return;
   }
   const seating = event.target.closest("[data-seating]");

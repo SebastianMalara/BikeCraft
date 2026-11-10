@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-project'];
+const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
 const selector = '.inspector-section[name="inspector"]';
 
 function waitUntilReady(page) {
@@ -17,31 +17,7 @@ function waitUntilReady(page) {
 }
 
 const serverCalculations = [];
-// Test convenience: category panels start closed. Before fill/selectOption on a field inside one,
-// open its category the way revealControl does, so flows that load a project and then edit still read naturally.
-// Tests about the launchers themselves open panels explicitly and assert on the result.
-function revealBeforeEdit(page) {
-  const proto = Object.getPrototypeOf(page.locator('body'));
-  if (proto.__revealBeforeEdit) return;
-  proto.__revealBeforeEdit = true;
-  for (const method of ['fill', 'selectOption']) {
-    const original = proto[method];
-    proto[method] = async function (...args) {
-      const target = this.first();
-      if (!(await target.isVisible().catch(() => true))) {
-        await target.evaluate((element) => {
-          for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-            if (parent.tagName === 'DETAILS' && parent.classList.contains('inspector-section')) parent.open = true;
-          }
-        }).catch(() => {});
-      }
-      return original.apply(this, args);
-    };
-  }
-}
-
 async function observePreview(page) {
-  revealBeforeEdit(page);
     await page.addInitScript(() => {
       window.__previewSequence = 0;
       window.__riderCalls = 0;
@@ -89,14 +65,14 @@ async function observePreview(page) {
 
 const gearChip = (page, part, index) => {
   const chip = page.locator(`[data-drive-bar="${part}"] .drive-chip[data-index="${index}"]`);
-  // The chips sit under the drawing; as a user would, close a floating panel that covers them before pressing one.
+  // The chips sit under the drawing. A floating panel can cover them, so, as a user would, close it with its
+  // own header, press the chip, and reopen the same category from its launcher; every step is a real click.
   const click = chip.click.bind(chip);
   chip.click = async (...args) => {
     const open = await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id));
     await closeOpenPanels(page);
     const result = await click(...args);
-    // Restore the category the test was working in; the chip press does not change which one is open.
-    for (const id of open) await page.evaluate((panel) => { document.getElementById(panel).open = true; }, id);
+    for (const id of open) await page.locator(`#${id} > summary`).click();
     return result;
   };
   return chip;
@@ -143,8 +119,8 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Ruote', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Progetto']) {
-    assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator('summary').filter({hasText: name}).first().isVisible(), true, name);
+  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Ruote', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+    assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const drawingBox = await page.locator('#drawing').boundingBox();
   const previewsBefore = await page.evaluate(() => window.__previewSequence);
@@ -197,6 +173,89 @@ async function exerciseLaunchers(page, label) {
 async function startSolidCraft(page) {
   await page.locator('#build').press('Enter');
   await page.locator('#build-solidcraft').press('Enter');
+}
+
+// Every category panel keeps header and last control inside the viewport, even when the header wraps.
+// Real clicks open and close the panels; nothing is toggled through the DOM.
+async function exercisePanelBounds(page, label) {
+  const viewport = page.viewportSize();
+  for (const id of panelIds) {
+    await closeOpenPanels(page);
+    await page.locator(`#${id} > summary`).click();
+    await page.waitForFunction((panel) => document.getElementById(panel).open, id);
+    const m = await page.evaluate((panelId) => {
+      const panel = document.getElementById(panelId);
+      const content = panel.querySelector(':scope > .section-content');
+      content.scrollTop = content.scrollHeight;
+      const box = panel.getBoundingClientRect();
+      const contentBox = content.getBoundingClientRect();
+      const header = panel.querySelector(':scope > summary').getBoundingClientRect();
+      const visible = [...content.querySelectorAll('*')].filter((el) => el.checkVisibility({visibilityProperty: true}) && el.getClientRects().length);
+      const lastBottom = Math.max(contentBox.top, ...visible.map((el) => el.getBoundingClientRect().bottom));
+      const close = getComputedStyle(panel.querySelector(':scope > summary'), '::after');
+      return {box: [box.left, box.top, box.right, box.bottom], headerTop: header.top, headerBottom: header.bottom,
+        contentTop: contentBox.top, contentBottom: contentBox.bottom, lastBottom, closeGlyph: close.content};
+    }, id);
+    const [left, top, right, bottom] = m.box;
+    assert.ok(left >= 0 && top >= 0 && right <= viewport.width + 0.5 && bottom <= viewport.height + 0.5, `${label} ${id} stays inside the viewport ${JSON.stringify(m.box)}`);
+    assert.ok(Math.abs(m.headerTop - top) < 1.5, `${label} ${id}: the header stays pinned to the top after scrolling`);
+    // The header row and the scrolling content row tile the panel: nothing is hidden behind either edge.
+    assert.ok(Math.abs(m.contentTop - m.headerBottom) < 1.5, `${label} ${id}: content starts right under the header`);
+    assert.ok(m.contentBottom <= bottom + 1, `${label} ${id}: the scroll region ends inside the panel (${m.contentBottom} > ${bottom})`);
+    assert.ok(m.lastBottom <= m.contentBottom + 0.5, `${label} ${id}: the last control is reachable at the end of the scroll (${m.lastBottom} > ${m.contentBottom})`);
+    assert.notEqual(m.closeGlyph, 'none', `${label} ${id}: the header shows a close affordance`);
+    await assertNoHorizontalOverflow(page);
+  }
+  await closeOpenPanels(page);
+}
+
+// Ciclista owns the rider's data and flows. Sella, Trasmissione and Fit expose no anthropometry or posture entry.
+async function exerciseRiderPanel(page, label) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../examples/gravel-seating.json')));
+  await assertNoOpenPanels(page);
+  await page.locator('#panel-seating > summary').click();
+  const seating = page.locator('#panel-seating');
+  for (const name of ['Studia la postura', 'Fit assistito', 'Usa rilievo del ciclista', 'Salva scarpe e tacchette']) {
+    assert.equal(await seating.getByRole('button', {name}).count(), 0, `Sella no longer offers ${name}`);
+  }
+  assert.equal(await seating.locator('#rider-body-fields, #fit-measurements, [id^="shoe-"]').count(), 0);
+  await closeOpenPanels(page);
+  await page.locator('#panel-drivetrain > summary').click();
+  assert.equal(await page.locator('#panel-drivetrain [id^="shoe-"]').count(), 0, 'Trasmissione no longer holds the shoe editors');
+  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').click());
+  await closeOpenPanels(page);
+
+  await page.locator('#panel-rider > summary').click();
+  const rider = page.locator('#panel-rider');
+  await page.getByRole('dialog', {name: 'Postura e pedalata'}).getByRole('img', {name: 'Manichino sulla bici in vista laterale'}).waitFor();
+  for (const [name, where] of [['Fit assistito', 'button'], ['Usa rilievo del ciclista', 'button']]) {
+    assert.equal(await rider.getByRole(where, {name}).count(), 1, `Ciclista offers ${name}`);
+  }
+  assert.equal(await rider.locator('#rider-body-fields input').count() > 0, true);
+  assert.equal(await rider.locator('#shoe-left-mounting').count(), 1);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path: path.join(artifacts, `bikecraft-ux-rider-panel-${label}.png`)});
+  // Real clicks: the survey opens from Ciclista and is the only anthropometry editor; Fit has no such route.
+  await rider.getByRole('button', {name: 'Usa rilievo del ciclista'}).click();
+  const survey = page.getByRole('dialog', {name: 'Rilievo del ciclista'});
+  await survey.waitFor();
+  await survey.getByRole('button', {name: 'Chiudi'}).click();
+  await survey.waitFor({state: 'hidden'});
+  await rider.getByRole('button', {name: 'Fit assistito'}).click();
+  const fit = page.getByRole('dialog', {name: 'Fit assistito'});
+  await fit.waitFor();
+  assert.equal(await fit.getByRole('button', {name: 'Usa rilievo del ciclista'}).count(), 0);
+  assert.equal(await fit.locator('#fit-target option[value="rider_anatomy"]').count(), 0);
+  // Escape belongs to the modal: it closes Fit, leaves Ciclista open and returns focus to the Fit button.
+  await page.keyboard.press('Escape');
+  await fit.waitFor({state: 'hidden'});
+  assert.notEqual(await page.locator('#panel-rider').getAttribute('open'), null);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'open-fit');
+  // The panel's own header closes it with a click, and the study stops with it.
+  await page.locator('#panel-rider > summary').click();
+  await assertNoOpenPanels(page);
+  await page.waitForFunction(() => !document.querySelector('#rider-dialog[open]'));
 }
 
 async function assertNoOpenPanels(page) {
@@ -651,6 +710,8 @@ async function exercisePedalFit(page) {
   const panel = page.locator('#drivetrain-pedals');
   assert.equal(await panel.getAttribute('open'), null);
   await page.getByRole('button', {name: 'Pedali', exact: true}).press('Space');
+  assert.equal(await panel.locator('#shoe-right').count(), 0, 'Shoes belong to Ciclista, pedals stay with the drivetrain');
+  await openPanel(page, 'panel-rider', 'Enter');
   const right = page.locator('#shoe-right');
   await right.locator(':scope > summary').press('Enter');
   const mounting = right.getByLabel('Contatto scarpa destra', {exact: true});
@@ -683,7 +744,10 @@ async function exercisePedalFit(page) {
   await left.locator(':scope > summary').press('Enter');
   const both = await editAndReadPreview(page, () => left.getByLabel('Contatto scarpa sinistra', {exact: true}).selectOption('platform'));
   assert.deepEqual(both.drivetrain.pedal_fit.feet.right, clipless.drivetrain.pedal_fit.feet.right);
-  await page.locator('#drawing [data-drivetrain-part="shoe_right"] polygon').dispatchEvent('click');
+  // A real click on the shoe in the drawing opens Ciclista on that foot; the panel is closed first so it cannot cover the shoe.
+  await closeOpenPanels(page);
+  await page.locator('#drawing [data-drivetrain-part="shoe_right"] polygon').click();
+  assert.notEqual(await page.locator('#panel-rider').getAttribute('open'), null);
   assert.notEqual(await right.getAttribute('open'), null);
   assert.equal(await right.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
   await assertNoHorizontalOverflow(page);
@@ -709,7 +773,7 @@ async function exerciseSteering(page) {
   await dialog.getByRole('button', {name: 'Configura scarpe'}).press('Enter');
   await assertOpenPanel(page, 'panel-drivetrain');
   await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await page.getByRole('button', {name: 'Pedali', exact: true}).press('Enter');
+  await openPanel(page, 'panel-rider', 'Enter');
   const foot = page.locator('#shoe-right');
   await foot.locator(':scope > summary').press('Enter');
   await editAndReadPreview(page, () => foot.getByLabel('Contatto scarpa destra').selectOption('clipless'));
@@ -1229,7 +1293,7 @@ async function exercisePanniers(page) {
 
   await openPanel(page, 'panel-drivetrain', 'Enter');
   await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await page.getByRole('button', {name:'Pedali',exact:true}).press('Space');
+  await openPanel(page, 'panel-rider', 'Enter');
   const shoe = page.locator('#shoe-right');
   await shoe.locator(':scope > summary').press('Enter');
   const withShoe = await editAndReadPreview(page, () =>
@@ -2170,9 +2234,7 @@ async function exerciseRiderGif(page) {
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await openPanel(page,'panel-seating','Enter');
-  const entry = page.getByRole('button',{name:'Studia la postura'});
-  await entry.press('Enter');
+  await openPanel(page,'panel-rider','Enter');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
   await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
   await dialog.getByRole('slider',{name:'Fase pedivella destra'}).press('ArrowRight');
@@ -2206,7 +2268,7 @@ async function exerciseRiderGif(page) {
   await page.waitForFunction(() => document.activeElement?.id === 'rider-gif-download');
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),bike.document);
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
 }
 
 async function exerciseRiderPlayback(page) {
@@ -2214,8 +2276,7 @@ async function exerciseRiderPlayback(page) {
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await openPanel(page,'panel-seating','Enter');
-  const entry = page.getByRole('button',{name:'Studia la postura'});
+  const entry = page.locator('#panel-rider > summary');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
   const play = dialog.getByRole('button',{name:'Riproduci un giro'});
   const pause = dialog.getByRole('button',{name:'Pausa',exact:true});
@@ -2265,7 +2326,7 @@ async function exerciseRiderPlayback(page) {
   await play.press('Enter');
   await pause.waitFor();
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),bike.document);
 }
 
@@ -2273,76 +2334,73 @@ async function exerciseRiderView(page, label = "mobile") {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   const entry = page.getByRole('group',{name:'Viste del progetto'}).getByRole('button',{name:'Ciclista'});
+  const panel = page.locator('#panel-rider');
+  const shoes = page.locator('#rider-shoes');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
-  const shoes = dialog.getByText('Scarpe e tacchette',{exact:true});
-  const apply = dialog.getByRole('button',{name:'Salva scarpe e tacchette'});
-  const close = dialog.getByRole('button',{name:'Chiudi'});
+  // The view tab opens the Ciclista panel with a real key press, and Escape hands focus back to the tab.
   await entry.press('Enter');
-  await shoes.press('Enter');
-  await dialog.getByText('Aggiungi una trasmissione per impostare scarpe e tacchette.').waitFor();
-  assert.equal(await apply.isVisible(), false);
+  assert.notEqual(await panel.getAttribute('open'), null);
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#panel-rider > summary')), true);
+  await shoes.getByText('Aggiungi una trasmissione per impostare scarpe e tacchette.').waitFor();
+  assert.equal(await page.locator('#shoe-left-mounting').isVisible(), false);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-rider-view');
+  assert.equal(await panel.getAttribute('open'), null);
 
   await openPanel(page,'panel-drivetrain','Enter');
   const original = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  assert.equal(await page.locator('#drivetrain-pedals #shoe-left').count(), 0, 'Shoes no longer live under the drivetrain');
   await entry.press('Enter');
   await dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'}).waitFor();
-  await shoes.press('Enter');
-  const left = dialog.getByText('Piede sinistro',{exact:true});
-  const right = dialog.getByText('Piede destro',{exact:true});
+  const left = shoes.getByText('Piede sinistro',{exact:true});
+  const right = shoes.getByText('Piede destro',{exact:true});
   await left.press('Enter');
-  await dialog.locator('#shoe-left-mounting').selectOption('clipless');
-  await dialog.locator('#shoe-left-length_mm').fill('298');
-  await dialog.locator('#shoe-left-fore_aft_mm').fill('299');
-  const sequence = await page.evaluate(() => window.__previewSequence);
-  await apply.press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'shoe-left-fore_aft_mm');
-  assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
-  await dialog.locator('#shoe-left-fore_aft_mm').fill('91');
-  await dialog.locator('#shoe-left-advanced').locator('..').locator('summary').press('Enter');
-  await dialog.locator('#shoe-left-cleat_stack_mm').fill('7');
+  const leftLength = page.locator('#shoe-left-length_mm');
+  const clipless = await editAndReadPreview(page, () => page.locator('#shoe-left-mounting').selectOption('clipless'));
+  assert.equal(clipless.drivetrain.pedal_fit.feet.left.axle_to_toe_mm, 95);
+  await editAndReadPreview(page, () => leftLength.fill('298'));
+  await page.locator('#shoe-left-fore_aft_mm').fill('299');
+  await page.locator('#shoe-left-fore_aft_mm[aria-invalid="true"]').waitFor();
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  assert.equal(await page.locator('#shoe-left-fore_aft_mm').inputValue(), '95');
+  await shoes.locator('#shoe-left-advanced').locator('..').locator('summary').press('Enter');
+  await editAndReadPreview(page, () => page.locator('#shoe-left-cleat_stack_mm').fill('7'));
   await right.press('Enter');
-  await dialog.locator('#shoe-right-mounting').selectOption('platform');
-  await dialog.locator('#shoe-right-length_mm').fill('283');
-  await left.press('Enter');
-  assert.equal(await dialog.locator('#shoe-left-length_mm').inputValue(),'298');
+  await editAndReadPreview(page, () => page.locator('#shoe-right-mounting').selectOption('platform'));
+  const applied = await editAndReadPreview(page, () => page.locator('#shoe-right-length_mm').fill('283'));
+  assert.equal(await leftLength.inputValue(),'298');
   await assertNoHorizontalOverflow(page);
-  assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
-  await dialog.evaluate(node => { node.scrollTop = 0; });
-  await dialog.screenshot({path:path.join(artifacts,`bikecraft-ux-rider-view-${label}.png`)});
-  const applied = await editAndReadPreview(page, () => apply.press('Enter'));
-  await dialog.getByText('Scarpe e tacchette salvate nel progetto.',{exact:true}).waitFor();
+  assert.equal(await panel.evaluate(node => node.scrollWidth > node.clientWidth),false);
+  await panel.evaluate(node => { node.scrollTop = 0; });
+  await panel.screenshot({path:path.join(artifacts,`bikecraft-ux-rider-view-${label}.png`)});
   const {pedal_fit, ...drive} = applied.document.drivetrain;
   assert.deepEqual(drive,original.document.drivetrain);
   assert.deepEqual(applied.document.geometry,original.document.geometry);
   assert.equal(applied.document.rider,undefined);
   assert.equal(pedal_fit.left.cleat_stack_mm,7);
   assert.equal(pedal_fit.right.length_mm,283);
-  await close.press('Enter');
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-rider-view');
-  await page.locator('#drivetrain-pedals #shoe-left').waitFor({state:'attached'});
-  assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,
-    original.document);
+  const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
+  assert.notEqual(undone.document.drivetrain.pedal_fit.right.length_mm, 283);
   await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
   const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   await editAndReadPreview(page, async () => page.locator('#file').setInputFiles({
     name:file.suggestedFilename(), mimeType:'application/json', buffer:await fs.readFile(await file.path()),
   }));
   await entry.press('Enter');
-  await shoes.press('Enter');
   await left.press('Enter');
-  assert.equal(await dialog.locator('#shoe-left-length_mm').inputValue(),'298');
+  assert.equal(await leftLength.inputValue(),'298');
   await right.press('Enter');
-  assert.equal(await dialog.locator('#shoe-right-length_mm').inputValue(),'283');
-  await close.press('Enter');
+  assert.equal(await page.locator('#shoe-right-length_mm').inputValue(),'283');
+  await page.keyboard.press('Escape');
 }
 
 async function exerciseRider(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
-  await openPanel(page,'panel-seating','Enter');
-  const entry = page.getByRole('button',{name:'Studia la postura'});
+  const entry = page.locator('#panel-rider > summary');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
   const close = dialog.getByRole('button',{name:'Chiudi'});
   const save = dialog.getByRole('button',{name:'Salva nel progetto'});
@@ -2350,10 +2408,9 @@ async function exerciseRider(page) {
   await dialog.getByRole('status').filter({hasText:'Aggiungi nel progetto: trasmissione'}).waitFor();
   assert.equal(await save.isDisabled(),true);
   await close.press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
   await openPanel(page,'panel-drivetrain','Enter');
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await openPanel(page,'panel-seating','Enter');
   await entry.press('Enter');
   const phase = dialog.getByRole('slider',{name:'Fase pedivella destra'});
   const torso = dialog.getByRole('slider',{name:'Inclinazione busto'});
@@ -2390,7 +2447,7 @@ async function exerciseRider(page) {
   assert.equal(applied.document.rider.torso_deg,41);
   assert.deepEqual(applied.document.drivetrain,bike.document.drivetrain);
   await close.press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-rider');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
   assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,bike.document);
   await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
   const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
@@ -2398,9 +2455,6 @@ async function exerciseRider(page) {
     name:file.suggestedFilename(), mimeType:'application/json', buffer:await fs.readFile(await file.path()),
   }));
   assert.deepEqual(reopened.document.rider,applied.document.rider);
-  if (await page.locator('#panel-seating').getAttribute('open') === null) {
-    await openPanel(page,'panel-seating','Enter');
-  }
   await entry.press('Enter');
   await dialog.getByRole('status').filter({hasText:'Impostazioni presenti nel progetto'}).waitFor();
   const removed = await editAndReadPreview(page, () => dialog.getByRole('button',{name:'Rimuovi impostazioni'}).press('Enter'));
@@ -2415,7 +2469,7 @@ async function exerciseFitEnglish(page) {
   await page.locator('#preferences-ui-language').selectOption('en');
   await page.locator('#preferences-save').press('Enter');
   await page.locator('#preferences-dialog').waitFor({state:'hidden'});
-  await openPanel(page,'panel-seating','Enter');
+  await openPanel(page,'panel-rider','Enter');
   const entry = page.getByRole('button',{name:'Fit assistant'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Fit assistant'});
@@ -2428,36 +2482,41 @@ async function exerciseFitEnglish(page) {
   await dialog.getByText(/Target 750\.25 mm/).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
 
-  await dialog.getByText('Custom scheme and formulas',{exact:true}).press('Enter');
-  await dialog.getByRole('button',{name:'Use rider measurements'}).press('Enter');
-  await dialog.getByText('Direct rider measurements',{exact:true}).waitFor();
-  await dialog.getByLabel('Hip–knee (mm)',{exact:true}).waitFor();
-  const scheme = {version:1,name:'Misure officina',inputs:[{id:'inseam',label:'Cavallo'}],
-    targets:{rider_anatomy:{thigh_mm:{offset_mm:35.5,terms:{inseam:0.5}}}}};
-  await dialog.getByLabel('Open JSON scheme').setInputFiles({
-    name:'fit.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scheme)),
-  });
-  await dialog.getByText('Misure officina',{exact:true}).waitFor();
-  await dialog.getByLabel('Cavallo (mm)',{exact:true}).fill('840');
-  await compare.press('Enter');
-  await dialog.getByText(/Target 455\.5 mm/).waitFor();
-  await dialog.getByText('Sources of mannequin dimensions',{exact:true}).press('Enter');
-  await dialog.getByText(/Hip–knee = 35\.5 mm \+ 0\.5 × Cavallo \(840 mm, entered\)/).waitFor();
-  const [file] = await Promise.all([page.waitForEvent('download'),
-    dialog.getByRole('button',{name:'Download scheme'}).press('Enter')]);
-  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),scheme);
-  await assertNoHorizontalOverflow(page);
-  const updated = await editAndReadPreview(page,() => dialog.getByRole('button',{name:'Save mannequin dimensions'}).press('Enter'));
-  assert.equal(updated.document.rider.thigh_mm,455.5);
-  await dialog.getByRole('status').filter({hasText:'Measurements saved to the mannequin'}).waitFor();
+  // The rider survey is the only anthropometry editor and it lives in Ciclista, not in Fit.
   await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
   assert.equal(await entry.evaluate(button => document.activeElement === button),true);
+  assert.equal(await page.getByRole('button',{name:'Use rider measurements'}).count(),1);
+  const surveyEntry = page.getByRole('button',{name:'Use rider measurements'});
+  await surveyEntry.press('Enter');
+  const survey = page.getByRole('dialog',{name:'Rider survey'});
+  const surveyCompare = survey.getByRole('button',{name:'Compare dimension'});
+  await survey.getByText('Custom scheme and formulas',{exact:true}).press('Enter');
+  await survey.getByText('Direct rider measurements',{exact:true}).waitFor();
+  await survey.getByLabel('Hip–knee (mm)',{exact:true}).waitFor();
+  const scheme = {version:1,name:'Misure officina',inputs:[{id:'inseam',label:'Cavallo'}],
+    targets:{rider_anatomy:{thigh_mm:{offset_mm:35.5,terms:{inseam:0.5}}}}};
+  await survey.getByLabel('Open JSON scheme').setInputFiles({
+    name:'fit.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(scheme)),
+  });
+  await survey.getByText('Misure officina',{exact:true}).waitFor();
+  await survey.getByLabel('Cavallo (mm)',{exact:true}).fill('840');
+  await surveyCompare.press('Enter');
+  await survey.getByText(/Target 455\.5 mm/).waitFor();
+  await survey.getByText('Sources of mannequin dimensions',{exact:true}).press('Enter');
+  await survey.getByText(/Hip–knee = 35\.5 mm \+ 0\.5 × Cavallo \(840 mm, entered\)/).waitFor();
+  const [file] = await Promise.all([page.waitForEvent('download'),
+    survey.getByRole('button',{name:'Download scheme'}).press('Enter')]);
+  assert.deepEqual(JSON.parse(await fs.readFile(await file.path(),'utf8')),scheme);
+  await assertNoHorizontalOverflow(page);
+  const updated = await editAndReadPreview(page,() => survey.getByRole('button',{name:'Save mannequin dimensions'}).press('Enter'));
+  assert.equal(updated.document.rider.thigh_mm,455.5);
+  await survey.getByRole('status').filter({hasText:'Measurements saved to the mannequin'}).waitFor();
+  await survey.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  assert.equal(await surveyEntry.evaluate(button => document.activeElement === button),true);
 
   await openPanel(page,'panel-drivetrain','Enter');
   const mounted = await editAndReadPreview(page,() => page.locator('#attach-drivetrain').press('Enter'));
-  await openPanel(page,'panel-seating','Enter');
-  const posture = page.getByRole('button',{name:'Study rider posture'});
-  await posture.press('Enter');
+  await openPanel(page,'panel-rider','Enter');
   const rider = page.getByRole('dialog',{name:'Rider posture and pedal stroke'});
   await rider.getByRole('img',{name:'Side view of the mannequin on the bike'}).waitFor();
   await rider.getByText('Rider measurements and reference points',{exact:true}).press('Enter');
@@ -2481,17 +2540,15 @@ async function exerciseFitAnatomy(page) {
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await openPanel(page,'panel-seating','Enter');
-  await page.getByRole('button',{name:'Fit assistito'}).press('Enter');
-  const dialog = page.getByRole('dialog',{name:'Fit assistito'});
-  // The initial Worker response enables the fieldset and moves focus to the target.
-  await dialog.locator('#fit-controls:enabled #fit-target').waitFor();
+  await openPanel(page,'panel-rider','Enter');
+  // The survey belongs to Ciclista: same panel, one saved state.
+  await page.getByRole('button',{name:'Usa rilievo del ciclista'}).press('Enter');
+  const dialog = page.getByRole('dialog',{name:'Rilievo del ciclista'});
+  await dialog.locator('#fit-controls:enabled').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('#fit-measurements') !== null), true);
   const scheme = dialog.locator('#fit-scheme-details');
   const advanced = scheme.locator(':scope > summary');
   assert.equal(await scheme.getAttribute('open'),null);
-  await advanced.press('Enter');
-  await dialog.locator('#fit-scheme-details[open]').waitFor();
-  await dialog.getByRole('button',{name:'Usa rilievo del ciclista'}).press('Enter');
   await dialog.getByText('Rilievo diretto del ciclista',{exact:true}).waitFor();
   assert.equal(await dialog.locator('#fit-measurements input').count(),5);
   await dialog.getByLabel('Anca–ginocchio (mm)',{exact:true}).fill('455');
@@ -2531,9 +2588,9 @@ async function exerciseFitAnatomy(page) {
   assert.equal(updated.document.rider.shank_mm,420);
   assert.deepEqual(updated.document.drivetrain,bike.document.drivetrain);
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-fit');
-  await page.getByRole('button',{name:'Studia la postura'}).press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'fit-rider-direct');
   const rider = page.getByRole('dialog',{name:'Postura e pedalata'});
+  // The posture study re-reads the saved rider; there is no second copy to reconcile.
   await rider.getByRole('status').filter({hasText:'Impostazioni presenti nel progetto'}).waitFor();
   await rider.getByText('Misure e riferimenti del ciclista',{exact:true}).press('Enter');
   assert.equal(await rider.getByLabel('Anca–ginocchio (mm)',{exact:true}).inputValue(),'455');
@@ -2546,7 +2603,7 @@ async function exerciseFitAnatomy(page) {
 async function exerciseFit(page) {
   const original = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../examples/gravel-seating.json')));
-  await openPanel(page, 'panel-seating', 'Enter');
+  await openPanel(page, 'panel-rider', 'Enter');
   const entry = page.getByRole('button', {name:'Fit assistito'});
   const dialog = page.getByRole('dialog', {name:'Fit assistito'});
   const target = dialog.getByLabel('Quota da confrontare');
@@ -2564,6 +2621,8 @@ async function exerciseFit(page) {
   assert.equal(await apply.isEnabled(), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
   await assertNoHorizontalOverflow(page);
+  assert.equal(await dialog.getByRole('button',{name:'Usa rilievo del ciclista'}).count(),0, 'Fit does not edit the rider anatomy');
+  assert.equal(await dialog.locator('#fit-target option[value="rider_anatomy"]').count(),0);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-fit-mobile.png')});
 
   await target.selectOption('crank_length');
@@ -6043,7 +6102,6 @@ async function exerciseBuildJobs(page, english = false) {
 
   if (!await page.locator('#panel-geometry[open]').count()) await openPanel(page, 'panel-geometry', 'Enter');
   await showPanel(page, 'panel-geometry');
-  await showGeometry(page);
   const angle = page.locator('#field-head_angle');
   const value = Number(await angle.inputValue()) + 0.25;
   await editAndReadPreview(page, () => angle.fill(String(value)));
@@ -6357,7 +6415,6 @@ async function exerciseBuildUpdates(page, english = false) {
   const build = page.locator('#build');
   const revision = page.locator('#build-revision');
   await showPanel(page, 'panel-geometry');
-  await showGeometry(page);
   const angle = page.locator('#field-head_angle');
   const baseline = Number(await angle.inputValue());
   // The topbar button keeps its name; the SolidCraft choice says whether it generates or updates.
@@ -6453,6 +6510,7 @@ async function exerciseBuildUpdates(page, english = false) {
   await revision.filter({ hasText: /cccccccccccc/ }).waitFor();
   assert.equal(starts[5].source_job_id, undefined);
   assert.notEqual(starts[5].idempotency_key, starts[4].idempotency_key);
+  await showGeometry(page);
   await editAndReadPreview(page, () => angle.fill(String(baseline + 0.5)));
   await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
 }
@@ -7687,7 +7745,6 @@ async function exerciseFrameEvidence(page) {
 async function exerciseSessionComparison(page) {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
   const initial = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
-  await showGeometry(page);
   const entry = page.locator('#open-comparison');
   const dialog = page.locator('#comparison-dialog');
   const history = dialog.locator('#comparison-session-history');
@@ -7695,6 +7752,7 @@ async function exerciseSessionComparison(page) {
   const use = dialog.locator('#comparison-use-history');
   const legend = dialog.locator('#comparison-legend');
   const differences = dialog.locator('#comparison-differences');
+  await showGeometry(page);
   const bbDrop = page.locator('#field-bb_drop');
   const startingDrop = initial.controls.bb_drop;
 
@@ -9836,7 +9894,6 @@ async function exerciseSeatSleeve(page, capture = false) {
     await page.locator('#create-project').press('Enter');
   });
   await openPanel(page, 'panel-tubes', 'Enter');
-  await showGeometry(page);
   const bent = await editAndReadPreview(page, () => page.locator('#field-seat_bend_offset').fill('15'));
   assert.equal(bent.document.geometry.seat_bend_offset, 15);
   const role = page.locator('#tube-member');
@@ -11551,9 +11608,14 @@ async function exerciseRearWheelGap(page) {
     Object.assign(station,{kind:'oval',width_mm:30 + index * 6,height_mm:46 - index * 5});
   }
   Object.assign(shaped.constraints,{rear_mode:gapKey,bb_mode:'bb_height'});
-  const loadShaped = name => edit(() => page.locator('#file').setInputFiles({
-    name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shaped)),
-  }));
+  // Opening a project closes the category panels; reopen geometry the way a user would before reading the field.
+  const loadShaped = async name => {
+    const preview = await edit(() => page.locator('#file').setInputFiles({
+      name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(shaped)),
+    }));
+    await showGeometry(page);
+    return preview;
+  };
   const oval = await loadShaped('piantone-ovale.json');
   assert.equal(oval.controls.rear_wheel_gap_detail.outline_error_bound_mm,.01);
   assert.match(await hint.textContent(), /Approssimazione del contorno entro 0,01 mm/);
@@ -12887,6 +12949,18 @@ async function run() {
       await waitUntilReady(launcherPage);
       await exerciseLaunchers(launcherPage, label);
       await launcherPage.close();
+    }
+
+    for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['zoom200', 720, 500]]) {
+      for (const exercise of [exercisePanelBounds, exerciseRiderPanel]) {
+        const boundsPage = await browser.newPage({viewport: {width, height}});
+        boundsPage.on('pageerror', (error) => pageErrors.push(error.message));
+        await observePreview(boundsPage);
+        await boundsPage.goto(studioUrl.href);
+        await waitUntilReady(boundsPage);
+        await exercise(boundsPage, label);
+        await boundsPage.close();
+      }
     }
 
     // At 200% zoom, a 1440×1000 window has roughly this CSS layout area.

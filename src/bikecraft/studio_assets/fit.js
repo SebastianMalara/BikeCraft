@@ -16,10 +16,14 @@ function explain(message) {
   return id ? text(id) : message;
 }
 
-export function bindFit({entry, dialog, current, request, apply, download}) {
+// Two entries share this dialog. "Fit assistito" compares bike quotes with measurements; the rider survey
+// (opened from the Ciclista panel) is the only editor of the rider's anatomy, so there is one saved state.
+export function bindFit({entry, riderEntry, dialog, current, request, apply, download, riderSaved}) {
   const get = id => dialog.querySelector("#fit-" + id);
   const select = get("target");
   let ready = false;
+  let mode = "bike";
+  let opener = entry;
   let pending = false;
   let scheme;
   let preset;
@@ -27,7 +31,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   let result;
 
   function sync() {
-    entry.disabled = !ready;
+    entry.disabled = riderEntry.disabled = !ready;
     get("controls").disabled = pending || !scheme;
     get("close").disabled = pending;
     get("apply").disabled = pending || !ready || !result?.can_apply;
@@ -91,10 +95,12 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     get("status").textContent = text("fit.checking");
     try {
       const response = await request({document:current(), ...(replacement !== undefined && {scheme:replacement})});
+      const wanted = response.targets.filter(row => (row.id === "rider_anatomy") === (mode === "rider"));
+      if (!wanted.length) throw new Error(text(mode === "rider" ? "fit.noRiderTarget" : "fit.noBikeTarget"));
       scheme = response.scheme;
       preset = replacement === undefined ? "reference" : replacement === "rider-direct" ? "rider" : undefined;
       measurements.clear();
-      select.replaceChildren(...response.targets.map(row => localizedOption("fit.target." + row.id, row.id)));
+      select.replaceChildren(...wanted.map(row => localizedOption("fit.target." + row.id, row.id)));
       get("scheme-name").textContent = preset ? text("fit." + preset + "Name") : scheme.name;
       showFields();
       invalidate();
@@ -177,7 +183,16 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     }
   }
 
-  entry.addEventListener("click", async () => {
+  // In the rider survey the single target is implicit, so focus goes to the first measurement.
+  function focusFirst() {
+    (mode === "rider" ? get("measurements").querySelector("input") : select)?.focus();
+  }
+  async function open(opening, replacement) {
+    mode = opening;
+    opener = document.activeElement instanceof HTMLElement ? document.activeElement : (opening === "rider" ? riderEntry : entry);
+    dialog.dataset.mode = mode;
+    bindMessage(dialog.querySelector("#fit-heading"), mode === "rider" ? "fit.riderTitle" : "equipment.fit");
+    bindMessage(dialog.querySelector("#fit-help"), mode === "rider" ? "fit.riderHelp" : "fit.help");
     scheme = undefined;
     get("scheme-name").textContent = "";
     get("scheme-details").open = false;
@@ -186,9 +201,11 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
     get("measurements").replaceChildren();
     invalidate();
     dialog.showModal();
-    await loadScheme();
-    if (scheme && dialog.open) select.focus();
-  });
+    await loadScheme(replacement);
+    if (scheme && dialog.open) focusFirst();
+  }
+  entry.addEventListener("click", () => void open("bike"));
+  riderEntry.addEventListener("click", () => void open("rider", "rider-direct"));
   select.addEventListener("change", () => { showFields(); invalidate(); });
   dialog.querySelector("form").addEventListener("submit", event => {
     event.preventDefault();
@@ -203,7 +220,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       showError();
       if (file.size > 64_000) throw new Error(text("fit.size"));
       await loadScheme(JSON.parse(await file.text()));
-      if (scheme && get("error").hidden && dialog.open) select.focus();
+      if (scheme && get("error").hidden && dialog.open) focusFirst();
     } catch (failure) {
       showError(failure instanceof SyntaxError ? text("fit.badJson") : failure.message);
     } finally {
@@ -214,10 +231,9 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   });
   async function usePreset(preset) {
     await loadScheme(preset);
-    if (scheme && get("error").hidden && dialog.open) select.focus();
+    if (scheme && get("error").hidden && dialog.open) focusFirst();
   }
-  get("reset").addEventListener("click", () => void usePreset());
-  get("rider-direct").addEventListener("click", () => void usePreset("rider-direct"));
+  get("reset").addEventListener("click", () => void usePreset(mode === "rider" ? "rider-direct" : undefined));
   get("export").addEventListener("click", () =>
     download(JSON.stringify(scheme, null, 2) + "\n", "application/json", "schema-fit.json"));
   get("apply").addEventListener("click", async () => {
@@ -228,6 +244,7 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
       const applied = await apply({...payload(), target:result.id}, failure => showError(failure.message));
       if (applied && dialog.open) {
         await compare(text(select.value === "rider_anatomy" ? "fit.riderSaved" : "fit.applied"));
+        if (select.value === "rider_anatomy") riderSaved?.();
       }
     } finally {
       pending = false;
@@ -236,6 +253,9 @@ export function bindFit({entry, dialog, current, request, apply, download}) {
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => { if (pending) event.preventDefault(); });
-  dialog.addEventListener("close", () => { if (!entry.disabled) entry.focus(); });
+  dialog.addEventListener("close", () => {
+    if (opener?.isConnected && !opener.disabled) opener.focus();
+    else if (!entry.disabled) entry.focus();
+  });
   return {dialog, setReady(value) { ready = value; sync(); }};
 }
