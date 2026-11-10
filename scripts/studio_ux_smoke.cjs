@@ -260,6 +260,89 @@ async function exerciseRiderPanel(page, label) {
   await page.waitForFunction(() => !document.querySelector('#rider-dialog[open]'));
 }
 
+// Panels move with a real mouse drag on wide screens (header handle, clamped, remembered per category,
+// Escape cancels, inputs never drag) and stay anchored on narrow ones. Keyboard actions mirror the drag.
+async function exercisePanelDrag(page, label) {
+  const viewport = page.viewportSize();
+  const geometry = page.locator('#panel-geometry');
+  const header = page.locator('#panel-geometry > summary');
+  const box = () => geometry.evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; });
+  await header.click();
+  const home = await box();
+  if (viewport.width <= 760) {
+    const h = await header.boundingBox();
+    await page.mouse.move(h.x + 100, h.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(h.x - 40, h.y - 150, {steps: 5});
+    await page.mouse.up();
+    assert.deepEqual(await geometry.evaluate((panel) => [panel.style.left, panel.style.top, panel.style.right]), ['', '', ''], `${label}: the bottom sheet never moves`);
+    assert.equal(await page.locator('#panel-geometry .panel-tools').isVisible(), false, `${label}: no move controls on narrow screens`);
+    await assertNoHorizontalOverflow(page);
+    await closeOpenPanels(page);
+    return;
+  }
+  const h = await header.boundingBox();
+  const grab = {x: h.x + 120, y: h.y + h.height / 2};
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x - 150, grab.y + 40, {steps: 8});
+  await page.mouse.up();
+  const moved = await box();
+  assert.ok(Math.abs(moved.x - home.x + 150) < 2 && Math.abs(moved.y - home.y - 40) < 2, `${label}: the header drags the panel`);
+  assert.notEqual(await geometry.getAttribute('open'), null, `${label}: a drag does not toggle the panel`);
+  // Closing and reopening keeps the position; other categories keep their own.
+  await header.click();
+  await header.click();
+  const kept = await box();
+  assert.ok(Math.abs(kept.x - moved.x) < 1 && Math.abs(kept.y - moved.y) < 1, `${label}: position kept per category`);
+  await page.locator('#panel-tubes > summary').click();
+  assert.ok(Math.abs((await page.locator('#panel-tubes').evaluate((panel) => panel.getBoundingClientRect().x)) - home.x) < 1, `${label}: another category starts at its own default`);
+  await page.locator('#panel-tubes > summary').click();
+  await header.click();
+  // The viewport limits the drag on every side.
+  const a = await header.boundingBox();
+  await page.mouse.move(a.x + 100, a.y + 20); await page.mouse.down(); await page.mouse.move(4, 4, {steps: 6}); await page.mouse.up();
+  const topLeft = await box();
+  assert.ok(Math.abs(topLeft.x - 8) < 1 && Math.abs(topLeft.y - 8) < 1, `${label}: clamped at the top left`);
+  const b = await header.boundingBox();
+  await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.mouse.move(viewport.width - 4, viewport.height - 4, {steps: 6}); await page.mouse.up();
+  const bottomRight = await box();
+  assert.ok(bottomRight.right <= viewport.width - 8 + 0.5 && bottomRight.bottom <= viewport.height - 8 + 0.5, `${label}: clamped at the bottom right ${JSON.stringify(bottomRight)}`);
+  await assertNoHorizontalOverflow(page);
+  // Keyboard: Alt+arrow on the header, Move + arrows, Escape ends move mode, reset restores the default.
+  await header.focus();
+  const before = await box();
+  await page.keyboard.press('Alt+ArrowUp');
+  assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= 8.5, `${label}: Alt+arrow moves by one step`);
+  await page.keyboard.press('Alt+Home');
+  assert.ok(Math.abs((await box()).x - home.x) < 1 && Math.abs((await box()).y - home.y) < 1, `${label}: Alt+Home restores`);
+  await page.getByRole('button', {name: 'Sposta', exact: true}).click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+ArrowLeft');
+  const stepped = await box();
+  assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: arrows move in small and large steps`);
+  await page.keyboard.press('Escape');
+  assert.notEqual(await geometry.getAttribute('open'), null, `${label}: Escape ends move mode without closing`);
+  await geometry.getByRole('status').filter({hasText: 'Pannello spostato.'}).waitFor({state: 'attached'});
+  await page.getByRole('button', {name: 'Ripristina posizione'}).click();
+  const restored = await box();
+  assert.ok(Math.abs(restored.x - home.x) < 1 && Math.abs(restored.y - home.y) < 1, `${label}: reset returns to the default`);
+  assert.equal(await page.getByRole('button', {name: 'Ripristina posizione'}).isDisabled(), true);
+  // Escape in the middle of a drag cancels it; an input is never a handle.
+  const c = await header.boundingBox();
+  await page.mouse.move(c.x + 100, c.y + 20); await page.mouse.down(); await page.mouse.move(c.x - 100, c.y + 120, {steps: 5});
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  const cancelled = await box();
+  assert.ok(Math.abs(cancelled.x - home.x) < 1.5 && Math.abs(cancelled.y - home.y) < 1.5, `${label}: Escape cancels the drag`);
+  assert.notEqual(await geometry.getAttribute('open'), null);
+  const field = await page.locator('#field-reach').boundingBox();
+  await page.mouse.move(field.x + 20, field.y + 10); await page.mouse.down(); await page.mouse.move(field.x - 120, field.y + 90, {steps: 4}); await page.mouse.up();
+  assert.ok(Math.abs((await box()).x - home.x) < 1.5, `${label}: inputs are not drag handles`);
+  await page.screenshot({path: path.join(artifacts, `bikecraft-ux-panel-drag-${label}.png`)});
+  await closeOpenPanels(page);
+}
+
 async function assertNoOpenPanels(page) {
   assert.deepEqual(await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id)), []);
 }
@@ -12996,7 +13079,7 @@ async function run() {
     }
 
     for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['zoom200', 720, 500]]) {
-      for (const exercise of [exercisePanelBounds, exerciseRiderPanel]) {
+      for (const exercise of [exercisePanelBounds, exerciseRiderPanel, exercisePanelDrag]) {
         const boundsPage = await browser.newPage({viewport: {width, height}});
         boundsPage.on('pageerror', (error) => pageErrors.push(error.message));
         await observePreview(boundsPage);

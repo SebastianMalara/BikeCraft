@@ -67,6 +67,7 @@ ASSETS = {
     "/fork-travel.js": ("fork-travel.js", "text/javascript; charset=utf-8"),
     "/workshop.js": ("workshop.js", "text/javascript; charset=utf-8"),
     "/pedal-fit.js": ("pedal-fit.js", "text/javascript; charset=utf-8"),
+    "/panel-drag.js": ("panel-drag.js", "text/javascript; charset=utf-8"),
     "/front-derailleur.js": ("front-derailleur.js", "text/javascript; charset=utf-8"),
     "/rear-derailleur.js": ("rear-derailleur.js", "text/javascript; charset=utf-8"),
     "/drive-sizing.js": ("drive-sizing.js", "text/javascript; charset=utf-8"),

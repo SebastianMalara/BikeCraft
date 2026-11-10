@@ -7,6 +7,7 @@ import {bindProjectWizard} from "./project-wizard.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
+import {bindPanelDrag} from "./panel-drag.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
 import {bindCables} from "./cables.js";
@@ -230,6 +231,7 @@ launchers.setAttribute("role", "group");
 bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
+const panelDrag = bindPanelDrag();
 function disclosure(id, copy, icon, open = false) {
   const panel = document.createElement("details");
   panel.id = id;
@@ -252,6 +254,7 @@ function disclosure(id, copy, icon, open = false) {
   slot.append(panel);
   launchers.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
+  panelDrag.register(panel);
   return content;
 }
 const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");

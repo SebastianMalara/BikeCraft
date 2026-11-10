@@ -708,3 +708,18 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 .rider-panel-body #rider-controls input[type="range"] { box-sizing: border-box; margin: 6px 0; max-width: 100%; }
 .rider-panel-body label.choice { display: flex; align-items: baseline; gap: 6px; max-width: 100%; }
 .rider-panel-body label.choice input { width: auto; flex: none; margin: 0; }
+
+/* Movable panels (wide screens): the open header is the handle. */
+.panel-tools { display: none; }
+@media(min-width: 761px) {
+  .panel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .panel-tools button { padding: 3px 9px; font-size: 12px; }
+  .panel-tools button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
+  .panel-tools-hint { flex: 1 1 14rem; min-width: 0; font-size: 11px; color: var(--muted); }
+  .inspector-section[open] > summary { cursor: grab; touch-action: none; user-select: none; position: sticky; }
+  .inspector-section[open] > summary::before { content: "\22EE\22EE"; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); color: var(--muted); letter-spacing: -3px; font-size: 14px; line-height: 1; }
+  .inspector-section[open] > summary { padding-left: 22px; }
+  .inspector-section.panel-dragging { box-shadow: 0 18px 48px rgb(16 29 44 / 36%); }
+  .inspector-section.panel-dragging > summary { cursor: grabbing; }
+  .inspector-section.panel-moving { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
