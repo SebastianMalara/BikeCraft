@@ -20,11 +20,10 @@ async function load(page, document) {
   await page.locator('#save:enabled').waitFor();
 }
 async function witness(page) {
-  const details = page.locator('#freecad-options');
-  assert.equal(await details.getAttribute('open'), null);
-  await details.locator('summary').press('Enter');
-  await details.getByText(/curve planari a sezione costante/).waitFor();
-  const build = page.locator('#freecad-build');
+  await page.locator('#build').press('Enter');
+  const dialog = page.locator('#build-dialog');
+  await dialog.getByText(/curve planari a sezione costante/).waitFor();
+  const build = page.locator('#build-fcstd');
   const status = page.locator('#freecad-status');
   const download = page.locator('#freecad-download');
   await load(page,road);

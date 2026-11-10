@@ -172,6 +172,8 @@ let buildJob, completedBuild, buildTimer, buildError;
 let unavailableUpdateSource;
 let buildRequestInFlight = false;
 let freecadBusy = false;
+let freecadFormat = "fcstd";
+const buildDialog = $("#build-dialog");
 const freecadResults = new Map();
 let buildPollGeneration = 0;
 let documentFingerprint, projectFingerprint;
@@ -989,7 +991,7 @@ function syncMiterBuild() {
     : "miter.hood.cylinder");
   miterBuildOptions.hidden = dropoutStudyOnly || currentMiter?.target.diameter_basis === "explicit_analysis_input";
   miterBuild.disabled = miterBuildOptions.hidden || !currentMiter
-    || $("#build").disabled || selectedMiters().length === 0;
+    || $("#build-solidcraft").disabled || selectedMiters().length === 0;
 }
 const lowerMiterChoices = miterChoices.filter(choice => ["down_bb", "down_bb_seat"].includes(choice.value));
 function enforceLowerMiterChoice(choice) {
@@ -3315,9 +3317,8 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  $("#freecad-build").disabled = !ready || freecadBusy;
-  $("#freecad-format").disabled = freecadBusy;
-  const outputFormat = $("#freecad-format").value;
+  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy;
+  const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
   bindMessage($("#freecad-status"), freecadBusy ? "freecad.pending"
@@ -3375,7 +3376,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
+  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog, rider.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -3843,7 +3844,7 @@ async function restoreHistory(from, to, message, trigger) {
 undoEdit.addEventListener("click", () => restoreHistory(undoHistory, redoHistory, {id: "geometry.undone"}, undoEdit));
 redoEdit.addEventListener("click", () => restoreHistory(redoHistory, undoHistory, {id: "geometry.redone"}, redoEdit));
 document.addEventListener("keydown", (event) => {
-  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || massSupport.dialog.open || buildOptions.open || rearTriangle.dialog.open ||
+  if (newDialog.open || csvDialog.open || tubeEditor.open || massEditor.open || massSupport.dialog.open || buildOptions.open || buildDialog.open || rearTriangle.dialog.open ||
       event.defaultPrevented || event.isComposing || event.altKey ||
       (!event.ctrlKey && !event.metaKey) ||
       event.key.toLowerCase() !== "z" || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
@@ -4825,11 +4826,12 @@ function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
   const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
-  $("#build").disabled = !canStart;
+  $("#build").disabled = !ready;
+  $("#build-solidcraft").disabled = !canStart;
+  bindMessage($("#build-solidcraft"), updateSource() ? "build.dialog.solidcraftUpdate" : "build.dialog.solidcraftAction");
   tandem.setBuildReady(canStart);
   bakfiets.setBuildReady(canStart);
   syncMiterBuild();
-  bindMessage($("#build-action-label"), updateSource() ? "build.update" : "build.generate");
   $("#build-feedback").hidden = !buildJob;
   if (!buildJob) return;
   const feedback = $("#build-status");
@@ -5038,16 +5040,10 @@ function freecadErrorMessage(error) {
       : "freecad.failed";
 }
 
-$("#freecad-format").addEventListener("change", () => {
-  $("#freecad-error").hidden = true;
-  bindMessage($("#freecad-error"), "");
-  syncControls();
-});
-
-$("#freecad-build").addEventListener("click", async () => {
+async function runFreecad(outputFormat) {
   if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
   const key = documentKey, snapshot = structuredClone(documentState);
-  const outputFormat = $("#freecad-format").value;
+  freecadFormat = outputFormat;
   freecadBusy = true;
   $("#freecad-error").hidden = true;
   bindMessage($("#freecad-error"), "");
@@ -5062,9 +5058,14 @@ $("#freecad-build").addEventListener("click", async () => {
     freecadBusy = false;
     syncControls();
   }
-});
+}
+$("#build-fcstd").addEventListener("click", () => runFreecad("fcstd"));
+$("#build-step").addEventListener("click", () => runFreecad("step"));
+$("#close-build-dialog").addEventListener("click", () => buildDialog.close());
 
-$("#build").addEventListener("click", () => {
+$("#build").addEventListener("click", () => buildDialog.showModal());
+$("#build-solidcraft").addEventListener("click", () => {
+  buildDialog.close();
   const source = updateSource();
   if (!source) {
     startBuild();

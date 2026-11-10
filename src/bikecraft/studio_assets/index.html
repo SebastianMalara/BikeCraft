@@ -97,20 +97,6 @@
         <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
         <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
-        <details id="freecad-options" class="advanced-controls">
-          <summary data-l10n="freecad.title">Esporta FreeCAD</summary>
-          <p data-l10n="freecad.help">Crea un file FCStd locale. Include telaio tubolare, tubi tondi o ovali diritti o con curve planari a sezione costante e, se presenti, ruote e avantreno nominale. Richiede FreeCAD configurato.</p>
-          <label><span data-l10n="freecad.format">Formato</span>
-            <select id="freecad-format">
-              <option value="fcstd">FCStd</option>
-              <option value="step">STEP</option>
-            </select>
-          </label>
-          <button id="freecad-build" type="button" disabled data-l10n="freecad.generate">Genera file FreeCAD</button>
-          <p id="freecad-status" role="status" aria-live="polite" tabindex="-1"></p>
-          <p id="freecad-error" role="alert" hidden></p>
-          <a id="freecad-download" class="button-link" hidden data-l10n="freecad.download">Scarica FCStd</a>
-        </details>
       </div>
     </div>
     <div class="project-feedback">
@@ -1582,6 +1568,33 @@
       </div>
       <button id="cad-preview-retry" type="button" hidden data-l10n="common.retry">Riprova</button>
       <button id="cad-preview-close" type="button" autofocus data-l10n="common.close">Chiudi</button>
+    </div>
+  </dialog>
+  <dialog id="build-dialog" class="build-dialog" aria-labelledby="build-dialog-title" aria-describedby="build-dialog-help">
+    <h2 id="build-dialog-title" data-l10n="build.dialog.title">Genera 3D</h2>
+    <p id="build-dialog-help" data-l10n="build.dialog.help">Scegli il formato del modello 3D della revisione corrente. Ogni scelta usa il percorso di generazione già disponibile.</p>
+    <div class="build-choices">
+      <section class="build-choice" aria-labelledby="build-solidcraft-title">
+        <h3 id="build-solidcraft-title">SolidCraft</h3>
+        <p data-l10n="build.dialog.solidcraft">Modello di studio con tubi cavi, anteprima 3D e rapporti. Parte come lavoro locale e il progresso compare sotto il titolo del progetto.</p>
+        <button id="build-solidcraft" class="primary" type="button" disabled autofocus data-l10n="build.dialog.solidcraftAction">Genera con SolidCraft</button>
+      </section>
+      <section class="build-choice" aria-labelledby="build-fcstd-title">
+        <h3 id="build-fcstd-title">FreeCAD · FCStd</h3>
+        <p data-l10n="build.dialog.fcstd">Crea un file FCStd locale. Include telaio tubolare, tubi tondi o ovali diritti o con curve planari a sezione costante e, se presenti, ruote e avantreno nominale. Richiede FreeCAD configurato.</p>
+        <button id="build-fcstd" type="button" disabled data-l10n="build.dialog.fcstdAction">Crea FCStd</button>
+      </section>
+      <section class="build-choice" aria-labelledby="build-step-title">
+        <h3 id="build-step-title">STEP</h3>
+        <p data-l10n="build.dialog.step">Oggi lo STEP è creato da FreeCAD, con lo stesso profilo dell’FCStd, e richiede FreeCAD configurato. Un generatore STEP autonomo non è ancora disponibile.</p>
+        <button id="build-step" type="button" disabled data-l10n="build.dialog.stepAction">Crea STEP</button>
+      </section>
+    </div>
+    <p id="freecad-status" role="status" aria-live="polite" tabindex="-1"></p>
+    <p id="freecad-error" class="dialog-error" role="alert" hidden></p>
+    <div class="actions">
+      <a id="freecad-download" class="button-link" hidden data-l10n="freecad.download">Scarica FCStd</a>
+      <button id="close-build-dialog" type="button" data-l10n="common.close">Chiudi</button>
     </div>
   </dialog>
   <dialog id="build-options" aria-labelledby="build-options-title" aria-describedby="build-source-description build-options-help">

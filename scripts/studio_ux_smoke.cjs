@@ -193,6 +193,12 @@ async function exerciseLaunchers(page, label) {
   await assertNoHorizontalOverflow(page);
 }
 
+// Genera 3D opens a dialog with three formats; SolidCraft is the existing build job.
+async function startSolidCraft(page) {
+  await page.locator('#build').press('Enter');
+  await page.locator('#build-solidcraft').press('Enter');
+}
+
 async function assertNoOpenPanels(page) {
   assert.deepEqual(await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id)), []);
 }
@@ -4850,32 +4856,43 @@ async function exerciseFreecadStudyExports(page, layout) {
     headers:{'content-disposition':'attachment; filename="model.step"'},
     body:'ISO-10303-21; mock',
   }));
-  const main = page.locator('#freecad-options');
-  await main.locator('summary').press('Enter');
-  const mainFormat = main.getByLabel('Formato');
-  const mainAction = main.getByRole('button',{name:'Genera file FreeCAD'});
-  assert.equal(await mainFormat.inputValue(),'fcstd');
+  await page.locator('#build').press('Enter');
+  const main = page.locator('#build-dialog');
+  await main.waitFor();
+  // One dialog, three formats, each on its existing path; STEP says it uses FreeCAD today.
+  for (const name of ['SolidCraft', 'FreeCAD · FCStd', 'STEP']) await main.getByRole('heading',{name,exact:true}).waitFor();
+  await main.getByText(/Oggi lo STEP è creato da FreeCAD/).waitFor();
+  await main.getByText(/generatore STEP autonomo non è ancora disponibile/).waitFor();
+  assert.equal(await main.locator('button:visible').evaluateAll(buttons => buttons.every(button => button.getBoundingClientRect().height >= 24)),true);
+  assert.equal(await page.evaluate(() => document.activeElement?.id),'build-solidcraft');
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,`bikecraft-ux-build-dialog-${layout}.png`)});
+  const mainFcstd = main.getByRole('button',{name:'Crea FCStd'});
+  const mainStepAction = main.getByRole('button',{name:'Crea STEP'});
+  assert.equal(await main.locator('#freecad-download').isVisible(),false);
   const mainResult = {
     download:'/download/study-test/freecad', profile:'frame', freecad_version:'1.1.4',
     document_sha256:'d'.repeat(64), sha256:'a'.repeat(64),
   };
+  respond = route => route.fulfill({status:503,json:{code:'freecad_unavailable',error:'unavailable'}});
+  await mainFcstd.press('Enter');
+  await main.getByRole('alert').filter({hasText:'FreeCAD non disponibile'}).waitFor();
   respond = route => route.fulfill({json:mainResult});
-  await mainAction.press('Enter');
+  await mainFcstd.press('Enter');
   await main.getByRole('link',{name:'Scarica FCStd'}).waitFor();
+  assert.equal(await main.getByRole('alert').isVisible(),false);
   assert.equal('format' in calls.at(-1),false);
-  await mainFormat.selectOption('step');
-  assert.equal(await main.locator('#freecad-download').isVisible(),false);
   respond = route => route.fulfill({json:{...mainResult,download:'/download/study-step-test/freecad'}});
-  await mainAction.press('Enter');
+  await mainStepAction.press('Enter');
   const mainStep = main.getByRole('link',{name:'Scarica STEP'});
   await mainStep.waitFor();
   assert.equal(calls.at(-1).format,'step');
   assert.deepEqual(calls.at(-1).document,original.document);
   const [mainFile] = await Promise.all([page.waitForEvent('download'),mainStep.press('Enter')]);
   assert.equal(mainFile.suggestedFilename(),'model.step');
-  await mainFormat.selectOption('fcstd');
-  await main.getByRole('link',{name:'Scarica FCStd'}).waitFor();
-  await main.locator('summary').press('Enter');
+  await main.getByRole('button',{name:'Chiudi'}).press('Enter');
+  await main.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(() => document.activeElement?.id),'build');
   for (const [kind, group, profile, caption] of [
     ['bakfiets','Cargo a passo lungo','nominal-long-john-v1','studio cargo a passo lungo'],
     ['tandem','Tandem','nominal-planar-tandem-v1','studio tandem'],
@@ -6030,7 +6047,7 @@ async function exerciseBuildJobs(page, english = false) {
   const angle = page.locator('#field-head_angle');
   const value = Number(await angle.inputValue()) + 0.25;
   await editAndReadPreview(page, () => angle.fill(String(value)));
-  await page.locator('#build').press('Enter');
+  await startSolidCraft(page);
   const retry = page.getByRole('button', { name: label('Riprova 3D', 'Retry 3D build') });
   await retry.waitFor();
   if (english) await page.getByText('Build status unavailable. Could not reach the local service.', {exact:true}).waitFor();
@@ -6038,7 +6055,7 @@ async function exerciseBuildJobs(page, english = false) {
   await page.getByText(label('SolidCraft sta generando il modello…', 'SolidCraft is building the model…'), { exact: true }).waitFor();
   assert.equal(await angle.isEditable(), true);
   assert.equal(await page.locator('#save').isEnabled(), true);
-  assert.equal(await page.locator('#build').isDisabled(), true);
+  assert.equal(await page.locator('#build-solidcraft').isDisabled(), true);
   assert.equal(await page.locator('#downloads').isVisible(), false);
   await assertNoHorizontalOverflow(page);
   await page.screenshot({ path: path.join(artifacts, label('bikecraft-ux-build-running-mobile.png', 'bikecraft-ux-build-running-english.png')) });
@@ -6143,7 +6160,7 @@ async function exerciseCadPreview(page) {
 
   const entry = page.getByRole('button',{name:'Explore 3D model'});
   assert.equal(await entry.count(),0);
-  await page.locator('#build').press('Enter');
+  await startSolidCraft(page);
   await entry.waitFor();
   assert.equal(meshRequests,0);
   await entry.press('Enter');
@@ -6249,7 +6266,7 @@ async function exerciseCadBodyMeasurement(page) {
       attempt:1,body_count:2,download:{mesh:'/download/body-test/mesh'}},
   }));
   await page.route('**/download/body-test/mesh', route => route.fulfill({body:mesh}));
-  await page.locator('#build').press('Enter');
+  await startSolidCraft(page);
   const entry = page.locator('#open-cad-preview');
   await entry.waitFor();
   await entry.press('Enter');
@@ -6343,14 +6360,16 @@ async function exerciseBuildUpdates(page, english = false) {
   await showGeometry(page);
   const angle = page.locator('#field-head_angle');
   const baseline = Number(await angle.inputValue());
-  const waitBuildLabel = (label) => page.getByRole('button', { name: label, exact: true }).waitFor();
+  // The topbar button keeps its name; the SolidCraft choice says whether it generates or updates.
+  const waitBuildLabel = (name) => page.locator('#build-solidcraft').filter({ hasText: name === label('Aggiorna 3D', 'Update 3D')
+    ? label('Aggiorna con SolidCraft', 'Update with SolidCraft') : label('Genera con SolidCraft', 'Generate with SolidCraft') }).waitFor({ state: 'attached' });
   await waitBuildLabel(label('Genera 3D', 'Generate 3D'));
-  await build.press('Enter');
+  await startSolidCraft(page);
   await revision.filter({ hasText: /aaaaaaaaaaaa/ }).waitFor();
   assert.equal(starts[0].source_job_id, undefined);
   const edited = await editAndReadPreview(page, () => angle.fill(String(baseline + 0.25)));
   await waitBuildLabel(label('Aggiorna 3D', 'Update 3D'));
-  await build.press('Enter');
+  await startSolidCraft(page);
   const dialog = page.getByRole('dialog', { name: label('Aggiorna modello 3D', 'Update 3D model') });
   await dialog.waitFor();
   assert.match(await dialog.locator('#build-source-description').textContent(), /aaaaaaaaaaaa/);
@@ -6366,7 +6385,7 @@ async function exerciseBuildUpdates(page, english = false) {
   assert.equal(await angle.inputValue(), String(baseline + 0.25));
   assert.equal(await build.evaluate((button) => document.activeElement === button), true);
 
-  await build.press('Enter');
+  await startSolidCraft(page);
   await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
   const retry = page.locator('#retry-build');
   await retry.waitFor();
@@ -6414,7 +6433,7 @@ async function exerciseBuildUpdates(page, english = false) {
   await page.reload();
   await waitUntilReady(page);
   await waitBuildLabel(label('Aggiorna 3D', 'Update 3D'));
-  await build.press('Enter');
+  await startSolidCraft(page);
   await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
   await page.locator('#fresh-build-recovery').waitFor();
   assert.match(await page.locator('#build-status').textContent(), label(/Richiesta in conflitto/, /The request conflicts with the build job or revision/));
@@ -6422,7 +6441,7 @@ async function exerciseBuildUpdates(page, english = false) {
   assert.equal(starts[3].source_job_id, updated.job_id);
   assert.equal(await page.locator('#native').getAttribute('href'), updated.download.native);
   assert.equal(await page.locator('#retry-build').isVisible(), false);
-  await build.press('Enter');
+  await startSolidCraft(page);
   await dialog.getByRole('button', { name: label('Aggiorna 3D', 'Update 3D') }).press('Enter');
   await page.locator('#build-status').filter({ hasText: label('Revisione di origine non disponibile.', 'The source revision is unavailable.') }).waitFor();
   assert.equal(starts.length, 5, 'A rejected update does not launch a fresh build');
