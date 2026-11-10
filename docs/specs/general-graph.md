@@ -2,7 +2,9 @@
 
 Questo documento descrive un percorso **additivo** per interrogare membri e
 giunzioni senza un triangolo, senza piantone, sterzo o scatola movimento
-obbligatori. Non sostituisce il documento telaio e non è un formato CAD.
+obbligatori. Non sostituisce il documento telaio; è un formato nominale, non un
+formato CAD nativo. I suoi membri possono essere esportati dall'host in
+FreeCAD/STEP con il profilo dedicato.
 
 ## Documento
 
@@ -58,9 +60,10 @@ esistenti restano invariati.
 ## Ambito e limiti
 
 Il grafo è **nominale**: non dimostra contatto, saldatura, interferenza,
-resistenza, fabbricazione o un telaio completo. Non ha ancora build/CAD,
-FreeCAD, STEP, WASM o integrazione con le analisi del telaio. Il documento
-telaio ordinario continua a usare i propri ruoli e le proprie guardie.
+resistenza, fabbricazione o un telaio completo. L'export FreeCAD/STEP è un
+servizio host per i soli membri dichiarati; non è un'operazione core/WASM e non
+integra le analisi del telaio. Il documento telaio ordinario continua a usare i
+propri ruoli e le proprie guardie.
 La fixture di riferimento è
 [`examples/general-graph-study.json`](../../examples/general-graph-study.json);
 le prove sono in `tests/test_general_graph.py`.
@@ -70,6 +73,30 @@ le prove sono in `tests/test_general_graph.py`.
 Il documento riduce la dipendenza del **nuovo** grafo dai membri fissi e dagli
 ospiti enumerati: non assume triangolo, piantone o scatola movimento. Non
 trasforma però il documento telaio esistente in un grafo generale e non
-fornisce ancora build/CAD/WASM o fixture costruttive. Il criterio del grafo
-generale resta quindi **parziale**, e il criterio delle fixture complete resta
-aperto. #20 non viene chiusa da questo percorso nominale.
+fornisce core/WASM, giunti fisici o fixture costruttive con contatti e
+resistenza. Il criterio del grafo generale resta quindi **parziale**, e il
+criterio delle fixture complete resta aperto. #20 non viene chiusa da questo
+percorso nominale.
+
+## Export FreeCAD e STEP
+
+Il profilo host `explicit-general-graph-v1` esporta i soli `members` del
+documento, usando gli estremi risolti da datum e joint e la sezione circolare
+dichiarata:
+
+```sh
+bikecraft freecad-build examples/general-graph-study.json graph.FCStd
+bikecraft freecad-step examples/general-graph-study.json graph.step
+```
+
+I `datums` diventano sistemi di coordinate FreeCAD, non solidi; i `joints`
+restano riferimenti e non producono corpi o collegamenti. La fixture ha sei
+membri e viene riaperta con sei corpi FCStd e sei solidi STEP. Il datum `head`
+ha assi ruotati e il membro `upper` usa un offset, così la prova verifica gli
+assi e gli estremi risolti, non solo le coordinate assolute. Non vengono
+creati piantone, scatola movimento, foderi o altri membri telaio. CLI e MCP
+`freecad_build`/`freecad_step` usano lo stesso piano.
+
+Restano fuori saldature, contatti, interferenze, resistenza e fabbricazione.
+Il profilo è host-only: non è un'operazione core/WASM e non trasforma il
+documento telaio in un grafo generale.

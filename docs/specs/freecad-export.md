@@ -31,6 +31,19 @@ cuscinetti o saldature; il risultato non certifica montaggio, resistenza o
 fabbricazione. CLI e MCP accettano il documento portabile dello studio. In
 Studio il dialogo cargo esporta lo stesso documento per entrambi i profili.
 
+Per un documento `kind: graph` il profilo host `explicit-general-graph-v1`
+esporta soltanto i membri dichiarati:
+
+```sh
+bikecraft freecad-build examples/general-graph-study.json graph.FCStd
+bikecraft freecad-step examples/general-graph-study.json graph.step
+```
+
+Gli estremi sono quelli risolti dal grafo; i datum diventano sistemi di
+coordinate e i joint restano riferimenti, senza corpi. La fixture ha sei membri
+e viene riaperta con sei corpi e sei solidi STEP. Non è un'operazione
+core/WASM e non estende il documento telaio.
+
 Per uno studio beam esplicito senza piantone e senza supporto posteriore è
 disponibile un profilo separato:
 

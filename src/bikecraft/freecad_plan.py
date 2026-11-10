@@ -1,6 +1,6 @@
 """Resolve the geometry consumed by the direct FreeCAD backend."""
 from . import native_runtime
-from .geometry import norm, sub
+from .geometry import norm, sub, unit
 from .tubing_cad import section_envelope
 
 
@@ -263,6 +263,34 @@ def _explicit_rear_bodies(rear):
     return bodies
 
 
+def _graph_freecad_plan(document):
+    """Export only the members declared by the general graph document."""
+    from .general_graph import load_general_graph
+
+    graph, datums, _joints, positions = load_general_graph(document)
+    bodies = [
+        _constant_tube(member.id, {'radius': None,
+                                   'points': [positions[member.id][0], positions[member.id][1]]},
+                       member.diameter_mm, member.wall_mm)
+        for member in graph.members
+    ]
+    if {body['name'] for body in bodies} != {member.id for member in graph.members}:
+        raise ValueError('FreeCAD general graph body inventory differs from the declared members.')
+    return {
+        'version': 1, 'units': 'mm', 'label': graph.name,
+        'profile': 'explicit-general-graph-v1',
+        'datums': {datum.id: {'origin_mm': list(datum.origin_mm),
+                              'x_axis': list(unit(datum.x_axis)),
+                              'z_axis': list(unit(datum.z_axis))}
+                   for datum in graph.datums},
+        'bodies': bodies,
+        'limitations': [
+            'General graph study: only declared circular straight members are modeled.',
+            'Datums and declared joints are references; no solid, contact, weld, fabrication or strength is modeled.',
+        ],
+    }
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document, dict) and document.get('kind') == 'tandem':
@@ -271,6 +299,8 @@ def make_freecad_plan(document):
         return _bakfiets_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'beam':
         return _beam_freecad_plan(document)
+    if isinstance(document, dict) and document.get('kind') == 'graph':
+        return _graph_freecad_plan(document)
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized

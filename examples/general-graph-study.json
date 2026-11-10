@@ -17,6 +17,16 @@
         400,
         0,
         500
+      ],
+      "x_axis": [
+        0,
+        0,
+        1
+      ],
+      "z_axis": [
+        1,
+        0,
+        0
       ]
     },
     {
@@ -72,7 +82,12 @@
         "joint": "knee"
       },
       "end": {
-        "datum": "head"
+        "datum": "head",
+        "offset_mm": [
+          10,
+          0,
+          0
+        ]
       },
       "diameter_mm": 36,
       "wall_mm": 1
