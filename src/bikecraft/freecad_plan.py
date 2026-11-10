@@ -129,16 +129,50 @@ def _tandem_freecad_plan(document):
     if (norm(sub(midpoint, anchors['stoker_bb'])) > 1e-7 or length <= 0
             or norm(sub([v / length for v in axis], plan['datums']['stoker_bb_axis']['z_axis'])) > 1e-7):
         raise ValueError('Tandem stoker bottom bracket axis differs from its resolved datum.')
+    rear = source.rear_bb
+    if rear is not None:
+        plan['bodies'] = [body for body in plan['bodies'] if body['name'] != 'tandem_stoker_bb']
+        stoker_axis = plan['datums']['stoker_bb_axis']['z_axis']
+        centre = anchors['stoker_bb']
+        start = [centre[i] - stoker_axis[i] * rear.width_mm / 2 for i in range(3)]
+        end = [centre[i] + stoker_axis[i] * rear.width_mm / 2 for i in range(3)]
+        plan['bodies'].append(_revolution(
+            'tandem_stoker_bb_shell', start, end,
+            [[0, rear.outer_diameter_mm / 2], [rear.width_mm, rear.outer_diameter_mm / 2],
+             [rear.width_mm, rear.bore_diameter_mm / 2], [0, rear.bore_diameter_mm / 2]]))
+        left = {'origin_mm': start, 'x_axis': plan['datums']['stoker_bb_axis']['x_axis'],
+                'z_axis': stoker_axis, 'name': 'stoker_bb_interface_left'}
+        drive = {'origin_mm': end, 'x_axis': plan['datums']['stoker_bb_axis']['x_axis'],
+                 'z_axis': stoker_axis, 'name': 'stoker_bb_interface_drive'}
+        plan['datums']['stoker_bb_interface_left'] = left
+        plan['datums']['stoker_bb_interface_drive'] = drive
+        plan['rear_bb_interface'] = {
+            'centre_mm': centre, 'axis': stoker_axis,
+            'width_mm': rear.width_mm,
+            'outer_diameter_mm': rear.outer_diameter_mm,
+            'bore_diameter_mm': rear.bore_diameter_mm,
+            'interface_centres_mm': [start, end],
+            'interface_separation_mm': rear.width_mm,
+            'captain_to_stoker_mm': norm(centre),
+        }
     aliases = {'Head_tube_PROXY': 'head_tube', 'BB_shell_PROXY': 'bb_shell',
                'Bent_seat_tube_PROXY': 'seat_tube'}
     solids = [aliases.get(c['params']['body_name'], c['params']['body_name'])
               for c in solidcraft['commands'] if c['command'].startswith('solid.')
               and 'body_name' in c['params']]
+    if rear is not None:
+        solids = [name for name in solids if name != 'tandem_stoker_bb'] + ['tandem_stoker_bb_shell']
     names = [body['name'] for body in plan['bodies']]
     if len(solids) != len(set(solids)) or len(names) != len(set(names)) or set(solids) != set(names):
         raise ValueError('FreeCAD tandem body inventory differs from the SolidCraft plan.')
-    plan['profile'] = 'nominal-planar-tandem-v1'
+    plan['profile'] = ('nominal-planar-tandem-rear-bb-v1' if rear is not None
+                       else 'nominal-planar-tandem-v1')
     plan['limitations'] = solidcraft['limitations']
+    if rear is not None:
+        plan['limitations'] = plan['limitations'] + [
+            'Rear bottom-bracket shell is explicit nominal geometry; its bore is a through-hole, not a bearing, thread or commercial fit.',
+            'The two side interfaces are planar section references separated by the declared width; no fastener or load path is modeled.',
+        ]
     return plan
 
 

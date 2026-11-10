@@ -166,3 +166,31 @@ zoom Chrome reale al 200%. Il test browser riproduce anche un job SolidCraft
 reale dallo snapshot importato; le prove CLI/MCP verificano riapertura nativa e
 STEP. Screen reader non provato. I limiti nominali del CAD, inclusi foderi semplificati e assenza di
 forcellini, giunzioni, ruote e trasmissione montata, restano invariati.
+
+### Movimento posteriore opt-in
+
+Il profilo `nominal-planar-tandem-rear-bb-v1` permette di dichiarare una
+scatola movimento posteriore indipendente da quella anteriore:
+
+```json
+{"width_mm": 74, "outer_diameter_mm": 46, "bore_diameter_mm": 36}
+```
+
+Il piano riusa il centro e l'asse `stoker_bb_axis` già risolti dal solver e
+sostituisce il tubo nominale `tandem_stoker_bb` con il corpo cavo
+`tandem_stoker_bb_shell`. Le due facce di interfaccia sono i datum
+`stoker_bb_interface_left` e `stoker_bb_interface_drive`, separati dalla
+larghezza dichiarata; il foro passante ha il diametro del bore. L'interasse fra
+i centri anteriore e posteriore resta esposto separatamente.
+
+La fixture [`tandem-rear-bb-study.json`](../../examples/tandem-rear-bb-study.json)
+usa 74×Ø46 con foro Ø36, mentre la scatola anteriore resta 68×Ø40. FreeCAD
+1.1.4 riapre FCStd e STEP con 11 corpi/solidi; il guscio posteriore ha bbox
+Y±37, superfici cilindriche di raggio 18 e 23, centro `[-805,0,27]` e asse
+`[0,1,0]`. Non vengono modellati cuscinetti, filettature, calotte, perni,
+saldature, resistenza o compatibilità commerciale. La separazione delle facce
+è geometrica e nominale, non un montaggio verificato.
+
+Il profilo precedente `nominal-planar-v1` e i documenti senza `rear_bb` restano
+invariati. CLI e MCP usano lo stesso piano; il percorso è host/FreeCAD, non
+core/WASM.

@@ -4,9 +4,10 @@ The envelope is deliberately separate from frame/assembly document v1. It
 contains an entire normalized frame and every resolved tandem parameter; CAD
 artifacts are regenerated and remain nominal study geometry.
 """
+import math
 from typing import Any, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator, model_validator
 
 from .assembly import load_project
 from .models import StrictModel
@@ -14,12 +15,32 @@ from .specifications import SpecDocument
 from .solidcraft import compile_tandem
 
 
+class TandemRearBB(StrictModel):
+    """Explicit rear bottom-bracket shell, independent from the captain shell."""
+    width_mm: float = Field(gt=0, strict=True)
+    outer_diameter_mm: float = Field(gt=0, strict=True)
+    bore_diameter_mm: float = Field(gt=0, strict=True)
+
+    @model_validator(mode='after')
+    def valid_shell(self):
+        if self.bore_diameter_mm >= self.outer_diameter_mm:
+            raise ValueError('Rear bottom-bracket bore must be smaller than its outer diameter')
+        return self
+
+
 class TandemStudyDocument(StrictModel):
     study_document_version: Literal[1]
     kind: Literal['tandem']
-    cad_profile: Literal['nominal-planar-v1']
+    cad_profile: Literal['nominal-planar-v1', 'nominal-planar-tandem-rear-bb-v1']
     document: SpecDocument
     configuration: dict[str, Any]
+    rear_bb: TandemRearBB | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def profile_matches_rear_bb(self):
+        if (self.cad_profile == 'nominal-planar-tandem-rear-bb-v1') != (self.rear_bb is not None):
+            raise ValueError('Rear bottom-bracket profile and dimensions must be specified together')
+        return self
 
     @field_validator('study_document_version', mode='before')
     @classmethod
@@ -29,15 +50,17 @@ class TandemStudyDocument(StrictModel):
         return value
 
 
-def create_tandem_document(document, configuration=None):
+def create_tandem_document(document, configuration=None, rear_bb=None):
     """Capture all resolved settings, including defaults, and preflight CAD support."""
     frame = load_project(document)
     if not isinstance(frame, SpecDocument):
         raise ValueError('Tandem CAD study requires a frame document, not an assembly')
     raw = frame.model_dump(mode='json')
     result = compile_tandem(raw, configuration)['tandem']
-    return TandemStudyDocument(study_document_version=1, kind='tandem', cad_profile='nominal-planar-v1',
-                               document=frame, configuration=result['configuration'])
+    profile = 'nominal-planar-tandem-rear-bb-v1' if rear_bb is not None else 'nominal-planar-v1'
+    return TandemStudyDocument(study_document_version=1, kind='tandem', cad_profile=profile,
+                               document=frame, configuration=result['configuration'],
+                               rear_bb=rear_bb)
 
 
 def load_tandem_document(payload):

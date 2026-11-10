@@ -253,3 +253,8 @@ Per il gruppo motore è disponibile il profilo opt-in
 dalle coppie `mount_pairs` risolte. La fixture neutra esporta un corpo e uno
 STEP con un solido; assi e interasse dei fori sono verificati in FreeCAD reale.
 Non modella motore, viti o resistenza.
+Per il tandem è disponibile il profilo opt-in
+`nominal-planar-tandem-rear-bb-v1`: scatola posteriore esplicita con larghezza,
+diametro esterno e foro indipendenti dall'anteriore, due datum di faccia e
+riapertura STEP con 11 solidi. Non modella cuscinetti, filetti o montaggio
+commerciale.
