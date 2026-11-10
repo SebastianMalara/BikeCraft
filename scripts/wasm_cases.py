@@ -179,6 +179,12 @@ def main():
         {'kind':'frame','document':documents['datum_joint_single']})
     add('project-connectivity-seatless', 'project.connectivity',
         {'kind':'frame','document':seatless})
+    seatless_rear = json.loads((ROOT / 'examples/seat-tube-less-rear-study.json').read_text())
+    add('project-connectivity-seatless-rear', 'project.connectivity',
+        {'kind':'frame','document':seatless_rear})
+    add('frame-connectivity-geometry-seatless-rear', 'frame.connectivity_geometry',
+        {'document':seatless_rear})
+    add('frame-solve-seatless-rear-rejected', 'frame.solve', {'document':seatless_rear})
     general_graph = json.loads((ROOT / 'examples/general-graph-study.json').read_text())
     coaxial_graph = json.loads((ROOT / 'examples/general-graph-coaxial-joint-study.json').read_text())
     add('project-connectivity-general-graph', 'project.connectivity',
