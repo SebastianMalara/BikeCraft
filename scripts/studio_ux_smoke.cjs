@@ -9,8 +9,8 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
-const selector = '.inspector-section[name="inspector"]';
+const panelIds = ['panel-geometry', 'panel-tubes', 'panel-topology', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
+const selector = '.inspector-section';
 
 function waitUntilReady(page) {
   return page.waitForFunction(() => !document.querySelector('#save').disabled);
@@ -95,15 +95,18 @@ function assertExactPosition(actual, expected) {
 
 async function openPanel(page, panel, key) {
   const summary = page.locator(`#${panel} > summary`);
+  // These flows work on one category at a time. Palettes stay open independently, so, as a user would,
+  // close every open one with its header (real clicks), then open this category from its launcher.
+  await closeOpenPanels(page);
   if (key) await summary.press(key);
   else await summary.click();
   await page.waitForFunction(id => document.getElementById(id)?.open, panel);
   await assertOpenPanel(page, panel);
 }
 
+// The palette is open and in front (the only one in view on narrow screens).
 async function assertOpenPanel(page, panel) {
-  const open = await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id));
-  assert.deepEqual(open, [panel]);
+  await page.waitForFunction((id) => document.getElementById(id)?.open && document.getElementById(id).classList.contains('palette-front'), panel);
 }
 
 // The compact dock starts closed; open the geometry category unless it is already showing.
@@ -119,7 +122,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Ruote', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const drawingBox = await page.locator('#drawing').boundingBox();
@@ -296,9 +299,12 @@ async function exercisePanelDrag(page, label) {
   const kept = await box();
   assert.ok(Math.abs(kept.x - moved.x) < 1 && Math.abs(kept.y - moved.y) < 1, `${label}: position kept per category`);
   await page.locator('#panel-tubes > summary').click();
-  assert.ok(Math.abs((await page.locator('#panel-tubes').evaluate((panel) => panel.getBoundingClientRect().x)) - home.x) < 1, `${label}: another category starts at its own default`);
+  // A second palette opens from the default place, stepped by one cascade slot, independent of the moved one.
+  const tubes = await page.locator('#panel-tubes').evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y}; });
+  assert.ok(Math.abs(tubes.x - (home.x - 28)) < 1 && Math.abs(tubes.y - (home.y + 28)) < 1, `${label}: another category cascades from the default, not from the moved one`);
+  const stillMoved = await box();
+  assert.ok(Math.abs(stillMoved.x - moved.x) < 1 && Math.abs(stillMoved.y - moved.y) < 1, `${label}: opening another palette leaves this one where it was`);
   await page.locator('#panel-tubes > summary').click();
-  await header.click();
   // The viewport limits the drag on every side.
   const a = await header.boundingBox();
   await page.mouse.move(a.x + 100, a.y + 20); await page.mouse.down(); await page.mouse.move(4, 4, {steps: 6}); await page.mouse.up();
@@ -309,25 +315,34 @@ async function exercisePanelDrag(page, label) {
   const bottomRight = await box();
   assert.ok(bottomRight.right <= viewport.width - 8 + 0.5 && bottomRight.bottom <= viewport.height - 8 + 0.5, `${label}: clamped at the bottom right ${JSON.stringify(bottomRight)}`);
   await assertNoHorizontalOverflow(page);
-  // Keyboard: Alt+arrow on the header, Move + arrows, Escape ends move mode, reset restores the default.
+  // Keyboard: Alt+arrows on the header (Shift for larger steps) and Alt+Home restore. There is no instruction row
+  // or repeated Move/Reset button: the shortcuts live in one shared tooltip.
+  assert.equal(await geometry.locator('.panel-move, .panel-tools-hint').count(), 0, `${label}: no repeated move controls`);
+  assert.equal(await geometry.getByRole('button', {name: /Sposta|Ripristina posizione/}).count(), 0);
+  assert.equal(await page.locator('#palette-tip').count(), 1, `${label}: the shortcuts are explained once`);
+  assert.equal(await header.getAttribute('aria-describedby'), 'palette-tip');
+  assert.match(await header.getAttribute('aria-keyshortcuts'), /Alt\+Home/);
   await header.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await page.locator('#palette-tip:visible').waitFor();
+  assert.match(await page.locator('#palette-tip').innerText(), /Alt\+frecce.*Alt\+Home/s, `${label}: the tooltip shows on keyboard focus`);
   const before = await box();
   await page.keyboard.press('Alt+ArrowUp');
   assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= 8.5, `${label}: Alt+arrow moves by one step`);
   await page.keyboard.press('Alt+Home');
   assert.ok(Math.abs((await box()).x - home.x) < 1 && Math.abs((await box()).y - home.y) < 1, `${label}: Alt+Home restores`);
-  await page.getByRole('button', {name: 'Sposta', exact: true}).click();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
   const stepped = await box();
-  assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: arrows move in small and large steps`);
-  await page.keyboard.press('Escape');
-  assert.notEqual(await geometry.getAttribute('open'), null, `${label}: Escape ends move mode without closing`);
+  assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: small and large steps`);
   await geometry.getByRole('status').filter({hasText: 'Pannello spostato.'}).waitFor({state: 'attached'});
-  await page.getByRole('button', {name: 'Ripristina posizione'}).click();
+  // A double click on the grip (the left edge of the header) is the mouse route back to the default place.
+  const g = await header.boundingBox();
+  await page.mouse.dblclick(g.x + 8, g.y + g.height / 2);
   const restored = await box();
-  assert.ok(Math.abs(restored.x - home.x) < 1 && Math.abs(restored.y - home.y) < 1, `${label}: reset returns to the default`);
-  assert.equal(await page.getByRole('button', {name: 'Ripristina posizione'}).isDisabled(), true);
+  assert.ok(Math.abs(restored.x - home.x) < 1 && Math.abs(restored.y - home.y) < 1, `${label}: double-clicking the grip resets`);
+  assert.notEqual(await geometry.getAttribute('open'), null, `${label}: the grip never toggles the palette`);
   // Escape in the middle of a drag cancels it; an input is never a handle.
   const c = await header.boundingBox();
   await page.mouse.move(c.x + 100, c.y + 20); await page.mouse.down(); await page.mouse.move(c.x - 100, c.y + 120, {steps: 5});
@@ -340,6 +355,143 @@ async function exercisePanelDrag(page, label) {
   await page.mouse.move(field.x + 20, field.y + 10); await page.mouse.down(); await page.mouse.move(field.x - 120, field.y + 90, {steps: 4}); await page.mouse.up();
   assert.ok(Math.abs((await box()).x - home.x) < 1.5, `${label}: inputs are not drag handles`);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-panel-drag-${label}.png`)});
+  await closeOpenPanels(page);
+}
+
+// Independent palettes: several stay open at once, none is closed or moved by opening another, the front one
+// takes focus, Esc closes only the active one, the layout survives a reload, and narrow screens show one at a time.
+// Everything is driven with real clicks, key presses and drags; nothing toggles disclosure state through the DOM.
+async function exercisePalettes(page, label) {
+  const viewport = page.viewportSize();
+  const narrow = viewport.width <= 760;
+  const road = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/road.json');
+  const tile = (id) => page.locator(`#${id} > summary`);
+  const openIds = () => page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id));
+  const front = () => page.evaluate(() => document.querySelector('.inspector-section.palette-front')?.id);
+  const box = (id) => page.locator(`#${id}`).evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: Math.round(r.x), y: Math.round(r.y), right: r.right, bottom: r.bottom}; });
+  const visible = (id) => page.locator(`#${id}`).evaluate((panel) => getComputedStyle(panel).visibility !== 'hidden');
+  // Narrow screens cover part of the dock with the sheet; scroll the launcher clear of it like a user would.
+  const openCategory = async (id) => {
+    await tile(id).scrollIntoViewIfNeeded();
+    if (narrow) {
+      const delta = await tile(id).evaluate(el => el.getBoundingClientRect().top - 60);
+      await page.mouse.move(4, 60);
+      await page.mouse.wheel(0, delta);
+    }
+    await tile(id).click();
+    await page.waitForFunction((target) => document.getElementById(target).open, id);
+  };
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  const categories = ['panel-geometry', 'panel-tubes', 'panel-topology'];
+  for (const id of categories) await openCategory(id);
+  assert.deepEqual((await openIds()).sort(), [...categories].sort(), `${label}: every opened palette stays open`);
+  assert.equal(await front(), 'panel-topology', `${label}: the newest palette is in front`);
+  // Topologia is a launcher with its own palette that holds the existing controls.
+  for (const control of ['#open-topology', '#open-beam-study', '#connectivity-run']) {
+    assert.equal(await page.locator(`#panel-topology ${control}`).count(), 1, `${label}: Topologia holds ${control}`);
+  }
+  assert.equal(await page.locator('#panel-topology > summary').filter({hasText: 'Topologia del telaio'}).count(), 1);
+
+  if (narrow) {
+    // One palette in view, the others kept open; the selector lists them and brings one back.
+    assert.equal(await visible('panel-topology'), true);
+    assert.equal(await visible('panel-tubes'), false, `${label}: only the front palette is shown`);
+    assert.equal(await visible('panel-geometry'), false);
+    const select = page.locator('#panel-topology .panel-switcher select');
+    assert.equal(await select.isVisible(), true, `${label}: the selector appears when several are open`);
+    assert.deepEqual(await select.locator('option').evaluateAll((options) => options.map(({ value }) => value)), categories);
+    // Scroll a palette, switch away and back: its scroll position survives in the model.
+    await page.locator('#panel-topology .section-content').hover();
+    await page.mouse.wheel(0, 40);
+    await select.selectOption('panel-tubes');
+    assert.equal(await front(), 'panel-tubes');
+    assert.equal(await visible('panel-tubes'), true);
+    assert.equal(await visible('panel-topology'), false);
+    assert.equal((await openIds()).length, 3, `${label}: switching never closes a palette`);
+    await page.locator('#panel-tubes .section-content').hover();
+    await page.mouse.wheel(0, 120);
+    await page.waitForFunction(() => document.querySelector('#panel-tubes .section-content').scrollTop > 0);
+    await page.locator('#panel-tubes .panel-switcher select').selectOption('panel-geometry');
+    await page.locator('#panel-geometry .panel-switcher select').selectOption('panel-tubes');
+    assert.equal(await page.locator('#panel-tubes .section-content').evaluate((el) => el.scrollTop > 0), true, `${label}: scroll position kept while hidden`);
+    // Closing the front one shows the previous one; nothing else closes.
+    await tile('panel-tubes').click();
+    assert.equal((await openIds()).length, 2);
+    assert.equal(await front(), 'panel-geometry');
+    await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+    assert.equal((await openIds()).length, 2, `${label}: opening a project closes no palette`);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({path: path.join(artifacts, `bikecraft-ux-palettes-${label}.png`)});
+    await closeOpenPanels(page);
+    return;
+  }
+
+  // Wide: a cascade of distinct, reachable positions and an increasing stacking order.
+  const boxes = await Promise.all(categories.map(box));
+  assert.equal(new Set(boxes.map((b) => `${b.x},${b.y}`)).size, 3, `${label}: palettes cascade instead of overlapping exactly`);
+  for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.right <= viewport.width && b.bottom <= viewport.height, `${label}: inside the viewport`);
+  const z = await Promise.all(categories.map((id) => page.locator(`#${id}`).evaluate((el) => Number(el.style.zIndex))));
+  assert.ok(z[0] < z[1] && z[1] < z[2], `${label}: stacking follows opening order`);
+  // Independence: scrolling one and opening another changes neither state, position nor scroll.
+  await page.locator('#panel-tubes').locator('xpath=..').locator('.slot-label').click();
+  await page.locator('#panel-tubes .section-content').hover();
+  await page.mouse.wheel(0, 150);
+  await page.waitForFunction(() => document.querySelector('#panel-tubes .section-content').scrollTop > 0);
+  const tubesScroll = await page.locator('#panel-tubes .section-content').evaluate(el => Math.round(el.scrollTop));
+  const tubesBefore = await box('panel-tubes');
+  const geometryBefore = await box('panel-geometry');
+  await openCategory('panel-wheels');
+  assert.equal(await page.locator('#panel-tubes .section-content').evaluate((el) => Math.round(el.scrollTop)), tubesScroll, `${label}: scroll of another palette untouched`);
+  assert.deepEqual([await box('panel-tubes'), await box('panel-geometry')], [tubesBefore, geometryBefore]);
+  assert.equal((await openIds()).length, 4);
+  // Front on dock name, focus and drag.
+  await page.locator('#panel-geometry').locator('xpath=..').locator('.slot-label').click();
+  assert.equal(await front(), 'panel-geometry', `${label}: the dock name brings a buried palette forward`);
+  await page.locator('#panel-tubes').locator('input, select, button').filter({visible: true}).first().focus();
+  assert.equal(await front(), 'panel-tubes', `${label}: focus brings a palette to the front`);
+  const wheelsHeader = await page.locator('#panel-wheels > summary').boundingBox();
+  // Grab the part of the header the palettes in front leave uncovered (the cascade exposes its left edge).
+  await page.mouse.move(wheelsHeader.x + 50, wheelsHeader.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(wheelsHeader.x + 30, wheelsHeader.y + 50, {steps: 4});
+  await page.mouse.up();
+  assert.equal(await front(), 'panel-wheels', `${label}: dragging brings a palette to the front`);
+  assert.equal((await openIds()).length, 4, `${label}: dragging does not close it`);
+  // Esc closes only the active palette; modal dialogs keep priority; the drawing keeps its own Escape.
+  await page.locator('#panel-tubes .section-content').locator('input, select, button').filter({visible: true}).first().focus();
+  await page.keyboard.press('Escape');
+  assert.deepEqual((await openIds()).sort(), ['panel-geometry', 'panel-topology', 'panel-wheels'], `${label}: Esc closes only the active palette`);
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#panel-tubes > summary')), true);
+  await page.locator('#drawing').focus();
+  await page.keyboard.press('Escape');
+  assert.equal((await openIds()).length, 3, `${label}: Esc on the drawing leaves palettes alone`);
+  // Bring Topologia forward from the dock, then use its button.
+  await page.locator('#panel-topology').locator('xpath=..').locator('.slot-label').click();
+  await page.locator('#panel-topology #open-topology').click();
+  const dialog = page.getByRole('dialog', {name: 'Topologia del telaio'});
+  await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state: 'hidden'});
+  assert.equal((await openIds()).length, 3, `${label}: Esc closes the modal first and no palette`);
+  // Layout survives a reload; opening a project closes nothing.
+  const layout = await Promise.all(['panel-geometry', 'panel-topology', 'panel-wheels'].map(box));
+  const order = await openIds();
+  await page.reload();
+  await waitUntilReady(page);
+  assert.deepEqual((await openIds()).sort(), [...order].sort(), `${label}: the open set is restored`);
+  assert.deepEqual(await Promise.all(['panel-geometry', 'panel-topology', 'panel-wheels'].map(box)), layout, `${label}: positions are restored`);
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
+  assert.equal((await openIds()).length, 3, `${label}: opening a project closes no palette`);
+  // A smaller window keeps every palette reachable.
+  await page.setViewportSize({width: 1000, height: 620});
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  for (const id of ['panel-geometry', 'panel-topology', 'panel-wheels']) {
+    const b = await box(id);
+    assert.ok(b.x >= 0 && b.y >= 0 && b.right <= 1000 && b.bottom <= 620, `${label}: ${id} stays reachable after a resize ${JSON.stringify(b)}`);
+  }
+  await page.setViewportSize(viewport);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path: path.join(artifacts, `bikecraft-ux-palettes-${label}.png`)});
   await closeOpenPanels(page);
 }
 
@@ -502,8 +654,11 @@ async function assertLabeledIcons(page) {
 
 // A floating panel may cover part of the drawing. As a user would, close it before picking a part.
 async function closeOpenPanels(page) {
-  const open = page.locator(`${selector}[open] > summary`);
-  while (await open.count()) await open.first().click();
+  // Close the front palette until none is left; on narrow screens the next one then comes into view.
+  const front = page.locator(`${selector}.palette-front[open] > summary`);
+  while (await front.count()) await front.first().click();
+  const left = await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id, className }) => `${id}:${className}`));
+  assert.deepEqual(left, [], 'Every open palette is reachable through the front-most header');
 }
 
 async function clickDrawingStroke(page, locator, point) {
@@ -4621,7 +4776,7 @@ async function exerciseBeamRearSupport(page) {
   const undo=await page.locator('#undo-edit').isEnabled();
   const fixture=JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/beam-rear-support-study.json'),'utf8'));
   await openPanel(page,'panel-tubes','Enter');
-  const topology=page.locator('#topology-details');
+  const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
   await page.locator('#open-beam-study').press('Enter');
   const dialog=page.locator('#beam-study-dialog'),input=dialog.locator('#beam-study-file');
@@ -4679,7 +4834,7 @@ async function exerciseBeamStudyDocument(page) {
   const undo=await page.locator('#undo-edit').isEnabled();
   const fixture=JSON.parse(await fs.readFile(path.resolve(__dirname,'../examples/explicit-beam-study.json'),'utf8'));
   await openPanel(page,'panel-tubes','Enter');
-  const topology=page.locator('#topology-details');
+  const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
   await page.locator('#open-beam-study').press('Enter');
   const dialog=page.locator('#beam-study-dialog'), input=dialog.locator('#beam-study-file');
@@ -9218,8 +9373,8 @@ async function exerciseTubingEnglish(page) {
   assert.equal(sleeved.document.geometry.seat_sleeve.length_mm,58.5);
   await sleeve.getByText(/Length 58\.5 mm/).waitFor();
 
-  const topology = page.locator('#topology-details');
-  await topology.getByText('Frame topology',{exact:true}).press('Enter');
+  const topology = page.locator('#panel-topology');
+  await topology.locator(':scope > summary').press('Enter');
   await topology.getByRole('button',{name:'Configure topology'}).press('Enter');
   const topologyEditor = page.getByRole('dialog',{name:'Frame topology'});
   await topologyEditor.getByRole('button',{name:'Add tube'}).press('Enter');
@@ -9248,9 +9403,7 @@ async function exerciseTubingEnglish(page) {
   }));
   const roundTube = roundPreview.tubing.top_tube;
   assert.ok(Math.abs(roundTube.minimum_lateral_wall_mm - .7 / Math.hypot(1,.07)) < 1e-9);
-  if (!await page.locator('#panel-tubes').evaluate(panel => panel.open)) {
-    await openPanel(page,'panel-tubes','Enter');
-  }
+  await openPanel(page,'panel-tubes','Enter');
   await page.getByRole('combobox',{name:'Frame tube',exact:true}).selectOption('top_tube');
   const sectionSummary = section.locator(':scope > summary');
   if (!await section.evaluate(element => element.open)) await sectionSummary.press('Enter');
@@ -9261,8 +9414,8 @@ async function exerciseTubingEnglish(page) {
 async function exerciseFrameTopology(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
-  await openPanel(page,'panel-tubes','Enter');
-  const detail = page.locator('#topology-details');
+  await closeOpenPanels(page);
+  const detail = page.locator('#panel-topology');
   assert.equal(await detail.evaluate(el=>el.open),false);
   await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
@@ -9301,7 +9454,7 @@ async function exerciseFrameTopology(page) {
     name:'step-through.json',mimeType:'application/json',buffer,
   }));
   assert.equal(await extra.count(),1);
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-topology','Enter');
   await entry.press('Enter');
   assert.equal(await dialog.getByLabel('Attacco finale').inputValue(), 'rear_axle');
   await dialog.getByRole('button',{name:'Rimuovi aggiuntivo-1'}).press('Enter');
@@ -9315,8 +9468,8 @@ async function exerciseBbShellTopology(page) {
   const fixture = path.resolve(__dirname,'../examples/bb-shell-braced-study.json');
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
   assert.deepEqual(loaded.effective_geometry.topology.extra_tubes.map(t => t.start.tube), ['bb_shell','bb_shell']);
-  await openPanel(page,'panel-tubes','Enter');
-  const detail = page.locator('#topology-details');
+  await openPanel(page,'panel-topology','Enter');
+  const detail = page.locator('#panel-topology');
   if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
   await entry.press('Enter');
@@ -9332,7 +9485,7 @@ async function exerciseBbShellTopology(page) {
   const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
   const buffer = await fs.readFile(await saved.path());
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'bb-study.json',mimeType:'application/json',buffer}));
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-topology','Enter');
   await entry.press('Enter');
   assert.equal(await starts.nth(0).inputValue(), 'bb_shell');
   assert.equal(await starts.nth(1).inputValue(), 'bb_shell');
@@ -9353,7 +9506,7 @@ async function exerciseOptionalDownTube(page) {
   await bag.locator('summary').press('Enter');
   await bag.getByLabel('Area della sagoma utile (%)').fill('75');
   const withBag = await editAndReadPreview(page, () => saveBag.press('Enter'));
-  const detail = page.locator('#topology-details');
+  const detail = page.locator('#panel-topology');
   if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
   const entry = detail.getByRole('button',{name:'Configura topologia'});
   await entry.press('Enter');
@@ -9374,13 +9527,15 @@ async function exerciseOptionalDownTube(page) {
   await dialog.getByRole('alert').filter({hasText:'salva una sagoma personalizzata in Posizione e sagoma'}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),withBag.document);
   await page.keyboard.press('Escape');
-  await page.locator('#frame-bag-open').press('Enter');
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#frame-bag-open').click();
   await bag.locator('summary').press('Enter');
   await bag.getByLabel('Usa una sagoma personalizzata').check();
   const customBag = await editAndReadPreview(page, () => saveBag.press('Enter'));
   assert.equal(customBag.document.cargo.frame_bag.area_percent,undefined);
 
-  await entry.press('Enter');
+  await openPanel(page, 'panel-topology', 'Enter');
+  await entry.click();
   await remove.press('Space');
   await dialog.getByRole('button',{name:'Aggiungi tubo'}).press('Enter');
   await assertNoHorizontalOverflow(page);
@@ -9392,7 +9547,8 @@ async function exerciseOptionalDownTube(page) {
   assert.equal(await page.locator('#drawing [data-tube="down_tube"]').count(), 0);
   assert.equal(await page.locator('#tube-member option[value="down_tube"]').evaluate(option => option.disabled), true);
   await detail.getByText(/Obliquo rimosso/).waitFor();
-  await page.locator('#open-miter').press('Enter');
+  await openPanel(page, 'panel-tubes', 'Enter');
+  await page.locator('#open-miter').click();
   const miter = page.locator('#miter-dialog');
   await miter.waitFor();
   assert.equal(await miter.locator('#miter-joint option[value="down_head"]').evaluate(option => option.disabled), true);
@@ -9412,8 +9568,8 @@ async function exerciseOptionalDownTube(page) {
   const buffer = await fs.readFile(await file.path());
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({name:'no-down.json',mimeType:'application/json',buffer}));
   assert.equal(await page.locator('#drawing [data-tube="down_tube"]').count(), 0);
-  await openPanel(page,'panel-tubes','Enter');
-  await entry.press('Enter');
+  await openPanel(page,'panel-topology','Enter');
+  await entry.click();
   assert.equal(await remove.isChecked(), true);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
@@ -9436,7 +9592,7 @@ async function exerciseFrameConnectivity(page) {
   const load = value => page.locator('#file').setInputFiles({name:'connectivity.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
   const loaded = await editAndReadPreview(page, () => load(source));
   await openPanel(page, 'panel-tubes', 'Enter');
-  const topology = page.locator('#topology-details');
+  const topology = page.locator('#panel-topology');
   if (!await topology.evaluate(el => el.open)) await topology.locator(':scope > summary').press('Enter');
   const details = page.locator('#connectivity-details');
   assert.equal(await details.evaluate(el => el.open), false);
@@ -9539,7 +9695,7 @@ async function exerciseOpenBranchedFixture(page) {
   for (const id of ['montante-ramo','trave-principale']) assert.equal(await page.locator(`#drawing [data-extra-tube="${id}"]`).count(),1);
   for (const id of ['top_tube','down_tube']) assert.equal(await page.locator(`#drawing [data-tube="${id}"]`).count(),0);
   await openPanel(page,'panel-tubes','Enter');
-  const topology=page.locator('#topology-details');
+  const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
   const details=page.locator('#connectivity-details');
   if (!await details.evaluate(el=>el.open)) await details.locator(':scope > summary').press('Enter');
@@ -9559,7 +9715,7 @@ async function exerciseOpenBranchedFixture(page) {
 async function exerciseNominalJointLoop(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/nominal-joint-loop-study.json')));
   await openPanel(page,'panel-tubes','Enter');
-  const detail=page.locator('#topology-details');
+  const detail=page.locator('#panel-topology');
   if (!await detail.evaluate(el=>el.open)) await detail.locator(':scope > summary').press('Enter');
   await page.locator('#open-topology').press('Enter');
   const dialog=page.locator('#topology-dialog');
@@ -9747,7 +9903,7 @@ async function exerciseProjectWizard(page) {
 async function exerciseRelativeJointLoop(page) {
   const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/relative-joint-loop-study.json')));
   await openPanel(page,'panel-tubes','Enter');
-  const details=page.locator('#topology-details');
+  const details=page.locator('#panel-topology');
   if (!await details.evaluate(el=>el.open)) await details.locator(':scope > summary').press('Enter');
   await page.locator('#open-topology').press('Enter');
   const dialog=page.locator('#topology-dialog');
@@ -9835,7 +9991,7 @@ async function exerciseDropoutLink(page) {
 async function exerciseHostedJoint(page) {
   const loaded=await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(path.resolve(__dirname,'../examples/mixte-curved-host-study.json')));
   await openPanel(page,'panel-tubes','Enter');
-  const detail=page.locator('#topology-details');
+  const detail=page.locator('#panel-topology');
   if (!await detail.evaluate(el=>el.open)) await detail.locator(':scope > summary').press('Enter');
   await page.locator('#open-topology').press('Enter');
   const dialog=page.locator('#topology-dialog'), joints=dialog.locator('#topology-joints').locator('xpath=..');
@@ -9864,7 +10020,7 @@ async function exerciseHostedJoint(page) {
 async function exerciseRearChainHost(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
   await openPanel(page,'panel-tubes','Enter');
-  const detail = page.locator('#topology-details');
+  const detail = page.locator('#panel-topology');
   if (!await detail.evaluate(el => el.open)) await detail.locator(':scope > summary').press('Enter');
   await page.locator('#open-topology').press('Enter');
   const dialog = page.locator('#topology-dialog');
@@ -9967,9 +10123,8 @@ async function exerciseChainedTopology(page) {
   const drawing = page.locator('#drawing');
   const member = drawing.locator('[data-extra-tube="rinforzo"]');
   assert.equal(await member.count(), 1);
-  await openPanel(page, 'panel-tubes', 'Enter');
-  const detail = page.locator('#topology-details');
-  await detail.locator(':scope > summary').press('Enter');
+  await openPanel(page, 'panel-topology', 'Enter');
+  const detail = page.locator('#panel-topology');
   const entry = detail.getByRole('button', {name:'Topologie konfigurieren'});
   await entry.press('Enter');
   const dialog = page.getByRole('dialog', {name:'Rahmentopologie'});
@@ -10006,7 +10161,7 @@ async function exerciseChainedTopology(page) {
     name:'chained.json', mimeType:'application/json', buffer,
   }));
   assert.equal(await member.count(), 1);
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-topology', 'Enter');
   await entry.press('Enter');
   assert.equal(await start.inputValue(), 'traverso-basso');
   assert.equal(await fraction.inputValue(), '45');
@@ -11950,8 +12105,8 @@ async function run() {
     await waitUntilReady(page);
     assert.equal(await cockpitView.isDisabled(), true);
     assert.deepEqual(await page.locator(selector).evaluateAll((panels) => panels.map(({ id }) => id)), panelIds);
-    await assertNoOpenPanels(page);
-    await openPanel(page, 'panel-geometry', 'Enter');
+    // Creating a project does not close palettes: Geometria, open before, is still open and in front.
+    await assertOpenPanel(page, 'panel-geometry');
     assert.equal(await page.locator('.advanced-controls[open]').count(), 0);
     assert.equal(await page.locator('#field-reach').isVisible(), true);
     assert.equal(await page.locator('#field-effective_top_tube').isVisible(), false);
@@ -12110,7 +12265,7 @@ async function run() {
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
     await page.locator('#file').setInputFiles(upload);
     await waitUntilReady(page);
-    await assertNoOpenPanels(page);
+    await closeOpenPanels(page);
     await openPanel(page, 'panel-geometry', 'Enter');
     assert.equal(await cockpitView.getAttribute('aria-pressed'), 'true');
     assert.equal(await ett.isVisible(), true);
@@ -13079,7 +13234,7 @@ async function run() {
     }
 
     for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['zoom200', 720, 500]]) {
-      for (const exercise of [exercisePanelBounds, exerciseRiderPanel, exercisePanelDrag]) {
+      for (const exercise of [exercisePanelBounds, exerciseRiderPanel, exercisePanelDrag, exercisePalettes]) {
         const boundsPage = await browser.newPage({viewport: {width, height}});
         boundsPage.on('pageerror', (error) => pageErrors.push(error.message));
         await observePreview(boundsPage);

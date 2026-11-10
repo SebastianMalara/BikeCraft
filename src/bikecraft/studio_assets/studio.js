@@ -7,7 +7,7 @@ import {bindProjectWizard} from "./project-wizard.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
-import {bindPanelDrag} from "./panel-drag.js";
+import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
 import {bindCables} from "./cables.js";
@@ -46,6 +46,7 @@ import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindTopologyPresets} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
 
@@ -223,7 +224,7 @@ function studioIcon(name) {
 // Native disclosures keep keyboard operation and expanded state in the browser.
 // Opening a group never replaces controls or changes the project document.
 // Each category is a launcher tile in the dock; opening one shows it as a floating panel.
-// The shared `name` keeps exactly one category open, and the controls inside never change.
+// The palette controller keeps open categories independent; disclosure never replaces their controls.
 const launchers = document.createElement("div");
 launchers.id = "inspector-launchers";
 launchers.className = "launcher-grid";
@@ -231,12 +232,11 @@ launchers.setAttribute("role", "group");
 bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
-const panelDrag = bindPanelDrag();
+const palettes = bindPalettes({dock: launchers});
 function disclosure(id, copy, icon, open = false) {
   const panel = document.createElement("details");
   panel.id = id;
   panel.className = "inspector-section";
-  panel.name = "inspector";
   panel.open = open;
   const summary = document.createElement("summary");
   const label = document.createElement("span");
@@ -251,19 +251,18 @@ function disclosure(id, copy, icon, open = false) {
   // The slot keeps the tile's place in the dock while the open panel floats above the page.
   const slot = document.createElement("div");
   slot.className = "launcher-slot";
-  // While the panel floats away from the dock, its name stays here to mark the active category.
-  const slotLabel = document.createElement("span");
-  slotLabel.className = "slot-label";
-  slotLabel.setAttribute("aria-hidden", "true");
-  bindMessage(slotLabel, copy);
-  slot.append(panel, slotLabel);
+  slot.append(panel);
   launchers.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
-  panelDrag.register(panel);
+  palettes.register(panel, copy);
   return content;
 }
 const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
+const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
+// Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
+topologyPanel.append(...$("#topology-staging").children);
+$("#topology-staging").remove();
 const wheelsPanel = disclosure("panel-wheels", "panel.wheels", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "panel.cockpit", "cockpit");
 const steeringEntry = document.createElement("button");
@@ -483,6 +482,7 @@ const massInspector = disclosure("panel-mass", "panel.mass", "mass");
 const riderInspector = disclosure("panel-rider", "panel.rider", "rider");
 riderInspector.append($("#rider-panel"));
 const rider = bindRider({
+  openPalette: () => openInspector("panel-rider"),
   panel: inspectorPanels.get("panel-rider").panel, viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
   current: () => documentState, download,
   language: () => preferences.current().ui_language,
@@ -623,6 +623,11 @@ const beamStudy = bindBeamStudy({
   solve: payload => api("/api/beam-document", payload),
   build: study => api("/api/beam-build", {study, core:coreResources.core}),
 });
+const topologyPresetUI = bindTopologyPresets({
+  root: $("#topology-presets"), current: () => documentState,
+  commit: (payload, snapshot, onError) => commitProjectEdit(
+    payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
+});
 const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
   dialog: $("#topology-dialog"),
@@ -635,8 +640,7 @@ const frameTopology = bindFrameTopology({
     "project.geometry", {changes: {topology}}, {id:"topology.updated"}, success,
     error => failure({message: geometryErrorMessage(error)})),
   reveal: () => {
-    openInspector("panel-tubes");
-    $("#topology-details").open = true;
+    openInspector("panel-topology");
   },
 });
 const frameConnectivity = bindFrameConnectivity({
@@ -692,6 +696,9 @@ function revealControl(control, focus = false) {
     if (parent.tagName === "DETAILS") panels.unshift(parent);
   }
   for (const panel of panels) panel.open = true;
+  // The palette that holds the control comes forward (and is the one shown on narrow screens).
+  const palette = control.closest(".inspector-section");
+  if (palette) palettes.front(palette);
   const component = control.closest("[data-front-end-details]");
   if (component) selectComponent(component.dataset.frontEndDetails);
   const wheel = control.closest("[data-wheel-details]");
@@ -703,24 +710,8 @@ function revealControl(control, focus = false) {
   if (focus) control.focus();
 }
 function openInspector(id) {
-  inspectorPanels.get(id).panel.open = true;
+  palettes.show(id);
 }
-function closeInspector() {
-  for (const {panel} of inspectorPanels.values()) panel.open = false;
-}
-// Escape closes the floating panel that holds focus and returns focus to its launcher.
-// Modal dialogs opened from the panel, and the drawing, keep their own Escape behaviour.
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
-  const open = launchers.querySelector(".inspector-section[open]");
-  if (!open || open.hasAttribute("data-busy") || !open.contains(document.activeElement) || document.querySelector("dialog:modal")) return;
-  event.preventDefault();
-  open.open = false;
-  // A panel opened from another control (the Ciclista view tab) hands focus back to it.
-  const back = open.returnFocusTo?.isConnected && !open.returnFocusTo.disabled ? open.returnFocusTo : open.querySelector(":scope > summary");
-  open.returnFocusTo = undefined;
-  back.focus();
-});
 
 const studioTasks = $("#studio-tasks-dialog");
 const openStudioTasks = $("#open-studio-tasks");
@@ -3324,6 +3315,7 @@ function syncControls() {
   projectArchive.setReady(ready);
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
+  topologyPresetUI.setReady(ready && !frameFieldLocked("topology"));
   frameConnectivity.setReady(ready);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   experimentalSleeve?.notify();
@@ -3679,6 +3671,7 @@ function render(result, resetInputs) {
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
+  topologyPresetUI.sync();
   frameConnectivity.sync();
   rearTriangle.sync(result, resetInputs, renderedView);
   drawingParts.render(renderedView, resetInputs);
@@ -4306,7 +4299,6 @@ async function replaceProject(load, options) {
     selectedComponent = "stem";
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
-    closeInspector();
     resetHistory(result.document, unsaved);
     render(result, true);
     previewState = "ready";
@@ -5284,6 +5276,8 @@ retryCore.addEventListener("click", () => {
   $("#status").focus();
   startCore(retryCoreAction);
 });
+// Reopen the palettes the session had open, in their stacking order and positions.
+palettes.restore();
 startCore();
 
 // Explicit opt-in for the source pilot or optional pilot wheel. Ordinary

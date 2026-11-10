@@ -286,7 +286,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     open,
     setReady(value) { ready = value; update(); },
     sync(topology) {
-      const summary = entry.parentElement.querySelector("p");
+      const summary = document.getElementById("topology-summary");
       const count = topology?.extra_tubes?.length ?? 0;
       bindMessage(summary, "topology.summary", () => ({
         state:text(topology?.omit_top_tube ? "topology.omitted" : "topology.present") +

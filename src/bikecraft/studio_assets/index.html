@@ -75,6 +75,12 @@
       <circle cx="12" cy="5" r="2.5"/>
       <path d="M12 8v6m0 0-4 6m4-6 4 6M7 11l5-3 5 3"/>
     </symbol>
+    <symbol id="icon-topology" viewBox="0 0 24 24">
+      <circle cx="5" cy="6" r="2"/>
+      <circle cx="19" cy="6" r="2"/>
+      <circle cx="12" cy="18" r="2"/>
+      <path d="M7 6h10M6.3 7.6l4.8 8.8m6.6-8.8-4.8 8.8"/>
+    </symbol>
     <symbol id="icon-mass" viewBox="0 0 24 24">
       <path d="M12 3v17m-5 1h10M4 7h16M7 7l-4 8h8zm10 0-4 8h8z"/>
     </symbol>
@@ -294,9 +300,9 @@
                 <p id="tube-lateral-wall-bound" hidden></p>
               </details>
             </section>
-            <details class="advanced-controls" id="topology-details">
-              <summary data-l10n="topology.title">Topologia del telaio</summary>
-              <p></p>
+            <div id="topology-staging" hidden>
+              <p id="topology-summary"></p>
+              <section id="topology-presets" aria-labelledby="topology-presets-heading"></section>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
               <button id="open-beam-study" type="button" disabled data-l10n="beam.open">Apri studio beam</button>
               <details id="connectivity-details">
@@ -313,7 +319,7 @@
                   <p id="connectivity-envelopes" hidden></p>
                 </section>
               </details>
-            </details>
+            </div>
             <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
               <h3 id="workshop-entry-title" data-l10n="shop.entry">Officina</h3>
               <button id="open-workshop" type="button" data-l10n="shop.open" disabled>Quote e distinta</button>

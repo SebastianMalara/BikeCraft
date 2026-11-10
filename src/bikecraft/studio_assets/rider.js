@@ -101,7 +101,7 @@ function fieldGroup(container, definitions) {
 // The rider study lives in the Ciclista category panel. The dialog element is shown non-modally
 // inside that panel, so opening the panel opens the study and closing the panel closes it.
 export function bindRider({
-  panel, viewEntry, dialog, current, language, request, requestAnimation, save, download,
+  panel, viewEntry, dialog, current, language, request, requestAnimation, save, download, openPalette,
 }) {
   const get = id => dialog.querySelector("#rider-" + id);
   const summary = panel.querySelector(":scope > summary");
@@ -382,7 +382,7 @@ export function bindRider({
   viewEntry.addEventListener("click", () => {
     opener = viewEntry;
     panel.returnFocusTo = viewEntry;
-    panel.open = true;
+    openPalette();
     summary.focus();
     if (dialog.open) refresh();
   });

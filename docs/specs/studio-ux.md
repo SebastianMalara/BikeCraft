@@ -1,6 +1,6 @@
 # UX di BikeCraft Studio
 
-Specifica di lavoro, aggiornata il 6 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
+Specifica di lavoro, aggiornata il 10 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
 
 ## Punto di partenza
 
@@ -15,7 +15,7 @@ BikeCAD documenta la visibilità per componente, una vista ausiliaria dei foderi
 Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel PR indicare la prova eseguita e il risultato; una voce non pertinente richiede una breve motivazione. Una funzione futura non va presentata come disponibile. Per le scelte di disclosure: [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/); per semantica e tastiera: [W3C Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) e [W3C Accordion](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/).
 
 1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
-2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare launcher compatti per categoria (Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Ciclista, Progetto) che aprono un pannello flottante, con dettagli avanzati apribili su richiesta dentro il pannello. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
+2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare launcher compatti per categoria (Geometria telaio, Tubi e costruzione, Topologia del telaio, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Ciclista, Progetto) che aprono un pannello flottante, con dettagli avanzati apribili su richiesta dentro il pannello. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
 3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi. Per i collegamenti tra disegno e ispettore, ripristinare il focus sull’ultimo campo utilizzabile. Dopo una validazione fallita, offrire un collegamento al campo anche a gruppo chiuso.
 4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
 5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
@@ -33,17 +33,28 @@ Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel 
 | Persistenza e regressioni | Modificare una quota, aprire/chiudere gruppi, salvare e riaprire: le quote persistono; apertura/chiusura non modifica la geometria. Verificare che la vista usi l'ultima risposta valida. |
 
 
-### Launcher e pannelli flottanti
+### Launcher e palette indipendenti
 
-L'ispettore è un *dock* di nove launcher compatti, uno per categoria: otto per la bici e il progetto e **Ciclista** per i soli dati del ciclista (misure antropometriche, scarpe e tacchette, postura, fit e rilievo). Aprire un launcher mostra la categoria come pannello flottante ampio, una per volta; il disegno non si ridimensiona e le scorciatoie globali restano attive.
+Il dock contiene dieci categorie: nove per bici e progetto, compresa **Topologia del telaio**, e **Ciclista** per misure antropometriche, scarpe e tacchette, massa, postura, fit e rilievo. Alla prima apertura della sessione nessuna palette è aperta. La sessione conserva l'insieme aperto e le posizioni al ricaricamento; aprire un altro progetto conserva il layout, aggiornando i controlli al documento corrente.
 
-- **Elementi.** Ogni launcher è l'intestazione (`summary`) di un elemento `details` con nome condiviso `inspector`: il browser garantisce una sola categoria aperta e gestisce `Enter`, `Spazio` e lo stato espanso. I controlli dentro il pannello sono gli stessi di prima: stato, valori, identificatori e localizzazione non cambiano aprendo o chiudendo.
-- **Posizione.** Su schermi larghi il pannello è fisso accanto al dock, sotto l'intestazione di progetto, così Apri, Salva e Genera 3D restano raggiungibili. Sotto 760 CSS px, e quindi anche allo zoom del 200% su una finestra di 1440 px, diventa un pannello ancorato in basso a tutta larghezza con contenuto scorrevole; nessuno scorrimento orizzontale della pagina.
-- **Apertura e chiusura.** Il launcher chiude il pannello aperto. `Esc` lo chiude quando il focus è nel pannello e riporta il focus sul launcher; con il focus nel disegno `Esc` conserva il suo significato (per esempio annullare un trascinamento), e una finestra di dialogo modale aperta dal pannello gestisce da sola `Esc`.
-- **Selezione e recupero.** Selezionare una parte nel disegno, un errore di validazione o un collegamento di recupero aprono la categoria pertinente come prima. Aprire un progetto chiude i pannelli, così il disegno resta visibile; trascinare una maniglia non apre alcun pannello.
-- **Altezza e intestazione.** Il pannello scorre per intero e l'intestazione resta fissa in alto, con griglia `auto / minmax(0, 1fr) / auto`: un'intestazione che va a capo a 390 CSS px o al 200% non taglia il contenuto. La prova misura per ogni categoria che intestazione e ultimo controllo restino nel viewport.
-- **Limiti.** Il pannello può coprire parte del disegno a larghezze intermedie; chiuderlo lo libera. Sotto 760 CSS px il pannello copre anche gli altri launcher, quindi si chiude prima di aprirne un altro. Non è ridimensionabile.
-- **Spostare il pannello (schermi larghi).** L'intestazione aperta è la maniglia: si trascina con il mouse, con Pointer Events, senza far commutare il pannello; pulsanti e campi non sono maniglie. Il pannello resta dentro il viewport con un margine di 8 CSS px e il corpo scorre se lo spazio è ridotto. Ogni categoria ricorda la propria posizione per la sessione; **Ripristina posizione** la riporta alla posizione di default. Da tastiera: **Sposta** attiva le frecce (16 px, Maiusc 64 px) e termina con Esc o Invio; con il focus sull'intestazione, Alt+frecce spostano e Alt+Home ripristina. Esc durante un trascinamento lo annulla. Sotto 760 CSS px, e quindi anche al 200% di zoom, il pannello resta ancorato in basso e scorrevole e i comandi di spostamento non compaiono.
+- **Indipendenza.** I launcher sono `summary` di `details` senza nome esclusivo condiviso. Aprirne uno non chiude gli altri né ne modifica quote, posizione o scroll. Una palette si chiude con ×, con il toggle esplicito dell'intestazione o con Esc quando contiene il focus. Nel dock, il nome di una categoria già aperta la porta davanti. Il disegno non si ridimensiona.
+- **Ordine e focus.** Apertura, click, focus e trascinamento portano davanti la palette interessata. L'apertura tramite un comando contestuale la rende visibile prima di trasferire il focus. Esc chiude solo quella che contiene il focus; una vera modale, un salvataggio in corso e un drag conservano la propria priorità. Alla chiusura il focus torna al launcher o al comando che l'ha aperta. Il disegno mantiene le proprie scorciatoie.
+- **Posizione e scroll.** Sul desktop le nuove palette si dispongono a cascata. L'intestazione è una maniglia Pointer Events; campi, pulsanti e il bordo destro × non trascinano. Il margine minimo è 8 CSS px; intestazione e corpo scorrevole restano raggiungibili. Posizione e scroll appartengono alla categoria e sopravvivono a cambio di palette e chiusura/riapertura. Esc durante il drag ripristina la posizione precedente; anche un rilascio ritardato non chiude la palette.
+- **Tastiera senza barra ripetuta.** Con il focus nell'intestazione, Alt+frecce sposta di 16 px, Alt+Maiusc+frecce di 64 px e Alt+Home ripristina. Il doppio click sulla maniglia discreta a sinistra ripristina la posizione. Non esistono righe ripetute «Sposta / Ripristina / Trascina…»; un solo tooltip condiviso spiega le scorciatoie, disponibile da focus tastiera e hover sull'intestazione.
+- **390 px e zoom.** Sotto 761 CSS px rimane visibile una palette per volta, ancorata in basso entro il 64% dell'altezza. Le altre restano aperte nel modello, conservano stato e scroll e si richiamano dal selettore **Palette aperte** o dal dock. Il selettore porta davanti la scelta prima di restituire il focus. Il corpo scorre sotto un'intestazione dimensionata sul contenuto, senza budget fisso di 54 px. Le posizioni desktop sopravvivono al passaggio stretto/largo; nessuno scorrimento orizzontale della pagina.
+- **Recupero.** Selezione nel disegno, convalida e collegamenti di recupero rivelano la palette e il campo pertinenti senza chiudere le altre. Trascinare una maniglia del telaio non apre palette.
+
+### Preset di Topologia
+
+La palette **Topologia del telaio** presenta **Diamante**, **Step-through**, **Mixte** e **Ramificato**, oltre all'editor esistente **Configura topologia** e al rapporto dei collegamenti nominali. Ogni preset applica una sola transazione `project.geometry` contenente soltanto `changes.topology`. Un singolo Annulla ripristina l'intero documento precedente e Ripeti riapplica il risultato; quote, altri riferimenti e componenti restano invariati. Il core registra la provenienza del campo topologia aggiornato.
+
+Un preset identico al progetto mostra **Già applicato**, stato premuto e azione disabilitata, senza chiamare il core né aggiungere una voce alla cronologia. Il confronto riconosce i valori predefiniti normalizzati (flag falsi e liste vuote), ma conserva differenze di diametri, riferimenti e quote. I preset non introducono un piantone materiale nei telai che ne sono privi e non sostituiscono gli studi tandem/cargo/beam/grafo.
+
+I preset non disponibili restano elencati con un motivo visibile: telaio bloccato, topologia senza piantone, ospiti dei foderi dichiarati, accessori/grafiche/pompa/guide su tubi rimossi, borsa con contorno automatico o sezioni personalizzate. Non viene riassegnato implicitamente un ospite. Il pulsante informativo resta consultabile anche se l'azione è disabilitata. Descrizioni e motivi sono nelle sei lingue di Studio; il nome del tubo usa la traduzione di Studio.
+
+Hover sulla scheda e focus tastiera rivelano la descrizione. Il pulsante **Informazioni sul preset…** la mantiene aperta anche con touch; un secondo tocco o Esc la richiude. Il primo Esc sulla descrizione non chiude la palette. Consultare un'informazione non applica nulla. Dopo l'applicazione il focus rimane sul controllo informativo quando l'azione diventa disabilitata.
+
+Verifica mirata: `node scripts/test_topology_presets.cjs`, `pytest tests/test_topology_presets.py` e `node scripts/studio_topology_presets_smoke.cjs` con le stesse variabili URL/browser/artefatti dello smoke Studio. La prova browser usa click e tastiera reali, un edit sentinella prima del preset, un Annulla per il preset e un secondo Annulla per la sentinella; controlla anche zero transazioni sul preset già applicato, blocchi, sei lingue e descrizioni hover/focus/touch. La prova 720 px del runner ampio resta un proxy di reflow: il report distingue questa prova dallo zoom Chrome effettivo al 200%.
 
 ### Direzione visiva
 
@@ -121,7 +132,7 @@ Dopo un calcolo valido, **Applica sgolature al modello 3D** propone il taglio la
 
 ### Icone di orientamento
 
-Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuna delle nove categorie del dock: otto per la bici e il progetto (Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Progetto) più Ciclista. All’avvio nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
+Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuna delle dieci categorie del dock: nove per la bici e il progetto (Geometria telaio, Tubi e costruzione, Topologia del telaio, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Progetto) più Ciclista. Alla prima apertura della sessione nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
 
 Il runner verifica che le icone siano visibili e i pulsanti si trovino con le loro etichette. Registra schermate dei controlli a 1366 × 768 e 390 × 844 CSS px. Le prove di tastiera, stato, recupero e persistenza seguono la matrice sopra.
 
@@ -562,7 +573,7 @@ Verificati download a 390 px, ritorno, dimensioni del file, tastiera e layout co
 
 ### Contratto BC-020 · Topologia del telaio
 
-In **Tubi e costruzione**, **Topologia del telaio** parte chiuso. Il dialogo riunisce rimozione dell’orizzontale, attacchi e sezione dei tubi aggiunti. Si apre anche selezionando un tubo aggiunto nel disegno. Mostra gli errori senza perdere i valori. **Applica topologia** crea una modifica annullabile e riporta il focus al comando. [Contratto](frame-topology.md)
+Nel dock, **Topologia del telaio** ha il proprio launcher e una palette indipendente. Il dialogo riunisce rimozione dell’orizzontale, attacchi e sezione dei tubi aggiunti. Si apre anche selezionando un tubo aggiunto nel disegno. Mostra gli errori senza perdere i valori. **Applica topologia** crea una modifica annullabile e riporta il focus al comando. [Contratto](frame-topology.md)
 
 A 390 px sono stati verificati aggiunta, errore e correzione, rimozione, annulla e ripeti, salvataggio e riapertura. Al 200% reale sono stati verificati ordine del focus, ripristino dell’orizzontale e ritorno al comando. Resta la prova con screen reader. [Dialogo a 390 px](../images/frame-topology-mobile.png) · [Zoom al 200%](../images/frame-topology-zoom200.png)
 
@@ -1278,7 +1289,7 @@ Il preset conserva posa, canali e percorsi e non certifica il componente reale.
 
 ### Studio beam separato
 
-Il comando è nel dettaglio chiuso **Topologia del telaio**. Il dialogo apre
+Il comando è nella palette **Topologia del telaio**. Il dialogo apre
 un documento beam già esistente, mostra corpi dichiarati e datum posteriore
 astratto e avvia su richiesta una build locale sincrona. I link compaiono solo
 dopo verifica degli artefatti. Errori e occupazione consentono di riprovare;

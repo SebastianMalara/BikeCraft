@@ -722,18 +722,12 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 .rider-panel-body label.choice input { width: auto; flex: none; margin: 0; }
 
 /* Movable panels (wide screens): the open header is the handle. */
-.panel-tools { display: none; }
 @media(min-width: 761px) {
-  .panel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .panel-tools button { padding: 3px 9px; font-size: 12px; }
-  .panel-tools button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
-  .panel-tools-hint { flex: 1 1 14rem; min-width: 0; font-size: 11px; color: var(--muted); }
   .inspector-section[open] > summary { cursor: grab; touch-action: none; user-select: none; position: sticky; }
-  .inspector-section[open] > summary::before { content: "\22EE\22EE"; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); color: var(--muted); letter-spacing: -3px; font-size: 14px; line-height: 1; }
+  .inspector-section[open] > summary::before { content: "\22EE\22EE"; position: absolute; left: 4px; top: 50%; transform: translateY(-50%); color: #7b8aa0; letter-spacing: -3px; font-size: 14px; line-height: 1; width: 18px; cursor: grab; }
   .inspector-section[open] > summary { padding-left: 22px; }
   .inspector-section.panel-dragging { box-shadow: 0 18px 48px rgb(16 29 44 / 36%); }
   .inspector-section.panel-dragging > summary { cursor: grabbing; }
-  .inspector-section.panel-moving { outline: 2px solid var(--accent); outline-offset: 1px; }
 }
 
 /* ===== Design pass: cool paper canvas, graphite chrome, one cobalt accent for selection, actions and focus. ===== */
@@ -815,9 +809,6 @@ dd { font-size: 17px; font-weight: 600; }
 .inspector-section[open] > summary::before { color: #7b8aa0; }
 .section-content { padding: 6px 16px 16px; }
 .inspector-section.panel-dragging { box-shadow: 0 16px 40px rgb(14 26 43 / 24%), 0 0 0 1px rgb(14 26 43 / 10%); }
-.inspector-section.panel-moving { outline: 2px solid var(--accent); outline-offset: 0; }
-.panel-tools { border-bottom-color: var(--line); }
-.panel-tools button { background: var(--surface-slate); }
 .group h3, .rider-panel h3 { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .08em; }
 .advanced-controls > summary { color: var(--muted); font-weight: 550; }
 .advanced-controls > summary:hover { color: var(--ink); }
@@ -855,3 +846,49 @@ dialog p { color: var(--muted); }
 .rider-panel dialog.rider-panel-body { box-shadow: none; border-radius: 0; padding: 0; }
 .rider-panel dialog.rider-panel-body > h2 { font-size: 14px; font-weight: 650; }
 #drawing rect[fill="#f7faf6"] { fill: var(--canvas); }
+
+/* ===== Palettes: independent, stacked on wide screens; one visible at a time on narrow ones. ===== */
+.slot-label { display: none; }
+.launcher-slot:has(> .inspector-section[open]) { display: flex; align-items: center; padding: 0; border: 0; background: var(--surface-slate); box-shadow: inset 3px 0 0 #9fb2e8; }
+.launcher-slot:has(> .inspector-section.palette-front) { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.launcher-slot:has(> .inspector-section[open]) > .slot-label { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 10px 6px 38px; border: 0; border-radius: 6px; background: transparent; font-size: 13px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.launcher-slot:has(> .inspector-section.palette-front) > .slot-label { color: var(--accent-strong); font-weight: 700; }
+.launcher-slot > .slot-label:hover:not(:disabled) { background: transparent; }
+.inspector-section.palette-front > summary { box-shadow: inset 0 2px 0 var(--accent); }
+.inspector-section[open]:not(.palette-front) { box-shadow: 0 4px 14px rgb(14 26 43 / 12%), 0 0 0 1px rgb(14 26 43 / 8%); }
+.panel-tools, .panel-switcher { display: none; }
+@media(max-width: 760px) {
+  /* Every open palette stays open; only the front one is shown. Hidden ones keep their scroll position. */
+  .inspector-section[open]:not(.palette-front) { visibility: hidden; pointer-events: none; }
+  .panel-tools { display: none; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .panel-tools:has(.panel-switcher:not([hidden])) { display: flex; }
+  .panel-switcher { display: flex; flex: 1 1 100%; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .panel-switcher select { flex: 1; min-width: 0; }
+  .launcher-slot:has(> .inspector-section[open]) > .slot-label { min-height: 56px; padding: 8px; align-items: flex-start; font-size: 12px; }
+}
+
+/* One shared tooltip for the palette shortcuts (keyboard focus or a short hover on a header). */
+.palette-tip { position: fixed; z-index: 90; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: var(--shell); color: var(--shell-text); font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgb(14 26 43 / 28%); pointer-events: none; }
+/* On narrow screens an open sheet covers the dock; extra page height lets the launchers scroll clear of it. */
+@media(max-width: 760px) {
+  body:has(.inspector-section[open]) { padding-bottom: 66dvh; }
+  /* The sheet leaves the top of the screen free so another launcher can be scrolled into reach. */
+  .inspector-section[open] { max-height: 64dvh; }
+}
+
+/* Presets keep one primary action; explanations are available without applying them. */
+.topology-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.topology-preset { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--control-radius); }
+.topology-preset-actions { display: flex; align-items: stretch; gap: 6px; }
+.topology-preset-actions > [data-topology-preset] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.topology-preset-actions > [aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.topology-preset-info { min-width: 36px; font-family: serif; font-weight: 700; }
+.topology-preset-description, .topology-preset-reason { margin: 8px 0 0 !important; font-size: 12px; overflow-wrap: anywhere; }
+.topology-preset-reason { color: var(--muted); }
+@supports selector(::details-content) {
+  .inspector-section[open] { grid-template-rows: auto auto minmax(0, 1fr); }
+  .inspector-section[open] > .panel-tools { grid-row: 2; }
+  .inspector-section[open] > .section-content { grid-row: 3; }
+}
+.inspector-section > .panel-tools { margin: 0; padding: 6px 16px; }
+@media(max-width: 420px) { .topology-presets { grid-template-columns: minmax(0, 1fr); } }

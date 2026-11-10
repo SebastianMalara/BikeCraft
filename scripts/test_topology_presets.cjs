@@ -294,5 +294,29 @@ function assertTopologyValid(topology) {
   first.extra_tubes[0].start.fraction = 0.99;
   assert.equal(topologyPresetPayload(road, 'mixte').changes.topology.extra_tubes[0].start.fraction, 0.45);
 
+  // Integrated UI catalogs cover every preset/reason in all six Studio languages.
+  const assets = path.join(ROOT, 'src/bikecraft/studio_assets');
+  const {messages} = await import(path.join(assets, 'messages.js'));
+  const catalogs = {
+    it:Object.fromEntries(Object.entries(messages).map(([key,value]) => [key,value.it])),
+    en:Object.fromEntries(Object.entries(messages).map(([key,value]) => [key,value.en])),
+  };
+  for (const [locale,exportName] of [['de','german'],['es','spanish'],['fr','french'],['pt','portuguese']]) {
+    catalogs[locale] = (await import(path.join(assets, `messages-${locale}.js`)))[exportName];
+  }
+  const placeholders = value => [...value.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort();
+  for (const key of [...Object.keys(TOPOLOGY_PRESET_MESSAGES),'topology.preset.current','topology.preset.info','topology.preset.reason']) {
+    for (const [locale,catalog] of Object.entries(catalogs)) {
+      assert.ok(catalog[key]?.trim(), `${locale}: missing ${key}`);
+      assert.deepEqual(placeholders(catalog[key]),placeholders(catalogs.en[key]),`${locale}: placeholders ${key}`);
+    }
+  }
+  const {sameTopology} = await import(path.join(assets, 'topology-preset-ui.js'));
+  assert.ok(sameTopology(undefined,null));
+  assert.ok(sameTopology({omit_top_tube:true,omit_down_tube:false,extra_tubes:[],joints:[]},{omit_top_tube:true}));
+  assert.equal(sameTopology({omit_down_tube:true},null),false);
+  assert.equal(sameTopology({extra_tubes:[{diameter_mm:28.6}]},{extra_tubes:[{diameter_mm:31.8}]}),false);
+  assert.equal(sameTopology({extra_tubes:[{start:{fraction:0}}]},{extra_tubes:[{start:{fraction:1}}]}),false);
+
   console.log('topology presets tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
