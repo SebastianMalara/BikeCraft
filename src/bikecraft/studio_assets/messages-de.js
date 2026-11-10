@@ -1888,6 +1888,7 @@ export const german = {
   "panel.massHint": "Stückliste, Schwerpunkt und Bodenauflagen",
   "panel.project": "Projekt",
   "panel.projectHint": "Projektname",
+  "panel.launchers": "Projektkategorien",
   "geometry.group.position": "Position",
   "geometry.group.rear": "Hinterbau und Tretlager",
   "geometry.group.seat": "Sitzrohr",

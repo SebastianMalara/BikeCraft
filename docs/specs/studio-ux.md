@@ -15,7 +15,7 @@ BikeCAD documenta la visibilità per componente, una vista ausiliaria dei foderi
 Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel PR indicare la prova eseguita e il risultato; una voce non pertinente richiede una breve motivazione. Una funzione futura non va presentata come disponibile. Per le scelte di disclosure: [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/); per semantica e tastiera: [W3C Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) e [W3C Accordion](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/).
 
 1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
-2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare gruppi richiudibili per Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella e Progetto, con dettagli avanzati apribili su richiesta. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
+2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare launcher compatti per categoria (Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Progetto) che aprono un pannello flottante, con dettagli avanzati apribili su richiesta dentro il pannello. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
 3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi. Per i collegamenti tra disegno e ispettore, ripristinare il focus sull’ultimo campo utilizzabile. Dopo una validazione fallita, offrire un collegamento al campo anche a gruppo chiuso.
 4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
 5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
@@ -25,13 +25,23 @@ Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel 
 
 | Scenario | Prova e risultato atteso |
 |---|---|
-| Primo accesso | Identificare le sei aree per compito; i controlli principali sono reperibili senza aprire dettagli avanzati. |
+| Primo accesso | Identificare le categorie per compito dai launcher; nessun pannello è aperto e il disegno è libero. I controlli principali sono reperibili aprendo una sola categoria, senza aprire dettagli avanzati. |
 | Apertura e chiusura | Espandere e richiudere un gruppo con mouse e con `Enter`/`Spazio`; nome e stato accessibile concordano e i valori immessi restano invariati. |
 | Selezione contestuale | Selezionare un componente dal disegno e dal controllo equivalente; il gruppo pertinente si apre e identifica la selezione senza perdere il contesto. |
 | Errore in un gruppo chiuso | Causare un errore di validazione, chiudere il gruppo e riprovare: stato ed errore restano visibili e il campo è raggiungibile per la correzione. |
 | Accessibilità e layout | Completare il percorso principale solo con tastiera; a 1366 × 768 e 390 × 844 CSS px e al 200% di zoom controlli, stato e recupero sono raggiungibili senza scorrimento orizzontale della pagina. |
 | Persistenza e regressioni | Modificare una quota, aprire/chiudere gruppi, salvare e riaprire: le quote persistono; apertura/chiusura non modifica la geometria. Verificare che la vista usi l'ultima risposta valida. |
 
+
+### Launcher e pannelli flottanti
+
+L'ispettore è un *dock* di launcher compatti, uno per categoria. Aprire un launcher mostra la categoria come pannello flottante ampio, una per volta; il disegno non si ridimensiona e le scorciatoie globali restano attive.
+
+- **Elementi.** Ogni launcher è l'intestazione (`summary`) di un elemento `details` con nome condiviso `inspector`: il browser garantisce una sola categoria aperta e gestisce `Enter`, `Spazio` e lo stato espanso. I controlli dentro il pannello sono gli stessi di prima: stato, valori, identificatori e localizzazione non cambiano aprendo o chiudendo.
+- **Posizione.** Su schermi larghi il pannello è fisso accanto al dock, sotto l'intestazione di progetto, così Apri, Salva e Genera 3D restano raggiungibili. Sotto 760 CSS px, e quindi anche allo zoom del 200% su una finestra di 1440 px, diventa un pannello ancorato in basso a tutta larghezza con contenuto scorrevole; nessuno scorrimento orizzontale della pagina.
+- **Apertura e chiusura.** Il launcher chiude il pannello aperto. `Esc` lo chiude quando il focus è nel pannello e riporta il focus sul launcher; con il focus nel disegno `Esc` conserva il suo significato (per esempio annullare un trascinamento), e una finestra di dialogo modale aperta dal pannello gestisce da sola `Esc`.
+- **Selezione e recupero.** Selezionare una parte nel disegno, un errore di validazione o un collegamento di recupero aprono la categoria pertinente come prima. Aprire un progetto chiude i pannelli, così il disegno resta visibile; trascinare una maniglia non apre alcun pannello.
+- **Limiti.** Il pannello può coprire parte del disegno a larghezze intermedie; chiuderlo lo libera. Non è trascinabile né ridimensionabile.
 
 ### Verifica ripetibile
 

@@ -1888,6 +1888,7 @@ export const french = {
   "panel.massHint": "Nomenclature, centre de masse et appuis au sol",
   "panel.project": "Projet",
   "panel.projectHint": "Nom du projet",
+  "panel.launchers": "Catégories du projet",
   "geometry.group.position": "Position",
   "geometry.group.rear": "Triangle arrière et boîtier de pédalier",
   "geometry.group.seat": "Tube de selle",

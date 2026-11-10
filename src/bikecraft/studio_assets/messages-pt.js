@@ -1888,6 +1888,7 @@ export const portuguese = {
   "panel.massHint": "Lista de materiais, centro de massa e apoios no solo",
   "panel.project": "Projeto",
   "panel.projectHint": "Nome do projeto",
+  "panel.launchers": "Categorias do projeto",
   "geometry.group.position": "Posição",
   "geometry.group.rear": "Triângulo traseiro e movimento pedaleiro",
   "geometry.group.seat": "Tubo do selim",

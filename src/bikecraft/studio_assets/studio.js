@@ -219,6 +219,14 @@ function studioIcon(name) {
 
 // Native disclosures keep keyboard operation and expanded state in the browser.
 // Opening a group never replaces controls or changes the project document.
+// Each category is a launcher tile in the dock; opening one shows it as a floating panel.
+// The shared `name` keeps exactly one category open, and the controls inside never change.
+const launchers = document.createElement("div");
+launchers.id = "inspector-launchers";
+launchers.className = "launcher-grid";
+launchers.setAttribute("role", "group");
+bindAriaLabel(launchers, "panel.launchers");
+fields.append(launchers);
 const inspectorPanels = new Map();
 function disclosure(id, copy, icon, open = false) {
   const panel = document.createElement("details");
@@ -236,11 +244,15 @@ function disclosure(id, copy, icon, open = false) {
   const content = document.createElement("div");
   content.className = "section-content";
   panel.append(summary, content);
-  fields.append(panel);
+  // The slot keeps the tile's place in the dock while the open panel floats above the page.
+  const slot = document.createElement("div");
+  slot.className = "launcher-slot";
+  slot.append(panel);
+  launchers.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
   return content;
 }
-const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry", true);
+const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
 const wheelsPanel = disclosure("panel-wheels", "panel.wheels", "wheel");
 const cockpitPanel = disclosure("panel-cockpit", "panel.cockpit", "cockpit");
@@ -686,6 +698,19 @@ function revealControl(control, focus = false) {
 function openInspector(id) {
   inspectorPanels.get(id).panel.open = true;
 }
+function closeInspector() {
+  for (const {panel} of inspectorPanels.values()) panel.open = false;
+}
+// Escape closes the floating panel that holds focus and returns focus to its launcher.
+// Modal dialogs opened from the panel, and the drawing, keep their own Escape behaviour.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  const open = launchers.querySelector(".inspector-section[open]");
+  if (!open || !open.contains(document.activeElement) || document.querySelector("dialog:modal")) return;
+  event.preventDefault();
+  open.open = false;
+  open.querySelector(":scope > summary").focus();
+});
 
 const studioTasks = $("#studio-tasks-dialog");
 const openStudioTasks = $("#open-studio-tasks");
@@ -4215,7 +4240,7 @@ async function replaceProject(load, options) {
     selectedComponent = "stem";
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
-    openInspector("panel-geometry");
+    closeInspector();
     resetHistory(result.document, unsaved);
     render(result, true);
     previewState = "ready";
@@ -5090,7 +5115,6 @@ drawing.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-drag]");
   if (!handle || !canDrag(handle.dataset.drag) || $("#save").disabled || event.button !== 0) return;
   event.preventDefault();
-  openInspector("panel-geometry");
   drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
           x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
   drawing.setPointerCapture(event.pointerId);

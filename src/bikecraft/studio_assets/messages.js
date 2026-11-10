@@ -1888,6 +1888,7 @@ export const messages = {
   "panel.massHint": {"it": "Distinta, baricentri e appoggi", "en": "Bill of materials, centre of mass and ground supports"},
   "panel.project": {"it": "Progetto", "en": "Project"},
   "panel.projectHint": {"it": "Nome del progetto", "en": "Project name"},
+  "panel.launchers": {"it": "Categorie di progetto", "en": "Project categories"},
   "geometry.group.position": {"it": "Posizione", "en": "Position"},
   "geometry.group.rear": {"it": "Carro e movimento", "en": "Rear triangle and bottom bracket"},
   "geometry.group.seat": {"it": "Piantone", "en": "Seat tube"},

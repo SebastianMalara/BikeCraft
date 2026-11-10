@@ -1888,6 +1888,7 @@ export const spanish = {
   "panel.massHint": "Lista de materiales, centro de masas y apoyos en el suelo",
   "panel.project": "Proyecto",
   "panel.projectHint": "Nombre del proyecto",
+  "panel.launchers": "Categorías del proyecto",
   "geometry.group.position": "Posición",
   "geometry.group.rear": "Triángulo trasero y pedalier",
   "geometry.group.seat": "Tubo del sillín",
