@@ -183,6 +183,8 @@ def main():
     coaxial_graph = json.loads((ROOT / 'examples/general-graph-coaxial-joint-study.json').read_text())
     add('project-connectivity-general-graph', 'project.connectivity',
         {'kind':'graph','document':general_graph})
+    add('project-connectivity-general-graph-empty-override', 'project.connectivity',
+        {'kind':'graph','document':general_graph,'configuration':{}})
     add('project-connectivity-general-graph-coaxial', 'project.connectivity',
         {'kind':'graph','document':coaxial_graph})
     overflow_graph = copy.deepcopy(general_graph)

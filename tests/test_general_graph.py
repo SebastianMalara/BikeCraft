@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from bikecraft import native_runtime
 from bikecraft.general_graph import graph_connectivity
 from bikecraft.project_connectivity import query_project_connectivity
 from bikecraft.solidcraft import decode_result
@@ -101,6 +102,14 @@ async def test_general_graph_rejects_wrong_kind_and_overrides(tmp_path):
         await session.initialize()
         reply = await session.call_tool('project_connectivity', {'document': document, 'kind': 'frame'})
         assert reply.isError and 'does not match' in reply.content[0].text
+
+
+@pytest.mark.parametrize('override', [{'configuration': {}}, {'configuration': None},
+                                     {'handlebar_deg': None}])
+def test_native_graph_rejects_override_keys_even_without_values(override):
+    with pytest.raises(ValueError, match='do not accept configuration or handlebar overrides'):
+        native_runtime.run('project.connectivity',
+                           {'kind': 'graph', 'document': fixture(), **override})
 
 
 def test_existing_frame_connectivity_is_unchanged():

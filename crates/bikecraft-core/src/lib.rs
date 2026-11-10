@@ -404,10 +404,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 Some("power_unit") => "project.power_unit",
                 Some("graph") => {
                     let document = object_member(p, "document")?;
-                    if p.get("configuration")
-                        .is_some_and(|value| !value.as_object().is_none_or(|map| map.is_empty()))
-                        || p.get("handlebar_deg").is_some()
-                    {
+                    if p.get("configuration").is_some() || p.get("handlebar_deg").is_some() {
                         return Err(CoreError::new(
                             "validation_error",
                             "/payload",
