@@ -298,8 +298,42 @@ def _beam_freecad_plan(document):
             'limitations': beam['limitations']}
 
 
+def _explicit_rear_stay(name, stay):
+    """Use a straight tube or the exact declared line/arc/line sweep."""
+    segments = stay['segments']
+    if (stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
+            or stay.get('dropout_flange') or stay.get('brake_hole')):
+        raise ValueError('FreeCAD explicit rear triangle supports only straight round stays or one circular arc between two round straight segments.')
+    if len(segments) == 1 and segments[0]['kind'] == 'line':
+        segment = segments[0]
+        return _constant_tube(name, {'radius': None,
+                                     'points': [segment['start_mm'], segment['end_mm']]},
+                              stay['diameter_mm'], stay['wall_mm'])
+    kinds = [segment['kind'] for segment in segments]
+    if kinds != ['line', 'arc', 'line']:
+        raise ValueError('FreeCAD explicit rear triangle supports only straight round stays or one circular arc between two round straight segments.')
+    arc = segments[1]
+    if (not math.isfinite(arc.get('radius_mm', math.nan))
+            or not math.isfinite(arc.get('angle_rad', math.nan))
+            or arc['radius_mm'] <= 0 or not 0 < arc['angle_rad'] < math.pi):
+        raise ValueError('FreeCAD rear arc requires a finite positive radius and an angle in (0, pi).')
+    sections = {row['s_mm']: row for row in stay['sections']}
+    station_section = {'kind': 'round', 'width_mm': stay['diameter_mm'],
+                       'height_mm': stay['diameter_mm'], 'wall_mm': stay['wall_mm']}
+    model_segments = []
+    for segment in segments:
+        station = sections.get(segment['s0_mm'])
+        if station is None:
+            raise ValueError('FreeCAD rear arc has no resolved section at its start.')
+        model_segments.append({**segment,
+                               'station': {**station, 'section': station_section}})
+    return {'name': name, 'kind': 'custom_fillet', 'major': None,
+            'segments': model_segments,
+            'volume_mm3': math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm']) * stay['length_mm']}
+
+
 def _explicit_rear_bodies(rear):
-    """Fixed plates and straight, round stays from the resolved frame."""
+    """Fixed plates and declared straight or line/arc/line stays."""
     dropouts = rear['dropouts']
     stays = rear['stays']
     if (dropouts['mode'] != 'fixed'
@@ -307,18 +341,10 @@ def _explicit_rear_bodies(rear):
             or dropouts['hub_seat_diameter_mm'] is not None
             or rear.get('bridges')
             or set(stays) != {'chain_drive', 'chain_left', 'seat_drive', 'seat_left'}):
-        raise ValueError('FreeCAD explicit rear triangle requires four straight round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
+        raise ValueError('FreeCAD explicit rear triangle requires four round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
     bodies = []
     for role, stay in sorted(stays.items()):
-        segments = stay['segments']
-        if (len(segments) != 1 or segments[0]['kind'] != 'line'
-                or stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
-                or stay.get('dropout_flange') or stay.get('brake_hole')):
-            raise ValueError('FreeCAD explicit rear triangle requires four straight round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
-        segment = segments[0]
-        bodies.append(_constant_tube('rear_' + role,
-            {'radius': None, 'points': [segment['start_mm'], segment['end_mm']]},
-            stay['diameter_mm'], stay['wall_mm']))
+        bodies.append(_explicit_rear_stay('rear_' + role, stay))
     carrier = dropouts['carrier_origin_mm']
     for side, sign in (('left', 1), ('drive', -1)):
         bodies.append({

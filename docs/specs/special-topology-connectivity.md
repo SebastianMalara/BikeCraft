@@ -27,7 +27,8 @@ limiti dichiarati e non vengono usati per promuovere o chiudere #20.
 | Step-through | [`step-through-study.json`](../../examples/step-through-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py), [`test_freecad_step.py`](../../tests/test_freecad_step.py) | Core/CLI/MCP per connettività; FreeCAD reale per STEP | Profilo `frame`: 9 solidi riaperti e confrontati | Nessuna lacuna nella prova di export di questa fixture |
 | Mixte base | [`mixte-study.json`](../../examples/mixte-study.json) | [`test_mixte_rails_real_cad_and_step_roundtrip`](../../tests/test_frame_topology.py) | `frame.connectivity`, CLI/MCP; SolidCraft/STEP | SolidCraft + STEP reali dei due longheroni (2 corpi verificati) | No per il criterio 4; FreeCAD dedicato non necessario |
 | Mixte hosted/giunto | [`mixte-hosted-joint-study.json`](../../examples/mixte-hosted-joint-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py), [`test_freecad_hosted_fixtures.py`](../../tests/test_freecad_hosted_fixtures.py) | `frame.connectivity`, CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 13 corpi, estremi risolti e dropout verificati | CAD verificato; il giunto dichiarato non prova contatto fisico |
-| Mixte con host curvo | [`mixte-curved-host-study.json`](../../examples/mixte-curved-host-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py), [`test_freecad_hosted_fixtures.py`](../../tests/test_freecad_hosted_fixtures.py) | `frame.connectivity`, CLI/MCP | Nessun export: `chain_left` contiene un arco e il profilo rear richiede quattro foderi diritti e tondi | **Sì, criterio 4**: rifiuto riproducibile; nessun CAD curvo verificato |
+| Mixte con host curvo | [`mixte-curved-host-study.json`](../../examples/mixte-curved-host-study.json) | [`test_frame_topology.py`](../../tests/test_frame_topology.py), [`test_freecad_hosted_fixtures.py`](../../tests/test_freecad_hosted_fixtures.py) | `frame.connectivity`, CLI/MCP; FreeCAD CLI/MCP | FreeCAD + STEP: 13 corpi; `rear_chain_left` usa la sweep esatta line/arc/line, raggio 60 e arco risolto | CAD verificato; il collegamento nominale non prova contatto fisico o saldatura |
+| Mixte con pattern non rappresentato | [`mixte-curved-host-study.json`](../../examples/mixte-curved-host-study.json) | [`test_freecad_hosted_fixtures.py`](../../tests/test_freecad_hosted_fixtures.py) | FreeCAD CLI/MCP | Rifiuto chiaro per più archi o angolo ≥ π; nessun fallback a polilinea | **Sì, criterio 4**: restano pattern fuori dal profilo; non sono stati ridotti a tondi |
 | Mixte con foderi dichiarati | [`mixte-rear-stay-study.json`](../../examples/mixte-rear-stay-study.json) | [`test_freecad_mixte_rear.py`](../../tests/test_freecad_mixte_rear.py) | CLI/MCP FreeCAD | FreeCAD + STEP: 12 corpi, inventario e volumi verificati | No per il criterio 4; giunti e prodotto restano fuori perimetro |
 | Telaio aperto ramificato | [`open-branched-frame-study.json`](../../examples/open-branched-frame-study.json) | [`test_open_branched_fixture_cad_native_and_step`](../../tests/test_frame_topology.py) | `frame.connectivity`, CLI/MCP; SolidCraft/STEP | SolidCraft + STEP dei membri dichiarati | No per il criterio 4; FreeCAD dedicato assente |
 | Senza piantone | [`seat-tube-less-connectivity-study.json`](../../examples/seat-tube-less-connectivity-study.json) | [`test_seat_tube_less.py`](../../tests/test_seat_tube_less.py), [`test_freecad_seatless_frame.py`](../../tests/test_freecad_seatless_frame.py) | `frame.connectivity`, `project.connectivity` core/CLI/MCP; `frame.connectivity_geometry` per il CAD; FreeCAD CLI/MCP | FreeCAD + STEP: 5 membri materiali (`head_tube`, `bb_shell`, `down_tube`, due extra); niente piantone proxy | **Parziale, criterio 4**: il profilo conservativo non esporta foderi proxy, retrotreno o telaio completo; fit/preview restano rifiutati |
@@ -89,7 +90,7 @@ mantiene le due righe separate.
 | Grafo telaio generico senza assumere un solo triangolo | **Parziale** | [`frame-topology.md`](frame-topology.md); [`general-graph.md`](general-graph.md); `crates/bikecraft-core/src/connectivity.rs` | Il documento telaio ha ancora ruoli e ospiti enumerati; il grafo arbitrario è solo host/standalone e non è core/WASM |
 | Cinematica cargo separata dal caso bici normale | **Soddisfatto nel perimetro nominale** | [`bakfiets-study.md`](bakfiets-study.md); [`test_bakfiets.py`](../../tests/test_bakfiets.py); [`test_bakfiets_cad.py`](../../tests/test_bakfiets_cad.py) | Cerniere, finecorsa, collisioni e corsa completa restano fuori, ma non sono criteri espliciti |
 | Interfacce motore documentate | **Soddisfatto nel perimetro dichiarato** | [`power-unit-study.md`](power-unit-study.md); [`test_power_unit_mount_interface.py`](../../tests/test_power_unit_mount_interface.py) | Supporto reale, viti, filetti, motore e compatibilità commerciale non sono modellati; sono idee future, non criteri espliciti |
-| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | Resta senza CAD il mixte con host curvo; il seatless ha solo il profilo conservativo dei membri materiali, non un telaio completo. Il grafo standalone non è nativo |
+| Una fixture completa per ciascuna topologia supportata | **Aperto** | Matrice sopra | Il seatless ha solo il profilo conservativo dei membri materiali, non un telaio completo; il grafo standalone non è nativo. Il mixte curvo ha ora CAD verificato |
 
 ## Formato comune `nominal_graph`
 
@@ -115,11 +116,10 @@ per FreeCAD e `BIKECRAFT_INTEGRATION=1` per SolidCraft.
 
 ## Prossimo cambiamento unico proposto
 
-**Estendere il profilo rear alle stay curve dichiarate del mixte con host
-curvo**, preservando archi, estremi e drop-out risolti invece di approssimarli
-a segmenti dritti. È il prossimo cambiamento con più impatto sul criterio 4
-perché è l'ultima fixture della matrice senza CAD verificato; il seatless resta
-conservativo e non viene promosso a telaio completo.
+**Portare il documento `kind: graph` nel core/WASM mantenendo lo stesso
+schema e le stesse prove host**, così il criterio del grafo generico non resta
+limitato a CLI/MCP. È il cambiamento con più impatto sul criterio 1; il
+seatless completo e i contatti fisici restano gap separati.
 
 ## Fuori perimetro (idee future, non criteri #20)
 

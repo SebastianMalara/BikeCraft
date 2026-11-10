@@ -268,6 +268,8 @@ guardia di `frame.solve`, fit e preview resta attiva.
 Le fixture hosted già dichiarate sono esportabili senza nuove geometrie:
 `beam-hosted-joint-study.json` produce 9 corpi con asse astratto come datum,
 `mixte-hosted-joint-study.json` produce 13 corpi con foderi dritti e dropout.
-Il `mixte-curved-host-study.json` viene rifiutato esplicitamente perché
-`chain_left` contiene un arco: il profilo rear accetta solo quattro foderi
-diritti e tondi. Il CAD verificato non dimostra contatti o saldature ai giunti.
+Il `mixte-curved-host-study.json` esporta 13 corpi: per `rear_chain_left`
+usa la sweep esatta `line/arc/line`, con centro, raggio 60, angolo ed estremi
+risolti, senza polilinea o tubo raddrizzato. Pattern con più archi o angolo
+non valido vengono rifiutati con un errore esplicito. Il CAD verificato non
+dimostra contatti o saldature ai giunti.

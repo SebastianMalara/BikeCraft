@@ -1,6 +1,7 @@
 """CAD parity for the hosted beam and mixte fixtures already in the matrix."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -13,7 +14,7 @@ import pytest
 from bikecraft import native_runtime
 from bikecraft.beam_study import load_beam_document
 from bikecraft.freecad_export import build_freecad, build_freecad_step
-from bikecraft.freecad_plan import make_freecad_plan
+from bikecraft.freecad_plan import _explicit_rear_stay, make_freecad_plan
 from bikecraft.solidcraft import decode_result
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,13 +68,37 @@ def test_mixte_hosted_inventory_and_resolved_endpoints():
         assert body['end'] == stay['end_mm']
 
 
-def test_curved_rear_host_is_rejected_with_a_reproducible_reason():
+def test_curved_rear_host_keeps_the_exact_declared_arc_sweep():
     doc = document(CURVED)
     solved = native_runtime.run('frame.solve', {'document': doc})
-    assert any(segment['kind'] == 'arc'
-               for segment in solved['rear_triangle']['stays']['chain_left']['segments'])
-    with pytest.raises(ValueError, match='four straight round stays'):
-        make_freecad_plan(doc)
+    stay = solved['rear_triangle']['stays']['chain_left']
+    arc = stay['segments'][1]
+    plan = make_freecad_plan(doc)
+    assert len(plan['bodies']) == 13
+    body = next(body for body in plan['bodies'] if body['name'] == 'rear_chain_left')
+    assert body['kind'] == 'custom_fillet' and body['major'] is None
+    assert [segment['kind'] for segment in body['segments']] == ['line', 'arc', 'line']
+    assert body['segments'][1]['center_mm'] == arc['center_mm']
+    assert body['segments'][1]['radius_mm'] == arc['radius_mm'] == 60
+    assert body['segments'][1]['angle_rad'] == arc['angle_rad']
+    assert body['segments'][1]['start_mm'] == arc['start_mm']
+    assert body['segments'][1]['end_mm'] == arc['end_mm']
+    expected = math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm']) * stay['length_mm']
+    assert body['volume_mm3'] == pytest.approx(expected)
+
+
+def test_unsupported_rear_arc_patterns_are_rejected_clearly():
+    stay = {'diameter_mm': 19, 'wall_mm': .9, 'length_mm': 10,
+            'segments': [{'kind': 'arc'}, {'kind': 'arc'}]}
+    with pytest.raises(ValueError, match='one circular arc'):
+        _explicit_rear_stay('rear_chain_left', stay)
+    stay = {'diameter_mm': 19, 'wall_mm': .9, 'length_mm': 10,
+            'segments': [{'kind': 'line'}, {'kind': 'arc', 'radius_mm': 60,
+                                            'angle_rad': math.pi}, {'kind': 'line'}],
+            'sections': [{ 's_mm': 0, 'origin_mm': [0, 0, 0],
+                           'tangent': [1, 0, 0]}]}
+    with pytest.raises(ValueError, match='angle in'):
+        _explicit_rear_stay('rear_chain_left', stay)
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
@@ -81,7 +106,8 @@ def test_curved_rear_host_is_rejected_with_a_reproducible_reason():
 def test_real_hosted_beam_and_mixte_fcstd_step(tmp_path):
     for label, path, count, profile in (
             ('beam', BEAM, 9, 'explicit-beam-graph-rear-v1'),
-            ('mixte', MIXTE, 13, 'frame')):
+            ('mixte', MIXTE, 13, 'frame'),
+            ('curved', CURVED, 13, 'frame')):
         doc = document(path)
         native = build_freecad(doc, tmp_path / f'{label}.FCStd')
         assert native['profile'] == profile and len(native['bodies']) == count
@@ -89,9 +115,13 @@ def test_real_hosted_beam_and_mixte_fcstd_step(tmp_path):
         assert step['solid_count'] == step['validated_bodies'] == count
         assert step['matching'] == 'geometry_multiset'
         assert step['sha256'] == hashlib.sha256((tmp_path / f'{label}.step').read_bytes()).hexdigest()
-    with pytest.raises(ValueError, match='four straight round stays'):
-        build_freecad(document(CURVED), tmp_path / 'curved.FCStd')
-    assert not (tmp_path / 'curved.FCStd').exists()
+    curved = document(CURVED)
+    solved = native_runtime.run('frame.solve', {'document': curved})
+    stay = solved['rear_triangle']['stays']['chain_left']
+    expected = math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm']) * stay['length_mm']
+    assert native['bodies']['rear_chain_left']['volume_mm3'] == pytest.approx(expected)
+    assert native['bodies']['rear_chain_left']['volume_mm3'] / (
+        math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm'])) == pytest.approx(stay['length_mm'])
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
@@ -99,7 +129,7 @@ def test_real_hosted_beam_and_mixte_fcstd_step(tmp_path):
 @pytest.mark.asyncio
 async def test_real_hosted_cli_and_mcp(tmp_path):
     env = {**os.environ, 'PYTHONPATH': str(ROOT / 'src')}
-    for label, path, count in (('beam', BEAM, 9), ('mixte', MIXTE, 13)):
+    for label, path, count in (('beam', BEAM, 9), ('mixte', MIXTE, 13), ('curved', CURVED, 13)):
         report = json.loads(subprocess.check_output(
             [sys.executable, '-m', 'bikecraft.cli', 'freecad-build', str(path),
              str(tmp_path / f'{label}.FCStd')], env=env, text=True, timeout=120))
@@ -111,7 +141,7 @@ async def test_real_hosted_cli_and_mcp(tmp_path):
     params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
         await session.initialize()
-        for path, count in ((BEAM, 9), (MIXTE, 13)):
+        for path, count in ((BEAM, 9), (MIXTE, 13), (CURVED, 13)):
             reply = await session.call_tool('freecad_build', {'document': document(path)})
             assert not reply.isError and len(decode_result(reply)['bodies']) == count
             step_reply = await session.call_tool('freecad_step', {'document': document(path)})
