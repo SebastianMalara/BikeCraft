@@ -64,11 +64,16 @@ asola slider o sede mozzo; altre varianti vengono rifiutate. Sono esclusi
 mozzo, ruota, perni, filetti, saldature e resistenza. La fixture è riaperta con
 nove corpi e nove solidi STEP.
 
-Il telaio ordinario seatless non è ancora un profilo costruttivo
-completo: la sola connettività non basta per esportarlo. La fixture mixte base
-(`mixte-study.json`) era già esportabile con il profilo `frame` e non viene
-ripetuta come caso nuovo; il carro dichiarato di `mixte-rear-stay-study.json`
-resta fuori dal profilo FreeCAD.
+Il telaio ordinario senza piantone resta limitato alla connettività.
+
+Il profilo `frame` può esportare anche un telaio con carro dichiarato composto
+da quattro foderi diritti a sezione tonda e due piastre fisse con foro passante.
+La fixture `examples/mixte-rear-stay-study.json` verifica i due longheroni
+attaccati ai rispettivi foderi bassi. L’inventario include i foderi dichiarati
+al posto dei proxy. FCStd e STEP contengono dodici solidi separati, senza
+saldature o lavorazioni di giunzione. Gli assiemi con carro dichiarato e i
+carri con ponti, flange, curve, slider o sedi mozzo restano fuori da questo
+profilo.
 
 Per lo studio tandem salvato a diamante rigido o step-through nel perimetro
 [documentato](tandem-study.md), senza tubi personalizzati,

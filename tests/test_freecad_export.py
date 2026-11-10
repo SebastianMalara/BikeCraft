@@ -77,7 +77,7 @@ def test_freecad_rejects_unverified_curved_profile(scenario):
     else:
         for station in stock['stations']:
             station['height_mm'] = 26.0000001
-    with pytest.raises(ValueError, match='without sleeves or a custom rear triangle'):
+    with pytest.raises(ValueError, match='certified planar bends'):
         make_freecad_plan(document)
 
 

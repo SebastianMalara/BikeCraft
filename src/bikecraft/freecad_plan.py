@@ -4,7 +4,7 @@ from .geometry import norm, sub
 from .tubing_cad import section_envelope
 
 
-_FRAME_SCOPE = ('FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. '
+_FRAME_SCOPE = ('FreeCAD requires tubular chainstays without sleeves. '
                 'Custom round or oval profiles require distinct stations and a fixed major axis for ovals. '
                 'A curved profile must have a constant section and certified planar bends.')
 
@@ -229,6 +229,40 @@ def _beam_freecad_plan(document):
             'limitations': beam['limitations']}
 
 
+def _explicit_rear_bodies(rear):
+    """Fixed plates and straight, round stays from the resolved frame."""
+    dropouts = rear['dropouts']
+    stays = rear['stays']
+    if (dropouts['mode'] != 'fixed'
+            or dropouts['slider_min_mm'] != dropouts['slider_max_mm']
+            or dropouts['hub_seat_diameter_mm'] is not None
+            or rear.get('bridges')
+            or set(stays) != {'chain_drive', 'chain_left', 'seat_drive', 'seat_left'}):
+        raise ValueError('FreeCAD explicit rear triangle requires four straight round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
+    bodies = []
+    for role, stay in sorted(stays.items()):
+        segments = stay['segments']
+        if (len(segments) != 1 or segments[0]['kind'] != 'line'
+                or stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
+                or stay.get('dropout_flange') or stay.get('brake_hole')):
+            raise ValueError('FreeCAD explicit rear triangle requires four straight round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
+        segment = segments[0]
+        bodies.append(_constant_tube('rear_' + role,
+            {'radius': None, 'points': [segment['start_mm'], segment['end_mm']]},
+            stay['diameter_mm'], stay['wall_mm']))
+    carrier = dropouts['carrier_origin_mm']
+    for side, sign in (('left', 1), ('drive', -1)):
+        bodies.append({
+            'name': 'rear_dropout_' + side, 'kind': 'dropout_plate',
+            'origin': [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]],
+            'x_axis': [1, 0, 0], 'y_axis': [0, 0, -sign],
+            'length': dropouts['plate_length_mm'], 'height': dropouts['plate_height_mm'],
+            'thickness': dropouts['plate_thickness_mm'],
+            'hole_diameter': dropouts['axle_diameter_mm'],
+        })
+    return bodies
+
+
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document, dict) and document.get('kind') == 'tandem':
@@ -247,7 +281,8 @@ def make_freecad_plan(document):
     solved_assembly = native_runtime.run('assembly.solve', {'document': assembly}) if assembly else None
     geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
     if (geometry['chainstay_layout'] != 'tubular' or
-            any(geometry.get(key) for key in ('rear_triangle', 'seat_sleeve', 'seat_sleeve_lower'))):
+            (assembly and geometry.get('rear_triangle')) or
+            any(geometry.get(key) for key in ('seat_sleeve', 'seat_sleeve_lower'))):
         raise ValueError(_FRAME_SCOPE)
     resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame})
     points, proxies = resolved['points'], resolved['study_proxies']
@@ -274,11 +309,14 @@ def make_freecad_plan(document):
     ])
     if 'seat_tube' not in custom:
         bodies.append(_constant_tube('seat_tube', resolved['seat_curve'], geometry['seat_od'], geometry['seat_wall']))
-    for side, path in resolved['chainstay_paths'].items():
-        chainstay, seatstay = proxies['chainstay'], proxies['seatstays'][side]
-        bodies.append(_constant_tube('chainstay_' + side.lower(), path, chainstay['od'], chainstay['wall']))
-        seat_path = {'radius': None, 'points': [seatstay['start'], seatstay['end']]}
-        bodies.append(_constant_tube('seatstay_' + side.lower(), seat_path, seatstay['od'], seatstay['wall']))
+    if resolved.get('rear_triangle'):
+        bodies.extend(_explicit_rear_bodies(resolved['rear_triangle']))
+    else:
+        for side, path in resolved['chainstay_paths'].items():
+            chainstay, seatstay = proxies['chainstay'], proxies['seatstays'][side]
+            bodies.append(_constant_tube('chainstay_' + side.lower(), path, chainstay['od'], chainstay['wall']))
+            seat_path = {'radius': None, 'points': [seatstay['start'], seatstay['end']]}
+            bodies.append(_constant_tube('seatstay_' + side.lower(), seat_path, seatstay['od'], seatstay['wall']))
     profile_name = 'frame'
     if solved_assembly:
         profile_name = 'frame_and_wheels'
