@@ -11,10 +11,10 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
   const desktop=process.env.BIKECRAFT_VENDOR_VIEWPORT==='desktop';
   const viewport=desktop?{width:1440,height:1000}:{width:390,height:844};
   const profile=zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-vendor-')) : null;
-  const browser=zoom ? await chromium.launchPersistentContext(profile,{channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',headless:true,viewport:null,args:['--window-size=1440,1000']})
+  const browser=zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',headless:true,viewport:null,args:['--window-size=1440,1000']})
     : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
   try {
-    const page=zoom ? browser.pages()[0] : await browser.newPage({viewport});
+    const page=zoom ? browser.pages()[0] : await browser.newPage({locale: 'it-IT', viewport});
     if(zoom){await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
     else assert.equal(await page.evaluate(()=>innerWidth),viewport.width);
     let bootstrapCount=0;

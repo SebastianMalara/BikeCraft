@@ -37,7 +37,7 @@ async function openLibrary(page) {
 async function main() {
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    const page = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     await page.addInitScript(() => {
       document.addEventListener('bikecraft:preview', event => {
         window.bridgePreview = event.detail;

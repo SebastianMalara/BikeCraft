@@ -60,8 +60,8 @@ async function main() {
   const zoom = process.env.BIKECRAFT_BB_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-bb-')) : null;
   const browser = zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
-  const context = zoom ? await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:null,args:['--window-size=1440,1000']})
-    : await browser.newContext({viewport:{width:process.env.BIKECRAFT_BB_MOBILE === '1' ? 390 : 1100,height:844}});
+  const context = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:'chrome',viewport:null,args:['--window-size=1440,1000']})
+    : await browser.newContext({locale: 'it-IT', viewport:{width:process.env.BIKECRAFT_BB_MOBILE === '1' ? 390 : 1100,height:844}});
   try {
     const page = zoom ? context.pages()[0] : await context.newPage();
     if (zoom) { await page.goto('chrome://settings/'); await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function'); await page.evaluate(() => chrome.settingsPrivate.setDefaultZoom(2)); }

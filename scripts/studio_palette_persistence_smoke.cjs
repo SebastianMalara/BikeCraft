@@ -118,6 +118,6 @@ module.exports={exercise};
 if(require.main===module)(async()=>{
   await fs.mkdir(artifacts,{recursive:true});const b=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
   try{for(const [label,width,height] of (process.argv.includes('--mobile')?[['mobile',390,844]]:[['desktop',1366,768],['mobile',390,844]])){
-    const p=await b.newPage({viewport:{width,height}});try{const result=await exercise(p,label);console.log('PASS palette persistence',label,JSON.stringify(result));}finally{await p.close();}
+    const p=await b.newPage({locale: 'it-IT', viewport:{width,height}});try{const result=await exercise(p,label);console.log('PASS palette persistence',label,JSON.stringify(result));}finally{await p.close();}
   }}finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

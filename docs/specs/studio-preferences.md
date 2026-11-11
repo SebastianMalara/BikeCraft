@@ -6,6 +6,12 @@ Apri **Impostazioni iniziali delle tavole** per impostare formato, orientamento,
 
 **Salva preferenze** conserva le impostazioni nel browser. Il documento della bici e le sue quote conservano la stessa revisione. In **Importa, esporta o ripristina** puoi scaricare la bozza come JSON e riaprirla in un altro browser. Aprire un file o scegliere i valori iniziali aggiorna la bozza. Le modifiche diventano attive dopo **Salva preferenze**. Un file incompatibile lascia intatta la bozza.
 
+## Lingua al primo avvio
+
+Finché non salvi le preferenze, Studio sceglie la lingua dell’interfaccia (e quella iniziale dei cartigli) da `navigator.languages`, nell’ordine del browser. Ogni voce è ridotta al codice di lingua (`it-IT` → `it`, `pt-BR` → `pt`); le lingue non supportate sono saltate. Le lingue supportate sono italiano, inglese, tedesco, spagnolo, francese e portoghese. Se nessuna corrisponde, Studio usa l’inglese. L’attributo `lang` della pagina segue la lingua attiva.
+
+La scelta salvata in **Preferenze** (`bikecraft:preferences:v1` → `ui_language`) ha sempre la precedenza e resta valida nelle visite successive. Il primo avvio non scrive nulla nell’archivio del browser. Non si usano paese, indirizzo IP né richieste esterne. **Ripristina valori iniziali** riporta la bozza alla lingua rilevata. Prova: `node scripts/test_browser_language.cjs` e `node scripts/studio_language_smoke.cjs`. Gli smoke browser di Studio fissano `locale: 'it-IT'`, perché i loro controlli usano i testi italiani.
+
 ## Canali e formato
 
 Le preferenze di Studio usano `preferences_version: 1`. Formato, unità e lingua sono enum dichiarati. La risoluzione va da 72 a 300 dpi. Le impostazioni del browser e il loro JSON sono separati dai file di progetto.

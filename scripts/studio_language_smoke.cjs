@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// First-visit language from navigator.languages (it, en, fr, ordered list, fallback), html lang,
+// no storage write before an explicit choice, the manual choice persisting, and no external requests.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
+const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
+const origin = new URL(url).origin;
+const NEW = {it: 'Nuovo', en: 'New', fr: 'Nouveau', pt: 'Novo', de: 'Neu'};
+
+async function visit(browser, {locale, languages}) {
+  const context = await browser.newContext({locale, viewport: {width: 1366, height: 768}});
+  const external = [];
+  context.on('request', request => { if (!request.url().startsWith(origin)) external.push(request.url()); });
+  if (languages) {
+    await context.addInitScript(list => {
+      Object.defineProperty(Navigator.prototype, 'languages', {get: () => list});
+      Object.defineProperty(Navigator.prototype, 'language', {get: () => list[0]});
+    }, languages);
+  }
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction(() => !document.querySelector('#new').disabled);
+  return {context, page, external, errors};
+}
+const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
+  label: document.querySelector('#new').textContent.trim(), stored: localStorage.getItem('bikecraft:preferences:v1')}));
+
+(async () => {
+  await fs.mkdir(artifacts, {recursive: true});
+  const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
+  try {
+    for (const [locale, languages, code, tag] of [
+      ['it-IT', null, 'it', 'it'], ['en-GB', null, 'en', 'en'], ['fr-CA', null, 'fr', 'fr'],
+      ['ja-JP', ['ja-JP', 'pt-BR', 'en-US'], 'pt', 'pt-PT'], ['ja-JP', ['ja-JP', 'zh-CN'], 'en', 'en'],
+    ]) {
+      const {context, page, external, errors} = await visit(browser, {locale, languages});
+      const first = await state(page);
+      assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
+      assert.equal(first.label, NEW[code], `${locale}: interface language`);
+      assert.equal(first.stored, null, 'first visit writes no preference');
+      await page.locator('#open-preferences').click();
+      assert.equal(await page.locator('#preferences-ui-language').inputValue(), code, 'selector shows the detected language');
+      await page.locator('#preferences-close').click();
+      assert.deepEqual(external, [], 'no external request');
+      assert.deepEqual(errors, []);
+      console.log(`PASS first visit ${locale}${languages ? ' ' + languages.join(',') : ''} → ${code}`);
+      await context.close();
+    }
+    // An explicit choice is saved and wins over the browser languages on the next visit.
+    const {context, page, external, errors} = await visit(browser, {locale: 'en-GB'});
+    await page.locator('#open-preferences').click();
+    await page.locator('#preferences-ui-language').selectOption('de');
+    await page.locator('#preferences-save').click();
+    await page.locator('#preferences-dialog').waitFor({state: 'hidden'});
+    assert.equal((await state(page)).lang, 'de');
+    assert.equal(JSON.parse((await state(page)).stored).ui_language, 'de');
+    await page.reload();
+    await page.waitForFunction(() => !document.querySelector('#new').disabled);
+    const reopened = await state(page);
+    assert.equal(reopened.lang, 'de'); assert.equal(reopened.label, NEW.de);
+    await page.screenshot({path: path.join(artifacts, 'language-manual-de.png')});
+    assert.deepEqual(external, []); assert.deepEqual(errors, []);
+    console.log('PASS manual choice persists over en-GB browser');
+    await context.close();
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

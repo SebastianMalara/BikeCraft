@@ -14,7 +14,7 @@ const forbiddenPosts = [];
 const pageErrors = [];
 
 async function newPage(browser, viewport) {
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({locale: 'it-IT', viewport });
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => {
     const pathname = new URL(request.url()).pathname;
@@ -659,7 +659,7 @@ async function realChromeZoom() {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bikecraft-zoom-'));
   let context;
   try {
-    context = await chromium.launchPersistentContext(profile, {
+    context = await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
       channel: 'chrome', headless: false, viewport: null, args: ['--window-size=1440,1000'],
     });
     const page = context.pages()[0];

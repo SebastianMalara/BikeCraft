@@ -52,7 +52,7 @@ async function main() {
   const zoom=process.env.BIKECRAFT_PUBLIC_ARCHIVE_ZOOM==='1';
   const profile=zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-public-')) : null;
   const browser=zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
-  const context=zoom ? await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:null,args:['--window-size=1440,1000']}) : null;
+  const context=zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:'chrome',viewport:null,args:['--window-size=1440,1000']}) : null;
   try {
     if (zoom) {
       const page=context.pages()[0];await page.goto('chrome://settings/');
@@ -60,7 +60,7 @@ async function main() {
       await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));await exercise(page);
       assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);
     } else for (const width of [1100,390]) {
-      const page=await browser.newPage({viewport:{width,height:844}});await exercise(page);await page.close();
+      const page=await browser.newPage({locale: 'it-IT', viewport:{width,height:844}});await exercise(page);await page.close();
     }
     console.log('Public archive browser witness passed.');
   } finally {if(context)await context.close();if(browser)await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}

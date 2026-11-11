@@ -140,7 +140,7 @@ async function checkPageRestoration(first, otherView) {
 async function main() {
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    const context = await browser.newContext({viewport: {
+    const context = await browser.newContext({locale: 'it-IT', viewport: {
       width: process.env.BIKECRAFT_DETACHED_MOBILE === '1' ? 390 : 1100, height: 850,
     }});
     const first = await context.newPage();

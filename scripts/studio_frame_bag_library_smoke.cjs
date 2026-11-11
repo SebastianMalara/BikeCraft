@@ -6,7 +6,7 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const python=process.env.BIKECRAFT_PYTHON || 'python3';
 const custom=JSON.parse(execFileSync(python,['-c',"import json; from bikecraft import native_runtime as n; d=n.run('project.new',{'preset':'road'})['document']; print(json.dumps(n.run('assembly.cargo',{'document':d,'changes':{'frame_bag':{'area_percent':75,'offset_x_mm':9,'width_mm':80}}})['document']))"],{encoding:'utf8'}));
 (async()=>{const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});try {
- const page=await browser.newPage({viewport:{width:390,height:844}});
+ const page=await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
  await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{window.__bagPreview=e.detail;window.__bagCount=(window.__bagCount||0)+1;}));
  await page.goto(base);await page.waitForFunction(()=>window.__bagPreview&&!document.querySelector('#save').disabled);
  async function load(doc){const n=await page.evaluate(()=>window.__bagCount);await page.locator('#file').setInputFiles({name:'bag.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});await page.waitForFunction(n=>window.__bagCount>n,n);return page.evaluate(()=>window.__bagPreview.document);}

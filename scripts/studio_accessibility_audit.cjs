@@ -31,7 +31,7 @@ async function main() {
   try {
     for (const [width,height] of [[390,844],[1366,900]]) {
       // The local audit injects axe only into this disposable browser context.
-      const page = await browser.newPage({viewport:{width,height},bypassCSP:true});
+      const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},bypassCSP:true});
       await page.goto(base);
       await page.waitForFunction(()=>!document.querySelector('#save').disabled);
       await page.addScriptTag({path:axePath});

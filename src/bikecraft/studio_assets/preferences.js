@@ -26,6 +26,26 @@ const choices = {
 };
 const fields = Object.keys(defaults).filter(key => key !== "preferences_version");
 
+/**
+ * First supported language among the browser's preferred ones, in order ("it-IT" counts as "it").
+ * Used only while no preferences are saved; English when nothing matches. No network, no location.
+ */
+export function browserLanguage(languages) {
+  for (const tag of languages ?? []) {
+    const code = String(tag).trim().toLowerCase().split(/[-_]/)[0];
+    if (supportedLanguages.includes(code)) return code;
+  }
+  return "en";
+}
+
+function browserLanguages() {
+  try {
+    return navigator.languages?.length ? navigator.languages : [navigator.language];
+  } catch {
+    return [];
+  }
+}
+
 function validate(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
       raw.preferences_version !== 1 || Object.keys(raw).some(key => !Object.hasOwn(defaults, key))) {
@@ -44,7 +64,10 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
   const get = id => dialog.querySelector("#preferences-" + id);
   const form = dialog.querySelector("form");
   const controls = Object.fromEntries(fields.map(key => [key, get(key.replace("_", "-"))]));
-  let current = defaults;
+  // Without saved preferences, interface and drawing text follow the browser languages; a saved choice wins.
+  const detected = browserLanguage(browserLanguages());
+  const initial = Object.freeze({...defaults, ui_language: detected, language: detected});
+  let current = initial;
   let storageWarning = false;
   let importTicket = 0;
   try {
@@ -119,7 +142,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
   }, true);
   get("reset").addEventListener("click", () => {
     importTicket++;
-    fill(defaults);
+    fill(initial);
     message(text("preferences.resetDraft"));
   });
   get("export").addEventListener("click", () => {

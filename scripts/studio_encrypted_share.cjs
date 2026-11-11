@@ -98,8 +98,7 @@ async function main(){
   if (process.env.BIKECRAFT_SHARE_ZOOM === '1') {
     const customProfile = process.env.BIKECRAFT_SHARE_PROFILE;
     const profile = customProfile || fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-share-zoom-'));
-    const context=await chromium.launchPersistentContext(profile,
-      {channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',viewport:null,args:['--window-size=1440,1000'],acceptDownloads:true});
+    const context=await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',viewport:null,args:['--window-size=1440,1000'],acceptDownloads:true});
     try {
       const page=context.pages()[0] || await context.newPage();
       await page.goto('chrome://settings/');
@@ -124,7 +123,7 @@ async function main(){
   }
   const channel = process.env.BIKECRAFT_BROWSER_CHANNEL;
   const browser = await chromium.launch(channel ? {channel} : {});
-  try {const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  try {const context=await browser.newContext({locale: 'it-IT', viewport:{width:390,height:844},acceptDownloads:true});
     try {await exercise(await context.newPage(),context);} finally {await context.close();}}
   finally {await browser.close();}
   console.log('Encrypted sharing: offline, Node interoperability, atomic rejection and mobile passed.');

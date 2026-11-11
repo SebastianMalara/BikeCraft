@@ -144,7 +144,7 @@ function verifiedCoverage(inventory, cases, result) {
 async function main() {
   const browser = await chromium.launch({headless:true, ...(process.env.BIKECRAFT_BROWSER_CHANNEL ? {channel:process.env.BIKECRAFT_BROWSER_CHANNEL} : {})});
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({locale: 'it-IT'});
     const transfers = {};
     const assetSha256 = {};
     const pendingTransfers = [];
