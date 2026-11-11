@@ -5,6 +5,7 @@ import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindProjectWizard} from "./project-wizard.js";
 import {bindBikeWizard} from "./bike-wizard.js";
+import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
@@ -505,8 +506,15 @@ const rider = bindRider({
       throw error;
     }
   },
+  // The posture study edits the avatar; the saved body profile and posture preference travel with it.
   save: (configuration, onError) => commitProjectEdit(
-    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
+    "assembly.rider", {configuration: withAvatar(documentState.rider ?? null, configuration)},
+    {id:"rider.projectUpdated"}, undefined, onError),
+});
+const riderProfile = bindRiderProfile({
+  root: $("#rider-panel"), current: () => documentState,
+  save: (configuration, onError) => commitProjectEdit(
+    "assembly.rider", {configuration}, {id:"riderProfile.projectUpdated"}, undefined, onError),
 });
 const fit = bindFit({
   entry: $("#open-fit"), riderEntry: $("#fit-rider-direct"), dialog: $("#fit-dialog"), current: () => documentState, download,
@@ -3310,6 +3318,7 @@ function syncControls() {
   uci.setReady(ready);
   fit.setReady(ready);
   rider.setReady(ready);
+  riderProfile.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
@@ -3688,6 +3697,7 @@ function render(result, resetInputs) {
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
+  riderProfile.sync(resetInputs);
   $("#rider-shoes-setup").hidden = Boolean(documentState.drivetrain);
   $("#drivetrain-shoe-controls").hidden = !documentState.drivetrain;
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
@@ -4168,7 +4178,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {

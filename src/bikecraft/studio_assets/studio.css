@@ -918,3 +918,13 @@ dialog p { color: var(--muted); }
 #bike-wizard-summary dt { color: var(--muted); }
 #bike-wizard-summary dd { margin: 0; font-size: 13px; font-weight: 600; }
 @media(max-width: 420px) { #bike-wizard-summary { grid-template-columns: minmax(0, 1fr); gap: 2px; } #bike-wizard-summary dd { margin-bottom: 6px; } }
+/* Rider body profile (Ciclista section and wizard): label, value, then the measuring method. */
+.body-fields { display: grid; gap: 10px; margin: 8px 0 12px; }
+.body-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8em); gap: 2px 10px; align-items: center; }
+.body-field small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.protocol-note { padding: 6px 10px; border-left: 3px solid var(--caution); background: var(--caution-soft); color: var(--caution); font-size: 12px; }
+.rider-profile { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.rider-profile h4 { margin: 8px 0 4px; font-size: 13px; }
+.rider-profile select { width: 100%; }
+#bike-wizard-copy-row { display: grid; gap: 4px; margin-bottom: 8px; }
+@media(max-width: 420px) { .body-field { grid-template-columns: minmax(0, 1fr); } }

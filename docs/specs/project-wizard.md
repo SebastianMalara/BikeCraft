@@ -43,30 +43,38 @@ La creazione diretta resta disponibile nel dialogo iniziale.
 schema di azioni, passi e conferma è lo stesso della versione 1: nessun
 documento viene restituito prima di `confirm` dal riepilogo.
 
-| Uso (`use`) | Geometria di partenza | Topologia proposta | Postura proposta | Dopo la conferma |
-| --- | --- | --- | --- | --- |
-| `road` | Strada | Diamante | Sportiva | Progetto |
-| `gravel` (default) | Gravel | Diamante | Endurance | Progetto |
-| `mtb` | MTB rigida | Diamante | Endurance | Progetto |
-| `city` | Gravel | Step-through | Eretta | Progetto |
-| `minivelo` | Personalizzato con ruote 406 o 451 mm | Diamante | Eretta | Progetto |
-| `tandem` | Gravel | Diamante | — | Studio Tandem separato |
-| `long_john` | Gravel | Diamante | — | Studio Cargo a passo lungo separato |
+| Uso (`use`) | Geometria di partenza | Topologia proposta | Dopo la conferma |
+| --- | --- | --- | --- |
+| `road` | Strada | Diamante | Progetto |
+| `gravel` (default) | Gravel | Diamante | Progetto |
+| `mtb` | MTB rigida | Diamante | Progetto |
+| `city` | Gravel | Step-through | Progetto |
+| `minivelo` | Personalizzato con ruote 406 o 451 mm | Diamante | Progetto |
+| `tandem` | Gravel | Diamante | Studio Tandem separato |
+| `long_john` | Gravel | Diamante | Studio Cargo a passo lungo separato |
 
 - **Topologia** (`topology`): `diamond`, `step-through`, `mixte`, `branched`.
   Le modifiche sono le stesse dei preset di Topologia di Studio
   (`topology-presets.js`, invariato); un test ne verifica la parità.
-- **Ciclista**: `thigh_mm`, `shank_mm`, `torso_mm`, `upper_arm_mm`,
-  `forearm_mm`, tutte o nessuna. Sono gli ingressi del rilievo diretto
-  (`rider-direct`) del [Fit assistito](fit-advisor.md) e vengono applicate con
-  `project.fit.apply` sul bersaglio `rider_anatomy`.
-- **Postura** (`posture`): `aero`, `sport`, `endurance`, `upright` impostano
-  l'inclinazione del busto dello [studio del ciclista](rider-study.md) a 30,
-  40, 50 o 65° sull'orizzontale. Sono valori di studio, non una prescrizione
-  di fit: reach, stack e sella non cambiano.
+- **Misure del corpo**: `body_height_mm`, `body_inseam_mm`, `body_torso_mm`,
+  `body_arm_mm`, `body_foot_mm`, tutte facoltative, con `body_provenance`
+  obbligatoria se ce n'è almeno una. Diventano `rider.body_measurements` con
+  protocollo `bikecraft-body-v1`, senza conversioni
+  ([Profilo del ciclista](rider-study.md#profilo-del-ciclista)).
+- **Avatar (avanzato)**: `thigh_mm`, `shank_mm`, `torso_mm`, `upper_arm_mm`,
+  `forearm_mm`, tutte o nessuna: lunghezze fra centri articolari dello studio di
+  postura, applicate con il rilievo diretto del [Fit assistito](fit-advisor.md).
+  Non sono misure del fit. Senza di esse l'avatar resta l'esempio del manichino,
+  marcato `avatar_basis: "example"`.
+- **Postura** (`posture`): `aero`, `sport`, `endurance`, `upright` o assente.
+  È salvata come `rider.posture_preference`; non imposta angoli né modifica la
+  bici. Nessuna postura è proposta o assegnata in automatico.
 - Il ciclista viene salvato, e il progetto diventa un assieme con ruote
-  generiche, solo se si inseriscono le misure o si sceglie una postura diversa
-  dalla proposta. Altrimenti il progetto resta un telaio.
+  generiche, solo se c'è almeno una misura del corpo, l'avatar o una postura.
+  Sella, cockpit e trasmissione non vengono aggiunti. Altrimenti il progetto
+  resta un telaio.
+- Il nuovo progetto non eredita il profilo del progetto aperto. In Studio
+  **Usa profilo ciclista corrente** lo copia nei campi solo su richiesta.
 - **Minivelo** (`wheel_format`): `406` (default) o `451` mm di BSD su entrambe
   le ruote, accettati solo con `use: "minivelo"`. È un telaio rigido: nessun
   meccanismo pieghevole è modellato. Le ruote ridotte abbassano il movimento

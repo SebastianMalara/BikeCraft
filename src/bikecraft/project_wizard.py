@@ -1,13 +1,14 @@
 """Portable drafts for the optional new-project flows shared by Studio and MCP.
 
 Version 1 is the four-step new-project flow (preset, wheels, geometry, review).
-Version 2 is the Studio bike wizard (use, topology, rider, posture, review).
+Version 2 is the Studio bike wizard (use, topology, rider profile, declared posture, review).
 """
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
 
 from . import native_runtime
+from .rider import BODY_PROTOCOL
 
 
 Step = Literal['preset', 'wheels', 'geometry', 'review']
@@ -120,20 +121,23 @@ MiniveloWheel = Literal['406', '451']
 TopologyChoice = Literal['diamond', 'step-through', 'mixte', 'branched']
 Posture = Literal['aero', 'sport', 'endurance', 'upright']
 BIKE_STEPS = ('use', 'topology', 'rider', 'posture', 'review')
-RIDER_FIELDS = ('thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm')
-# Torso inclination above horizontal used by the rider study (degrees). Study values, not a fit prescription.
-POSTURE_TORSO_DEG = {'aero': 30.0, 'sport': 40.0, 'endurance': 50.0, 'upright': 65.0}
-# Starting preset, topology and posture for each use. Tandem and long-john start from a frame
+# Avatar joint-centre lengths of the rider study (rider-direct fit scheme). Not body measurements.
+AVATAR_FIELDS = ('thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm')
+# Body measurements of the person, stored in rider.body_measurements under BODY_PROTOCOL.
+BODY_FIELDS = ('height_mm', 'inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm')
+BODY_ANSWERS = tuple('body_' + key for key in BODY_FIELDS)
+RIDER_ANSWERS = (*BODY_ANSWERS, 'body_provenance', *AVATAR_FIELDS, 'posture')
+# Starting preset and proposed topology for each use. Tandem and long-john start from a frame
 # and hand over to the existing special studies, which read the confirmed frame.
 USE_DEFAULTS = {
-    'road': ('road', 'diamond', 'sport', None),
-    'gravel': ('gravel', 'diamond', 'endurance', None),
-    'mtb': ('rigid_mtb', 'diamond', 'endurance', None),
-    'city': ('gravel', 'step-through', 'upright', None),
+    'road': ('road', 'diamond', None),
+    'gravel': ('gravel', 'diamond', None),
+    'mtb': ('rigid_mtb', 'diamond', None),
+    'city': ('gravel', 'step-through', None),
     # Small 20-inch wheels on the Base geometry. A rigid frame: there is no folding model.
-    'minivelo': ('blank', 'diamond', 'upright', None),
-    'tandem': ('gravel', 'diamond', 'endurance', 'tandem'),
-    'long_john': ('gravel', 'diamond', 'upright', 'bakfiets'),
+    'minivelo': ('blank', 'diamond', None),
+    'tandem': ('gravel', 'diamond', 'tandem'),
+    'long_john': ('gravel', 'diamond', 'bakfiets'),
 }
 
 
@@ -167,11 +171,20 @@ class BikeWizardAnswers(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
+    # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
+    body_height_mm: StrictFloat | None = Field(default=None, ge=900, le=2300)
+    body_inseam_mm: StrictFloat | None = Field(default=None, ge=450, le=1100)
+    body_torso_mm: StrictFloat | None = Field(default=None, ge=350, le=850)
+    body_arm_mm: StrictFloat | None = Field(default=None, ge=450, le=950)
+    body_foot_mm: StrictFloat | None = Field(default=None, ge=150, le=350)
+    body_provenance: Literal['self_measured', 'assisted', 'fitter'] | None = None
+    # Advanced: avatar joint-centre lengths for the posture study, all five or none.
     thigh_mm: StrictFloat | None = Field(default=None, ge=100, le=800)
     shank_mm: StrictFloat | None = Field(default=None, ge=100, le=800)
     torso_mm: StrictFloat | None = Field(default=None, ge=120, le=950)
     upper_arm_mm: StrictFloat | None = Field(default=None, ge=80, le=650)
     forearm_mm: StrictFloat | None = Field(default=None, ge=80, le=650)
+    # Declared preference only: no angle and no geometry follow from it.
     posture: Posture | None = None
 
     @field_validator('name')
@@ -181,13 +194,16 @@ class BikeWizardAnswers(BaseModel):
 
     @model_validator(mode='after')
     def complete_rider(self):
-        given = [getattr(self, key) is not None for key in RIDER_FIELDS]
-        if any(given) and not all(given):
-            raise ValueError('Enter all five rider measurements or leave them all blank.')
+        avatar = [getattr(self, key) is not None for key in AVATAR_FIELDS]
+        if any(avatar) and not all(avatar):
+            raise ValueError('Enter all five avatar lengths or leave them all blank.')
+        body = any(getattr(self, key) is not None for key in BODY_ANSWERS)
+        if body and self.body_provenance is None:
+            raise ValueError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
-        special = USE_DEFAULTS[self.use or 'gravel'][3]
-        if special and (any(given) or self.posture is not None):
+        special = USE_DEFAULTS[self.use or 'gravel'][2]
+        if special and any(getattr(self, key) is not None for key in RIDER_ANSWERS):
             raise ValueError('Tandem and long-john studies start from a frame without saved rider settings.')
         return self
 
@@ -209,14 +225,23 @@ class BikeWizardDraft(BaseModel):
 
 def bike_steps(answers):
     """Steps that apply to the chosen use; special studies skip rider and posture."""
-    if USE_DEFAULTS[answers.use or 'gravel'][3]:
+    if USE_DEFAULTS[answers.use or 'gravel'][2]:
         return ('use', 'topology', 'review')
     return BIKE_STEPS
 
 
+def body_profile(answers):
+    """rider.body_measurements from the answers, or None when no body value was given."""
+    values = {key: getattr(answers, 'body_' + key) for key in BODY_FIELDS}
+    if all(value is None for value in values.values()):
+        return None
+    return {'protocol': BODY_PROTOCOL, 'provenance': answers.body_provenance,
+            **{key: value for key, value in values.items() if value is not None}}
+
+
 def _resolve_bike(answers):
     use = answers.use or 'gravel'
-    preset, topology_default, posture_default, special = USE_DEFAULTS[use]
+    preset, topology_default, special = USE_DEFAULTS[use]
     topology = answers.topology or topology_default
     document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
     wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
@@ -227,20 +252,25 @@ def _resolve_bike(answers):
     if changes is not None:
         document = native_runtime.run('project.geometry', {'document': document,
                                                            'changes': {'topology': changes}})['document']
-    measured = answers.thigh_mm is not None
-    posture = answers.posture or (None if special else posture_default)
-    if measured:
-        measurements = {key[:-3]: getattr(answers, key) for key in RIDER_FIELDS}
+    avatar = answers.thigh_mm is not None
+    body = body_profile(answers)
+    saves_rider = avatar or body is not None or answers.posture is not None
+    if avatar:
+        # Same transaction as Fit assistito → rilievo diretto; the core marks the avatar as entered.
+        measurements = {key[:-3]: getattr(answers, key) for key in AVATAR_FIELDS}
         document = native_runtime.run('project.fit.apply', {
             'document': document, 'scheme': 'rider-direct', 'measurements': measurements,
             'target': 'rider_anatomy'})['document']
-    # The rider is saved only when the user gave measurements or chose a posture explicitly;
-    # otherwise the project stays a frame and the rider study keeps its example values.
-    saves_rider = measured or answers.posture is not None
     if saves_rider:
-        configuration = dict(document.get('rider') or {})
-        configuration.pop('foot_motion', None)
-        configuration['torso_deg'] = POSTURE_TORSO_DEG[posture]
+        # Body values and the posture preference are stored as given: nothing is converted into
+        # avatar lengths or angles. Without avatar answers the avatar keeps the example values, marked so.
+        configuration = dict(document.get('rider') or {'avatar_basis': 'example'})
+        configuration.pop('body_measurements', None)
+        configuration.pop('posture_preference', None)
+        if body is not None:
+            configuration['body_measurements'] = body
+        if answers.posture is not None:
+            configuration['posture_preference'] = answers.posture
         document = native_runtime.run('assembly.rider', {'document': document,
                                                          'configuration': configuration})['document']
     frame = document['frame'] if 'assembly_version' in document else document
@@ -248,10 +278,12 @@ def _resolve_bike(answers):
     rider = document.get('rider') if saves_rider else None
     summary = {
         'use': use, 'preset': preset, 'wheel_format': wheel, 'name': geometry['name'], 'topology': topology,
-        'topology_default': topology_default, 'posture': posture, 'posture_default': None if special else posture_default,
-        'torso_deg': POSTURE_TORSO_DEG[posture] if posture else None,
-        'rider_measured': measured, 'rider_saved': saves_rider,
-        'rider': {key: rider[key] for key in RIDER_FIELDS} if rider else None,
+        'topology_default': topology_default,
+        'body_measurements': body, 'body_protocol': BODY_PROTOCOL,
+        'posture_preference': answers.posture,
+        'avatar_basis': rider.get('avatar_basis') if rider else None,
+        'avatar': {key: rider[key] for key in AVATAR_FIELDS} if rider else None,
+        'rider_saved': saves_rider,
         'document_kind': 'assembly' if 'assembly_version' in document else 'frame',
         'special_study': special,
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
@@ -274,9 +306,9 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
-            if 'use' in patch and USE_DEFAULTS[merged['use'] or 'gravel'][3]:
+            if 'use' in patch and USE_DEFAULTS[merged['use'] or 'gravel'][2]:
                 # Choosing a special study drops rider answers recorded for an ordinary bike.
-                merged.update(dict.fromkeys((*RIDER_FIELDS, 'posture')))
+                merged.update(dict.fromkeys(RIDER_ANSWERS))
             values = BikeWizardAnswers.model_validate(merged)
         steps = bike_steps(values)
         index = steps.index(current) if current in steps else len(steps) - 1

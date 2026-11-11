@@ -654,11 +654,41 @@
     </section>
   </main>
   <form id="rider-fields" hidden></form>
+  <form id="rider-profile-form" hidden novalidate></form>
   <section id="rider-panel" class="rider-panel" aria-labelledby="rider-panel-title">
     <h3 id="rider-panel-title" data-l10n="rider.panelTitle">Misure e postura del ciclista</h3>
     <p data-l10n="rider.panelHelp">Solo dati del ciclista: misure, piedi, scarpe e tacchette, postura e fit. Componenti e quote della bici restano nelle altre categorie.</p>
+    <section id="rider-profile" class="rider-profile" aria-labelledby="rider-profile-title">
+      <h4 id="rider-profile-title" data-l10n="riderProfile.title">Profilo del ciclista</h4>
+      <p data-l10n="riderProfile.help">Misure del corpo e preferenza di postura salvate nel progetto. Sono registrate come le inserisci: non modificano la bici né l’avatar dello studio di postura.</p>
+      <p class="protocol-note" data-l10n="riderProfile.protocol">Metodi di misura: protocollo BikeCraft v1, da validare. Non è il protocollo di un servizio di bike fitting.</p>
+      <div id="rider-profile-fields" class="body-fields"></div>
+      <label for="rider-profile-provenance" data-l10n="riderProfile.provenance">Chi ha preso le misure</label>
+      <select id="rider-profile-provenance" form="rider-profile-form">
+        <option value="self_measured" data-l10n="riderProfile.provenance.self_measured">Ciclista da solo</option>
+        <option value="assisted" data-l10n="riderProfile.provenance.assisted">Con un aiuto</option>
+        <option value="fitter" data-l10n="riderProfile.provenance.fitter">Biomeccanico o fitter</option>
+      </select>
+      <label for="rider-profile-posture" data-l10n="riderProfile.posture">Preferenza di postura dichiarata</label>
+      <select id="rider-profile-posture" form="rider-profile-form" aria-describedby="rider-profile-posture-help">
+        <option value="" data-l10n="riderProfile.posture.none">Non indicata</option>
+        <option value="aero" data-l10n="bikeWizard.posture.aero">Aerodinamica</option>
+        <option value="sport" data-l10n="bikeWizard.posture.sport">Sportiva</option>
+        <option value="endurance" data-l10n="bikeWizard.posture.endurance">Endurance</option>
+        <option value="upright" data-l10n="bikeWizard.posture.upright">Eretta</option>
+      </select>
+      <small id="rider-profile-posture-help" data-l10n="riderProfile.postureHelp">Preferenza registrata, non un adattamento: non cambia angoli dell’avatar né quote della bici.</small>
+      <p id="rider-profile-avatar"></p>
+      <p id="rider-profile-frame-note" hidden data-l10n="riderProfile.frameNote">Il progetto è solo telaio: il salvataggio lo trasforma in un assieme con ruote generiche. Non vengono aggiunti sella, cockpit o trasmissione.</p>
+      <p id="rider-profile-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="rider-profile-revert" type="button" disabled data-l10n="riderProfile.revert">Annulla modifiche</button>
+        <button id="rider-profile-save" class="primary" type="submit" form="rider-profile-form" disabled data-l10n="riderProfile.save">Salva profilo</button>
+      </div>
+      <p id="rider-profile-status" role="status"></p>
+    </section>
     <div class="actions">
-      <button id="fit-rider-direct" type="button" disabled data-l10n="fit.rider">Usa rilievo del ciclista</button>
+      <button id="fit-rider-direct" type="button" disabled data-l10n="fit.rider">Avatar: rilievo articolare</button>
       <button id="open-fit" type="button" disabled data-l10n="equipment.fit">Fit assistito</button>
     </div>
     <dialog id="rider-dialog" class="rider-panel-body" aria-labelledby="rider-heading">
@@ -680,7 +710,7 @@
             </div>
           </div>
           <details class="advanced-controls">
-            <summary data-l10n="rider.body">Misure e riferimenti del ciclista</summary>
+            <summary data-l10n="rider.body">Avatar · centri articolari (non misure del fit)</summary>
             <div id="rider-body-fields" class="input-grid"></div>
           </details>
           <details class="advanced-controls">
@@ -1811,8 +1841,25 @@
       </section>
       <section id="bike-wizard-rider" hidden>
         <fieldset>
-          <legend data-l10n="bikeWizard.riderLegend">Misure del ciclista (mm)</legend>
-          <p data-l10n="bikeWizard.riderHelp">Le cinque distanze del rilievo diretto del Fit assistito. Inseriscile tutte oppure lascia vuoto per usare le misure di esempio del manichino.</p>
+          <legend data-l10n="bikeWizard.bodyLegend">Misure del corpo (mm)</legend>
+          <p data-l10n="bikeWizard.bodyHelp">Tutte facoltative. Il nuovo progetto parte senza profilo: le misure del progetto aperto non vengono copiate se non lo chiedi.</p>
+          <p class="protocol-note" data-l10n="riderProfile.protocol">Metodi di misura: protocollo BikeCraft v1, da validare. Non è il protocollo di un servizio di bike fitting.</p>
+          <div id="bike-wizard-copy-row" hidden>
+            <button id="bike-wizard-copy-profile" type="button" data-l10n="bikeWizard.copyProfile">Usa profilo ciclista corrente</button>
+            <small id="bike-wizard-copy-help" data-l10n="bikeWizard.copyHelp">Copia nei campi le misure del corpo, la preferenza di postura e le lunghezze dell’avatar inserite nel progetto aperto. Puoi modificarle prima di confermare.</small>
+          </div>
+          <p id="bike-wizard-copy-status" role="status"></p>
+          <div id="bike-wizard-body-fields" class="body-fields"></div>
+          <label for="bike-wizard-provenance" data-l10n="riderProfile.provenance">Chi ha preso le misure</label>
+          <select id="bike-wizard-provenance">
+            <option value="self_measured" data-l10n="riderProfile.provenance.self_measured">Ciclista da solo</option>
+            <option value="assisted" data-l10n="riderProfile.provenance.assisted">Con un aiuto</option>
+            <option value="fitter" data-l10n="riderProfile.provenance.fitter">Biomeccanico o fitter</option>
+          </select>
+        </fieldset>
+        <details id="bike-wizard-avatar" class="advanced-controls">
+          <summary data-l10n="bikeWizard.avatarLegend">Avanzato · Avatar per lo studio di postura</summary>
+          <p data-l10n="bikeWizard.avatarHelp">Distanze fra centri articolari del manichino dello studio di postura. Non sono misure del bike fitting e non derivano dalle misure del corpo. Inseriscile tutte e cinque oppure lascia vuoto per i valori di esempio.</p>
           <div class="wizard-fields">
             <label for="bike-wizard-thigh_mm" data-l10n="fit.axis.thigh_mm">Anca–ginocchio</label><input id="bike-wizard-thigh_mm" type="number" step="any" min="100" max="800" inputmode="decimal">
             <label for="bike-wizard-shank_mm" data-l10n="fit.axis.shank_mm">Ginocchio–caviglia</label><input id="bike-wizard-shank_mm" type="number" step="any" min="100" max="800" inputmode="decimal">
@@ -1820,14 +1867,13 @@
             <label for="bike-wizard-upper_arm_mm" data-l10n="fit.axis.upper_arm_mm">Spalla–gomito</label><input id="bike-wizard-upper_arm_mm" type="number" step="any" min="80" max="650" inputmode="decimal">
             <label for="bike-wizard-forearm_mm" data-l10n="fit.axis.forearm_mm">Gomito–presa</label><input id="bike-wizard-forearm_mm" type="number" step="any" min="80" max="650" inputmode="decimal">
           </div>
-        </fieldset>
+        </details>
       </section>
       <section id="bike-wizard-posture" hidden>
         <fieldset>
           <legend data-l10n="bikeWizard.postureLegend">Postura desiderata</legend>
-          <p id="bike-wizard-posture-default"></p>
+          <p data-l10n="bikeWizard.postureHelp">Preferenza dichiarata, salvata nel profilo. Non adatta la bici e non cambia gli angoli dell’avatar: per confrontare le quote usa poi Ciclista → Fit assistito.</p>
           <div id="bike-wizard-postures" class="wizard-choices"></div>
-          <p data-l10n="bikeWizard.postureHelp">La postura imposta l'inclinazione del busto nello studio del ciclista. Non modifica reach, stack o sella: per adattarli usa poi Ciclista → Fit assistito.</p>
         </fieldset>
       </section>
       <section id="bike-wizard-review" hidden>
@@ -1835,7 +1881,7 @@
         <dl id="bike-wizard-summary"></dl>
         <p id="bike-wizard-review-study" class="wizard-note" hidden></p>
         <p id="bike-wizard-review-minivelo" class="wizard-note" hidden data-l10n="bikeWizard.review.minivelo">Minivelo a telaio rigido: nessun meccanismo pieghevole è modellato.</p>
-        <p id="bike-wizard-review-posture" data-l10n="bikeWizard.review.posture">Reach, stack e sella restano quelli della geometria di partenza; confronta e adatta le quote con il Fit assistito.</p>
+        <p id="bike-wizard-review-posture" data-l10n="bikeWizard.review.posture">Profilo e preferenza di postura non modificano la bici: reach, stack e sella restano quelli della geometria di partenza.</p>
         <p id="bike-wizard-discard" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
       </section>
       <p id="bike-wizard-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>

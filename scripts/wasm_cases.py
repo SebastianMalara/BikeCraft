@@ -1135,6 +1135,16 @@ def main():
     add('fit-rider-report', 'project.fit', anatomy)
     add('fit-rider-apply', 'project.fit.apply', {**anatomy,'target':'rider_anatomy'})
     add('fit-rider-missing', 'project.fit.apply', {**anatomy,'measurements':{},'target':'rider_anatomy'})
+    body_profile = {'protocol':'bikecraft-body-v1','provenance':'self_measured','inseam_mm':842,'foot_mm':271}
+    body_rider = {**rider_config,'avatar_basis':'example','body_measurements':body_profile,'posture_preference':'endurance'}
+    add('rider-body-profile-save', 'assembly.rider', {'document':rider_bike,'configuration':body_rider})
+    add('rider-body-profile-frame', 'assembly.rider', {'document':road,'configuration':{'avatar_basis':'example',
+        'body_measurements':body_profile}})
+    add('rider-body-profile-invalid', 'assembly.rider', {'document':road,'configuration':{
+        'body_measurements':{**body_profile,'protocol':'fit-kit'}}})
+    body_bike = native_execute({'contract_version':1,'operation':'assembly.rider','request_id':'body',
+        'payload':{'document':rider_bike,'configuration':body_rider}})['result']['document']
+    add('fit-rider-apply-keeps-body', 'project.fit.apply', {**anatomy,'document':body_bike,'target':'rider_anatomy'})
     add('fit-reference-report', 'project.fit', fit)
     add('fit-apply-saddle-height', 'project.fit.apply', {**fit, 'target': 'saddle_height'})
     add('fit-no-measurements', 'project.fit.apply', {'document': seated, 'target': 'saddle_height'})

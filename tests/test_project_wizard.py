@@ -73,10 +73,12 @@ async def test_wizard_draft_crosses_mcp_boundary_and_confirms_same_document():
 
 # --- Version 2: Studio bike wizard ---------------------------------------------------------
 
-from bikecraft.project_wizard import POSTURE_TORSO_DEG, topology_changes  # noqa: E402
+from bikecraft.project_wizard import topology_changes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-RIDER = {'thigh_mm': 460.0, 'shank_mm': 440.0, 'torso_mm': 500.0, 'upper_arm_mm': 320.0, 'forearm_mm': 300.0}
+AVATAR = {'thigh_mm': 460.0, 'shank_mm': 440.0, 'torso_mm': 500.0, 'upper_arm_mm': 320.0, 'forearm_mm': 300.0}
+BODY = {'body_height_mm': 1780.0, 'body_inseam_mm': 840.0, 'body_torso_mm': 610.0, 'body_arm_mm': 640.0,
+        'body_foot_mm': 272.0, 'body_provenance': 'self_measured'}
 requires_core = pytest.mark.skipif(not Path(__import__('bikecraft.native_runtime', fromlist=['x']).binary_path()).is_file(),
                                    reason='Requires a local native core build')
 
@@ -90,7 +92,7 @@ def test_bike_wizard_walks_use_topology_rider_posture_review_without_a_document(
     use = wizard_action('update', start['draft'], {'use': 'city', 'name': 'Città'}, 'next')
     assert use['draft']['step'] == 'topology' and use['summary']['topology'] == 'step-through'
     topology = wizard_action('update', use['draft'], {'topology': 'mixte'}, 'next')
-    rider = wizard_action('update', topology['draft'], RIDER, 'next')
+    rider = wizard_action('update', topology['draft'], {**BODY, **AVATAR}, 'next')
     posture = wizard_action('update', rider['draft'], {'posture': 'upright'}, 'next')
     assert posture['draft']['step'] == 'review' and posture['next_step'] is None
     for step in (start, use, topology, rider, posture):
@@ -102,16 +104,38 @@ def test_bike_wizard_walks_use_topology_rider_posture_review_without_a_document(
     document = run('document.normalize', {'document': confirmed['document']})['document']
     assert document['frame']['geometry']['name'] == 'Città'
     assert document['frame']['geometry']['topology']['omit_top_tube'] is True
-    assert {key: document['rider'][key] for key in RIDER} == RIDER
-    assert document['rider']['torso_deg'] == POSTURE_TORSO_DEG['upright']
+    rider = document['rider']
+    assert {key: rider[key] for key in AVATAR} == AVATAR and rider['avatar_basis'] == 'entered'
+    assert rider['body_measurements'] == {'protocol': 'bikecraft-body-v1', 'provenance': 'self_measured',
+                                          'height_mm': 1780.0, 'inseam_mm': 840.0, 'torso_mm': 610.0,
+                                          'arm_mm': 640.0, 'foot_mm': 272.0}
+    # A declared posture is stored as a preference; it assigns no torso angle.
+    assert rider['posture_preference'] == 'upright' and rider['torso_deg'] == 40.0
     assert confirmed['summary']['special_study'] is None
+
+
+@requires_core
+def test_bike_wizard_body_values_are_never_converted_into_avatar_or_geometry():
+    plain = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': {'use': 'road'}})
+    measured = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': {
+        'use': 'road', 'body_inseam_mm': 900.0, 'body_provenance': 'fitter'}})
+    assert 'assembly_version' not in plain['document'] and plain['summary']['rider_saved'] is False
+    rider = measured['document']['rider']
+    assert rider['avatar_basis'] == 'example' and measured['summary']['avatar_basis'] == 'example'
+    assert {key: rider[key] for key in AVATAR} == {'thigh_mm': 450.0, 'shank_mm': 430.0, 'torso_mm': 490.0,
+                                                   'upper_arm_mm': 310.0, 'forearm_mm': 295.0}
+    assert rider['body_measurements'] == {'protocol': 'bikecraft-body-v1', 'provenance': 'fitter', 'inseam_mm': 900.0}
+    assert 'posture_preference' not in rider and rider['torso_deg'] == 40.0
+    assert measured['document']['frame']['geometry'] == plain['document']['geometry']
+    assert measured['document']['seating'] is None and measured['document']['front_end'] is None
+    assert measured['document']['drivetrain'] is None
 
 
 @requires_core
 def test_bike_wizard_defaults_keep_a_frame_and_reset_restores_defaults():
     draft = wizard_action('update', wizard_action('start', version=2)['draft'], {'use': 'road'}, 'next')['draft']
     review = wizard_action('update', {**draft, 'step': 'review'})
-    assert review['summary']['posture'] == 'sport' and review['summary']['rider_saved'] is False
+    assert review['summary']['posture_preference'] is None and review['summary']['rider_saved'] is False
     document = wizard_action('confirm', review['draft'])['document']
     assert 'assembly_version' not in document and 'rider' not in document
     chosen = wizard_action('update', review['draft'], {'topology': 'branched'})
@@ -124,10 +148,10 @@ def test_bike_wizard_defaults_keep_a_frame_and_reset_restores_defaults():
 @pytest.mark.parametrize(('use', 'study', 'operation'), [('tandem', 'tandem', 'project.tandem'),
                                                          ('long_john', 'bakfiets', 'project.bakfiets')])
 def test_bike_wizard_special_uses_skip_rider_and_hand_a_frame_to_the_real_study(use, study, operation):
-    measured = wizard_action('update', wizard_action('start', version=2)['draft'], {**RIDER, 'posture': 'aero'})
+    measured = wizard_action('update', wizard_action('start', version=2)['draft'], {**BODY, **AVATAR, 'posture': 'aero'})
     chosen = wizard_action('update', measured['draft'], {'use': use, 'topology': 'step-through'}, 'next')
     assert chosen['steps'] == ['use', 'topology', 'review']
-    assert not set(RIDER) & set(chosen['draft']['answers']) and 'posture' not in chosen['draft']['answers']
+    assert set(chosen['draft']['answers']) == {'use', 'topology'}
     review = wizard_action('update', chosen['draft'], move='next')
     assert review['draft']['step'] == 'review' and review['previous_step'] == 'topology'
     confirmed = wizard_action('confirm', review['draft'])
@@ -139,12 +163,16 @@ def test_bike_wizard_special_uses_skip_rider_and_hand_a_frame_to_the_real_study(
 
 
 @requires_core
-def test_bike_wizard_refuses_partial_rider_invalid_values_and_early_confirm():
+def test_bike_wizard_refuses_partial_avatar_missing_provenance_invalid_values_and_early_confirm():
     draft = wizard_action('start', version=2)['draft']
     with pytest.raises(ValueError, match='all five'):
         wizard_action('update', draft, {'thigh_mm': 460.0}, 'next')
+    with pytest.raises(ValueError, match='who took'):
+        wizard_action('update', draft, {'body_inseam_mm': 840.0})
     with pytest.raises(ValueError):
-        wizard_action('update', draft, {**RIDER, 'thigh_mm': 20.0})
+        wizard_action('update', draft, {'body_foot_mm': 40.0, 'body_provenance': 'self_measured'})
+    with pytest.raises(ValueError):
+        wizard_action('update', draft, {**AVATAR, 'thigh_mm': 20.0})
     with pytest.raises(ValueError):
         wizard_action('update', draft, {'use': 'longtail'})
     with pytest.raises(ValueError, match='review|Review'):

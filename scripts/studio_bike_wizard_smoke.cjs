@@ -10,6 +10,7 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const root = path.resolve(__dirname, '..');
 const RIDER = {thigh_mm: 460, shank_mm: 440, torso_mm: 500, upper_arm_mm: 320, forearm_mm: 300};
+const BODY = {inseam_mm: 842, foot_mm: 271};
 
 async function observe(page) {
   await page.addInitScript(() => {
@@ -121,19 +122,29 @@ async function exercise(page, label) {
   assert.equal(await page.locator('input[name="bike-topology"][value="step-through"]').isChecked(), true, 'city proposes step-through');
   await page.locator('input[name="bike-topology"][value="mixte"]').check();
   await next(page, 'rider');
+  // Body fields are first, each with its method and the BikeCraft protocol note; the avatar is advanced.
+  assert.equal(await page.locator('#bike-wizard-body-inseam_mm').inputValue(), '', 'new project starts without a profile');
+  assert.match(await page.locator('#bike-wizard-rider .protocol-note').innerText(), /protocollo BikeCraft v1, da validare/);
+  assert.match(await page.locator('#bike-wizard-body-foot_mm-method').innerText(), /dito più lungo/);
+  assert.equal(await page.locator('#bike-wizard-avatar').getAttribute('open'), null, 'avatar is an advanced detail');
+  for (const [key, value] of Object.entries(BODY)) await page.locator('#bike-wizard-body-' + key).fill(String(value));
+  await page.locator('#bike-wizard-avatar > summary').click();
+  assert.match(await page.locator('#bike-wizard-avatar').innerText(), /Non sono misure del bike fitting/);
   await page.locator('#bike-wizard-thigh_mm').fill('460');
   await page.locator('#bike-wizard-next').click();
   await page.locator('#bike-wizard-error').waitFor({state: 'visible'});
   assert.match(await page.locator('#bike-wizard-error').innerText(), /cinque/);
-  assert.equal(await page.locator('#bike-wizard-shank_mm').evaluate(e => e === document.activeElement), true, 'focus on missing measurement');
-  assert.equal(await page.locator('#bike-wizard-rider').isVisible(), true, 'partial rider does not advance');
+  assert.equal(await page.locator('#bike-wizard-shank_mm').evaluate(e => e === document.activeElement), true, 'focus on missing avatar length');
+  assert.equal(await page.locator('#bike-wizard-rider').isVisible(), true, 'partial avatar does not advance');
   for (const [key, value] of Object.entries(RIDER)) await page.locator('#bike-wizard-' + key).fill(String(value));
   await next(page, 'posture');
-  assert.equal(await page.locator('input[name="bike-posture"][value="upright"]').isChecked(), true, 'city proposes upright');
+  assert.equal(await page.locator('input[name="bike-posture"][value="none"]').isChecked(), true, 'no posture is assigned silently');
+  assert.match(await page.locator('#bike-wizard-posture').innerText(), /Non adatta la bici/);
+  assert.ok(!/°/.test(await page.locator('#bike-wizard-postures').innerText()), 'no angles behind the choices');
   await page.locator('input[name="bike-posture"][value="endurance"]').check();
   await next(page, 'review');
   const summary = await page.locator('#bike-wizard-summary').innerText();
-  for (const expected of ['Città QA', 'Passeggio e città', 'Mixte', 'Endurance', '460']) assert.ok(summary.includes(expected), expected);
+  for (const expected of ['Città QA', 'Passeggio e città', 'Mixte', 'Endurance', '460', 'Cavallo 842 mm', 'Ciclista da solo']) assert.ok(summary.includes(expected), expected);
   await capture(page, label, 'review');
   await noOverflow(page, 'review');
   // Back keeps the recorded answers.
@@ -185,12 +196,19 @@ async function exercise(page, label) {
   await page.locator('#open-bike-wizard').click(); await step(page, 'use');
   await page.locator('input[name="bike-use"][value="city"]').check();
   await next(page, 'topology'); await next(page, 'rider');
-  for (const [key, value] of Object.entries(RIDER)) await page.locator('#bike-wizard-' + key).fill(String(value));
-  await next(page, 'posture'); await next(page, 'review');
+  for (const [key, value] of Object.entries(BODY)) await page.locator('#bike-wizard-body-' + key).fill(String(value));
+  await page.locator('#bike-wizard-provenance').selectOption('fitter');
+  await next(page, 'posture');
+  await page.locator('input[name="bike-posture"][value="upright"]').check();
+  await next(page, 'review');
+  assert.ok((await page.locator('#bike-wizard-summary').innerText()).includes('valori di esempio'), 'example avatar shown as such');
   const city = await edit(page, () => page.locator('#bike-wizard-confirm').click());
   assert.equal(city.frame.geometry.topology.omit_top_tube, true);
-  for (const [key, value] of Object.entries(RIDER)) assert.equal(city.rider[key], value);
-  assert.equal(city.rider.torso_deg, 65);
+  assert.deepEqual(city.rider.body_measurements, {protocol: 'bikecraft-body-v1', provenance: 'fitter', ...BODY});
+  assert.equal(city.rider.posture_preference, 'upright');
+  assert.equal(city.rider.avatar_basis, 'example');
+  assert.equal(city.rider.torso_deg, 40, 'posture preference sets no angle');
+  assert.equal(city.seating, null); assert.equal(city.front_end, null); assert.equal(city.drivetrain, null);
 
   // 5. Tandem and long-john: base frame, then the separate study opens; rider steps are skipped.
   for (const [use, study] of [['tandem', '#tandem-dialog'], ['long_john', '#bakfiets-dialog']]) {

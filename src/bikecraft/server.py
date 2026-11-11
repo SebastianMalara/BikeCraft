@@ -1296,8 +1296,10 @@ def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
     """Start, inspect, update or confirm a portable new-project wizard draft.
 
     Version 1 (default) asks preset, wheels and geometry. Version 2 is the bike wizard:
-    use (road, gravel, mtb, city, tandem, long_john), topology, rider measurements in mm
-    (rider-direct fit scheme), posture and review. `version` only matters for `start`;
+    use (road, gravel, mtb, city, minivelo, tandem, long_john), topology, optional body
+    measurements in mm (body_*_mm with body_provenance; stored as rider.body_measurements,
+    never converted), optional avatar joint-centre lengths (rider-direct), a declared
+    posture preference that changes no angle or geometry, and review. `version` only matters for `start`;
     other actions follow the draft's `wizard_version`. `confirm` returns a document and,
     for tandem or long_john, `summary.special_study` names the study to open next.
     """

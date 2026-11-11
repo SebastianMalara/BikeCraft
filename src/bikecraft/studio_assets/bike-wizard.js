@@ -1,12 +1,13 @@
 import {bindMessage, number, text} from './i18n.js';
+import {AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './rider-profile.js';
 
-// Studio bike wizard: use, topology, rider, posture, review. Every step is resolved by the
+// Studio bike wizard: use, topology, rider profile, declared posture, review. Every step is resolved by the
 // portable wizard contract (version 2) on the local service; the open project is replaced only
 // when the user confirms the review. Tandem and long-john uses create the base frame and then
 // open the existing special study, which keeps its own separate study document.
-const RIDER = ['thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm'];
+const RIDER = AVATAR_FIELDS;
 const TOPOLOGIES = [['diamond', 'diamond'], ['step-through', 'stepThrough'], ['mixte', 'mixte'], ['branched', 'branched']];
-const POSTURES = ['aero', 'sport', 'endurance', 'upright'];
+const POSTURES = ['none', 'aero', 'sport', 'endurance', 'upright'];
 const WHEELS = ['406', '451'];
 const STEP_KEYS = {use: 'bikeWizard.step.use', topology: 'bikeWizard.step.topology', rider: 'bikeWizard.step.rider',
   posture: 'bikeWizard.step.posture', review: 'bikeWizard.step.review'};
@@ -14,6 +15,7 @@ const STEP_KEYS = {use: 'bikeWizard.step.use', topology: 'bikeWizard.step.topolo
 export function bindBikeWizard({entries, dialog, request, current, isDirty, replace, openStudy}) {
   const get = id => dialog.querySelector('#bike-wizard-' + id);
   const form = get('form');
+  const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-');
   let state, ticket = 0, pending = false, committing = false, original, opener;
 
   function radio(name, value, labelKey, hintKey, {disabled = false, hintValues} = {}) {
@@ -90,11 +92,17 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     if (summary.special_study) {
       rows.push(['bikeWizard.summary.study', text(summary.special_study === 'tandem' ? 'special.tandem.entry' : 'special.bakfiets.entry')]);
     } else {
-      rows.push(['bikeWizard.summary.rider', summary.rider_measured
-        ? RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.rider[key], 0)).join(' · ') + ' mm'
-        : text('bikeWizard.summary.riderExample')]);
-      rows.push(['bikeWizard.summary.posture', text('bikeWizard.posture.' + summary.posture) + ' · '
-        + text('bikeWizard.torso', {deg: number(summary.torso_deg, 0)})]);
+      const measured = summary.body_measurements;
+      rows.push(['bikeWizard.summary.body', measured
+        ? BODY_FIELDS.filter(([key]) => measured[key] != null)
+          .map(([key]) => text('riderProfile.field.' + key) + ' ' + number(measured[key], 0) + ' mm').join(' · ')
+          + ' · ' + text('riderProfile.provenance.' + measured.provenance)
+        : text('bikeWizard.summary.none')]);
+      rows.push(['bikeWizard.summary.posture', summary.posture_preference
+        ? text('bikeWizard.posture.' + summary.posture_preference) : text('riderProfile.posture.none')]);
+      rows.push(['bikeWizard.summary.avatar', !summary.avatar ? text('bikeWizard.summary.none')
+        : summary.avatar_basis === 'example' ? text('riderProfile.avatar.example')
+        : RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm']);
       rows.push(['bikeWizard.summary.document', text(summary.rider_saved ? 'bikeWizard.summary.assembly' : 'bikeWizard.summary.frame')]);
     }
     return rows;
@@ -123,9 +131,13 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       use: text('bikeWizard.use.' + summary.use),
       name: text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology_default)[1] + '.label')});
     for (const key of RIDER) get(key).value = answers[key] ?? '';
-    check('bike-posture', answers.posture ?? summary.posture_default ?? 'sport');
-    if (summary.posture_default) bindMessage(get('posture-default'), 'bikeWizard.postureDefault', {
-      use: text('bikeWizard.use.' + summary.use), name: text('bikeWizard.posture.' + summary.posture_default)});
+    body.write(Object.fromEntries(BODY_FIELDS.map(([key]) => [key, answers['body_' + key]])));
+    get('provenance').value = answers.body_provenance ?? 'self_measured';
+    if (RIDER.some(key => answers[key] != null)) get('avatar').open = true;
+    // The open project's profile is offered, never copied implicitly, into the new project.
+    const saved = profileOf(riderOf(original));
+    get('copy-row').hidden = !(saved.body || saved.posture || saved.avatarBasis === 'entered' || saved.avatarBasis === 'unknown');
+    check('bike-posture', answers.posture ?? 'none');
     const list = get('summary');
     list.replaceChildren();
     for (const [key, value] of summaryRows(summary)) {
@@ -136,6 +148,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('review-study').hidden = !summary.special_study;
     if (summary.special_study) bindMessage(get('review-study'), 'bikeWizard.review.' + summary.special_study);
     get('review-posture').hidden = Boolean(summary.special_study);
+    get('copy-status').textContent = '';
     get('discard').hidden = !isDirty();
     busy(false);
     if (focus) get('step').focus();
@@ -153,10 +166,18 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
         const topology = checked('bike-topology');
         return {topology: topology === state.summary.topology_default ? null : topology};
       }
-      case 'rider': return Object.fromEntries(RIDER.map(key => [key, get(key).value === '' ? null : get(key).valueAsNumber]));
+      case 'rider': {
+        const values = body.read();
+        const given = Object.values(values).some(value => value !== null);
+        return {
+          ...Object.fromEntries(Object.entries(values).map(([key, value]) => ['body_' + key, value])),
+          body_provenance: given ? get('provenance').value : null,
+          ...Object.fromEntries(RIDER.map(key => [key, get(key).value === '' ? null : get(key).valueAsNumber])),
+        };
+      }
       case 'posture': {
         const posture = checked('bike-posture');
-        return {posture: posture === state.summary.posture_default ? null : posture};
+        return {posture: posture === 'none' ? null : posture};
       }
       default: return undefined;
     }
@@ -166,6 +187,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     const given = RIDER.filter(key => get(key).value !== '').length;
     if (given === 0 || given === RIDER.length) return true;
     error('bikeWizard.riderIncomplete');
+    get('avatar').open = true;
     get(RIDER.find(key => get(key).value === '')).focus();
     return false;
   }
@@ -206,6 +228,18 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     if (!committing && (document.activeElement === document.body || dialog.contains(document.activeElement))) opener?.focus();
   });
   form.addEventListener('change', event => { if (event.target.name === 'bike-use') syncUseDetails(); });
+  get('copy-profile').addEventListener('click', () => {
+    const rider = riderOf(original);
+    const saved = profileOf(rider);
+    body.write(saved.body);
+    get('provenance').value = saved.provenance ?? 'self_measured';
+    if (saved.posture) state = {...state, draft: {...state.draft, answers: {...state.draft.answers, posture: saved.posture}}};
+    if (rider && saved.avatarBasis !== 'example') {
+      for (const key of RIDER) get(key).value = rider[key];
+      get('avatar').open = true;
+    }
+    bindMessage(get('copy-status'), 'bikeWizard.copied');
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (pending || !state || !form.reportValidity() || !riderComplete()) return;
@@ -237,7 +271,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   const topologies = get('topologies');
   for (const [id, key] of TOPOLOGIES) topologies.append(radio('bike-topology', id, 'topology.preset.' + key + '.label', 'topology.preset.' + key + '.description'));
   const postures = get('postures');
-  for (const id of POSTURES) postures.append(radio('bike-posture', id, 'bikeWizard.posture.' + id, 'bikeWizard.posture.' + id + 'Hint'));
+  for (const id of POSTURES) postures.append(radio('bike-posture', id, id === 'none' ? 'riderProfile.posture.none' : 'bikeWizard.posture.' + id, 'bikeWizard.posture.' + id + 'Hint'));
   const wheels = get('wheels');
   for (const id of WHEELS) wheels.append(radio('bike-wheel', id, 'bikeWizard.wheel.' + id, null));
   return {dialog};

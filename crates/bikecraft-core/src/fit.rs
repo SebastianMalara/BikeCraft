@@ -92,6 +92,8 @@ impl Target {
                 for (&axis, &value) in axes.iter().zip(values) {
                     configuration[axis] = json!(value);
                 }
+                // The avatar now carries values someone entered, not the mannequin example.
+                configuration["avatar_basis"] = json!("entered");
                 let candidate = assembly::set_rider(document, &configuration)?;
                 rider::study(&candidate, None, None, None, resources)?;
                 return Ok(candidate);

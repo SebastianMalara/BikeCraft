@@ -699,7 +699,7 @@ Verificati tastiera, ritorno del focus, componenti mancanti e recupero, profilo 
 
 ### Dal fit al manichino
 
-**Ciclista → Usa rilievo del ciclista** apre il rilievo, l’unico editor delle misure anatomiche; non è raggiungibile da Sella né dal Fit assistito. Gli schemi personalizzati possono usare misure stimate e mostrare risultati parziali. **Origine delle quote del manichino** raccoglie le formule e la provenienza dei dati in una sezione richiudibile. L’azione di salvataggio richiede un risultato completo e valido. I valori applicati sono lo stesso dato dello studio di postura, che si rilegge subito: c’è un solo stato salvato.
+**Ciclista → Avatar: rilievo articolare** apre il rilievo, l’unico editor delle lunghezze dell’avatar (non misure del fit; le misure del corpo stanno in **Profilo del ciclista**); non è raggiungibile da Sella né dal Fit assistito. Gli schemi personalizzati possono usare misure stimate e mostrare risultati parziali. **Origine delle quote del manichino** raccoglie le formule e la provenienza dei dati in una sezione richiudibile. L’azione di salvataggio richiede un risultato completo e valido. I valori applicati sono lo stesso dato dello studio di postura, che si rilegge subito: c’è un solo stato salvato.
 
 Verificati tastiera, misura mancante, schema personalizzato con stima, visualizzazione dell’origine, applicazione, lettura in Postura, annullamento, desktop, 390 px e zoom Chrome reale al 200%. Screen reader da verificare. [Contratto](fit-advisor.md#misure-del-manichino) · [Dialogo a 390 px](../images/fit-anatomy-mobile.png)
 

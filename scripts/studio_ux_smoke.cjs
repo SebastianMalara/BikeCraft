@@ -219,7 +219,7 @@ async function exerciseRiderPanel(page, label) {
   await assertNoOpenPanels(page);
   await page.locator('#panel-seating > summary').click();
   const seating = page.locator('#panel-seating');
-  for (const name of ['Studia la postura', 'Fit assistito', 'Usa rilievo del ciclista', 'Salva scarpe e tacchette']) {
+  for (const name of ['Studia la postura', 'Fit assistito', 'Avatar: rilievo articolare', 'Salva scarpe e tacchette']) {
     assert.equal(await seating.getByRole('button', {name}).count(), 0, `Sella no longer offers ${name}`);
   }
   assert.equal(await seating.locator('#rider-body-fields, #fit-measurements, [id^="shoe-"]').count(), 0);
@@ -232,7 +232,7 @@ async function exerciseRiderPanel(page, label) {
   await page.locator('#panel-rider > summary').click();
   const rider = page.locator('#panel-rider');
   await page.getByRole('dialog', {name: 'Postura e pedalata'}).getByRole('img', {name: 'Manichino sulla bici in vista laterale'}).waitFor();
-  for (const [name, where] of [['Fit assistito', 'button'], ['Usa rilievo del ciclista', 'button']]) {
+  for (const [name, where] of [['Fit assistito', 'button'], ['Avatar: rilievo articolare', 'button']]) {
     assert.equal(await rider.getByRole(where, {name}).count(), 1, `Ciclista offers ${name}`);
   }
   assert.equal(await rider.locator('#rider-body-fields input').count() > 0, true);
@@ -242,7 +242,7 @@ async function exerciseRiderPanel(page, label) {
   await assertNoHorizontalOverflow(page);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-rider-panel-${label}.png`)});
   // Real clicks: the survey opens from Ciclista and is the only anthropometry editor; Fit has no such route.
-  await rider.getByRole('button', {name: 'Usa rilievo del ciclista'}).click();
+  await rider.getByRole('button', {name: 'Avatar: rilievo articolare'}).click();
   const survey = page.getByRole('dialog', {name: 'Rilievo del ciclista'});
   await survey.waitFor();
   await survey.getByRole('button', {name: 'Chiudi'}).click();
@@ -250,7 +250,7 @@ async function exerciseRiderPanel(page, label) {
   await rider.getByRole('button', {name: 'Fit assistito'}).click();
   const fit = page.getByRole('dialog', {name: 'Fit assistito'});
   await fit.waitFor();
-  assert.equal(await fit.getByRole('button', {name: 'Usa rilievo del ciclista'}).count(), 0);
+  assert.equal(await fit.getByRole('button', {name: 'Avatar: rilievo articolare'}).count(), 0);
   assert.equal(await fit.locator('#fit-target option[value="rider_anatomy"]').count(), 0);
   // Escape belongs to the modal: it closes Fit, leaves Ciclista open and returns focus to the Fit button.
   await page.keyboard.press('Escape');
@@ -2725,8 +2725,8 @@ async function exerciseFitEnglish(page) {
   // The rider survey is the only anthropometry editor and it lives in Ciclista, not in Fit.
   await dialog.getByRole('button',{name:'Close',exact:true}).press('Enter');
   assert.equal(await entry.evaluate(button => document.activeElement === button),true);
-  assert.equal(await page.getByRole('button',{name:'Use rider measurements'}).count(),1);
-  const surveyEntry = page.getByRole('button',{name:'Use rider measurements'});
+  assert.equal(await page.getByRole('button',{name:'Avatar: joint survey'}).count(),1);
+  const surveyEntry = page.getByRole('button',{name:'Avatar: joint survey'});
   await surveyEntry.press('Enter');
   const survey = page.getByRole('dialog',{name:'Rider survey'});
   const surveyCompare = survey.getByRole('button',{name:'Compare dimension'});
@@ -2759,7 +2759,7 @@ async function exerciseFitEnglish(page) {
   await openPanel(page,'panel-rider','Enter');
   const rider = page.getByRole('dialog',{name:'Rider posture and pedal stroke'});
   await rider.getByRole('img',{name:'Side view of the mannequin on the bike'}).waitFor();
-  await rider.getByText('Rider measurements and reference points',{exact:true}).press('Enter');
+  await rider.getByText('Avatar · joint centres (not fit measurements)',{exact:true}).press('Enter');
   assert.equal(await rider.getByLabel('Hip–knee (mm)',{exact:true}).inputValue(),'455.5');
   await rider.getByRole('button',{name:'Play one revolution'}).press('Enter');
   await rider.getByRole('button',{name:'Pause',exact:true}).press('Enter');
@@ -2782,7 +2782,7 @@ async function exerciseFitAnatomy(page) {
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
   await openPanel(page,'panel-rider','Enter');
   // The survey belongs to Ciclista: same panel, one saved state.
-  await page.getByRole('button',{name:'Usa rilievo del ciclista'}).press('Enter');
+  await page.getByRole('button',{name:'Avatar: rilievo articolare'}).press('Enter');
   const dialog = page.getByRole('dialog',{name:'Rilievo del ciclista'});
   await dialog.locator('#fit-controls:enabled').waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.closest('#fit-measurements') !== null), true);
@@ -2832,7 +2832,7 @@ async function exerciseFitAnatomy(page) {
   const rider = page.getByRole('dialog',{name:'Postura e pedalata'});
   // The posture study re-reads the saved rider; there is no second copy to reconcile.
   await rider.getByRole('status').filter({hasText:'Impostazioni presenti nel progetto'}).waitFor();
-  await rider.getByText('Misure e riferimenti del ciclista',{exact:true}).press('Enter');
+  await rider.getByText('Avatar · centri articolari (non misure del fit)',{exact:true}).press('Enter');
   assert.equal(await rider.getByLabel('Anca–ginocchio (mm)',{exact:true}).inputValue(),'455');
   assert.equal(await rider.getByLabel('Ginocchio–caviglia (mm)',{exact:true}).inputValue(),'420');
   await rider.getByRole('button',{name:'Chiudi'}).press('Enter');
@@ -2861,7 +2861,7 @@ async function exerciseFit(page) {
   assert.equal(await apply.isEnabled(), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), original.document);
   await assertNoHorizontalOverflow(page);
-  assert.equal(await dialog.getByRole('button',{name:'Usa rilievo del ciclista'}).count(),0, 'Fit does not edit the rider anatomy');
+  assert.equal(await dialog.getByRole('button',{name:'Avatar: rilievo articolare'}).count(),0, 'Fit does not edit the rider anatomy');
   assert.equal(await dialog.locator('#fit-target option[value="rider_anatomy"]').count(),0);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-fit-mobile.png')});
 
