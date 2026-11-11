@@ -3901,8 +3901,6 @@ export const french = {
   "library.warning.rackLoad": "Enveloppe générique : fixation, capacité et compatibilité non vérifiées.",
   "library.error.rackLoadSupport": "La charge doit rester sur la plateforme. Ajuster sa position ou ses dimensions.",
   "bikeWizard.entry": "Assistant",
-  "bikeWizard.dock": "Assistant vélo",
-  "bikeWizard.dockHint": "Usage, topologie, cycliste et posture",
   "bikeWizard.title": "Assistant vélo",
   "bikeWizard.progress": "Étapes",
   "bikeWizard.intro": "Le projet ouvert ne change pas tant que vous ne confirmez pas le récapitulatif. Annuler ferme l’assistant sans modification.",

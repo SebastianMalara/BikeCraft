@@ -893,12 +893,7 @@ dialog p { color: var(--muted); }
 .inspector-section > .panel-tools { margin: 0; padding: 6px 16px; }
 @media(max-width: 420px) { .topology-presets { grid-template-columns: minmax(0, 1fr); } }
 
-/* Bike wizard: dock entry beside Topologia (a row like the categories, an action rather than a palette). */
-.launcher-tile { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; box-sizing: border-box; cursor: pointer; border: 1px dashed var(--accent); border-radius: 6px; background: transparent; color: var(--accent-strong); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
-.launcher-tile:hover:not(:disabled) { background: var(--accent-soft); }
-.launcher-tile .icon { width: var(--inspector-icon-size); height: var(--inspector-icon-size); color: var(--accent); }
-.launcher-tile small { display: none; }
-@media(max-width: 760px) { .launcher-tile { flex-direction: column; align-items: flex-start; gap: 4px; min-height: 56px; padding: 8px; font-size: 12px; } }
+/* Bike wizard dialog. */
 #bike-wizard { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
 #bike-wizard fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 #bike-wizard legend { padding: 0; margin-bottom: 8px; font-weight: 650; }

@@ -3901,8 +3901,6 @@ export const messages = {
   "library.warning.rackLoad": {"it": "Inviluppo generico: fissaggio, portata e compatibilità non verificati.", "en": "Generic envelope: restraint, load capacity and compatibility are not verified."},
   "library.error.rackLoadSupport": {"it": "Il carico deve restare entro il piano del portapacchi. Correggi posizione o dimensioni.", "en": "The load must remain within the rack deck. Adjust position or dimensions."},
   "bikeWizard.entry": {"it": "Wizard", "en": "Wizard"},
-  "bikeWizard.dock": {"it": "Wizard bici", "en": "Bike wizard"},
-  "bikeWizard.dockHint": {"it": "Uso, topologia, ciclista e postura", "en": "Use, topology, rider and posture"},
   "bikeWizard.title": {"it": "Wizard bici", "en": "Bike wizard"},
   "bikeWizard.progress": {"it": "Passaggi", "en": "Steps"},
   "bikeWizard.intro": {"it": "Il progetto aperto non cambia finché non confermi il riepilogo. Annulla chiude il wizard senza modifiche.", "en": "The open project does not change until you confirm the review. Cancel closes the wizard without changes."},

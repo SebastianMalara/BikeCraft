@@ -258,26 +258,9 @@ function disclosure(id, copy, icon, open = false) {
   palettes.register(panel, copy);
   return content;
 }
-// Topologia is the first category: the frame family is chosen before its dimensions. The bike
-// wizard sits right beside it, so a new bike can start from use and rider instead of one palette.
+// Topologia is the first category: the frame family is chosen before its dimensions.
+// The bike wizard opens from the project toolbar, not from the dock.
 const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
-const dockWizard = document.createElement("button");
-dockWizard.id = "dock-bike-wizard";
-dockWizard.type = "button";
-dockWizard.className = "launcher-tile";
-dockWizard.setAttribute("aria-haspopup", "dialog");
-{
-  const label = document.createElement("span");
-  bindMessage(label, "bikeWizard.dock");
-  const description = document.createElement("small");
-  bindMessage(description, "bikeWizard.dockHint");
-  label.append(description);
-  dockWizard.append(studioIcon("wizard"), label);
-  const slot = document.createElement("div");
-  slot.className = "launcher-slot";
-  slot.append(dockWizard);
-  launchers.append(slot);
-}
 const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
 // Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
@@ -3371,7 +3354,7 @@ function syncControls() {
   }
   $("#restore-geometry").disabled = locked;
   $("#new").disabled = !canReplace;
-  $("#open-bike-wizard").disabled = dockWizard.disabled = !canReplace;
+  $("#open-bike-wizard").disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
@@ -4533,7 +4516,7 @@ bindProjectWizard({
 });
 
 bindBikeWizard({
-  entries: [$("#open-bike-wizard"), dockWizard], dialog: $("#bike-wizard"),
+  entries: [$("#open-bike-wizard")], dialog: $("#bike-wizard"),
   request: payload => api('/api/project-wizard', payload),
   current: () => documentState, isDirty: () => dirty,
   replace: (document, dialog, reportError) => replaceProject(

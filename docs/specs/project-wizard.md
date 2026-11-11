@@ -81,8 +81,8 @@ documento viene restituito prima di `confirm` dal riepilogo.
   scelte disattivate con il motivo: BikeCraft non ha un modello di questi
   telai. Il contratto li rifiuta.
 
-In Studio, **Wizard** nella barra del progetto e **Wizard bici** nel dock,
-subito dopo **Topologia del telaio**, aprono lo stesso dialogo. **Avanti**
+In Studio, **Wizard** nella barra del progetto, accanto a **Nuovo**, apre il
+dialogo; il dock non ha una voce per il wizard. **Avanti**
 registra il passaggio, **Indietro** conserva le risposte registrate,
 **Annulla** ed Esc chiudono senza modificare documento, cronologia o stato di
 salvataggio. Con modifiche non salvate la conferma chiede di scartarle. La

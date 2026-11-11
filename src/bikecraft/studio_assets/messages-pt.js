@@ -3901,8 +3901,6 @@ export const portuguese = {
   "library.warning.rackLoad": "Invólucro genérico: fixação, capacidade e compatibilidade não verificadas.",
   "library.error.rackLoadSupport": "A carga deve ficar dentro da plataforma. Ajuste a posição ou as dimensões.",
   "bikeWizard.entry": "Assistente",
-  "bikeWizard.dock": "Assistente de bicicleta",
-  "bikeWizard.dockHint": "Uso, topologia, ciclista e postura",
   "bikeWizard.title": "Assistente de bicicleta",
   "bikeWizard.progress": "Passos",
   "bikeWizard.intro": "O projeto aberto não muda até confirmares o resumo. Cancelar fecha o assistente sem alterações.",

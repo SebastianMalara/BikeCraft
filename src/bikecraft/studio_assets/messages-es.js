@@ -3901,8 +3901,6 @@ export const spanish = {
   "library.warning.rackLoad": "Envolvente genérica: sujeción, capacidad y compatibilidad sin verificar.",
   "library.error.rackLoadSupport": "La carga debe quedar dentro de la plataforma. Ajustar posición o dimensiones.",
   "bikeWizard.entry": "Asistente",
-  "bikeWizard.dock": "Asistente de bici",
-  "bikeWizard.dockHint": "Uso, topología, ciclista y postura",
   "bikeWizard.title": "Asistente de bici",
   "bikeWizard.progress": "Pasos",
   "bikeWizard.intro": "El proyecto abierto no cambia hasta que confirmes el resumen. Cancelar cierra el asistente sin cambios.",

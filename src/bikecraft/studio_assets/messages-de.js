@@ -3901,8 +3901,6 @@ export const german = {
   "library.warning.rackLoad": "Generische Hülle: Sicherung, Tragfähigkeit und Kompatibilität sind nicht geprüft.",
   "library.error.rackLoadSupport": "Die Last muss innerhalb der Gepäckträgerfläche bleiben. Position oder Maße anpassen.",
   "bikeWizard.entry": "Assistent",
-  "bikeWizard.dock": "Fahrrad-Assistent",
-  "bikeWizard.dockHint": "Einsatz, Topologie, Fahrer und Haltung",
   "bikeWizard.title": "Fahrrad-Assistent",
   "bikeWizard.progress": "Schritte",
   "bikeWizard.intro": "Das geöffnete Projekt ändert sich erst, wenn du die Zusammenfassung bestätigst. Abbrechen schließt den Assistenten ohne Änderungen.",

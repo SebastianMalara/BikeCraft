@@ -91,10 +91,12 @@ async function exercise(page, label) {
   page.on('dialog', d => { confirms.push(d.message()); d.type() === 'confirm' ? d.accept() : d.dismiss(); });
   await page.goto(url); await ready(page);
 
-  // Dock: Topologia first, the wizard tile right beside it; the toolbar entry sits next to Nuovo.
+  // Dock: Topologia first and no wizard entry; the wizard opens only from the toolbar, next to Nuovo.
   const dock = await page.$$eval('#inspector-launchers > .launcher-slot', slots => slots.map(slot =>
-    slot.querySelector('details.inspector-section')?.id || slot.querySelector('button.launcher-tile')?.id));
-  assert.deepEqual(dock.slice(0, 3), ['panel-topology', 'dock-bike-wizard', 'panel-geometry'], 'dock order');
+    slot.querySelector('details.inspector-section')?.id ?? slot.firstElementChild?.id ?? 'unknown'));
+  assert.deepEqual(dock, ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit',
+    'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'], 'dock order');
+  assert.equal(await page.locator('#inspector-launchers button.launcher-tile, #dock-bike-wizard').count(), 0, 'no dock wizard');
   assert.equal(await page.locator('.project .actions > #new + #open-bike-wizard').count(), 1, 'toolbar entry beside Nuovo');
 
   // 1. Full walk, then Cancel: document, history and transactions are untouched.
@@ -149,15 +151,15 @@ async function exercise(page, label) {
   assert.deepEqual(await edit(page, () => page.locator('#undo-edit').click()), base, 'history intact after Cancel');
   await edit(page, () => page.locator('#redo-edit').click());
 
-  // 2. Esc from the dock entry also cancels without changes.
-  await page.locator('#dock-bike-wizard').click();
+  // 2. Esc also cancels without changes and gives focus back to the toolbar entry.
+  await page.locator('#open-bike-wizard').click();
   await step(page, 'use');
   await page.locator('input[name="bike-use"][value="road"]').check();
   await next(page, 'topology');
   await page.keyboard.press('Escape');
   await dialog(page).waitFor({state: 'hidden'});
   assert.deepEqual((await read(page)).document, edited, 'Esc leaves the project unchanged');
-  assert.equal(await page.locator('#dock-bike-wizard').evaluate(e => e === document.activeElement), true);
+  assert.equal(await page.locator('#open-bike-wizard').evaluate(e => e === document.activeElement), true);
 
   // 3. Minivelo 451 by keyboard: confirmation replaces the project only after the review.
   await page.locator('#open-bike-wizard').click();
