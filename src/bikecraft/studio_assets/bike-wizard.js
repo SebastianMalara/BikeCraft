@@ -1,0 +1,244 @@
+import {bindMessage, number, text} from './i18n.js';
+
+// Studio bike wizard: use, topology, rider, posture, review. Every step is resolved by the
+// portable wizard contract (version 2) on the local service; the open project is replaced only
+// when the user confirms the review. Tandem and long-john uses create the base frame and then
+// open the existing special study, which keeps its own separate study document.
+const RIDER = ['thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm'];
+const TOPOLOGIES = [['diamond', 'diamond'], ['step-through', 'stepThrough'], ['mixte', 'mixte'], ['branched', 'branched']];
+const POSTURES = ['aero', 'sport', 'endurance', 'upright'];
+const WHEELS = ['406', '451'];
+const STEP_KEYS = {use: 'bikeWizard.step.use', topology: 'bikeWizard.step.topology', rider: 'bikeWizard.step.rider',
+  posture: 'bikeWizard.step.posture', review: 'bikeWizard.step.review'};
+
+export function bindBikeWizard({entries, dialog, request, current, isDirty, replace, openStudy}) {
+  const get = id => dialog.querySelector('#bike-wizard-' + id);
+  const form = get('form');
+  let state, ticket = 0, pending = false, committing = false, original, opener;
+
+  function radio(name, value, labelKey, hintKey, {disabled = false, hintValues} = {}) {
+    const label = document.createElement('label');
+    label.className = 'wizard-choice';
+    const input = document.createElement('input');
+    Object.assign(input, {type: 'radio', name, value, disabled});
+    const caption = document.createElement('span');
+    const title = document.createElement('strong');
+    bindMessage(title, labelKey);
+    caption.append(title);
+    if (hintKey) {
+      const hint = document.createElement('small');
+      bindMessage(hint, hintKey, hintValues);
+      caption.append(hint);
+    }
+    label.append(input, caption);
+    if (disabled) label.classList.add('unavailable');
+    return label;
+  }
+  function checked(name) {
+    return form.querySelector(`input[name="${name}"]:checked`)?.value;
+  }
+  function check(name, value) {
+    for (const input of form.querySelectorAll(`input[name="${name}"]`)) input.checked = input.value === value;
+  }
+
+  function error(key = '', values) {
+    const target = get('error');
+    if (key) bindMessage(target, key, values); else target.textContent = '';
+    target.hidden = !key;
+  }
+  function busy(value) {
+    pending = value;
+    if (value) form.setAttribute('aria-busy', 'true'); else form.removeAttribute('aria-busy');
+    for (const el of form.querySelectorAll('input, button')) if (el.id !== 'bike-wizard-cancel') el.disabled = value || el.dataset.unavailable === 'true';
+    get('cancel').disabled = committing;
+    if (!value) {
+      const step = state?.draft.step;
+      get('back').hidden = !state?.previous_step;
+      get('next').hidden = !state || step === 'review';
+      get('confirm').hidden = !state || step !== 'review';
+    }
+  }
+
+  function renderUses() {
+    const list = get('uses');
+    list.replaceChildren();
+    for (const use of state.uses) list.append(radio('bike-use', use, 'bikeWizard.use.' + use, 'bikeWizard.use.' + use + 'Hint'));
+    for (const use of state.unavailable_uses) {
+      const choice = radio('bike-use', use, 'bikeWizard.use.' + use, 'bikeWizard.use.' + use + 'Unavailable', {disabled: true});
+      choice.querySelector('input').dataset.unavailable = 'true';
+      list.append(choice);
+    }
+  }
+  function syncUseDetails() {
+    const use = checked('bike-use');
+    get('minivelo').hidden = use !== 'minivelo';
+    get('special').hidden = !['tandem', 'long_john'].includes(use);
+    if (use === 'tandem' || use === 'long_john') bindMessage(get('special'), 'bikeWizard.special.' + use);
+  }
+
+  function summaryRows(summary) {
+    const rows = [
+      ['project.name', summary.name],
+      ['bikeWizard.summary.use', text('bikeWizard.use.' + summary.use)],
+      ['project.initialGeometry', text('preset.' + summary.preset)],
+      ['panel.topology', text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology)[1] + '.label')],
+      ['wizard.frontBsd', number(summary.front_bsd_mm, 0) + ' mm'],
+      ['wizard.rearBsd', number(summary.rear_bsd_mm, 0) + ' mm'],
+      ['wizard.reach', number(summary.reach_mm, 1) + ' mm'],
+      ['wizard.stack', number(summary.stack_mm, 1) + ' mm'],
+    ];
+    if (summary.special_study) {
+      rows.push(['bikeWizard.summary.study', text(summary.special_study === 'tandem' ? 'special.tandem.entry' : 'special.bakfiets.entry')]);
+    } else {
+      rows.push(['bikeWizard.summary.rider', summary.rider_measured
+        ? RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.rider[key], 0)).join(' · ') + ' mm'
+        : text('bikeWizard.summary.riderExample')]);
+      rows.push(['bikeWizard.summary.posture', text('bikeWizard.posture.' + summary.posture) + ' · '
+        + text('bikeWizard.torso', {deg: number(summary.torso_deg, 0)})]);
+      rows.push(['bikeWizard.summary.document', text(summary.rider_saved ? 'bikeWizard.summary.assembly' : 'bikeWizard.summary.frame')]);
+    }
+    return rows;
+  }
+
+  function render(focus = true) {
+    const {draft, summary} = state, answers = draft.answers;
+    for (const name of Object.keys(STEP_KEYS)) get(name).hidden = draft.step !== name;
+    const position = state.steps.indexOf(draft.step) + 1;
+    bindMessage(get('step'), 'bikeWizard.stepOf', {n: position, total: state.steps.length, name: text(STEP_KEYS[draft.step])});
+    const progress = get('progress');
+    progress.replaceChildren(...state.steps.map(step => {
+      const item = document.createElement('li');
+      bindMessage(item, STEP_KEYS[step]);
+      if (step === draft.step) item.setAttribute('aria-current', 'step');
+      return item;
+    }));
+    if (!get('uses').childElementCount) renderUses();
+    check('bike-use', answers.use ?? summary.use);
+    check('bike-wheel', answers.wheel_format ?? summary.wheel_format ?? '406');
+    get('name').value = answers.name ?? '';
+    get('name').placeholder = summary.name;
+    syncUseDetails();
+    check('bike-topology', answers.topology ?? summary.topology);
+    bindMessage(get('topology-default'), 'bikeWizard.topologyDefault', {
+      use: text('bikeWizard.use.' + summary.use),
+      name: text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology_default)[1] + '.label')});
+    for (const key of RIDER) get(key).value = answers[key] ?? '';
+    check('bike-posture', answers.posture ?? summary.posture_default ?? 'sport');
+    if (summary.posture_default) bindMessage(get('posture-default'), 'bikeWizard.postureDefault', {
+      use: text('bikeWizard.use.' + summary.use), name: text('bikeWizard.posture.' + summary.posture_default)});
+    const list = get('summary');
+    list.replaceChildren();
+    for (const [key, value] of summaryRows(summary)) {
+      const term = document.createElement('dt'), description = document.createElement('dd');
+      bindMessage(term, key); description.textContent = value; list.append(term, description);
+    }
+    get('review-minivelo').hidden = summary.use !== 'minivelo';
+    get('review-study').hidden = !summary.special_study;
+    if (summary.special_study) bindMessage(get('review-study'), 'bikeWizard.review.' + summary.special_study);
+    get('review-posture').hidden = Boolean(summary.special_study);
+    get('discard').hidden = !isDirty();
+    busy(false);
+    if (focus) get('step').focus();
+  }
+
+  function answers() {
+    switch (state.draft.step) {
+      case 'use': {
+        const use = checked('bike-use');
+        return {use, name: get('name').value.trim() || null, wheel_format: use === 'minivelo' ? checked('bike-wheel') : null};
+      }
+      // A choice equal to the use's proposal stays a default, so changing the use later updates it
+      // and the proposed posture alone does not save a rider (the project stays a frame).
+      case 'topology': {
+        const topology = checked('bike-topology');
+        return {topology: topology === state.summary.topology_default ? null : topology};
+      }
+      case 'rider': return Object.fromEntries(RIDER.map(key => [key, get(key).value === '' ? null : get(key).valueAsNumber]));
+      case 'posture': {
+        const posture = checked('bike-posture');
+        return {posture: posture === state.summary.posture_default ? null : posture};
+      }
+      default: return undefined;
+    }
+  }
+  function riderComplete() {
+    if (state.draft.step !== 'rider') return true;
+    const given = RIDER.filter(key => get(key).value !== '').length;
+    if (given === 0 || given === RIDER.length) return true;
+    error('bikeWizard.riderIncomplete');
+    get(RIDER.find(key => get(key).value === '')).focus();
+    return false;
+  }
+
+  async function perform(payload, {focus = true} = {}) {
+    const mine = ++ticket;
+    busy(true); error();
+    try {
+      const result = await request(payload);
+      if (mine !== ticket || !dialog.open) return;
+      state = result; get('retry').hidden = true; render(focus);
+    } catch (e) {
+      if (mine !== ticket || !dialog.open) return;
+      error(e.status >= 500 || e instanceof TypeError || e.name === 'TimeoutError' ? 'wizard.unavailable' : 'wizard.invalid');
+      if (!state) get('retry').hidden = false;
+      get('error').focus();
+    } finally { if (mine === ticket && dialog.open) busy(false); }
+  }
+  function cancel() {
+    if (committing) return;
+    ++ticket; pending = false; dialog.close();
+  }
+  function open(event) {
+    if (pending || committing) return;
+    opener = event.currentTarget;
+    original = current(); state = undefined;
+    get('uses').replaceChildren();
+    for (const name of Object.keys(STEP_KEYS)) get(name).hidden = true;
+    get('retry').hidden = true; error(); dialog.showModal();
+    perform({action: 'start', version: 2});
+  }
+  for (const entry of entries) entry.addEventListener('click', open);
+  get('cancel').addEventListener('click', cancel);
+  get('retry').addEventListener('click', () => { if (!pending) perform({action: 'start', version: 2}); });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
+  dialog.addEventListener('close', () => {
+    ++ticket; pending = false;
+    if (!committing && (document.activeElement === document.body || dialog.contains(document.activeElement))) opener?.focus();
+  });
+  form.addEventListener('change', event => { if (event.target.name === 'bike-use') syncUseDetails(); });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (pending || !state || !form.reportValidity() || !riderComplete()) return;
+    perform({action: 'update', draft: state.draft, answers: answers(), move: 'next'});
+  });
+  get('back').addEventListener('click', () => { if (!pending && state) perform({action: 'update', draft: state.draft, move: 'back'}); });
+  get('confirm').addEventListener('click', async () => {
+    if (pending || !state || state.draft.step !== 'review') return;
+    if (current() !== original) { error('wizard.projectChanged'); get('error').focus(); return; }
+    if (isDirty() && !window.confirm(text('bikeWizard.discardConfirm'))) return;
+    const mine = ++ticket; committing = true; busy(true); error();
+    try {
+      const result = await request({action: 'confirm', draft: state.draft});
+      if (mine !== ticket || !dialog.open || current() !== original) {
+        if (dialog.open) { error('wizard.projectChanged'); get('error').focus(); }
+        return;
+      }
+      await replace(result.document, dialog, () => { error('wizard.invalid'); get('error').focus(); });
+      if (!dialog.open) {
+        if (result.summary.special_study) openStudy(result.summary.special_study);
+        else opener?.focus();
+      }
+    } catch (e) {
+      if (mine === ticket && dialog.open) { error(e.status >= 500 || e instanceof TypeError ? 'wizard.unavailable' : 'wizard.invalid'); get('error').focus(); }
+    } finally { committing = false; if (mine === ticket && dialog.open) busy(false); }
+  });
+
+  // Static choices are built once; their copy follows the Studio language.
+  const topologies = get('topologies');
+  for (const [id, key] of TOPOLOGIES) topologies.append(radio('bike-topology', id, 'topology.preset.' + key + '.label', 'topology.preset.' + key + '.description'));
+  const postures = get('postures');
+  for (const id of POSTURES) postures.append(radio('bike-posture', id, 'bikeWizard.posture.' + id, 'bikeWizard.posture.' + id + 'Hint'));
+  const wheels = get('wheels');
+  for (const id of WHEELS) wheels.append(radio('bike-wheel', id, 'bikeWizard.wheel.' + id, null));
+  return {dialog};
+}

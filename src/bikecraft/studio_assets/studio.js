@@ -4,6 +4,7 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindProjectWizard} from "./project-wizard.js";
+import {bindBikeWizard} from "./bike-wizard.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
@@ -257,9 +258,28 @@ function disclosure(id, copy, icon, open = false) {
   palettes.register(panel, copy);
   return content;
 }
+// Topologia is the first category: the frame family is chosen before its dimensions. The bike
+// wizard sits right beside it, so a new bike can start from use and rider instead of one palette.
+const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
+const dockWizard = document.createElement("button");
+dockWizard.id = "dock-bike-wizard";
+dockWizard.type = "button";
+dockWizard.className = "launcher-tile";
+dockWizard.setAttribute("aria-haspopup", "dialog");
+{
+  const label = document.createElement("span");
+  bindMessage(label, "bikeWizard.dock");
+  const description = document.createElement("small");
+  bindMessage(description, "bikeWizard.dockHint");
+  label.append(description);
+  dockWizard.append(studioIcon("wizard"), label);
+  const slot = document.createElement("div");
+  slot.className = "launcher-slot";
+  slot.append(dockWizard);
+  launchers.append(slot);
+}
 const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
-const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
 // Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
 topologyPanel.append(...$("#topology-staging").children);
 $("#topology-staging").remove();
@@ -3351,6 +3371,7 @@ function syncControls() {
   }
   $("#restore-geometry").disabled = locked;
   $("#new").disabled = !canReplace;
+  $("#open-bike-wizard").disabled = dockWizard.disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
@@ -4509,6 +4530,27 @@ bindProjectWizard({
   replace: (document, dialog, reportError) => replaceProject(
     (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
     {unsaved:true, message:{id:"project.created"}, dialog, reportError}),
+});
+
+bindBikeWizard({
+  entries: [$("#open-bike-wizard"), dockWizard], dialog: $("#bike-wizard"),
+  request: payload => api('/api/project-wizard', payload),
+  current: () => documentState, isDirty: () => dirty,
+  replace: (document, dialog, reportError) => replaceProject(
+    (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
+    {unsaved:true, message:{id:"project.created"}, dialog, reportError}),
+  // Tandem and long-john are separate study documents built from the confirmed base frame.
+  openStudy: (study) => {
+    const entry = study === "tandem" ? tandemEntry : bakfietsEntry;
+    openInspector("panel-cockpit");
+    entry.open = true;
+    const button = entry.querySelector("button");
+    if (button.disabled) {
+      entry.querySelector("summary").focus();
+    } else {
+      button.click();
+    }
+  },
 });
 
 $("#new").addEventListener("click", () => {

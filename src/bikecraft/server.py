@@ -1292,10 +1292,17 @@ def assembly_mass_properties(document: dict, changes: dict | None = None) -> dic
 @mcp.tool()
 def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
                    draft: dict | None = None, answers: dict | None = None,
-                   move: Literal['stay', 'next', 'back'] = 'stay') -> dict:
-    """Start, inspect, update or confirm a portable new-project wizard draft."""
+                   move: Literal['stay', 'next', 'back'] = 'stay', version: Literal[1, 2] = 1) -> dict:
+    """Start, inspect, update or confirm a portable new-project wizard draft.
+
+    Version 1 (default) asks preset, wheels and geometry. Version 2 is the bike wizard:
+    use (road, gravel, mtb, city, tandem, long_john), topology, rider measurements in mm
+    (rider-direct fit scheme), posture and review. `version` only matters for `start`;
+    other actions follow the draft's `wizard_version`. `confirm` returns a document and,
+    for tandem or long_john, `summary.special_study` names the study to open next.
+    """
     from .project_wizard import wizard_action
-    return wizard_action(action, draft, answers, move)
+    return wizard_action(action, draft, answers, move, version)
 
 
 @mcp.tool()

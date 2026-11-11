@@ -892,3 +892,34 @@ dialog p { color: var(--muted); }
 }
 .inspector-section > .panel-tools { margin: 0; padding: 6px 16px; }
 @media(max-width: 420px) { .topology-presets { grid-template-columns: minmax(0, 1fr); } }
+
+/* Bike wizard: dock entry beside Topologia (a row like the categories, an action rather than a palette). */
+.launcher-tile { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; box-sizing: border-box; cursor: pointer; border: 1px dashed var(--accent); border-radius: 6px; background: transparent; color: var(--accent-strong); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+.launcher-tile:hover:not(:disabled) { background: var(--accent-soft); }
+.launcher-tile .icon { width: var(--inspector-icon-size); height: var(--inspector-icon-size); color: var(--accent); }
+.launcher-tile small { display: none; }
+@media(max-width: 760px) { .launcher-tile { flex-direction: column; align-items: flex-start; gap: 4px; min-height: 56px; padding: 8px; font-size: 12px; } }
+#bike-wizard { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+#bike-wizard fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+#bike-wizard legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+.wizard-progress { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); counter-reset: wizard; }
+.wizard-progress li { counter-increment: wizard; }
+.wizard-progress li::before { content: counter(wizard) ". "; }
+.wizard-progress li[aria-current="step"] { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.wizard-step { font-weight: 650; }
+.wizard-choices { display: grid; gap: 6px; }
+.wizard-inline { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.wizard-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: white; cursor: pointer; }
+.wizard-choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wizard-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wizard-choice input { margin-top: 3px; }
+.wizard-choice span { display: grid; gap: 2px; }
+.wizard-choice small { color: var(--muted); font-size: 12px; }
+.wizard-choice.unavailable { cursor: not-allowed; background: var(--surface); border-style: dashed; }
+.wizard-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9em); gap: 6px 10px; align-items: center; }
+.wizard-note { padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+@media(max-width: 420px) { .wizard-fields { grid-template-columns: minmax(0, 1fr); } }
+#bike-wizard-summary { display: grid; grid-template-columns: minmax(0, 12em) minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
+#bike-wizard-summary dt { color: var(--muted); }
+#bike-wizard-summary dd { margin: 0; font-size: 13px; font-weight: 600; }
+@media(max-width: 420px) { #bike-wizard-summary { grid-template-columns: minmax(0, 1fr); gap: 2px; } #bike-wizard-summary dd { margin-bottom: 6px; } }

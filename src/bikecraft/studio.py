@@ -40,6 +40,7 @@ ASSETS = {
     "/messages-pt.js": ("messages-pt.js", "text/javascript; charset=utf-8"),
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
+    "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
@@ -596,11 +597,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                                                         source_job_id=payload.get('source_job_id'), **options)))
                     return
                 if self.path == "/api/project-wizard":
-                    if set(payload) - {'action', 'draft', 'answers', 'move'} or 'action' not in payload:
+                    if set(payload) - {'action', 'draft', 'answers', 'move', 'version'} or 'action' not in payload:
                         raise ValueError('Richiesta della procedura guidata non valida.')
                     from .project_wizard import wizard_action
                     self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
-                                                  answers=payload.get('answers'), move=payload.get('move', 'stay')))
+                                                  answers=payload.get('answers'), move=payload.get('move', 'stay'),
+                                                  version=payload.get('version', 1)))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
