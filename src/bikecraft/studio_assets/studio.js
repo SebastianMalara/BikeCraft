@@ -25,6 +25,8 @@ import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
+import {bindLongtail} from "./longtail.js";
+import {LONGTAIL_PRESET} from "./longtail-preset.js";
 import {bindBeamStudy} from "./beam-study.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
@@ -431,6 +433,56 @@ const tandem = bindTandem({
     }
   },
 });
+// Longtail (rear cargo) study: its own frame and deck, computed by the core (native or WASM).
+const longtail = bindLongtail({
+  entry: $("#topology-study-longtail"), dialog: $("#longtail-dialog"),
+  currentDocument: () => documentState, download, preset: () => LONGTAIL_PRESET,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.longtail", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  geometry: async (payload) => {
+    try {
+      // A transforming operation returns a preview of the edited study frame; only its document is used.
+      return await core.request(++revision, {operation:"project.geometry", payload, view:"side"});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+// Topologia lists the special-frame studies next to (not among) the frame presets. Tandem and long
+// john reuse their real dialogs; in the static web demo they need the local service, so they are shown
+// as available in the local copy instead of pretending to work.
+let staticDemo = false;
+const topologyStudies = [
+  [$("#topology-study-tandem"), $("#open-tandem"), $("#tandem-dialog"), $("#topology-study-tandem-local")],
+  [$("#topology-study-longjohn"), $("#open-bakfiets"), $("#bakfiets-dialog"), $("#topology-study-longjohn-local")],
+];
+let topologyStudyOpener;
+for (const [button, entry, dialog] of topologyStudies) {
+  button.addEventListener("click", () => {
+    if (button.disabled || entry.disabled) return;
+    topologyStudyOpener = button;
+    entry.click();
+  });
+  // The study's own close handler focuses its cockpit entry; hand focus back to Topologia instead.
+  dialog.addEventListener("close", () => {
+    if (topologyStudyOpener !== button) return;
+    topologyStudyOpener = undefined;
+    setTimeout(() => { if (!dialog.open && button.isConnected) button.focus(); });
+  });
+}
+function syncTopologyStudies() {
+  for (const [button, entry, , note] of topologyStudies) {
+    button.disabled = staticDemo || entry.disabled;
+    note.hidden = !staticDemo;
+  }
+}
 const powerUnitEntry = document.createElement("details");
 powerUnitEntry.className = "advanced-controls";
 powerUnitEntry.innerHTML = '<summary data-l10n="special.power.entry">Motore e gearbox</summary><button type="button" id="open-power-unit" data-l10n="special.power.open" disabled>Studia gruppo e batteria</button>';
@@ -3304,6 +3356,8 @@ function syncControls() {
   forkTravel.setReady(ready);
   bakfiets.setReady(ready);
   tandem.setReady(ready);
+  longtail.setReady(ready);
+  syncTopologyStudies();
   beamStudy.setReady(ready);
   powerUnit.setReady(ready);
   workshop.setReady(ready);
@@ -5280,6 +5334,7 @@ async function startCore(resume) {
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
+    staticDemo = bootstrap.demo?.mode === "static";
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});

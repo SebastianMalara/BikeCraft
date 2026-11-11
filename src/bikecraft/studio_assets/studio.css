@@ -928,3 +928,23 @@ dialog p { color: var(--muted); }
 .rider-profile select { width: 100%; }
 #bike-wizard-copy-row { display: grid; gap: 4px; margin-bottom: 8px; }
 @media(max-width: 420px) { .body-field { grid-template-columns: minmax(0, 1fr); } }
+/* Topologia: special-frame studies, kept apart from the frame presets. */
+.topology-studies { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.topology-studies h4 { margin: 0 0 4px; font-size: 13px; }
+.topology-study { display: grid; gap: 2px; margin: 8px 0; }
+.topology-study button { justify-self: start; }
+.topology-study small { color: var(--muted); font-size: 12px; }
+.topology-study-local { color: var(--caution) !important; }
+/* Longtail study */
+#longtail-dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+#longtail-dialog fieldset { min-width: 0; margin: 10px 0; padding: 0; border: 0; }
+#longtail-dialog legend { font-weight: 650; margin-bottom: 6px; }
+.longtail-plot { width: 100%; height: auto; max-height: 340px; background: var(--canvas, #f5f7fb); border-radius: var(--control-radius); }
+.longtail-plot .longtail-ground { stroke: #94a3b8; stroke-width: 3; }
+.longtail-plot .longtail-frame { fill: none; stroke: #334155; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.longtail-plot .longtail-wheel { fill: none; stroke: #475569; stroke-width: 6; }
+.longtail-plot .longtail-cargo { fill: rgb(180 83 9 / 16%); stroke: #b45309; stroke-width: 7; stroke-linejoin: round; }
+.longtail-plot .longtail-load { stroke-dasharray: 22 16; fill: none; }
+.longtail-plot .longtail-dimension { stroke: #64748b; stroke-width: 3; stroke-dasharray: 10 10; }
+.longtail-plot .longtail-label { fill: #334155; font: 30px system-ui, sans-serif; }
+#longtail-metric-clearance[data-state="overlap"], #longtail-metric-clearance[data-state="tight"] { color: var(--danger, #a3261b); font-weight: 700; }

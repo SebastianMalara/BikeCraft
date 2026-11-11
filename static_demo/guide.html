@@ -123,7 +123,7 @@
           <li>Generazione 3D, SolidCraft, STEP, FreeCAD e anteprima CAD.</li>
           <li>Importazione BCAD e CSV.</li>
           <li>Archivi condivisi, pubblici o relay.</li>
-          <li>Studi tandem, long-john, motore/batteria e beam.</li>
+          <li>Studi tandem e long john (disponibili nella copia locale di Studio), motore/batteria e beam. Lo studio longtail è incluso.</li>
         </ul>
         <p>La sezione <a href="#limiti-web">Limiti web e 3D locale</a> spiega ogni voce e il messaggio che ci si deve aspettare.</p>
 
@@ -354,6 +354,14 @@
           <li>I preset non introducono un piantone materiale e non sostituiscono gli studi tandem, cargo, beam o grafo.</li>
         </ul>
         <p>Per una modifica più fine apri <strong>Configura topologia</strong>: puoi rimuovere tubo orizzontale o obliquo, aggiungere tubi e nodi, dichiarare i collegamenti. <strong>Collegamenti nominali</strong> considera solo i collegamenti dichiarati tra membri del telaio: non verifica saldature, contatto fisico o resistenza.</p>
+
+        <h3>Studi di telai speciali</h3>
+        <p>Sotto i preset, il gruppo <strong>Studi di telai speciali</strong> elenca <strong>Tandem</strong>, <strong>Long John · cargo anteriore</strong> e <strong>Longtail · cargo posteriore</strong>. Non sono preset: aprono uno studio su una copia o su un proprio documento e il progetto non cambia.</p>
+        <ul>
+          <li><strong>Longtail</strong> funziona anche qui, nel motore WebAssembly del browser. Parte dal preset 26″ anteriore / 20″ posteriore (cerchi 559/406) o da una copia del telaio aperto. Modifica ruote, piano posteriore e geometria dello studio, poi <strong>Calcola longtail</strong>: vedi vista laterale, interasse, quota del piano, sbalzo e distanza ruota–piano. <strong>Salva studio longtail</strong> e <strong>Apri studio longtail</strong> gestiscono il file JSON dello studio.</li>
+          <li>È solo geometria 2D: nessun CAD e nessuna verifica strutturale. Il piano non è un tubo del telaio. Se comincia davanti al movimento centrale, lo studio lo segnala come long john.</li>
+          <li><strong>Tandem</strong> e <strong>Long John</strong> restano visibili ma disattivati, con la nota «Disponibile nella copia locale di Studio»: validazione, salvataggio e CAD di questi studi richiedono il servizio locale.</li>
+        </ul>
 
         <h3>Colori e decal</h3>
         <p>La palette <strong>Progetto</strong> contiene anche <strong>Colori e decal</strong>: colore base, colori per parte, scritte e loghi. La livrea si vede nella vista laterale e viene applicata solo confermando il dialogo. Non è la posizione delle palette e non entra nella topologia.</p>

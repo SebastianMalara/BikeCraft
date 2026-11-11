@@ -26,7 +26,8 @@
     const offset = Math.min(160, window.innerHeight * 0.2);
     let current = sections[0].id;
     for (const section of sections) {
-      if (section.getBoundingClientRect().top <= offset) current = section.id;
+      // Anchor scrolling rounds fractional CSS pixels; include that rounding at the boundary.
+      if (section.getBoundingClientRect().top <= offset + 1) current = section.id;
     }
     // At the very bottom the last section is the useful location even when its
     // heading is above the offset, for example after a short final section.

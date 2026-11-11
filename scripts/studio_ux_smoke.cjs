@@ -4662,7 +4662,7 @@ async function captureConnectionReport(report, name, layout) {
 
 async function exerciseTandem(page) {
   await openPanel(page,'panel-cockpit','Enter');
-  await page.getByText('Tandem',{exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Tandem',{exact:true}).press('Enter');
   const entry = page.locator('#open-tandem');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio tandem'});
@@ -4710,7 +4710,7 @@ async function exerciseTandemConnectivity(page, layout) {
   const load = name => editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture(name)));
   const supported = await load('tandem-reference-frame.json');
   await openPanel(page,'panel-cockpit','Enter');
-  await page.getByText('Tandem',{exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Tandem',{exact:true}).press('Enter');
   const entry = page.locator('#open-tandem');
   const dialog = page.getByRole('dialog',{name:'Studio tandem'});
   const graph = dialog.locator('#tandem-connectivity');
@@ -4928,7 +4928,7 @@ async function exerciseTandemStudyDocument(page) {
   const current = await page.evaluate(() => window.__lastPreview.document);
   const undo = await page.locator('#undo-edit').isEnabled();
   await openPanel(page,'panel-cockpit','Enter');
-  await page.getByText('Tandem',{exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Tandem',{exact:true}).press('Enter');
   await page.locator('#open-tandem').press('Enter');
   const dialog=page.locator('#tandem-dialog');
   await dialog.locator('#tandem-plot').waitFor();
@@ -5396,7 +5396,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await cargo.getByText('Pose solved.', {exact:true}).waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-bakfiets');
-  await page.getByText('Tandem', {exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Tandem', {exact:true}).press('Enter');
   await page.locator('#open-tandem').press('Enter');
   const tandem = page.getByRole('dialog', {name:'Tandem study'});
   await tandem.locator('#tandem-plot').waitFor();

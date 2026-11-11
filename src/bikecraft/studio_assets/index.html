@@ -308,6 +308,24 @@
               <p id="topology-summary"></p>
               <section id="topology-presets" aria-labelledby="topology-presets-heading"></section>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
+              <section id="topology-studies" class="topology-studies" aria-labelledby="topology-studies-heading">
+                <h4 id="topology-studies-heading" data-l10n="topologyStudies.title">Studi di telai speciali</h4>
+                <p data-l10n="topologyStudies.help">Non sono preset: ogni studio lavora su una copia o su un proprio documento. Aprirlo non cambia il progetto.</p>
+                <div class="topology-study">
+                  <button id="topology-study-tandem" type="button" disabled aria-describedby="topology-study-tandem-help topology-study-tandem-local" data-l10n="topologyStudies.tandem">Tandem</button>
+                  <small id="topology-study-tandem-help" data-l10n="topologyStudies.tandemHelp">Due postazioni sul telaio aperto, con catena di sincronizzazione.</small>
+                  <small id="topology-study-tandem-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Disponibile nella copia locale di Studio: questa demo web non ha il servizio che valida e salva lo studio.</small>
+                </div>
+                <div class="topology-study">
+                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="topologyStudies.longJohn">Long John · cargo anteriore</button>
+                  <small id="topology-study-longjohn-help" data-l10n="topologyStudies.longJohnHelp">Cassone davanti al ciclista, secondo asse di sterzo e tirante.</small>
+                  <small id="topology-study-longjohn-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Disponibile nella copia locale di Studio: questa demo web non ha il servizio che valida e salva lo studio.</small>
+                </div>
+                <div class="topology-study">
+                  <button id="topology-study-longtail" type="button" disabled aria-describedby="topology-study-longtail-help" data-l10n="topologyStudies.longtail">Longtail · cargo posteriore</button>
+                  <small id="topology-study-longtail-help" data-l10n="topologyStudies.longtailHelp">Piano di carico dietro il ciclista; preset 26″ anteriore / 20″ posteriore. Solo geometria 2D.</small>
+                </div>
+              </section>
               <button id="open-beam-study" type="button" disabled data-l10n="beam.open">Apri studio beam</button>
               <details id="connectivity-details">
                 <summary data-l10n="connectivity.title">Collegamenti nominali</summary>
@@ -1412,6 +1430,63 @@
         <a id="tandem-freecad-download" class="button-link" hidden data-l10n="freecad.download">Scarica FCStd</a>
       </details>
       <p id="tandem-build-frame-only" class="dimension-hint" hidden data-l10n="special.buildFrameOnly">Per generare il CAD di studio, apri un documento telaio.</p>
+    </form>
+  </dialog>
+  <dialog id="longtail-dialog" aria-labelledby="longtail-title" aria-describedby="longtail-scope">
+    <form id="longtail-form" novalidate>
+      <h2 id="longtail-title" tabindex="-1" data-l10n="longtail.title">Studio longtail · cargo posteriore</h2>
+      <p id="longtail-scope" data-l10n="longtail.scope">Studio geometrico separato dal progetto: telaio e piano di carico propri. Nessun CAD, nessuna verifica strutturale; il piano non è un membro del telaio.</p>
+      <div class="actions">
+        <button id="longtail-use-preset" type="button" data-l10n="longtail.usePreset">Preset 26″ / 20″</button>
+        <button id="longtail-use-project" type="button" data-l10n="longtail.useProject">Parti dal telaio aperto</button>
+      </div>
+      <p id="longtail-source" role="status"></p>
+      <fieldset>
+        <legend data-l10n="longtail.wheels">Ruote</legend>
+        <div id="longtail-wheels" class="input-grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend data-l10n="longtail.deck">Piano posteriore</legend>
+        <div id="longtail-deck" class="input-grid"></div>
+      </fieldset>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary>
+        <div id="longtail-geometry" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.load">Inviluppo di carico (facoltativo)</summary>
+        <div id="longtail-load" class="input-grid"></div>
+      </details>
+      <div class="actions"><button id="longtail-calculate" class="primary" type="submit" data-l10n="longtail.calculate">Calcola longtail</button></div>
+      <p id="longtail-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <p id="longtail-status" role="status"></p>
+      <section id="longtail-result" aria-labelledby="longtail-result-heading" hidden>
+        <h3 id="longtail-result-heading" tabindex="-1" data-l10n="longtail.result">Risultato</h3>
+        <p id="longtail-wheels-summary"></p>
+        <p id="longtail-freshness" aria-live="polite"></p>
+        <p id="longtail-conflict" class="dialog-error" hidden data-l10n="longtail.conflict">Il piano interseca la ruota posteriore: conflitto geometrico, non una configurazione costruibile.</p>
+        <svg id="longtail-plot" class="longtail-plot" role="img" aria-label="Vista laterale dello studio longtail" data-l10n-aria-label="longtail.plot"></svg>
+        <dl class="metrics">
+          <div><dt data-l10n="longtail.metric.wheelbase">Interasse a terra</dt><dd id="longtail-metric-wheelbase">—</dd></div>
+          <div><dt data-l10n="longtail.metric.length">Lunghezza con il piano</dt><dd id="longtail-metric-length">—</dd></div>
+          <div><dt data-l10n="longtail.metric.deckTop">Piano all’asse posteriore</dt><dd id="longtail-metric-deckTop">—</dd></div>
+          <div><dt data-l10n="longtail.metric.overhang">Sbalzo posteriore</dt><dd id="longtail-metric-overhang">—</dd></div>
+          <div><dt data-l10n="longtail.metric.clearance">Distanza ruota–piano</dt><dd id="longtail-metric-clearance">—</dd></div>
+          <div><dt data-l10n="longtail.metric.bb">Altezza BB</dt><dd id="longtail-metric-bb">—</dd></div>
+          <div><dt data-l10n="longtail.metric.trail">Avancorsa</dt><dd id="longtail-metric-trail">—</dd></div>
+          <div><dt data-l10n="longtail.metric.pitch">Inclinazione a terra</dt><dd id="longtail-metric-pitch">—</dd></div>
+        </dl>
+      </section>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.document">Documento dello studio</summary>
+        <p data-l10n="longtail.documentHelp">Salva o riapri lo studio longtail con il suo telaio e il suo piano. Il progetto aperto non cambia.</p>
+        <label><span data-l10n="longtail.open">Apri studio longtail</span><input id="longtail-file" type="file" accept="application/json,.json"></label>
+        <div class="actions">
+          <button id="longtail-save" type="button" disabled data-l10n="longtail.save">Salva studio longtail</button>
+          <button id="longtail-export-svg" type="button" disabled data-l10n="longtail.exportSvg">Scarica vista SVG</button>
+        </div>
+      </details>
+      <div class="actions"><button id="longtail-close" type="button" data-l10n="common.close">Chiudi</button></div>
     </form>
   </dialog>
   <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">

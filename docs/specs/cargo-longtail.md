@@ -52,7 +52,7 @@ di validazione, non un avviso.
 
 ### Operazione core
 
-`project.longtail` è un'operazione pura, read-only, disponibile nel core nativo. Il percorso WASM usa lo stesso core Rust, ma non è stato ricompilato in questo incremento. Il payload
+`project.longtail` è un'operazione pura, read-only, disponibile nel core nativo e, dallo stesso core Rust ricompilato, nel motore WebAssembly di Studio (operazione in sola lettura del Worker). Il payload
 contiene `document` e `configuration`; non accetta altri campi. Il documento è un telaio BikeCraft
 (nativo o legacy), anche un assieme con `assembly_version`; le ruote vengono lette da
 `front_bsd`, `front_tire_height`, `rear_bsd`, `rear_tire_height`.
@@ -170,6 +170,16 @@ project_longtail(document=frame, configuration=study)
 
 `core_execute` espone la stessa operazione come `project.longtail`. Il core Python di riferimento
 non implementa l'operazione e risponde `native_operation`: CLI, MCP e WASM usano il core Rust.
+
+## Studio
+
+In **Topologia del telaio → Studi di telai speciali**, separati dai preset del telaio, ci sono **Tandem**, **Long John · cargo anteriore** e **Longtail · cargo posteriore**. Tandem e Long John aprono i loro dialoghi esistenti; Longtail apre questo studio. Un click non cambia il progetto: gli studi lavorano su una copia o su un proprio documento, e chiudendo il dialogo il focus torna alla voce di Topologia.
+
+Lo studio longtail parte dal **preset 26″ / 20″** (la fixture 559/406) oppure, su richiesta, da una copia del telaio aperto. Si modificano ruote (cerchi 406, 451, 507, 559, 584, 622 e altezza delle gomme), piano posteriore, inviluppo di carico facoltativo e, nel dettaglio avanzato, reach, stack, angolo sterzo, carro (400–699 mm), abbassamento BB e forcella. I limiti dei campi coincidono con quelli del core e del modello telaio; un valore rifiutato porta al campo, un piano davanti al movimento centrale è segnalato come long john, e il disegno conserva l'ultimo risultato valido. Le modifiche di geometria passano da `project.geometry` sul telaio di studio, poi `project.longtail` calcola il risultato.
+
+Il risultato mostra la vista laterale 2D con interasse, quota del piano all'asse e sbalzo, più interasse, lunghezza con il piano, distanza ruota–piano con stato testuale (libera, sotto il minimo, interferenza), altezza BB, avancorsa e inclinazione a terra. **Salva studio longtail** scarica `{"longtail_study_version": 1, "document": …, "configuration": …}`; **Apri studio longtail** lo ricontrolla e ricalcola. **Scarica vista SVG** esporta il disegno mostrato. Lo studio non è una topologia del telaio, non entra nel progetto e non genera CAD o verifiche strutturali.
+
+Nella demo web statica Longtail funziona interamente nel motore WebAssembly. Tandem e Long John restano elencati ma disattivati con la nota «Disponibile nella copia locale di Studio», perché validazione, salvataggio e CAD dei loro studi richiedono il servizio locale.
 
 ## Prove
 

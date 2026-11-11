@@ -22,6 +22,9 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
   immagini), component library e preferenze locali.
 - Guida utente italiana (`guide.html`) con indice interno, link Aiuto
   nell'header generato e rimando alla pagina Privacy.
+- Studio longtail (Topologia → Studi di telai speciali): calcolo
+  `project.longtail` nel motore WebAssembly, disegno 2D, salvataggio e
+  riapertura del file dello studio.
 
 ## Che cosa non è incluso
 
@@ -34,7 +37,7 @@ e un messaggio in italiano; non restituiscono un risultato simulato.
 | Export FreeCAD | Controlli nascosti; API `501`. |
 | Import BCAD e CSV | API `501`; usare Apri progetto JSON. |
 | Archivi condivisi, pubblici, relay | Nascosti; API `501`. |
-| Studi tandem, long-john, motore/batteria, beam | API `501`; il wizard può mostrare le voci tandem/long-john ma la conferma fallisce in modo esplicito. |
+| Studi tandem, long-john, motore/batteria, beam | API `501`; in Topologia Tandem e Long John sono disattivati con la nota «Disponibile nella copia locale di Studio». Il wizard può mostrare le voci tandem/long-john ma la conferma fallisce in modo esplicito. |
 | Archivio progetti remoto | Sostituito da localStorage: massimo 24 revisioni e 4 MB. |
 
 Il token incluso nel bundle è un identificatore fisso della demo, non un segreto

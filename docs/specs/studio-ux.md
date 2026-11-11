@@ -44,6 +44,12 @@ Il dock contiene dieci categorie: nove per bici e progetto, con **Topologia del 
 - **390 px e zoom.** Sotto 761 CSS px rimane visibile una palette per volta, ancorata in basso entro il 64% dell'altezza. Le altre restano aperte nel modello, conservano stato e scroll e si richiamano dal selettore **Palette aperte** o dal dock. Il selettore porta davanti la scelta prima di restituire il focus. Il corpo scorre sotto un'intestazione dimensionata sul contenuto, senza budget fisso di 54 px. Le posizioni desktop sopravvivono al passaggio stretto/largo; nessuno scorrimento orizzontale della pagina.
 - **Recupero.** Selezione nel disegno, convalida e collegamenti di recupero rivelano la palette e il campo pertinenti senza chiudere le altre. Trascinare una maniglia del telaio non apre palette.
 
+### Studi di telai speciali in Topologia
+
+La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Gli studi non sono preset: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Nella demo web statica Tandem e Long John sono disattivati con il motivo scritto; Longtail funziona in WebAssembly. [Studio longtail](cargo-longtail.md#studio)
+
+Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.
+
 ### Wizard bici
 
 Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo**; il dock contiene soltanto le dieci categorie. È un'azione, non una palette: apre un dialogo modale, non cambia le palette aperte e alla chiusura restituisce il focus a **Wizard**. Passaggi: uso, topologia, misure del ciclista, postura, riepilogo; tandem e cargo long john saltano ciclista e postura. Il progetto aperto cambia solo con **Conferma e crea** dal riepilogo; **Annulla**, Esc e ogni passaggio intermedio non chiamano il motore di calcolo e lasciano documento, cronologia e stato di salvataggio invariati. Contratto, valori e limiti: [Wizard bici](project-wizard.md#wizard-bici-versione-2).
