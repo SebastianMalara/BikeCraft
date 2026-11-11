@@ -1,0 +1,27 @@
+{
+  "format": "bikecraft-privacy-config-v1",
+  "policy": {
+    "status": "draft",
+    "version": null,
+    "updated_at": null,
+    "effective_at": null
+  },
+  "controller": {
+    "name": null,
+    "address": null,
+    "email": null,
+    "pec": null,
+    "privacy_contact": null
+  },
+  "hosting": {
+    "provider": null,
+    "role": null,
+    "server_location": null,
+    "logs_enabled": null,
+    "logs_fields": null,
+    "logs_retention": null,
+    "privacy_url": null,
+    "dpa": null
+  },
+  "notes": null
+}

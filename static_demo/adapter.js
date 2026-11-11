@@ -1,0 +1,765 @@
+/*
+ * BikeCraft Studio static demo adapter.
+ *
+ * The ordinary Studio expects a loopback Python service for bootstrap, the
+ * portable wizard, project archive and CAD jobs. This adapter keeps the
+ * browser-only workflow available from a plain static host:
+ *
+ *   - /api/project            -> static-demo-config.json (generated at build)
+ *   - /api/project-wizard     -> WebAssembly core, same draft/action contract
+ *   - /api/archive/*          -> this browser's localStorage
+ *   - /api/preview, /api/new, /api/front-end -> WebAssembly core
+ *   - CAD, BCAD/CSV import, shared archives and special studies fail with an
+ *     explicit message instead of pretending to work.
+ *
+ * It patches fetch and the Worker URL only. index.html and studio.js remain
+ * the source files; the build inserts this script before studio.js.
+ */
+(() => {
+  "use strict";
+
+  const CONTRACT_VERSION = 1;
+  const CONFIG_PATH = "static-demo-config.json";
+  const ARCHIVE_KEY = "bikecraft-static-demo-archive-v1";
+  const MAX_DOCUMENT_BYTES = 512_000;
+  const ARCHIVE_MAX_BYTES = 4_000_000;
+  const ARCHIVE_MAX_ENTRIES = 24;
+  const TOKEN_HEADER = "X-BikeCraft-Token";
+
+  const nativeFetch = window.fetch.bind(window);
+  const NativeWorker = window.Worker;
+
+  class DemoError extends Error {
+    constructor(status, message, code) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  }
+
+  function jsonResponse(status, body) {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  function failure(status, message, code) {
+    return jsonResponse(status, { error: message, ...(code ? { code } : {}) });
+  }
+
+  function requestPath(input) {
+    try {
+      return new URL(typeof input === "string" ? input : input.url, document.baseURI).pathname;
+    } catch {
+      return "";
+    }
+  }
+
+  async function requestBody(input, init) {
+    if (init.body !== undefined && init.body !== null) {
+      if (typeof init.body !== "string") throw new DemoError(422, "Corpo della richiesta non valido.");
+      try {
+        return JSON.parse(init.body);
+      } catch {
+        throw new DemoError(422, "Corpo della richiesta non valido.");
+      }
+    }
+    if (input instanceof Request) {
+      try {
+        return await input.json();
+      } catch {
+        throw new DemoError(422, "Corpo della richiesta non valido.");
+      }
+    }
+    return {};
+  }
+
+  // The build writes the bootstrap exactly once. Reuse it for /api/project and
+  // for the adapter's own WebAssembly engine.
+  let configPromise;
+  function config() {
+    if (!configPromise) {
+      configPromise = nativeFetch(new URL(CONFIG_PATH, document.baseURI), { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) throw new DemoError(503, "Configurazione della demo statica non disponibile.");
+          const data = await response.json();
+          if (!data || data.format !== "bikecraft-static-demo-v1" || !data.bootstrap) {
+            throw new DemoError(503, "Configurazione della demo statica non valida.");
+          }
+          return data.bootstrap;
+        })
+        .catch((error) => {
+          configPromise = undefined;
+          throw error instanceof DemoError ? error : new DemoError(503, "Configurazione della demo statica non disponibile.");
+        });
+    }
+    return configPromise;
+  }
+
+  let enginePromise;
+  function engine() {
+    if (!enginePromise) {
+      enginePromise = (async () => {
+        const bootstrap = await config();
+        const module = await import(new URL("wasm/bikecraft_wasm.js", document.baseURI).href);
+        await module.default();
+        return new module.Engine(bootstrap.core_resources_json);
+      })().catch((error) => {
+        enginePromise = undefined;
+        throw error instanceof DemoError
+          ? error
+          : new DemoError(503, "Motore WebAssembly non disponibile nella demo statica. Ricarica la pagina.");
+      });
+    }
+    return enginePromise;
+  }
+
+  let requestSequence = 0;
+  async function execute(operation, payload) {
+    const core = await engine();
+    let raw;
+    try {
+      raw = core.execute(JSON.stringify({
+        contract_version: CONTRACT_VERSION,
+        operation,
+        payload,
+        request_id: `static-${++requestSequence}`,
+      }));
+    } catch (error) {
+      throw new DemoError(422, error?.message || "Operazione del motore non riuscita.", "static_core");
+    }
+    let envelope;
+    try {
+      envelope = JSON.parse(raw);
+    } catch {
+      throw new DemoError(503, "Risposta del motore WebAssembly non leggibile.", "static_core");
+    }
+    if (envelope.contract_version !== CONTRACT_VERSION || envelope.ok !== true) {
+      const message = (envelope.errors || []).map((item) => item?.message).filter(Boolean).join("\n");
+      throw new DemoError(422, message || "Operazione rifiutata dal motore.", "static_core");
+    }
+    return envelope.result;
+  }
+
+  async function preview(document, view = "side") {
+    const core = await engine();
+    let envelope;
+    try {
+      envelope = JSON.parse(core.preview_switchable(JSON.stringify(document), view));
+    } catch {
+      throw new DemoError(503, "Anteprima WebAssembly non disponibile.", "static_preview");
+    }
+    if (envelope.contract_version !== CONTRACT_VERSION || envelope.ok !== true) {
+      const message = (envelope.errors || []).map((item) => item?.message).filter(Boolean).join("\n");
+      throw new DemoError(422, message || "Anteprima rifiutata dal motore.", "static_preview");
+    }
+    return envelope.result;
+  }
+
+  // --- Portable wizard contract (project_wizard.py, versions 1 and 2) ---------
+
+  const V1_STEPS = ["preset", "wheels", "geometry", "review"];
+  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb"];
+  const V1_WHEELS = { "700c": 622, "650b": 584, "26": 559 };
+  const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
+
+  const BIKE_STEPS = ["use", "topology", "rider", "posture", "review"];
+  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john"];
+  const UNAVAILABLE_USES = ["longtail", "folding"];
+  const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
+  const POSTURES = ["aero", "sport", "endurance", "upright"];
+  const RIDER_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
+  const POSTURE_TORSO_DEG = { aero: 30.0, sport: 40.0, endurance: 50.0, upright: 65.0 };
+  const USE_DEFAULTS = {
+    road: ["road", "diamond", "sport", null],
+    gravel: ["gravel", "diamond", "endurance", null],
+    mtb: ["rigid_mtb", "diamond", "endurance", null],
+    city: ["gravel", "step-through", "upright", null],
+    minivelo: ["blank", "diamond", "upright", null],
+    tandem: ["gravel", "diamond", "endurance", "tandem"],
+    long_john: ["gravel", "diamond", "upright", "bakfiets"],
+  };
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_FIELDS, "posture"];
+
+  function invalid(message) {
+    throw new DemoError(422, message, "wizard_invalid");
+  }
+
+  function plainObject(value, label) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} non valido.`);
+    return value;
+  }
+
+  function checkKeys(value, allowed, label) {
+    for (const key of Object.keys(value)) {
+      if (!allowed.includes(key)) invalid(`${label}: campo non riconosciuto (${key}).`);
+    }
+  }
+
+  function readName(value) {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== "string" || value.length > 120) invalid("Il nome del progetto non è valido.");
+    return value.trim() || null;
+  }
+
+  function readNumber(value, minimum, maximum, label) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < minimum || value > maximum) {
+      invalid(`${label} non valido.`);
+    }
+    return value;
+  }
+
+  function stripNulls(value) {
+    const result = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (item !== null && item !== undefined) result[key] = item;
+    }
+    return result;
+  }
+
+  function validateV1Answers(raw) {
+    const value = plainObject(raw || {}, "Risposte della procedura guidata");
+    checkKeys(value, ["preset", "name", "wheel_format", "reach_mm", "stack_mm"], "Risposte");
+    const answers = {
+      preset: value.preset ?? null,
+      name: readName(value.name),
+      wheel_format: value.wheel_format ?? null,
+      reach_mm: value.reach_mm ?? null,
+      stack_mm: value.stack_mm ?? null,
+    };
+    if (answers.preset !== null && !V1_PRESETS.includes(answers.preset)) invalid("Geometria iniziale non valida.");
+    if (answers.wheel_format !== null && !V1_WHEEL_FORMATS.includes(answers.wheel_format)) invalid("Formato ruote non valido.");
+    if (answers.reach_mm !== null) readNumber(answers.reach_mm, 100, 700, "Reach");
+    if (answers.stack_mm !== null) readNumber(answers.stack_mm, 200, 1000, "Stack");
+    return answers;
+  }
+
+  function validateV1Draft(raw) {
+    const draft = plainObject(raw, "Bozza della procedura guidata");
+    checkKeys(draft, ["wizard_version", "step", "answers"], "Bozza");
+    if (draft.wizard_version !== 1 || !V1_STEPS.includes(draft.step)) invalid("Bozza della procedura non valida.");
+    return { wizard_version: 1, step: draft.step, answers: validateV1Answers(draft.answers) };
+  }
+
+  async function resolveV1(values) {
+    const preset = values.preset || "blank";
+    let document = (await execute("project.new", { preset, name: values.name })).document;
+    const changes = {};
+    for (const key of ["reach", "stack"]) {
+      const value = values[`${key}_mm`];
+      if (value !== null) changes[key] = value;
+    }
+    if (values.wheel_format in V1_WHEELS) {
+      const bsd = V1_WHEELS[values.wheel_format];
+      changes.front_bsd = bsd;
+      changes.rear_bsd = bsd;
+    }
+    if (Object.keys(changes).length) {
+      document = (await execute("project.geometry", { document, changes })).document;
+    }
+    const geometry = document.geometry;
+    return {
+      document,
+      summary: {
+        preset,
+        name: geometry.name,
+        front_bsd_mm: geometry.front_bsd,
+        rear_bsd_mm: geometry.rear_bsd,
+        reach_mm: geometry.reach,
+        stack_mm: geometry.stack,
+      },
+    };
+  }
+
+  async function wizardActionV1(action, draft, answers, move) {
+    let state;
+    if (action === "start") {
+      if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
+      state = { wizard_version: 1, step: "preset", answers: validateV1Answers({}) };
+    } else {
+      state = validateV1Draft(draft);
+    }
+    let values = state.answers;
+    let step = V1_STEPS.indexOf(state.step);
+    if (action === "update") {
+      if (answers !== undefined && answers !== null) {
+        values = validateV1Answers({ ...values, ...plainObject(answers, "Risposte") });
+      }
+      const delta = { stay: 0, next: 1, back: -1 }[move];
+      step = Math.min(V1_STEPS.length - 1, Math.max(0, step + delta));
+    }
+    if (action === "confirm" && step !== V1_STEPS.length - 1) {
+      invalid("Rivedi il riepilogo della procedura prima di confermare.");
+    }
+    const { document, summary } = await resolveV1(values);
+    const result = {
+      draft: { wizard_version: 1, step: V1_STEPS[step], answers: stripNulls(values) },
+      summary,
+      next_step: step + 1 < V1_STEPS.length ? V1_STEPS[step + 1] : null,
+      previous_step: step ? V1_STEPS[step - 1] : null,
+    };
+    if (action === "confirm") result.document = document;
+    return result;
+  }
+
+  function validateBikeAnswers(raw) {
+    const value = plainObject(raw || {}, "Risposte della procedura guidata");
+    checkKeys(value, BIKE_ANSWER_KEYS, "Risposte");
+    const answers = {
+      use: value.use ?? null,
+      name: readName(value.name),
+      wheel_format: value.wheel_format ?? null,
+      topology: value.topology ?? null,
+      posture: value.posture ?? null,
+    };
+    for (const key of RIDER_FIELDS) answers[key] = value[key] ?? null;
+
+    if (answers.use !== null && !USES.includes(answers.use)) invalid("Uso della bici non valido.");
+    if (answers.topology !== null && !TOPOLOGIES.includes(answers.topology)) invalid("Topologia non valida.");
+    if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid("Postura non valida.");
+    const limits = {
+      thigh_mm: [100, 800, "Anca-ginocchio"],
+      shank_mm: [100, 800, "Ginocchio-caviglia"],
+      torso_mm: [120, 950, "Anca-spalla"],
+      upper_arm_mm: [80, 650, "Spalla-gomito"],
+      forearm_mm: [80, 650, "Gomito-presa"],
+    };
+    const given = RIDER_FIELDS.map((key) => answers[key] !== null);
+    if (given.some(Boolean) && !given.every(Boolean)) {
+      invalid("Inserisci tutte e cinque le misure del ciclista oppure lasciale tutte vuote.");
+    }
+    for (const [key, [minimum, maximum, label]] of Object.entries(limits)) {
+      if (answers[key] !== null) readNumber(answers[key], minimum, maximum, label);
+    }
+    if (answers.wheel_format !== null) {
+      if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
+      if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
+    }
+    const special = USE_DEFAULTS[answers.use || "gravel"][3];
+    if (special && (given.some(Boolean) || answers.posture !== null)) {
+      invalid("Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.");
+    }
+    return answers;
+  }
+
+  function validateBikeDraft(raw) {
+    const draft = plainObject(raw, "Bozza della procedura guidata");
+    checkKeys(draft, ["wizard_version", "step", "answers"], "Bozza");
+    if (draft.wizard_version !== 2 || !BIKE_STEPS.includes(draft.step)) invalid("Bozza della procedura non valida.");
+    return { wizard_version: 2, step: draft.step, answers: validateBikeAnswers(draft.answers) };
+  }
+
+  function bikeSteps(values) {
+    return USE_DEFAULTS[values.use || "gravel"][3] ? ["use", "topology", "review"] : BIKE_STEPS;
+  }
+
+  function topologyChanges(choice) {
+    if (choice === "diamond") return null;
+    if (choice === "step-through") return { omit_top_tube: true };
+    if (choice === "mixte") {
+      return {
+        omit_top_tube: true,
+        extra_tubes: [
+          { id: "longherone-destro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 0 }, diameter_mm: 16, wall_mm: 0.8 },
+          { id: "longherone-sinistro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 1 }, diameter_mm: 16, wall_mm: 0.8 },
+        ],
+      };
+    }
+    if (choice === "branched") {
+      return {
+        omit_top_tube: true,
+        omit_down_tube: true,
+        extra_tubes: [
+          { id: "montante-ramo", start: { tube: "bb_shell", fraction: 0.5 }, end: { tube: "trave-principale", fraction: 0.45 }, diameter_mm: 25.4, wall_mm: 1 },
+          { id: "trave-principale", start: { tube: "seat_tube", fraction: 0.7 }, end: { tube: "head_tube", fraction: 0.8 }, diameter_mm: 31.8, wall_mm: 1 },
+        ],
+      };
+    }
+    invalid("Scelta della topologia non valida.");
+  }
+
+  async function resolveBike(values) {
+    const use = values.use || "gravel";
+    const [preset, topologyDefault, postureDefault, special] = USE_DEFAULTS[use];
+    const topology = values.topology || topologyDefault;
+    let document = (await execute("project.new", { preset, name: values.name })).document;
+    const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
+    if (wheel) {
+      const bsd = wheel === "406" ? 406 : 451;
+      document = (await execute("project.geometry", {
+        document,
+        changes: { front_bsd: bsd, rear_bsd: bsd },
+      })).document;
+    }
+    const changes = topologyChanges(topology);
+    if (changes !== null) {
+      document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
+    }
+    const measured = values.thigh_mm !== null;
+    const posture = values.posture || (special ? null : postureDefault);
+    if (measured) {
+      const measurements = {};
+      for (const key of RIDER_FIELDS) measurements[key.slice(0, -3)] = values[key];
+      document = (await execute("project.fit.apply", {
+        document,
+        scheme: "rider-direct",
+        measurements,
+        target: "rider_anatomy",
+      })).document;
+    }
+    const savesRider = measured || values.posture !== null;
+    if (savesRider) {
+      const configuration = { ...(document.rider || {}) };
+      delete configuration.foot_motion;
+      configuration.torso_deg = POSTURE_TORSO_DEG[posture];
+      document = (await execute("assembly.rider", { document, configuration })).document;
+    }
+    const frame = "assembly_version" in document ? document.frame : document;
+    const geometry = frame.geometry;
+    const rider = savesRider ? document.rider : null;
+    const summary = {
+      use,
+      preset,
+      wheel_format: wheel,
+      name: geometry.name,
+      topology,
+      topology_default: topologyDefault,
+      posture,
+      posture_default: special ? null : postureDefault,
+      torso_deg: posture ? POSTURE_TORSO_DEG[posture] : null,
+      rider_measured: measured,
+      rider_saved: savesRider,
+      rider: rider ? Object.fromEntries(RIDER_FIELDS.map((key) => [key, rider[key]])) : null,
+      document_kind: "assembly_version" in document ? "assembly" : "frame",
+      special_study: special,
+      reach_mm: geometry.reach,
+      stack_mm: geometry.stack,
+      front_bsd_mm: geometry.front_bsd,
+      rear_bsd_mm: geometry.rear_bsd,
+    };
+    return { document, summary };
+  }
+
+  async function wizardActionV2(action, draft, answers, move) {
+    let state;
+    if (action === "start") {
+      if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
+      state = { wizard_version: 2, step: "use", answers: validateBikeAnswers({}) };
+    } else {
+      state = validateBikeDraft(draft);
+    }
+    let values = state.answers;
+    let steps = bikeSteps(values);
+    let current = steps.includes(state.step) ? state.step : steps[steps.length - 1];
+    if (action === "update") {
+      if (answers !== undefined && answers !== null) {
+        const patch = plainObject(answers, "Risposte");
+        checkKeys(patch, BIKE_ANSWER_KEYS, "Risposte");
+        // Validate the patch through the merged values below; merge first so
+        // null is an explicit clear, just like the Python contract.
+        const merged = { ...values, ...patch };
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"][3]) {
+          for (const key of [...RIDER_FIELDS, "posture"]) merged[key] = null;
+        }
+        values = validateBikeAnswers(merged);
+      }
+      steps = bikeSteps(values);
+      const index = steps.includes(current) ? steps.indexOf(current) : steps.length - 1;
+      const delta = { stay: 0, next: 1, back: -1 }[move];
+      current = steps[Math.min(steps.length - 1, Math.max(0, index + delta))];
+    }
+    if (action === "confirm" && current !== "review") {
+      invalid("Rivedi il riepilogo della procedura prima di confermare.");
+    }
+    const { document, summary } = await resolveBike(values);
+    const index = steps.indexOf(current);
+    const result = {
+      draft: { wizard_version: 2, step: current, answers: stripNulls(values) },
+      summary,
+      steps: [...steps],
+      uses: [...USES],
+      unavailable_uses: [...UNAVAILABLE_USES],
+      next_step: index + 1 < steps.length ? steps[index + 1] : null,
+      previous_step: index ? steps[index - 1] : null,
+    };
+    if (action === "confirm") result.document = document;
+    return result;
+  }
+
+  async function projectWizard(payload) {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) invalid("Richiesta della procedura guidata non valida.");
+    const allowed = ["action", "draft", "answers", "move", "version"];
+    for (const key of Object.keys(payload)) if (!allowed.includes(key)) invalid("Richiesta della procedura guidata non valida.");
+    const action = payload.action;
+    const move = payload.move ?? "stay";
+    const version = payload.version ?? 1;
+    if (!["start", "resume", "update", "confirm"].includes(action) || !["stay", "next", "back"].includes(move)) {
+      invalid("Azione o direzione della procedura non valida.");
+    }
+    if (action !== "update" && (payload.answers !== undefined && payload.answers !== null || move !== "stay")) {
+      invalid("Solo un aggiornamento può cambiare le risposte o spostarsi tra i passaggi.");
+    }
+    if (![1, 2].includes(version) || !Number.isInteger(version)) invalid("Versione della procedura non valida.");
+    const bike = (action === "start" && version === 2)
+      || (action !== "start" && payload.draft && payload.draft.wizard_version === 2);
+    return bike
+      ? wizardActionV2(action, payload.draft, payload.answers, move)
+      : wizardActionV1(action, payload.draft, payload.answers, move);
+  }
+
+  // --- Project archive in this browser ---------------------------------------
+
+  function canonicalJson(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+
+  async function sha256Hex(text) {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  function archiveRead() {
+    let raw;
+    try {
+      raw = localStorage.getItem(ARCHIVE_KEY);
+    } catch {
+      throw new DemoError(503, "Archivio locale non disponibile nel browser.", "archive_unavailable");
+    }
+    if (!raw) return { next_sequence: 1, entries: [] };
+    let state;
+    try {
+      state = JSON.parse(raw);
+    } catch {
+      throw new DemoError(503, "Archivio locale illeggibile. Cancella i dati del sito e riprova.", "archive_unavailable");
+    }
+    if (!state || !Number.isInteger(state.next_sequence) || !Array.isArray(state.entries)) {
+      throw new DemoError(503, "Archivio locale illeggibile. Cancella i dati del sito e riprova.", "archive_unavailable");
+    }
+    return state;
+  }
+
+  function archiveWrite(state) {
+    try {
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify(state));
+    } catch {
+      throw new DemoError(507, "Archivio della demo pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+    }
+  }
+
+  function archiveEntry(row) {
+    return {
+      revision: row.revision,
+      name: row.name,
+      archived_at: row.archived_at,
+      kind: row.kind,
+    };
+  }
+
+  async function archiveSave(payload) {
+    if (!payload || Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "document")) {
+      throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+    }
+    if (!payload.document || typeof payload.document !== "object" || Array.isArray(payload.document)) {
+      throw new DemoError(422, "Il progetto da archiviare deve essere un oggetto JSON.", "archive_invalid");
+    }
+    const normalized = (await preview(payload.document, "side")).document;
+    const raw = new TextEncoder().encode(canonicalJson(normalized));
+    if (raw.length > MAX_DOCUMENT_BYTES) {
+      throw new DemoError(422, "Il progetto supera il limite di 512 kB dell'archivio.", "archive_invalid");
+    }
+    const revision = await sha256Hex(canonicalJson(normalized));
+    const state = archiveRead();
+    const existing = state.entries.find((row) => row.revision === revision);
+    if (existing) return { entry: archiveEntry(existing), created: false };
+    const frame = normalized.frame && typeof normalized.frame === "object" ? normalized.frame : normalized;
+    const name = frame?.geometry?.name;
+    if (typeof name !== "string" || !name) throw new DemoError(422, "Il progetto non ha un nome valido.", "archive_invalid");
+    const kind = "assembly_version" in normalized ? "assembly" : "frame";
+    const stored = new TextDecoder().decode(raw);
+    const bytes = state.entries.reduce((total, row) => total + new TextEncoder().encode(row.document).length, 0);
+    if (state.entries.length >= ARCHIVE_MAX_ENTRIES || bytes + raw.length > ARCHIVE_MAX_BYTES) {
+      throw new DemoError(507, "Archivio della demo pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+    }
+    const row = {
+      sequence: state.next_sequence,
+      revision,
+      name,
+      name_search: name.toLocaleLowerCase(),
+      kind,
+      archived_at: new Date().toISOString(),
+      document: stored,
+    };
+    state.next_sequence += 1;
+    state.entries.push(row);
+    archiveWrite(state);
+    return { entry: archiveEntry(row), created: true };
+  }
+
+  function archiveList(payload) {
+    for (const key of Object.keys(payload)) {
+      if (!["query", "limit", "before"].includes(key)) throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+    }
+    const query = payload.query ?? "";
+    const before = payload.before ?? null;
+    const limit = payload.limit ?? 20;
+    if (typeof query !== "string" || query.length > 120) throw new DemoError(422, "La ricerca può contenere fino a 120 caratteri.", "archive_invalid");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new DemoError(422, "La pagina deve contenere da 1 a 50 revisioni.", "archive_invalid");
+    if (before !== null && (!Number.isInteger(before) || before < 1)) throw new DemoError(422, "Pagina dell'archivio non valida.", "archive_invalid");
+    const needle = query.trim().toLocaleLowerCase();
+    const rows = archiveRead().entries
+      .filter((row) => (before === null || row.sequence < before) && row.name_search.includes(needle))
+      .sort((left, right) => right.sequence - left.sequence);
+    return {
+      entries: rows.slice(0, limit).map(archiveEntry),
+      next_before: rows.length > limit ? rows[limit - 1].sequence : null,
+    };
+  }
+
+  function archiveGet(payload) {
+    if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "revision")) {
+      throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+    }
+    const revision = payload.revision;
+    if (typeof revision !== "string" || !/^[0-9a-f]{64}$/.test(revision)) {
+      throw new DemoError(422, "Identificatore di revisione non valido.", "archive_invalid");
+    }
+    const row = archiveRead().entries.find((entry) => entry.revision === revision);
+    if (!row) throw new DemoError(404, "Revisione non trovata nell'archivio.", "archive_missing");
+    let document;
+    try {
+      document = JSON.parse(row.document);
+    } catch {
+      throw new DemoError(503, "La revisione archiviata non è leggibile.", "archive_unavailable");
+    }
+    return { entry: archiveEntry(row), document };
+  }
+
+  // --- Explicitly unavailable host features --------------------------------
+  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile nella demo statica. Serve SolidCraft/FreeCAD con il servizio locale.";
+  const HOST_MESSAGE = "Funzione del servizio locale non disponibile nella demo statica. Usa la versione completa di BikeCraft.";
+  const IMPORT_MESSAGE = "Importazione BCAD/CSV non disponibile nella demo statica. Apri un progetto JSON oppure usa la versione completa.";
+  const SPECIAL_MESSAGE = "Studi tandem, long-john, motore/batteria e beam non disponibili nella demo statica.";
+  const SHARE_MESSAGE = "Archivio condiviso e pubblico non disponibile nella demo statica.";
+
+  const DISABLED = {
+    "/api/build": CAD_MESSAGE,
+    "/api/build/start": CAD_MESSAGE,
+    "/api/build/status": CAD_MESSAGE,
+    "/api/build/cancel": CAD_MESSAGE,
+    "/api/build/retry": CAD_MESSAGE,
+    "/api/freecad-build": CAD_MESSAGE,
+    "/api/beam-build": SPECIAL_MESSAGE,
+    "/api/beam-document": SPECIAL_MESSAGE,
+    "/api/tandem-document": SPECIAL_MESSAGE,
+    "/api/bakfiets-document": SPECIAL_MESSAGE,
+    "/api/power-unit-document": SPECIAL_MESSAGE,
+    "/api/import-bcad": IMPORT_MESSAGE,
+    "/api/import-csv": IMPORT_MESSAGE,
+    "/api/shared-archive/search": SHARE_MESSAGE,
+    "/api/shared-archive/fetch": SHARE_MESSAGE,
+    "/api/public-archive/search": SHARE_MESSAGE,
+    "/api/public-archive/fetch": SHARE_MESSAGE,
+    "/api/public-archive/publish": SHARE_MESSAGE,
+    "/api/public-archive/unpublish": SHARE_MESSAGE,
+  };
+
+  async function handleApi(path, method, headers, input, init) {
+    const bootstrap = await config();
+    if (path === "/api/project") {
+      if (method !== "GET") return failure(404, "Risorsa non trovata.", "not_found");
+      return jsonResponse(200, bootstrap);
+    }
+    if (new Headers(headers || {}).get(TOKEN_HEADER) !== bootstrap.token) {
+      return failure(403, "Sessione locale non valida. Ricarica l'editor.", "invalid_session");
+    }
+    if (DISABLED[path]) {
+      if (method !== "POST" && path !== "/api/build/status") return failure(404, "Risorsa non trovata.", "not_found");
+      return failure(501, DISABLED[path], "static_unavailable");
+    }
+    if (method !== "POST") return failure(404, "Risorsa non trovata.", "not_found");
+    const payload = await requestBody(input, init);
+    if (path === "/api/project-wizard") return jsonResponse(200, await projectWizard(payload));
+    if (path === "/api/archive/save") return jsonResponse(200, await archiveSave(payload));
+    if (path === "/api/archive/list") return jsonResponse(200, archiveList(payload));
+    if (path === "/api/archive/get") return jsonResponse(200, archiveGet(payload));
+    if (path === "/api/new") {
+      const preset = payload.preset ?? "blank";
+      const name = payload.name ?? null;
+      const created = await execute("project.new", { preset, name });
+      return jsonResponse(200, await preview(created.document, payload.view || "side"));
+    }
+    if (path === "/api/preview") {
+      const result = await execute("project.geometry", {
+        document: payload.document,
+        changes: payload.changes ?? {},
+        wheel_changes: payload.wheel_changes ?? {},
+        mode: payload.control_mode,
+        values: payload.controls,
+        constraints: payload.constraints,
+        front_end_changes: payload.front_end_changes ?? {},
+        brake_changes: payload.brake_changes ?? {},
+      });
+      return jsonResponse(200, await preview(result.document, payload.view || "side"));
+    }
+    if (path === "/api/front-end") {
+      const result = await execute("assembly.front_end", { document: payload.document });
+      return jsonResponse(200, await preview(result.document, payload.view || "side"));
+    }
+    return failure(404, "Risorsa non trovata.", "not_found");
+  }
+
+  window.fetch = async (input, init = {}) => {
+    const path = requestPath(input);
+    if (!path.startsWith("/api/")) return nativeFetch(input, init);
+    try {
+      return await handleApi(path, (init.method || "GET").toUpperCase(), init.headers, input, init);
+    } catch (error) {
+      if (error instanceof DemoError) return failure(error.status, error.message, error.code);
+      return failure(500, "Errore della demo statica. Ricarica la pagina.", "static_error");
+    }
+  };
+
+  // Studio's core client asks for the absolute /core-worker.js. Resolve the
+  // same file next to the generated index so the bundle can live in a folder.
+  function StaticDemoWorker(url, options) {
+    const text = String(url);
+    if (text === "/core-worker.js" || text.endsWith("/core-worker.js")) {
+      url = new URL("core-worker.js", document.baseURI).href;
+    }
+    return new NativeWorker(url, options);
+  }
+  StaticDemoWorker.prototype = NativeWorker.prototype;
+  Object.setPrototypeOf(StaticDemoWorker, NativeWorker);
+  window.Worker = StaticDemoWorker;
+
+  function installBanner() {
+    if (document.getElementById("static-demo-banner")) return;
+    const banner = document.createElement("aside");
+    banner.id = "static-demo-banner";
+    banner.className = "static-demo-banner";
+    banner.setAttribute("role", "note");
+    const title = document.createElement("strong");
+    title.textContent = "Demo statica";
+    const detail = document.createElement("span");
+    detail.textContent = " Modifiche e anteprima restano nel browser. 3D/CAD, import BCAD/CSV, archivi condivisi e studi tandem/long-john non sono inclusi.";
+    const privacy = document.createElement("a");
+    privacy.href = new URL("privacy.html", document.baseURI).href;
+    privacy.textContent = "Privacy e dati locali";
+    banner.append(title, detail, document.createElement("br"), privacy);
+    document.body.prepend(banner);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installBanner, { once: true });
+  } else {
+    installBanner();
+  }
+})();

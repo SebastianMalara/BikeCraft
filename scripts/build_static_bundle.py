@@ -1,0 +1,564 @@
+#!/usr/bin/env python3
+"""Build the static BikeCraft Studio demo bundle.
+
+The bundle keeps the real Studio files and the real WebAssembly engine. It
+replaces only the host boundary: a generated config carries the data that the
+Python server normally returns at /api/project, and a small adapter implements
+the portable wizard and the browser-local project archive. CAD, BCAD/CSV
+imports, shared archives and special study documents fail explicitly.
+
+The script is deliberately stdlib-only. It invokes the pinned native core CLI
+to obtain the bootstrap document/presets and the catalog identity, then copies
+the assets declared by bikecraft.studio.ASSETS. No local path or secret is
+written into the bundle; manifest.json records the commit, tool versions and a
+SHA-256 for every file.
+
+Usage:
+    python scripts/build_static_bundle.py
+    python scripts/build_static_bundle.py --build-core --build-wasm
+    python scripts/build_static_bundle.py --out dist/bikecraft-static
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+REFERENCE_COMMIT = "cb0543746cf1b91bfa172ad27185c2326a6bf0a8"
+BUNDLE_FORMAT = "bikecraft-static-bundle-v1"
+CONFIG_FORMAT = "bikecraft-static-demo-v1"
+STATIC_TOKEN = "static-demo-no-server"
+FORBIDDEN = ("/private/tmp", "/Users/", "/Volumes/", "BIKECRAFT_CORE_BINARY", "BIKECRAFT_WASM_BINDGEN")
+COMPILED = ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm")
+PRIVACY_FILES = ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json")
+PRIVACY_REQUIRED = (
+    ("controller.name", "nome del titolare"),
+    ("controller.address", "indirizzo del titolare"),
+    ("controller.email", "email o contatto privacy"),
+    ("hosting.provider", "fornitore di hosting"),
+    ("hosting.role", "ruolo del fornitore"),
+    ("hosting.server_location", "sede o regione del server"),
+    ("hosting.logs_enabled", "presenza dei log"),
+    ("hosting.privacy_url", "informativa del fornitore"),
+    ("hosting.dpa", "accordo sul trattamento"),
+    ("policy.version", "versione della policy"),
+    ("policy.updated_at", "data di aggiornamento"),
+    ("policy.effective_at", "data di decorrenza"),
+)
+
+
+class BuildError(RuntimeError):
+    pass
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def git(source: Path, *args: str) -> str:
+    completed = subprocess.run(
+        ["git", "-C", str(source), *args],
+        capture_output=True, text=True, check=False,
+    )
+    if completed.returncode:
+        raise BuildError(f"git {' '.join(args)} failed: {completed.stderr.strip()}")
+    return completed.stdout.strip()
+
+
+def run_version(command: list[str]) -> str:
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, check=False, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unavailable"
+    if completed.returncode:
+        return "unavailable"
+    return (completed.stdout or completed.stderr).splitlines()[0].strip()
+
+
+def rust_remap_flags() -> str:
+    """Keep the Homebrew Rust toolchain and cargo registry paths out of WASM."""
+    prefixes = {str(Path.home())}
+    try:
+        prefixes.add(str(Path.home().resolve()))
+    except OSError:
+        pass
+    try:
+        sysroot = Path(subprocess.check_output(["rustc", "--print", "sysroot"], text=True, timeout=20).strip())
+        prefixes.add(str(sysroot.parents[2]))
+    except (OSError, subprocess.SubprocessError, IndexError):
+        pass
+    flags = [f"--remap-path-prefix={prefix}=/build/home" for prefix in sorted(prefixes) if prefix]
+    return " ".join(flags)
+
+
+def parse_assets(source: Path) -> dict[str, tuple[str, str]]:
+    studio = source / "src" / "bikecraft" / "studio.py"
+    tree = ast.parse(studio.read_text(encoding="utf-8"), filename=str(studio))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "ASSETS" for target in node.targets
+        ):
+            assets = ast.literal_eval(node.value)
+            if not isinstance(assets, dict) or "/" not in assets:
+                break
+            for url, item in assets.items():
+                if not (isinstance(url, str) and isinstance(item, tuple) and len(item) == 2
+                        and all(isinstance(part, str) for part in item)):
+                    raise BuildError(f"Unexpected ASSETS entry: {url!r}")
+                relative = Path(item[0])
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise BuildError(f"Unsafe asset path: {item[0]!r}")
+            return assets
+    raise BuildError("Could not read ASSETS from src/bikecraft/studio.py")
+
+
+def run_core(binary: Path, catalog: Path, operation: str, payload: dict) -> dict:
+    request = {
+        "contract_version": 1,
+        "operation": operation,
+        "payload": payload,
+        "request_id": f"bundle-{operation}",
+    }
+    completed = subprocess.run(
+        [str(binary), "--catalog", str(catalog)],
+        input=json.dumps(request, separators=(",", ":"), ensure_ascii=True) + "\n",
+        capture_output=True, text=True, check=False, timeout=30,
+    )
+    if completed.returncode:
+        raise BuildError(f"Native core failed for {operation}: {completed.stderr.strip() or completed.returncode}")
+    lines = [line for line in completed.stdout.splitlines() if line.strip()]
+    if len(lines) != 1:
+        raise BuildError(f"Native core returned {len(lines)} lines for {operation}")
+    try:
+        envelope = json.loads(lines[0])
+    except ValueError as exc:
+        raise BuildError(f"Native core returned invalid JSON for {operation}") from exc
+    if envelope.get("ok") is not True or not isinstance(envelope.get("result"), dict):
+        raise BuildError(f"Native core rejected {operation}: {envelope.get('errors')}")
+    if envelope.get("contract_version") != 1:
+        raise BuildError("Native core contract version mismatch")
+    return envelope
+
+
+def _defined(value) -> bool:
+    return value is not None and value != "" and (not isinstance(value, str) or value.strip() != "")
+
+
+def load_privacy_config(source: Path, path: str | None = None) -> tuple[dict, dict]:
+    config_path = Path(path).resolve() if path else source / "static_demo" / "privacy-config.json"
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise BuildError(f"Privacy configuration unreadable: {config_path}") from error
+    if not isinstance(config, dict) or config.get("format") != "bikecraft-privacy-config-v1":
+        raise BuildError("Privacy configuration has the wrong format")
+    policy = config.get("policy")
+    controller = config.get("controller")
+    hosting = config.get("hosting")
+    if not all(isinstance(part, dict) for part in (policy, controller, hosting)):
+        raise BuildError("Privacy configuration must contain policy, controller and hosting objects")
+    status = policy.get("status")
+    if status not in ("draft", "final"):
+        raise BuildError("Privacy policy.status must be draft or final")
+    if hosting.get("logs_enabled") not in (None, True, False):
+        raise BuildError("Privacy hosting.logs_enabled must be true, false or null")
+    missing = [label for path_name, label in PRIVACY_REQUIRED if not _defined(_at(config, path_name))]
+    if _defined(hosting.get("logs_enabled")) and hosting.get("logs_enabled") is True:
+        if not _defined(hosting.get("logs_fields")):
+            missing.append("campi dei log")
+        if not _defined(hosting.get("logs_retention")):
+            missing.append("conservazione dei log")
+    if status == "final" and missing:
+        raise BuildError(
+            "Privacy configuration is marked final but is missing: " + ", ".join(missing)
+        )
+    meta = {
+        "page": "privacy.html",
+        "config": "privacy-config.json",
+        "policy_status": status,
+        "complete": status == "final" and not missing,
+        "missing_fields": len(missing),
+    }
+    return config, meta
+
+
+def _at(value, path_name):
+    current = value
+    for key in path_name.split("."):
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
+    catalog_path = source / "src" / "bikecraft" / "data" / "catalog.json"
+    catalog_bytes = catalog_path.read_bytes()
+    catalog = json.loads(catalog_bytes)
+    if not isinstance(catalog.get("tubes"), list):
+        raise BuildError("catalog.json has no tubes array")
+    presets_envelope = run_core(core_binary, catalog_path, "project.presets", {})
+    new_envelope = run_core(core_binary, catalog_path, "project.new", {"preset": "blank", "name": None})
+    document = new_envelope["result"].get("document")
+    if not isinstance(document, dict) or "geometry" not in document:
+        raise BuildError("Native core did not return a blank document")
+
+    catalog_sha256 = sha256_bytes(catalog_bytes)
+    host_sha256 = (new_envelope.get("host_adapter") or {}).get("catalog_sha256")
+    if host_sha256 != catalog_sha256:
+        raise BuildError("Native core read a different catalog identity")
+    engine = new_envelope.get("engine") or {}
+    generator_versions = new_envelope.get("generator_versions")
+    if engine.get("id") != "rust-native" or not isinstance(generator_versions, dict):
+        raise BuildError("Unexpected native core identity")
+
+    resources_json = json.dumps(
+        {"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False,
+    )
+    bootstrap = {
+        "token": STATIC_TOKEN,
+        "shared_archive_enabled": False,
+        "tubes": catalog["tubes"],
+        "catalog_references": {
+            "components": catalog.get("components", []),
+            "sources": [
+                {"id": item["id"], "title": item["title"], "url": item.get("url")}
+                for item in catalog.get("sources", [])
+            ],
+        },
+        "presets": presets_envelope["result"]["presets"],
+        "document": document,
+        "core": {
+            "contract_version": new_envelope["contract_version"],
+            "engine_version": engine["version"],
+            "generator_versions": generator_versions,
+        },
+        "core_resources_json": resources_json,
+        "core_resources_sha256": sha256_bytes(resources_json.encode()),
+        "catalog_sha256": catalog_sha256,
+        "demo": {"mode": "static", "host_api": False, "generation_3d": False},
+    }
+    core_meta = {
+        "contract_version": new_envelope["contract_version"],
+        "engine_id": engine["id"],
+        "engine_version": engine["version"],
+        "generator_versions": generator_versions,
+        "catalog_sha256": catalog_sha256,
+        "core_binary_sha256": sha256_file(core_binary),
+    }
+    return bootstrap, core_meta, catalog
+
+
+def rewrite_index(source_index: str) -> str:
+    replacements = [
+        (
+            '<link rel="stylesheet" href="/studio.css">',
+            '<link rel="stylesheet" href="studio.css">\n  <link rel="stylesheet" href="static-demo.css">',
+        ),
+        (
+            '<script src="/studio.js" type="module"></script>',
+            '<script src="static-demo-adapter.js"></script>\n  <script src="studio.js" type="module"></script>',
+        ),
+        ('href="/miter-cnc-example.json"', 'href="miter-cnc-example.json"'),
+        ('href="/miter-cnc-drill-example.json"', 'href="miter-cnc-drill-example.json"'),
+        ("<title>BikeCraft Studio</title>", "<title>BikeCraft Studio · demo statica</title>"),
+    ]
+    result = source_index
+    for old, new in replacements:
+        count = result.count(old)
+        if count != 1:
+            raise BuildError(f"index.html replacement expected once, found {count}: {old[:60]!r}")
+        result = result.replace(old, new)
+    result = result.replace(
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n  <meta name="bikecraft-demo" content="static-no-server">',
+        1,
+    )
+    if result.index("static-demo-adapter.js") > result.index("studio.js"):
+        raise BuildError("Static adapter must load before studio.js")
+    tools_marker = '<div class="topbar-tools">'
+    if result.count(tools_marker) != 1:
+        raise BuildError("index.html must contain exactly one topbar-tools block")
+    result = result.replace(
+        tools_marker,
+        tools_marker + '\n      <a class="static-demo-privacy-link" href="privacy.html">Privacy e dati locali</a>',
+        1,
+    )
+    return result
+
+
+def worker_relative(source: bytes) -> bytes:
+    text = source.decode("utf-8")
+    absolute = text.count('"/wasm/')
+    if absolute != 2:
+        raise BuildError(f"core-worker.js: expected 2 absolute /wasm/ imports, found {absolute}")
+    text = text.replace('import("/wasm/bikecraft_wasm.js")', 'import("./wasm/bikecraft_wasm.js")')
+    text = text.replace('const path = "/wasm/bikecraft_sheet_pdf.js";', 'const path = "./wasm/bikecraft_sheet_pdf.js";')
+    if '"/wasm/' in text:
+        raise BuildError("core-worker.js still has absolute /wasm/ imports")
+    return text.encode("utf-8")
+
+
+def readme(commit: str) -> str:
+    return f"""BikeCraft Studio - demo statica (bundle {BUNDLE_FORMAT})
+
+Commit di origine: {commit}
+Nessun server Python e nessuna API: il bootstrap e' in static-demo-config.json,
+il wizard e l'archivio locale girano nel browser con il motore WebAssembly.
+
+Avvio locale
+------------
+  node serve-static.mjs
+  Apri http://127.0.0.1:8769/
+
+Serve Node.js 18 o successivo. Il server incluso imposta application/wasm,
+text/javascript, CSP e worker-src 'self'. Puoi anche pubblicare questa cartella
+su un host statico che serva .wasm come application/wasm; il bundle deve stare
+alla radice del sito (index.html, studio.js e wasm/ allo stesso livello).
+
+Incluso
+-------
+- Modifica della geometria, anteprima SVG, viste laterale/dall'alto/cockpit.
+- Wizard bici e procedura guidata classica, con motore WebAssembly.
+- Apri/Salva progetto JSON, archivio locale del browser, copia cifrata locale.
+- Export disegno SVG/PDF/DXF e immagini prodotti dal browser.
+
+Non incluso (messaggio esplicito, nessun falso successo)
+--------------------------------------------------------
+- Generazione 3D, file SolidCraft/STEP, FreeCAD.
+- Import BCAD/CSV (richiede i parser host Python).
+- Archivi condivisi o pubblici e relay.
+- Studi tandem, long-john, motore/batteria e beam.
+- Tandem e long-john restano selezionabili nel wizard ma la richiesta viene
+  rifiutata con un messaggio esplicito.
+
+Dati e privacy
+--------------
+Apri privacy.html per l'informativa provvisoria e l'inventario reale di
+localStorage/sessionStorage. Non ci sono tracker, analytics, cookie di
+profilazione, fingerprinting o geo-IP; le richieste di rete sono solo GET di
+file statici. L'archivio progetti usa localStorage di questo browser e non
+viene inviato nulla. Salva i JSON che vuoi conservare. La demo non contiene
+segreti, token di servizio o percorsi locali. Titolare e hosting sono in
+privacy-config.json e restano "Da definire" finché non vengono compilati.
+manifest.json elenca commit, versioni degli strumenti e SHA-256 di ogni file.
+"""
+
+
+def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: dict,
+                 wasm_bindgen: str, worker_source: bytes, privacy_meta: dict) -> dict:
+    files = []
+    for path in sorted(out.rglob("*")):
+        if not path.is_file() or path.name == "manifest.json":
+            continue
+        relative = path.relative_to(out).as_posix()
+        files.append({"path": relative, "bytes": path.stat().st_size, "sha256": sha256_file(path)})
+    compiled = [
+        item for item in files
+        if item["path"] in COMPILED
+    ]
+    worker_copy = out / "core-worker.js"
+    return {
+        "format": BUNDLE_FORMAT,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "source": {
+            "repository": "BikeCraft",
+            "commit": commit,
+            "tracked_worktree_clean": bool(git(source, "status", "--porcelain", "--untracked-files=no") == ""),
+        },
+        "builder": {
+            "command": "python3 scripts/build_static_bundle.py --build-core --build-wasm",
+            "python": sys.version.split()[0],
+            "node": run_version(["node", "--version"]),
+            "rustc": run_version(["rustc", "--version"]),
+            "cargo": run_version(["cargo", "--version"]),
+            "wasm_bindgen": wasm_bindgen,
+        },
+        "engine": {**core_meta, "runtime_engine_id": "rust-wasm"},
+        "privacy": privacy_meta,
+        "compiled_assets": [
+            {**item, "source_commit": commit, "wasm_bindgen": wasm_bindgen,
+             "producer": "cargo build --release --locked --target wasm32-unknown-unknown -p bikecraft-wasm -p bikecraft-sheet-pdf"}
+            for item in compiled
+        ],
+        "transforms": [{
+            "path": "core-worker.js",
+            "source_sha256": sha256_bytes(worker_source),
+            "output_sha256": sha256_file(worker_copy),
+            "description": "absolute /wasm/ imports made relative to the bundle folder",
+        }],
+        "assets": {
+            url: {"path": item[0], "media": item[1]}
+            for url, item in sorted(assets.items())
+        },
+        "files": files,
+        "totals": {"files": len(files), "bytes": sum(item["bytes"] for item in files)},
+        "limits": {
+            "host_api": False,
+            "generation_3d": False,
+            "bcad_csv_import": False,
+            "shared_archives": False,
+            "special_studies": False,
+            "project_archive": "localStorage",
+            "archive_max_bytes": 4_000_000,
+            "archive_max_entries": 24,
+        },
+    }
+
+
+def scan_bundle(out: Path) -> None:
+    for path in out.rglob("*"):
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        for needle in FORBIDDEN:
+            if needle.encode() in data:
+                raise BuildError(
+                    f"{path.relative_to(out)} contains a forbidden local path marker. "
+                    "Rebuild the WASM with --build-wasm so the pinned remap flags apply."
+                )
+        if path.name == "static-demo-adapter.js" and b"/api/" not in data:
+            raise BuildError("static-demo-adapter.js does not expose the API adapter")
+
+
+def build(args: argparse.Namespace) -> Path:
+    source = Path(args.source).resolve()
+    if not (source / "src" / "bikecraft" / "studio.py").is_file():
+        raise BuildError(f"Not a BikeCraft checkout: {source}")
+    commit = git(source, "rev-parse", "HEAD")
+    if args.expect_commit and not args.allow_commit and commit != args.expect_commit:
+        raise BuildError(f"Checkout is {commit}, expected {args.expect_commit}. Use --allow-commit to override.")
+
+    if args.build_core:
+        print("Building native core CLI...")
+        subprocess.run(["cargo", "build", "--release", "--locked", "-p", "bikecraft-core-cli"],
+                       cwd=source, check=True)
+    if args.build_wasm:
+        print("Building WebAssembly assets...")
+        env = dict(os.environ)
+        if args.wasm_bindgen:
+            env["BIKECRAFT_WASM_BINDGEN"] = args.wasm_bindgen
+        remap = rust_remap_flags()
+        if remap:
+            env["RUSTFLAGS"] = " ".join(filter(None, [env.get("RUSTFLAGS", ""), remap]))
+        subprocess.run([sys.executable, "scripts/build_wasm.py"], cwd=source, env=env, check=True)
+
+    core_binary = Path(args.core_binary).resolve() if args.core_binary else source / "target" / "release" / "bikecraft-core-cli"
+    if not core_binary.is_file():
+        raise BuildError(f"Native core CLI missing: {core_binary}. Run with --build-core.")
+    wasm_dir = source / "src" / "bikecraft" / "studio_assets" / "wasm"
+    for name in COMPILED:
+        if not (wasm_dir / Path(name).name).is_file():
+            raise BuildError(f"WASM asset missing: {name}. Run with --build-wasm.")
+
+    assets = parse_assets(source)
+    bootstrap, core_meta, _catalog = make_bootstrap(source, core_binary)
+    _privacy_config, privacy_meta = load_privacy_config(source, args.privacy_config)
+
+    out = Path(args.out).resolve() if args.out else source / "dist" / "bikecraft-static"
+    if out == source or out == Path("/") or out == Path.home():
+        raise BuildError("Refusing to build over the checkout, root or home directory")
+    if out.exists() and any(out.iterdir()) and not (out / "manifest.json").is_file() and not args.overwrite:
+        raise BuildError(f"Output directory is not empty and is not a previous bundle: {out}. Use --overwrite.")
+
+    temp = out.parent / f".{out.name}.tmp-{os.getpid()}"
+    if temp.exists():
+        shutil.rmtree(temp)
+    temp.mkdir(parents=True)
+    try:
+        asset_dir = source / "src" / "bikecraft" / "studio_assets"
+        worker_source = (asset_dir / "core-worker.js").read_bytes()
+        for url, (relative, _media) in sorted(assets.items()):
+            if url == "/":
+                continue
+            data = (asset_dir / relative).read_bytes()
+            if relative == "core-worker.js":
+                data = worker_relative(data)
+            target = temp / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        (temp / "index.html").write_text(rewrite_index((asset_dir / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
+        shutil.copyfile(source / "static_demo" / "adapter.js", temp / "static-demo-adapter.js")
+        shutil.copyfile(source / "static_demo" / "demo.css", temp / "static-demo.css")
+        shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
+        for name in PRIVACY_FILES:
+            shutil.copyfile(source / "static_demo" / name, temp / name)
+        (temp / "static-demo-config.json").write_text(
+            json.dumps({"format": CONFIG_FORMAT, "bootstrap": bootstrap, "limits": {
+                "generation_3d": False, "bcad_csv_import": False,
+                "shared_archives": False, "special_studies": False,
+                "project_archive": "localStorage",
+            }}, separators=(",", ":"), ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+        )
+        if args.privacy_config:
+            shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")
+        (temp / "README.txt").write_text(readme(commit), encoding="utf-8")
+        wasm_bindgen = "unavailable"
+        candidate = source / "build" / "tools" / "bin" / "wasm-bindgen"
+        if candidate.is_file():
+            wasm_bindgen = run_version([str(candidate), "--version"]).removeprefix("wasm-bindgen ")
+        elif shutil.which("wasm-bindgen"):
+            wasm_bindgen = run_version(["wasm-bindgen", "--version"]).removeprefix("wasm-bindgen ")
+        manifest = manifest_for(temp, source, commit, core_meta, assets, wasm_bindgen, worker_source, privacy_meta)
+        (temp / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        scan_bundle(temp)
+        if out.exists():
+            shutil.rmtree(out)
+        temp.rename(out)
+    except Exception:
+        shutil.rmtree(temp, ignore_errors=True)
+        raise
+
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    print(f"Bundle: {out}")
+    print(f"Files: {manifest['totals']['files']} ({manifest['totals']['bytes']} bytes)")
+    print(f"Commit: {commit}")
+    print(f"Serve: node serve-static.mjs --root {out} --port 8769")
+    print("Open: http://127.0.0.1:8769/")
+    return out
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build the BikeCraft static demo bundle")
+    parser.add_argument("--source", default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--core-binary", default=None)
+    parser.add_argument("--expect-commit", default=None,
+                        help="Optional exact commit to verify before building")
+    parser.add_argument("--allow-commit", action="store_true")
+    parser.add_argument("--build-core", action="store_true")
+    parser.add_argument("--build-wasm", action="store_true")
+    parser.add_argument("--wasm-bindgen", default=None)
+    parser.add_argument("--privacy-config", default=None, help="Optional privacy-config.json for the bundle")
+    parser.add_argument("--overwrite", action="store_true")
+    args = parser.parse_args()
+    try:
+        build(args)
+    except (BuildError, subprocess.CalledProcessError, OSError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
