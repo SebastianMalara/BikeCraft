@@ -17,6 +17,7 @@ La [roadmap di copertura di BikeCAD Pro](bikecad-pro-roadmap.md) ordina le conse
 | [Scheda di qualifica CNC](cnc-qualification.md) | Prove esistenti sulla simulazione CNC, ambiente richiesto, limiti e checklist dei casi non provati; nessun output produttivo. |
 | [Norme per sterzo e toe clearance](standards-scope.md) | Edizioni, ambito per tipo di bicicletta, cosa manca e quale accesso serve; nessuna soglia né conformità. |
 | [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
+| [Geometria cargo longtail](cargo-longtail.md) | Piano posteriore dichiarato, ruote miste 559/406, interasse e distanza ruota-piano; distingue la longtail dal long john e non aggiunge membri strutturali. |
 | [Accettazione delle topologie speciali](special-topology-connectivity.md) | Matrice per topologia con fixture, prove, canali, copertura costruttiva e gap; distingue grafo standalone da `nominal_graph` nativo e criteri #20 espliciti da idee future. |
 | [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
 | [Backend STEP diretto con OCP](step-ocp.md) | Export facoltativo di membri cilindrici cavi rettilinei a parete costante, separato da FreeCAD, SolidCraft e UI; rifiuto esplicito degli altri profili. |

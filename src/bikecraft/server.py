@@ -702,6 +702,19 @@ def project_bakfiets(document: dict, handlebar_deg: float = 0,
 
 
 @mcp.tool()
+def project_longtail(document: dict, configuration: dict) -> dict:
+    """Solve a longtail cargo deck over an ordinary frame.
+
+    The document supplies a solved frame and both declared wheels; the
+    configuration declares the rear deck envelope. Returns the mixed-wheel
+    ground pitch, wheelbase, deck height and overhang, tire/deck clearance,
+    and side-view polylines. The deck is not a modeled frame member.
+    """
+    from .cargo_longtail import study_longtail
+    return study_longtail(document, configuration)
+
+
+@mcp.tool()
 def project_boss_access(document: dict, configuration: dict) -> dict:
     """Study a declared tool capsule at each nominal M5 boss against modeled obstructions.
 

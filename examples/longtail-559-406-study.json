@@ -1,0 +1,8 @@
+{
+  "deck_front_from_axle_mm": 515,
+  "deck_length_mm": 800,
+  "deck_width_mm": 150,
+  "deck_thickness_mm": 25,
+  "deck_top_from_axle_mm": 297,
+  "min_tire_clearance_mm": 10
+}

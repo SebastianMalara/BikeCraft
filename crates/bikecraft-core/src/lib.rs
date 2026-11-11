@@ -23,6 +23,7 @@ mod general_graph;
 pub mod geometry;
 pub mod interfaces;
 mod lean;
+mod longtail;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
@@ -150,6 +151,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.fit",
     "project.fit.apply",
     "project.bakfiets",
+    "project.longtail",
     "project.tandem",
     "project.power_unit",
     "assembly.solve",
@@ -256,7 +258,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.fit.apply" => &["document", "scheme", "measurements", "target"],
         "project.uci" => &["document", "profile", "measurements"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
-        "project.tandem" | "project.power_unit" => &["document", "configuration"],
+        "project.longtail" | "project.tandem" | "project.power_unit" => {
+            &["document", "configuration"]
+        }
         "project.steering" => &[
             "document",
             "angle_deg",
@@ -337,6 +341,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     check_payload(p, fields)?;
     match operation {
         "project.bakfiets" => bakfiets::study(p, resources),
+        "project.longtail" => longtail::study(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),
