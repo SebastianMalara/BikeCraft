@@ -511,9 +511,10 @@ def build(args: argparse.Namespace) -> Path:
             shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")
         (temp / "README.txt").write_text(readme(commit), encoding="utf-8")
         wasm_bindgen = "unavailable"
-        candidate = source / "build" / "tools" / "bin" / "wasm-bindgen"
-        if candidate.is_file():
-            wasm_bindgen = run_version([str(candidate), "--version"]).removeprefix("wasm-bindgen ")
+        candidate = os.environ.get("BIKECRAFT_WASM_BINDGEN")
+        candidate_path = Path(candidate).expanduser() if candidate else source / "build" / "tools" / "bin" / "wasm-bindgen"
+        if candidate_path.is_file():
+            wasm_bindgen = run_version([str(candidate_path), "--version"]).removeprefix("wasm-bindgen ")
         elif shutil.which("wasm-bindgen"):
             wasm_bindgen = run_version(["wasm-bindgen", "--version"]).removeprefix("wasm-bindgen ")
         manifest = manifest_for(temp, source, commit, core_meta, assets, wasm_bindgen, worker_source, privacy_meta)
