@@ -172,18 +172,30 @@
   const UNAVAILABLE_USES = ["longtail", "folding"];
   const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
   const POSTURES = ["aero", "sport", "endurance", "upright"];
-  const RIDER_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
-  const POSTURE_TORSO_DEG = { aero: 30.0, sport: 40.0, endurance: 50.0, upright: 65.0 };
-  const USE_DEFAULTS = {
-    road: ["road", "diamond", "sport", null],
-    gravel: ["gravel", "diamond", "endurance", null],
-    mtb: ["rigid_mtb", "diamond", "endurance", null],
-    city: ["gravel", "step-through", "upright", null],
-    minivelo: ["blank", "diamond", "upright", null],
-    tandem: ["gravel", "diamond", "endurance", "tandem"],
-    long_john: ["gravel", "diamond", "upright", "bakfiets"],
+  const PROVENANCES = ["self_measured", "assisted", "fitter"];
+  const BODY_PROTOCOL = "bikecraft-body-v1";
+  const BODY_FIELDS = ["height_mm", "inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
+  const BODY_ANSWERS = BODY_FIELDS.map((key) => "body_" + key);
+  const BODY_LIMITS = {
+    height_mm: [900, 2300, "Altezza"],
+    inseam_mm: [450, 1100, "Cavallo"],
+    torso_mm: [350, 850, "Busto"],
+    arm_mm: [450, 950, "Braccio"],
+    foot_mm: [150, 350, "Piede"],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_FIELDS, "posture"];
+  const AVATAR_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
+  const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", ...AVATAR_FIELDS, "posture"];
+  // Starting preset and proposed topology; posture is a declared preference, not a default.
+  const USE_DEFAULTS = {
+    road: ["road", "diamond", null],
+    gravel: ["gravel", "diamond", null],
+    mtb: ["rigid_mtb", "diamond", null],
+    city: ["gravel", "step-through", null],
+    minivelo: ["blank", "diamond", null],
+    tandem: ["gravel", "diamond", "tandem"],
+    long_john: ["gravel", "diamond", "bakfiets"],
+  };
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -315,35 +327,56 @@
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
       posture: value.posture ?? null,
+      body_provenance: value.body_provenance ?? null,
     };
-    for (const key of RIDER_FIELDS) answers[key] = value[key] ?? null;
+    for (const key of BODY_FIELDS) answers["body_" + key] = value["body_" + key] ?? null;
+    for (const key of AVATAR_FIELDS) answers[key] = value[key] ?? null;
 
     if (answers.use !== null && !USES.includes(answers.use)) invalid("Uso della bici non valido.");
     if (answers.topology !== null && !TOPOLOGIES.includes(answers.topology)) invalid("Topologia non valida.");
     if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid("Postura non valida.");
-    const limits = {
+    if (answers.body_provenance !== null && !PROVENANCES.includes(answers.body_provenance)) {
+      invalid("Origine delle misure del corpo non valida.");
+    }
+    const bodyGiven = BODY_FIELDS.map((key) => answers["body_" + key] !== null);
+    if (bodyGiven.some(Boolean) && answers.body_provenance === null) {
+      invalid("Indica chi ha preso le misure del corpo.");
+    }
+    for (const [key, [minimum, maximum, label]] of Object.entries(BODY_LIMITS)) {
+      if (answers["body_" + key] !== null) readNumber(answers["body_" + key], minimum, maximum, label);
+    }
+    const avatarGiven = AVATAR_FIELDS.map((key) => answers[key] !== null);
+    if (avatarGiven.some(Boolean) && !avatarGiven.every(Boolean)) {
+      invalid("Inserisci tutte e cinque le lunghezze dell'avatar oppure lasciale tutte vuote.");
+    }
+    const avatarLimits = {
       thigh_mm: [100, 800, "Anca-ginocchio"],
       shank_mm: [100, 800, "Ginocchio-caviglia"],
       torso_mm: [120, 950, "Anca-spalla"],
       upper_arm_mm: [80, 650, "Spalla-gomito"],
       forearm_mm: [80, 650, "Gomito-presa"],
     };
-    const given = RIDER_FIELDS.map((key) => answers[key] !== null);
-    if (given.some(Boolean) && !given.every(Boolean)) {
-      invalid("Inserisci tutte e cinque le misure del ciclista oppure lasciale tutte vuote.");
-    }
-    for (const [key, [minimum, maximum, label]] of Object.entries(limits)) {
+    for (const [key, [minimum, maximum, label]] of Object.entries(avatarLimits)) {
       if (answers[key] !== null) readNumber(answers[key], minimum, maximum, label);
     }
     if (answers.wheel_format !== null) {
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
     }
-    const special = USE_DEFAULTS[answers.use || "gravel"][3];
-    if (special && (given.some(Boolean) || answers.posture !== null)) {
+    const special = USE_DEFAULTS[answers.use || "gravel"][2];
+    if (special && RIDER_ANSWERS.some((key) => answers[key] !== null)) {
       invalid("Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.");
     }
     return answers;
+  }
+
+  function bodyProfile(values) {
+    const measurements = {};
+    for (const key of BODY_FIELDS) {
+      if (values["body_" + key] !== null) measurements[key] = values["body_" + key];
+    }
+    if (!Object.keys(measurements).length) return null;
+    return { protocol: BODY_PROTOCOL, provenance: values.body_provenance, ...measurements };
   }
 
   function validateBikeDraft(raw) {
@@ -354,7 +387,7 @@
   }
 
   function bikeSteps(values) {
-    return USE_DEFAULTS[values.use || "gravel"][3] ? ["use", "topology", "review"] : BIKE_STEPS;
+    return USE_DEFAULTS[values.use || "gravel"][2] ? ["use", "topology", "review"] : BIKE_STEPS;
   }
 
   function topologyChanges(choice) {
@@ -384,7 +417,7 @@
 
   async function resolveBike(values) {
     const use = values.use || "gravel";
-    const [preset, topologyDefault, postureDefault, special] = USE_DEFAULTS[use];
+    const [preset, topologyDefault, special] = USE_DEFAULTS[use];
     const topology = values.topology || topologyDefault;
     let document = (await execute("project.new", { preset, name: values.name })).document;
     const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
@@ -399,11 +432,12 @@
     if (changes !== null) {
       document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
     }
-    const measured = values.thigh_mm !== null;
-    const posture = values.posture || (special ? null : postureDefault);
-    if (measured) {
+    const avatar = values.thigh_mm !== null;
+    const body = bodyProfile(values);
+    const savesRider = avatar || body !== null || values.posture !== null;
+    if (avatar) {
       const measurements = {};
-      for (const key of RIDER_FIELDS) measurements[key.slice(0, -3)] = values[key];
+      for (const key of AVATAR_FIELDS) measurements[key.slice(0, -3)] = values[key];
       document = (await execute("project.fit.apply", {
         document,
         scheme: "rider-direct",
@@ -411,11 +445,12 @@
         target: "rider_anatomy",
       })).document;
     }
-    const savesRider = measured || values.posture !== null;
     if (savesRider) {
-      const configuration = { ...(document.rider || {}) };
-      delete configuration.foot_motion;
-      configuration.torso_deg = POSTURE_TORSO_DEG[posture];
+      const configuration = { ...(document.rider || { avatar_basis: "example" }) };
+      delete configuration.body_measurements;
+      delete configuration.posture_preference;
+      if (body !== null) configuration.body_measurements = body;
+      if (values.posture !== null) configuration.posture_preference = values.posture;
       document = (await execute("assembly.rider", { document, configuration })).document;
     }
     const frame = "assembly_version" in document ? document.frame : document;
@@ -428,12 +463,12 @@
       name: geometry.name,
       topology,
       topology_default: topologyDefault,
-      posture,
-      posture_default: special ? null : postureDefault,
-      torso_deg: posture ? POSTURE_TORSO_DEG[posture] : null,
-      rider_measured: measured,
+      body_measurements: body,
+      body_protocol: BODY_PROTOCOL,
+      posture_preference: values.posture,
+      avatar_basis: rider ? (rider.avatar_basis ?? null) : null,
+      avatar: rider ? Object.fromEntries(AVATAR_FIELDS.map((key) => [key, rider[key] ?? null])) : null,
       rider_saved: savesRider,
-      rider: rider ? Object.fromEntries(RIDER_FIELDS.map((key) => [key, rider[key]])) : null,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: special,
       reach_mm: geometry.reach,
@@ -463,8 +498,8 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
-        if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"][3]) {
-          for (const key of [...RIDER_FIELDS, "posture"]) merged[key] = null;
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"][2]) {
+          for (const key of RIDER_ANSWERS) merged[key] = null;
         }
         values = validateBikeAnswers(merged);
       }

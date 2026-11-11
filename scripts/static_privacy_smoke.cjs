@@ -140,10 +140,11 @@ async function createBikeWithRider(page) {
   await page.click("#bike-wizard-next");
   await page.waitForSelector("#bike-wizard-rider:not([hidden])", { timeout: 30000 });
   for (const [key, value] of Object.entries({
-    thigh_mm: 421, shank_mm: 422, torso_mm: 601, upper_arm_mm: 321, forearm_mm: 261,
+    height_mm: 1765, inseam_mm: 820, torso_mm: 600, arm_mm: 610, foot_mm: 260,
   })) {
-    await page.fill(`#bike-wizard-${key}`, String(value));
+    await page.fill(`#bike-wizard-body-${key}`, String(value));
   }
+  await page.selectOption("#bike-wizard-provenance", "self_measured");
   await page.click("#bike-wizard-next");
   await page.waitForSelector("#bike-wizard-posture:not([hidden])", { timeout: 30000 });
   await page.click("#bike-wizard-next");
@@ -286,7 +287,7 @@ async function main() {
       ["de-DE", "de", "Datenschutz und lokale Daten"],
       ["es-ES", "es", "Privacidad y datos locales"],
       ["fr-FR", "fr", "Confidentialité"],
-      ["pt-PT", "pt", "Privacidade e dados locais"],
+      ["pt-PT", "pt-PT", "Privacidade e dados locais"],
     ]) {
       const localContext = await browser.newContext({ locale });
       const localPage = await localContext.newPage();

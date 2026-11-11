@@ -873,7 +873,7 @@
 
   function applyLanguage(language) {
     state.language = language;
-    document.documentElement.lang = language === "fr" ? "fr" : language;
+    document.documentElement.lang = language === "pt" ? "pt-PT" : language;
     document.title = `${t("title")} · BikeCraft Studio`;
     for (const node of document.querySelectorAll("[data-i18n]")) {
       node.textContent = t(node.dataset.i18n);

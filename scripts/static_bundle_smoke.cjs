@@ -25,6 +25,28 @@ function argument(name, fallback) {
 const bundle = resolve(argument("bundle", join(root, "dist", "bikecraft-static")));
 const headed = process.argv.includes("--headed");
 const screenshot = resolve(argument("screenshot", join(root, "build", "static-bundle-browser.png")));
+const PROFILE = {
+  body: { height_mm: 1780, inseam_mm: 830, torso_mm: 610, arm_mm: 620, foot_mm: 265 },
+  provenance: "self_measured",
+  posture: "endurance",
+};
+
+function assertProfile(document) {
+  const rider = document.rider;
+  const body = rider?.body_measurements;
+  if (!body || body.protocol !== "bikecraft-body-v1" || body.provenance !== PROFILE.provenance) {
+    throw new Error(`Rider body profile missing: ${JSON.stringify(body)}`);
+  }
+  for (const [key, value] of Object.entries(PROFILE.body)) {
+    if (body[key] !== value) throw new Error(`Rider ${key} not preserved: ${body[key]} != ${value}`);
+  }
+  if (rider.posture_preference !== PROFILE.posture) {
+    throw new Error(`Rider posture not preserved: ${rider.posture_preference}`);
+  }
+  if (rider.avatar_basis !== "example") {
+    throw new Error(`Expected example avatar basis, got ${rider.avatar_basis}`);
+  }
+}
 
 function playwright() {
   const candidates = [process.env.PLAYWRIGHT_MODULE, "playwright"].filter(Boolean);
@@ -113,6 +135,8 @@ async function main() {
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#open-bike-wizard:not([disabled])", { timeout: 120000 });
+    if (await page.locator("#dock-bike-wizard").count() !== 0) throw new Error("Wizard must not be in the dock");
+    if (await page.locator("#open-bike-wizard").count() !== 1) throw new Error("Wizard must be in the project toolbar");
     const banner = page.locator("#static-demo-banner");
     await banner.waitFor({ state: "visible" });
     if (!(await banner.innerText()).toLowerCase().includes("demo statica")) throw new Error("Static demo banner missing");
@@ -130,14 +154,13 @@ async function main() {
     await page.check('input[name="bike-topology"][value="step-through"]');
     await page.click("#bike-wizard-next");
     await page.waitForSelector("#bike-wizard-rider:not([hidden])", { timeout: 30000 });
-    for (const [key, value] of Object.entries({
-      thigh_mm: 420, shank_mm: 420, torso_mm: 600, upper_arm_mm: 320, forearm_mm: 260,
-    })) {
-      await page.fill(`#bike-wizard-${key}`, String(value));
+    for (const [key, value] of Object.entries(PROFILE.body)) {
+      await page.fill(`#bike-wizard-body-${key}`, String(value));
     }
+    await page.selectOption("#bike-wizard-provenance", PROFILE.provenance);
     await page.click("#bike-wizard-next");
     await page.waitForSelector("#bike-wizard-posture:not([hidden])", { timeout: 30000 });
-    await page.check('input[name="bike-posture"][value="endurance"]');
+    await page.check(`input[name="bike-posture"][value="${PROFILE.posture}"]`);
     await page.click("#bike-wizard-next");
     await page.waitForSelector("#bike-wizard-review:not([hidden])", { timeout: 30000 });
     const summary = await page.locator("#bike-wizard-summary").innerText();
@@ -157,8 +180,11 @@ async function main() {
     const exported = JSON.parse(readFileSync(jsonPath, "utf8"));
     const exportedName = exported.geometry?.name ?? exported.frame?.geometry?.name;
     if (exportedName !== "Demo statica smoke") throw new Error(`Exported project has the wrong name: ${exportedName}`);
+    assertProfile(exported);
     await page.setInputFiles("#file", jsonPath);
     await page.waitForFunction(() => document.querySelector("#field-name")?.value === "Demo statica smoke", null, { timeout: 60000 });
+    await page.waitForFunction((height) => document.querySelector("#rider-profile-height_mm")?.value === String(height), PROFILE.body.height_mm, { timeout: 60000 });
+    await page.waitForFunction((posture) => document.querySelector("#rider-profile-posture")?.value === posture, PROFILE.posture, { timeout: 60000 });
 
     // Browser-local archive: save current revision and list it.
     await page.locator("#panel-project > summary").click();
@@ -170,9 +196,45 @@ async function main() {
     const archiveText = await page.locator("#archive-list").innerText();
     if (!archiveText.includes("Demo statica smoke")) throw new Error(`Archive entry missing: ${archiveText}`);
     // Reopen the archived revision: this exercises /api/archive/get and the Worker.
-    await page.locator("#archive-list li").first().getByRole("button", { name: /Apri/ }).click();
+    await page.locator("#archive-list li button").first().click();
     await page.waitForFunction(() => !document.querySelector("#project-archive-dialog")?.open, null, { timeout: 60000 });
     await page.waitForFunction(() => document.querySelector("#field-name")?.value === "Demo statica smoke", null, { timeout: 60000 });
+    await page.waitForFunction((height) => document.querySelector("#rider-profile-height_mm")?.value === String(height), PROFILE.body.height_mm, { timeout: 60000 });
+    await page.waitForFunction((posture) => document.querySelector("#rider-profile-posture")?.value === posture, PROFILE.posture, { timeout: 60000 });
+
+    // Reuse the saved profile in a new project: the wizard must offer it, copy it,
+    // and preserve it through confirmation and the JSON export.
+    await page.click("#open-bike-wizard");
+    await page.waitForSelector("#bike-wizard[open]");
+    await page.waitForSelector('input[name="bike-use"][value="road"]', { timeout: 30000 });
+    await page.check('input[name="bike-use"][value="road"]');
+    await page.fill("#bike-wizard-name", "Profilo riusato");
+    await page.click("#bike-wizard-next");
+    await page.waitForSelector("#bike-wizard-topology:not([hidden])", { timeout: 30000 });
+    await page.click("#bike-wizard-next");
+    await page.waitForSelector("#bike-wizard-rider:not([hidden])", { timeout: 30000 });
+    await page.waitForSelector("#bike-wizard-copy-profile", { state: "visible", timeout: 10000 });
+    await page.click("#bike-wizard-copy-profile");
+    const copiedHeight = await page.inputValue("#bike-wizard-body-height_mm");
+    if (copiedHeight !== String(PROFILE.body.height_mm)) throw new Error(`Copied body height is ${copiedHeight}`);
+    await page.click("#bike-wizard-next");
+    await page.waitForSelector("#bike-wizard-posture:not([hidden])", { timeout: 30000 });
+    if (!(await page.locator(`input[name="bike-posture"][value="${PROFILE.posture}"]`).isChecked())) {
+      throw new Error("Copied posture preference was not selected");
+    }
+    await page.click("#bike-wizard-next");
+    await page.waitForSelector("#bike-wizard-review:not([hidden])", { timeout: 30000 });
+    await page.click("#bike-wizard-confirm");
+    await page.waitForFunction(() => !document.querySelector("#bike-wizard")?.open, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelector("#field-name")?.value === "Profilo riusato", null, { timeout: 60000 });
+    const reusedDownload = await Promise.all([
+      page.waitForEvent("download", { timeout: 30000 }),
+      page.click("#save"),
+    ]);
+    const reusedPath = join("/tmp", `bikecraft-static-reused-${process.pid}.json`);
+    await reusedDownload[0].saveAs(reusedPath);
+    assertProfile(JSON.parse(readFileSync(reusedPath, "utf8")));
+    console.log("OK profile: body measurements and posture persisted through JSON, archive and wizard reuse");
 
     // Drawing exports: SVG is client-side; DXF exercises the second WASM module
     // through the real Worker, including its relative URL and MIME.

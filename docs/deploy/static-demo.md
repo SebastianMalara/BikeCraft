@@ -100,11 +100,15 @@ Prova browser automatica (Playwright deve essere risolvibile):
 ```sh
 NODE_PATH=/percorso/node_modules node scripts/static_bundle_smoke.cjs \
   --bundle dist/bikecraft-static
+NODE_PATH=/percorso/node_modules node scripts/static_language_smoke.cjs \
+  --bundle dist/bikecraft-static
 ```
 
-La prova avvia solo il server statico incluso, crea una bici con il wizard e
-misurazioni reali, esporta e riapre il JSON, archivia una revisione, verifica il
-MIME del WASM e i fallimenti espliciti di 3D e import BCAD/CSV.
+La prova avvia solo il server statico incluso, crea una bici con misure body e
+postura dal wizard, esporta e riapre il JSON, archivia una revisione, riusa il
+profilo in un nuovo progetto, verifica il MIME del WASM e i fallimenti espliciti
+di 3D e import BCAD/CSV. La prova lingua copre prima visita `en/fr/de/es/pt`,
+override manuale persistente e passaggio della lingua alla pagina Privacy.
 
 Test del manifest, degli header e del server statico:
 
