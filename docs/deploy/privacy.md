@@ -10,9 +10,11 @@ completa finché il titolare e il fornitore di hosting non sono configurati.
 La pagina è `privacy.html`, inclusa nel bundle. Il link statico
 `Privacy e dati locali` è inserito nell'header dell'`index.html` generato, non
 nell'`index.html` sorgente: resta raggiungibile anche se lo script di Studio non
-parte. Il banner della demo include lo stesso link. Non serve alcuna modifica a
-`index.html`, `studio.js`, `studio.py`, `messages.js` o allo schema
-`project_wizard`/`rider` (file di G4wp2).
+parte. Il banner della demo include lo stesso link. La guida utente
+`guide.html` rimanda alla pagina Privacy dalla testata, dalla sezione dedicata
+e dal footer. Non serve alcuna modifica a `index.html`, `studio.js`,
+`studio.py`, `messages.js` o allo schema `project_wizard`/`rider` (file di
+G4wp2).
 
 La lingua segue la stessa regola di Studio concordata con G4wp2:
 

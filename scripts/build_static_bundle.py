@@ -39,6 +39,8 @@ STATIC_TOKEN = "static-demo-no-server"
 FORBIDDEN = ("/private/tmp", "/Users/", "/Volumes/", "BIKECRAFT_CORE_BINARY", "BIKECRAFT_WASM_BINDGEN")
 COMPILED = ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm")
 PRIVACY_FILES = ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json")
+GUIDE_FILES = ("guide.html", "guide.css", "guide.js")
+GUIDE_META = {"page": "guide.html", "language": "it", "privacy_page": "privacy.html"}
 PRIVACY_REQUIRED = (
     ("controller.name", "nome del titolare"),
     ("controller.address", "indirizzo del titolare"),
@@ -287,7 +289,9 @@ def rewrite_index(source_index: str) -> str:
         result = result.replace(old, new)
     result = result.replace(
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n  <meta name="bikecraft-demo" content="static-no-server">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '  <meta name="bikecraft-demo" content="static-no-server">\n'
+        '  <link rel="icon" href="data:,">',
         1,
     )
     if result.index("static-demo-adapter.js") > result.index("studio.js"):
@@ -295,11 +299,20 @@ def rewrite_index(source_index: str) -> str:
     tools_marker = '<div class="topbar-tools">'
     if result.count(tools_marker) != 1:
         raise BuildError("index.html must contain exactly one topbar-tools block")
+    tools_end = '    </div>\n  </header>'
+    if result.count(tools_end) != 1:
+        raise BuildError("index.html must contain exactly one topbar-tools closing block")
     result = result.replace(
-        tools_marker,
-        tools_marker + '\n      <a class="static-demo-privacy-link" href="privacy.html">Privacy e dati locali</a>',
+        tools_end,
+        '      <a class="static-demo-help-link" href="guide.html">Aiuto</a>\n'
+        '      <a class="static-demo-privacy-link" href="privacy.html">Privacy e dati locali</a>\n'
+        + tools_end,
         1,
     )
+    if result.count("static-demo-help-link") != 1:
+        raise BuildError("Generated index.html must contain exactly one guide link")
+    if result.count("static-demo-privacy-link") != 1:
+        raise BuildError("Generated index.html must contain exactly one privacy link")
     return result
 
 
@@ -336,6 +349,8 @@ Incluso
 -------
 - Modifica della geometria, anteprima SVG, viste laterale/dall'alto/cockpit.
 - Wizard bici e procedura guidata classica, con motore WebAssembly.
+- Guida utente in italiano (guide.html) con indice, link Aiuto nell'header e
+  rimando alla pagina Privacy.
 - Apri/Salva progetto JSON, archivio locale del browser, copia cifrata locale.
 - Export disegno SVG/PDF/DXF e immagini prodotti dal browser.
 
@@ -392,6 +407,7 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
         },
         "engine": {**core_meta, "runtime_engine_id": "rust-wasm"},
         "privacy": privacy_meta,
+        "guide": GUIDE_META,
         "compiled_assets": [
             {**item, "source_commit": commit, "wasm_bindgen": wasm_bindgen,
              "producer": "cargo build --release --locked --target wasm32-unknown-unknown -p bikecraft-wasm -p bikecraft-sheet-pdf"}
@@ -498,6 +514,8 @@ def build(args: argparse.Namespace) -> Path:
         shutil.copyfile(source / "static_demo" / "demo.css", temp / "static-demo.css")
         shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
         for name in PRIVACY_FILES:
+            shutil.copyfile(source / "static_demo" / name, temp / name)
+        for name in GUIDE_FILES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
         (temp / "static-demo-config.json").write_text(
             json.dumps({"format": CONFIG_FORMAT, "bootstrap": bootstrap, "limits": {

@@ -20,6 +20,8 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
   browser (localStorage), copia cifrata locale.
 - Export del disegno e delle tavole prodotti dal browser (SVG, PDF, DXF,
   immagini), component library e preferenze locali.
+- Guida utente italiana (`guide.html`) con indice interno, link Aiuto
+  nell'header generato e rimando alla pagina Privacy.
 
 ## Che cosa non è incluso
 
@@ -75,6 +77,44 @@ e provider. Il file `privacy-config.json` è incluso con valori `null`: la polic
 resta provvisoria finché non viene compilato. Dettagli e verifica in
 [privacy.md](privacy.md).
 
+## Guida utente
+
+Il bundle include `guide.html`, una guida italiana autoconsistente con indice
+delle dodici sezioni nella pagina. Il link fisso **Aiuto** è inserito
+nell'header dell'`index.html` generato, accanto a **Privacy e dati locali**;
+la guida rimanda alla pagina Privacy dalla testata, dalla sezione dedicata e
+dal footer.
+
+I file sorgente sono `static_demo/guide.html`, `guide.css` e `guide.js`. La
+build li copia nel bundle e registra `guide.page`, `guide.language` e
+`guide.privacy_page` nel manifest. Restano invariati `index.html`, `studio.js`,
+`studio.py` e gli schemi del wizard: l'iniezione del link avviene solo
+nell'`index.html` generato, come per il link Privacy.
+
+La pagina usa landmark, un solo `h1`, collegamenti di salto, tabelle con
+didascalia e intestazioni, focus visibile e testi alternativi non necessari
+(nessuna immagine). Su schermi stretti le tabelle diventano schede verticali;
+l'indice desktop diventa un disclosure nativo. `guide.js` è un miglioramento
+progressivo: evidenzia la sezione corrente e chiude l'indice mobile dopo un
+salto, senza storage, cookie o richieste di rete. La pagina resta leggibile e
+navigabile con JavaScript disabilitato.
+
+Verifica:
+
+```sh
+python3 -m pytest tests/test_guide_bundle.py -q
+NODE_PATH=/percorso/node_modules node scripts/static_guide_smoke.cjs \
+  --bundle dist/bikecraft-static \
+  --axe /percorso/axe.min.js
+```
+
+La prova browser controlla il link Aiuto nell'header di Studio a desktop e
+390 px, le 24 ancore dell'indice (12 per l'indice desktop e 12 per quello
+mobile), il link Privacy, l'assenza di overflow orizzontale, il salto con
+`aria-current`, il primo focus sul collegamento di salto e, se `--axe` è
+fornito, le regole WCAG 2.0/2.1/2.2 A/AA. Salva rapporto e schermate in
+`build/guide-verification/`.
+
 ## Avvio e prova browser
 
 Il bundle include un server statico Node senza dipendenze:
@@ -113,7 +153,7 @@ override manuale persistente e passaggio della lingua alla pagina Privacy.
 Test del manifest, degli header e del server statico:
 
 ```sh
-python3 -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py -q
+python3 -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py tests/test_guide_bundle.py -q
 node scripts/static_privacy_smoke.cjs --bundle dist/bikecraft-static
 ```
 
