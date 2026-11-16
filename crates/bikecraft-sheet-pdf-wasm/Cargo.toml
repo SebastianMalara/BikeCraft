@@ -1,0 +1,17 @@
+[package]
+name = "bikecraft-sheet-pdf-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Preserve the browser module and generated glue file names.
+[lib]
+name = "bikecraft_sheet_pdf"
+crate-type = ["cdylib"]
+
+[dependencies]
+encoder = { package = "bikecraft-sheet-pdf", path = "../bikecraft-sheet-pdf" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "=0.2.106"

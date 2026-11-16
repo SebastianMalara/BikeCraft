@@ -225,11 +225,3 @@ fn flatten(points: &mut Vec<XY>, [a, b, c, d]: [XY; 4], depth: u8) -> Result<(),
     flatten(points, [a, ab, abc, center], depth + 1)?;
     flatten(points, [center, bcd, cd, d], depth + 1)
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_dxf(svg: &str, view: &str, revision: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    encode(svg, view, revision)
-        .map(String::into_bytes)
-        .map_err(|message| wasm_bindgen::JsValue::from_str(&message))
-}
