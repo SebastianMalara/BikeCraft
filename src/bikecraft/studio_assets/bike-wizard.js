@@ -4,10 +4,10 @@ import {AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './ri
 
 // Studio bike wizard: use, topology, rider profile, declared posture, review. Every step is resolved by the
 // portable wizard contract (version 2) on the local service; the open project is replaced only
-// when the user confirms the review. Tandem and long-john uses create the base frame and then
-// open the existing special study, which keeps its own separate study document.
+// when the user confirms the review. Special uses apply the shared family model;
+// tandem and long john then open the family controls.
 const RIDER = AVATAR_FIELDS;
-const TOPOLOGIES = [['diamond', 'diamond'], ['step-through', 'stepThrough'], ['mixte', 'mixte'], ['branched', 'branched']];
+let TOPOLOGIES = [];
 const POSTURES = ['none', 'aero', 'sport', 'endurance', 'upright'];
 const WHEELS = ['406', '451'];
 const STEP_KEYS = {use: 'bikeWizard.step.use', topology: 'bikeWizard.step.topology', rider: 'bikeWizard.step.rider',
@@ -66,9 +66,14 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   function renderUses() {
     const list = get('uses');
     list.replaceChildren();
-    for (const use of state.uses) list.append(radio('bike-use', use, 'bikeWizard.use.' + use, 'bikeWizard.use.' + use + 'Hint'));
+    for (const use of state.uses) {
+      const family=state.special_frames.families.find(f=>f.id===use);
+      list.append(radio('bike-use',use,family?.label_key ?? 'bikeWizard.use.'+use,
+        family?.description_key ?? 'bikeWizard.use.'+use+'Hint'));
+    }
     for (const use of state.unavailable_uses) {
-      const choice = radio('bike-use', use, 'bikeWizard.use.' + use, 'bikeWizard.use.' + use + 'Unavailable', {disabled: true});
+      const family=state.special_frames.families.find(f=>f.id===use);
+      const choice = radio('bike-use',use,family?.label_key ?? 'bikeWizard.use.'+use,family?.description_key ?? 'bikeWizard.use.'+use+'Unavailable',{disabled:true});
       choice.querySelector('input').dataset.unavailable = 'true';
       list.append(choice);
     }
@@ -121,6 +126,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
 
   function render(focus = true) {
     const {draft, summary} = state, answers = draft.answers;
+    if (!TOPOLOGIES.length) {
+      TOPOLOGIES=state.special_frames.variants.map(v=>[v.id,v.label_key.split('.')[2]]);
+      for(const v of state.special_frames.variants)get('topologies').append(radio('bike-topology',v.id,v.label_key,'special.catalog.variantHelp'));
+    }
     for (const name of Object.keys(STEP_KEYS)) get(name).hidden = draft.step !== name;
     const position = state.steps.indexOf(draft.step) + 1;
     bindMessage(get('step'), 'bikeWizard.stepOf', {n: position, total: state.steps.length, name: text(STEP_KEYS[draft.step])});
@@ -289,8 +298,6 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   });
 
   // Static choices are built once; their copy follows the Studio language.
-  const topologies = get('topologies');
-  for (const [id, key] of TOPOLOGIES) topologies.append(radio('bike-topology', id, 'topology.preset.' + key + '.label', 'topology.preset.' + key + '.description'));
   const postures = get('postures');
   for (const id of POSTURES) postures.append(radio('bike-posture', id, id === 'none' ? 'riderProfile.posture.none' : 'bikeWizard.posture.' + id, 'bikeWizard.posture.' + id + 'Hint'));
   const wheels = get('wheels');

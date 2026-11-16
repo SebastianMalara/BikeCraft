@@ -72,7 +72,7 @@ function draw(svg, result) {
   svg.replaceChildren(nodes.pop(),...nodes);
 }
 
-export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
+export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad, applyProject}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
   const connectivity = bindStudyConnectivity(get, "tandem.connectivity");
@@ -120,6 +120,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     get("export").disabled = pending || !result || stale;
     get("study-file").disabled = !ready || pending;
     get("study-save").disabled = pending || !supported();
+    get("apply-project").hidden=!snapshot?.special_frame || snapshot!==currentAtOpen;
+    get("apply-project").disabled=get("study-save").disabled;
+
     const frameOnly = Boolean(snapshot?.assembly_version);
     get("build-frame-only").hidden = !frameOnly;
     get("build").disabled = !buildReady || pending || !supported();
@@ -188,6 +191,11 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     ticket++; pending = false;
     snapshot = currentDocument();
     currentAtOpen = snapshot;
+    if(snapshot?.special_frame?.family==="tandem") {
+      configuration=snapshot.special_frame.configuration;
+      for(const [key,input] of fields){input.value=configuration[key];input.disabled=false;}
+    }
+
     bindMessage(get("study-source"), "tandem.study.current");
     result = undefined;
     get("result").hidden = true;
@@ -196,6 +204,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     dialog.showModal();
     (configuration ? fields.get("boom_x_mm") : get("calculate")).focus();
     if (form.checkValidity()) calculate();
+  });
+  get("apply-project").addEventListener("click",async()=>{
+    if(!get("apply-project").disabled && applyProject && await applyProject(snapshot,result.configuration)) dialog.close();
   });
   get("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{

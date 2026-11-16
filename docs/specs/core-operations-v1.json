@@ -15,6 +15,73 @@
   },
   "operations": [
     {
+      "id": "project.special_frame.catalog",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": [],
+      "result": "shared families, variants, topology definitions and explicit capabilities",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
+      "id": "project.special_frame.apply",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [
+        "family"
+      ],
+      "optional_payload_fields": [
+        "document",
+        "variant",
+        "configuration",
+        "geometry",
+        "name"
+      ],
+      "result": "atomic complete preset replacement, material longtail or persisted tandem/long-john family model",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
+      "id": "project.special_frame.resolve",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [
+        "document"
+      ],
+      "optional_payload_fields": [],
+      "result": "validated full family geometry and its reference frame",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
       "id": "project.presets",
       "boundary": "core-target",
       "result": "presets with ID, label and description",

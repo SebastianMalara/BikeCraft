@@ -55,11 +55,18 @@ class GeometryConstraints(StrictModel):
         return fields
 
 
+class AppliedSpecialFrame(StrictModel):
+    family: Literal['tandem','long_john']
+    variant: Literal['diamond','step-through','mixte','branched']
+    configuration: dict
+
+
 class SpecDocument(StrictModel):
     schema_version: Literal[1]
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    special_frame: AppliedSpecialFrame | None = Field(default=None, exclude_if=lambda value: value is None)
     appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
     drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)

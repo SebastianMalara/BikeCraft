@@ -115,6 +115,7 @@ def test_mixte_rails_cross_both_stations_and_finish_at_retained_rear_members():
     # Old single-bike mixte wizard drafts remain readable and resolve to the
     # connected tandem rails, without changing the stored input document.
     old = copy.deepcopy(document)
+    old.pop('special_frame', None)  # Legacy wizard files contained only the reference frame.
     old['geometry']['topology'] = topology_changes('mixte')
     legacy_before = copy.deepcopy(old)
     upgraded = native_runtime.run('project.tandem', {'document': old, 'configuration': {}})
@@ -134,6 +135,8 @@ def test_mixte_uses_the_declared_tapered_head_tube_surface():
 
 def test_chained_front_host_can_share_a_name_with_a_tandem_member():
     document = wizard('branched')
+    # Custom standalone studies have no catalog variant declaration.
+    document.pop('special_frame', None)
     for tube in document['geometry']['topology']['extra_tubes']:
         if tube['id'] == 'trave-principale':
             tube['id'] = 'boom'
@@ -147,6 +150,8 @@ def test_chained_front_host_can_share_a_name_with_a_tandem_member():
 
 def test_hosted_joint_uses_its_resolved_material_attachment():
     document = wizard('branched')
+    # Custom standalone studies have no catalog variant declaration.
+    document.pop('special_frame', None)
     topology = document['geometry']['topology']
     topology['joints'] = [{'id': 'branch-node',
         'host': {'tube': 'trave-principale', 'fraction': 0.45}}]
@@ -160,6 +165,8 @@ def test_hosted_joint_uses_its_resolved_material_attachment():
 @pytest.mark.parametrize('defect', ['obsolete_axle', 'duplicate', 'unbraced', 'dangling_joint'])
 def test_unsupported_mechanics_never_claim_save_or_build_eligibility(defect):
     document = wizard('step-through')
+    # Custom standalone studies have no catalog variant declaration.
+    document.pop('special_frame', None)
     topology = document['geometry']['topology']
     if defect == 'obsolete_axle':
         topology['extra_tubes'][0]['end']['tube'] = 'rear_axle'

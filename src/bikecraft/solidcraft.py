@@ -154,6 +154,8 @@ def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, mite
     if document.geometry != spec:
         raise ValueError('Document geometry does not match the requested build')
     if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
+    if document.special_frame is not None:
+        raise ValueError('Use the applied special frame family study CAD exporter')
     raw = document.model_dump(mode='json')
     response, binary_sha256 = _native_resolve('frame.solve', raw)
     plan = _compile_frame(spec, response['result'], response, binary_sha256, look=raw.get('appearance'))
@@ -354,6 +356,12 @@ def compile_tandem(document, configuration=None):
         raise ValueError('Tandem CAD study requires a frame document, not an assembly')
     spec = source.geometry
     raw = source.model_dump(mode='json')
+    if raw.get('special_frame'):
+        raw=native_runtime.run('document.normalize',{'document':raw})['document']
+    applied=raw.pop('special_frame',None)
+    if applied and configuration is None:
+        configuration=applied['configuration']
+
     tandem_response, digest = _native_resolve('project.tandem', raw, **({} if configuration is None else {'configuration': configuration}))
     tandem = tandem_response['result']
     if 'frame_connectivity' not in tandem:
@@ -437,6 +445,12 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     if not isinstance(source, SpecDocument):
         raise ValueError('Cargo CAD study requires a frame document, not an assembly')
     raw = source.model_dump(mode='json')
+    if raw.get('special_frame'):
+        raw=native_runtime.run('document.normalize',{'document':raw})['document']
+    applied=raw.pop('special_frame',None)
+    if applied and configuration is None:
+        configuration=applied['configuration']
+
     options = {'handlebar_deg':handlebar_deg}
     if configuration is not None:
         options['configuration'] = configuration

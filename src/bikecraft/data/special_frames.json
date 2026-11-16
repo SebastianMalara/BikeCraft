@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "variants": [
+    {
+      "id": "diamond",
+      "label_key": "topology.preset.diamond.label",
+      "topology": null
+    },
+    {
+      "id": "step-through",
+      "label_key": "topology.preset.stepThrough.label",
+      "topology": {
+        "omit_top_tube": true
+      }
+    },
+    {
+      "id": "mixte",
+      "label_key": "topology.preset.mixte.label",
+      "topology": {
+        "omit_top_tube": true,
+        "extra_tubes": [
+          {
+            "id": "longherone-destro",
+            "start": {
+              "tube": "head_tube",
+              "fraction": 0.45
+            },
+            "end": {
+              "tube": "rear_axle",
+              "fraction": 0
+            },
+            "diameter_mm": 16,
+            "wall_mm": 0.8
+          },
+          {
+            "id": "longherone-sinistro",
+            "start": {
+              "tube": "head_tube",
+              "fraction": 0.45
+            },
+            "end": {
+              "tube": "rear_axle",
+              "fraction": 1
+            },
+            "diameter_mm": 16,
+            "wall_mm": 0.8
+          }
+        ]
+      }
+    },
+    {
+      "id": "branched",
+      "label_key": "topology.preset.branched.label",
+      "topology": {
+        "omit_top_tube": true,
+        "omit_down_tube": true,
+        "extra_tubes": [
+          {
+            "id": "montante-ramo",
+            "start": {
+              "tube": "bb_shell",
+              "fraction": 0.5
+            },
+            "end": {
+              "tube": "trave-principale",
+              "fraction": 0.45
+            },
+            "diameter_mm": 25.4,
+            "wall_mm": 1
+          },
+          {
+            "id": "trave-principale",
+            "start": {
+              "tube": "seat_tube",
+              "fraction": 0.7
+            },
+            "end": {
+              "tube": "head_tube",
+              "fraction": 0.8
+            },
+            "diameter_mm": 31.8,
+            "wall_mm": 1
+          }
+        ]
+      }
+    }
+  ],
+  "families": [
+    {
+      "id": "tandem",
+      "label_key": "bikeWizard.use.tandem",
+      "description_key": "special.catalog.replace",
+      "apply": true,
+      "base_preset": "gravel",
+      "study_operation": "project.tandem",
+      "default_variant": "diamond",
+      "variants": [
+        "diamond",
+        "step-through",
+        "mixte",
+        "branched"
+      ],
+      "topology_overrides": {
+        "diamond": null,
+        "step-through": {
+          "omit_top_tube": true,
+          "extra_tubes": [
+            {
+              "id": "traverso-basso",
+              "start": {
+                "tube": "seat_tube",
+                "fraction": 0.48
+              },
+              "end": {
+                "tube": "down_tube",
+                "fraction": 0.72
+              },
+              "diameter_mm": 28.6,
+              "wall_mm": 1
+            }
+          ]
+        },
+        "mixte": {
+          "omit_top_tube": true,
+          "extra_tubes": [
+            {
+              "id": "longherone-destro",
+              "start": {
+                "tube": "head_tube",
+                "fraction": 0.45
+              },
+              "end": {
+                "tube": "seat_tube",
+                "fraction": 0.6
+              },
+              "diameter_mm": 16,
+              "wall_mm": 0.8
+            },
+            {
+              "id": "longherone-sinistro",
+              "start": {
+                "tube": "head_tube",
+                "fraction": 0.45
+              },
+              "end": {
+                "tube": "seat_tube",
+                "fraction": 0.6
+              },
+              "diameter_mm": 16,
+              "wall_mm": 0.8
+            }
+          ]
+        },
+        "branched": {
+          "omit_top_tube": true,
+          "omit_down_tube": true,
+          "extra_tubes": [
+            {
+              "id": "montante-ramo",
+              "start": {
+                "tube": "bb_shell",
+                "fraction": 0.5
+              },
+              "end": {
+                "tube": "trave-principale",
+                "fraction": 0.45
+              },
+              "diameter_mm": 25.4,
+              "wall_mm": 1
+            },
+            {
+              "id": "trave-principale",
+              "start": {
+                "tube": "seat_tube",
+                "fraction": 0.7
+              },
+              "end": {
+                "tube": "head_tube",
+                "fraction": 0.8
+              },
+              "diameter_mm": 31.8,
+              "wall_mm": 1
+            }
+          ]
+        }
+      },
+      "capabilities": {
+        "study": true,
+        "save_project": true,
+        "save_study": true,
+        "cad_study": true,
+        "cad_frame": false,
+        "complete_frame_preset": true,
+        "supports_rider": false,
+        "ordinary_frame_tools": false,
+        "views": [
+          "side"
+        ]
+      }
+    },
+    {
+      "id": "long_john",
+      "label_key": "bikeWizard.use.long_john",
+      "description_key": "special.catalog.replace",
+      "apply": true,
+      "base_preset": "gravel",
+      "study_operation": "project.bakfiets",
+      "default_variant": "step-through",
+      "variants": [
+        "diamond",
+        "step-through",
+        "mixte",
+        "branched"
+      ],
+      "topology_overrides": {},
+      "capabilities": {
+        "study": true,
+        "save_project": true,
+        "save_study": true,
+        "cad_study": true,
+        "cad_frame": false,
+        "complete_frame_preset": true,
+        "supports_rider": false,
+        "ordinary_frame_tools": false,
+        "views": [
+          "side"
+        ]
+      }
+    },
+    {
+      "id": "longtail",
+      "label_key": "bikeWizard.use.longtail",
+      "description_key": "special.catalog.replace",
+      "apply": true,
+      "base_preset": "longtail",
+      "study_operation": "project.longtail",
+      "default_variant": "diamond",
+      "variants": [
+        "diamond",
+        "step-through",
+        "mixte",
+        "branched"
+      ],
+      "topology_overrides": {},
+      "capabilities": {
+        "study": true,
+        "save_project": true,
+        "save_study": true,
+        "cad_study": false,
+        "cad_frame": true,
+        "complete_frame_preset": true,
+        "supports_rider": true,
+        "ordinary_frame_tools": true,
+        "views": [
+          "side",
+          "top"
+        ]
+      }
+    },
+    {
+      "id": "beam",
+      "label_key": "special.catalog.beam",
+      "description_key": "special.catalog.beamHelp",
+      "apply": false,
+      "variants": [
+        "study"
+      ],
+      "default_variant": "study",
+      "capabilities": {
+        "study": true,
+        "save_study": true,
+        "cad_study": true,
+        "complete_frame_preset": false
+      }
+    },
+    {
+      "id": "power_unit",
+      "label_key": "special.catalog.power_unit",
+      "description_key": "special.catalog.power_unitHelp",
+      "apply": false,
+      "variants": [
+        "study"
+      ],
+      "default_variant": "study",
+      "capabilities": {
+        "study": true,
+        "save_study": true,
+        "cad_study": true,
+        "complete_frame_preset": false
+      }
+    }
+  ]
+}

@@ -192,6 +192,10 @@ nominale; due sostegni terminano sui longheroni e partono da membri materiali
 del carro. Gli attacchi dei quattro foderi e quelli alle piastre sono espliciti.
 Non vengono collegati membri mediante il solo datum dell'asse.
 
+Wizard e Topologia ora usano `project.special_frame.apply` con famiglia
+`longtail`, che riusa questa stessa costruzione materiale e il solver di luce.
+[Catalogo e contratto comune](special-frames.md).
+
 `project.longtail.apply` è l'operazione comune nativa/WASM. Accetta un documento
 facoltativo (in assenza usa la fixture), modifiche `configuration`, modifiche
 `geometry` limitate ai campi del wizard e una `topology` anteriore facoltativa.

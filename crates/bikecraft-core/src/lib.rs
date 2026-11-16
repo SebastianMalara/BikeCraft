@@ -41,6 +41,7 @@ pub mod rear_triangle;
 mod rider;
 pub mod seat_sleeve;
 mod seating;
+pub mod special_frames;
 mod steering;
 mod tandem;
 pub mod templates;
@@ -123,6 +124,9 @@ impl Resources {
 
 pub const OPERATIONS: &[&str] = &[
     "project.new",
+    "project.special_frame.catalog",
+    "project.special_frame.apply",
+    "project.special_frame.resolve",
     "project.presets",
     "document.normalize",
     "document.compare",
@@ -226,7 +230,16 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let empty = json!({});
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name"],
-        "project.presets" => &[],
+        "project.presets" | "project.special_frame.catalog" => &[],
+        "project.special_frame.apply" => &[
+            "document",
+            "family",
+            "variant",
+            "configuration",
+            "geometry",
+            "name",
+        ],
+        "project.special_frame.resolve" => &["document"],
         "document.normalize"
         | "frame.solve"
         | "frame.interfaces"
@@ -345,7 +358,47 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
     };
     check_payload(p, fields)?;
+    if operation == "project.geometry" && p["document"]["special_frame"].is_object() {
+        let no_edits = p
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| k.as_str() != "document")
+            .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
+        if no_edits {
+            special_frames::resolve(&p["document"], resources)?;
+            return Ok(json!({"document":documents::load_document(&p["document"])?}));
+        }
+    }
+    if p["document"]["special_frame"].is_object()
+        && ((operation == "project.tandem" && p["document"]["special_frame"]["family"] != "tandem")
+            || (operation == "project.bakfiets"
+                && p["document"]["special_frame"]["family"] != "long_john"))
+    {
+        return Err(CoreError::validation(
+            "Apply this special family before opening its controls",
+        ));
+    }
+    if p["document"]["special_frame"].is_object()
+        && !matches!(
+            operation,
+            "project.special_frame.apply"
+                | "project.special_frame.resolve"
+                | "document.normalize"
+                | "document.compare"
+                | "project.tandem"
+                | "project.bakfiets"
+                | "project.evidence"
+        )
+    {
+        return Err(CoreError::validation("Use the applied special frame controls or its family study; ordinary frame tools would operate only on its reference frame"));
+    }
     match operation {
+        "project.special_frame.catalog" => Ok(special_frames::catalog()),
+        "project.special_frame.apply" => special_frames::apply(p, resources),
+        "project.special_frame.resolve" => {
+            special_frames::resolve(object_member(p, "document")?, resources)
+        }
         "project.bakfiets" => bakfiets::study(p, resources),
         "project.longtail" => longtail::study(p, resources),
         "project.longtail.apply" => longtail_project::apply(p, resources),
@@ -371,6 +424,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.normalize" => {
             let document = object_member(p, "document")?;
+            if document["special_frame"].is_object() {
+                special_frames::resolve(document, resources)?;
+            }
             if document.get("assembly_version").is_some() {
                 let doc = assembly::normalize(document)?;
                 let mut assumed: Vec<String> = doc["frame"]["evidence"]

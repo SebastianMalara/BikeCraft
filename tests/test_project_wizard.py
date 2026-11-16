@@ -225,7 +225,7 @@ def test_bike_wizard_minivelo_sets_small_wheels_on_a_rigid_frame(wheel):
 @requires_core
 def test_bike_wizard_lists_unmodelled_uses_only_as_unavailable():
     from bikecraft.project_wizard import USES, UNAVAILABLE_USES, WHEEL_BSD
-    assert set(UNAVAILABLE_USES) == {'folding'} and not set(UNAVAILABLE_USES) & set(USES)
+    assert set(UNAVAILABLE_USES) == {'folding','beam','power_unit'} and not set(UNAVAILABLE_USES) & set(USES)
     assert WHEEL_BSD['406'] == 406 and WHEEL_BSD['451'] == 451
     for use in UNAVAILABLE_USES:
         with pytest.raises(ValueError):

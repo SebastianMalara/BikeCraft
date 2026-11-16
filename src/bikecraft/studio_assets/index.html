@@ -307,6 +307,8 @@
             <div id="topology-staging" hidden>
               <p id="topology-summary"></p>
               <section id="topology-presets" aria-labelledby="topology-presets-heading"></section>
+              <section id="special-frames"></section>
+              <p id="applied-special-help" hidden data-l10n="special.catalog.active">Progetto speciale applicato. Le quote ordinarie sono riferimenti: usa i controlli della famiglia.</p>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
               <section id="topology-studies" class="topology-studies" aria-labelledby="topology-studies-heading">
                 <h4 id="topology-studies-heading" data-l10n="topologyStudies.title">Studi di telai speciali</h4>
@@ -1381,13 +1383,14 @@
         <summary data-l10n="tandem.chains">Sincronizzazione e trasmissione finale</summary>
         <div id="tandem-chains" class="input-grid"></div>
       </details>
-      <div class="actions"><button type="submit" id="tandem-calculate" class="primary" data-l10n="tandem.calculate">Calcola tandem</button></div>
+      <div class="actions"><button type="submit" id="tandem-calculate" class="primary" data-l10n="tandem.calculate">Calcola tandem</button>
+<button id="tandem-apply-project" type="button" hidden disabled data-l10n="special.catalog.applyConfiguration">Applica configurazione al progetto</button></div>
       <details id="tandem-study-details" class="advanced-controls">
         <summary data-l10n="tandem.study.title">Documento dello studio</summary>
         <p data-l10n="tandem.study.help">Apri o salva un documento tandem separato, con il proprio telaio. Il progetto corrente non cambia.</p>
         <label><span data-l10n="tandem.study.open">Apri documento tandem</span><input id="tandem-study-file" type="file" accept="application/json,.json"></label>
         <p id="tandem-study-source"></p>
-        <button id="tandem-study-save" type="button" disabled data-l10n="tandem.study.save">Salva documento tandem</button>
+          <button id="tandem-study-save" type="button" disabled data-l10n="tandem.study.save">Salva documento tandem</button>
       </details>
       <p id="tandem-status" role="status"></p>
       <p id="tandem-error" role="alert" class="dialog-error"></p>
@@ -1499,14 +1502,15 @@
         <summary data-l10n="bakfiets.details">Forcella, tirante e cassone</summary>
         <div id="bakfiets-details-grid" class="input-grid"></div>
       </details>
-      <div class="actions"><button type="submit" id="bakfiets-calculate" class="primary" data-l10n="bakfiets.calculate">Calcola posa</button></div>
+      <div class="actions"><button type="submit" id="bakfiets-calculate" class="primary" data-l10n="bakfiets.calculate">Calcola posa</button>
+<button id="bakfiets-apply-project" type="button" hidden disabled data-l10n="special.catalog.applyConfiguration">Applica configurazione al progetto</button></div>
       <details id="bakfiets-study-details" class="advanced-controls">
         <summary data-l10n="bakfiets.study.title">Documento dello studio</summary>
         <p data-l10n="bakfiets.study.help">Apri o salva uno studio cargo separato con il proprio telaio e la posa. Il progetto corrente non cambia.</p>
         <label><span data-l10n="bakfiets.study.open">Apri documento cargo</span><input id="bakfiets-study-file" type="file" accept="application/json,.json"></label>
         <p id="bakfiets-study-source"></p>
         <p id="bakfiets-bucket-profile"></p>
-        <button id="bakfiets-study-save" type="button" disabled data-l10n="bakfiets.study.save">Salva documento cargo</button>
+          <button id="bakfiets-study-save" type="button" disabled data-l10n="bakfiets.study.save">Salva documento cargo</button>
       </details>
       <p id="bakfiets-status" role="status"></p>
       <p id="bakfiets-error" role="alert" class="dialog-error"></p>

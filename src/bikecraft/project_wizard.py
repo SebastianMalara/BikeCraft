@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator,
 
 from . import native_runtime
 from .rider import BODY_PROTOCOL
+from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
 
 
 Step = Literal['preset', 'wheels', 'geometry', 'review']
@@ -116,12 +117,11 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
 # Same immutable draft/action contract as version 1, with steps chosen by intended use.
 # Nothing is applied to an open project: `confirm` only returns a new document.
 
-Use = Literal['road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john', 'longtail']
-USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john', 'longtail')
-# Listed in Studio as unavailable: BikeCraft has no model for these frames, so the wizard does not offer them.
-UNAVAILABLE_USES = ('folding',)
+USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', *APPLICABLE)
+Use = Literal[USES]
+UNAVAILABLE_USES = ('folding', *STUDY_ONLY)
 MiniveloWheel = Literal['406', '451']
-TopologyChoice = Literal['diamond', 'step-through', 'mixte', 'branched']
+TopologyChoice = Literal[tuple(VARIANTS)]
 Posture = Literal['aero', 'sport', 'endurance', 'upright']
 BIKE_STEPS = ('use', 'topology', 'rider', 'posture', 'review')
 # Avatar joint-centre lengths of the rider study (rider-direct fit scheme). Not body measurements.
@@ -130,8 +130,7 @@ AVATAR_FIELDS = ('thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm
 BODY_FIELDS = ('height_mm', 'inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm')
 BODY_ANSWERS = tuple('body_' + key for key in BODY_FIELDS)
 RIDER_ANSWERS = (*BODY_ANSWERS, 'body_provenance', *AVATAR_FIELDS, 'posture')
-# Starting preset and proposed topology for each use. Tandem and long-john start from a frame
-# and hand over to the existing special studies, which read the confirmed frame.
+# Ordinary presets remain here; special families and variants come from the shared catalog.
 USE_DEFAULTS = {
     'road': ('road', 'diamond', None),
     'gravel': ('gravel', 'diamond', None),
@@ -139,54 +138,20 @@ USE_DEFAULTS = {
     'city': ('gravel', 'step-through', None),
     # Wheel-specific rigid geometry is selected below; no folding model.
     'minivelo': ('minivelo_406', 'diamond', None),
-    'tandem': ('gravel', 'diamond', 'tandem'),
-    'long_john': ('gravel', 'diamond', 'bakfiets'),
-    'longtail': ('blank', 'diamond', None),
 }
+
+for _family in APPLICABLE:
+    _definition = FAMILIES[_family]
+    USE_DEFAULTS[_family] = (_definition['base_preset'], _definition['default_variant'],
+        None if _definition['capabilities']['supports_rider'] else _definition['study_operation'].split('.')[1])
 
 
 def topology_changes(choice):
-    """`changes.topology` for a Studio topology preset; kept in parity with topology-presets.js."""
-    if choice == 'diamond':
-        return None
-    if choice == 'step-through':
-        return {'omit_top_tube': True}
-    if choice == 'mixte':
-        return {'omit_top_tube': True, 'extra_tubes': [
-            {'id': 'longherone-destro', 'start': {'tube': 'head_tube', 'fraction': 0.45},
-             'end': {'tube': 'rear_axle', 'fraction': 0}, 'diameter_mm': 16, 'wall_mm': 0.8},
-            {'id': 'longherone-sinistro', 'start': {'tube': 'head_tube', 'fraction': 0.45},
-             'end': {'tube': 'rear_axle', 'fraction': 1}, 'diameter_mm': 16, 'wall_mm': 0.8},
-        ]}
-    if choice == 'branched':
-        return {'omit_top_tube': True, 'omit_down_tube': True, 'extra_tubes': [
-            {'id': 'montante-ramo', 'start': {'tube': 'bb_shell', 'fraction': 0.5},
-             'end': {'tube': 'trave-principale', 'fraction': 0.45}, 'diameter_mm': 25.4, 'wall_mm': 1},
-            {'id': 'trave-principale', 'start': {'tube': 'seat_tube', 'fraction': 0.7},
-             'end': {'tube': 'head_tube', 'fraction': 0.8}, 'diameter_mm': 31.8, 'wall_mm': 1},
-        ]}
-    raise ValueError('Unknown topology choice.')
+    return variant_topology('long_john', choice)
 
 
 def tandem_topology_changes(choice):
-    """Front attachments for the two-station study, independent of single-bike stays.
-
-    The paired mixte rails declare their captain-station hosts here. The tandem
-    solver gives them separate sides and adds station/rear spans from its own
-    relocated datums; no member retains a single-bike rear-axle attachment.
-    """
-    if choice == 'step-through':
-        return {'omit_top_tube': True, 'extra_tubes': [
-            {'id': 'traverso-basso', 'start': {'tube': 'seat_tube', 'fraction': 0.48},
-             'end': {'tube': 'down_tube', 'fraction': 0.72}, 'diameter_mm': 28.6, 'wall_mm': 1},
-        ]}
-    if choice == 'mixte':
-        return {'omit_top_tube': True, 'extra_tubes': [
-            {'id': side, 'start': {'tube': 'head_tube', 'fraction': 0.45},
-             'end': {'tube': 'seat_tube', 'fraction': 0.6}, 'diameter_mm': 16, 'wall_mm': 0.8}
-            for side in ('longherone-destro', 'longherone-sinistro')
-        ]}
-    return topology_changes(choice)
+    return variant_topology('tandem', choice)
 
 
 class BikeWizardAnswers(BaseModel):
@@ -275,25 +240,23 @@ def _resolve_bike(answers):
     if wheel:
         preset = 'minivelo_' + wheel
     longtail = None
-    if use == 'longtail':
-        from .longtail_configuration import LongtailConfiguration
-        inputs = answers.longtail or {}
-        config_fields = LongtailConfiguration.model_fields
-        generated = native_runtime.run('project.longtail.apply', {
-            'configuration': {k: v for k, v in inputs.items() if k in config_fields},
-            'geometry': {k: v for k, v in inputs.items() if k not in config_fields},
-            'topology': topology_changes(topology),
-        })
-        document, longtail = generated['document'], generated['longtail']
-        preset = 'longtail'
+    if use in APPLICABLE:
+        payload = {'family':use, 'variant':topology}
         if answers.name:
-            document = native_runtime.run('project.geometry', {'document': document, 'changes': {'name': answers.name}})['document']
+            payload['name'] = answers.name
+        if use == 'longtail':
+            from .longtail_configuration import LongtailConfiguration
+            inputs = answers.longtail or {}
+            config_fields = LongtailConfiguration.model_fields
+            payload['configuration'] = {k:v for k,v in inputs.items() if k in config_fields}
+            payload['geometry'] = {k:v for k,v in inputs.items() if k not in config_fields}
+        generated = native_runtime.run('project.special_frame.apply', payload)
+        document, longtail = generated['document'], generated.get('longtail')
     else:
-        document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
-    changes = tandem_topology_changes(topology) if special == 'tandem' else topology_changes(topology)
-    if changes is not None and use != 'longtail':
-        document = native_runtime.run('project.geometry', {'document': document,
-                                                           'changes': {'topology': changes}})['document']
+        document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name})['document']
+        changes = topology_changes(topology)
+        if changes is not None:
+            document = native_runtime.run('project.geometry', {'document':document, 'changes':{'topology':changes}})['document']
     avatar = answers.thigh_mm is not None
     body = body_profile(answers)
     saves_rider = avatar or body is not None or answers.posture is not None
@@ -376,6 +339,7 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
         'summary': summary,
         'steps': list(steps),
         'uses': list(USES), 'unavailable_uses': list(UNAVAILABLE_USES),
+        'special_frames': catalog_data(),
         'next_step': steps[index + 1] if index + 1 < len(steps) else None,
         'previous_step': steps[index - 1] if index else None,
     }

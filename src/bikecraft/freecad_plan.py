@@ -103,6 +103,7 @@ def _tandem_freecad_plan(document):
 
     source, solved = load_tandem_document(document)
     frame = source.document.model_dump(mode='json')
+    frame.pop('special_frame',None)
     solidcraft = compile_tandem(frame, source.configuration)
     if solidcraft['tandem'] != solved:
         raise ValueError('Tandem study changed between geometry resolutions.')
@@ -189,6 +190,7 @@ def _bakfiets_freecad_plan(document):
         raise ValueError('Unsupported FreeCAD long-john profile.')
     source, solved = load_bakfiets_document(document)
     frame = source.document.model_dump(mode='json')
+    frame.pop('special_frame',None)
     solidcraft = compile_bakfiets(frame, source.configuration, source.handlebar_deg,
                                   source.bucket_wall_mm)
     if solidcraft['bakfiets'] != solved:
@@ -540,6 +542,9 @@ def _seatless_frame_freecad_plan(document):
 
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
+    if isinstance(document,dict) and document.get('special_frame'):
+        raise ValueError('Use the applied special frame family study CAD exporter')
+
     if isinstance(document, dict) and document.get('kind') == 'tandem':
         return _tandem_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'bakfiets':

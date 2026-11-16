@@ -48,6 +48,43 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    from bikecraft.special_frames import CATALOG as SPECIAL_CATALOG
+    special_documents = {}
+    add('special-catalog', 'project.special_frame.catalog', {})
+    for family in SPECIAL_CATALOG['families']:
+        if not family['apply']:
+            add('special-refuse-'+family['id'], 'project.special_frame.apply', {'family':family['id']})
+            continue
+        for variant in family['variants']:
+            label='special-'+family['id']+'-'+variant
+            payload={'family':family['id'],'variant':variant}
+            add(label, 'project.special_frame.apply', payload)
+            doc=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+            special_documents[label]=doc
+            add(label+'-reopen','document.normalize',{'document':doc})
+            add(label+'-resolve','project.special_frame.resolve',{'document':doc})
+            if family['id']!='longtail':
+                add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+                add(label+'-no-reference-solve','frame.solve',{'document':doc})
+        for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
+            doc=native_execute({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}})['result']['document']
+            doc['constraints'].update(constraints)
+            add('special-'+family['id']+'-locked-'+str(len(constraints.get('locked_fields',[]))), 'project.special_frame.apply',{'family':family['id'],'document':doc})
+        mounted=json.loads((ROOT/'examples/gravel-seating.json').read_text())
+        add('special-'+family['id']+'-assembly', 'project.special_frame.apply',{'family':family['id'],'document':mounted})
+        add('special-'+family['id']+'-unknown-variant', 'project.special_frame.apply',{'family':family['id'],'variant':'missing'})
+    for family,configuration,geometry in [
+        ('tandem',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
+        ('long_john',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
+        ('longtail',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
+        payload={'family':family,'variant':'mixte','configuration':configuration,'geometry':geometry}
+        label='special-'+family+'-custom'
+        add(label,'project.special_frame.apply',payload)
+        special_documents[label]=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+    for i,payload in enumerate([{'family':'missing'},{'family':'tandem','configuration':{'boom_x_mm':0}},
+        {'family':'long_john','configuration':{'unknown':1}},{'family':'longtail','configuration':{'deck_top_from_axle_mm':100}},
+        {'family':'long_john','geometry':{'reach':'400'}},{'family':'tandem','unexpected':1}]):
+        add('special-malformed-'+str(i),'project.special_frame.apply',payload)
     longtail_frame = json.loads((ROOT / 'examples/longtail-559-406-frame.json').read_text())
     longtail_configuration = json.loads((ROOT / 'examples/longtail-559-406-study.json').read_text())
     for label, options in (
@@ -1631,6 +1668,10 @@ def main():
                 errors[0]['code'], errors[0]['path']
             ) != ('validation_error', '/payload/document/geometry/topology/omit_seat_tube'):
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
+        elif case['label'].startswith('special-'):
+            label=case['label']
+            refused=any(part in label for part in ('refuse','no-reference','locked','assembly','unknown-variant','malformed'))
+            if response['ok']==refused:raise RuntimeError('Unexpected special-frame result: '+label+' '+str(response))
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
                 raise RuntimeError('Unexpected longtail edit result: ' + case['label'])
@@ -1939,6 +1980,9 @@ def main():
             expected = native_preview(document, view) if native else preview(model, view)
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference'})
+    for label,document in special_documents.items():
+        previews.append({'label':label+'-side','document':document,'view':'side',
+                         'reference':native_preview(document,'side'),'reference_engine':'rust-native'})
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
     for label, document in [('oval',oval_gap),('aero',aero_gap)]:

@@ -253,7 +253,7 @@ export function bakfietsFreecadCandidate({ready, result, snapshot, currentAtOpen
   };
 }
 
-export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
+export function bindBakfiets({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad, applyProject}) {
   const get = name => dialog.querySelector("#bakfiets-" + name);
   const form = dialog.querySelector("form");
   const connectivity = bindStudyConnectivity(get, "bakfiets.connectivity");
@@ -299,6 +299,8 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     get("export").disabled = pending || !result || dirty;
     get("study-file").disabled = !ready || pending;
     get("study-save").disabled = !ready || pending || !result || dirty || result.state !== "solved" || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
+    get("apply-project").hidden=!snapshot?.special_frame || snapshot!==currentAtOpen;
+    get("apply-project").disabled=get("study-save").disabled;
     const frameOnly = Boolean(snapshot?.assembly_version);
     get("build-frame-only").hidden = !frameOnly;
     get("build").disabled = !buildReady || frameOnly || currentAtOpen !== currentDocument()
@@ -367,6 +369,12 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     bindMessage(get("bucket-profile"), "bakfiets.study.noBucket");
     snapshot = currentDocument();
     currentAtOpen = snapshot;
+    if(snapshot?.special_frame?.family==="long_john") {
+      configured=true;
+      for(const [key,input] of fields){input.value=snapshot.special_frame.configuration[key];input.disabled=false;}
+      angle.value=0;
+    }
+
     bindMessage(get("study-source"), "bakfiets.study.current");
     get("details").open = false;
     get("connectivity").open = false;
@@ -376,6 +384,9 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     dialog.showModal();
     angle.focus();
     if (!configured || form.checkValidity()) calculate(!configured);
+  });
+  get("apply-project").addEventListener("click",async()=>{
+    if(!get("apply-project").disabled && applyProject && await applyProject(snapshot,result.configuration)) dialog.close();
   });
   get("close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {

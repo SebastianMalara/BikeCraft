@@ -502,6 +502,56 @@ async function main() {
     assert.equal(bootstrap.capabilities, undefined, "the reference host declares no capability limits");
     assert.deepEqual(onlineBootstrap.capabilities, { cad: false, study_documents: true });
 
+    await compare("shared special catalog", "/api/special-frame-catalog", {});
+    const specialCatalog=JSON.parse(readFileSync(join(root,"src/bikecraft/data/special_frames.json"),"utf8"));
+    for(const family of specialCatalog.families) {
+      if(!family.apply) {
+        await compare(`${family.id} study-only refusal`,"/api/special-frame",{family:family.id},{message:true});
+        const start=await compare(family.id+" wizard start","/api/project-wizard",{action:"start",version:2});
+        await compare(family.id+" wizard refusal","/api/project-wizard",{action:"update",draft:start.body.draft,answers:{use:family.id},move:"next"},{refused:true});
+        continue;
+      }
+      for(const variant of family.variants) {
+        const label=`special ${family.id}/${variant}`;
+        const applied=await compare(label,"/api/special-frame",{document:frame,family:family.id,variant});
+        assert.equal(applied.status,200,label);
+        let draft;
+        let confirmed;
+        for(const step of [{action:"start",version:2},{action:"update",move:"next",answers:{use:family.id}},
+          {action:"update",move:"next",answers:{topology:variant}},
+          ...(family.capabilities.supports_rider?[{action:"update",move:"next"},{action:"update",move:"next"}]:[]),{action:"confirm"}]) {
+          confirmed=await compare(label+" wizard "+step.action,"/api/project-wizard",step.action==="start"?step:{...step,draft});
+          assert.equal(confirmed.status,200,label+" wizard");draft=confirmed.body.draft;
+        }
+        assert.deepEqual(confirmed.body.document,applied.body.document,label+" Wizard/Topology document");
+        await compare(label+" save/reopen", "/api/preview",{document:JSON.parse(JSON.stringify(applied.body.document)),changes:{},view:"side"});
+        if(family.id!=="longtail") {
+          await compare(label+" reference edit refused","/api/preview",{document:applied.body.document,changes:{reach:420}},{message:true});
+          await compare(label+" top refused","/api/preview",{document:applied.body.document,view:"top"},{message:true});
+        }
+      }
+    }
+    for(const [family,configuration,geometry]of[
+      ["tandem",{boom_x_mm:805,stoker_bb_z_mm:27},{}],
+      ["long_john",{front_offset_x_mm:800,bucket_width_mm:520},{}],
+      ["longtail",{deck_top_from_axle_mm:330,deck_length_mm:900},{rear_bsd:451}]]) {
+      const applied=await compare(family+" custom applied project","/api/special-frame",{family,variant:"mixte",configuration,geometry});
+      assert.equal(applied.status,200);
+      await compare(family+" custom project reopen","/api/preview",{document:applied.body.document,view:"side"});
+    }
+    for(const family of ["tandem","long_john","longtail"]) {
+      for(const constraints of [{frame_locked:true},{locked_fields:["reach"]}]) {
+        const locked=structuredClone(frame);locked.constraints={...locked.constraints,...constraints};
+        await compare(family+" locked refusal","/api/special-frame",{document:locked,family},{message:true});
+      }
+      await compare(family+" assembly refusal","/api/special-frame",{document:assembly,family},{message:true});
+      await compare(family+" unknown variant refusal","/api/special-frame",{family,variant:"missing"},{message:true});
+    }
+    for(const payload of [{family:"missing"},{family:"tandem",configuration:{boom_x_mm:0}},
+      {family:"long_john",configuration:{unknown:1}},{family:"longtail",configuration:{deck_top_from_axle_mm:100}},
+      {family:"long_john",geometry:{reach:"400"}},{family:"tandem",unexpected:1}])
+      await compare("special malformed refusal", "/api/special-frame",payload,{message:true});
+
     for (const [label, path, payload, options] of cases) await compare(label, path, payload, options);
     for (const [label, steps] of wizards) {
       let draft;

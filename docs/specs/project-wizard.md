@@ -50,13 +50,14 @@ documento viene restituito prima di `confirm` dal riepilogo.
 | `mtb` | MTB rigida | Diamante | Progetto |
 | `city` | Gravel | Step-through | Progetto |
 | `minivelo` | `minivelo_406` o `minivelo_451`, geometria dedicata | Diamante | Progetto |
-| `tandem` | Gravel | Diamante | Studio Tandem separato |
-| `long_john` | Gravel | Diamante | Studio Cargo a passo lungo separato |
+| `tandem` | Riferimento Gravel | Diamante | Progetto tandem completo e controlli della famiglia |
+| `long_john` | Riferimento Gravel | Step-through | Progetto long john completo e controlli della famiglia |
 | `longtail` | Fixture longtail 559/406 | Diamante | Progetto con configurazione longtail e membri posteriori dichiarati |
 
 - **Topologia** (`topology`): `diamond`, `step-through`, `mixte`, `branched`.
-  Le modifiche sono le stesse dei preset di Topologia di Studio
-  (`topology-presets.js`, invariato); un test ne verifica la parità.
+  Per le famiglie speciali, varianti e modifiche provengono dal catalogo comune
+  `data/special_frames.json`, usato anche da Topologia. I riferimenti tandem
+  usano gli attacchi dedicati della famiglia.
 - **Misure del corpo**: `body_height_mm`, `body_inseam_mm`, `body_torso_mm`,
   `body_arm_mm`, `body_foot_mm`, tutte facoltative, con `body_provenance`
   obbligatoria se ce n'è almeno una. Diventano `rider.body_measurements` con
@@ -110,12 +111,16 @@ documento viene restituito prima di `confirm` dal riepilogo.
   ripetono il controllo e un errore conserva la bozza/progetto precedenti;
   componenti reali e inclinazione vanno verificati dopo le modifiche.
   Prove: [minivelo defaults](../verification/minivelo-defaults-2026-11-16.md).
-- **Tandem e long john**: la conferma restituisce il telaio base e
-  `summary.special_study` (`tandem` o `bakfiets`). Studio apre lo studio
-  corrispondente, che si salva come documento separato dal progetto. Misure
-  e postura non sono accettate: lo studio salva e genera il 3D solo da un
-  progetto telaio e regola da sé le postazioni.
-- **Pieghevole** resta in `unavailable_uses` come scelta disattivata: non esiste un modello di telaio pieghevole.
+- **Tandem e long john**: la conferma applica il modello della famiglia al
+  progetto e apre i suoi controlli. Configurazione e variante sono salvate nel
+  progetto e il disegno attivo rappresenta l'intero grafo risolto. Le modifiche
+  dello studio passano al progetto con **Applica configurazione al progetto**.
+  Misure e postura del wizard non sono accettate per queste due famiglie.
+- **Pieghevole**, **Beam** e **Power unit** sono in `unavailable_uses`:
+  il primo non ha un modello; gli altri due sono studi con salvataggio e CAD
+  dedicati, senza un preset bici completo applicabile.
+
+Contratto e limiti dei progetti speciali: [Telai speciali](special-frames.md).
 
 In Studio, **Wizard** nella barra del progetto, accanto a **Nuovo**, apre il
 dialogo; il dock non ha una voce per il wizard. **Avanti**

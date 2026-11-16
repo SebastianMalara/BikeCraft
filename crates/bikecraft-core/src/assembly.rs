@@ -339,6 +339,12 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.frame["special_frame"].is_object() {
+            return Err(CoreError::geometry(
+                "Applied special frames cannot use ordinary assembly components",
+            ));
+        }
+
         if let Some(rider) = &self.rider {
             rider.validate()?;
         }

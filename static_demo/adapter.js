@@ -192,9 +192,9 @@
   const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
 
   const BIKE_STEPS = ["use", "topology", "rider", "posture", "review"];
-  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john", "longtail"];
+  let USES = ["road", "gravel", "mtb", "city", "minivelo"];
   const UNAVAILABLE_USES = ["folding"];
-  const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
+  let TOPOLOGIES = [];
   const POSTURES = ["aero", "sport", "endurance", "upright"];
   const PROVENANCES = ["self_measured", "assisted", "fitter"];
   const BODY_PROTOCOL = "bikecraft-body-v1";
@@ -216,9 +216,6 @@
     mtb: ["rigid_mtb", "diamond", null],
     city: ["gravel", "step-through", null],
     minivelo: ["minivelo_406", "diamond", null],
-    tandem: ["gravel", "diamond", "tandem"],
-    long_john: ["gravel", "diamond", "bakfiets"],
-    longtail: ["blank", "diamond", null],
   };
   const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", ...RIDER_ANSWERS];
 
@@ -425,70 +422,40 @@
     return USE_DEFAULTS[values.use || "gravel"][2] ? ["use", "topology", "review"] : BIKE_STEPS;
   }
 
+  let variantDefinitions=[];
   function topologyChanges(choice) {
-    if (choice === "diamond") return null;
-    if (choice === "step-through") return { omit_top_tube: true };
-    if (choice === "mixte") {
-      return {
-        omit_top_tube: true,
-        extra_tubes: [
-          { id: "longherone-destro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 0 }, diameter_mm: 16, wall_mm: 0.8 },
-          { id: "longherone-sinistro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 1 }, diameter_mm: 16, wall_mm: 0.8 },
-        ],
-      };
-    }
-    if (choice === "branched") {
-      return {
-        omit_top_tube: true,
-        omit_down_tube: true,
-        extra_tubes: [
-          { id: "montante-ramo", start: { tube: "bb_shell", fraction: 0.5 }, end: { tube: "trave-principale", fraction: 0.45 }, diameter_mm: 25.4, wall_mm: 1 },
-          { id: "trave-principale", start: { tube: "seat_tube", fraction: 0.7 }, end: { tube: "head_tube", fraction: 0.8 }, diameter_mm: 31.8, wall_mm: 1 },
-        ],
-      };
-    }
-    invalid("Scelta della topologia non valida.");
-  }
-
-  // Keep tandem wizard inputs in parity with project_wizard.py. These front
-  // rails are completed through the two stations by the shared core.
-  function tandemTopologyChanges(choice) {
-    if (choice === "step-through") return {
-      omit_top_tube: true,
-      extra_tubes: [{ id: "traverso-basso", start: { tube: "seat_tube", fraction: 0.48 },
-        end: { tube: "down_tube", fraction: 0.72 }, diameter_mm: 28.6, wall_mm: 1 }],
-    };
-    if (choice === "mixte") return {
-      omit_top_tube: true,
-      extra_tubes: ["longherone-destro", "longherone-sinistro"].map(id => ({
-        id, start: { tube: "head_tube", fraction: 0.45 },
-        end: { tube: "seat_tube", fraction: 0.6 }, diameter_mm: 16, wall_mm: 0.8,
-      })),
-    };
-    return topologyChanges(choice);
+    const row=variantDefinitions.find(v=>v.id===choice);
+    if(!row) invalid("Scelta della topologia non valida.");
+    return structuredClone(row.topology);
   }
 
   async function resolveBike(values) {
     const use = values.use || "gravel";
     let [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    const familyCatalog = await execute("project.special_frame.catalog", {});
+    const selectedFamily = familyCatalog.families.find(f=>f.id===use && f.apply);
+    if (selectedFamily) {preset=selectedFamily.base_preset; topologyDefault=selectedFamily.default_variant;}
     const topology = values.topology || topologyDefault;
     const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
     if (wheel) preset = "minivelo_" + wheel;
+    const specialCatalog = await execute("project.special_frame.catalog", {});
+    const family = specialCatalog.families.find(family => family.id === use && family.apply);
     let document, longtail = null;
-    if (use === "longtail") {
-      const inputs = values.longtail || {};
-      const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
-      const generated = await execute("project.longtail.apply", {
-        configuration: Object.fromEntries(Object.entries(inputs).filter(([key]) => configKeys.includes(key))),
-        geometry: Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key))),
-        topology: topologyChanges(topology),
-      });
-      document = generated.document; longtail = generated.longtail; preset = "longtail";
-      if (values.name) document = (await execute("project.geometry", {document, changes: {name: values.name}})).document;
-    } else document = (await execute("project.new", { preset, name: values.name })).document;
-    const changes = special === "tandem" ? tandemTopologyChanges(topology) : topologyChanges(topology);
-    if (changes !== null && use !== "longtail") {
-      document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
+    if (family) {
+      const payload = {family:use, variant:topology};
+      if (values.name) payload.name = values.name;
+      if (use === "longtail") {
+        const inputs = values.longtail || {};
+        const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
+        payload.configuration = Object.fromEntries(Object.entries(inputs).filter(([key]) => configKeys.includes(key)));
+        payload.geometry = Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key)));
+      }
+      const result = await execute("project.special_frame.apply", payload);
+      document=result.document; longtail=result.longtail || null;
+    } else {
+      document = (await execute("project.new", {preset, name:values.name})).document;
+      const changes = topologyChanges(topology);
+      if (changes !== null) document=(await execute("project.geometry", {document, changes:{topology:changes}})).document;
     }
     const avatar = values.thigh_mm !== null;
     const body = bodyProfile(values);
@@ -542,6 +509,11 @@
   }
 
   async function wizardActionV2(action, draft, answers, move) {
+    const catalog=await execute("project.special_frame.catalog", {});
+    variantDefinitions=catalog.variants;
+    TOPOLOGIES=catalog.variants.map(v=>v.id);
+    USES=["road","gravel","mtb","city","minivelo",...catalog.families.filter(f=>f.apply).map(f=>f.id)];
+    for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:f.study_operation.split('.')[1]];
     let state;
     if (action === "start") {
       if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
@@ -581,7 +553,8 @@
       summary,
       steps: [...steps],
       uses: [...USES],
-      unavailable_uses: [...UNAVAILABLE_USES],
+      unavailable_uses: [...UNAVAILABLE_USES, ...(await execute("project.special_frame.catalog", {})).families.filter(f=>!f.apply).map(f=>f.id)],
+      special_frames: await execute("project.special_frame.catalog", {}),
       next_step: index + 1 < steps.length ? steps[index + 1] : null,
       previous_step: index ? steps[index - 1] : null,
     };
@@ -798,6 +771,11 @@
         "/api/beam-document": studies.beamDocument,
       }[path];
       return jsonResponse(200, await handler(payload, execute));
+    }
+    if (path === "/api/special-frame-catalog") return jsonResponse(200,await execute("project.special_frame.catalog",payload));
+    if (path === "/api/special-frame") {
+      const {document}=await execute("project.special_frame.apply",payload);
+      return jsonResponse(200,await preview(document,"side"));
     }
     if (path === "/api/new") {
       const preset = payload.preset ?? "blank";

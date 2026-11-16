@@ -6,6 +6,7 @@ pub mod construction;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
+mod special;
 pub mod steering_animation;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
@@ -1926,6 +1927,10 @@ struct SolvedDrawing {
 }
 
 fn solve_drawing(document: &Value, resources: &Resources) -> CoreResult<SolvedDrawing> {
+    if document["special_frame"].is_object() {
+        return Err(CoreError::validation("Use the applied special frame SVG or its family study exports; this tool supports only ordinary frame geometry"));
+    }
+
     let is_assembly = document.get("assembly_version").is_some();
     let doc = if is_assembly {
         assembly::normalize(document)?
@@ -1964,6 +1969,23 @@ fn preview_inner(
     sheet: Option<&sheet::Settings>,
     style: Style,
 ) -> CoreResult<Value> {
+    if document["special_frame"].is_object() {
+        if view != "side" || sheet.is_some() {
+            return Err(CoreError::validation("Applied tandem and long-john projects currently support the side SVG view; use the family study for other exports"));
+        }
+        let normalized = documents::load_document(document)?;
+        let resolved = bikecraft_core::special_frames::resolve(&normalized, resources)?;
+        let base = bikecraft_core::special_frames::bare(&normalized);
+        let mut preview = preview_inner(&base, view, resources, None, style)?;
+        let (svg, metrics) = special::svg(&normalized, &resolved)?;
+        preview["document"] = normalized;
+        preview["svg"] = json!(svg);
+        preview["special_frame"] = resolved;
+        preview["drawing"] = Value::Null;
+        preview["metrics"] = metrics;
+        preview["reference_frame_controls"] = json!(true);
+        return Ok(preview);
+    }
     let SolvedDrawing {
         doc,
         resolved,

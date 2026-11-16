@@ -46,7 +46,7 @@ Il dock contiene dieci categorie: nove per bici e progetto, con **Topologia del 
 
 ### Studi di telai speciali in Topologia
 
-La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Gli studi non sono preset: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
+La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Le voci del gruppo Studi restano distinte dalle nuove schede di applicazione: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
 
 Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.
 
@@ -94,6 +94,21 @@ Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
 720 px; `--zoom` per Chrome reale al 200%), oltre allo smoke dello studio
 `scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non
 costituiscono una verifica strutturale.
+
+### Famiglie speciali in Topologia
+
+La stessa definizione del wizard alimenta le schede **Tandem**, **Cargo long john**
+e **Longtail**, ciascuna con le quattro varianti. **Applica al progetto** sostituisce
+nome e geometria con il preset completo della famiglia; il testo lo dichiara prima
+dell'azione e Annulla ripristina il documento precedente. Assiemi e quote bloccate
+impediscono la sostituzione. Beam e power unit sono indicati come studi, con il
+comando di applicazione disattivato e una spiegazione.
+
+Tandem e long john mostrano il grafo completo nella vista laterale e conservano
+variante e configurazione al salvataggio. I controlli ordinari del telaio di
+riferimento sono bloccati; **Apri controlli della famiglia** consente le modifiche,
+poi **Applica configurazione al progetto** le riporta nel documento attivo.
+[Contratto e limiti](special-frames.md).
 
 ### Preset di Topologia
 

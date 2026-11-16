@@ -82,6 +82,7 @@ ASSETS = {
     "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/topology-presets.js": ("topology-presets.js", "text/javascript; charset=utf-8"),
+    "/special-frames.js": ("special-frames.js", "text/javascript; charset=utf-8"),
     "/topology-preset-ui.js": ("topology-preset-ui.js", "text/javascript; charset=utf-8"),
     "/longtail.js": ("longtail.js", "text/javascript; charset=utf-8"),
     "/longtail-preset.js": ("longtail-preset.js", "text/javascript; charset=utf-8"),
@@ -383,7 +384,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 "/api/public-archive/publish", "/api/public-archive/unpublish",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
                 "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build", "/api/step-build",
-                "/api/new", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
+                "/api/new", "/api/special-frame", "/api/special-frame-catalog", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
                 "/api/beam-document", "/api/beam-build",
             }:
@@ -662,6 +663,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
                                                   answers=payload.get('answers'), move=payload.get('move', 'stay'),
                                                   version=payload.get('version', 1)))
+                    return
+                if self.path == "/api/special-frame-catalog":
+                    self.reply(200, native_runtime.run("project.special_frame.catalog", payload))
+                    return
+                if self.path == "/api/special-frame":
+                    active = native_runtime.run("project.special_frame.apply", payload)['document']
+                    self.reply(200, preview(active, "side"))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
