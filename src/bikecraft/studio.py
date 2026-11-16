@@ -203,7 +203,7 @@ _ARCHIVE_ROUTES = {
 }
 
 
-def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
+def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None):
     if shared_archive_relay is not None:
         from .share_relay_client import _url
         _url(shared_archive_relay, resource=False)
@@ -277,9 +277,16 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
             self.send_data(status, json.dumps(data, allow_nan=False).encode(), "application/json; charset=utf-8")
 
         def valid_host(self):
+            if access is not None:
+                return self.headers.get("Host") == access.authority
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
+        def expected_origin(self):
+            return access.origin if access is not None else f"http://127.0.0.1:{self.server.server_port}"
+
         def do_GET(self):
+            if access is not None and not access.authorize(self):
+                return
             path = urlsplit(self.path).path
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
@@ -374,6 +381,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 self.reply(404, {"error": "Risorsa non trovata."})
 
         def do_POST(self):
+            if access is not None and not access.authorize(self):
+                return
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
@@ -403,7 +412,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio pubblico non abilitato."})
                         return
-                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                    if self.headers.get("Origin") != self.expected_origin():
                         self.reply(403, {"error": "Origine non valida."})
                         return
                     from .share_relay_client import list_public_projects, fetch_public_bytes, publish_public_document, unpublish_public_id
@@ -428,7 +437,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio condiviso non abilitato."})
                         return
-                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                    if self.headers.get("Origin") != self.expected_origin():
                         self.reply(403, {"error": "Origine non valida."})
                         return
                     from .share_relay_client import search_shared_archive_with_token, fetch_archive_bytes
@@ -761,7 +770,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
         def log_message(self, format, *args):
             pass
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((access.listen if access is not None else "127.0.0.1", port), Handler)
 
 
 def serve(document, port=8769, shared_archive_relay=None):

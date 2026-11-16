@@ -22,8 +22,9 @@ def studio(monkeypatch):
     return make_server(from_geometry(FrameSpec()), 0)
 
 
-def request(server, method, path, payload=None, token=None, host=None, raw_response=False):
+def request(server, method, path, payload=None, token=None, host=None, raw_response=False, extra_headers=None):
     headers = {'Host': host or f'127.0.0.1:{server.server_port}'}
+    headers.update(extra_headers or {})
     if token is not None:
         headers['X-BikeCraft-Token'] = token
     body = b'' if payload is None else json.dumps(payload).encode()
