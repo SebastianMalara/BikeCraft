@@ -1,6 +1,6 @@
 # Studio gruppo motore, gearbox e batteria
 
-In Studio apri **Forcella e cockpit**, **Motore e gearbox** e **Studia gruppo e batteria**. Seleziona il tipo, imposta la rotazione e modifica dimensioni e uscita nel dettaglio. Puoi posizionare la batteria sul lato interno o esterno dell’obliquo, su un portapacchi posteriore già presente nell’assieme o ometterla. **Scarica parametri JSON** salva la configurazione. **Carica parametri e punti di attacco** legge lo stesso formato. [Configurazione di esempio](../../examples/power-unit-study.json)
+In Studio apri **Trasmissione**, **Motore e gearbox** e **Studia gruppo e batteria**. Seleziona il tipo, imposta la rotazione e modifica dimensioni e uscita nel dettaglio. Puoi posizionare la batteria sul lato interno o esterno dell’obliquo, su un portapacchi posteriore già presente nell’assieme o ometterla. **Scarica parametri JSON** salva la configurazione. **Carica parametri e punti di attacco** legge lo stesso formato. [Configurazione di esempio](../../examples/power-unit-study.json)
 
 ## Documento portatile dello studio
 
