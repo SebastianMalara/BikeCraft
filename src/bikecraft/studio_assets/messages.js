@@ -1,5 +1,7 @@
 // Stable keys for editor-owned text. Project and source data stay in their original language.
 export const messages = {
+  "longtail.edit.clearance": {"it": "La ruota posteriore non lascia lo spazio richiesto sotto la piattaforma longtail. Riduci ruota o pneumatico, oppure alza la piattaforma nel wizard.", "en": "The rear wheel leaves too little clearance below the longtail deck. Use a smaller wheel or tyre, or raise the deck in the wizard."},
+  "longtail.edit.position": {"it": "Queste quote spostano la piattaforma longtail fuori dalla zona ammessa. Ripristina le quote precedenti o ricrea il longtail nel wizard.", "en": "These dimensions move the longtail deck outside its permitted area. Restore the previous dimensions or recreate the longtail in the wizard."},
   "topology.preset.group": {"it": "Preset di topologia", "en": "Topology presets"},
   "topology.preset.touchHint": {"it": "Tocca o attiva un preset per applicarlo. La descrizione resta visibile con touch, tastiera e screen reader.", "en": "Tap or activate a preset to apply it. The description stays available with touch, keyboard and screen reader."},
   "topology.preset.applied": {"it": "Preset di topologia applicato.", "en": "Topology preset applied."},

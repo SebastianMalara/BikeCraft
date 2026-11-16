@@ -2,6 +2,7 @@
 import copy
 import json
 import math
+import os
 from pathlib import Path
 
 import pytest
@@ -107,3 +108,141 @@ def test_saved_longtail_requires_numeric_configuration_in_both_loaders():
     document['geometry']['longtail']['deck_length_mm'] = True
     with pytest.raises(ValueError): load_project(document)
     with pytest.raises(NativeCoreError): run('document.normalize', {'document': document})
+
+
+@pytest.mark.parametrize('changes, message', [
+    ({'rear_bsd': 622}, 'rear tyre clearance'),
+    ({'rear_tire_height': 70}, 'rear tyre clearance'),
+    ({'rear_tire_height': 60}, 'rear tyre clearance'),
+    ({'chainstay': 480}, 'ahead of the bottom bracket'),
+])
+def test_general_geometry_edits_recheck_longtail_atomically(changes, message):
+    document = make()['document']
+    before = copy.deepcopy(document)
+    with pytest.raises(NativeCoreError, match=message):
+        run('project.geometry', {'document': document, 'changes': changes})
+    assert document == before
+    updated = run('project.geometry', {'document': document, 'changes': {'reach': 420, 'rear_tire_height': 42}})['document']
+    assert updated['geometry']['rear_tire_height'] == 42
+    assert run('frame.connectivity', {'document': updated})['status'] == 'nominal_connected'
+    study = run('project.longtail', {'document': updated, 'configuration': updated['geometry']['longtail']})
+    assert study['checks']['state'] == 'clear'
+
+
+def test_mounted_wheels_override_base_geometry_for_longtail_clearance():
+    draft = {'wizard_version': 2, 'step': 'review', 'answers': {
+        'use': 'longtail', 'posture': 'upright'}}
+    document = wizard_action('confirm', draft)['document']
+    before = copy.deepcopy(document)
+    for changes in [{'tire_bsd_mm': 622, 'rim_bsd_mm': 622}, {'tire_height_mm': 70}, {'tire_height_mm': 60}]:
+        with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+            run('project.geometry', {'document': document, 'wheel_changes': {'rear': changes}})
+    assert document == before
+    updated = run('project.geometry', {'document': document, 'wheel_changes': {'rear': {'tire_height_mm': 42}}})['document']
+    assert updated['frame']['geometry'] == document['frame']['geometry']
+    result = run('project.longtail', {'document': updated, 'configuration': document['frame']['geometry']['longtail']})
+    assert result['wheels']['rear']['tire_height_mm'] == 42
+    assert result['checks']['state'] == 'clear'
+    # Loading a hand-edited assembly cannot bypass the effective wheel check.
+    bad = copy.deepcopy(document)
+    bad['wheels']['rear']['tire_bsd_mm'] = 622
+    bad['wheels']['rear']['rim_bsd_mm'] = 622
+    with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+        run('assembly.solve', {'document': bad})
+
+
+@pytest.mark.parametrize('operation', ['frame.solve', 'frame.workshop', 'studio.preview', 'studio.dxf', 'studio.sheet'])
+def test_invalid_saved_longtail_is_refused_by_resolvers_and_exports(operation):
+    document = make()['document']
+    document['geometry']['rear_bsd'] = 622
+    with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+        run(operation, {'document': document})
+
+
+def test_longtail_workshop_drawings_and_cad_share_tail_coordinates():
+    from bikecraft import native_runtime
+    from bikecraft.solidcraft import compile_frame
+    from bikecraft.freecad_export import make_freecad_plan
+    document = make()['document']
+    spec = load_project(document).geometry
+    solved = run('frame.solve', {'document': document})
+    workshop = run('frame.workshop', {'document': document, 'setup': {'origin': 'rear_axle', 'tilt_deg': 12}})
+    datums = {d['id']: d['point_mm'] for d in workshop['fixture']['points']}
+    rows = {r['id']: r for r in workshop['cutlist']['members']}
+    angle = math.radians(12)
+    rear = solved['points']['rear_axle']
+    for tube in solved['extra_tubes']:
+        key = 'extra_tube_' + tube['id']
+        assert rows[key]['developed_length_mm'] == pytest.approx(math.dist(tube['start'], tube['end']))
+        assert key in workshop['cutlist_csv']
+        for end in ['start', 'end']:
+            x, y, z = [a-b for a,b in zip(tube[end], rear)]
+            assert datums[key+'_'+end] == pytest.approx([x*math.cos(angle)-z*math.sin(angle), y, x*math.sin(angle)+z*math.cos(angle)])
+            assert key+'_'+end in workshop['fixture_csv']
+    study = run('project.longtail', {'document': document, 'configuration': document['geometry']['longtail']})
+    paths = {p['name']: p for p in study['drawing']['polylines']}
+    assert {t['id'] for t in solved['extra_tubes']} <= paths.keys()
+    assert {'rear_chain_left','rear_chain_drive','rear_seat_left','rear_seat_drive'} <= paths.keys()
+    assert 'chainstay_left' not in paths, 'Study uses declared stays, without duplicate proxies'
+    for view in ['side', 'top']:
+        svg = native_runtime.drawing_sheet(document, view=view)['svg']
+        assert all(t['id'] in svg for t in solved['extra_tubes'])
+        dxf = native_runtime.drawing_dxf(document, view=view)
+        assert dxf['units'] == 'mm' and len(dxf['dxf']) > 1000
+    plan = compile_frame(spec)
+    # Cross tubes have real 3D solids but no zero-length side reference lines.
+    for c in plan['commands']:
+        if c['command'] == 'sketch.line':
+            pts = c['params']['points']
+            assert all(a != b for a,b in zip(pts, pts[1:]))
+    bodies = {c['params'].get('body_name') for c in plan['commands']}
+    assert {'extra_tube_'+t['id'].replace('-', '_') for t in solved['extra_tubes']} <= bodies
+    assert len(make_freecad_plan(document)['bodies']) == 17
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD')
+@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',16), ('mixte',18), ('branched',17)])
+def test_real_longtail_freecad_native_and_step_roundtrip(tmp_path, topology, count):
+    from bikecraft.freecad_export import build_freecad, build_freecad_step
+    document = make(topology, deck_length_mm=900., deck_top_from_axle_mm=330.)['document']
+    native = build_freecad(document, tmp_path/'longtail.FCStd')
+    step = build_freecad_step(document, tmp_path/'longtail.step')
+    assert len(native['bodies']) == step['solid_count'] == count
+    assert (tmp_path/'longtail.FCStd').stat().st_size > 1000
+    assert (tmp_path/'longtail.step').stat().st_size > 1000
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_SOLIDCRAFT_INTEGRATION') != '1', reason='Requires local SolidCraft')
+@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',16), ('mixte',18), ('branched',17)])
+async def test_real_longtail_solidcraft_native_and_step_roundtrip(tmp_path, topology, count):
+    from bikecraft.solidcraft import build_frame
+    document = load_project(make(topology, deck_length_mm=900., deck_top_from_axle_mm=330.)['document'])
+    report = await build_frame(document.geometry, document=document, root=tmp_path)
+    assert report['status'] == 'complete' and report['body_count'] == count
+    validation = json.loads((Path(report['directory'])/'validation.json').read_text())
+    for key in ['native_roundtrip', 'step_roundtrip']:
+        assert all(c['closed'] and c['passed'] for c in validation[key]['body_checks'])
+    assert all(c['passed'] and c['closed'] for c in validation['tube_checks'])
+    assert json.loads((Path(report['directory'])/'document.json').read_text()) == document.model_dump(mode='json')
+
+
+def test_longtail_study_can_explore_overlap_without_changing_saved_project():
+    document = make()['document']
+    before = copy.deepcopy(document)
+    study = run('project.longtail', {'document': document, 'configuration': {
+        **document['geometry']['longtail'], 'deck_top_from_axle_mm': 150}})
+    assert study['checks']['state'] == 'overlap'
+    assert document == before
+    assert run('frame.solve', {'document': document})
+
+
+def test_unsafe_saved_longtail_cannot_enter_either_cad_backend():
+    from bikecraft.freecad_plan import make_freecad_plan
+    from bikecraft.solidcraft import compile_frame
+    document = make()['document']
+    document['geometry']['rear_tire_height'] = 60
+    with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+        make_freecad_plan(document)
+    with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+        compile_frame(load_project(document).geometry)

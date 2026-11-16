@@ -203,12 +203,30 @@ sono rifiutati senza cambiare l'input. Spessori sotto 6 mm restano ammessi nello
 studio d'inviluppo, ma non nel progetto con tubi.
 
 La vista attiva e gli export di disegno riusano i membri del documento telaio.
-Il primo incremento verifica salvataggio/riapertura, grafo nominale, coordinate
-degli estremi e disegno; la riapertura CAD degli export e i controlli di ingombro
-degli altri componenti vengono verificati nell'incremento successivo. Il piano
-è un'intelaiatura tubolare nominale, senza superficie piena, giunti sagomati,
-saldature o qualifica strutturale. Lo studio separato continua a funzionare come
-prima e non applica modifiche al progetto.
+Ogni risoluzione di un progetto longtail ricontrolla la posizione e la luce minima
+ruota-piano con lo stesso minimo analitico dello studio. Sono comprese le modifiche
+alle quote generali, alle ruote e agli pneumatici; negli assiemi si usano le ruote
+montate effettive. Un conflitto o una luce sotto il minimo rifiuta la modifica
+senza sostituire il progetto valido. Anche disegni, officina e CAD rifiutano un
+progetto modificato esternamente che non supera questo controllo.
+
+L'officina include lunghezze nominali dei sei tubi della coda e dodici datums
+per gli estremi, compresi gli attacchi dei sostegni ai foderi e ai longheroni.
+Il cambio origine e l'inclinazione del banco trasformano anche questi datums;
+i CSV conservano gli stessi identificativi. Lo studio laterale usa i foderi
+dichiarati e i tubi aggiuntivi senza duplicare il carro con proxy.
+
+Gli export SVG, PNG, tavole PDF e DXF includono la coda. FreeCAD e SolidCraft
+sono verificati con salvataggio e riapertura nativa e reimportazione STEP in mm
+per i quattro anteriori del wizard: diamante 17 corpi, step-through 16, mixte 18,
+ramificato 17. Le traverse perpendicolari alla vista laterale restano solidi 3D;
+la loro proiezione puntiforme viene omessa dallo schizzo di riferimento CAD.
+Il piano è un'intelaiatura tubolare nominale, senza superficie piena, giunti
+sagomati, saldature o qualifica strutturale. Il controllo ruota-piano non certifica
+gli altri ingombri o le interfacce reali. Lo studio separato continua a funzionare
+come prima e non applica modifiche al progetto.
+
+Prove e limiti: [verifica milestone 2](../verification/longtail-wizard-m2-2026-11-16.md).
 
 ## Prove
 

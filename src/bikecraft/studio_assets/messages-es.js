@@ -1,5 +1,7 @@
 // Spanish interface copy. Keys and placeholders follow messages.js.
 export const spanish = {
+  "longtail.edit.clearance": "La rueda trasera deja muy poco espacio bajo la plataforma longtail. Usa una rueda o un neumático menor, o eleva la plataforma en el asistente.",
+  "longtail.edit.position": "Estas medidas desplazan la plataforma longtail fuera de la zona permitida. Restablece las medidas anteriores o vuelve a crear el longtail en el asistente.",
   "topology.preset.group": "Preajustes de topología",
   "topology.preset.touchHint": "Toca o activa un preajuste para aplicarlo. Las descripciones están disponibles mediante tacto, teclado y lector de pantalla.",
   "topology.preset.applied": "Preajuste de topología aplicado.",

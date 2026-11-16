@@ -1,5 +1,7 @@
 // German interface copy. Keys and placeholders follow messages.js.
 export const german = {
+  "longtail.edit.clearance": "Das Hinterrad lässt zu wenig Abstand unter der Longtail-Plattform. Wähle ein kleineres Rad oder einen kleineren Reifen oder erhöhe die Plattform im Assistenten.",
+  "longtail.edit.position": "Diese Maße verschieben die Longtail-Plattform außerhalb des zulässigen Bereichs. Stelle die vorherigen Maße wieder her oder erstelle das Longtail im Assistenten neu.",
   "topology.preset.group": "Topologie-Vorlagen",
   "topology.preset.touchHint": "Vorlage antippen oder aktivieren, um sie anzuwenden. Beschreibungen sind per Touch, Tastatur und Screenreader erreichbar.",
   "topology.preset.applied": "Topologie-Vorlage angewendet.",

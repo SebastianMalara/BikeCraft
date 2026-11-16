@@ -49,7 +49,7 @@ async function exercise(page,label) {
   await page.locator('#bike-wizard-confirm').click();
   await page.locator('#bike-wizard').waitFor({state:'hidden'});
   await page.waitForFunction(()=>window.longtailQA.document?.geometry?.longtail);
-  const document=(await read()).document;
+  let document=(await read()).document;
   assert.equal(document.geometry.longtail.deck_length_mm,900);
   assert.equal(document.geometry.longtail.deck_width_mm,200);
   assert.equal(document.geometry.rear_bsd,451);
@@ -66,6 +66,48 @@ async function exercise(page,label) {
   await page.locator('#file').setInputFiles(path.resolve(file));
   await page.waitForFunction(n=>window.longtailQA.sequence>n,count);
   assert.deepEqual((await read()).document,document,'Saved project round-trip retains tail and configuration');
+  // General wheel and frame controls must recheck the persisted deck.
+  const openPanel=async id=>{
+    if(!await page.locator('#'+id).evaluate(e=>e.open))await page.locator('#'+id+' > summary').press('Enter');
+    else if(!await page.locator('#'+id).evaluate(e=>e.classList.contains('palette-front')))
+      await page.locator('#'+id).locator('..').locator('.slot-label').press('Enter');
+    await page.waitForFunction(id=>document.getElementById(id).classList.contains('palette-front'),id);
+  };
+  const reject=async(id,value,panel)=>{
+    await openPanel(panel);
+    const before=await read();
+    const drawnGeometry=()=>page.locator('#drawing').evaluate(e=>[...e.querySelectorAll('polyline,circle')].map(n=>['points','cx','cy','r'].map(k=>n.getAttribute(k))));
+    const svg=await drawnGeometry();
+    await page.locator('#'+id).fill(value);
+    await page.locator('#geometry-recovery').waitFor({state:'visible'});
+    assert.deepEqual((await read()).document,before.document,'Rejected edit preserves active project');
+    assert.deepEqual(await drawnGeometry(),svg,'Rejected edit preserves drawn geometry');
+    assert.equal(await page.locator('#'+id).getAttribute('aria-invalid'),'true');
+    assert.ok(!/longtail\.edit/.test(await page.locator('#geometry-recovery-message').innerText()));
+    await page.screenshot({path:path.join(artifacts,'longtail-edit-'+id+'-'+label+'.png')});
+    await page.locator('#'+panel+' > summary').press('Enter');
+    await page.locator('#focus-invalid-geometry').press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),id,'Recovery reaches hidden field');
+    await page.locator('#restore-geometry').press('Enter');
+    await page.locator('#geometry-recovery').waitFor({state:'hidden'});
+    assert.deepEqual((await read()).document,before.document);
+  };
+  await reject('field-rear_bsd','622','panel-wheels');
+  await reject('field-chainstay','480','panel-geometry');
+  await openPanel('panel-wheels');
+  const n=(await read()).sequence;
+  await page.locator('#field-rear_tire_height').fill('42');
+  await page.waitForFunction(n=>window.longtailQA.sequence>n,n);
+  document=(await read()).document;
+  assert.equal(document.geometry.rear_tire_height,42);
+  assert.equal(document.geometry.longtail.deck_length_mm,900);
+  const [editedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+  const editedFile=path.join(artifacts,'longtail-edited-'+label+'.json');await editedDownload.saveAs(editedFile);
+  const editedCount=(await read()).sequence;
+  await page.locator('#file').setInputFiles(path.resolve(editedFile));
+  await page.waitForFunction(n=>window.longtailQA.sequence>n,editedCount);
+  assert.deepEqual((await read()).document,document,'Accepted wheel edit survives reopening');
+  if(await page.locator('#panel-wheels').evaluate(e=>e.open))await page.locator('#panel-wheels > summary').press('Enter');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   // A fresh wizard starts from the fixture, rather than inheriting the previous inputs.
   await page.locator('#open-bike-wizard').click();await page.locator('#bike-wizard-use').waitFor({state:'visible'});
@@ -77,12 +119,45 @@ async function exercise(page,label) {
     await page.locator('#open-preferences').click();
     await page.locator('#preferences-ui-language').selectOption(locale);
     await page.locator('#preferences-save').click();await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+    await reject('field-rear_bsd','622','panel-wheels');
+    await page.locator('#panel-wheels > summary').press('Enter');
     await page.locator('#open-bike-wizard').press('Enter');await page.locator('#bike-wizard-use').waitFor({state:'visible'});
     await page.locator('input[name="bike-use"][value="longtail"]').check();
     assert.ok(!/bikeWizard\.|longtail\.|preset\.longtail/.test(await page.locator('#bike-wizard').innerText()),locale+' translated longtail controls');
     await page.screenshot({path:path.join(artifacts,'longtail-wizard-language-'+locale+'.png')});
     await page.keyboard.press('Escape');
   }
+  // Adding a rider promotes a wizard longtail to an assembly. Its mounted
+  // wheel controls override the frame wheel fields and must use the same guard.
+  await page.locator('#open-bike-wizard').click();
+  await page.locator('input[name="bike-use"][value="longtail"]').check();
+  await next('topology');await next('rider');await next('posture');
+  await page.locator('input[name="bike-posture"][value="upright"]').check();
+  await next('review');await page.locator('#bike-wizard-confirm').click();
+  await page.waitForFunction(()=>window.longtailQA.document?.assembly_version);
+  await openPanel('panel-wheels');
+  await page.locator('[data-select-wheel="rear"]').click();
+  const tyre=page.locator('[data-wheel-details="rear"] label[data-l10n="wheel.tire_height_mm"] input');
+  const mounted=(await read()).document;
+  await tyre.fill('70');
+  await page.locator('#geometry-recovery').waitFor({state:'visible'});
+  assert.match(await page.locator('#geometry-recovery-message').innerText(),/longtail/i);
+  assert.deepEqual((await read()).document,mounted,'Mounted tyre refusal preserves assembly');
+  await page.locator('#restore-geometry').press('Enter');
+  await page.locator('#geometry-recovery').waitFor({state:'hidden'});
+  const mountedCount=(await read()).sequence;
+  await tyre.fill('42');
+  await page.waitForFunction(n=>window.longtailQA.sequence>n || !document.querySelector('#geometry-recovery').hidden,mountedCount);
+  assert.ok((await read()).sequence>mountedCount,await page.locator('#geometry-recovery-message').innerText());
+  const mountedEdit=(await read()).document;
+  assert.equal(mountedEdit.wheels.rear.tire_height_mm,42);
+  assert.deepEqual(mountedEdit.frame,mounted.frame,'Mounted wheel edit keeps base frame declaration');
+  const [mountedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
+  const mountedFile=path.join(artifacts,'longtail-mounted-'+label+'.json');await mountedDownload.saveAs(mountedFile);
+  const mountedSaved=(await read()).sequence;
+  await page.locator('#file').setInputFiles(path.resolve(mountedFile));
+  await page.waitForFunction(n=>window.longtailQA.sequence>n,mountedSaved);
+  assert.deepEqual((await read()).document,mountedEdit,'Mounted wheel edit survives reopening');
   assert.deepEqual(errors,[]);
 }
 module.exports={exercise};

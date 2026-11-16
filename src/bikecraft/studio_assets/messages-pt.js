@@ -1,5 +1,7 @@
 // European Portuguese translations for editor-owned Studio text.
 export const portuguese = {
+  "longtail.edit.clearance": "A roda traseira deixa pouca folga sob a plataforma longtail. Use uma roda ou um pneu menor, ou eleve a plataforma no assistente.",
+  "longtail.edit.position": "Estas medidas deslocam a plataforma longtail para fora da área permitida. Reponha as medidas anteriores ou recrie o longtail no assistente.",
   "topology.preset.group": "Predefinições de topologia",
   "topology.preset.touchHint": "Toque ou ative uma predefinição para a aplicar. As descrições estão disponíveis por toque, teclado e leitor de ecrã.",
   "topology.preset.applied": "Predefinição de topologia aplicada.",

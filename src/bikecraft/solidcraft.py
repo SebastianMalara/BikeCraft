@@ -204,8 +204,14 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
         custom = custom_tubes.get({'top': 'top_tube', 'down': 'down_tube', 'seat': 'seat_tube'}.get(name))
         if custom:
             points = custom['path']['points']
-        ids=[name+str(i) for i in range(len(points)-1)]
-        cmds.append(command('sketch.line',points=[[v[0],v[2]] for v in points],ids=ids,construction=True,infer=False,connect=False))
+        # Transverse members collapse to a point in the side reference sketch.
+        # Omit only those zero-length projections; their 3D solids are built below.
+        projected = [[v[0], v[2]] for v in points]
+        projected = [p for i, p in enumerate(projected) if i == 0 or p != projected[i-1]]
+        if len(projected) < 2:
+            continue
+        ids=[name+str(i) for i in range(len(projected)-1)]
+        cmds.append(command('sketch.line',points=projected,ids=ids,construction=True,infer=False,connect=False))
         cmds.append(command('sketch.constraint.fix',entities=ids,fixed=True))
     cmds.append(command('sketch.finish'))
     for name,tube in geometry['tubes'].items():

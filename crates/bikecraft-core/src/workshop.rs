@@ -49,7 +49,7 @@ impl Setup {
 
 #[derive(Serialize)]
 struct Datum {
-    id: &'static str,
+    id: String,
     point_mm: Point,
     basis: &'static str,
 }
@@ -83,8 +83,8 @@ fn fixture(
     let (sin, cos) = setup.tilt_deg.to_radians().sin_cos();
     let rotate = |[x, y, z]: Point| [cos * x - sin * z, y, sin * x + cos * z];
     let project = |p| rotate(sub(p, origin));
-    let datum = |id, p, basis| Datum {
-        id,
+    let datum = |id: &str, p, basis| Datum {
+        id: id.into(),
         point_mm: project(p),
         basis,
     };
@@ -148,6 +148,23 @@ fn fixture(
                 add(carrier, [0., y, 0.]),
                 "declared_dropout_plane",
             ));
+        }
+    }
+    // Tail fixture datums use the same resolved centreline endpoints as CAD and
+    // the drawing, including the support attachments on the declared stays.
+    if spec.longtail.is_some() {
+        for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
+            let id = tube["id"].as_str().expect("resolved member id");
+            if !id.starts_with("longtail-") {
+                continue;
+            }
+            for end in ["start", "end"] {
+                positions.push(datum(
+                    &format!("extra_tube_{id}_{end}"),
+                    vector(&tube[end])?,
+                    "tube_centerline_joint",
+                ));
+            }
         }
     }
     let angle = |v| {
@@ -653,7 +670,7 @@ fn fixture_csv(project: &str, setup: Setup, points: &[Datum], settings: &[Settin
         let [x, y, z] = p.point_mm;
         let mut row = base();
         row.extend([
-            p.id.into(),
+            p.id.clone(),
             p.basis.into(),
             number(x),
             number(y),

@@ -2712,6 +2712,9 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
+  if (message === "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets") return text("longtail.edit.position");
+  if (message === "The deck underside must stay above the frame origin") return text("longtail.edit.position");
   if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
   if (/^rear_(chain|seat)_(drive|left) requires a declared stay$/.test(message)) return text("topology.rearStayRequired");
   if (message === "An open frame requires a custom frame bag outline.") return text("topology.customBagRequired");

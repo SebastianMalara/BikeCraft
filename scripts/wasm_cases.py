@@ -64,6 +64,13 @@ def main():
         ('reject-overlap', {'configuration': {'deck_top_from_axle_mm': 150}}),
     ):
         add('longtail-project-' + label, 'project.longtail.apply', payload)
+    saved_longtail = json.loads((ROOT / 'examples/longtail-wizard-project.json').read_text())
+    for label, changes in [('valid', {'reach': 420, 'rear_tire_height': 42}),
+                           ('reject-wheel', {'rear_bsd': 622}),
+                           ('reject-position', {'chainstay': 480})]:
+        add('longtail-edit-' + label, 'project.geometry', {'document': saved_longtail, 'changes': changes})
+    add('longtail-workshop', 'frame.workshop', {'document': saved_longtail, 'setup': {'origin': 'rear_axle', 'tilt_deg': 12}})
+    add('longtail-project-drawing', 'project.longtail', {'document': saved_longtail, 'configuration': saved_longtail['geometry']['longtail']})
     for name, document in documents.items():
         operation = 'assembly.solve' if name.startswith('assembly_') else 'frame.solve'
         add(name, operation, {'document': document})
@@ -1613,6 +1620,9 @@ def main():
                 errors[0]['code'], errors[0]['path']
             ) != ('validation_error', '/payload/document/geometry/topology/omit_seat_tube'):
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
+        elif case['label'].startswith('longtail-edit-'):
+            if response['ok'] != (case['label'] == 'longtail-edit-valid'):
+                raise RuntimeError('Unexpected longtail edit result: ' + case['label'])
         elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])

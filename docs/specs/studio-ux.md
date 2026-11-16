@@ -66,6 +66,14 @@ con coda, nodi e supporti dichiarati nella vista attiva, senza aprire uno studio
 separato. Salva JSON e Apri JSON conservano la stessa configurazione e gli
 stessi membri. Le etichette sono disponibili nelle sei lingue di Studio.
 
+Le quote generali e le ruote del progetto ricontrollano la posizione del piano
+e la luce minima dopo ogni modifica, anche per le ruote montate di un assieme.
+Un errore conserva il progetto e il disegno validi, identifica il campo e offre
+**Vai al campo da correggere** e **Ripristina quote valide** anche quando il
+pannello viene chiuso. Il messaggio, nelle sei lingue, propone una ruota o uno
+pneumatico più piccolo oppure la rigenerazione del longtail con piano più alto.
+Una modifica valida allo pneumatico si salva e si riapre con la stessa coda.
+
 Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
 720 px; `--zoom` per Chrome reale al 200%), oltre allo smoke dello studio
 `scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non

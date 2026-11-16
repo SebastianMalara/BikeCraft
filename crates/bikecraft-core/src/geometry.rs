@@ -395,6 +395,7 @@ fn solve_with_seat_policy(
             result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
         }
     }
+    crate::longtail::validate_project_clearance(spec, &result)?;
     Ok(result)
 }
 #[cfg(test)]

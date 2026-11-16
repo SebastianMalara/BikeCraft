@@ -1,5 +1,7 @@
 // French interface copy. Keys and placeholders follow messages.js.
 export const french = {
+  "longtail.edit.clearance": "La roue arrière laisse trop peu de dégagement sous la plateforme longtail. Choisissez une roue ou un pneu plus petit, ou relevez la plateforme dans l’assistant.",
+  "longtail.edit.position": "Ces cotes déplacent la plateforme longtail hors de la zone autorisée. Rétablissez les cotes précédentes ou recréez le longtail dans l’assistant.",
   "topology.preset.group": "Préréglages de topologie",
   "topology.preset.touchHint": "Touchez ou activez un préréglage pour l’appliquer. Les descriptions sont accessibles au toucher, au clavier et au lecteur d’écran.",
   "topology.preset.applied": "Préréglage de topologie appliqué.",

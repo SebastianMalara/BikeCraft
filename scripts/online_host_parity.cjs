@@ -84,6 +84,15 @@ function start(command, args, url, options = {}) {
 
 const frame = example("tandem-reference-frame.json");
 const assembly = example("gravel-seating.json");
+const longtail = example("longtail-wizard-project.json");
+const longtailAssembly = structuredClone(assembly);
+longtailAssembly.frame = structuredClone(longtail);
+longtailAssembly.wheels.rear.hub_old_mm = longtail.geometry.rear_old;
+for (const side of ["front", "rear"]) {
+  longtailAssembly.wheels[side].tire_bsd_mm = longtail.geometry[side + "_bsd"];
+  longtailAssembly.wheels[side].rim_bsd_mm = longtail.geometry[side + "_bsd"];
+  longtailAssembly.wheels[side].tire_height_mm = longtail.geometry[side + "_tire_height"];
+}
 const tabularPreset = example("import-presets/geometry-table-v1.json");
 const verticalPreset = example("import-presets/bikecad-pro-20.1-it.json");
 const table = text("examples", "geometry-table.csv");
@@ -135,6 +144,12 @@ const cases = [
   ["new unknown preset", "/api/new", { preset: "nope" }, { refused: true }],
   ["preview edit", "/api/preview", { document: frame, changes: { reach: 401.5, chainstay: 430 }, view: "side" }],
   ["preview invalid edit", "/api/preview", { document: frame, changes: { reach: -1 }, view: "side" }, { refused: true }],
+  ["longtail: general valid edit", "/api/preview", { document: longtail, changes: { reach: 420, rear_tire_height: 42 } }],
+  ["longtail: general wheel clearance refusal", "/api/preview", { document: longtail, changes: { rear_bsd: 622 } }, { message: true, error: "rear tyre clearance" }],
+  ["longtail: general geometry refusal", "/api/preview", { document: longtail, changes: { chainstay: 480 } }, { message: true, error: "ahead of the bottom bracket" }],
+  ["longtail: mounted valid tyre edit", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 42 } } }],
+  ["longtail: mounted tyre clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 70 } } }, { message: true, error: "rear tyre clearance" }],
+  ["longtail: mounted wheel clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_bsd_mm: 622, rim_bsd_mm: 622 } } }, { message: true, error: "rear tyre clearance" }],
   ["front end", "/api/front-end", { document: frame, view: "cockpit" }],
 
   ["csv tabular", "/api/import-csv", { csv_text: table, preset: tabularPreset, row: 0, view: "side" }],
@@ -401,7 +416,11 @@ async function main() {
       compared += 1;
       if (process.argv.includes("--verbose")) console.log(`${expected.status} ${actual.status} ${label}${expected.status === 200 ? "" : `: ${String(expected.body.error).split("\n")[0]}`}`);
       const wanted = options.refused || options.message ? 422 : 200;
-      if (expected.status !== wanted) {
+      if (options.error && !String(expected.body.error).includes(options.error)) {
+      failures.push(`${label}: unexpected refusal: ${expected.body.error}`);
+      return expected;
+    }
+    if (expected.status !== wanted) {
         failures.push(`${label}: the reference host answered ${expected.status}, the case expects ${wanted} (${JSON.stringify(expected.body).slice(0, 200)})`);
         return expected;
       }
