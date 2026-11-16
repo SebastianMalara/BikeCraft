@@ -2507,6 +2507,8 @@ export const german = {
   "equipment.decimal": "{value}{unit}",
   "brake.rotorDiameter": "Bremsscheibendurchmesser (mm)",
   "brake.caliperAngle": "Bremssattelwinkel (°)",
+  "brake.automaticPlacement": "Befestigung an Gabel oder Strebe folgen",
+  "brake.automaticHelp": "Automatische generische Position. Zum Einstellen des Winkels um die Scheibe ausschalten. Hinten: Flat Mount an der Kettenstrebe, Post/IS an der Sitzstrebe; tatsächliche Passung ungeprüft.",
   "brake.rotorThickness": "Bremsscheibendicke (mm)",
   "brake.trackWidth": "Bremsbahnbreite (mm)",
   "brake.rotorInset": "Bremsscheibenabstand von der linken Nabenseite (mm)",

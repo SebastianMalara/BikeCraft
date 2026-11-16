@@ -2507,6 +2507,8 @@ export const french = {
   "equipment.decimal": "{value}{unit}",
   "brake.rotorDiameter": "Diamètre du disque (mm)",
   "brake.caliperAngle": "Angle de l’étrier (°)",
+  "brake.automaticPlacement": "Suivre la fixation sur la fourche ou le hauban",
+  "brake.automaticHelp": "Position générique automatique. Désactiver pour régler l’angle autour du disque. À l’arrière : flat mount sur la base, post/IS sur le hauban ; montage réel non vérifié.",
   "brake.rotorThickness": "Épaisseur du disque (mm)",
   "brake.trackWidth": "Largeur de la piste de freinage (mm)",
   "brake.rotorInset": "Distance du disque au côté gauche du moyeu (mm)",
