@@ -1,0 +1,146 @@
+"""Release gates: corruption, credentials, no-publish mode and recovery output."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def release(monkeypatch, tmp_path):
+    path = Path(__file__).resolve().parents[1] / 'scripts' / 'release_online.py'
+    spec = importlib.util.spec_from_file_location('release_online', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, 'ROOT', tmp_path)
+    monkeypatch.setattr(module, 'BUNDLE', tmp_path / 'dist')
+    return module
+
+
+def make_bundle(release, monkeypatch):
+    monkeypatch.setattr(release, 'check_clean_tree', lambda expected: 'a' * 40)
+    bundle = release.BUNDLE
+    bundle.mkdir()
+    build = 'b' * 20
+    (bundle / 'version.json').write_text(json.dumps({'build_id': build, 'commit': 'a' * 40}))
+    (bundle / 'static-demo-config.json').write_text(json.dumps({'build_id': build}))
+    (bundle / 'index.html').write_text(f'<meta name="bikecraft-build" content="{build}">')
+    manifest = {'source': {'commit': 'a' * 40, 'tracked_worktree_clean': True},
+                'build_id': build, 'privacy': {'complete': True}, 'files': []}
+    for path in bundle.iterdir():
+        data = path.read_bytes()
+        manifest['files'].append({'path': path.name, 'bytes': len(data),
+                                  'sha256': hashlib.sha256(data).hexdigest()})
+    (bundle / 'manifest.json').write_text(json.dumps(manifest))
+    return manifest
+
+
+@pytest.mark.parametrize('status', [' M tracked', 'M  staged', '?? new-source.py'])
+def test_refuses_all_nonignored_changes(release, monkeypatch, status):
+    def git(*args):
+        assert args == ('status', '--porcelain', '--untracked-files=all')
+        return status
+    monkeypatch.setattr(release, 'git', git)
+    with pytest.raises(release.ReleaseError, match='uncommitted or untracked'):
+        release.check_clean_tree(None)
+
+
+@pytest.mark.parametrize('fault', ['hash', 'inventory', 'duplicate', 'size', 'build', 'commit', 'dirty', 'symlink', 'path'])
+def test_publication_rejects_bad_bundle(release, monkeypatch, fault):
+    manifest = make_bundle(release, monkeypatch)
+    assert release.publication_check('a' * 40) == manifest
+    if fault == 'hash':
+        (release.BUNDLE / 'index.html').write_text('corrupted')
+    elif fault == 'inventory':
+        (release.BUNDLE / 'extra.js').write_text('extra')
+    elif fault == 'duplicate':
+        manifest['files'].append(manifest['files'][0])
+    elif fault == 'size':
+        manifest['files'][0]['bytes'] += 1
+    elif fault == 'build':
+        manifest['build_id'] = 'c' * 20
+    elif fault == 'commit':
+        manifest['source']['commit'] = 'c' * 40
+    elif fault == 'dirty':
+        manifest['source']['tracked_worktree_clean'] = False
+    elif fault == 'symlink':
+        (release.BUNDLE / 'linked').symlink_to('index.html')
+    else:
+        manifest['files'][0]['path'] = '../outside'
+    (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
+    with pytest.raises(release.ReleaseError):
+        release.publication_check('a' * 40)
+
+
+def test_token_sources_and_no_token_output(release, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv('CLOUDFLARE_API_TOKEN', 'environment-secret')
+    token_file = tmp_path / 'token'
+    token_file.write_text('file-secret\n')
+    assert release.read_token(None) == 'environment-secret'
+    assert release.read_token(str(token_file)) == 'file-secret'
+    def child(command, **kwargs):
+        assert kwargs['env']['CLOUDFLARE_API_TOKEN'] == 'file-secret'
+        assert 'file-secret' not in command
+        assert '--env-file' in command
+        return subprocess.CompletedProcess(command, 1, stdout='oops file-secret')
+    monkeypatch.setattr(release.subprocess, 'run', child)
+    with pytest.raises(release.ReleaseError, match='not shown'):
+        release.wrangler(['deploy'], token='file-secret', account='account')
+    assert 'file-secret' not in capsys.readouterr().out
+
+
+def test_rollback_uses_latest_active_deployment(release, monkeypatch):
+    old, active = '1' * 8 + '-1111-1111-1111-' + '1' * 12, '2' * 8 + '-2222-2222-2222-' + '2' * 12
+    rows = [{'created_on': date, 'versions': [{'version_id': version, 'percentage': 100}]}
+            for date, version in [('2026-11-16', active), ('2026-11-15', old)]]
+    monkeypatch.setattr(release, 'wrangler', lambda *args, **kwargs: json.dumps(rows))
+    assert release.previous_version('secret', 'account') == active
+    rows[0]['versions'][0]['percentage'] = 50
+    with pytest.raises(release.ReleaseError, match='splits traffic'):
+        release.previous_version('secret', 'account')
+
+
+@pytest.mark.parametrize('mode', ['no-deploy', 'live-fails', 'dry-run-mutates'])
+def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
+    make_bundle(release, monkeypatch)
+    commands, wrangler_calls = [], []
+    monkeypatch.setenv('CLOUDFLARE_API_TOKEN', 'never-in-tests')
+    monkeypatch.setenv('PYTHONPATH', '/stale/checkout')
+    monkeypatch.setenv('BIKECRAFT_CORE_BINARY', '/stale/core')
+    monkeypatch.setattr(release, 'run', lambda command, **kwargs: commands.append((command, kwargs)))
+    previous = '11111111-1111-1111-1111-111111111111'
+    current = '22222222-2222-2222-2222-222222222222'
+    monkeypatch.setattr(release, 'previous_version', lambda *args: previous)
+    def wrangler(args, **kwargs):
+        wrangler_calls.append(args)
+        if mode == 'dry-run-mutates':
+            (release.BUNDLE / 'index.html').write_text('changed')
+        return f'Current Version ID: {current}'
+    monkeypatch.setattr(release, 'wrangler', wrangler)
+    def live(*args):
+        assert mode == 'live-fails', 'no-deploy must never contact the live site'
+        raise release.ReleaseError('live check failed')
+    monkeypatch.setattr(release, 'check_live', live)
+    args = ['release_online.py', '--account-id', 'account']
+    if mode != 'live-fails':
+        args.append('--no-deploy')
+    monkeypatch.setattr(sys, 'argv', args)
+    assert release.main() == (0 if mode == 'no-deploy' else 1)
+    assert wrangler_calls == ([['deploy', '--dry-run'], ['deploy']] if mode == 'live-fails' else [['deploy', '--dry-run']])
+    for command, kwargs in commands:
+        env = kwargs['env']
+        assert 'CLOUDFLARE_API_TOKEN' not in env
+        assert env['PYTHONPATH'] == str(release.ROOT / 'src')
+        assert env['BIKECRAFT_CORE_BINARY'] == str(release.ROOT / 'target/release/bikecraft-core-cli')
+    assert '--build-core' in commands[0][0] and '--build-wasm' in commands[0][0]
+    assert any('scripts/online_host_parity.cjs' in command for command, _ in commands)
+    captured = capsys.readouterr()
+    if mode == 'live-fails':
+        assert f'Published Worker version {current}' in captured.out
+        assert f'rollback {previous}' in captured.out
+        assert 'live check failed' in captured.err

@@ -46,7 +46,7 @@ Il dock contiene dieci categorie: nove per bici e progetto, con **Topologia del 
 
 ### Studi di telai speciali in Topologia
 
-La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Gli studi non sono preset: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Nella demo web statica Tandem e Long John sono disattivati con il motivo scritto; Longtail funziona in WebAssembly. [Studio longtail](cargo-longtail.md#studio)
+La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Gli studi non sono preset: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
 
 Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.
 

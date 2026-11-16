@@ -482,10 +482,21 @@ const longtail = bindLongtail({
     }
   },
 });
+// What the host behind /api/ provides. A host that declares nothing is the complete local service
+// (self-hosted or desktop). BikeCraft online declares in its bootstrap what it leaves out; those
+// controls are removed (studio.css, [data-host-*]) instead of failing after a click.
+const hostCapabilities = {cad: true, study_documents: true};
+function applyHostCapabilities(declared) {
+  for (const key of Object.keys(hostCapabilities)) {
+    hostCapabilities[key] = declared?.[key] !== false;
+    const attribute = "host" + key.replace(/(^|_)([a-z])/g, (match, separator, letter) => letter.toUpperCase());
+    if (hostCapabilities[key]) delete document.documentElement.dataset[attribute];
+    else document.documentElement.dataset[attribute] = "unavailable";
+  }
+}
 // Topologia lists the special-frame studies next to (not among) the frame presets. Tandem and long
-// john reuse their real dialogs; in the static web demo they need the local service, so they are shown
-// as available in the local copy instead of pretending to work.
-let staticDemo = false;
+// john reuse their real dialogs; a host that cannot validate and save their study documents shows
+// them as unavailable, with the reason, instead of pretending to work.
 const topologyStudies = [
   [$("#topology-study-tandem"), $("#open-tandem"), $("#tandem-dialog"), $("#topology-study-tandem-local")],
   [$("#topology-study-longjohn"), $("#open-bakfiets"), $("#bakfiets-dialog"), $("#topology-study-longjohn-local")],
@@ -506,8 +517,8 @@ for (const [button, entry, dialog] of topologyStudies) {
 }
 function syncTopologyStudies() {
   for (const [button, entry, , note] of topologyStudies) {
-    button.disabled = staticDemo || entry.disabled;
-    note.hidden = !staticDemo;
+    button.disabled = !hostCapabilities.study_documents || entry.disabled;
+    note.hidden = hostCapabilities.study_documents;
   }
 }
 const powerUnitEntry = document.createElement("details");
@@ -5376,7 +5387,7 @@ async function startCore(resume) {
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
-    staticDemo = bootstrap.demo?.mode === "static";
+    applyHostCapabilities(bootstrap.capabilities);
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
@@ -5394,7 +5405,7 @@ async function startCore(resume) {
     syncControls();
     if (!restoredBuilds) {
       restoredBuilds = true;
-      restoreBuilds();
+      if (hostCapabilities.cad) restoreBuilds();
     }
   } catch (error) {
     coreFailed(error, resume ?? (() => status({id: "core.study"})));

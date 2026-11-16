@@ -4023,7 +4023,7 @@ export const french = {
   "topologyStudies.longJohnHelp": "Caisse devant le cycliste, second axe de direction et biellette.",
   "topologyStudies.longtail": "Longtail · charge arrière",
   "topologyStudies.longtailHelp": "Plateau de charge derrière le cycliste ; préréglage 26″ avant / 20″ arrière. Géométrie 2D uniquement.",
-  "topologyStudies.localOnly": "Disponible dans la copie locale de Studio : cette démo web n’a pas le service qui valide et enregistre l’étude.",
+  "topologyStudies.localOnly": "Non disponible dans cette édition de Studio : il manque le service qui valide et enregistre l’étude.",
   "longtail.title": "Étude longtail · charge arrière",
   "longtail.scope": "Étude géométrique séparée du projet, avec son propre cadre et son plateau. Pas de CAO ni de vérification structurelle ; le plateau n’est pas un élément du cadre.",
   "longtail.usePreset": "Préréglage 26″ / 20″",

@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -20,6 +21,7 @@ def expected_commit() -> str:
     if configured:
         return configured
     return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+CAPABILITIES = {"cad": False, "study_documents": True}
 FORBIDDEN = (b"/Users/", b"/Volumes/", b"/private/tmp", b"BIKECRAFT_CORE_BINARY", b"BIKECRAFT_WASM_BINDGEN")
 
 
@@ -121,8 +123,12 @@ def test_bundle_manifest_and_provenance():
     assert manifest["engine"]["contract_version"] == 1
     assert manifest["engine"]["engine_id"] == "rust-native"
     assert len(manifest["engine"]["catalog_sha256"]) == 64
+    assert manifest["edition"] == "online"
+    assert manifest["capabilities"] == CAPABILITIES
     assert manifest["limits"]["generation_3d"] is False
     assert manifest["limits"]["host_api"] is False
+    assert manifest["limits"]["runtime_python"] is False and manifest["limits"]["mcp"] is False
+    assert manifest["limits"]["bcad_csv_import"] is True and manifest["limits"]["study_documents"] is True
 
     listed = {row["path"]: row for row in manifest["files"]}
     actual = {path.relative_to(BUNDLE).as_posix() for path in BUNDLE.rglob("*") if path.is_file()}
@@ -158,7 +164,9 @@ def test_bundle_is_self_contained_and_private():
     bootstrap = config["bootstrap"]
     assert bootstrap["token"] == "static-demo-no-server"
     assert bootstrap["shared_archive_enabled"] is False
-    assert bootstrap["demo"] == {"mode": "static", "host_api": False, "generation_3d": False}
+    assert "demo" not in bootstrap
+    assert bootstrap["edition"] == config["edition"] == "online"
+    assert bootstrap["capabilities"] == CAPABILITIES
     resources = bootstrap["core_resources_json"]
     assert hashlib.sha256(resources.encode()).hexdigest() == bootstrap["core_resources_sha256"]
     assert json.loads(resources)["tubes"] == bootstrap["tubes"]
@@ -181,7 +189,144 @@ def test_bundle_adapter_documents_host_limits():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     adapter = (BUNDLE / "static-demo-adapter.js").read_text(encoding="utf-8")
-    for endpoint in ("/api/project", "/api/project-wizard", "/api/archive/save", "/api/build/start"):
+    for endpoint in ("/api/project", "/api/project-wizard", "/api/archive/save", "/api/build/start",
+                     "/api/import-csv", "/api/import-bcad", "/api/tandem-document",
+                     "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"):
         assert endpoint in adapter
     assert "Generazione 3D e CAD non disponibile" in adapter
-    assert "Importazione BCAD/CSV non disponibile" in adapter
+    # Imports and study documents are served in the page, never refused.
+    disabled = adapter[adapter.index("const DISABLED = {"):adapter.index("async function handleApi")]
+    for endpoint in ("/api/import-csv", "/api/import-bcad", "/api/tandem-document",
+                     "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"):
+        assert endpoint not in disabled
+    # What stays refused is CAD generation and the relay service, nothing else.
+    refused = set(re.findall(r'"(/api/[a-z/-]+)":', disabled))
+    assert all(route.startswith(("/api/build", "/api/shared-archive/", "/api/public-archive/"))
+               or route in {"/api/freecad-build", "/api/step-build", "/api/beam-build"} for route in refused)
+    for module in ("host-imports.js", "host-studies.js"):
+        assert (BUNDLE / module).read_bytes() == (ROOT / "static_demo" / module).read_bytes()
+        assert f'"{module}"' in adapter
+
+
+def test_bundle_build_identity_is_coherent():
+    if not BUNDLE.is_dir():
+        pytest.skip(f"Bundle not built: {BUNDLE}")
+    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    version = json.loads((BUNDLE / "version.json").read_text(encoding="utf-8"))
+    config = json.loads((BUNDLE / "static-demo-config.json").read_text(encoding="utf-8"))
+    index = (BUNDLE / "index.html").read_text(encoding="utf-8")
+    build = manifest["build_id"]
+    assert len(build) == 20 and int(build, 16) >= 0
+    assert version["build_id"] == config["build_id"] == build
+    assert f'<meta name="bikecraft-build" content="{build}">' in index
+    assert '<meta name="bikecraft-edition" content="online">' in index
+    assert version["format"] == "bikecraft-online-version-v1"
+    assert version["commit"] == manifest["source"]["commit"]
+    assert version["created_at"] == manifest["created_at"]
+    assert version["capabilities"] == CAPABILITIES
+    # The engine the page will load is the one the bootstrap was generated for.
+    assert version["engine"] == config["bootstrap"]["core"]
+    assert version["catalog_sha256"] == config["bootstrap"]["catalog_sha256"]
+    # Controls of missing capabilities are absent from the first paint.
+    assert '<html lang="it" data-host-cad="unavailable">' in index
+
+
+def test_bundle_headers_file_matches_manifest_and_host(tmp_path):
+    if not BUNDLE.is_dir():
+        pytest.skip(f"Bundle not built: {BUNDLE}")
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the static host test")
+    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    declared = manifest["headers"]["values"]
+    lines = (BUNDLE / "_headers").read_text(encoding="utf-8").splitlines()
+    rules = [line for line in lines if line and not line.startswith("#")]
+    assert rules[0] == "/*"
+    assert all(len(line) <= 2000 for line in lines)
+    assert dict(line.strip().split(": ", 1) for line in rules[1:]) == declared
+    policy = declared["Content-Security-Policy"]
+    for directive in ("default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'",
+                      "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'"):
+        assert directive in policy
+    assert "unsafe-eval'" not in policy.replace("'wasm-unsafe-eval'", "")
+    assert declared["Cache-Control"] == "no-cache"
+
+    # The bundled host serves exactly these headers and never the file itself.
+    port = _free_port()
+    process = subprocess.Popen(
+        [node, str(BUNDLE / "serve-static.mjs"), "--root", str(BUNDLE), "--port", str(port)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        _wait_for(f"http://127.0.0.1:{port}/version.json")
+        for path, media in (("/", "text/html; charset=utf-8"), ("/wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
+                            ("/host-imports.js", "text/javascript; charset=utf-8")):
+            status, headers, _ = _request(port, "GET", path)
+            assert status == 200 and headers["content-type"] == media
+            for name, value in declared.items():
+                assert headers[name.lower()] == value, (path, name)
+        assert _request(port, "GET", "/_headers")[0] == 404
+        assert _request(port, "GET", "/api/project")[0] == 404
+        assert _request(port, "POST", "/api/preview")[0] == 405
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def test_studio_capability_rules_name_real_controls():
+    """The host capability model: studio.js reads it, the CSS hides real ids."""
+    assets = ROOT / "src" / "bikecraft" / "studio_assets"
+    css = (assets / "studio.css").read_text(encoding="utf-8")
+    index = (assets / "index.html").read_text(encoding="utf-8")
+    script = (assets / "studio.js").read_text(encoding="utf-8")
+    start = css.index('[data-host-cad="unavailable"]')
+    rule = css[start:css.index("{", start)]
+    selectors = re.findall(r"#[a-z0-9-]+", rule)
+    assert {"#build", "#downloads", "#beam-study-build", "#miter-build-options"} <= set(selectors)
+    for selector in selectors:
+        assert f'id="{selector[1:]}"' in index, selector
+    # The studies stay reachable without CAD: only their CAD commands are named.
+    assert not {"#open-beam-study", "#open-tandem", "#open-bakfiets", "#open-power-unit"} & set(selectors)
+    assert "applyHostCapabilities(bootstrap.capabilities)" in script
+    assert "const hostCapabilities = {cad: true, study_documents: true};" in script
+    # The complete local host declares no limits, so nothing is hidden there.
+    server = (ROOT / "src" / "bikecraft" / "studio.py").read_text(encoding="utf-8")
+    assert "capabilities" not in server
+    assert "data-host-" not in index
+
+
+def test_cloudflare_configuration_publishes_the_bundle_only():
+    text = (ROOT / "wrangler.jsonc").read_text(encoding="utf-8")
+    config = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
+    assert config["assets"]["directory"] == "./dist/bikecraft-static"
+    assert "main" not in config, "the online edition has no server code"
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", config["compatibility_date"])
+    for forbidden in ("account_id", "api_token", "vars", "kv_namespaces", "d1_databases", "r2_buckets", "services"):
+        assert forbidden not in config
+    workflow = (ROOT / ".github" / "workflows" / "web.yml").read_text(encoding="utf-8")
+    assert "scripts/build_static_bundle.py --build-core --build-wasm" in workflow
+    assert "scripts/static_bundle_smoke.cjs" in workflow and "scripts/online_host_parity.cjs" in workflow
+    assert "wasm-bindgen-cli --version 0.2.106" in workflow
+    # GitHub Actions is not used (paid, no budget): the workflow is dormant and
+    # can only be started by hand. Nothing may start, or fail, by itself.
+    triggers = workflow[workflow.index("\non:\n") + 5:workflow.index("\npermissions:")]
+    events = [line.strip().rstrip(":") for line in triggers.splitlines() if line.startswith("  ") and not line.startswith("   ")]
+    assert events == ["workflow_dispatch"], events
+    for automatic in ("push", "pull_request", "schedule", "workflow_run", "repository_dispatch", "release"):
+        assert f"\n  {automatic}:" not in triggers
+    assert ("if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy"
+            " && github.ref == 'refs/heads/main' }}") in workflow
+    # A push cannot cancel a publication: manual runs have their own group and
+    # the deploy job never cancels. A bundle from a dirty tree is not published.
+    assert "group: web-manual-${{ github.ref }}\n  cancel-in-progress: false" in workflow
+    deploy = workflow[workflow.index("\n  deploy:\n"):]
+    assert "group: web-deploy\n      cancel-in-progress: false" in deploy
+    assert 'manifest["source"]["tracked_worktree_clean"] is not True' in deploy
+    assert workflow.count("${{ secrets.") == 2
+    assert workflow.index("${{ secrets.") > workflow.index("\n  deploy:\n")
+    assert "environment: online" in workflow
+    assert "allow_draft_privacy" not in workflow
+    assert "secrets.CLOUDFLARE_API_TOKEN" in workflow and "secrets.CLOUDFLARE_ACCOUNT_ID" in workflow

@@ -4023,7 +4023,7 @@ export const messages = {
   "topologyStudies.longJohnHelp": {"it": "Cassone davanti al ciclista, secondo asse di sterzo e tirante.", "en": "Box ahead of the rider, second steering axis and tie rod."},
   "topologyStudies.longtail": {"it": "Longtail · cargo posteriore", "en": "Longtail · rear cargo"},
   "topologyStudies.longtailHelp": {"it": "Piano di carico dietro il ciclista; preset 26″ anteriore / 20″ posteriore. Solo geometria 2D.", "en": "Load deck behind the rider; 26″ front / 20″ rear preset. 2D geometry only."},
-  "topologyStudies.localOnly": {"it": "Disponibile nella copia locale di Studio: questa demo web non ha il servizio che valida e salva lo studio.", "en": "Available in the local copy of Studio: this web demo lacks the service that validates and saves the study."},
+  "topologyStudies.localOnly": {"it": "Non disponibile in questa edizione di Studio: manca il servizio che valida e salva lo studio.", "en": "Not available in this edition of Studio: it lacks the service that validates and saves the study."},
   "longtail.title": {"it": "Studio longtail · cargo posteriore", "en": "Longtail study · rear cargo"},
   "longtail.scope": {"it": "Studio geometrico separato dal progetto: telaio e piano di carico propri. Nessun CAD, nessuna verifica strutturale; il piano non è un membro del telaio.", "en": "A geometry study separate from the project, with its own frame and load deck. No CAD and no structural check; the deck is not a frame member."},
   "longtail.usePreset": {"it": "Preset 26″ / 20″", "en": "26″ / 20″ preset"},

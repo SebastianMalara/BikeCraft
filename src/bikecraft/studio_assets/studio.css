@@ -935,6 +935,13 @@ dialog p { color: var(--muted); }
 .topology-study button { justify-self: start; }
 .topology-study small { color: var(--muted); font-size: 12px; }
 .topology-study-local { color: var(--caution) !important; }
+/* Host capabilities (bootstrap.capabilities, set by studio.js). A host without a CAD toolchain has
+   no generation, export or 3D preview: their entry points are not rendered. The studies themselves
+   stay; only their CAD commands go. */
+[data-host-cad="unavailable"] :is(#build, #build-feedback, #downloads, #open-cad-preview, #miter-build-options,
+  #tandem-build, #tandem-freecad, #tandem-build-frame-only,
+  #bakfiets-build, #bakfiets-freecad, #bakfiets-build-frame-only,
+  #beam-study-build, #beam-study-build + p, #beam-study-downloads) { display: none !important; }
 /* Longtail study */
 #longtail-dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
 #longtail-dialog fieldset { min-width: 0; margin: 10px 0; padding: 0; border: 0; }

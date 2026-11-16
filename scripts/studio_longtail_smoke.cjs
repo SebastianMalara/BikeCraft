@@ -3,7 +3,7 @@
 // opening their real dialogs without changing the project, and a usable Longtail study (26/20 preset,
 // wheels, deck and geometry edits with validated limits, core/WASM calculation, 2D drawing and
 // dimensions, save and reopen). Desktop, 390 px and the 720 px reflow proxy. With --static the same
-// page is a static web bundle: Longtail must work, Tandem and Long John are marked local-only.
+// page is the online bundle (BikeCraft online): all three studies must work there too, on WebAssembly.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -70,15 +70,9 @@ async function exercise(page, label, files) {
     studyButtons: ['topology-study-tandem', 'topology-study-longjohn', 'topology-study-longtail']});
   assert.match(await page.locator('#topology-studies').innerText(), /Non sono preset/);
 
-  // Tandem and Long John: real dialogs in the local copy, local-only in the static bundle.
+  // Tandem and Long John: real dialogs in every edition; the "not in this edition" note stays hidden.
   for (const [button, dialog] of [['#topology-study-tandem', '#tandem-dialog'], ['#topology-study-longjohn', '#bakfiets-dialog']]) {
     const note = page.locator(button + '-local');
-    if (staticBundle) {
-      assert.equal(await page.locator(button).isDisabled(), true, button + ' disabled in the static bundle');
-      assert.equal(await note.isVisible(), true);
-      assert.match(await note.innerText(), /copia locale/);
-      continue;
-    }
     assert.equal(await note.isVisible(), false);
     await page.waitForFunction(selector => !document.querySelector(selector).disabled, button);
     await page.locator(button).click();
