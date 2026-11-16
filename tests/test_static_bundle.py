@@ -310,16 +310,18 @@ def test_cloudflare_configuration_publishes_the_bundle_only():
     assert "scripts/build_static_bundle.py --build-core --build-wasm" in workflow
     assert "scripts/static_bundle_smoke.cjs" in workflow and "scripts/online_host_parity.cjs" in workflow
     assert "wasm-bindgen-cli --version 0.2.106" in workflow
-    # Every push to main and every pull request builds and tests; publishing is
-    # a hand-started run only, so no pull request can reach the secrets.
-    triggers = workflow[workflow.index("\non:\n"):workflow.index("\npermissions:")]
-    assert "  push:\n    branches: [main]" in triggers and "  pull_request:\n    paths:" in triggers
-    assert "pull_request_target" not in workflow
+    # GitHub Actions is not used (paid, no budget): the workflow is dormant and
+    # can only be started by hand. Nothing may start, or fail, by itself.
+    triggers = workflow[workflow.index("\non:\n") + 5:workflow.index("\npermissions:")]
+    events = [line.strip().rstrip(":") for line in triggers.splitlines() if line.startswith("  ") and not line.startswith("   ")]
+    assert events == ["workflow_dispatch"], events
+    for automatic in ("push", "pull_request", "schedule", "workflow_run", "repository_dispatch", "release"):
+        assert f"\n  {automatic}:" not in triggers
     assert ("if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy"
             " && github.ref == 'refs/heads/main' }}") in workflow
     # A push cannot cancel a publication: manual runs have their own group and
     # the deploy job never cancels. A bundle from a dirty tree is not published.
-    assert "group: web-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}-${{ github.ref }}" in workflow
+    assert "group: web-manual-${{ github.ref }}\n  cancel-in-progress: false" in workflow
     deploy = workflow[workflow.index("\n  deploy:\n"):]
     assert "group: web-deploy\n      cancel-in-progress: false" in deploy
     assert 'manifest["source"]["tracked_worktree_clean"] is not True' in deploy

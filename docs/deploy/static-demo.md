@@ -5,7 +5,9 @@ Python e senza generazione 3D. Il browser esegue il motore Rust in WebAssembly
 dentro il Worker reale di Studio; un host nella pagina sostituisce solo il
 confine HTTP con il servizio locale. Edizioni, inventario del confine,
 pubblicazione su Cloudflare e CI/CD sono in [online.md](online.md); qui restano
-i dettagli di build, guida e privacy del bundle.
+i dettagli di build, guida e privacy del bundle. Verifica e rilascio si eseguono
+in locale con `python3 scripts/release_online.py` (`--no-deploy` per la sola
+verifica); il workflow GitHub è dormiente, avviabile solo a mano.
 
 La build registra in `manifest.json` il commit corrente del checkout. Per
 bloccare una revisione specifica usare `--expect-commit <sha>`; la prima

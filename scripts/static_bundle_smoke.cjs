@@ -17,9 +17,16 @@
  * build id is the same in every stamped file, and the static host only ever
  * received GET requests for files - nothing under /api/.
  *
+ * With --url the same browser proof runs against an address where the bundle
+ * is already published (the live site after a release). There is no request
+ * log of that host, so the network proof then rests on what the browser sent:
+ * nothing under /api/ and nothing to another origin. --expect-build makes the
+ * proof fail unless that address serves exactly this build.
+ *
  * Usage:
  *   NODE_PATH=/path/to/playwright/node_modules node scripts/static_bundle_smoke.cjs
  *   node scripts/static_bundle_smoke.cjs --bundle dist/bikecraft-static --headed
+ *   node scripts/static_bundle_smoke.cjs --url https://example.workers.dev/ --expect-build <id>
  */
 "use strict";
 
@@ -35,6 +42,8 @@ function argument(name, fallback) {
 }
 const bundle = resolve(argument("bundle", join(root, "dist", "bikecraft-static")));
 const headed = process.argv.includes("--headed");
+const remote = argument("url", null);
+const expectedBuild = argument("expect-build", null);
 const screenshot = resolve(argument("screenshot", join(root, "build", "static-bundle-browser.png")));
 const BCAD_FIXTURE = join(root, "tests", "fixtures", "core_contract", "v1", "bcad_geometry.bcad");
 const CSV_FIXTURE = join(root, "examples", "geometry-table.csv");
@@ -120,17 +129,23 @@ function waitForServer(child, url, requests, timeout = 15000) {
 }
 
 async function main() {
-  if (!existsSync(join(bundle, "index.html"))) throw new Error(`Bundle not found: ${bundle}`);
-  if (!existsSync(join(bundle, "serve-static.mjs"))) throw new Error("serve-static.mjs missing from bundle");
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}/`;
-  const server = spawn(process.execPath, [join(bundle, "serve-static.mjs"), "--root", bundle, "--port", String(port), "--log-requests"], {
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  let url;
+  let server;
   const served = [];
+  if (remote) {
+    url = new URL("./", remote).href;
+  } else {
+    if (!existsSync(join(bundle, "index.html"))) throw new Error(`Bundle not found: ${bundle}`);
+    if (!existsSync(join(bundle, "serve-static.mjs"))) throw new Error("serve-static.mjs missing from bundle");
+    const port = await freePort();
+    url = `http://127.0.0.1:${port}/`;
+    server = spawn(process.execPath, [join(bundle, "serve-static.mjs"), "--root", bundle, "--port", String(port), "--log-requests"], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
   let browser;
   try {
-    await waitForServer(server, url, served);
+    if (server) await waitForServer(server, url, served);
     const { chromium } = playwright();
     let launchError;
     try {
@@ -150,6 +165,9 @@ async function main() {
       });
     });
     const page = await context.newPage();
+    // A local release may share CPU with native/WASM builds. Keep all checks,
+    // but give UI actions the same allowance as the engine startup.
+    page.setDefaultTimeout(120000);
     const failures = [];
     const external = [];
     const hostApi = [];
@@ -210,6 +228,7 @@ async function main() {
     }
     const builds = [edition.build, edition.version.build_id, edition.config.build_id, edition.manifest.build_id];
     if (!/^[0-9a-f]{20}$/.test(edition.build) || new Set(builds).size !== 1) throw new Error(`Build ids differ: ${builds.join(", ")}`);
+    if (expectedBuild && edition.build !== expectedBuild) throw new Error(`${url} serves build ${edition.build}, expected ${expectedBuild}`);
     if (edition.cad !== "unavailable" || edition.studies !== undefined) {
       throw new Error(`Capability attributes are wrong: ${JSON.stringify([edition.cad, edition.studies])}`);
     }
@@ -524,12 +543,16 @@ async function main() {
     // No host API: neither the browser nor the static host saw a request
     // under /api/, and the host only served files to GET requests.
     if (hostApi.length) throw new Error(`Host API requests left the page: ${hostApi.join(", ")}`);
-    await new Promise((settle) => setTimeout(settle, 300));
-    const refused = served.filter((entry) => entry.method !== "GET" || entry.path.startsWith("/api/")
-      || ![200, 304].includes(entry.status));
-    if (refused.length) throw new Error(`Unexpected requests reached the static host: ${JSON.stringify(refused)}`);
-    if (served.length < 60) throw new Error(`Request log is incomplete: ${served.length} requests`);
-    console.log(`OK network: ${served.length} GET requests for static files, none under /api/, none external`);
+    if (server) {
+      await new Promise((settle) => setTimeout(settle, 300));
+      const refused = served.filter((entry) => entry.method !== "GET" || entry.path.startsWith("/api/")
+        || ![200, 304].includes(entry.status));
+      if (refused.length) throw new Error(`Unexpected requests reached the static host: ${JSON.stringify(refused)}`);
+      if (served.length < 60) throw new Error(`Request log is incomplete: ${served.length} requests`);
+      console.log(`OK network: ${served.length} GET requests for static files, none under /api/, none external`);
+    } else {
+      console.log("OK network: the browser sent nothing under /api/ and nothing to another origin (remote host, no request log)");
+    }
     if (failures.length) throw new Error(`Browser failures:\n${failures.join("\n")}`);
     console.log(`OK static bundle browser smoke: ${url}`);
     console.log(`Screenshot: ${screenshot}`);
@@ -537,7 +560,7 @@ async function main() {
     await context.close();
   } finally {
     if (browser) await browser.close().catch(() => {});
-    server.kill("SIGTERM");
+    if (server) server.kill("SIGTERM");
   }
 }
 

@@ -74,7 +74,7 @@ compaiono nemmeno durante il caricamento.
 
 Importazioni e documenti di studio sono port nel browser del codice Python.
 `scripts/online_host_parity.cjs` avvia il servizio self-hosted e il bundle,
-invia le stesse 131 richieste a entrambi e confronta le risposte: wizard,
+esegue 141 confronti tra i due host: bootstrap, wizard,
 nuovo/anteprima/avantreno, CSV tabellare e verticale, BCAD, documenti tandem,
 long john, motore/batteria e beam, rifiuti compresi. I numeri sono confrontati entro
 una parte su 10⁹ (motore nativo e WebAssembly differiscono negli ultimi bit di
@@ -117,7 +117,10 @@ Il bundle non contiene percorsi locali né segreti: la build fallisce se ne trov
 
 ## Verifica
 
-Con il bundle costruito e Playwright risolvibile da Node:
+Il modo previsto di verificare (e di pubblicare) è il comando locale
+`scripts/release_online.py`, descritto in [Rilascio](#rilascio). Le prove che
+esegue si lanciano anche una per una, con il bundle costruito e Playwright
+risolvibile da Node:
 
 ```sh
 python3 -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py tests/test_guide_bundle.py -q
@@ -139,6 +142,10 @@ delle richieste, e usa l'interfaccia reale in Chromium:
   della build coincida nei quattro file e che una richiesta CAD sia rifiutata;
 - verifica sul registro del server che siano arrivate solo richieste `GET` di
   file, nessuna sotto `/api/` e nessuna verso altri domini.
+
+Con `--url <indirizzo> --expect-build <id>` la stessa prova gira contro il
+sito pubblicato. Lì non c'è il registro del server: la prova di rete si basa su
+ciò che il browser invia (niente sotto `/api/`, niente verso altri domini).
 
 Le prove esistenti per lingua, privacy, guida e studio longtail
 (`static_language_smoke.cjs`, `static_privacy_smoke.cjs`,
@@ -165,115 +172,138 @@ bundle ha meno di 100 file.
 
 ### Preparazione dell'account
 
-La pubblicazione parte solo a mano e solo dopo questi passi. Nessuno richiede
-di scrivere un segreto nel repository o in una chat.
+Fatta una volta, il 16 novembre 2026, per il primo rilascio:
 
-1. **Account Cloudflare con Workers.** Basta il piano gratuito. Se l'account
-   non ha mai usato Workers, aprire *Workers & Pages* nella dashboard e
-   scegliere il sottodominio `workers.dev`: senza un sottodominio o un dominio
-   proprio il Worker non ha un indirizzo pubblico.
-2. **Token API per la CI.** Dashboard → *My Profile* → *API Tokens* → *Create
-   Token* → token personalizzato con il solo permesso **Account → Workers
-   Scripts → Edit**, limitato all'account che pubblica. In alternativa il
-   modello *Edit Cloudflare Workers*, più ampio. Che il permesso minimo basti
-   per un Worker di soli asset **non è ancora stato provato**: lo conferma il
-   primo deploy reale. Se `wrangler deploy` risponde con un errore di
-   autorizzazione, rifare il token dal modello.
-3. **Ambiente GitHub `online`.** Repository → *Settings* → *Environments* →
-   *New environment* `online`. In *Deployment branches and tags* limitare
-   l'ambiente al ramo `main`: il workflow pubblica già solo da `main`, e la
-   regola dell'ambiente impedisce che un altro workflow o ramo usi i segreti.
-   Aggiungere un revisore obbligatorio se la pubblicazione deve essere
-   approvata da una persona.
-4. **Segreti dell'ambiente `online`.** `CLOUDFLARE_API_TOKEN` (il token del
-   passo 2) e `CLOUDFLARE_ACCOUNT_ID` (l'ID mostrato nella dashboard
-   dell'account). Da riga di comando, senza che il valore compaia a schermo:
-
-   ```sh
-   gh secret set CLOUDFLARE_API_TOKEN --env online   # chiede il valore
-   gh secret set CLOUDFLARE_ACCOUNT_ID --env online
-   ```
-
-5. **Indirizzo.** Il sito risponde su
-   `bikecraft-online.<sottodominio>.workers.dev`: è la scelta predefinita e
-   non richiede altro. Un dominio proprio si può collegare in seguito dalla
-   dashboard del Worker; non fa parte di questa preparazione.
-
-I passi 3 e 4 si possono automatizzare con `gh` e con il flusso privato dei
-segreti: il valore del token non deve passare da una chat o da un file.
+1. **Account Cloudflare con Workers** e sottodominio `workers.dev`
+   (`jebysblog`). Il sito risponde su
+   <https://bikecraft-online.jebysblog.workers.dev>. Un dominio proprio si può
+   collegare in seguito dalla dashboard del Worker.
+2. **Token API** con il solo permesso **Account → Workers Scripts → Edit**,
+   limitato all'account. È bastato per creare il Worker e caricarne gli asset.
+   Il token sta in un file privato della macchina che pubblica, mai nel
+   repository o in una chat.
 
 **Privacy.** Non è un passo di sblocco. `static_demo/privacy-config.json` ha
 `policy.status: "draft"` e i campi del titolare e dell'hosting a `null`; la
 pagina pubblicata lo dichiara come informativa provvisoria e mostra «Da
 definire» senza inventare nulla. Il requisito esistente del progetto riguarda
 solo lo stato `final`: la build fallisce se è dichiarato `final` e manca un
-campo obbligatorio. Il job di pubblicazione riporta lo stato come avviso e non
-si ferma. Campi e regole: [privacy.md](privacy.md).
+campo obbligatorio. Il controllo di pubblicazione riporta lo stato come nota e
+non si ferma. Campi e regole: [privacy.md](privacy.md).
 
 | Valore | Dove sta | Nel repository |
 | --- | --- | --- |
 | Nome del Worker `bikecraft-online` | `wrangler.jsonc` | Sì |
 | Cartella pubblicata `dist/bikecraft-static` | `wrangler.jsonc` | Sì (la cartella è prodotta dalla build) |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Segreti dell'ambiente GitHub `online` | No |
+| Versione di wrangler `4.86.0` | `scripts/release_online.py` | Sì |
+| Token API | File privato o `CLOUDFLARE_API_TOKEN` sulla macchina che pubblica | No |
+| ID dell'account | `--account-id` o `CLOUDFLARE_ACCOUNT_ID` | No |
 
 Non servono KV, D1, R2, binding, variabili o segreti a runtime. Gli accessi
-OAuth in sola lettura usati per esplorare l'account non bastano e non servono
-per pubblicare: la CI usa solo il token del passo 2.
+OAuth in sola lettura usati per esplorare l'account non servono per
+pubblicare.
 
-La configurazione si controlla senza credenziali e senza pubblicare:
+### Rilascio
+
+Il rilascio è il comando locale `scripts/release_online.py`. È la CI/CD
+dell'edizione online (vedi [CI/CD](#cicd)): esegue in ordine i controlli che
+una CI farebbe e si ferma al primo errore. Per il rilascio serve Node.js
+20.3 o successivo (requisito di wrangler 4.86.0), oltre agli strumenti della
+build e a Playwright risolvibile da Node.
+
+1. Albero pulito, inclusi i file non tracciati (esclusi quelli ignorati), e
+   `HEAD` registrato (`--expect-commit` lo vincola).
+2. Build del core nativo, del WebAssembly e del bundle da quel commit.
+3. Test del bundle (manifest, header, identità della build, configurazione)
+   e regressioni del comando di rilascio.
+4. Prove browser sul server statico incluso: smoke principale, lingua,
+   privacy, guida.
+5. Parità dell'host nella pagina con il servizio self-hosted.
+6. Controllo di pubblicazione: commit, albero pulito, SHA-256 di ogni file
+   contro il manifest, un solo id di build ovunque, bundle non cambiato
+   durante le prove.
+7. `wrangler deploy --dry-run` senza credenziali; nuovo controllo di albero e bundle.
+8. Lettura della versione attiva per il rollback e ultimo controllo di albero
+   e bundle, poi `wrangler deploy` (non con `--no-deploy`).
+9. Indirizzo pubblicato: pagina di Studio, header di `_headers`, `.wasm` come
+   `application/wasm` e identico al bundle, `version.json` con la stessa
+   build, reindirizzamento di `/privacy.html?lang=` che conserva la lingua,
+   smoke browser contro il sito.
+10. Risultato della verifica. Id della versione pubblicata e comando di rollback
+    sono stampati subito dopo il deploy, anche se la verifica live fallisce.
 
 ```sh
-WRANGLER_SEND_METRICS=false npx wrangler@4 deploy --dry-run --config wrangler.jsonc
+# Tutte le verifiche locali: nessuna pubblicazione o richiesta al sito live
+NODE_PATH=/percorso/node_modules BIKECRAFT_WASM_BINDGEN=/percorso/wasm-bindgen \
+  python3 scripts/release_online.py --no-deploy
+
+# Rilascio
+NODE_PATH=… BIKECRAFT_WASM_BINDGEN=… python3 scripts/release_online.py \
+  --token-file /percorso/privato/token --account-id <id dell'account>
+
+# Solo il controllo del sito pubblicato
+NODE_PATH=… python3 scripts/release_online.py --live-only
 ```
 
-### Pubblicare
+Il comando ricostruisce sempre il bundle; non offre un'opzione per riusare una
+build precedente. Ricontrolla `HEAD` e albero prima della pubblicazione, e
+confronta l'impronta del bundle dopo le prove e dopo il dry run di wrangler.
+Le prove scelgono porte locali libere. Il Python indicato viene anteposto al
+`PATH` anche per i sottoprocessi degli smoke; `PYTHONPATH` e il core nativo
+sono vincolati a questo checkout.
 
-Da GitHub: workflow **Web** → *Run workflow* sul ramo `main` con `deploy`
-attivo. Il job `bundle` costruisce e verifica; il job `deploy` scarica quello
-stesso artefatto, ricontrolla commit e SHA-256 con `manifest.json`, rifiuta un
-bundle costruito da un albero con modifiche non registrate, poi esegue
-`wrangler deploy`. È l'unico modo in cui la CI pubblica. Da un altro ramo il
-job `deploy` non parte. Una pubblicazione in corso non viene annullata da un
-push successivo, e due pubblicazioni non girano insieme.
+Il token arriva da `--token-file` o da `CLOUDFLARE_API_TOKEN`. Il comando lo
+passa a wrangler solo nell'ambiente di quel processo, non lo stampa e non lo
+salva nel repository; i log diagnostici di wrangler stanno in una cartella
+temporanea privata, rimossa alla fine. Build e test non ricevono le credenziali.
+Se l'uscita di wrangler lo contenesse, il rilascio si fermerebbe senza
+mostrarla. `--python` indica un Python che importa `bikecraft` (serve 3.11 o
+successivo; predefinito: quello che esegue il comando).
 
-Da una macchina locale, dopo build e verifica:
+**Tornare indietro.** `npx wrangler@4.86.0 rollback <id della versione
+precedente> --config wrangler.jsonc`, con le stesse variabili del token e
+dell'account; il comando stampa la riga esatta subito dopo il deploy.
+Il target è la versione attiva prima del rilascio, letta in JSON. Se il
+traffico è diviso tra più versioni il comando si ferma prima del deploy. La prima
+versione (`72d07f94-55ae-4412-87d2-ecc2583ef2fd`) non ha una versione
+precedente a cui tornare.
 
-```sh
-CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… npx wrangler@4 deploy
-```
+### Primo rilascio
 
-### Da controllare alla prima pubblicazione
+16 novembre 2026: build `9dd8d991585e6cff420d` del commit `515c229`, versione
+Worker `72d07f94-55ae-4412-87d2-ecc2583ef2fd`, wrangler 4.86.0. Controllato
+sull'indirizzo pubblicato:
 
-- Il token con il solo permesso *Workers Scripts → Edit* completa
-  `wrangler deploy`, e l'indirizzo `workers.dev` risponde.
-- `curl -I https://<sito>/` mostra gli header di `_headers`, e
-  `…/wasm/bikecraft_wasm_bg.wasm` ha `Content-Type: application/wasm`.
-- `https://<sito>/version.json` riporta l'id della build pubblicata.
-- Cloudflare reindirizza `/guide.html` a `/guide` e `/privacy.html` a
-  `/privacy` (`html_handling` predefinito). La pagina privacy riceve la lingua
-  in `?lang=`: verificare che il parametro sopravviva al reindirizzamento. Se
-  non sopravvive la pagina usa comunque la lingua salvata o quella del browser.
-- `node scripts/static_bundle_smoke.cjs` prova il bundle con il server incluso;
-  una prova contro l'URL pubblicato va fatta a mano la prima volta.
+- 200 sulla pagina di Studio, con tutti gli header di `_headers`; i due
+  `.wasm` come `application/wasm`, byte identici al bundle; `/_headers` e
+  `/api/project` rispondono 404.
+- `version.json` riporta la build del bundle.
+- Cloudflare reindirizza `/privacy.html?lang=de` a `/privacy?lang=de` con
+  307: la lingua resta, e la pagina si apre in tedesco, francese e inglese.
+- Lo smoke browser completo (`--url`) passa sul sito pubblicato; console
+  pulita, nessuna richiesta sotto `/api/` o verso altri domini.
 
 ## CI/CD
 
-`.github/workflows/web.yml` parte da solo a ogni push su `main` e a ogni pull
-request che tocca l'edizione (motore, asset di Studio, `static_demo/`, script,
-esempi, test del bundle, configurazione), e si può avviare a mano.
+La CI/CD dell'edizione online è il comando locale `scripts/release_online.py`
+([Rilascio](#rilascio)).
 
-1. **bundle** (sempre): toolchain fissata (Rust 1.93.0, `wasm-bindgen-cli` 0.2.106),
-   build del core nativo, del WebAssembly e del bundle sul commit corrente,
-   test Python, prove browser, parità con l'host self-hosted, `wrangler deploy
-   --dry-run`. Conserva l'artefatto `bikecraft-online` e le schermate di verifica.
-2. **deploy**: solo in un'esecuzione avviata a mano su `main` con l'input
-   `deploy`, nell'ambiente `online`. Pubblica l'artefatto verificato, non una nuova
-   build.
+GitHub Actions non si usa: il repository è privato, i minuti di Actions sono a
+pagamento e non c'è budget. Per questo `.github/workflows/web.yml` è
+**dormiente**: non ha trigger `push`, `pull_request` o pianificati, quindi
+nessuna esecuzione parte o fallisce da sola. Resta solo come ricetta
+di riferimento per un runner, avviabile a mano se un giorno Actions sarà
+finanziato:
 
-Push e pull request non pubblicano mai e non usano segreti: il job `deploy`
-non esiste in quelle esecuzioni, e una pull request da un fork non riceve
-comunque i segreti del repository (il workflow non usa `pull_request_target`). I file dell'edizione desktop e
-il suo workflow non sono toccati.
+1. **bundle**: toolchain fissata (Rust 1.93.0, `wasm-bindgen-cli` 0.2.106),
+   build sul commit corrente, test Python, prove browser, parità,
+   `wrangler deploy --dry-run`, artefatto `bikecraft-online`.
+2. **deploy**: solo con l'input `deploy` su `main`, nell'ambiente `online`
+   (da creare e limitare a `main`, con i segreti `CLOUDFLARE_API_TOKEN` e
+   `CLOUDFLARE_ACCOUNT_ID`). Pubblica l'artefatto verificato, rifiuta un
+   bundle da un albero non pulito, non viene annullato da altre esecuzioni.
+
+I file dell'edizione desktop e il suo workflow non sono toccati.
 
 ## Limiti
 
@@ -296,6 +326,9 @@ il suo workflow non sono toccati.
   `static-demo-*.js`, `bikecraft-static-demo-archive-v1`,
   `dist/bikecraft-static`) restano invariati per non rompere archivi locali e
   prove esistenti.
+- **Rilascio da una macchina sola.** Senza CI, la verifica dipende dagli
+  strumenti della macchina che pubblica (Node, Playwright, Rust, wasm-bindgen);
+  `manifest.json` ne registra le versioni.
 - **Aggiornamento a pagina aperta.** Una pagina aperta durante una
   pubblicazione può caricare in ritardo un modulo della build nuova; un
   ricaricamento riallinea tutto.

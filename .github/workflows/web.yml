@@ -1,46 +1,15 @@
 name: Web
-# BikeCraft online: build the static edition, prove it in a browser against a
-# plain static host and keep it as an artifact. That runs on every push to
-# main and on every pull request that touches the edition, with no secrets.
+# DORMANT. BikeCraft does not use GitHub Actions: the repository is private,
+# Actions minutes are paid and there is no budget for them. Nothing here starts
+# by itself; there is no push, pull_request or schedule trigger.
 #
-# Publishing is a separate job that exists only in a run started by hand with
-# "deploy" ticked: never on a push, never on a pull request (pull_request runs
-# from forks get no secrets and no deploy job), and it publishes the artifact
-# the same run verified.
+# The real verification and release is the local command
+# scripts/release_online.py (docs/deploy/online.md). This file is kept, started
+# only by hand, as the equivalent recipe for a CI runner if Actions is ever
+# funded: build the static edition, prove it in a browser against a plain
+# static host, keep it as an artifact and, only with "deploy" ticked on main,
+# publish that same artifact to Cloudflare.
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/web.yml
-      - wrangler.jsonc
-      - Cargo.toml
-      - Cargo.lock
-      - pyproject.toml
-      - crates/**
-      - src/bikecraft/**
-      - static_demo/**
-      - scripts/**
-      - examples/**
-      - tests/test_static_bundle.py
-      - tests/test_privacy_bundle.py
-      - tests/test_guide_bundle.py
-      - tests/fixtures/core_contract/**
-  pull_request:
-    paths:
-      - .github/workflows/web.yml
-      - wrangler.jsonc
-      - Cargo.toml
-      - Cargo.lock
-      - pyproject.toml
-      - crates/**
-      - src/bikecraft/**
-      - static_demo/**
-      - scripts/**
-      - examples/**
-      - tests/test_static_bundle.py
-      - tests/test_privacy_bundle.py
-      - tests/test_guide_bundle.py
-      - tests/fixtures/core_contract/**
   workflow_dispatch:
     inputs:
       deploy:
@@ -49,12 +18,10 @@ on:
         default: false
 permissions:
   contents: read
-# Checks started by a push or a pull request replace an unfinished check of the
-# same ref. Runs started by hand are in a group of their own, so a later push
-# can never cancel them; they queue behind each other instead.
+# Hand-started runs queue behind each other; none cancels another.
 concurrency:
-  group: web-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: web-manual-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -104,7 +71,7 @@ jobs:
       - name: Validate the Cloudflare configuration without credentials
         env:
           WRANGLER_SEND_METRICS: 'false'
-        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+        run: npx --yes wrangler@4.86.0 deploy --dry-run --config wrangler.jsonc
       - uses: actions/upload-artifact@v4
         with:
           name: bikecraft-online

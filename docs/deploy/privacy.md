@@ -100,8 +100,8 @@ fare una revisione.
 
 Questo è l'unico vincolo automatico: uno stato `final` incompleto ferma la
 build. Uno stato `draft` non ferma né la build né la pubblicazione; la pagina
-lo mostra come informativa provvisoria e il job di pubblicazione lo riporta
-come avviso ([online.md](online.md#preparazione-dellaccount)). Decidere quando
+lo mostra come informativa provvisoria e il comando locale
+`scripts/release_online.py` lo riporta come nota ([online.md](online.md#preparazione-dellaccount)). Decidere quando
 l'informativa è definitiva resta al titolare.
 
 ## Perché nessun banner
