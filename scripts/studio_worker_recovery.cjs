@@ -659,7 +659,7 @@ async function realChromeZoom() {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), 'bikecraft-zoom-'));
   let context;
   try {
-    context = await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
+    context = await chromium.launchPersistentContext(profile, {locale: 'it-IT',
       channel: 'chrome', headless: false, viewport: null, args: ['--window-size=1440,1000'],
     });
     const page = context.pages()[0];

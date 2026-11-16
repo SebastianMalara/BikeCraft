@@ -82,7 +82,7 @@ async function main() {
   const zoom = process.env.BIKECRAFT_BOSS_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-bottle-')) : null;
   const browser = zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
-  const context = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
+  const context = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT',
     channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport:null, args:['--window-size=1440,1000'],
   }) : null;
   try {

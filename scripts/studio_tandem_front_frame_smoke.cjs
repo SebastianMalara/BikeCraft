@@ -117,7 +117,7 @@ async function main() {
     const profile = await fs.mkdtemp(path.join(artifacts, 'studio-zoom-chrome-'));
     let chrome;
     try {
-      chrome = await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
+      chrome = await chromium.launchPersistentContext(profile, {locale: 'it-IT',
         channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport: null, headless: false,
         args: ['--window-size=1440,1000'],
       });
