@@ -1,20 +1,6 @@
-/* Static demo: the WASM editor stays, host-only CAD controls do not. */
-#build,
-#build-feedback,
-#build-dialog,
-#build-options,
-#open-cad-preview,
-#cad-preview-dialog,
-#tandem-build,
-#bakfiets-build,
-#beam-study-build,
-#tandem-freecad-build,
-#bakfiets-freecad-build,
-#build-fcstd,
-#build-step {
-  display: none !important;
-}
-
+/* BikeCraft online: chrome added around the unchanged Studio. Which Studio
+   controls exist in this edition is decided by the host capabilities in the
+   bootstrap (see studio.css, [data-host-*]), not here. */
 .static-demo-banner {
   position: fixed;
   right: 16px;
@@ -84,4 +70,29 @@
 .static-demo-banner a {
   color: #14508f;
   font-weight: 700;
+}
+
+.static-demo-banner-close {
+  float: right;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  margin: -0.25rem -0.35rem 0.1rem 0.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.static-demo-banner-close:hover {
+  border-color: #8a6d3b;
+}
+
+.static-demo-banner-close:focus-visible {
+  outline: 2px solid #14508f;
+  outline-offset: 2px;
 }

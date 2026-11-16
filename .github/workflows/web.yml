@@ -1,0 +1,168 @@
+name: Web
+# BikeCraft online: build the static edition, prove it in a browser against a
+# plain static host and keep it as an artifact. That runs on every push to
+# main and on every pull request that touches the edition, with no secrets.
+#
+# Publishing is a separate job that exists only in a run started by hand with
+# "deploy" ticked: never on a push, never on a pull request (pull_request runs
+# from forks get no secrets and no deploy job), and it publishes the artifact
+# the same run verified.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/web.yml
+      - wrangler.jsonc
+      - Cargo.toml
+      - Cargo.lock
+      - pyproject.toml
+      - crates/**
+      - src/bikecraft/**
+      - static_demo/**
+      - scripts/**
+      - examples/**
+      - tests/test_static_bundle.py
+      - tests/test_privacy_bundle.py
+      - tests/test_guide_bundle.py
+      - tests/fixtures/core_contract/**
+  pull_request:
+    paths:
+      - .github/workflows/web.yml
+      - wrangler.jsonc
+      - Cargo.toml
+      - Cargo.lock
+      - pyproject.toml
+      - crates/**
+      - src/bikecraft/**
+      - static_demo/**
+      - scripts/**
+      - examples/**
+      - tests/test_static_bundle.py
+      - tests/test_privacy_bundle.py
+      - tests/test_guide_bundle.py
+      - tests/fixtures/core_contract/**
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the verified bundle to Cloudflare
+        type: boolean
+        default: false
+permissions:
+  contents: read
+# Checks started by a push or a pull request replace an unfinished check of the
+# same ref. Runs started by hand are in a group of their own, so a later push
+# can never cancel them; they queue behind each other instead.
+concurrency:
+  group: web-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'check' }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Rust and WASM target
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.93.0
+      - uses: actions/cache@v4
+        with:
+          path: build/tools
+          key: wasm-bindgen-cli-0.2.106-linux-rust-1.93
+      - name: Build the native reference, the WebAssembly engine and the bundle
+        run: |
+          if [ ! -x build/tools/bin/wasm-bindgen ]; then cargo install wasm-bindgen-cli --version 0.2.106 --locked --root build/tools; fi
+          python scripts/build_static_bundle.py --build-core --build-wasm --expect-commit "$(git rev-parse HEAD)"
+      - run: python -m pip install -e '.[dev]'
+      - name: Check manifest, headers, build identity and deployment configuration
+        run: python -m pytest tests/test_static_bundle.py tests/test_privacy_bundle.py tests/test_guide_bundle.py -q
+      - name: Install browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bikecraft-browser" --no-package-lock --no-save playwright@1.62.1
+          "$RUNNER_TEMP/bikecraft-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Use the edition in Chromium from the bundled static host
+        env:
+          NODE_PATH: ${{ runner.temp }}/bikecraft-browser/node_modules
+        run: |
+          mkdir -p build/web
+          node scripts/static_bundle_smoke.cjs --bundle dist/bikecraft-static --screenshot build/web/online.png
+          node scripts/static_language_smoke.cjs --bundle dist/bikecraft-static
+          node scripts/static_privacy_smoke.cjs --bundle dist/bikecraft-static
+          node scripts/static_guide_smoke.cjs --bundle dist/bikecraft-static
+      - name: Compare the in-page host with the self-hosted service
+        env:
+          NODE_PATH: ${{ runner.temp }}/bikecraft-browser/node_modules
+          BIKECRAFT_PYTHON: python
+          BIKECRAFT_OUTPUT_DIR: ${{ runner.temp }}/bikecraft-output
+        run: node scripts/online_host_parity.cjs --bundle dist/bikecraft-static
+      - name: Validate the Cloudflare configuration without credentials
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bikecraft-online
+          path: dist/bikecraft-static
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-verification
+          path: |
+            build/web
+            build/guide-verification
+            build/privacy-page-browser.png
+  deploy:
+    needs: bundle
+    # Only a hand-started run on main publishes.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One publication at a time, and none is ever cancelled by another run.
+    concurrency:
+      group: web-deploy
+      cancel-in-progress: false
+    # The environment holds the two secrets, should be restricted to main and
+    # can require a reviewer.
+    environment: online
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bikecraft-online
+          path: dist/bikecraft-static
+      - name: Publish only the bundle that was verified
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess, sys
+          root = pathlib.Path("dist/bikecraft-static")
+          manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+          head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if manifest["source"]["commit"] != head:
+              sys.exit("The bundle was not built from this commit.")
+          if manifest["source"]["tracked_worktree_clean"] is not True:
+              sys.exit("The bundle was built from a tree with uncommitted changes.")
+          listed = {row["path"]: row["sha256"] for row in manifest["files"]}
+          actual = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} - {"manifest.json"}
+          if set(listed) != actual:
+              sys.exit(f"Bundle files differ from the manifest: {sorted(set(listed) ^ actual)}")
+          for path, digest in listed.items():
+              if hashlib.sha256((root / path).read_bytes()).hexdigest() != digest:
+                  sys.exit(f"{path} does not match the manifest.")
+          privacy = manifest["privacy"]
+          if not privacy["complete"]:
+              # Not a gate: the page itself says it is provisional. See docs/deploy/privacy.md.
+              print(f"::notice::Privacy notice is {privacy['policy_status']} with {privacy['missing_fields']} required fields missing; the published page shows it as provisional.")
+          print(f"Publishing build {manifest['build_id']} of {manifest['source']['commit']}")
+          PY
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

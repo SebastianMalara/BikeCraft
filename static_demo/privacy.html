@@ -28,7 +28,7 @@
 
     <div id="policy-state" class="notice notice-draft" role="status">
       <strong data-i18n="draftTitle">Informativa provvisoria</strong>
-      <p data-i18n="draftBody">I dati del titolare del trattamento e del fornitore di hosting non sono ancora configurati. Questa pagina descrive il funzionamento tecnico della demo, ma non è una privacy policy completa.</p>
+      <p data-i18n="draftBody">I dati del titolare del trattamento e del fornitore di hosting non sono ancora configurati. Questa pagina descrive il funzionamento tecnico di BikeCraft online, ma non è una privacy policy completa.</p>
       <p id="missing-intro" class="missing-intro" data-i18n="missingIntro">Campi da definire prima di considerare completa l'informativa:</p>
       <ul id="missing-fields" class="missing-fields"></ul>
     </div>
@@ -37,7 +37,7 @@
       <h2 id="summary-title" data-i18n="summaryTitle">In breve</h2>
       <ul class="summary-grid">
         <li data-i18n="summaryNoTracking">Nessun tracker, analytics, pixel pubblicitario, profilazione o fingerprinting.</li>
-        <li data-i18n="summaryNoCookies">Nessun cookie impostato da questa demo; nessun banner di consenso perché non c'è tracciamento.</li>
+        <li data-i18n="summaryNoCookies">Nessun cookie impostato da BikeCraft online; nessun banner di consenso perché non c'è tracciamento.</li>
         <li data-i18n="summaryLocal">Progetti, misure e preferenze restano nel browser o nei file JSON che scarichi.</li>
         <li data-i18n="summaryNoUpload">Nessun upload di progetti o misure: le richieste di rete sono solo file statici in GET.</li>
         <li data-i18n="summaryNoGeo">Nessuna geolocalizzazione e nessuna lookup geo-IP.</li>
@@ -46,7 +46,7 @@
 
     <section id="storage" aria-labelledby="storage-title">
       <h2 id="storage-title" data-i18n="storageTitle">Dati salvati sul dispositivo</h2>
-      <p data-i18n="storageIntro">Queste chiavi sono usate dal codice della demo. La tabella descrive finalità, durata e come eliminarle. I nomi delle chiavi sono tecnici; i valori non vengono mostrati qui.</p>
+      <p data-i18n="storageIntro">Queste chiavi sono usate dal codice di BikeCraft online. La tabella descrive finalità, durata e come eliminarle. I nomi delle chiavi sono tecnici; i valori non vengono mostrati qui.</p>
 
       <div class="table-wrap">
         <table>
@@ -91,7 +91,7 @@
             <tr data-storage-row data-key="bikecraft-static-demo-archive-v1" data-area="local">
               <td><code>bikecraft-static-demo-archive-v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="archivePurpose">Revisioni dei progetti archiviate in questa demo, incluso il documento e i dati del ciclista salvati nel progetto.</td>
+              <td data-i18n="archivePurpose">Revisioni dei progetti archiviate in BikeCraft online, incluso il documento e i dati del ciclista salvati nel progetto.</td>
               <td data-i18n="archiveDuration">Fino a cancellazione; massimo 24 revisioni o 4 MB.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft-static-demo-archive-v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
@@ -105,8 +105,8 @@
             <tr data-storage-row data-key="bikecraft:studio-builds:v1" data-area="local">
               <td><code>bikecraft:studio-builds:v1</code></td>
               <td data-i18n="areaLocal">localStorage</td>
-              <td data-i18n="buildsPurpose">Stato di vecchie generazioni 3D. In questa demo la generazione 3D è disattivata e la chiave non viene usata.</td>
-              <td data-i18n="buildsDuration">Solo se presente da una versione precedente; non viene scritta da questa demo.</td>
+              <td data-i18n="buildsPurpose">Stato di vecchie generazioni 3D. BikeCraft online non include la generazione 3D e la chiave non viene usata.</td>
+              <td data-i18n="buildsDuration">Solo se presente da una versione precedente; non viene scritta da BikeCraft online.</td>
               <td><span data-i18n="removeUnused">Può essere eliminata da questa pagina; non serve al funzionamento.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-builds:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
           </tbody>
@@ -120,7 +120,7 @@
         <ul id="actual-list" class="actual-list"></ul>
         <p id="actual-empty" class="muted" hidden data-i18n="actualEmpty">Nessun dato BikeCraft rilevato in questo browser.</p>
         <div class="clear-actions">
-          <button id="clear-all" type="button" class="danger" hidden data-i18n="clearAll">Elimina tutti i dati BikeCraft di questa demo</button>
+          <button id="clear-all" type="button" class="danger" hidden data-i18n="clearAll">Elimina tutti i dati BikeCraft di questo sito</button>
         </div>
         <p id="storage-status" class="status" role="status" aria-live="polite"></p>
         <p class="muted" data-i18n="storageNoOther">Non vengono usati cookie, IndexedDB, Cache Storage o Service Worker. Il controllo qui sopra elenca anche eventuali cache o Service Worker presenti nell'origine.</p>
@@ -133,7 +133,7 @@
 
     <section id="project-data" aria-labelledby="project-title">
       <h2 id="project-title" data-i18n="projectTitle">Progetti, misure e file</h2>
-      <p data-i18n="projectBody1">Il documento del progetto, le quote e le misure del ciclista restano nella memoria della scheda. Non vengono inviati a un server: questa demo non ha un'API di salvataggio.</p>
+      <p data-i18n="projectBody1">Il documento del progetto, le quote e le misure del ciclista restano nella memoria della scheda. Non vengono inviati a un server: BikeCraft online non ha un'API di salvataggio.</p>
       <p data-i18n="projectBody2">Apri e Salva JSON leggono e scrivono file sul tuo dispositivo. L'archivio progetti usa localStorage e resta su questo browser. La copia cifrata viene creata localmente e il file scaricato resta sotto il tuo controllo.</p>
       <p data-i18n="projectBody3">Se elimini i dati del sito, perdi l'archivio locale e le preferenze non esportate. Scarica i JSON che vuoi conservare.</p>
     </section>
@@ -149,7 +149,7 @@
           <h3 data-i18n="requestsServerTitle">Richieste e log del server</h3>
           <p data-i18n="requestsServerBody">Le uniche richieste di rete sono GET di file statici (HTML, JavaScript, CSS, JSON di configurazione e WASM). Non ci sono POST, upload o chiamate API.</p>
           <p data-i18n="requestsIncludedServer">Il server statico incluso non registra le richieste. Un hosting esterno può registrare IP, data e ora, URL, user-agent e codice di risposta secondo la propria configurazione.</p>
-          <p data-i18n="requestsNoGeo">La demo non fa lookup geo-IP e non usa l'IP per profilazione. L'hosting può comunque vedere l'IP nella normale richiesta HTTP.</p>
+          <p data-i18n="requestsNoGeo">BikeCraft online non fa lookup geo-IP e non usa l'IP per profilazione. L'hosting può comunque vedere l'IP nella normale richiesta HTTP.</p>
         </div>
       </div>
       <p class="muted" data-i18n="requestsThirdParty">Questa pagina non carica risorse da terze parti. I link alle fonti si aprono solo se li clicchi.</p>
@@ -157,7 +157,7 @@
 
     <section id="controller" aria-labelledby="controller-title">
       <h2 id="controller-title" data-i18n="controllerTitle">Titolare del trattamento e contatti</h2>
-      <p data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati dalla demo.</p>
+      <p data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.</p>
       <dl class="details">
         <dt data-i18n="controllerName">Titolare</dt><dd><span data-config="controller.name">Da definire</span></dd>
         <dt data-i18n="controllerAddress">Indirizzo</dt><dd><span data-config="controller.address">Da definire</span></dd>
@@ -211,7 +211,7 @@
     </section>
 
     <footer>
-      <p data-i18n="footer">BikeCraft Studio · demo statica · nessun tracker, nessun cookie di profilazione.</p>
+      <p data-i18n="footer">BikeCraft Studio · edizione online · nessun tracker, nessun cookie di profilazione.</p>
       <p><a href="index.html" data-i18n="back">Torna a Studio</a></p>
     </footer>
   </main>

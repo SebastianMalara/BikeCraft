@@ -1,6 +1,7 @@
-# Privacy e archiviazione locale — demo statica
+# Privacy e archiviazione locale — BikeCraft online
 
-Questa pagina descrive la modalità web statica di BikeCraft Studio: nessun
+Questa pagina descrive l'edizione online di BikeCraft Studio (il bundle
+statico): nessun
 account, nessun tracker, nessun analytics, nessun cookie di profilazione,
 nessun fingerprinting e nessuna geolocalizzazione IP. Non è una policy
 completa finché il titolare e il fornitore di hosting non sono configurati.
@@ -10,7 +11,7 @@ completa finché il titolare e il fornitore di hosting non sono configurati.
 La pagina è `privacy.html`, inclusa nel bundle. Il link statico
 `Privacy e dati locali` è inserito nell'header dell'`index.html` generato, non
 nell'`index.html` sorgente: resta raggiungibile anche se lo script di Studio non
-parte. Il banner della demo include lo stesso link. La guida utente
+parte. La nota dell'edizione include lo stesso link. La guida utente
 `guide.html` rimanda alla pagina Privacy dalla testata, dalla sezione dedicata
 e dal footer. Non serve alcuna modifica a `index.html`, `studio.js`,
 `studio.py`, `messages.js` o allo schema `project_wizard`/`rider` (file di
@@ -40,7 +41,7 @@ chiavi usate dal codice e dallo smoke browser contro lo storage osservato.
 | `bikecraft:visibility-defaults:v1` | localStorage | Visibilità predefinita delle parti del disegno. | Fino a cancellazione/ripristino. |
 | `bikecraft-static-demo-archive-v1` | localStorage | Revisioni di progetto, incluso il documento e i dati rider salvati nel progetto. Massimo 24 revisioni/4 MB. | Fino a cancellazione. |
 | `bikecraft.palettes` | sessionStorage | Posizione e pannelli aperti delle palette (solo layout). | Fino alla chiusura della scheda. |
-| `bikecraft:studio-builds:v1` | localStorage | Stato di vecchie build 3D. La demo non lo scrive e la generazione 3D è disattivata; può restare da una versione precedente. | Fino a cancellazione. |
+| `bikecraft:studio-builds:v1` | localStorage | Stato di vecchie build 3D. L'edizione online non lo scrive e non ha generazione 3D; può restare da una versione precedente. | Fino a cancellazione. |
 
 Non vengono usati cookie, IndexedDB, Cache Storage o Service Worker. La cache
 HTTP del browser può conservare i file statici secondo le proprie impostazioni;
@@ -51,7 +52,7 @@ pulsante di cancellazione totale elimina solo le chiavi BikeCraft elencate; non
 tocca dati di altre applicazioni sullo stesso origin.
 
 Il progetto in memoria, le misure del ciclista e i file JSON scaricati non sono
-inviati a un server. Non esiste un'API di salvataggio nella demo. L'archivio
+inviati a un server. Non esiste un'API di salvataggio nell'edizione online. L'archivio
 locale è l'unica copia persistente gestita dall'app, oltre alle preferenze.
 
 ## Richieste e log dell'hosting
@@ -64,7 +65,7 @@ locale è l'unica copia persistente gestita dall'app, oltre alle preferenze.
 - Un hosting esterno può registrare IP, data/ora, URL, user-agent e codice di
   risposta secondo la propria configurazione. Questi log sono distinti dai dati
   locali del browser e vanno descritti dal fornitore.
-- La demo non esegue lookup geo-IP né usa l'IP per profilazione. L'hosting vede
+- L'edizione online non esegue lookup geo-IP né usa l'IP per profilazione. L'hosting vede
   comunque l'IP nella normale richiesta HTTP.
 
 ## Configurazione di titolare e provider
@@ -96,6 +97,12 @@ Se `policy.status` è `"final"` ma manca un campo obbligatorio, la build fallisc
 La pagina calcola comunque lo stato dal file: non si fida del solo flag. Anche
 con tutti i campi definiti, la pagina non dichiara conformità legale: ricorda di
 fare una revisione.
+
+Questo è l'unico vincolo automatico: uno stato `final` incompleto ferma la
+build. Uno stato `draft` non ferma né la build né la pubblicazione; la pagina
+lo mostra come informativa provvisoria e il job di pubblicazione lo riporta
+come avviso ([online.md](online.md#preparazione-dellaccount)). Decidere quando
+l'informativa è definitiva resta al titolare.
 
 ## Perché nessun banner
 
@@ -136,6 +143,6 @@ Il test browser usa un contesto nuovo, senza storage, e verifica:
 - La policy resta provvisoria finché titolare, hosting, versione e date non sono
   compilati e approvati.
 - Le traduzioni non sostituiscono la versione italiana.
-- La demo non gestisce cookie o consenso perché non introduce tracciamento.
+- L'edizione online non gestisce cookie o consenso perché non introduce tracciamento.
 - I log di un hosting esterno non sono controllati da questo bundle: vanno
   descritti dal fornitore scelto.

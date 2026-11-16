@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /*
- * Minimal static host for the BikeCraft demo bundle.
+ * Minimal static host for the BikeCraft online bundle.
  *
  * It intentionally has no API: it only serves files and sets the MIME types and
  * browser headers the ES module Worker and the WebAssembly engine require.
  * Node.js 18+ is enough; no npm dependencies.
  *
+ * When the served folder has a _headers file (the bundle does), its rules are
+ * the response headers, so a local run uses the same policy as the static
+ * host that publishes the bundle. Supported subset: path lines with "*"
+ * wildcards and indented "Name: value" lines; a later matching rule replaces
+ * an earlier value. _headers itself is never served.
+ *
  * Usage:
- *   node serve-static.mjs [--port 8769] [--host 127.0.0.1] [--root .]
+ *   node serve-static.mjs [--port 8769] [--host 127.0.0.1] [--root .] [--log-requests]
  */
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -34,6 +40,8 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   console.error("Invalid --port; expected 0..65535");
   process.exit(2);
 }
+
+const logRequests = argv.includes("--log-requests");
 
 const TYPES = new Map([
   [".html", "text/html; charset=utf-8"],
@@ -70,23 +78,68 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-function headersFor(type, length) {
-  return {
-    "Content-Type": type,
-    "Content-Length": String(length),
-    "Cache-Control": "no-cache",
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
-    "Cross-Origin-Resource-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-    "Content-Security-Policy": CSP,
-  };
+const DEFAULT_HEADERS = {
+  "Cache-Control": "no-cache",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Content-Security-Policy": CSP,
+};
+
+async function loadHeaderRules() {
+  let text;
+  try {
+    text = await readFile(join(root, "_headers"), "utf8");
+  } catch {
+    return null;
+  }
+  const rules = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      const pattern = line.trim();
+      if (!pattern.startsWith("/")) {
+        console.error(`Unsupported _headers path: ${pattern}`);
+        process.exit(2);
+      }
+      const source = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+      rules.push({ match: new RegExp(`^${source}$`), headers: [] });
+      continue;
+    }
+    const separator = line.indexOf(":");
+    if (!rules.length || separator === -1) {
+      console.error(`Invalid _headers line: ${line}`);
+      process.exit(2);
+    }
+    rules.at(-1).headers.push([line.slice(0, separator).trim(), line.slice(separator + 1).trim()]);
+  }
+  return rules;
 }
 
-function sendText(response, status, message) {
+const headerRules = await loadHeaderRules();
+
+function headersFor(pathname, type, length) {
+  const headers = { "Content-Type": type, "Content-Length": String(length) };
+  if (headerRules === null) return Object.assign(headers, DEFAULT_HEADERS);
+  for (const rule of headerRules) {
+    if (rule.match.test(pathname)) for (const [name, value] of rule.headers) headers[name] = value;
+  }
+  return headers;
+}
+
+function requestPathname(url) {
+  try {
+    return new URL(url, "http://localhost").pathname;
+  } catch {
+    return "/";
+  }
+}
+
+function sendText(request, response, status, message) {
   const body = Buffer.from(`${message}\n`, "utf8");
-  response.writeHead(status, headersFor("text/plain; charset=utf-8", body.length));
+  response.writeHead(status, headersFor(requestPathname(request.url ?? "/"), "text/plain; charset=utf-8", body.length));
   response.end(body);
 }
 
@@ -100,6 +153,7 @@ async function resolveFile(url) {
   if (pathname.includes("\0")) return { status: 400 };
   const target = resolve(root, `.${pathname}`);
   if (target !== root && !target.startsWith(`${root}${sep}`)) return { status: 403 };
+  if (target === join(root, "_headers")) return { status: 404 };
   let info;
   try {
     info = await stat(target);
@@ -121,25 +175,29 @@ async function resolveFile(url) {
 }
 
 const server = createServer(async (request, response) => {
+  if (logRequests) {
+    // One line per request, for tests that prove which paths reach the host.
+    response.on("finish", () => console.log(`REQUEST ${request.method} ${request.url} ${response.statusCode}`));
+  }
   if (!["GET", "HEAD"].includes(request.method ?? "GET")) {
     response.setHeader("Allow", "GET, HEAD");
-    sendText(response, 405, "Method not allowed");
+    sendText(request, response, 405, "Method not allowed");
     return;
   }
   const resolved = await resolveFile(request.url ?? "/");
   if (resolved.status !== 200) {
-    sendText(response, resolved.status, resolved.status === 404 ? "Not found" : "Request rejected");
+    sendText(request, response, resolved.status, resolved.status === 404 ? "Not found" : "Request rejected");
     return;
   }
   let data;
   try {
     data = await readFile(resolved.file);
   } catch {
-    sendText(response, 404, "Not found");
+    sendText(request, response, 404, "Not found");
     return;
   }
   const type = TYPES.get(extname(resolved.file).toLowerCase()) ?? "application/octet-stream";
-  response.writeHead(200, headersFor(type, data.length));
+  response.writeHead(200, headersFor(requestPathname(request.url ?? "/"), type, data.length));
   response.end(request.method === "HEAD" ? undefined : data);
 });
 
@@ -150,7 +208,7 @@ server.on("clientError", (_error, socket) => {
 server.listen(port, host, () => {
   const address = server.address();
   const shownHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
-  console.log(`BikeCraft static demo: http://${shownHost}:${address.port}/`);
+  console.log(`BikeCraft online: http://${shownHost}:${address.port}/`);
   console.log(`Serving: ${root}`);
 });
 

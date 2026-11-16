@@ -4023,7 +4023,7 @@ export const german = {
   "topologyStudies.longJohnHelp": "Kasten vor dem Fahrer, zweite Lenkachse und Lenkstange.",
   "topologyStudies.longtail": "Longtail · Last hinten",
   "topologyStudies.longtailHelp": "Ladefläche hinter dem Fahrer; Vorlage 26″ vorne / 20″ hinten. Nur 2D-Geometrie.",
-  "topologyStudies.localOnly": "In der lokalen Studio-Kopie verfügbar: Dieser Webdemo fehlt der Dienst, der die Studie prüft und speichert.",
+  "topologyStudies.localOnly": "In dieser Studio-Edition nicht verfügbar: Der Dienst, der die Studie prüft und speichert, fehlt.",
   "longtail.title": "Longtail-Studie · Last hinten",
   "longtail.scope": "Geometriestudie getrennt vom Projekt, mit eigenem Rahmen und eigener Ladefläche. Kein CAD, keine Strukturprüfung; die Fläche ist kein Rahmenteil.",
   "longtail.usePreset": "Vorlage 26″ / 20″",

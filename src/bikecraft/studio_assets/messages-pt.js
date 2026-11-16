@@ -4023,7 +4023,7 @@ export const portuguese = {
   "topologyStudies.longJohnHelp": "Caixa à frente do ciclista, segundo eixo de direção e tirante.",
   "topologyStudies.longtail": "Longtail · carga traseira",
   "topologyStudies.longtailHelp": "Plataforma de carga atrás do ciclista; predefinição 26″ à frente / 20″ atrás. Só geometria 2D.",
-  "topologyStudies.localOnly": "Disponível na cópia local do Studio: esta demo web não tem o serviço que valida e guarda o estudo.",
+  "topologyStudies.localOnly": "Não disponível nesta edição do Studio: falta o serviço que valida e guarda o estudo.",
   "longtail.title": "Estudo longtail · carga traseira",
   "longtail.scope": "Estudo geométrico separado do projeto, com quadro e plataforma próprios. Sem CAD nem verificação estrutural; a plataforma não é um membro do quadro.",
   "longtail.usePreset": "Predefinição 26″ / 20″",
