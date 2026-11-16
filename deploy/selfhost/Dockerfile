@@ -1,5 +1,7 @@
 # Build locally: docker compose -f deploy/selfhost/compose.yaml build
 FROM rust:1.93-slim-bookworm AS builder
+ARG CARGO_BUILD_JOBS=2
+ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/buildenv

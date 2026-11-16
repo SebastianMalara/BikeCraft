@@ -60,6 +60,9 @@ Aprire **http://127.0.0.1:8769**, utente **bikecraft**, password del secondo com
 Viene generata al primo avvio, conservata nel volume e mai stampata nei log.
 La prima compilazione scarica toolchain e dipendenze; l’immagine finale contiene
 solo il runtime. Nessun registry o CI necessario.
+La compilazione usa al massimo due job Cargo. Su macchine con poca memoria,
+eseguire prima `docker compose -f deploy/selfhost/compose.yaml build
+--build-arg CARGO_BUILD_JOBS=1`, poi avviare con `up --no-build -d`.
 
 La porta pubblicata è **solo 127.0.0.1**. Il bind interno `0.0.0.0` del Compose è
 protetto da password su tutte le risorse, incluso il rilascio del token; il token
