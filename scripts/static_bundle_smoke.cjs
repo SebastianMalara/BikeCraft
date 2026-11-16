@@ -271,11 +271,13 @@ async function main() {
       const bootstrap = await (await fetch("/api/project")).json();
       const headers = { "Content-Type": "application/json", "X-BikeCraft-Token": bootstrap.token };
       const build = await fetch("/api/build/start", { method: "POST", headers, body: "{}" });
+      const step = await fetch("/api/step-build", { method: "POST", headers, body: "{}" });
       const imported = await fetch("/api/import-bcad", { method: "POST", headers, body: "{}" });
       const classic = await fetch("/api/project-wizard", { method: "POST", headers, body: JSON.stringify({ action: "start" }) });
       const preview = await fetch("/api/preview", { method: "POST", headers, body: JSON.stringify({ document: bootstrap.document, changes: { reach: 410 }, view: "side" }) });
       return {
         build: [build.status, await build.json()],
+        step: [step.status, await step.json()],
         imported: [imported.status, await imported.json()],
         classic: [classic.status, await classic.json()],
         preview: [preview.status, await preview.json()],
@@ -283,6 +285,9 @@ async function main() {
     });
     if (unsupported.build[0] !== 501 || !unsupported.build[1].error.includes("3D")) {
       throw new Error(`3D must fail explicitly: ${JSON.stringify(unsupported.build)}`);
+    }
+    if (unsupported.step[0] !== 501 || !unsupported.step[1].error.includes("3D")) {
+      throw new Error(`STEP must fail explicitly: ${JSON.stringify(unsupported.step)}`);
     }
     if (unsupported.imported[0] !== 501 || !unsupported.imported[1].error.includes("BCAD/CSV")) {
       throw new Error(`BCAD import must fail explicitly: ${JSON.stringify(unsupported.imported)}`);

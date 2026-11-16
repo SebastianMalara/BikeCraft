@@ -678,7 +678,7 @@
   }
 
   // --- Explicitly unavailable host features --------------------------------
-  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile nella demo statica. Serve SolidCraft/FreeCAD con il servizio locale.";
+  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile nella demo statica. Usa la versione locale di Studio.";
   const HOST_MESSAGE = "Funzione del servizio locale non disponibile nella demo statica. Usa la versione completa di BikeCraft.";
   const IMPORT_MESSAGE = "Importazione BCAD/CSV non disponibile nella demo statica. Apri un progetto JSON oppure usa la versione completa.";
   const SPECIAL_MESSAGE = "Studi tandem, long-john, motore/batteria e beam non disponibili nella demo statica.";
@@ -691,6 +691,7 @@
     "/api/build/cancel": CAD_MESSAGE,
     "/api/build/retry": CAD_MESSAGE,
     "/api/freecad-build": CAD_MESSAGE,
+    "/api/step-build": CAD_MESSAGE,
     "/api/beam-build": SPECIAL_MESSAGE,
     "/api/beam-document": SPECIAL_MESSAGE,
     "/api/tandem-document": SPECIAL_MESSAGE,
