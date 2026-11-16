@@ -261,6 +261,33 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         return data
 
     class Handler(BaseHTTPRequestHandler):
+        def handle_one_request(self):
+            if access is None:
+                return super().handle_one_request()
+            from .selfhost_http import read_deadline
+            with read_deadline(self.connection, self.server.header_deadline) as timer:
+                # End the header deadline after parse_request, before CAD work.
+                self._header_timer = timer
+                return super().handle_one_request()
+
+        def parse_request(self):
+            try:
+                return super().parse_request()
+            finally:
+                if access is not None:
+                    self._header_timer.cancel()
+
+        def read_body(self, size):
+            if access is None:
+                return self.rfile.read(size)
+            from .selfhost_http import read_deadline
+            self.connection.settimeout(self.server.body_deadline)
+            with read_deadline(self.connection, self.server.body_deadline):
+                body = self.rfile.read(size)
+            if len(body) != size:
+                raise ValueError('Richiesta incompleta o scaduta.')
+            return body
+
         def send_data(self, status, data, media, *, filename=None):
             self.send_response(status)
             self.send_header("Content-Type", media)
@@ -405,7 +432,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                          6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000)
                 if not 0 < size <= limit:
                     raise ValueError("Dimensione del progetto non valida.")
-                payload = json.loads(self.rfile.read(size))
+                payload = json.loads(self.read_body(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
                 if self.path in {"/api/public-archive/search", "/api/public-archive/fetch", "/api/public-archive/publish", "/api/public-archive/unpublish"}:
@@ -770,7 +797,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         def log_message(self, format, *args):
             pass
 
-    return ThreadingHTTPServer((access.listen if access is not None else "127.0.0.1", port), Handler)
+    if access is not None:
+        from .selfhost_http import BoundedHTTPServer
+        return BoundedHTTPServer((access.listen, port), Handler)
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
 def serve(document, port=8769, shared_archive_relay=None):

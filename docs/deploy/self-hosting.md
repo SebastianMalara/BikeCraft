@@ -94,22 +94,33 @@ reverse proxy HTTPS sul server lasciare il publish su loopback e impostare
 Il proxy deve preservare **Host**, `Authorization` e `Origin`; timeout almeno
 180 secondi per CAD. Studio non si fida di `X-Forwarded-*`.
 
-Solo per una LAN fidata si può pubblicare HTTP esplicitamente:
+L’accesso remoto supportato usa un tunnel SSH oppure un reverse proxy HTTPS.
+**Impostare un’origine `https://` non abilita TLS in Studio**: il certificato e la
+cifratura devono essere gestiti dal proxy. Non pubblicare direttamente la porta
+HTTP del container su Internet. Per prove controllate in LAN, HTTP diretto è
+rifiutato salvo l’override esplicito `BIKECRAFT_ALLOW_INSECURE_HTTP=1` (oppure
+`--allow-insecure-http` senza Docker): trasmette password e progetti in chiaro.
+L’override richiede anche un bind pubblicato e un’origine corrispondente; non è
+una configurazione remota supportata. Se si cambia `BIKECRAFT_PORT`, aggiornare
+anche `BIKECRAFT_PUBLIC_ORIGIN`. Host e origine devono corrispondere esattamente.
+Senza Docker usare il Python del pacchetto con `-I -m bikecraft.selfhost
+--listen 127.0.0.1 --origin https://bici.example --password-file /percorso/data/studio.password`
+dietro al proxy locale, impostando anche `BIKECRAFT_OUTPUT_DIR`.
+`bikecraft studio` conserva il comportamento locale.
 
-```sh
-BIKECRAFT_BIND_IP=192.168.1.50 \
-BIKECRAFT_PUBLIC_ORIGIN=http://192.168.1.50:8769 \
-docker compose -f deploy/selfhost/compose.yaml up -d
-```
+Conservare la password generata (32 byte casuali), oppure usarne una di casualità
+comparabile: lunghezza e varietà di caratteri non garantiscono da sole entropia.
+Il file deve appartenere all’utente del processo, avere permessi **0600** ed essere
+un file regolare senza link; Studio rifiuta file non conformi prima di servire.
+Dopo 20 accessi falliti in 60 secondi risponde 429 per il resto della finestra,
+anche agli accessi corretti e al healthcheck. Il limite è globale, valido anche
+dietro proxy; non memorizza indirizzi client. Attendere 60 secondi e riprovare.
 
-**HTTP non cifra password e progetti**: preferire SSH/HTTPS; non esporre questa
-porta su Internet. Se si cambia `BIKECRAFT_PORT`, cambiare anche la porta in
-`BIKECRAFT_PUBLIC_ORIGIN`. Host e origine devono corrispondere esattamente.
 È un ambiente condiviso fra persone fidate: una password, un archivio, nessuna
-separazione fra utenti o quota dei lavori CAD.
-Senza Docker, il Python del pacchetto può eseguire `-I -m bikecraft.selfhost
---listen 0.0.0.0 --origin http://nome:8769 --password-file /percorso/data/studio.password`;
-impostare anche `BIKECRAFT_OUTPUT_DIR`. `bikecraft studio` resta sempre locale.
+separazione fra utenti. La modalità server ammette al massimo 16 connessioni
+contemporanee, con scadenze assolute di 10 s per gli header e 15 s per il corpo.
+Compose limita il processo a 2 GiB e 128 PID; gli export CAD possono richiedere
+più memoria su progetti grandi: adeguare il limite alla macchina, se necessario.
 
 ## Integrazioni CAD
 

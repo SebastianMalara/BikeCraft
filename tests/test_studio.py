@@ -43,6 +43,9 @@ def request(server, method, path, payload=None, token=None, host=None, raw_respo
         def makefile(self, mode, *args):
             return self.input if 'r' in mode else self.output
 
+        def settimeout(self, seconds):
+            pass
+
         def sendall(self, data):
             self.output.write(data)
 
