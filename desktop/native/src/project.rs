@@ -60,6 +60,8 @@ pub struct Project {
     revision: u64,
     /// Grows when the project is replaced (new, open, import).
     generation: u64,
+    /// Drawing preferences, independent of the saved document and undo history.
+    wheel_visibility: [bool; 2],
     saved_cursor: Option<usize>,
     pub path: Option<PathBuf>,
 }
@@ -77,6 +79,7 @@ impl Project {
             language: language.into(),
             revision: 0,
             generation: 0,
+            wheel_visibility: [true; 2],
             saved_cursor: Some(0),
             path: None,
         })
@@ -132,7 +135,42 @@ impl Project {
     }
 
     fn draw(&self, document: &Value, view: View) -> Result<Value, String> {
-        self.engine.preview(document, view.id(), &self.language)
+        let mut preview = self.engine.preview(document, view.id(), &self.language)?;
+        if let Some(svg) = preview["svg"].as_str() {
+            let mut svg = svg.to_string();
+            for (index, side) in ["front", "rear"].iter().enumerate() {
+                if !self.wheel_visibility[index] {
+                    svg = svg.replace(
+                        &format!("data-wheel=\"wheel.{side}\""),
+                        &format!("data-wheel=\"wheel.{side}\" visibility=\"hidden\""),
+                    );
+                }
+            }
+            preview["svg"] = Value::String(svg);
+        }
+        Ok(preview)
+    }
+
+    pub fn wheel_visible(&self, side: &str) -> bool {
+        self.wheel_visibility[usize::from(side == "rear")]
+    }
+
+    /// Hide/show a wheel in all views without creating an edit or a dirty marker.
+    pub fn set_wheel_visible(&mut self, side: &str, visible: bool) -> Result<(), String> {
+        let index = usize::from(side == "rear");
+        let previous = self.wheel_visibility[index];
+        self.wheel_visibility[index] = visible;
+        match self.draw(self.document(), self.view) {
+            Ok(preview) => {
+                self.preview = preview;
+                self.revision += 1;
+                Ok(())
+            }
+            Err(error) => {
+                self.wheel_visibility[index] = previous;
+                Err(error)
+            }
+        }
     }
 
     fn adopt(&mut self, document: Value, group: Option<&str>) -> Result<(), String> {

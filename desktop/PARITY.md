@@ -110,15 +110,15 @@ reduced, **missing** = absent.
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | missing | core `project.geometry` `wheel_changes` |
-| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | missing | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.front_end`, `project.geometry` `front_end_changes` |
 | Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
 | Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
-| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | missing | core `assembly.seating` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.seating` |
 | Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
 | Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
 | Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
-| Brakes (rim, disc, mounts, rotors) | `brakes.js` | missing | core `assembly.brakes` |
+| Brakes (rim, disc, mounts, rotors) | `brakes.js` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.brakes` |
 | Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
 | Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
 | UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
