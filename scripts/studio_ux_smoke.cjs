@@ -122,7 +122,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const drawingBox = await page.locator('#drawing').boundingBox();
@@ -3691,6 +3691,7 @@ async function exerciseDriveEnglish(page) {
   await page.getByText('Chain and belt',{exact:true}).press('Enter');
   await page.getByText(/links · minimum/).waitFor();
 
+  await openPanel(page,'panel-wheels','Enter');
   const brakes = page.locator('#brake-panel');
   await brakes.locator(':scope > summary').press('Enter');
   await brakes.getByText('Front',{exact:true}).press('Enter');
@@ -4451,7 +4452,7 @@ async function exerciseAppearance(page) {
 }
 
 async function exercisePowerUnit(page, layout = 'mobile') {
-  await openPanel(page,'panel-cockpit','Enter');
+  await openPanel(page,'panel-drivetrain','Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
@@ -4548,7 +4549,7 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   const entry = page.locator('#open-power-unit');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   async function open() {
-    if (await page.locator('#panel-cockpit').getAttribute('open') === null) await openPanel(page,'panel-cockpit','Enter');
+    if (await page.locator('#panel-drivetrain').getAttribute('open') === null) await openPanel(page,'panel-drivetrain','Enter');
     const group = page.getByText('Motore e gearbox',{exact:true});
     if (!await entry.isVisible()) await group.press('Enter');
     await entry.press('Enter');
@@ -5410,6 +5411,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await tandem.locator('#tandem-plot .chain.timing').waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+  await openPanel(page, 'panel-drivetrain', 'Enter');
   await page.getByText('Motor and gearbox', {exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const power = page.getByRole('dialog', {name:'Motor and battery study'});
@@ -5637,7 +5639,7 @@ async function exerciseFrontDerailleur(page) {
 }
 
 async function exerciseDiscBrakes(page) {
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-wheels', 'Enter');
   const panel = page.locator('#brake-panel');
   await panel.locator(':scope > summary').press('Enter');
   await page.locator('#brake-front > summary').press('Enter');
@@ -5666,7 +5668,7 @@ async function exerciseDiscBrakes(page) {
   await openPanel(page, 'panel-project', 'Enter');
   const rotorOutline = page.locator('[data-brake-part="front_rotor"] circle').first();
   await clickDrawingStroke(page, rotorOutline, 'circle');
-  await assertOpenPanel(page, 'panel-drivetrain');
+  await assertOpenPanel(page, 'panel-wheels');
   assert.equal(await rotor.inputValue(), '180');
   await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-disc-brakes-mobile.png')});
   const download = page.waitForEvent('download');
@@ -5678,7 +5680,7 @@ async function exerciseDiscBrakes(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.document.brakes, both.document.brakes);
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-wheels', 'Enter');
   await panel.locator(':scope > summary').press('Enter');
   if (await page.locator('#brake-front').getAttribute('open') === null) {
     await page.locator('#brake-front > summary').press('Enter');
@@ -5689,7 +5691,7 @@ async function exerciseDiscBrakes(page) {
 }
 
 async function exerciseRimBrakes(page) {
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-wheels', 'Enter');
   const panel = page.locator('#brake-panel');
   assert.equal(await panel.getAttribute('open'), null);
   await panel.locator(':scope > summary').press('Space');
@@ -5724,7 +5726,7 @@ async function exerciseRimBrakes(page) {
   assert.equal(aligned.brakes.sides.rear.pad_rim_alignment, 'within_envelope');
   await openPanel(page, 'panel-project', 'Enter');
   await page.locator('#drawing [data-brake-part="rear_rim_pad_left"] polygon').dispatchEvent('click');
-  await assertOpenPanel(page, 'panel-drivetrain');
+  await assertOpenPanel(page, 'panel-wheels');
   assert.equal(await spacing.inputValue(), '76');
   await assertNoHorizontalOverflow(page);
   await rear.screenshot({path: path.join(artifacts, 'bikecraft-ux-rim-brakes-mobile.png')});
@@ -5738,7 +5740,7 @@ async function exerciseRimBrakes(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.brakes, aligned.brakes);
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-wheels', 'Enter');
   await panel.locator(':scope > summary').press('Space');
   if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
   const disc = await editAndReadPreview(page, () => kind.selectOption('disc'));
@@ -5758,7 +5760,7 @@ async function exerciseRimBrakes(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'freno-ponticello.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(withBridge)),
   }));
-  await openPanel(page,'panel-drivetrain','Enter');
+  await openPanel(page,'panel-wheels','Enter');
   await panel.locator(':scope > summary').press('Space');
   if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
   const bridge = rear.getByText('Montaggio sul ponticello',{exact:true});

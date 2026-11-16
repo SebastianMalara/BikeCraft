@@ -2,7 +2,7 @@
 
 ## Freni a disco
 
-**Trasmissione → Freni**, con **Disco** come tipo, permette di aggiungere, configurare e rimuovere il freno anteriore e quello posteriore indipendentemente. I controlli primari sono diametro del rotore, angolo pinza, famiglia di attacco e presenza di un adattatore di studio. Il dettaglio **Quote disco e attacco** raccoglie spessore, larghezza della pista e posizione del disco e dell’attacco. La selezione dal disegno apre il freno corrispondente. Le due viste 2D e la build SolidCraft/STEP usano le stesse primitive.
+**Ruote e freni → Freni**, con **Disco** come tipo, permette di aggiungere, configurare e rimuovere il freno anteriore e quello posteriore indipendentemente. I controlli primari sono diametro del rotore, angolo pinza, famiglia di attacco e presenza di un adattatore di studio. Il dettaglio **Quote disco e attacco** raccoglie spessore, larghezza della pista e posizione del disco e dell’attacco. La selezione dal disegno apre il freno corrispondente. Le due viste 2D e la build SolidCraft/STEP usano le stesse primitive.
 
 ## Riferimenti e ingombri
 
@@ -594,7 +594,7 @@ circoscritto alle distanze radiali misurate. [SRAM Rev C, p. 129](https://www.sr
 
 ## Freni a pattino
 
-In **Trasmissione → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.
+In **Ruote e freni → Freni** scegliere **Pattino** per la ruota interessata. Il **Foro centrale** espone un riferimento di fissaggio, mentre **Due perni (cantilever)** espone due perni simmetrici con interasse regolabile. L’altro freno può rimanere a disco. In entrambi i casi si definiscono distanza radiale dell’attacco dall’asse, angolo e offset tangenziale. Il passaggio fra fissaggi inizializza la distanza radiale a 366 mm per il foro centrale e 280 mm per i due perni, a meno che la stessa modifica specifichi la quota. L’angolo iniziale è 110° davanti e 55° dietro, vicino alla zona della forcella o dei foderi alti nei profili più comuni. Sono quote generiche di studio.
 
 La posa usa l’asse ruota risolto, con angolo crescente da +X verso +Z. Il raggio del centro del pattino è `BSD/2 − pad_drop_mm`. La posizione laterale segue metà della larghezza del cerchio più la luce impostata e metà dello spessore del pattino. L’inviluppo di ogni pattino è lungo la tangente. La fascia radiale del cerchio è `[BSD/2 − profondità, BSD/2]`. Il controllo di sporgenza confronta il bordo radiale interno del pattino e i suoi due angoli esterni con questa fascia. La distanza radiale asse–attacco resta impostata quando cambia il diametro ruota, mentre raggio dei pattini e portata si aggiornano. Il riferimento si sposta con l’asse quando si regola lo slider.
 

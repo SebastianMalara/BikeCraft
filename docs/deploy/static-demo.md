@@ -28,7 +28,7 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
   nell'header generato e rimando alla pagina Privacy.
 - Import BCAD e CSV: file letti nel browser, quote calcolate dal motore.
 - Studi tandem, long john, longtail e motore/batteria (Topologia → Studi di
-  telai speciali, Forcella e cockpit): calcolo nel motore WebAssembly, disegno
+  telai speciali, Trasmissione): calcolo nel motore WebAssembly, disegno
   2D, salvataggio e riapertura del documento dello studio. Studio beam:
   apertura e verifica del documento.
 

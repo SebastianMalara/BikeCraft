@@ -524,11 +524,10 @@ function syncTopologyStudies() {
 const powerUnitEntry = document.createElement("details");
 powerUnitEntry.className = "advanced-controls";
 powerUnitEntry.innerHTML = '<summary data-l10n="special.power.entry">Motore e gearbox</summary><button type="button" id="open-power-unit" data-l10n="special.power.open" disabled>Studia gruppo e batteria</button>';
-cockpitPanel.append(powerUnitEntry);
 bindMessage(powerUnitEntry.querySelector("summary"), "special.power.entry");
 bindMessage(powerUnitEntry.querySelector("button"), "special.power.open");
 const powerUnit = bindPowerUnit({
-  entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
+  entry: powerUnitEntry.querySelector("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
   validateStudy: payload => api("/api/power-unit-document", payload),
   batteryPresets: () => componentLibrary.studyPresets("battery"),
   housingPresets: () => componentLibrary.studyPresets("power_housing"),
@@ -975,7 +974,9 @@ const driveGrid = bindDrivetrainGrid({
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
-const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
+// The power unit is the drive unit: it belongs with the transmission, not with the cockpit.
+drivetrainInspector.append(powerUnitEntry);
+const brakes = bindBrakes(wheelsPanel, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
     {id:changes === null ? "brake.removed" : Object.hasOwn(changes, "bridge_mount") ? "brake.mountUpdated" : "brake.added"},
@@ -2595,6 +2596,8 @@ for (const position of ["front", "rear"]) {
 const groundInfo = document.createElement("p");
 wheelPanel.append(groundInfo);
 wheelsPanel.append(wheelPanel);
+// Brakes attach to the wheels and their mounts; keep them after the wheel editors in the same group.
+wheelsPanel.append(brakes.panel);
 
 function syncMountedWheelTitles(wheels) {
   for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
@@ -4347,7 +4350,7 @@ drawing.addEventListener("click", event => {
   }
   const brake = event.target.closest("[data-brake]");
   if (brake) {
-    openInspector("panel-drivetrain");
+    openInspector("panel-wheels");
     brakes.select(brake.dataset.brake);
     return;
   }
