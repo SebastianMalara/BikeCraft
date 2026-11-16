@@ -109,7 +109,7 @@ async function exercise(page, label) {
   await page.keyboard.press('Enter');
   await step(page, 'use');
   assert.equal(await page.locator('#bike-wizard-step').evaluate(e => e === document.activeElement), true, 'focus on step');
-  for (const use of ['longtail', 'folding']) {
+  for (const use of ['folding']) {
     const input = page.locator(`input[name="bike-use"][value="${use}"]`);
     assert.equal(await input.isDisabled(), true, use + ' unavailable');
     const reason = await input.locator('xpath=..').innerText();

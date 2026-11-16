@@ -345,6 +345,29 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.longtail.apply",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": [
+        "document",
+        "configuration",
+        "geometry",
+        "topology"
+      ],
+      "result": "Frame project with persisted longtail configuration, declared rear stays/dropouts, six tail/deck members and four joints; resolved clearance and connected nominal graph.",
+      "fixtures": ["../../../../examples/longtail-wizard-project.json"],
+      "independent_proof": "Verify member endpoints and material hosts, persistence, existing clearance fixture and atomic refusal of conflicts.",
+      "tests": [
+        "test_longtail_project_members_and_roundtrip",
+        "test_longtail_wizard_variants"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ],
+      "proof_suite": "tests/test_longtail_project.py"
+    },
+    {
       "id": "project.tandem",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

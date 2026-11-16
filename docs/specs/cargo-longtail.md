@@ -181,6 +181,35 @@ Il risultato mostra la vista laterale 2D con interasse, quota del piano all'asse
 
 Nell’edizione online Longtail funziona interamente nel motore WebAssembly, come Tandem e Long John: i loro documenti di studio sono convalidati e salvati nel browser, mentre il CAD resta alle edizioni self-hosted e desktop.
 
+## Progetto longtail dal wizard
+
+Il wizard bici offre ora **Longtail** e usa la fixture 559/406 come base. A
+differenza del dialogo di studio descritto sopra, la conferma crea il progetto
+attivo: `geometry.longtail` conserva la configurazione del piano e del carico,
+`rear_triangle` dichiara foderi e piastre, e `topology` conserva quattro nodi e
+sei membri della coda. I due longheroni e le due traverse formano il piano
+nominale; due sostegni terminano sui longheroni e partono da membri materiali
+del carro. Gli attacchi dei quattro foderi e quelli alle piastre sono espliciti.
+Non vengono collegati membri mediante il solo datum dell'asse.
+
+`project.longtail.apply` è l'operazione comune nativa/WASM. Accetta un documento
+facoltativo (in assenza usa la fixture), modifiche `configuration`, modifiche
+`geometry` limitate ai campi del wizard e una `topology` anteriore facoltativa.
+Restituisce il documento e il riepilogo `longtail`: input risolti, identificativi
+dei membri, stato di connettività e luce del piano. Riapplicare l'operazione
+rigenera i membri riservati `longtail-*`; i documenti senza longtail non cambiano.
+Il piano interamente davanti al BB, le interferenze e la luce sotto il minimo
+sono rifiutati senza cambiare l'input. Spessori sotto 6 mm restano ammessi nello
+studio d'inviluppo, ma non nel progetto con tubi.
+
+La vista attiva e gli export di disegno riusano i membri del documento telaio.
+Il primo incremento verifica salvataggio/riapertura, grafo nominale, coordinate
+degli estremi e disegno; la riapertura CAD degli export e i controlli di ingombro
+degli altri componenti vengono verificati nell'incremento successivo. Il piano
+è un'intelaiatura tubolare nominale, senza superficie piena, giunti sagomati,
+saldature o qualifica strutturale. Lo studio separato continua a funzionare come
+prima e non applica modifiche al progetto.
+
 ## Prove
 
 [tests/test_cargo_longtail.py](../../tests/test_cargo_longtail.py):

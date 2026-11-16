@@ -3939,7 +3939,6 @@ export const german = {
   "bikeWizard.use.long_john": "Long-John-Lastenrad",
   "bikeWizard.use.long_johnHint": "Erstellt den Basisrahmen und öffnet die Studie Lastenrad mit langem Radstand, die als eigenes Dokument gespeichert wird.",
   "bikeWizard.use.longtail": "Longtail",
-  "bikeWizard.use.longtailUnavailable": "Nicht verfügbar: BikeCraft hat noch kein Longtail-Rahmenmodell.",
   "bikeWizard.use.folding": "Faltrad",
   "bikeWizard.use.foldingUnavailable": "Nicht verfügbar: Scharniere und Faltmechanismen sind nicht modelliert.",
   "bikeWizard.special.tandem": "Nach der Bestätigung öffnet sich die Tandem-Studie mit dem Basisrahmen. Fahrermaße und Haltung werden in der Studie eingestellt, die ein vom Projekt getrenntes Dokument bleibt.",
@@ -4097,4 +4096,9 @@ export const german = {
   "longtail.error.geometry": "Die Geometrie des Studienrahmens ist mit diesen Werten nicht lösbar.",
   "longtail.error.core": "Berechnung fehlgeschlagen: {message}",
   "longtail.error.file": "Ungültige Datei: eine BikeCraft-Longtail-Studie wählen.",
+  "preset.longtail": "Longtail 26″ / 20″",
+  "bikeWizard.use.longtailHint": "Projekt mit deklariertem Heck, hinterer Ladefläche und Rohrstützen erstellen.",
+  "bikeWizard.longtail.title": "Longtail im Projekt",
+  "bikeWizard.longtail.scope": "Das Projekt speichert Ladefläche und nominale Stützrohre. Keine Festigkeitsprüfung.",
+  "bikeWizard.longtail.members": "Heck- und Ladeflächenrohre",
 };

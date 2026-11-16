@@ -192,8 +192,8 @@
   const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
 
   const BIKE_STEPS = ["use", "topology", "rider", "posture", "review"];
-  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john"];
-  const UNAVAILABLE_USES = ["longtail", "folding"];
+  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john", "longtail"];
+  const UNAVAILABLE_USES = ["folding"];
   const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
   const POSTURES = ["aero", "sport", "endurance", "upright"];
   const PROVENANCES = ["self_measured", "assisted", "fitter"];
@@ -218,8 +218,9 @@
     minivelo: ["blank", "diamond", null],
     tandem: ["gravel", "diamond", "tandem"],
     long_john: ["gravel", "diamond", "bakfiets"],
+    longtail: ["blank", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -350,6 +351,7 @@
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
+      longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
     };
@@ -386,6 +388,13 @@
     if (answers.wheel_format !== null) {
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
+    }
+    if (answers.longtail !== null) {
+      if (answers.use !== "longtail") invalid("Longtail inputs are offered only for a longtail.");
+      plainObject(answers.longtail, "Longtail");
+      for (const value of Object.values(answers.longtail)) {
+        if (typeof value !== "number" || !Number.isFinite(value)) invalid("Invalid longtail input.");
+      }
     }
     const special = USE_DEFAULTS[answers.use || "gravel"][2];
     if (special && RIDER_ANSWERS.some((key) => answers[key] !== null)) {
@@ -441,9 +450,20 @@
 
   async function resolveBike(values) {
     const use = values.use || "gravel";
-    const [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    let [preset, topologyDefault, special] = USE_DEFAULTS[use];
     const topology = values.topology || topologyDefault;
-    let document = (await execute("project.new", { preset, name: values.name })).document;
+    let document, longtail = null;
+    if (use === "longtail") {
+      const inputs = values.longtail || {};
+      const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
+      const generated = await execute("project.longtail.apply", {
+        configuration: Object.fromEntries(Object.entries(inputs).filter(([key]) => configKeys.includes(key))),
+        geometry: Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key))),
+        topology: topologyChanges(topology),
+      });
+      document = generated.document; longtail = generated.longtail; preset = "longtail";
+      if (values.name) document = (await execute("project.geometry", {document, changes: {name: values.name}})).document;
+    } else document = (await execute("project.new", { preset, name: values.name })).document;
     const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
     if (wheel) {
       const bsd = wheel === "406" ? 406 : 451;
@@ -453,7 +473,7 @@
       })).document;
     }
     const changes = topologyChanges(topology);
-    if (changes !== null) {
+    if (changes !== null && use !== "longtail") {
       document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
     }
     const avatar = values.thigh_mm !== null;
@@ -495,6 +515,7 @@
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: special,
+      ...(longtail === null ? {} : {longtail}),
       reach_mm: geometry.reach,
       stack_mm: geometry.stack,
       front_bsd_mm: geometry.front_bsd,
@@ -522,6 +543,7 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"]?.[2]) {
           for (const key of RIDER_ANSWERS) merged[key] = null;
         }

@@ -3939,7 +3939,6 @@ export const spanish = {
   "bikeWizard.use.long_john": "Cargo long john",
   "bikeWizard.use.long_johnHint": "Crea el cuadro base y abre el estudio Cargo de batalla larga, guardado como documento aparte.",
   "bikeWizard.use.longtail": "Longtail",
-  "bikeWizard.use.longtailUnavailable": "No disponible: BikeCraft aún no tiene un modelo de cuadro longtail.",
   "bikeWizard.use.folding": "Plegable",
   "bikeWizard.use.foldingUnavailable": "No disponible: las bisagras y los mecanismos de plegado no están modelados.",
   "bikeWizard.special.tandem": "Tras confirmar se abre el estudio Tándem sobre el cuadro base. Las medidas y la postura del ciclista se ajustan en el estudio, que sigue siendo un documento aparte del proyecto.",
@@ -4097,4 +4096,9 @@ export const spanish = {
   "longtail.error.geometry": "La geometría del cuadro de estudio no se resuelve con estos valores.",
   "longtail.error.core": "Cálculo fallido: {message}",
   "longtail.error.file": "Archivo no válido: elige un estudio longtail de BikeCraft.",
+  "preset.longtail": "Longtail 26″ / 20″",
+  "bikeWizard.use.longtailHint": "Crea un proyecto con cola, plataforma trasera y soportes tubulares declarados.",
+  "bikeWizard.longtail.title": "Longtail del proyecto",
+  "bikeWizard.longtail.scope": "El proyecto guarda la plataforma trasera y los tubos de soporte nominales. Sin evaluación estructural.",
+  "bikeWizard.longtail.members": "Miembros de cola y plataforma",
 };

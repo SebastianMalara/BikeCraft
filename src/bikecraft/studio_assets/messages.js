@@ -3939,7 +3939,6 @@ export const messages = {
   "bikeWizard.use.long_john": {"it": "Cargo long john", "en": "Long-john cargo"},
   "bikeWizard.use.long_johnHint": {"it": "Crea il telaio base e apre lo studio Cargo a passo lungo, salvato come documento separato.", "en": "Creates the base frame and opens the Long-wheelbase cargo study, saved as a separate document."},
   "bikeWizard.use.longtail": {"it": "Longtail", "en": "Longtail"},
-  "bikeWizard.use.longtailUnavailable": {"it": "Non disponibile: BikeCraft non ha ancora un modello di telaio longtail.", "en": "Not available: BikeCraft has no longtail frame model yet."},
   "bikeWizard.use.folding": {"it": "Pieghevole", "en": "Folding"},
   "bikeWizard.use.foldingUnavailable": {"it": "Non disponibile: cerniere e meccanismi di piegatura non sono modellati.", "en": "Not available: hinges and folding mechanisms are not modelled."},
   "bikeWizard.special.tandem": {"it": "Dopo la conferma si apre lo studio Tandem sul telaio base. Misure e postura del ciclista si impostano nello studio, che resta un documento separato dal progetto.", "en": "After you confirm, the Tandem study opens on the base frame. Rider measurements and posture are set in the study, which stays a document separate from the project."},
@@ -4097,4 +4096,9 @@ export const messages = {
   "longtail.error.geometry": {"it": "La geometria del telaio di studio non è risolvibile con questi valori.", "en": "The study frame geometry cannot be solved with these values."},
   "longtail.error.core": {"it": "Calcolo non riuscito: {message}", "en": "Calculation failed: {message}"},
   "longtail.error.file": {"it": "File non valido: scegli uno studio longtail BikeCraft.", "en": "Invalid file: choose a BikeCraft longtail study."},
+  "preset.longtail": {"it": "Longtail 26″ / 20″", "en": "Longtail 26″ / 20″"},
+  "bikeWizard.use.longtailHint": {"it": "Crea un progetto con coda, piano posteriore e supporti tubolari dichiarati.", "en": "Create a project with a declared tail, rear deck and tubular supports."},
+  "bikeWizard.longtail.title": {"it": "Longtail del progetto", "en": "Project longtail"},
+  "bikeWizard.longtail.scope": {"it": "Il progetto conserva piano posteriore e tubi di supporto nominali. Nessuna verifica strutturale.", "en": "The project stores the rear deck and nominal support tubes. No structural assessment."},
+  "bikeWizard.longtail.members": {"it": "Membri di coda e piano", "en": "Tail and deck members"},
 };

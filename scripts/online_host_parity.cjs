@@ -295,9 +295,26 @@ const wizards = [
     { action: "update", move: "next" },
     { action: "confirm" },
   ]],
+  ...["diamond", "step-through", "mixte", "branched"].map((topology) => ["bike wizard: longtail " + topology, [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "longtail", name: "Longtail parity", longtail: { deck_length_mm: 900, deck_top_from_axle_mm: 330, rear_bsd: 451 } }, move: "next" },
+    { action: "update", answers: { topology }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", answers: { posture: "upright" }, move: "next" },
+    { action: "resume" },
+    { action: "confirm" },
+  ]]),
+  ["bike wizard: longtail recovery", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "longtail", longtail: { deck_top_from_axle_mm: 150 } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { unknown_field: 1 } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { deck_length_mm: true } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { deck_top_from_axle_mm: 330, load_height_mm: 400, load_width_mm: 150 } }, move: "next" },
+    { action: "update", answers: { use: "road" }, move: "back" },
+  ]],
   ["bike wizard: refusals", [
     { action: "start", version: 2 },
-    { action: "update", answers: { use: "longtail" }, refused: true },
+    { action: "update", answers: { use: "folding" }, refused: true },
   ]],
   ["bike wizard: confirm before review", [
     { action: "start", version: 2 },

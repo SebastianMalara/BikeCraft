@@ -56,6 +56,21 @@ Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo
 
 Verifica: `node scripts/studio_bike_wizard_smoke.cjs` con le variabili dello smoke Studio, su 1366 × 768, 390 × 844 e 720 × 500.
 
+### Longtail dal wizard
+
+Nel passo Uso, Longtail espone ruote e piano posteriore; geometria e carico sono
+in dettagli chiusi. Indietro conserva le quote; un nuovo wizard riparte dalla
+fixture 559/406. Una configurazione che non rispetta la luce ruota-piano lascia
+il progetto invariato e riporta al campo interessato. La conferma crea il telaio
+con coda, nodi e supporti dichiarati nella vista attiva, senza aprire uno studio
+separato. Salva JSON e Apri JSON conservano la stessa configurazione e gli
+stessi membri. Le etichette sono disponibili nelle sei lingue di Studio.
+
+Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
+720 px; `--zoom` per Chrome reale al 200%), oltre allo smoke dello studio
+`scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non
+costituiscono una verifica strutturale.
+
 ### Preset di Topologia
 
 La palette **Topologia del telaio** presenta **Diamante**, **Step-through**, **Mixte** e **Ramificato**, oltre all'editor esistente **Configura topologia** e al rapporto dei collegamenti nominali. Ogni preset applica una sola transazione `project.geometry` contenente soltanto `changes.topology`. Un singolo Annulla ripristina l'intero documento precedente e Ripeti riapplica il risultato; quote, altri riferimenti e componenti restano invariati. Il core registra la provenienza del campo topologia aggiornato.

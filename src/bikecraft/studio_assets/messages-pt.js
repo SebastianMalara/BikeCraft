@@ -3939,7 +3939,6 @@ export const portuguese = {
   "bikeWizard.use.long_john": "Cargo long john",
   "bikeWizard.use.long_johnHint": "Cria o quadro base e abre o estudo Cargo de distância entre eixos longa, guardado como documento separado.",
   "bikeWizard.use.longtail": "Longtail",
-  "bikeWizard.use.longtailUnavailable": "Indisponível: o BikeCraft ainda não tem um modelo de quadro longtail.",
   "bikeWizard.use.folding": "Dobrável",
   "bikeWizard.use.foldingUnavailable": "Indisponível: dobradiças e mecanismos de dobragem não estão modelados.",
   "bikeWizard.special.tandem": "Depois de confirmar, abre-se o estudo Tandem sobre o quadro base. As medidas e a postura do ciclista definem-se no estudo, que continua a ser um documento separado do projeto.",
@@ -4097,4 +4096,9 @@ export const portuguese = {
   "longtail.error.geometry": "A geometria do quadro de estudo não tem solução com estes valores.",
   "longtail.error.core": "Cálculo falhado: {message}",
   "longtail.error.file": "Ficheiro inválido: escolhe um estudo longtail BikeCraft.",
+  "preset.longtail": "Longtail 26″ / 20″",
+  "bikeWizard.use.longtailHint": "Cria um projeto com cauda, plataforma traseira e suportes tubulares declarados.",
+  "bikeWizard.longtail.title": "Longtail do projeto",
+  "bikeWizard.longtail.scope": "O projeto guarda a plataforma traseira e os tubos de suporte nominais. Sem verificação estrutural.",
+  "bikeWizard.longtail.members": "Elementos da cauda e plataforma",
 };

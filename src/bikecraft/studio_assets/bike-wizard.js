@@ -1,4 +1,5 @@
 import {bindMessage, number, text} from './i18n.js';
+import {bindLongtailWizard} from './longtail-wizard.js';
 import {AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './rider-profile.js';
 
 // Studio bike wizard: use, topology, rider profile, declared posture, review. Every step is resolved by the
@@ -16,6 +17,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   const get = id => dialog.querySelector('#bike-wizard-' + id);
   const form = get('form');
   const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-');
+  const longtail = bindLongtailWizard(get('longtail'));
   let state, ticket = 0, pending = false, committing = false, original, opener;
 
   function radio(name, value, labelKey, hintKey, {disabled = false, hintValues} = {}) {
@@ -51,7 +53,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   function busy(value) {
     pending = value;
     if (value) form.setAttribute('aria-busy', 'true'); else form.removeAttribute('aria-busy');
-    for (const el of form.querySelectorAll('input, button')) if (el.id !== 'bike-wizard-cancel') el.disabled = value || el.dataset.unavailable === 'true';
+    for (const el of form.querySelectorAll('input, select, button')) if (el.id !== 'bike-wizard-cancel') el.disabled = value || el.dataset.unavailable === 'true';
     get('cancel').disabled = committing;
     if (!value) {
       const step = state?.draft.step;
@@ -74,6 +76,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   function syncUseDetails() {
     const use = checked('bike-use');
     get('minivelo').hidden = use !== 'minivelo';
+    longtail.setVisible(use === 'longtail');
     get('special').hidden = !['tandem', 'long_john'].includes(use);
     if (use === 'tandem' || use === 'long_john') bindMessage(get('special'), 'bikeWizard.special.' + use);
   }
@@ -88,6 +91,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       ['wizard.rearBsd', number(summary.rear_bsd_mm, 0) + ' mm'],
       ['wizard.reach', number(summary.reach_mm, 1) + ' mm'],
       ['wizard.stack', number(summary.stack_mm, 1) + ' mm'],
+      ...(summary.longtail ? [
+        ['bikeWizard.longtail.members', String(summary.longtail.member_ids.length)],
+        ['longtail.metric.clearance', number(summary.longtail.clearance_mm, 1) + ' mm'],
+      ] : []),
     ];
     if (summary.special_study) {
       rows.push(['bikeWizard.summary.study', text(summary.special_study === 'tandem' ? 'special.tandem.entry' : 'special.bakfiets.entry')]);
@@ -126,6 +133,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('name').value = answers.name ?? '';
     get('name').placeholder = summary.name;
     syncUseDetails();
+    if (summary.longtail) longtail.write({...summary.longtail.inputs, ...answers.longtail});
     check('bike-topology', answers.topology ?? summary.topology);
     bindMessage(get('topology-default'), 'bikeWizard.topologyDefault', {
       use: text('bikeWizard.use.' + summary.use),
@@ -158,7 +166,8 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     switch (state.draft.step) {
       case 'use': {
         const use = checked('bike-use');
-        return {use, name: get('name').value.trim() || null, wheel_format: use === 'minivelo' ? checked('bike-wheel') : null};
+        return {use, name: get('name').value.trim() || null, wheel_format: use === 'minivelo' ? checked('bike-wheel') : null,
+          longtail: use === 'longtail' ? longtail.read() : null};
       }
       // A choice equal to the use's proposal stays a default, so changing the use later updates it
       // and the proposed posture alone does not save a rider (the project stays a frame).
@@ -204,6 +213,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       error(e.status >= 500 || e instanceof TypeError || e.name === 'TimeoutError' ? 'wizard.unavailable' : 'wizard.invalid');
       if (!state) get('retry').hidden = false;
       get('error').focus();
+      if (checked('bike-use') === 'longtail' && e.status === 422) {
+        busy(false);
+        longtail.focusError(e.message);
+      }
     } finally { if (mine === ticket && dialog.open) busy(false); }
   }
   function cancel() {
@@ -214,6 +227,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     if (pending || committing) return;
     opener = event.currentTarget;
     original = current(); state = undefined;
+    longtail.reset();
     get('uses').replaceChildren();
     for (const name of Object.keys(STEP_KEYS)) get(name).hidden = true;
     get('retry').hidden = true; error(); dialog.showModal();
@@ -240,6 +254,9 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     }
     bindMessage(get('copy-status'), 'bikeWizard.copied');
   });
+  form.addEventListener('invalid', event => {
+    for (let group = event.target.closest('details'); group; group = group.parentElement?.closest('details')) group.open = true;
+  }, true);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (pending || !state || !form.reportValidity() || !riderComplete()) return;

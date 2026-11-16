@@ -3939,7 +3939,6 @@ export const french = {
   "bikeWizard.use.long_john": "Cargo long john",
   "bikeWizard.use.long_johnHint": "Crée le cadre de base et ouvre l’étude Cargo à empattement long, enregistrée comme document distinct.",
   "bikeWizard.use.longtail": "Longtail",
-  "bikeWizard.use.longtailUnavailable": "Indisponible : BikeCraft n’a pas encore de modèle de cadre longtail.",
   "bikeWizard.use.folding": "Pliant",
   "bikeWizard.use.foldingUnavailable": "Indisponible : charnières et mécanismes de pliage ne sont pas modélisés.",
   "bikeWizard.special.tandem": "Après confirmation, l’étude Tandem s’ouvre sur le cadre de base. Mesures et posture du cycliste se règlent dans l’étude, qui reste un document distinct du projet.",
@@ -4097,4 +4096,9 @@ export const french = {
   "longtail.error.geometry": "La géométrie du cadre d’étude n’est pas soluble avec ces valeurs.",
   "longtail.error.core": "Échec du calcul : {message}",
   "longtail.error.file": "Fichier non valide : choisissez une étude longtail BikeCraft.",
+  "preset.longtail": "Longtail 26″ / 20″",
+  "bikeWizard.use.longtailHint": "Crée un projet avec une partie arrière, un plateau et des supports tubulaires déclarés.",
+  "bikeWizard.longtail.title": "Longtail du projet",
+  "bikeWizard.longtail.scope": "Le projet conserve le plateau arrière et les tubes de support nominaux. Aucune vérification structurelle.",
+  "bikeWizard.longtail.members": "Éléments arrière et du plateau",
 };

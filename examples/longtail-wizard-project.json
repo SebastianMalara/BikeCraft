@@ -1,0 +1,470 @@
+{
+  "schema_version": 1,
+  "units": {
+    "length": "mm",
+    "angle": "deg"
+  },
+  "conventions": {
+    "coordinates": "bb_origin_x_forward_y_left_z_up",
+    "seat_angle_reference": "bb_to_seat_top_chord"
+  },
+  "geometry": {
+    "name": "Longtail 559/406 di studio",
+    "reach": 480.0,
+    "stack": 650.0,
+    "head_angle": 68.0,
+    "head_length": 170.0,
+    "seat_angle": 73.0,
+    "seat_length": 480.0,
+    "chainstay": 650.0,
+    "bb_drop": 45.0,
+    "rear_old": 135.0,
+    "bb_width": 68.0,
+    "bb_od": 40.0,
+    "bb_bore": null,
+    "chainstay_layout": "tubular",
+    "head_od": 52.0,
+    "head_id": 44.0,
+    "seat_od": 28.6,
+    "seat_wall": 0.8,
+    "seat_bend_height": 130.0,
+    "seat_bend_offset": 0.0,
+    "top_joint_inset": 25.0,
+    "down_joint_inset": 20.0,
+    "fork_length": 440.0,
+    "fork_offset": 45.0,
+    "lower_headset_stack": 12.0,
+    "front_bsd": 559.0,
+    "front_tire_height": 50.0,
+    "rear_bsd": 406.0,
+    "rear_tire_height": 50.0,
+    "rear_tire_width": 50.0,
+    "top_tube": {
+      "code": "ZONL12670",
+      "trim_start": 15.0,
+      "reverse": false
+    },
+    "down_tube": {
+      "code": "ZONA12750",
+      "trim_start": 5.0,
+      "reverse": false
+    },
+    "rear_triangle": {
+      "dropouts": {
+        "mode": "fixed",
+        "left_reference_y_mm": 67.5,
+        "drive_reference_y_mm": -67.5,
+        "plate_length_mm": 45.0,
+        "plate_height_mm": 30.0,
+        "plate_thickness_mm": 8.0,
+        "axle_diameter_mm": 12.0,
+        "hub_seat_diameter_mm": null,
+        "slider_min_mm": 0.0,
+        "slider_max_mm": 0.0,
+        "slider_position_mm": 0.0
+      },
+      "stays": {
+        "chain_drive": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "start_host": {
+            "tube": "bb_shell",
+            "fraction": 0.15
+          },
+          "end_offset_mm": [
+            18.0,
+            0.0,
+            0.0
+          ],
+          "end_on_dropout": true,
+          "bends": []
+        },
+        "chain_left": {
+          "diameter_mm": 19.0,
+          "wall_mm": 0.9,
+          "start_offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "start_host": {
+            "tube": "bb_shell",
+            "fraction": 0.85
+          },
+          "end_offset_mm": [
+            18.0,
+            0.0,
+            0.0
+          ],
+          "end_on_dropout": true,
+          "bends": []
+        },
+        "seat_drive": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "start_host": {
+            "tube": "seat_tube",
+            "fraction": 0.9
+          },
+          "end_offset_mm": [
+            18.0,
+            0.0,
+            0.0
+          ],
+          "end_on_dropout": true,
+          "bends": []
+        },
+        "seat_left": {
+          "diameter_mm": 16.0,
+          "wall_mm": 0.8,
+          "start_offset_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "start_host": {
+            "tube": "seat_tube",
+            "fraction": 0.9
+          },
+          "end_offset_mm": [
+            18.0,
+            0.0,
+            0.0
+          ],
+          "end_on_dropout": true,
+          "bends": []
+        }
+      }
+    },
+    "topology": {
+      "omit_top_tube": false,
+      "extra_tubes": [
+        {
+          "id": "longtail-rail-left",
+          "start": {
+            "tube": "joint:longtail-front-left",
+            "fraction": 0.0
+          },
+          "end": {
+            "tube": "joint:longtail-back-left",
+            "fraction": 0.0
+          },
+          "diameter_mm": 25.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "longtail-rail-drive",
+          "start": {
+            "tube": "joint:longtail-front-drive",
+            "fraction": 0.0
+          },
+          "end": {
+            "tube": "joint:longtail-back-drive",
+            "fraction": 0.0
+          },
+          "diameter_mm": 25.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "longtail-cross-front",
+          "start": {
+            "tube": "joint:longtail-front-left",
+            "fraction": 0.0
+          },
+          "end": {
+            "tube": "joint:longtail-front-drive",
+            "fraction": 0.0
+          },
+          "diameter_mm": 25.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "longtail-cross-back",
+          "start": {
+            "tube": "joint:longtail-back-left",
+            "fraction": 0.0
+          },
+          "end": {
+            "tube": "joint:longtail-back-drive",
+            "fraction": 0.0
+          },
+          "diameter_mm": 25.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "longtail-brace-left",
+          "start": {
+            "tube": "rear_chain_left",
+            "fraction": 0.8
+          },
+          "end": {
+            "tube": "longtail-rail-left",
+            "fraction": 0.65
+          },
+          "diameter_mm": 19.0,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "longtail-brace-drive",
+          "start": {
+            "tube": "rear_chain_drive",
+            "fraction": 0.8
+          },
+          "end": {
+            "tube": "longtail-rail-drive",
+            "fraction": 0.65
+          },
+          "diameter_mm": 19.0,
+          "wall_mm": 1.0
+        }
+      ],
+      "joints": [
+        {
+          "id": "longtail-front-left",
+          "position_mm": [
+            515.0,
+            75.0,
+            284.5
+          ],
+          "reference": "rear_axle"
+        },
+        {
+          "id": "longtail-front-drive",
+          "position_mm": [
+            515.0,
+            -75.0,
+            284.5
+          ],
+          "reference": "rear_axle"
+        },
+        {
+          "id": "longtail-back-left",
+          "position_mm": [
+            -285.0,
+            75.0,
+            284.5
+          ],
+          "reference": "rear_axle"
+        },
+        {
+          "id": "longtail-back-drive",
+          "position_mm": [
+            -285.0,
+            -75.0,
+            284.5
+          ],
+          "reference": "rear_axle"
+        }
+      ]
+    },
+    "longtail": {
+      "deck_front_from_axle_mm": 515.0,
+      "deck_length_mm": 800.0,
+      "deck_width_mm": 150.0,
+      "deck_thickness_mm": 25.0,
+      "deck_top_from_axle_mm": 297.0,
+      "min_tire_clearance_mm": 10.0
+    },
+    "source_id": "bikecraft-longtail-study"
+  },
+  "constraints": {
+    "mode": "reach_stack",
+    "locked_fields": [],
+    "frame_locked": false,
+    "rear_mode": "chainstay",
+    "bb_mode": "bb_drop"
+  },
+  "evidence": {
+    "name": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Telaio di studio per proporzioni longtail; non è una replica di Bicicapace Justlong."
+    },
+    "front_bsd": {
+      "basis": "catalog",
+      "reference": "https://www.schwalbetires.com/Motion-Big-Apple-11159658",
+      "note": "ETRTO 50-559; diametro di calettamento nominale 559 mm."
+    },
+    "rear_bsd": {
+      "basis": "catalog",
+      "reference": "https://www.schwalbetires.com/Motion-Big-Apple-11159655",
+      "note": "Diametro di calettamento ETRTO 406; la scheda Schwalbe 55-406 conferma il cerchio 406, la fixture dichiara una sezione di studio da 50 mm."
+    },
+    "front_tire_height": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Sezione ETRTO nominale da 50 mm usata come inviluppo circolare; altezza gonfiata non misurata."
+    },
+    "rear_tire_height": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Sezione ETRTO nominale da 50 mm usata come inviluppo circolare; altezza gonfiata non misurata."
+    },
+    "chainstay": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Quota di studio scelta per l'interasse longtail; non è una quota del produttore."
+    },
+    "reach": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "stack": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_angle": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_length": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_angle": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_length": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "bb_drop": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "rear_old": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "bb_width": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "bb_od": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "bb_bore": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Demonstration default; not a measured dimension."
+    },
+    "chainstay_layout": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_od": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "head_id": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_od": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_wall": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_bend_height": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "seat_bend_offset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "top_joint_inset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "down_joint_inset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "fork_length": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "fork_offset": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "lower_headset_stack": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "rear_tire_width": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "top_tube": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "down_tube": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "rear_triangle": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "topology": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "longtail": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    },
+    "source_id": {
+      "basis": "declared",
+      "reference": null,
+      "note": "Provided value; not independently verified."
+    }
+  },
+  "origin_format": "native_v1"
+}

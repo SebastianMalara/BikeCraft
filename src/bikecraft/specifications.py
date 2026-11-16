@@ -89,6 +89,7 @@ class SpecDocument(StrictModel):
                 or (name == 'head_upper_od' and self.geometry.head_upper_od is None)
                 or (name == 'seat_joint_inset' and self.geometry.seat_joint_inset == 0)
                 or (name == 'topology' and self.geometry.topology is None)
+                or (name == 'longtail' and self.geometry.longtail is None)
             )
             if optional_absent and name not in evidence:
                 continue

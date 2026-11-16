@@ -57,6 +57,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
             "seat_sleeve",
             "seat_sleeve_lower",
             "topology",
+            "longtail",
         ]
         .contains(&f)
     }) {

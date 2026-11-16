@@ -58,6 +58,12 @@ def main():
     ):
         add('longtail-' + label, 'project.longtail', {
             'document': longtail_frame, 'configuration': {**longtail_configuration, **options}})
+    for label, payload in (
+        ('default', {}),
+        ('custom', {'geometry': {'rear_bsd': 451}, 'configuration': {'deck_top_from_axle_mm': 330, 'deck_length_mm': 900}}),
+        ('reject-overlap', {'configuration': {'deck_top_from_axle_mm': 150}}),
+    ):
+        add('longtail-project-' + label, 'project.longtail.apply', payload)
     for name, document in documents.items():
         operation = 'assembly.solve' if name.startswith('assembly_') else 'frame.solve'
         add(name, operation, {'document': document})
@@ -1610,7 +1616,7 @@ def main():
         elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.connectivity', 'frame.connectivity_geometry', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.longtail', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
+        elif case['request']['operation'] not in ('frame.connectivity', 'frame.connectivity_geometry', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.longtail', 'project.longtail.apply', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
             case['python'] = execute(case['request'])
         case['native'] = response
     legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}

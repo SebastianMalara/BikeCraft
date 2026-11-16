@@ -52,6 +52,7 @@ documento viene restituito prima di `confirm` dal riepilogo.
 | `minivelo` | Personalizzato con ruote 406 o 451 mm | Diamante | Progetto |
 | `tandem` | Gravel | Diamante | Studio Tandem separato |
 | `long_john` | Gravel | Diamante | Studio Cargo a passo lungo separato |
+| `longtail` | Fixture longtail 559/406 | Diamante | Progetto con configurazione longtail e membri posteriori dichiarati |
 
 - **Topologia** (`topology`): `diamond`, `step-through`, `mixte`, `branched`.
   Le modifiche sono le stesse dei preset di Topologia di Studio
@@ -85,9 +86,7 @@ documento viene restituito prima di `confirm` dal riepilogo.
   corrispondente, che si salva come documento separato dal progetto. Misure
   e postura non sono accettate: lo studio salva e genera il 3D solo da un
   progetto telaio e regola da sé le postazioni.
-- **Longtail e pieghevole** compaiono in `unavailable_uses` e in Studio come
-  scelte disattivate con il motivo: BikeCraft non ha un modello di questi
-  telai. Il contratto li rifiuta.
+- **Pieghevole** resta in `unavailable_uses` come scelta disattivata: non esiste un modello di telaio pieghevole.
 
 In Studio, **Wizard** nella barra del progetto, accanto a **Nuovo**, apre il
 dialogo; il dock non ha una voce per il wizard. **Avanti**
@@ -96,3 +95,32 @@ registra il passaggio, **Indietro** conserva le risposte registrate,
 salvataggio. Con modifiche non salvate la conferma chiede di scartarle. La
 bozza JSON della versione 2 è trasferibile via MCP; il dialogo di Studio non
 offre ancora il salvataggio o la riapertura della bozza.
+
+
+### Longtail nel progetto
+
+`use: "longtail"` crea un vero documento telaio, non apre lo studio separato.
+Il dizionario facoltativo `answers.longtail` contiene le sole quote inserite;
+i valori assenti usano la fixture documentata 559/406. Il core condiviso
+`project.longtail.apply` genera il documento usato dall'host Python e dall'host
+online: configurazione in `geometry.longtail`, quattro foderi e due piastre
+posteriori dichiarati, quattro nodi del piano, due longheroni, due traverse e
+due sostegni sui foderi bassi. Le quattro topologie anteriori restano disponibili;
+con mixte/ramificato il totale è otto tubi aggiuntivi. I longheroni mixte
+terminano sui foderi dichiarati, non sul solo datum astratto dell'asse.
+
+Nel passo **Uso**, ruote e piano sono primari; geometria e inviluppo di carico
+sono dettagli inizialmente chiusi. Sono disponibili gli stessi campi e limiti
+dello studio longtail, con spessore del piano minimo 6 mm per i membri tubolari.
+Le ruote accettano BSD 406, 451, 507, 559, 584 e 622. Le quote di geometria sono
+reach, stack, angolo sterzo, carro, BB drop, lunghezza e offset forcella;
+le quote del piano sono posizione, lunghezza, larghezza, spessore, altezza e
+luce minima. Altezza e larghezza del carico sono facoltative.
+
+Un piano davanti al BB o senza luce richiesta dalla gomma è rifiutato prima
+della conferma. Il progetto aperto rimane invariato; il campo interessato torna
+raggiungibile. Indietro conserva i valori. Un nuovo wizard riparte dalla fixture.
+Il riepilogo espone il numero dei membri e la luce ruota-piano; la conferma
+mostra i membri nella vista del progetto. JSON e relativa riapertura conservano
+configurazione e attacchi. Il core respinge dichiarazioni salvate private dei
+membri generati. Restano geometrie nominali: non qualificano saldature o resistenza.

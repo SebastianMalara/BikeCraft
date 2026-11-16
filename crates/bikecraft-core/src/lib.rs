@@ -24,6 +24,7 @@ pub mod geometry;
 pub mod interfaces;
 mod lean;
 mod longtail;
+mod longtail_project;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
@@ -152,6 +153,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.fit.apply",
     "project.bakfiets",
     "project.longtail",
+    "project.longtail.apply",
     "project.tandem",
     "project.power_unit",
     "assembly.solve",
@@ -258,6 +260,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.fit.apply" => &["document", "scheme", "measurements", "target"],
         "project.uci" => &["document", "profile", "measurements"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
+        "project.longtail.apply" => &["document", "configuration", "geometry", "topology"],
         "project.longtail" | "project.tandem" | "project.power_unit" => {
             &["document", "configuration"]
         }
@@ -342,6 +345,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     match operation {
         "project.bakfiets" => bakfiets::study(p, resources),
         "project.longtail" => longtail::study(p, resources),
+        "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets()})),

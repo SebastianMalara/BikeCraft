@@ -113,10 +113,10 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
 # Same immutable draft/action contract as version 1, with steps chosen by intended use.
 # Nothing is applied to an open project: `confirm` only returns a new document.
 
-Use = Literal['road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john']
-USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john')
+Use = Literal['road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john', 'longtail']
+USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john', 'longtail')
 # Listed in Studio as unavailable: BikeCraft has no model for these frames, so the wizard does not offer them.
-UNAVAILABLE_USES = ('longtail', 'folding')
+UNAVAILABLE_USES = ('folding',)
 MiniveloWheel = Literal['406', '451']
 TopologyChoice = Literal['diamond', 'step-through', 'mixte', 'branched']
 Posture = Literal['aero', 'sport', 'endurance', 'upright']
@@ -138,6 +138,7 @@ USE_DEFAULTS = {
     'minivelo': ('blank', 'diamond', None),
     'tandem': ('gravel', 'diamond', 'tandem'),
     'long_john': ('gravel', 'diamond', 'bakfiets'),
+    'longtail': ('blank', 'diamond', None),
 }
 
 
@@ -171,6 +172,7 @@ class BikeWizardAnswers(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
+    longtail: dict[str, StrictFloat] | None = None
     # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
     body_height_mm: StrictFloat | None = Field(default=None, ge=900, le=2300)
     body_inseam_mm: StrictFloat | None = Field(default=None, ge=450, le=1100)
@@ -202,6 +204,8 @@ class BikeWizardAnswers(BaseModel):
             raise ValueError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
+        if self.longtail is not None and self.use != 'longtail':
+            raise ValueError('Longtail inputs are offered only for a longtail.')
         special = USE_DEFAULTS[self.use or 'gravel'][2]
         if special and any(getattr(self, key) is not None for key in RIDER_ANSWERS):
             raise ValueError('Tandem and long-john studies start from a frame without saved rider settings.')
@@ -243,13 +247,28 @@ def _resolve_bike(answers):
     use = answers.use or 'gravel'
     preset, topology_default, special = USE_DEFAULTS[use]
     topology = answers.topology or topology_default
-    document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
+    longtail = None
+    if use == 'longtail':
+        from .longtail_configuration import LongtailConfiguration
+        inputs = answers.longtail or {}
+        config_fields = LongtailConfiguration.model_fields
+        generated = native_runtime.run('project.longtail.apply', {
+            'configuration': {k: v for k, v in inputs.items() if k in config_fields},
+            'geometry': {k: v for k, v in inputs.items() if k not in config_fields},
+            'topology': topology_changes(topology),
+        })
+        document, longtail = generated['document'], generated['longtail']
+        preset = 'longtail'
+        if answers.name:
+            document = native_runtime.run('project.geometry', {'document': document, 'changes': {'name': answers.name}})['document']
+    else:
+        document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
     wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
     if wheel:
         document = native_runtime.run('project.geometry', {'document': document, 'changes': {
             'front_bsd': WHEEL_BSD[wheel], 'rear_bsd': WHEEL_BSD[wheel]}})['document']
     changes = topology_changes(topology)
-    if changes is not None:
+    if changes is not None and use != 'longtail':
         document = native_runtime.run('project.geometry', {'document': document,
                                                            'changes': {'topology': changes}})['document']
     avatar = answers.thigh_mm is not None
@@ -289,6 +308,8 @@ def _resolve_bike(answers):
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
         'front_bsd_mm': geometry['front_bsd'], 'rear_bsd_mm': geometry['rear_bsd'],
     }
+    if longtail is not None:
+        summary['longtail'] = longtail
     return document, summary
 
 
@@ -306,6 +327,8 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
+            if 'use' in patch and merged['use'] != 'longtail':
+                merged['longtail'] = None
             if 'use' in patch and USE_DEFAULTS[merged['use'] or 'gravel'][2]:
                 # Choosing a special study drops rider answers recorded for an ordinary bike.
                 merged.update(dict.fromkeys(RIDER_ANSWERS))

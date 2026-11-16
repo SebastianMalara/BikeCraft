@@ -11,7 +11,7 @@ const EPSILON: f64 = 1e-9;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Configuration {
+pub struct Configuration {
     deck_front_from_axle_mm: f64,
     deck_length_mm: f64,
     deck_width_mm: f64,
@@ -30,7 +30,7 @@ fn default_clearance() -> f64 {
 }
 
 impl Configuration {
-    fn validate(&self) -> CoreResult<()> {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
         for (field, value, min, max) in [
             (
                 "deck_front_from_axle_mm",

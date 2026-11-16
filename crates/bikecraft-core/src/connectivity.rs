@@ -108,7 +108,7 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
                 // Explicit, validated attachment: the start is on this member's axis.
                 let target = if matches!(
                     start_host.tube.as_str(),
-                    "head_tube" | "bb_shell" | "down_tube"
+                    "head_tube" | "bb_shell" | "down_tube" | "seat_tube"
                 ) {
                     start_host.tube.clone()
                 } else {
