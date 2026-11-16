@@ -1,0 +1,351 @@
+# Desktop: 1:1 parity with Studio and handover
+
+Target, in the user's words: **"voglio 1:1"**. The native desktop editor must
+offer everything the self-hosted Studio offers (`src/bikecraft/studio_assets/`
+plus the Python host in `src/bikecraft/studio.py`): every tool, view, dialog,
+wizard, import/export, sheet, special study, catalogue, archive and language.
+
+The interface is native **egui**, with no web technology (confirmed by the user:
+no WebView, no Qt). Translations come from Studio's own catalogue.
+
+This file has three parts:
+
+1. Inventory: Studio features and their status in the native app.
+2. Proposed split into five parallel work areas.
+3. Handover notes for an agent without previous context.
+
+The inventory comes from `index.html` (dialogs, panels, controls),
+`studio.js` (panel wiring, core calls), the module list in `studio_assets/` and
+the routes in `studio.py`. It is complete at the level of dialogs and panel
+sections. It does **not** list every field inside each section: before porting
+a feature, read its JS module (named in the table) for the exact fields and
+behaviour.
+
+Status: **done** = same behaviour as Studio, **partial** = present but
+reduced, **missing** = absent.
+
+## Rules for every area
+
+- **No GitHub Actions.** The repository is private and has no CI budget.
+  `.github/workflows/desktop.yml` exists but must not be relied on or
+  extended; it was never run. Linux and Windows builds need a local route
+  (a Linux VM or container, a Windows machine); none exists yet.
+- **No new HTTP for editing.** Edits and drawing use the Rust core linked
+  into the app (`cx.project.edit(...)`). The bundled Python host is used only
+  where Studio itself needs Python: CAD export, imports, archive and sharing,
+  some study documents.
+- **Same texts.** Use Studio's message keys through `cx.t(key)` /
+  `cx.tr.f(key, values)`. Strings only the app needs go into
+  `desktop/native/messages-native.json` with the `desktop.` prefix, in all six
+  languages: the build fails if a language is missing.
+- **Same files.** Projects are the same JSON as Studio, CLI and MCP.
+- Do not edit Studio assets, `scripts/build_static_bundle.py` or the web
+  workflow: another worker owns them. Report needed host changes first.
+- No commit or push unless the coordinator asks.
+
+## 1. Inventory
+
+### Shell, files, history, languages
+
+| Studio feature | Where in Studio | Native | Needs |
+| --- | --- | --- | --- |
+| New project from preset (blank, road, gravel, rigid MTB) with name | `#new-project` dialog, `project.new` | partial: preset only, no name field, no dialog | core |
+| Open JSON, Save JSON | header buttons | done (native file dialogs; Save as too) | — |
+| Unsaved-changes guard | `project.discardConfirm` | done (modal on New, Open, replace, close) | — |
+| Undo/redo, 50 steps, gesture = one step | `#undo-edit`, `#redo-edit` | done | — |
+| Project name field | `#field-name` in Progetto panel | missing | core (`project.geometry` name) |
+| Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | partial: status line only; no "go to field to correct" or "restore valid values" | — |
+| Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
+| Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
+| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | missing. The UI language follows the system and has no picker yet. | `I18n::set_language`, `Project::set_drawing_language` exist |
+| Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: 4,096 Studio keys bundled at build time | — |
+| Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
+| Static-demo mode | `static_demo/` | n/a (online edition only) | — |
+
+### Drawing and documents (area 4)
+
+| Studio feature | Studio module | Native | Needs |
+| --- | --- | --- | --- |
+| Side view | `drawing-view.js` | done | core preview |
+| Rear-triangle plan view | same | done | core preview |
+| Cockpit plan view | same | partial: tab present, needs a front end (an error is shown otherwise) | core preview |
+| Rider view tab | `#open-rider-view` | missing | area 2 rider |
+| Zoom, pan, fit | `#drawing-view-tools` | partial: wheel/pinch zoom, drag pan, fit, double-click fit; no ± buttons, no "lock scale", no scale readout | — |
+| Visible parts and saved visibility presets | `drawing-parts.js` | missing | core `preview_switchable` |
+| Plan chainline dimensions | `#plan-chainline` | missing | core `preview_in_language(..., chainline)` |
+| Ground metrics block | `#ground-metrics` | partial (some metrics in the Geometry panel) | — |
+| Detached drawing window | `detached-drawing.js` | missing | egui viewport |
+| Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
+| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
+| Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
+| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | missing | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
+| Construction table CSV (choose columns, other projects) | `construction-export.js` | missing | presentation `construction` |
+| Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
+
+### Frame and construction (area 1)
+
+| Studio feature | Studio module | Native | Needs |
+| --- | --- | --- | --- |
+| Geometry fields: position group (15 keys), rear group (13), seat (4), wheels (7), head (6), tubes (2) | `studio.js` `groups` | partial: 10 fields | core `project.geometry` |
+| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | missing | core `project.geometry` (`mode`, `values`, `constraints`) |
+| Locks: per-field locks, frame lock | `#lock-frame` | missing | core `constraints` |
+| Drag head-tube top and rear axle in the side view | `studio.js` drag | done | — |
+| Derived results (wheelbase, trail, standover, …) | inspector | partial: 9 values | — |
+| Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | missing | core |
+| Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | missing | core |
+| Nominal connectivity report | `frame-connectivity.js` | missing | core `frame.connectivity` |
+| Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | missing | core `project.geometry` tube payloads |
+| Catalogue tube choice | inspector tubes group | missing | catalogue in `core.rs` resources |
+| Tube section inspector | `cad-section.js` | missing | — |
+| Seat sleeves (upper, lower) | `seat-sleeve.js` | missing | core |
+| Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | missing | core `project.rear_triangle` |
+| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | missing | core `frame.miter`; host build options |
+| Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | missing | core `frame.miter_cnc` |
+| Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | missing | core `frame.workshop` |
+| Frame appearance (colours, marks, logos) | `frame-appearance.js` | missing | core `project.appearance` |
+| Frame evidence (sources of dimensions) | `frame-evidence.js` | missing | core `project.evidence` |
+| BCAD/CSV assumptions review | `#bcad-assumptions` | missing | area 5 import |
+
+### Mounted components and rider (area 2)
+
+| Studio feature | Studio module | Native | Needs |
+| --- | --- | --- | --- |
+| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | missing | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | missing | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
+| Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | missing | core `assembly.seating` |
+| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
+| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
+| Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
+| Brakes (rim, disc, mounts, rotors) | `brakes.js` | missing | core `assembly.brakes` |
+| Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
+| Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
+| UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
+| Lean study | `lean.js` | missing | core `project.lean` |
+
+### Accessories, masses and library (area 3)
+
+| Studio feature | Studio module | Native | Needs |
+| --- | --- | --- | --- |
+| Accessory mounts (patterns on tubes) | `accessories.js`, `#accessory-dialog` | missing | core `assembly.accessories` |
+| Boss access and tool orientation | `boss-access.js` | missing | core `project.boss_access` |
+| Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | missing | core `assembly.cables`, `project.cable_steering` |
+| Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | missing | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
+| Rear rack | `rack.js` | missing | core `assembly.rack` |
+| Frame pump | `pump.js` | missing | core `assembly.pump` |
+| Fenders | `fenders.js` | missing | core `assembly.fenders` |
+| Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
+| Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
+
+### Project, studies and 3D (area 5)
+
+| Studio feature | Studio module / host route | Native | Needs |
+| --- | --- | --- | --- |
+| Project wizard (preset, wheels, geometry, review, draft) | `project-wizard.js`, `/api/project-wizard` | missing | host |
+| Bike wizard (use, topology, rider, avatar, posture, review) | `bike-wizard.js` | missing | core + host wizard |
+| Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | missing | host |
+| Import BCAD with preset | `/api/import-bcad` | missing | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | missing | host |
+| Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
+| Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | missing | Rust crypto or host `private_share.py` |
+| Templates: export from project, apply | `project-templates.js` | missing | core `project.template.*` |
+| Generate 3D: SolidCraft with job status, cancel, retry, fresh build, update from a verified source, miter options | `#build-dialog`, `/api/build/*` | partial: SolidCraft job runs to completion and saves `.solidcraft` + `.step`; no cancel/retry/update/source files/downloads list | host |
+| FreeCAD FCStd and STEP | `/api/freecad-build` | partial: FCStd only; FreeCAD STEP format missing | host |
+| Direct STEP (OCP) | `/api/step-build` | done | host |
+| 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | missing | host download links in job status |
+| 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
+| Special studies: tandem, long-john/bakfiets, longtail, power unit, beam (each with document, solve, connectivity, FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `power-unit.js`, `beam-study.js` | missing | core `project.tandem`/`bakfiets`/`longtail`/`power_unit`; host `/api/*-document`, `/api/beam-build` |
+| Diagnostics (desktop only): host, CAD programs, folders, MCP config | — | done | host probe |
+
+## 2. Proposed split
+
+Five areas that can proceed in parallel. Each one owns one folder under
+`desktop/native/src/areas/` and registers its modules in that folder's
+`mod.rs`, so areas never edit the same files.
+
+| # | Area | Owns | Starts from |
+| --- | --- | --- | --- |
+| 1 | Telaio e costruzione | `src/areas/frame/` | `geometry.rs` (10 fields, drag handles) |
+| 2 | Componenti montati e ciclista | `src/areas/components/` | empty |
+| 3 | Accessori, masse e libreria | `src/areas/equipment/` | empty |
+| 4 | Disegno e documenti | `src/areas/documents/`, `src/drawing.rs` | `canvas.rs`, view tabs |
+| 5 | Progetto, studi e 3D | `src/areas/project/` | `export3d.rs`, `diagnostics.rs` |
+
+Shared files, changed by one agent at a time and coordinated: `src/area.rs`,
+`src/project.rs`, `src/core.rs`, `src/service.rs`, `src/i18n.rs`,
+`src/shell.rs`, `src/smoke.rs`, `src/main.rs`, `messages-native.json`,
+`Cargo.toml`, `Cargo.lock`. `messages-native.json` and `Cargo.toml` are the
+likely conflict points. Add keys in alphabetical blocks per area, and agree
+new dependencies with the coordinator first (for example `bikecraft-sheet-pdf`
+for area 4, a 3D renderer for area 5).
+
+Order that makes sense:
+
+1. First, area 4 should add `bikecraft-sheet-pdf` as a dependency and
+   area 1 the geometry control modes and locks. Most other features need
+   either the export path or the full geometry fields.
+2. Areas 2 and 3 can start at once on any panel: they only need
+   `cx.project.edit("assembly.…", payload, group)`.
+3. Area 5 should do Preferences early, because it brings the language picker
+   (`I18n::set_language`, `Project::set_drawing_language`), then imports,
+   archive and wizards. Leave special studies and the 3D preview last: they
+   are the largest pieces.
+4. The Studio tasks dialog and the "go to field" recovery come last, once
+   the panels exist.
+
+## 3. Handover notes
+
+### Where things are
+
+- Worktree `/Volumes/Workspace/Repos/BikeCraft-8d3e6e8b`, branch
+  `ghostex/8d3e6e8b` (Ghostex may rename it). Nothing is committed.
+- `desktop/native/` is the app: a separate Cargo workspace, so the root
+  workspace builds without window libraries.
+- `desktop/host/bikecraft_desktop_host.py` is the launcher the app uses to run
+  the bundled Python host, the MCP server and the CLI.
+- `desktop/scripts/` holds the builders: `build_runtime.py`, `build_app.py`,
+  `smoke_app.py`.
+- `docs/deploy/desktop.md` is the user guide, in Italian. Its verification
+  section still names the CI workflow: ignore that part, per the rule above.
+- Tests: `tests/test_desktop_host.py`, `tests/test_desktop_runtime_builder.py`,
+  `tests/test_file_lock.py`.
+- Shared host change: `src/bikecraft/file_lock.py`, plus `build_jobs.py` now
+  uses it instead of `fcntl`, for Windows. The web worker S48:P6fvk:G4ad8 was
+  told.
+- An archived abandoned WebView shell is at
+  `build/desktop/archive/tauri-webview-shell-20261116.tar.gz`. It is not part
+  of the product.
+
+### Architecture of `desktop/native/src`
+
+- `main.rs`: modes. No argument or a file opens the window; `mcp`, `cli …`
+  and `probe` replace the process with the bundled launcher.
+- `shell.rs` draws:
+  - The project bar: preset, new, open, save, save as, undo, redo, then the
+    area toolbars.
+  - The left inspector, with Studio's ten panels in order.
+  - The drawing bar and the canvas.
+  - The status line.
+  - The unsaved-changes modal.
+- `area.rs` is the contract:
+  - `trait Area` methods: `panels`/`panel`, `toolbar(Bar)`, `windows`,
+    `canvas` overlay, `poll`, `project_replaced`, `handle(Request)`, `exit`.
+  - `Cx` gives an area `project`, `tr`, `host`, `egui`, `notify`/`fail`/
+    `report`, `request`, `emit`.
+  - `Pending<T>` runs work off the window thread.
+  - `CanvasView` maps frame millimetres to the screen.
+- `project.rs` is the document and history:
+  - `edit(operation, payload, group)` adds the current document to the
+    payload, runs a core operation and adopts the returned `document`.
+  - A change is drawn first; if the core refuses it, the project stays
+    unchanged.
+  - Same `group` in a row means one undo step; call `end_gesture()` when the
+    gesture ends.
+  - Also: `query` (read-only operations), `replace`, `open`, `save`, views.
+- `core.rs`: the Rust core in-process (`run`, `preview`, `presentation`).
+- `i18n.rs`: the catalogue, built by `build.rs` from Studio's `messages*.js`
+  plus `messages-native.json`.
+- `service.rs`: the host client, plus `HostService` (start, stop, state,
+  probe, `client(tr)`).
+  - `Client::json`, `post`, `download` and `session` are there for imports,
+    archive and studies.
+  - `host.rs` is the process supervisor; `runtime.rs` and `paths.rs` locate
+    the runtime and the per-user folders.
+- `drawing.rs`: SVG → pixels with `resvg`, plus the `Camera` that keeps the
+  view stable while dragging.
+- `smoke.rs`: test hooks driven by environment variables (see below).
+
+### Build, run, test (macOS arm64, the only verified platform)
+
+Prerequisites:
+
+- Rust 1.93.0 with the `wasm32-unknown-unknown` target.
+- `wasm-bindgen` 0.2.106, here at `build/tools/bin/wasm-bindgen` (gitignored;
+  install with
+  `cargo install wasm-bindgen-cli --version 0.2.106 --locked --root build/tools`).
+- `uv` at `~/.local/bin/uv`.
+- Python 3.12 at `~/.local/bin/python3.12`.
+- A dev venv at `.venv` (created with
+  `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e '.[dev]'`).
+- A native core for the Python tests:
+  `cargo build --release --locked -p bikecraft-core-cli`.
+
+```sh
+cd desktop/native && cargo test --release && cargo clippy --release --all-targets --locked -- -D warnings
+cd desktop/native && cargo run --release          # uses build/desktop/runtime if staged
+python3.12 desktop/scripts/build_runtime.py       # about 10 min first time; build/desktop/runtime, 336 MB
+python3.12 desktop/scripts/build_app.py --dmg     # build/desktop/dist/BikeCraft.app and .dmg
+python3.12 desktop/scripts/smoke_app.py build/desktop/dist/BikeCraft.app [--cad freecad,solidcraft]
+.venv/bin/python -m pytest -q tests/test_desktop_host.py tests/test_file_lock.py tests/test_desktop_runtime_builder.py
+```
+
+Test hooks:
+
+- `BIKECRAFT_NATIVE_SCREENSHOT=/path.png` saves a picture of the window after
+  a few frames and quits.
+- `BIKECRAFT_DESKTOP_SMOKE_DIR` lets a test drive exports, open diagnostics
+  and quit (see `smoke.rs`).
+- `BIKECRAFT_DESKTOP_{DATA,CONFIG,LOG}_DIR` isolate a run from the user's
+  folders. Always set them in tests: the bundle identifier is
+  `io.github.sebastianmalara.bikecraft`.
+
+Local CAD programs on this Mac: SolidCraft (`/opt/homebrew/bin/solidcraft-cli`,
+from `SolidCraft.app`) and FreeCAD 1.1.4 (`/Applications/FreeCAD.app`). Both
+were used by the `--cad` smoke run.
+
+State at handover:
+
+- `cargo test`: 41 passed; clippy clean.
+- Smoke on the rebuilt `.app`: passed.
+- Last full Python suite (before the module split, which touched no Python):
+  2106 passed, 329 skipped.
+
+### Linux and Windows
+
+Not built, not run. There is no local route yet, and GitHub Actions is out.
+
+- Linux needs a container or VM with the GTK/X11/Wayland development
+  libraries listed in `.github/workflows/desktop.yml`, used only as a list,
+  plus `xvfb` for the smoke test.
+- `hatch_build.py` cannot tag Linux x86_64 or Windows wheels.
+  `build_runtime.py` therefore refuses unless `--wheel-mode overlay` is
+  passed. That mode drops the wheel's integrity check on the bundled
+  engines. Extending `hatch_build.py` is the proper fix, and it is a shared
+  file.
+- On Windows the Python host has never run. `fcntl` is gone, but other
+  POSIX-only code may remain.
+
+### Pitfalls met
+
+- egui 0.35 needs Rust ≤ 1.93 compatibility; eframe 0.36 and later require
+  Rust 1.95. Panels are `egui::Panel::left/top/bottom(...).show(ui, …)` inside
+  `App::ui`.
+- Re-fitting the camera on every edit makes a dragged point run away from the
+  pointer. The camera is fitted once (`drawing::Camera`), and re-fitted only
+  on view change, "Adatta" or double-click.
+- `cargo fmt` uses `desktop/native/rustfmt.toml` (width 120). Python
+  `str.replace` patches written against unformatted code stop matching
+  after formatting.
+- The cockpit plan view needs more than `assembly.front_end` on a bare frame
+  (the core says "Cockpit view requires a mounted front end"). Check what
+  Studio sends before enabling it by default.
+- Driving the live window with cua-driver:
+  - A window on another macOS Space receives no background input.
+  - The native Open panel sometimes stops exposing its controls to
+    accessibility.
+  - Save, typing, drag and undo/redo were verified live; choosing a file in
+    the Open panel was not.
+- The host launcher must read standard input with `os.read`, not the buffered
+  reader: otherwise SIGTERM made the interpreter abort.
+- A build check must not create the user's real application folders. Pass
+  the three `BIKECRAFT_DESKTOP_*_DIR` variables.
+
+### Unfinished
+
+- Everything marked partial or missing in the inventory.
+- Signing and notarisation: the app is unsigned. Signing must happen before
+  the runtime wheel is built, because it changes hashed files.
+- The app icon is a placeholder (`desktop/assets/app-icon.svg`).
+- `docs/deploy/desktop.md` describes the earlier single-module layout in its
+  feature list and mentions the CI workflow; update it when areas land.
