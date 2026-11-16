@@ -164,6 +164,27 @@ def topology_changes(choice):
     raise ValueError('Unknown topology choice.')
 
 
+def tandem_topology_changes(choice):
+    """Front attachments for the two-station study, independent of single-bike stays.
+
+    The paired mixte rails declare their captain-station hosts here. The tandem
+    solver gives them separate sides and adds station/rear spans from its own
+    relocated datums; no member retains a single-bike rear-axle attachment.
+    """
+    if choice == 'step-through':
+        return {'omit_top_tube': True, 'extra_tubes': [
+            {'id': 'traverso-basso', 'start': {'tube': 'seat_tube', 'fraction': 0.48},
+             'end': {'tube': 'down_tube', 'fraction': 0.72}, 'diameter_mm': 28.6, 'wall_mm': 1},
+        ]}
+    if choice == 'mixte':
+        return {'omit_top_tube': True, 'extra_tubes': [
+            {'id': side, 'start': {'tube': 'head_tube', 'fraction': 0.45},
+             'end': {'tube': 'seat_tube', 'fraction': 0.6}, 'diameter_mm': 16, 'wall_mm': 0.8}
+            for side in ('longherone-destro', 'longherone-sinistro')
+        ]}
+    return topology_changes(choice)
+
+
 class BikeWizardAnswers(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
 
@@ -248,7 +269,7 @@ def _resolve_bike(answers):
     if wheel:
         document = native_runtime.run('project.geometry', {'document': document, 'changes': {
             'front_bsd': WHEEL_BSD[wheel], 'rear_bsd': WHEEL_BSD[wheel]}})['document']
-    changes = topology_changes(topology)
+    changes = tandem_topology_changes(topology) if special == 'tandem' else topology_changes(topology)
     if changes is not None:
         document = native_runtime.run('project.geometry', {'document': document,
                                                            'changes': {'topology': changes}})['document']

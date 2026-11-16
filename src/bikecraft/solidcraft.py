@@ -311,6 +311,30 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
 
 
 
+def _tandem_rail_commands(name, start, end, diameter, wall):
+    """Extrude the annulus directly for long, thin tandem rail spans.
+
+    Revolving these spans produces a coarse volume estimate in SolidCraft's
+    kernel. Circular extrusion keeps the same axes and section and passes the
+    existing volume tolerance without relaxing validation.
+    """
+    axis = unit(sub(end, start))
+    radial = unit(cross(axis, [0, 1, 0] if abs(axis[1]) < .9 else [0, 0, 1]))
+    section = name + '_section'
+    radius = diameter / 2
+    return [
+        command('sketch.create', name=section,
+                plane={'origin': start, 'x_dir': radial, 'y_dir': cross(axis, radial)}),
+        command('sketch.circle.center', center=[0, 0], radius=radius),
+        command('sketch.circle.center', center=[0, 0], radius=radius-wall),
+        command('sketch.constraint.fix', entities=['c1', 'c2'], fixed=True),
+        command('sketch.finish'),
+        command('solid.extrude', sketch=section, profiles=[{'point': [radius-wall/2, 0]}],
+                distance=norm(sub(end, start)), direction='positive', operation='new',
+                body_name=name, name=name+'_extrude'),
+    ]
+
+
 def compile_tandem(document, configuration=None):
     """Compile a nominal, planar tandem frame from the native tandem datums.
 
@@ -330,11 +354,15 @@ def compile_tandem(document, configuration=None):
         raise ValueError('Tandem CAD requires a native core with frame connectivity support')
     graph = tandem['frame_connectivity']
     if graph is None:
-        raise ValueError('Tandem CAD study supports a straight diamond or supported step-through front without custom tubes, sleeves, rear triangle or unsupported hosts')
+        raise ValueError('Tandem CAD study requires a spatially connected straight front without custom tubes, sleeves or rear triangle')
     frame_response, frame_digest = _native_resolve('frame.solve', raw)
     if digest != frame_digest:
         raise ValueError('Native engine changed between tandem and frame resolution')
     geometry = copy.deepcopy(frame_response['result'])
+    # Mixte front rails and every generated continuation use the same axes as
+    # the core's spatial report; never compile the obsolete single-bike rails.
+    if 'resolved_extra_tubes' in tandem:
+        geometry['extra_tubes'] = copy.deepcopy(tandem['resolved_extra_tubes'])
     plan = _compile_frame(spec, geometry, frame_response, digest, include_rear=False, look=raw.get('appearance'))
     paths = {member['id']:member['points'] for member in tandem['members']}
     anchors, graph_members = graph['anchors_mm'], graph['members']
@@ -342,7 +370,7 @@ def compile_tandem(document, configuration=None):
                 'stoker-top': (31.8, .9), 'seat-stay': (16., .8), 'chain-stay': (19., .9)}
     for role, (diameter, wall) in sections.items():
         name = 'tandem_' + role.replace('-', '_')
-        start, end = (anchors[key] for key in graph_members[name])
+        start, end = (anchors[key] for key in graph_members[name][:2])
         if [start, end] != paths[role]:
             raise ValueError(f'Tandem {role} does not match its resolved frame datums')
         length = norm(sub(end, start))
@@ -352,6 +380,19 @@ def compile_tandem(document, configuration=None):
         plan['commands'] += round_tube(name,start,end,diameter,profile)
         geometry['tubes'][name] = {'start':start,'end':end,'stock':{'od':diameter},
             'profile':profile,'volume_mm3':math.pi * (diameter*wall-wall*wall) * length}
+    for tube in tandem.get('generated_tubes', []):
+        name, role = tube['body_name'], tube['id']
+        start, end = tube['start'], tube['end']
+        if [start, end] != paths[role] or [anchors[key] for key in graph_members[name][:2]] != [start, end]:
+            raise ValueError(f'Tandem {role} does not match its resolved frame datums')
+        diameter, wall = tube['diameter_mm'], tube['wall_mm']
+        length = norm(sub(end, start))
+        if length < 1 or not math.isfinite(length):
+            raise ValueError(f'Invalid tandem {role} length')
+        profile = [(0, wall), (length, wall)]
+        plan['commands'] += _tandem_rail_commands(name, start, end, diameter, wall)
+        geometry['tubes'][name] = {'start':start, 'end':end, 'stock':{'od':diameter},
+            'profile':profile, 'volume_mm3':math.pi * wall * (diameter-wall) * length}
     bb = anchors[graph_members['tandem_stoker_bb'][0]]
     start = [bb[0],bb[1]-spec.bb_width/2,bb[2]]
     end = [bb[0],bb[1]+spec.bb_width/2,bb[2]]
