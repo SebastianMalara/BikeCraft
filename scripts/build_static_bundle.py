@@ -410,7 +410,7 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
         "guide": GUIDE_META,
         "compiled_assets": [
             {**item, "source_commit": commit, "wasm_bindgen": wasm_bindgen,
-             "producer": "cargo build --release --locked --target wasm32-unknown-unknown -p bikecraft-wasm -p bikecraft-sheet-pdf"}
+             "producer": "cargo build --release --locked --target wasm32-unknown-unknown -p bikecraft-wasm -p bikecraft-sheet-pdf-wasm"}
             for item in compiled
         ],
         "transforms": [{

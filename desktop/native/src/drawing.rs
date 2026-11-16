@@ -6,6 +6,10 @@
 
 use resvg::tiny_skia::{Pixmap, Transform};
 
+/// Shared native export path for all areas: PDF (including bag templates),
+/// raster images, DXF, animation GIFs and batch ZIPs use Studio's encoders.
+pub use bikecraft_sheet_pdf as export;
+
 /// The drawing area in millimetres: x to the right, y downwards.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewBox {
@@ -40,41 +44,72 @@ impl ViewBox {
 pub struct Camera {
     fitted: ViewBox,
     pub zoom: f32,
-    pub pan: [f32; 2],
+    /// Offset of the centre in millimetres; retained when resizing the window.
+    pan: [f32; 2],
+    locked_scale: Option<f32>,
 }
 
 impl Camera {
     pub fn fit(view: ViewBox) -> Self {
-        Self { fitted: view, zoom: 1.0, pan: [0.0, 0.0] }
+        Self { fitted: view, zoom: 1.0, pan: [0.0, 0.0], locked_scale: None }
     }
 
     /// Screen points per millimetre in an area of this size.
     pub fn scale(self, area: [f32; 2]) -> f32 {
-        (area[0] / self.fitted.width).min(area[1] / self.fitted.height) * 0.96 * self.zoom
+        self.locked_scale.unwrap_or_else(|| self.fit_scale(area) * self.zoom)
+    }
+
+    pub fn fit_scale(self, area: [f32; 2]) -> f32 {
+        (area[0] / self.fitted.width).min(area[1] / self.fitted.height)
+    }
+
+    pub fn lock_scale(&mut self, area: [f32; 2], scale: Option<f32>) {
+        self.zoom = self.scale(area) / self.fit_scale(area);
+        self.locked_scale = scale;
+    }
+
+    pub fn pan_by(&mut self, area: [f32; 2], delta: [f32; 2]) {
+        for (axis, delta) in delta.into_iter().enumerate() {
+            self.pan[axis] -= delta / self.scale(area);
+        }
     }
 
     fn centre(self) -> [f32; 2] {
-        [self.fitted.x + self.fitted.width / 2.0, self.fitted.y + self.fitted.height / 2.0]
+        [self.fitted.x + self.fitted.width / 2.0 + self.pan[0], self.fitted.y + self.fitted.height / 2.0 + self.pan[1]]
     }
 
     /// Screen position of a drawing point, for an area with this centre and size.
     pub fn to_screen(self, centre: [f32; 2], area: [f32; 2], point: [f32; 2]) -> [f32; 2] {
         let (scale, origin) = (self.scale(area), self.centre());
-        [0, 1].map(|axis| centre[axis] + self.pan[axis] + (point[axis] - origin[axis]) * scale)
+        [0, 1].map(|axis| centre[axis] + (point[axis] - origin[axis]) * scale)
     }
 
     pub fn to_drawing(self, centre: [f32; 2], area: [f32; 2], screen: [f32; 2]) -> [f32; 2] {
         let (scale, origin) = (self.scale(area), self.centre());
-        [0, 1].map(|axis| (screen[axis] - centre[axis] - self.pan[axis]) / scale + origin[axis])
+        [0, 1].map(|axis| (screen[axis] - centre[axis]) / scale + origin[axis])
     }
 
     /// Change the zoom keeping the drawing point under `screen` where it is.
-    pub fn zoom_about(&mut self, centre: [f32; 2], screen: [f32; 2], factor: f32) {
-        let zoom = (self.zoom * factor).clamp(0.5, 20.0);
-        for axis in [0, 1] {
-            self.pan[axis] += (screen[axis] - centre[axis] - self.pan[axis]) * (1.0 - zoom / self.zoom);
+    pub fn zoom_about(&mut self, centre: [f32; 2], area: [f32; 2], screen: [f32; 2], factor: f32) {
+        let before = self.to_drawing(centre, area, screen);
+        let fit = self.fit_scale(area);
+        let current = self.scale(area);
+        let scale = (current * factor).clamp(current.min(fit / 4.0), current.max(fit * 16.0));
+        self.zoom = scale / fit;
+        if self.locked_scale.is_some() {
+            self.locked_scale = Some(scale);
         }
-        self.zoom = zoom;
+        let after = self.to_drawing(centre, area, screen);
+        for axis in [0, 1] {
+            self.pan[axis] += before[axis] - after[axis];
+        }
+    }
+
+    /// Visible rectangle in millimetres, for "Come in Studio" raster exports.
+    pub fn viewport(self, area: [f32; 2]) -> ViewBox {
+        let [width, height] = area.map(|v| v / self.scale(area));
+        let centre = self.centre();
+        ViewBox { x: centre[0] - width / 2.0, y: centre[1] - height / 2.0, width, height }
     }
 }
 
@@ -136,7 +171,7 @@ mod tests {
         // The fitted drawing is centred and inside the area.
         assert_eq!(camera.to_screen(centre, area, [100.0, -150.0]), centre);
         let corner = camera.to_screen(centre, area, [first.x, first.y]);
-        assert!(corner[0] > 150.0 && corner[1] > 50.0, "{corner:?}");
+        assert!(corner[0] >= 150.0 && corner[1] >= 50.0, "{corner:?}");
         // Screen and drawing positions convert both ways.
         let point = [385.0, -555.0];
         let screen = camera.to_screen(centre, area, point);
@@ -146,12 +181,12 @@ mod tests {
         // refers to the current view box, only to the fitted one.
         assert_eq!(camera.to_screen(centre, area, point), screen);
         // Zooming keeps the point under the pointer and moves the others.
-        camera.zoom_about(centre, screen, 2.0);
+        camera.zoom_about(centre, area, screen, 2.0);
         let zoomed = camera.to_screen(centre, area, point);
         assert!((zoomed[0] - screen[0]).abs() < 1e-3 && (zoomed[1] - screen[1]).abs() < 1e-3);
         assert_eq!(camera.scale(area), Camera::fit(first).scale(area) * 2.0);
-        camera.zoom_about(centre, screen, 1000.0);
-        assert_eq!(camera.zoom, 20.0);
+        camera.zoom_about(centre, area, screen, 1000.0);
+        assert_eq!(camera.zoom, 16.0);
     }
 
     #[test]
@@ -169,5 +204,27 @@ mod tests {
             colours.insert([pixel[0], pixel[1], pixel[2], pixel[3]]);
         }
         assert!(colours.len() > 8, "the drawing is not a flat surface");
+    }
+
+    #[test]
+    fn scale_lock_and_pan_keep_the_same_model_centre_on_resize() {
+        let view = ViewBox { x: -800.0, y: -620.0, width: 1800.0, height: 940.0 };
+        let mut camera = Camera::fit(view);
+        let area = [1100., 800.];
+        camera.pan_by(area, [80., -40.]);
+        let centre = camera.to_drawing([0., 0.], area, [0., 0.]);
+        let scale = camera.scale(area);
+        camera.lock_scale(area, Some(scale));
+        assert_eq!(camera.scale([600., 500.]), scale);
+        assert_eq!(camera.to_drawing([0., 0.], [600., 500.], [0., 0.]), centre);
+        camera.zoom_about([0., 0.], [600., 500.], [0., 0.], 1.25);
+        assert!((camera.scale([600., 500.]) - scale * 1.25).abs() < 1e-6);
+        let locked = camera.scale([600., 500.]);
+        camera.lock_scale([600., 500.], None);
+        assert!((camera.scale([600., 500.]) - locked).abs() < 1e-6);
+        let viewport = camera.viewport([600., 500.]);
+        assert!((viewport.width * locked - 600.).abs() < 1e-3);
+        camera.zoom_about([0., 0.], [600., 500.], [0., 0.], 0.0001);
+        assert!((camera.zoom - 0.25).abs() < 1e-6);
     }
 }
