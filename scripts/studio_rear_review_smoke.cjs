@@ -12,11 +12,11 @@ const python = process.env.BIKECRAFT_PYTHON || 'python3';
 (async () => {
   const zoom = process.env.BIKECRAFT_REVIEW_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-review-')) : null;
-  const browser = zoom ? await chromium.launchPersistentContext(profile, {
+  const browser = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
     channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport:null, args:['--window-size=1440,1000'],
   }) : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    const page = zoom ? browser.pages()[0] : await browser.newPage({viewport:{width:390,height:844}});
+    const page = zoom ? browser.pages()[0] : await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     if (zoom) {
       await page.goto('chrome://settings/');
       await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function');

@@ -75,6 +75,9 @@
       <circle cx="12" cy="5" r="2.5"/>
       <path d="M12 8v6m0 0-4 6m4-6 4 6M7 11l5-3 5 3"/>
     </symbol>
+    <symbol id="icon-wizard" viewBox="0 0 24 24">
+      <path d="M4 20 15 9m-2-2 4 4M17 3v3m-1.5-1.5h3M20 9v2m-1-1h2M9 3v2M8 4h2"/>
+    </symbol>
     <symbol id="icon-topology" viewBox="0 0 24 24">
       <circle cx="5" cy="6" r="2"/>
       <circle cx="19" cy="6" r="2"/>
@@ -102,6 +105,7 @@
       </div>
       <div class="actions">
         <button id="new" class="with-icon" type="button" disabled data-l10n="project.new"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
+        <button id="open-bike-wizard" class="with-icon" type="button" aria-haspopup="dialog" disabled data-l10n="bikeWizard.entry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wizard"/></svg>Wizard</button>
         <button id="open" class="with-icon" type="button" disabled data-l10n="project.open"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
         <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
@@ -304,6 +308,24 @@
               <p id="topology-summary"></p>
               <section id="topology-presets" aria-labelledby="topology-presets-heading"></section>
               <button id="open-topology" type="button" disabled data-l10n="topology.configure">Configura topologia</button>
+              <section id="topology-studies" class="topology-studies" aria-labelledby="topology-studies-heading">
+                <h4 id="topology-studies-heading" data-l10n="topologyStudies.title">Studi di telai speciali</h4>
+                <p data-l10n="topologyStudies.help">Non sono preset: ogni studio lavora su una copia o su un proprio documento. Aprirlo non cambia il progetto.</p>
+                <div class="topology-study">
+                  <button id="topology-study-tandem" type="button" disabled aria-describedby="topology-study-tandem-help topology-study-tandem-local" data-l10n="topologyStudies.tandem">Tandem</button>
+                  <small id="topology-study-tandem-help" data-l10n="topologyStudies.tandemHelp">Due postazioni sul telaio aperto, con catena di sincronizzazione.</small>
+                  <small id="topology-study-tandem-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Disponibile nella copia locale di Studio: questa demo web non ha il servizio che valida e salva lo studio.</small>
+                </div>
+                <div class="topology-study">
+                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="topologyStudies.longJohn">Long John · cargo anteriore</button>
+                  <small id="topology-study-longjohn-help" data-l10n="topologyStudies.longJohnHelp">Cassone davanti al ciclista, secondo asse di sterzo e tirante.</small>
+                  <small id="topology-study-longjohn-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Disponibile nella copia locale di Studio: questa demo web non ha il servizio che valida e salva lo studio.</small>
+                </div>
+                <div class="topology-study">
+                  <button id="topology-study-longtail" type="button" disabled aria-describedby="topology-study-longtail-help" data-l10n="topologyStudies.longtail">Longtail · cargo posteriore</button>
+                  <small id="topology-study-longtail-help" data-l10n="topologyStudies.longtailHelp">Piano di carico dietro il ciclista; preset 26″ anteriore / 20″ posteriore. Solo geometria 2D.</small>
+                </div>
+              </section>
               <button id="open-beam-study" type="button" disabled data-l10n="beam.open">Apri studio beam</button>
               <details id="connectivity-details">
                 <summary data-l10n="connectivity.title">Collegamenti nominali</summary>
@@ -650,11 +672,41 @@
     </section>
   </main>
   <form id="rider-fields" hidden></form>
+  <form id="rider-profile-form" hidden novalidate></form>
   <section id="rider-panel" class="rider-panel" aria-labelledby="rider-panel-title">
     <h3 id="rider-panel-title" data-l10n="rider.panelTitle">Misure e postura del ciclista</h3>
     <p data-l10n="rider.panelHelp">Solo dati del ciclista: misure, piedi, scarpe e tacchette, postura e fit. Componenti e quote della bici restano nelle altre categorie.</p>
+    <section id="rider-profile" class="rider-profile" aria-labelledby="rider-profile-title">
+      <h4 id="rider-profile-title" data-l10n="riderProfile.title">Profilo del ciclista</h4>
+      <p data-l10n="riderProfile.help">Misure del corpo e preferenza di postura salvate nel progetto. Sono registrate come le inserisci: non modificano la bici né l’avatar dello studio di postura.</p>
+      <p class="protocol-note" data-l10n="riderProfile.protocol">Metodi di misura: protocollo BikeCraft v1, da validare. Non è il protocollo di un servizio di bike fitting.</p>
+      <div id="rider-profile-fields" class="body-fields"></div>
+      <label for="rider-profile-provenance" data-l10n="riderProfile.provenance">Chi ha preso le misure</label>
+      <select id="rider-profile-provenance" form="rider-profile-form">
+        <option value="self_measured" data-l10n="riderProfile.provenance.self_measured">Ciclista da solo</option>
+        <option value="assisted" data-l10n="riderProfile.provenance.assisted">Con un aiuto</option>
+        <option value="fitter" data-l10n="riderProfile.provenance.fitter">Biomeccanico o fitter</option>
+      </select>
+      <label for="rider-profile-posture" data-l10n="riderProfile.posture">Preferenza di postura dichiarata</label>
+      <select id="rider-profile-posture" form="rider-profile-form" aria-describedby="rider-profile-posture-help">
+        <option value="" data-l10n="riderProfile.posture.none">Non indicata</option>
+        <option value="aero" data-l10n="bikeWizard.posture.aero">Aerodinamica</option>
+        <option value="sport" data-l10n="bikeWizard.posture.sport">Sportiva</option>
+        <option value="endurance" data-l10n="bikeWizard.posture.endurance">Endurance</option>
+        <option value="upright" data-l10n="bikeWizard.posture.upright">Eretta</option>
+      </select>
+      <small id="rider-profile-posture-help" data-l10n="riderProfile.postureHelp">Preferenza registrata, non un adattamento: non cambia angoli dell’avatar né quote della bici.</small>
+      <p id="rider-profile-avatar"></p>
+      <p id="rider-profile-frame-note" hidden data-l10n="riderProfile.frameNote">Il progetto è solo telaio: il salvataggio lo trasforma in un assieme con ruote generiche. Non vengono aggiunti sella, cockpit o trasmissione.</p>
+      <p id="rider-profile-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions">
+        <button id="rider-profile-revert" type="button" disabled data-l10n="riderProfile.revert">Annulla modifiche</button>
+        <button id="rider-profile-save" class="primary" type="submit" form="rider-profile-form" disabled data-l10n="riderProfile.save">Salva profilo</button>
+      </div>
+      <p id="rider-profile-status" role="status"></p>
+    </section>
     <div class="actions">
-      <button id="fit-rider-direct" type="button" disabled data-l10n="fit.rider">Usa rilievo del ciclista</button>
+      <button id="fit-rider-direct" type="button" disabled data-l10n="fit.rider">Avatar: rilievo articolare</button>
       <button id="open-fit" type="button" disabled data-l10n="equipment.fit">Fit assistito</button>
     </div>
     <dialog id="rider-dialog" class="rider-panel-body" aria-labelledby="rider-heading">
@@ -676,7 +728,7 @@
             </div>
           </div>
           <details class="advanced-controls">
-            <summary data-l10n="rider.body">Misure e riferimenti del ciclista</summary>
+            <summary data-l10n="rider.body">Avatar · centri articolari (non misure del fit)</summary>
             <div id="rider-body-fields" class="input-grid"></div>
           </details>
           <details class="advanced-controls">
@@ -1380,6 +1432,63 @@
       <p id="tandem-build-frame-only" class="dimension-hint" hidden data-l10n="special.buildFrameOnly">Per generare il CAD di studio, apri un documento telaio.</p>
     </form>
   </dialog>
+  <dialog id="longtail-dialog" aria-labelledby="longtail-title" aria-describedby="longtail-scope">
+    <form id="longtail-form" novalidate>
+      <h2 id="longtail-title" tabindex="-1" data-l10n="longtail.title">Studio longtail · cargo posteriore</h2>
+      <p id="longtail-scope" data-l10n="longtail.scope">Studio geometrico separato dal progetto: telaio e piano di carico propri. Nessun CAD, nessuna verifica strutturale; il piano non è un membro del telaio.</p>
+      <div class="actions">
+        <button id="longtail-use-preset" type="button" data-l10n="longtail.usePreset">Preset 26″ / 20″</button>
+        <button id="longtail-use-project" type="button" data-l10n="longtail.useProject">Parti dal telaio aperto</button>
+      </div>
+      <p id="longtail-source" role="status"></p>
+      <fieldset>
+        <legend data-l10n="longtail.wheels">Ruote</legend>
+        <div id="longtail-wheels" class="input-grid"></div>
+      </fieldset>
+      <fieldset>
+        <legend data-l10n="longtail.deck">Piano posteriore</legend>
+        <div id="longtail-deck" class="input-grid"></div>
+      </fieldset>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary>
+        <div id="longtail-geometry" class="input-grid"></div>
+      </details>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.load">Inviluppo di carico (facoltativo)</summary>
+        <div id="longtail-load" class="input-grid"></div>
+      </details>
+      <div class="actions"><button id="longtail-calculate" class="primary" type="submit" data-l10n="longtail.calculate">Calcola longtail</button></div>
+      <p id="longtail-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <p id="longtail-status" role="status"></p>
+      <section id="longtail-result" aria-labelledby="longtail-result-heading" hidden>
+        <h3 id="longtail-result-heading" tabindex="-1" data-l10n="longtail.result">Risultato</h3>
+        <p id="longtail-wheels-summary"></p>
+        <p id="longtail-freshness" aria-live="polite"></p>
+        <p id="longtail-conflict" class="dialog-error" hidden data-l10n="longtail.conflict">Il piano interseca la ruota posteriore: conflitto geometrico, non una configurazione costruibile.</p>
+        <svg id="longtail-plot" class="longtail-plot" role="img" aria-label="Vista laterale dello studio longtail" data-l10n-aria-label="longtail.plot"></svg>
+        <dl class="metrics">
+          <div><dt data-l10n="longtail.metric.wheelbase">Interasse a terra</dt><dd id="longtail-metric-wheelbase">—</dd></div>
+          <div><dt data-l10n="longtail.metric.length">Lunghezza con il piano</dt><dd id="longtail-metric-length">—</dd></div>
+          <div><dt data-l10n="longtail.metric.deckTop">Piano all’asse posteriore</dt><dd id="longtail-metric-deckTop">—</dd></div>
+          <div><dt data-l10n="longtail.metric.overhang">Sbalzo posteriore</dt><dd id="longtail-metric-overhang">—</dd></div>
+          <div><dt data-l10n="longtail.metric.clearance">Distanza ruota–piano</dt><dd id="longtail-metric-clearance">—</dd></div>
+          <div><dt data-l10n="longtail.metric.bb">Altezza BB</dt><dd id="longtail-metric-bb">—</dd></div>
+          <div><dt data-l10n="longtail.metric.trail">Avancorsa</dt><dd id="longtail-metric-trail">—</dd></div>
+          <div><dt data-l10n="longtail.metric.pitch">Inclinazione a terra</dt><dd id="longtail-metric-pitch">—</dd></div>
+        </dl>
+      </section>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.document">Documento dello studio</summary>
+        <p data-l10n="longtail.documentHelp">Salva o riapri lo studio longtail con il suo telaio e il suo piano. Il progetto aperto non cambia.</p>
+        <label><span data-l10n="longtail.open">Apri studio longtail</span><input id="longtail-file" type="file" accept="application/json,.json"></label>
+        <div class="actions">
+          <button id="longtail-save" type="button" disabled data-l10n="longtail.save">Salva studio longtail</button>
+          <button id="longtail-export-svg" type="button" disabled data-l10n="longtail.exportSvg">Scarica vista SVG</button>
+        </div>
+      </details>
+      <div class="actions"><button id="longtail-close" type="button" data-l10n="common.close">Chiudi</button></div>
+    </form>
+  </dialog>
   <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
     <form>
       <h2 id="bakfiets-title" data-l10n="bakfiets.title">Studio cargo a passo lungo</h2>
@@ -1775,6 +1884,88 @@
         <button id="wizard-skip" type="button" data-l10n="wizard.skip">Salta</button>
         <button id="wizard-next" class="primary" type="submit" data-l10n="wizard.next">Avanti</button>
         <button id="wizard-confirm" class="primary" type="button" data-l10n="wizard.confirm">Crea progetto</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="bike-wizard" aria-labelledby="bike-wizard-title" aria-describedby="bike-wizard-intro">
+    <form id="bike-wizard-form">
+      <h2 id="bike-wizard-title" data-l10n="bikeWizard.title">Wizard bici</h2>
+      <ol id="bike-wizard-progress" class="wizard-progress" aria-label="Passaggi" data-l10n-aria-label="bikeWizard.progress"></ol>
+      <p id="bike-wizard-step" class="wizard-step" tabindex="-1"></p>
+      <p id="bike-wizard-intro" data-l10n="bikeWizard.intro">Il progetto aperto non cambia finché non confermi il riepilogo. Annulla chiude il wizard senza modifiche.</p>
+      <section id="bike-wizard-use" hidden>
+        <fieldset>
+          <legend data-l10n="bikeWizard.useLegend">Uso della bici</legend>
+          <div id="bike-wizard-uses" class="wizard-choices"></div>
+        </fieldset>
+        <fieldset id="bike-wizard-minivelo" hidden>
+          <legend data-l10n="bikeWizard.wheelLegend">Ruote del minivelo</legend>
+          <div id="bike-wizard-wheels" class="wizard-choices wizard-inline"></div>
+          <p data-l10n="bikeWizard.miniveloNote">Telaio rigido con ruote da 20 pollici: non è una bici pieghevole. Le ruote ridotte abbassano il movimento centrale; verifica altezza BB e forcella nel progetto.</p>
+        </fieldset>
+        <p id="bike-wizard-special" class="wizard-note" hidden></p>
+        <label for="bike-wizard-name" data-l10n="project.name">Nome del progetto</label>
+        <input id="bike-wizard-name" maxlength="120" type="text">
+      </section>
+      <section id="bike-wizard-topology" hidden>
+        <fieldset>
+          <legend data-l10n="bikeWizard.topologyLegend">Affina la topologia</legend>
+          <p id="bike-wizard-topology-default"></p>
+          <div id="bike-wizard-topologies" class="wizard-choices"></div>
+        </fieldset>
+      </section>
+      <section id="bike-wizard-rider" hidden>
+        <fieldset>
+          <legend data-l10n="bikeWizard.bodyLegend">Misure del corpo (mm)</legend>
+          <p data-l10n="bikeWizard.bodyHelp">Tutte facoltative. Il nuovo progetto parte senza profilo: le misure del progetto aperto non vengono copiate se non lo chiedi.</p>
+          <p class="protocol-note" data-l10n="riderProfile.protocol">Metodi di misura: protocollo BikeCraft v1, da validare. Non è il protocollo di un servizio di bike fitting.</p>
+          <div id="bike-wizard-copy-row" hidden>
+            <button id="bike-wizard-copy-profile" type="button" data-l10n="bikeWizard.copyProfile">Usa profilo ciclista corrente</button>
+            <small id="bike-wizard-copy-help" data-l10n="bikeWizard.copyHelp">Copia nei campi le misure del corpo, la preferenza di postura e le lunghezze dell’avatar inserite nel progetto aperto. Puoi modificarle prima di confermare.</small>
+          </div>
+          <p id="bike-wizard-copy-status" role="status"></p>
+          <div id="bike-wizard-body-fields" class="body-fields"></div>
+          <label for="bike-wizard-provenance" data-l10n="riderProfile.provenance">Chi ha preso le misure</label>
+          <select id="bike-wizard-provenance">
+            <option value="self_measured" data-l10n="riderProfile.provenance.self_measured">Ciclista da solo</option>
+            <option value="assisted" data-l10n="riderProfile.provenance.assisted">Con un aiuto</option>
+            <option value="fitter" data-l10n="riderProfile.provenance.fitter">Biomeccanico o fitter</option>
+          </select>
+        </fieldset>
+        <details id="bike-wizard-avatar" class="advanced-controls">
+          <summary data-l10n="bikeWizard.avatarLegend">Avanzato · Avatar per lo studio di postura</summary>
+          <p data-l10n="bikeWizard.avatarHelp">Distanze fra centri articolari del manichino dello studio di postura. Non sono misure del bike fitting e non derivano dalle misure del corpo. Inseriscile tutte e cinque oppure lascia vuoto per i valori di esempio.</p>
+          <div class="wizard-fields">
+            <label for="bike-wizard-thigh_mm" data-l10n="fit.axis.thigh_mm">Anca–ginocchio</label><input id="bike-wizard-thigh_mm" type="number" step="any" min="100" max="800" inputmode="decimal">
+            <label for="bike-wizard-shank_mm" data-l10n="fit.axis.shank_mm">Ginocchio–caviglia</label><input id="bike-wizard-shank_mm" type="number" step="any" min="100" max="800" inputmode="decimal">
+            <label for="bike-wizard-torso_mm" data-l10n="fit.axis.torso_mm">Anca–spalla</label><input id="bike-wizard-torso_mm" type="number" step="any" min="120" max="950" inputmode="decimal">
+            <label for="bike-wizard-upper_arm_mm" data-l10n="fit.axis.upper_arm_mm">Spalla–gomito</label><input id="bike-wizard-upper_arm_mm" type="number" step="any" min="80" max="650" inputmode="decimal">
+            <label for="bike-wizard-forearm_mm" data-l10n="fit.axis.forearm_mm">Gomito–presa</label><input id="bike-wizard-forearm_mm" type="number" step="any" min="80" max="650" inputmode="decimal">
+          </div>
+        </details>
+      </section>
+      <section id="bike-wizard-posture" hidden>
+        <fieldset>
+          <legend data-l10n="bikeWizard.postureLegend">Postura desiderata</legend>
+          <p data-l10n="bikeWizard.postureHelp">Preferenza dichiarata, salvata nel profilo. Non adatta la bici e non cambia gli angoli dell’avatar: per confrontare le quote usa poi Ciclista → Fit assistito.</p>
+          <div id="bike-wizard-postures" class="wizard-choices"></div>
+        </fieldset>
+      </section>
+      <section id="bike-wizard-review" hidden>
+        <h3 data-l10n="wizard.review">Riepilogo</h3>
+        <dl id="bike-wizard-summary"></dl>
+        <p id="bike-wizard-review-study" class="wizard-note" hidden></p>
+        <p id="bike-wizard-review-minivelo" class="wizard-note" hidden data-l10n="bikeWizard.review.minivelo">Minivelo a telaio rigido: nessun meccanismo pieghevole è modellato.</p>
+        <p id="bike-wizard-review-posture" data-l10n="bikeWizard.review.posture">Profilo e preferenza di postura non modificano la bici: reach, stack e sella restano quelli della geometria di partenza.</p>
+        <p id="bike-wizard-discard" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
+      </section>
+      <p id="bike-wizard-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <button id="bike-wizard-retry" type="button" hidden data-l10n="wizard.retry">Riprova</button>
+      <div class="actions">
+        <button id="bike-wizard-cancel" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="bike-wizard-back" type="button" hidden data-l10n="wizard.back">Indietro</button>
+        <button id="bike-wizard-next" class="primary" type="submit" hidden data-l10n="wizard.next">Avanti</button>
+        <button id="bike-wizard-confirm" class="primary" type="button" hidden data-l10n="bikeWizard.confirm">Conferma e crea</button>
       </div>
     </form>
   </dialog>

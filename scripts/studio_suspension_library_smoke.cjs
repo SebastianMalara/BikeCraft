@@ -13,10 +13,10 @@ const make = compression => JSON.parse(execFileSync(python,['-c',
 (async () => {
   const zoom = process.env.BIKECRAFT_SUSPENSION_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-fork-')) : null;
-  const browser = zoom ? await chromium.launchPersistentContext(profile,{channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome',viewport:null,args:['--window-size=1440,1000']})
+  const browser = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome',viewport:null,args:['--window-size=1440,1000']})
     : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    const page=zoom ? browser.pages()[0] : await browser.newPage({viewport:{width:390,height:844}});
+    const page=zoom ? browser.pages()[0] : await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     if (zoom) {await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
     await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{window.__forkPreview=e.detail;window.__forkCount=(window.__forkCount||0)+1;}));
     await page.goto(base);await page.waitForFunction(()=>window.__forkPreview && !document.querySelector('#save').disabled);

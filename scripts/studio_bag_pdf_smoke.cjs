@@ -78,7 +78,7 @@ async function main() {
   const zoom = process.env.BIKECRAFT_BAG_PDF_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-bottle-')) : null;
   const browser = zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
-  const context = zoom ? await chromium.launchPersistentContext(profile, {
+  const context = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', 
     channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', viewport:null, args:['--window-size=1440,1000'],
   }) : null;
   try {
@@ -91,7 +91,7 @@ async function main() {
       assert.deepEqual(await page.evaluate(() => [innerWidth,devicePixelRatio]), [720,2]);
     } else {
       for (const width of [1100,390]) {
-        const page = await browser.newPage({viewport:{width,height:844}});
+        const page = await browser.newPage({locale: 'it-IT', viewport:{width,height:844}});
         await exercise(page);
         await page.close();
       }

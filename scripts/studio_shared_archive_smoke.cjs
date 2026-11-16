@@ -66,7 +66,7 @@ async function main() {
   const zoom = process.env.BIKECRAFT_SHARED_ARCHIVE_ZOOM === '1';
   const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-archive-')) : null;
   const browser = zoom ? null : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
-  const context = zoom ? await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:null,args:['--window-size=1440,1000']}) : null;
+  const context = zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:'chrome',viewport:null,args:['--window-size=1440,1000']}) : null;
   try {
     if (zoom) {
       const page=context.pages()[0]; await page.goto('chrome://settings/');
@@ -76,7 +76,7 @@ async function main() {
       assert.deepEqual(await page.evaluate(() => [innerWidth,devicePixelRatio]),[720,2]);
     } else {
       for (const width of [1100,390]) {
-        const page=await browser.newPage({viewport:{width,height:844}}); await exercise(page); await page.close();
+        const page=await browser.newPage({locale: 'it-IT', viewport:{width,height:844}}); await exercise(page); await page.close();
       }
     }
     console.log('Shared archive browser witness passed.');

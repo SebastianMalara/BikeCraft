@@ -40,6 +40,8 @@ ASSETS = {
     "/messages-pt.js": ("messages-pt.js", "text/javascript; charset=utf-8"),
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
+    "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
+    "/rider-profile.js": ("rider-profile.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
     "/fit.js": ("fit.js", "text/javascript; charset=utf-8"),
@@ -80,6 +82,8 @@ ASSETS = {
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/topology-presets.js": ("topology-presets.js", "text/javascript; charset=utf-8"),
     "/topology-preset-ui.js": ("topology-preset-ui.js", "text/javascript; charset=utf-8"),
+    "/longtail.js": ("longtail.js", "text/javascript; charset=utf-8"),
+    "/longtail-preset.js": ("longtail-preset.js", "text/javascript; charset=utf-8"),
     "/frame-connectivity.js": ("frame-connectivity.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -651,11 +655,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                                                         source_job_id=payload.get('source_job_id'), **options)))
                     return
                 if self.path == "/api/project-wizard":
-                    if set(payload) - {'action', 'draft', 'answers', 'move'} or 'action' not in payload:
+                    if set(payload) - {'action', 'draft', 'answers', 'move', 'version'} or 'action' not in payload:
                         raise ValueError('Richiesta della procedura guidata non valida.')
                     from .project_wizard import wizard_action
                     self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
-                                                  answers=payload.get('answers'), move=payload.get('move', 'stay')))
+                                                  answers=payload.get('answers'), move=payload.get('move', 'stay'),
+                                                  version=payload.get('version', 1)))
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),

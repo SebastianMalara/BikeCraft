@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const base=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
- const context=await browser.newContext({acceptDownloads:true});const page=await context.newPage();
+ const context=await browser.newContext({locale: 'it-IT', acceptDownloads:true});const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
    window.__sequence=0;document.addEventListener('bikecraft:preview',({detail})=>{window.__preview=detail;window.__sequence++;});

@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE = Path(__import__("os").environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
+SOURCE_CONFIG = ROOT / "static_demo" / "privacy-config.json"
+
+
+def load_build_module():
+    path = ROOT / "scripts" / "build_static_bundle.py"
+    spec = importlib.util.spec_from_file_location("bikecraft_build_static_bundle", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def collect_source_storage_keys() -> set[str]:
+    return {
+        "bikecraft:preferences:v1",
+        "bikecraft:component-library:v1",
+        "bikecraft.construction.columns.v1",
+        "bikecraft:visibility-defaults:v1",
+        "bikecraft:studio-builds:v1",
+        "bikecraft.palettes",
+        "bikecraft-static-demo-archive-v1",
+    }
+
+
+def test_privacy_config_is_an_incomplete_template():
+    config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
+    assert config["format"] == "bikecraft-privacy-config-v1"
+    assert config["policy"]["status"] == "draft"
+    for section in ("controller", "hosting"):
+        for key, value in config[section].items():
+            assert value is None, f"{section}.{key} must stay undefined in the template"
+    module = load_build_module()
+    _config, meta = module.load_privacy_config(ROOT)
+    assert meta["complete"] is False
+    assert meta["policy_status"] == "draft"
+    assert meta["missing_fields"] >= 10
+
+
+def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
+    module = load_build_module()
+    config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
+    config["policy"]["status"] = "final"
+    path = tmp_path / "privacy-config.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(module.BuildError):
+        module.load_privacy_config(ROOT, str(path))
+
+    config["controller"] = {
+        "name": "Test controller", "address": "Test address", "email": "privacy@test.invalid",
+        "pec": None, "privacy_contact": None,
+    }
+    config["hosting"] = {
+        "provider": "Test hosting", "role": "Processor", "server_location": "Test region",
+        "logs_enabled": False, "logs_fields": None, "logs_retention": None,
+        "privacy_url": "https://hosting.test.invalid/privacy", "dpa": True,
+    }
+    config["policy"].update({
+        "version": "1.0", "updated_at": "2026-01-01", "effective_at": "2026-01-01",
+    })
+    path.write_text(json.dumps(config), encoding="utf-8")
+    _config, meta = module.load_privacy_config(ROOT, str(path))
+    assert meta["complete"] is True
+
+
+def test_privacy_sources_cover_real_storage_keys():
+    privacy = (ROOT / "static_demo" / "privacy.js").read_text(encoding="utf-8")
+    source = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "bikecraft" / "studio_assets").glob("*.js"))
+    source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
+    keys = collect_source_storage_keys()
+    for key in keys:
+        assert key in source, f"storage key disappeared from the source: {key}"
+        assert key in privacy, f"privacy inventory misses {key}"
+
+
+def test_privacy_translations_cover_all_page_keys():
+    privacy = (ROOT / "static_demo" / "privacy.js").read_text(encoding="utf-8")
+    html = (ROOT / "static_demo" / "privacy.html").read_text(encoding="utf-8")
+    html_keys = set(re.findall(r'data-i18n="([^"]+)"', html))
+    for language in ("it", "en", "de", "es", "fr", "pt"):
+        block = privacy.split(f"    {language}: {{", 1)[1].split("\n    },", 1)[0]
+        keys = set(re.findall(r"^      ([A-Za-z][A-Za-z0-9]*):", block, re.M))
+        assert html_keys <= keys, f"{language} misses {sorted(html_keys - keys)}"
+
+
+def test_privacy_assets_have_no_remote_scripts_or_styles():
+    for name in ("privacy.html", "index.html"):
+        path = ROOT / "static_demo" / name if name == "privacy.html" else None
+        if path is None:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r'<(?:script|link)\b[^>]*(?:src|href)="(https?://[^"]+)"', text):
+            pytest.fail(f"{name} loads a remote script/style: {match.group(1)}")
+
+
+def test_bundle_has_no_tracker_or_geolocation_api():
+    if not BUNDLE.is_dir():
+        pytest.skip(f"Bundle not built: {BUNDLE}")
+    markers = (
+        "google-analytics.com", "googletagmanager.com", "doubleclick.net",
+        "facebook.net", "hotjar", "mixpanel", "segment.io", "fingerprintjs",
+        "navigator.geolocation", "sendBeacon",
+    )
+    for path in BUNDLE.rglob("*"):
+        if path.suffix not in {".js", ".html", ".mjs"}:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker not in text, f"{path.relative_to(BUNDLE)} contains {marker}"
+
+
+def test_private_bundle_contains_privacy_page_and_draft_notice():
+    if not BUNDLE.is_dir():
+        pytest.skip(f"Bundle not built: {BUNDLE}")
+    for name in ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json"):
+        assert (BUNDLE / name).is_file(), name
+    index = (BUNDLE / "index.html").read_text(encoding="utf-8")
+    assert 'href="privacy.html"' in index
+    assert "static-demo-privacy-link" in index
+    privacy = (BUNDLE / "privacy.html").read_text(encoding="utf-8")
+    assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
+    assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
+    config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
+    assert config["policy"]["status"] == "draft"
+    assert config["controller"]["name"] is None
+    assert config["hosting"]["provider"] is None
+    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["privacy"]["page"] == "privacy.html"
+    assert manifest["privacy"]["complete"] is False
+    assert manifest["privacy"]["missing_fields"] > 0
+    assert "setItem" not in (BUNDLE / "privacy.js").read_text(encoding="utf-8")

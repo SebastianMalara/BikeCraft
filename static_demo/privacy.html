@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>Privacy e dati locali · BikeCraft Studio</title>
+  <link rel="stylesheet" href="privacy.css">
+</head>
+<body>
+  <a class="back-link" href="index.html" data-i18n="back">Torna a Studio</a>
+  <main>
+    <header class="page-header">
+      <p class="kicker" data-i18n="kicker">BikeCraft Studio · modalità web statica</p>
+      <h1 data-i18n="title">Privacy e dati locali</h1>
+      <p class="lede" data-i18n="lede">Questa copia di BikeCraft Studio funziona interamente nel browser. Non ci sono account, analytics, cookie di profilazione, fingerprinting o geolocalizzazione IP.</p>
+      <nav class="language-nav" aria-label="Lingua della pagina">
+        <a href="?lang=it" data-lang-link="it" lang="it">Italiano</a>
+        <a href="?lang=en" data-lang-link="en" lang="en">English</a>
+        <a href="?lang=de" data-lang-link="de" lang="de">Deutsch</a>
+        <a href="?lang=es" data-lang-link="es" lang="es">Español</a>
+        <a href="?lang=fr" data-lang-link="fr" lang="fr">Français</a>
+        <a href="?lang=pt" data-lang-link="pt" lang="pt">Português</a>
+      </nav>
+      <p id="language-note" class="language-note" hidden></p>
+    </header>
+
+    <div id="policy-state" class="notice notice-draft" role="status">
+      <strong data-i18n="draftTitle">Informativa provvisoria</strong>
+      <p data-i18n="draftBody">I dati del titolare del trattamento e del fornitore di hosting non sono ancora configurati. Questa pagina descrive il funzionamento tecnico della demo, ma non è una privacy policy completa.</p>
+      <p id="missing-intro" class="missing-intro" data-i18n="missingIntro">Campi da definire prima di considerare completa l'informativa:</p>
+      <ul id="missing-fields" class="missing-fields"></ul>
+    </div>
+
+    <section aria-labelledby="summary-title">
+      <h2 id="summary-title" data-i18n="summaryTitle">In breve</h2>
+      <ul class="summary-grid">
+        <li data-i18n="summaryNoTracking">Nessun tracker, analytics, pixel pubblicitario, profilazione o fingerprinting.</li>
+        <li data-i18n="summaryNoCookies">Nessun cookie impostato da questa demo; nessun banner di consenso perché non c'è tracciamento.</li>
+        <li data-i18n="summaryLocal">Progetti, misure e preferenze restano nel browser o nei file JSON che scarichi.</li>
+        <li data-i18n="summaryNoUpload">Nessun upload di progetti o misure: le richieste di rete sono solo file statici in GET.</li>
+        <li data-i18n="summaryNoGeo">Nessuna geolocalizzazione e nessuna lookup geo-IP.</li>
+      </ul>
+    </section>
+
+    <section id="storage" aria-labelledby="storage-title">
+      <h2 id="storage-title" data-i18n="storageTitle">Dati salvati sul dispositivo</h2>
+      <p data-i18n="storageIntro">Queste chiavi sono usate dal codice della demo. La tabella descrive finalità, durata e come eliminarle. I nomi delle chiavi sono tecnici; i valori non vengono mostrati qui.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="thKey">Chiave</th>
+              <th scope="col" data-i18n="thArea">Area</th>
+              <th scope="col" data-i18n="thPurpose">Finalità</th>
+              <th scope="col" data-i18n="thDuration">Durata</th>
+              <th scope="col" data-i18n="thRemove">Come eliminare</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-storage-row data-key="bikecraft:preferences:v1" data-area="local">
+              <td><code>bikecraft:preferences:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="prefsPurpose">Preferenze dell'interfaccia: lingua, vista iniziale, griglia, carta, unità, font e DPI.</td>
+              <td data-i18n="prefsDuration">Fino a cancellazione o modifica delle preferenze.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:preferences:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft:component-library:v1" data-area="local">
+              <td><code>bikecraft:component-library:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="libraryPurpose">Parti e componenti salvati dall'utente nella libreria locale.</td>
+              <td data-i18n="libraryDuration">Fino a cancellazione o sostituzione della libreria.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:component-library:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft.construction.columns.v1" data-area="local">
+              <td><code>bikecraft.construction.columns.v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="columnsPurpose">Colonne scelte per l'esportazione della tabella di costruzione.</td>
+              <td data-i18n="columnsDuration">Fino a cancellazione o nuova scelta delle colonne.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft.construction.columns.v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft:visibility-defaults:v1" data-area="local">
+              <td><code>bikecraft:visibility-defaults:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="visibilityPurpose">Preferenze di visibilità delle parti del disegno.</td>
+              <td data-i18n="visibilityDuration">Fino a cancellazione o ripristino dei valori predefiniti.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:visibility-defaults:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft-static-demo-archive-v1" data-area="local">
+              <td><code>bikecraft-static-demo-archive-v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="archivePurpose">Revisioni dei progetti archiviate in questa demo, incluso il documento e i dati del ciclista salvati nel progetto.</td>
+              <td data-i18n="archiveDuration">Fino a cancellazione; massimo 24 revisioni o 4 MB.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft-static-demo-archive-v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft.palettes" data-area="session">
+              <td><code>bikecraft.palettes</code></td>
+              <td data-i18n="areaSession">sessionStorage</td>
+              <td data-i18n="palettesPurpose">Posizione e pannelli aperti delle palette, solo per mantenere il layout durante la sessione.</td>
+              <td data-i18n="palettesDuration">Fino alla chiusura della scheda o del browser.</td>
+              <td><span data-i18n="removeSession">Chiudendo la scheda, da questa pagina o dai dati del sito.</span> <button type="button" class="clear-key" data-key="bikecraft.palettes" data-area="session" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft:studio-builds:v1" data-area="local">
+              <td><code>bikecraft:studio-builds:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="buildsPurpose">Stato di vecchie generazioni 3D. In questa demo la generazione 3D è disattivata e la chiave non viene usata.</td>
+              <td data-i18n="buildsDuration">Solo se presente da una versione precedente; non viene scritta da questa demo.</td>
+              <td><span data-i18n="removeUnused">Può essere eliminata da questa pagina; non serve al funzionamento.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-builds:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="actual-card">
+        <h3 data-i18n="actualTitle">Rilevato ora in questo browser</h3>
+        <p id="actual-intro" data-i18n="actualIntro">Lettura delle sole chiavi con prefisso BikeCraft. Vengono mostrati nomi e dimensioni, non i contenuti.</p>
+        <p id="actual-summary" class="actual-summary"></p>
+        <ul id="actual-list" class="actual-list"></ul>
+        <p id="actual-empty" class="muted" hidden data-i18n="actualEmpty">Nessun dato BikeCraft rilevato in questo browser.</p>
+        <div class="clear-actions">
+          <button id="clear-all" type="button" class="danger" hidden data-i18n="clearAll">Elimina tutti i dati BikeCraft di questa demo</button>
+        </div>
+        <p id="storage-status" class="status" role="status" aria-live="polite"></p>
+        <p class="muted" data-i18n="storageNoOther">Non vengono usati cookie, IndexedDB, Cache Storage o Service Worker. Il controllo qui sopra elenca anche eventuali cache o Service Worker presenti nell'origine.</p>
+        <p class="muted" data-i18n="storageHttpCache">La cache HTTP del browser può conservare i file statici secondo le impostazioni del browser; non contiene dati di progetto e non è gestita dall'app.</p>
+        <ul id="other-storage" class="actual-list"></ul>
+      </div>
+
+      <p class="muted" data-i18n="storageBrowser">Per eliminare tutto, usa anche i controlli del browser: Impostazioni → Privacy e sicurezza → Cookie e dati dei siti. La rimozione dei dati del sito elimina anche l'archivio e le preferenze di Studio per questa origine.</p>
+    </section>
+
+    <section id="project-data" aria-labelledby="project-title">
+      <h2 id="project-title" data-i18n="projectTitle">Progetti, misure e file</h2>
+      <p data-i18n="projectBody1">Il documento del progetto, le quote e le misure del ciclista restano nella memoria della scheda. Non vengono inviati a un server: questa demo non ha un'API di salvataggio.</p>
+      <p data-i18n="projectBody2">Apri e Salva JSON leggono e scrivono file sul tuo dispositivo. L'archivio progetti usa localStorage e resta su questo browser. La copia cifrata viene creata localmente e il file scaricato resta sotto il tuo controllo.</p>
+      <p data-i18n="projectBody3">Se elimini i dati del sito, perdi l'archivio locale e le preferenze non esportate. Scarica i JSON che vuoi conservare.</p>
+    </section>
+
+    <section id="requests" aria-labelledby="requests-title">
+      <h2 id="requests-title" data-i18n="requestsTitle">Richieste di rete e log dell'hosting</h2>
+      <div class="two-col">
+        <div>
+          <h3 data-i18n="requestsLocalTitle">Dati locali</h3>
+          <p data-i18n="requestsLocalBody">Restano nel browser: progetto, misure, preferenze, archivio e cronologia della sessione. Non compaiono nei log del server.</p>
+        </div>
+        <div>
+          <h3 data-i18n="requestsServerTitle">Richieste e log del server</h3>
+          <p data-i18n="requestsServerBody">Le uniche richieste di rete sono GET di file statici (HTML, JavaScript, CSS, JSON di configurazione e WASM). Non ci sono POST, upload o chiamate API.</p>
+          <p data-i18n="requestsIncludedServer">Il server statico incluso non registra le richieste. Un hosting esterno può registrare IP, data e ora, URL, user-agent e codice di risposta secondo la propria configurazione.</p>
+          <p data-i18n="requestsNoGeo">La demo non fa lookup geo-IP e non usa l'IP per profilazione. L'hosting può comunque vedere l'IP nella normale richiesta HTTP.</p>
+        </div>
+      </div>
+      <p class="muted" data-i18n="requestsThirdParty">Questa pagina non carica risorse da terze parti. I link alle fonti si aprono solo se li clicchi.</p>
+    </section>
+
+    <section id="controller" aria-labelledby="controller-title">
+      <h2 id="controller-title" data-i18n="controllerTitle">Titolare del trattamento e contatti</h2>
+      <p data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati dalla demo.</p>
+      <dl class="details">
+        <dt data-i18n="controllerName">Titolare</dt><dd><span data-config="controller.name">Da definire</span></dd>
+        <dt data-i18n="controllerAddress">Indirizzo</dt><dd><span data-config="controller.address">Da definire</span></dd>
+        <dt data-i18n="controllerEmail">Email privacy</dt><dd><a data-config-link="controller.email" data-config="controller.email">Da definire</a></dd>
+        <dt data-i18n="controllerPec">PEC</dt><dd><span data-config="controller.pec">Da definire</span></dd>
+        <dt data-i18n="controllerContact">Contatto privacy</dt><dd><span data-config="controller.privacy_contact">Da definire</span></dd>
+      </dl>
+    </section>
+
+    <section id="hosting" aria-labelledby="hosting-title">
+      <h2 id="hosting-title" data-i18n="hostingTitle">Fornitore di hosting</h2>
+      <p data-i18n="hostingIntro">Il fornitore che serve questa cartella statica può trattare i log delle richieste. Compila i campi in privacy-config.json prima di pubblicare una policy completa.</p>
+      <dl class="details">
+        <dt data-i18n="hostingProvider">Fornitore</dt><dd><span data-config="hosting.provider">Da definire</span></dd>
+        <dt data-i18n="hostingRole">Ruolo</dt><dd><span data-config="hosting.role">Da definire</span></dd>
+        <dt data-i18n="hostingLocation">Sede o regione del server</dt><dd><span data-config="hosting.server_location">Da definire</span></dd>
+        <dt data-i18n="hostingLogs">Log delle richieste</dt><dd><span data-config="hosting.logs_enabled">Da definire</span></dd>
+        <dt data-i18n="hostingLogFields">Campi registrati</dt><dd><span data-config="hosting.logs_fields">Da definire</span></dd>
+        <dt data-i18n="hostingRetention">Conservazione dei log</dt><dd><span data-config="hosting.logs_retention">Da definire</span></dd>
+        <dt data-i18n="hostingPrivacy">Informativa del fornitore</dt><dd><a data-config-link="hosting.privacy_url" data-config="hosting.privacy_url">Da definire</a></dd>
+        <dt data-i18n="hostingDpa">Accordo sul trattamento</dt><dd><span data-config="hosting.dpa">Da definire</span></dd>
+      </dl>
+    </section>
+
+    <section id="rights" aria-labelledby="rights-title">
+      <h2 id="rights-title" data-i18n="rightsTitle">Perché, consenso e diritti</h2>
+      <p data-i18n="rightsBody">L'archiviazione locale è usata per fornire le funzioni richieste (preferenze, archivio, libreria e layout di sessione) o per conservare dati che restano sul tuo dispositivo. Non viene usata per analytics, profilazione o pubblicità.</p>
+      <p data-i18n="rightsNoBanner">Poiché non ci sono cookie di profilazione, tracker o altri strumenti di tracciamento, questa modalità non mostra un banner di consenso. L'informativa è questa pagina, raggiungibile anche dal link fisso in Studio.</p>
+      <p data-i18n="rightsFuture">Qualsiasi futura introduzione di analytics o tracciamento non sarebbe coperta da questa modalità e richiederebbe una valutazione e, se necessario, un consenso preventivo.</p>
+      <p data-i18n="rightsContact">Per esercitare i diritti previsti dagli articoli 15-22 del GDPR, usa i contatti del titolare quando configurati. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</p>
+    </section>
+
+    <section id="status" aria-labelledby="status-title">
+      <h2 id="status-title" data-i18n="statusTitle">Stato di questa informativa</h2>
+      <p id="status-line" data-i18n="statusDraft">Stato: provvisoria. Titolare, hosting o versione non sono definiti.</p>
+      <dl class="details">
+        <dt data-i18n="statusVersion">Versione</dt><dd><span id="policy-version">Da definire</span></dd>
+        <dt data-i18n="statusUpdated">Ultimo aggiornamento</dt><dd><span id="policy-updated">Da definire</span></dd>
+        <dt data-i18n="statusEffective">Decorrenza</dt><dd><span id="policy-effective">Da definire</span></dd>
+      </dl>
+      <p class="muted" data-i18n="statusNote">La presenza dei campi non sostituisce una verifica legale. La policy è completa solo quando titolare, hosting e date sono definiti e la versione è approvata.</p>
+    </section>
+
+    <section id="sources" aria-labelledby="sources-title">
+      <h2 id="sources-title" data-i18n="sourcesTitle">Fonti</h2>
+      <ul class="sources">
+        <li><a href="https://www.garanteprivacy.it/faq/Cookie" target="_blank" rel="noopener noreferrer" data-i18n="sourceFaq">Garante Privacy — FAQ Cookie</a></li>
+        <li><a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" target="_blank" rel="noopener noreferrer" data-i18n="sourceGuidelines">Garante Privacy — Linee guida cookie e altri strumenti di tracciamento (10 giugno 2021)</a></li>
+      </ul>
+      <p class="muted" data-i18n="sourcesNote">Riferimenti informativi, non un parere legale. Le traduzioni di cortesia non sostituiscono la versione italiana.</p>
+    </section>
+
+    <footer>
+      <p data-i18n="footer">BikeCraft Studio · demo statica · nessun tracker, nessun cookie di profilazione.</p>
+      <p><a href="index.html" data-i18n="back">Torna a Studio</a></p>
+    </footer>
+  </main>
+  <script src="privacy.js" defer></script>
+</body>
+</html>

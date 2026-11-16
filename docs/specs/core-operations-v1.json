@@ -333,6 +333,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.longtail",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "configuration"],
+      "optional_payload_fields": [],
+      "result": "read-only longtail cargo deck geometry, mixed-wheel ground proportions, tire clearance and side-view polylines",
+      "fixtures": ["../../../../examples/longtail-559-406-frame.json", "../../../../examples/longtail-559-406-study.json"],
+      "independent_proof": "Both declared tires share one ground plane. Deck height, rear overhang, wheelbase and the minimum tire/deck gap are checked against closed-form values; a deck ahead of the bottom bracket is rejected as a long-john layout.",
+      "proof_suite": "tests/test_cargo_longtail.py",
+      "tests": ["test_longtail_geometry_and_mixed_wheels", "test_assembly_wheels_govern_mixed_bsd", "test_tire_conflict_is_reported_without_faking_a_build", "test_front_deck_and_invalid_configuration_are_rejected", "test_long_john_remains_a_separate_two_axis_study", "test_cli_mcp_and_svg_export"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "project.tandem",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

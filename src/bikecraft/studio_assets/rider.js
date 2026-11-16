@@ -461,7 +461,12 @@ export function bindRider({
   }
   get("save").addEventListener("click", () => { if (report?.status === "ready") void persist(report.configuration); });
   get("remove").addEventListener("click", () => void persist(null));
-  get("close").addEventListener("click", () => dialog.close());
+  // The dialog's own close restores focus at once but fires "close" later; closing the palette in the
+  // same task keeps focus, palette and study consistent for the next action.
+  get("close").addEventListener("click", () => {
+    dialog.close();
+    if (panel.open) panel.open = false;
+  });
   dialog.addEventListener("close", () => {
     ticket++;
     clearTimeout(timer);

@@ -1,0 +1,87 @@
+/* Static demo: the WASM editor stays, host-only CAD controls do not. */
+#build,
+#build-feedback,
+#build-dialog,
+#build-options,
+#open-cad-preview,
+#cad-preview-dialog,
+#tandem-build,
+#bakfiets-build,
+#beam-study-build,
+#tandem-freecad-build,
+#bakfiets-freecad-build,
+#build-fcstd,
+#build-step {
+  display: none !important;
+}
+
+.static-demo-banner {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  max-width: 30rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #8a6d3b;
+  border-radius: 0.55rem;
+  background: #fff8e5;
+  color: #3d2f12;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  font: 0.82rem/1.35 system-ui, sans-serif;
+}
+
+.static-demo-banner strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .static-demo-banner {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    max-width: none;
+  }
+}
+
+.topbar-tools .static-demo-privacy-link,
+.topbar-tools .static-demo-help-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--shell-line, #263650);
+  border-radius: 5px;
+  color: var(--shell-text, #e6ecf6);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar-tools .static-demo-privacy-link:hover,
+.topbar-tools .static-demo-help-link:hover {
+  border-color: #3a4d6b;
+  background: #1b2a42;
+}
+
+.topbar-tools .static-demo-privacy-link:focus-visible,
+.topbar-tools .static-demo-help-link:focus-visible {
+  outline: 2px solid var(--signal, #8fb0ff);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .topbar-tools .static-demo-privacy-link,
+  .topbar-tools .static-demo-help-link {
+    padding-inline: 7px;
+    font-size: 0.78rem;
+  }
+}
+
+.static-demo-banner a {
+  color: #14508f;
+  font-weight: 700;
+}

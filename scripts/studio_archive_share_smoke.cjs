@@ -13,7 +13,7 @@ async function main() {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-archive-share-'));
   try {
-    const page = await browser.newPage({viewport:{width:process.env.BIKECRAFT_ARCHIVE_SHARE_MOBILE === '1' ? 390 : 1100,height:850}});
+    const page = await browser.newPage({locale: 'it-IT', viewport:{width:process.env.BIKECRAFT_ARCHIVE_SHARE_MOBILE === '1' ? 390 : 1100,height:850}});
     await page.addInitScript(() => document.addEventListener('bikecraft:preview', event => {
       window.__archiveSharePreview = event.detail;
       window.__archiveShareCount = (window.__archiveShareCount || 0) + 1;

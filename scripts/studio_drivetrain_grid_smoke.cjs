@@ -377,8 +377,8 @@ async function witness(page, mode) {
     const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-grid-')) : null;
     const browser = zoom ? null : await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
     const context = zoom
-      ? await chromium.launchPersistentContext(profile, {channel: 'chrome', viewport: null, args: ['--window-size=1440,1000']})
-      : await browser.newContext({viewport: {width: mode === 'mobile' ? 390 : 1100, height: 844}, hasTouch: mode === 'mobile'});
+      ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null, args: ['--window-size=1440,1000']})
+      : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1100, height: 844}, hasTouch: mode === 'mobile'});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
       if (zoom) {

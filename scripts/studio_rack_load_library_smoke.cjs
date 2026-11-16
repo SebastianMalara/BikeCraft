@@ -54,8 +54,8 @@ async function exercise(page){
 }
 (async()=>{const zoom=process.env.BIKECRAFT_RACK_LOAD_ZOOM==='1',profile=zoom?fs.mkdtempSync(path.join(os.tmpdir(),'bikecraft-rack-load-')):null;
  const browser=zoom?null:await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
- const context=zoom?await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:null,args:['--window-size=1440,1000']}):null;
+ const context=zoom?await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:'chrome',viewport:null,args:['--window-size=1440,1000']}):null;
  try{if(zoom){const page=context.pages()[0];await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));await exercise(page);assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);}
- else for(const width of [1100,390]){const page=await browser.newPage({viewport:{width,height:844}});await exercise(page);await page.close();}
+ else for(const width of [1100,390]){const page=await browser.newPage({locale: 'it-IT', viewport:{width,height:844}});await exercise(page);await page.close();}
  console.log('Rack load preset browser witness passed.');}finally{if(context)await context.close();if(browser)await browser.close();if(profile)fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

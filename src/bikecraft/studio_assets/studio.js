@@ -4,6 +4,8 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindProjectWizard} from "./project-wizard.js";
+import {bindBikeWizard} from "./bike-wizard.js";
+import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
@@ -23,6 +25,8 @@ import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
 import {bindTandem} from "./tandem.js";
+import {bindLongtail} from "./longtail.js";
+import {LONGTAIL_PRESET} from "./longtail-preset.js";
 import {bindBeamStudy} from "./beam-study.js";
 import {bindBakfiets} from "./bakfiets.js";
 import {bindSteering} from "./steering.js";
@@ -257,9 +261,11 @@ function disclosure(id, copy, icon, open = false) {
   palettes.register(panel, copy);
   return content;
 }
+// Topologia is the first category: the frame family is chosen before its dimensions.
+// The bike wizard opens from the project toolbar, not from the dock.
+const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
 const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
 const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
-const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
 // Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
 topologyPanel.append(...$("#topology-staging").children);
 $("#topology-staging").remove();
@@ -454,6 +460,56 @@ const tandem = bindTandem({
     }
   },
 });
+// Longtail (rear cargo) study: its own frame and deck, computed by the core (native or WASM).
+const longtail = bindLongtail({
+  entry: $("#topology-study-longtail"), dialog: $("#longtail-dialog"),
+  currentDocument: () => documentState, download, preset: () => LONGTAIL_PRESET,
+  request: async (payload) => {
+    try {
+      return await core.request(++revision, {operation:"project.longtail", payload, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  geometry: async (payload) => {
+    try {
+      // A transforming operation returns a preview of the edited study frame; only its document is used.
+      return await core.request(++revision, {operation:"project.geometry", payload, view:"side"});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+});
+// Topologia lists the special-frame studies next to (not among) the frame presets. Tandem and long
+// john reuse their real dialogs; in the static web demo they need the local service, so they are shown
+// as available in the local copy instead of pretending to work.
+let staticDemo = false;
+const topologyStudies = [
+  [$("#topology-study-tandem"), $("#open-tandem"), $("#tandem-dialog"), $("#topology-study-tandem-local")],
+  [$("#topology-study-longjohn"), $("#open-bakfiets"), $("#bakfiets-dialog"), $("#topology-study-longjohn-local")],
+];
+let topologyStudyOpener;
+for (const [button, entry, dialog] of topologyStudies) {
+  button.addEventListener("click", () => {
+    if (button.disabled || entry.disabled) return;
+    topologyStudyOpener = button;
+    entry.click();
+  });
+  // The study's own close handler focuses its cockpit entry; hand focus back to Topologia instead.
+  dialog.addEventListener("close", () => {
+    if (topologyStudyOpener !== button) return;
+    topologyStudyOpener = undefined;
+    setTimeout(() => { if (!dialog.open && button.isConnected) button.focus(); });
+  });
+}
+function syncTopologyStudies() {
+  for (const [button, entry, , note] of topologyStudies) {
+    button.disabled = staticDemo || entry.disabled;
+    note.hidden = !staticDemo;
+  }
+}
 const powerUnitEntry = document.createElement("details");
 powerUnitEntry.className = "advanced-controls";
 powerUnitEntry.innerHTML = '<summary data-l10n="special.power.entry">Motore e gearbox</summary><button type="button" id="open-power-unit" data-l10n="special.power.open" disabled>Studia gruppo e batteria</button>';
@@ -529,8 +585,15 @@ const rider = bindRider({
       throw error;
     }
   },
+  // The posture study edits the avatar; the saved body profile and posture preference travel with it.
   save: (configuration, onError) => commitProjectEdit(
-    "assembly.rider", {configuration}, {id:"rider.projectUpdated"}, undefined, onError),
+    "assembly.rider", {configuration: withAvatar(documentState.rider ?? null, configuration)},
+    {id:"rider.projectUpdated"}, undefined, onError),
+});
+const riderProfile = bindRiderProfile({
+  root: $("#rider-panel"), current: () => documentState,
+  save: (configuration, onError) => commitProjectEdit(
+    "assembly.rider", {configuration}, {id:"riderProfile.projectUpdated"}, undefined, onError),
 });
 const fit = bindFit({
   entry: $("#open-fit"), riderEntry: $("#fit-rider-direct"), dialog: $("#fit-dialog"), current: () => documentState, download,
@@ -3320,6 +3383,8 @@ function syncControls() {
   forkTravel.setReady(ready);
   bakfiets.setReady(ready);
   tandem.setReady(ready);
+  longtail.setReady(ready);
+  syncTopologyStudies();
   beamStudy.setReady(ready);
   powerUnit.setReady(ready);
   workshop.setReady(ready);
@@ -3334,6 +3399,7 @@ function syncControls() {
   uci.setReady(ready);
   fit.setReady(ready);
   rider.setReady(ready);
+  riderProfile.setReady(ready);
   componentLibrary.setReady(ready);
   rearTriangle.setReady(ready);
   frameAppearance.setReady(ready);
@@ -3378,6 +3444,7 @@ function syncControls() {
   }
   $("#restore-geometry").disabled = locked;
   $("#new").disabled = !canReplace;
+  $("#open-bike-wizard").disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
@@ -3711,6 +3778,7 @@ function render(result, resetInputs) {
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);
   frontDerailleur.sync(documentState.drivetrain, result.drivetrain?.front_derailleur);
   pedalFit.sync(documentState.drivetrain?.pedal_fit, result.drivetrain?.pedal_fit);
+  riderProfile.sync(resetInputs);
   $("#rider-shoes-setup").hidden = Boolean(documentState.drivetrain);
   $("#drivetrain-shoe-controls").hidden = !documentState.drivetrain;
   brakes.sync(documentState.brakes, result.brakes, resetInputs);
@@ -4191,7 +4259,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === seatingInputs.get("post_kind")) {
@@ -4536,6 +4604,27 @@ bindProjectWizard({
   replace: (document, dialog, reportError) => replaceProject(
     (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
     {unsaved:true, message:{id:"project.created"}, dialog, reportError}),
+});
+
+bindBikeWizard({
+  entries: [$("#open-bike-wizard")], dialog: $("#bike-wizard"),
+  request: payload => api('/api/project-wizard', payload),
+  current: () => documentState, isDirty: () => dirty,
+  replace: (document, dialog, reportError) => replaceProject(
+    (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
+    {unsaved:true, message:{id:"project.created"}, dialog, reportError}),
+  // Tandem and long-john are separate study documents built from the confirmed base frame.
+  openStudy: (study) => {
+    const entry = study === "tandem" ? tandemEntry : bakfietsEntry;
+    openInspector("panel-cockpit");
+    entry.open = true;
+    const button = entry.querySelector("button");
+    if (button.disabled) {
+      entry.querySelector("summary").focus();
+    } else {
+      button.click();
+    }
+  },
 });
 
 $("#new").addEventListener("click", () => {
@@ -5287,6 +5376,7 @@ async function startCore(resume) {
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
+    staticDemo = bootstrap.demo?.mode === "static";
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});

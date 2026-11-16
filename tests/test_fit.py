@@ -181,7 +181,8 @@ def test_anatomy_preview_and_atomic_merge_into_existing_rider():
 
     payload['measurements'] = {**readings, 'arm': 315}
     candidate = run('project.fit.apply', document, **payload, target='rider_anatomy')['document']
-    assert candidate['rider'] == {**document['rider'], 'thigh_mm':455, 'shank_mm':420, 'upper_arm_mm':315}
+    assert candidate['rider'] == {**document['rider'], 'thigh_mm':455, 'shank_mm':420, 'upper_arm_mm':315,
+                                  'avatar_basis':'entered'}
     assert run('assembly.solve', candidate) == run('assembly.solve', document)
     reopened = run('document.normalize', json.loads(json.dumps(candidate)))['document']
     observed = run('project.rider', reopened)

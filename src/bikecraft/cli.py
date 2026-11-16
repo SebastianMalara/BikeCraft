@@ -370,6 +370,10 @@ def _main():
     p.add_argument('--configuration', type=Path, help='Optional cargo study parameters in JSON')
     p.add_argument('--angle-deg', type=float, default=0)
     p.add_argument('--build', action='store_true', help='Build a nominal cargo frame and linkage study in SolidCraft and STEP')
+    p=sub.add_parser('longtail', help='Study a longtail cargo deck on a frame')
+    p.add_argument('spec', type=Path)
+    p.add_argument('--configuration', type=Path, required=True, help='Deck and wheel study parameters in JSON')
+    p.add_argument('--svg', type=Path, help='Write the resolved side view as SVG')
     p=sub.add_parser('bakfiets-document-create', help='Capture a portable nominal cargo study')
     p.add_argument('spec', type=Path)
     p.add_argument('--configuration', type=Path)
@@ -1145,6 +1149,12 @@ def _main():
             payload['configuration'] = json.loads(args.configuration.read_text())
         result = (asyncio.run(build_bakfiets(payload['document'], payload.get('configuration'), args.angle_deg))
                   if args.build else native_runtime.run('project.bakfiets',payload))
+    elif args.command=='longtail':
+        from .cargo_longtail import render_svg, study_longtail
+        result = study_longtail(json.loads(args.spec.read_text()),
+                                json.loads(args.configuration.read_text()))
+        if args.svg is not None:
+            args.svg.write_text(render_svg(result))
     elif args.command=='boss-access':
         result = native_runtime.run('project.boss_access', {'document':json.loads(args.spec.read_text()),
             'configuration':json.loads(args.configuration.read_text())})

@@ -702,6 +702,19 @@ def project_bakfiets(document: dict, handlebar_deg: float = 0,
 
 
 @mcp.tool()
+def project_longtail(document: dict, configuration: dict) -> dict:
+    """Solve a longtail cargo deck over an ordinary frame.
+
+    The document supplies a solved frame and both declared wheels; the
+    configuration declares the rear deck envelope. Returns the mixed-wheel
+    ground pitch, wheelbase, deck height and overhang, tire/deck clearance,
+    and side-view polylines. The deck is not a modeled frame member.
+    """
+    from .cargo_longtail import study_longtail
+    return study_longtail(document, configuration)
+
+
+@mcp.tool()
 def project_boss_access(document: dict, configuration: dict) -> dict:
     """Study a declared tool capsule at each nominal M5 boss against modeled obstructions.
 
@@ -1292,10 +1305,19 @@ def assembly_mass_properties(document: dict, changes: dict | None = None) -> dic
 @mcp.tool()
 def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
                    draft: dict | None = None, answers: dict | None = None,
-                   move: Literal['stay', 'next', 'back'] = 'stay') -> dict:
-    """Start, inspect, update or confirm a portable new-project wizard draft."""
+                   move: Literal['stay', 'next', 'back'] = 'stay', version: Literal[1, 2] = 1) -> dict:
+    """Start, inspect, update or confirm a portable new-project wizard draft.
+
+    Version 1 (default) asks preset, wheels and geometry. Version 2 is the bike wizard:
+    use (road, gravel, mtb, city, minivelo, tandem, long_john), topology, optional body
+    measurements in mm (body_*_mm with body_provenance; stored as rider.body_measurements,
+    never converted), optional avatar joint-centre lengths (rider-direct), a declared
+    posture preference that changes no angle or geometry, and review. `version` only matters for `start`;
+    other actions follow the draft's `wizard_version`. `confirm` returns a document and,
+    for tandem or long_john, `summary.special_study` names the study to open next.
+    """
     from .project_wizard import wizard_action
-    return wizard_action(action, draft, answers, move)
+    return wizard_action(action, draft, answers, move, version)
 
 
 @mcp.tool()

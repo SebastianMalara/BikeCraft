@@ -305,6 +305,8 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Tandem studies require the native or WASM core'}])
     if parsed.operation == 'project.bakfiets':
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Cargo steering requires the native or WASM core'}])
+    if parsed.operation == 'project.longtail':
+        return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Longtail geometry requires the native or WASM core'}])
     if parsed.operation in ('project.rider', 'assembly.rider'):
         return reply(errors=[{'code':'native_operation', 'path':'/operation', 'message':'Rider studies require the native or WASM core'}])
     if parsed.operation in ('project.fork_travel', 'project.fork_steering_envelope'):

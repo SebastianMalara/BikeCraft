@@ -892,3 +892,59 @@ dialog p { color: var(--muted); }
 }
 .inspector-section > .panel-tools { margin: 0; padding: 6px 16px; }
 @media(max-width: 420px) { .topology-presets { grid-template-columns: minmax(0, 1fr); } }
+
+/* Bike wizard dialog. */
+#bike-wizard { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+#bike-wizard fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+#bike-wizard legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+.wizard-progress { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); counter-reset: wizard; }
+.wizard-progress li { counter-increment: wizard; }
+.wizard-progress li::before { content: counter(wizard) ". "; }
+.wizard-progress li[aria-current="step"] { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.wizard-step { font-weight: 650; }
+.wizard-choices { display: grid; gap: 6px; }
+.wizard-inline { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.wizard-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: white; cursor: pointer; }
+.wizard-choice:has(input:checked) { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wizard-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wizard-choice input { margin-top: 3px; }
+.wizard-choice span { display: grid; gap: 2px; }
+.wizard-choice small { color: var(--muted); font-size: 12px; }
+.wizard-choice.unavailable { cursor: not-allowed; background: var(--surface); border-style: dashed; }
+.wizard-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 9em); gap: 6px 10px; align-items: center; }
+.wizard-note { padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+@media(max-width: 420px) { .wizard-fields { grid-template-columns: minmax(0, 1fr); } }
+#bike-wizard-summary { display: grid; grid-template-columns: minmax(0, 12em) minmax(0, 1fr); gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
+#bike-wizard-summary dt { color: var(--muted); }
+#bike-wizard-summary dd { margin: 0; font-size: 13px; font-weight: 600; }
+@media(max-width: 420px) { #bike-wizard-summary { grid-template-columns: minmax(0, 1fr); gap: 2px; } #bike-wizard-summary dd { margin-bottom: 6px; } }
+/* Rider body profile (Ciclista section and wizard): label, value, then the measuring method. */
+.body-fields { display: grid; gap: 10px; margin: 8px 0 12px; }
+.body-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8em); gap: 2px 10px; align-items: center; }
+.body-field small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.protocol-note { padding: 6px 10px; border-left: 3px solid var(--caution); background: var(--caution-soft); color: var(--caution); font-size: 12px; }
+.rider-profile { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.rider-profile h4 { margin: 8px 0 4px; font-size: 13px; }
+.rider-profile select { width: 100%; }
+#bike-wizard-copy-row { display: grid; gap: 4px; margin-bottom: 8px; }
+@media(max-width: 420px) { .body-field { grid-template-columns: minmax(0, 1fr); } }
+/* Topologia: special-frame studies, kept apart from the frame presets. */
+.topology-studies { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.topology-studies h4 { margin: 0 0 4px; font-size: 13px; }
+.topology-study { display: grid; gap: 2px; margin: 8px 0; }
+.topology-study button { justify-self: start; }
+.topology-study small { color: var(--muted); font-size: 12px; }
+.topology-study-local { color: var(--caution) !important; }
+/* Longtail study */
+#longtail-dialog { width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+#longtail-dialog fieldset { min-width: 0; margin: 10px 0; padding: 0; border: 0; }
+#longtail-dialog legend { font-weight: 650; margin-bottom: 6px; }
+.longtail-plot { width: 100%; height: auto; max-height: 340px; background: var(--canvas, #f5f7fb); border-radius: var(--control-radius); }
+.longtail-plot .longtail-ground { stroke: #94a3b8; stroke-width: 3; }
+.longtail-plot .longtail-frame { fill: none; stroke: #334155; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.longtail-plot .longtail-wheel { fill: none; stroke: #475569; stroke-width: 6; }
+.longtail-plot .longtail-cargo { fill: rgb(180 83 9 / 16%); stroke: #b45309; stroke-width: 7; stroke-linejoin: round; }
+.longtail-plot .longtail-load { stroke-dasharray: 22 16; fill: none; }
+.longtail-plot .longtail-dimension { stroke: #64748b; stroke-width: 3; stroke-dasharray: 10 10; }
+.longtail-plot .longtail-label { fill: #334155; font: 30px system-ui, sans-serif; }
+#longtail-metric-clearance[data-state="overlap"], #longtail-metric-clearance[data-state="tight"] { color: var(--danger, #a3261b); font-weight: 700; }

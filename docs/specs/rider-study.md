@@ -1,10 +1,10 @@
 # Studio di postura e pedalata
 
-Apri **Ciclista** (launcher o scheda delle viste) con sella, cockpit e trasmissione già montati. Le misure iniziali sono un esempio modificabile. Regola la fase della pedivella destra e l’inclinazione del busto. La vista laterale e gli angoli di ginocchia e gomito si aggiornano insieme. **Misure e riferimenti del ciclista** raccoglie le lunghezze articolari e la posizione dell’anca rispetto alla sella. **Piedi e variazione durante il giro** raccoglie i riferimenti delle caviglie e, facoltativamente, la posa del piede in due fasi.
+Apri **Ciclista** (launcher o scheda delle viste) con sella, cockpit e trasmissione già montati. Le misure iniziali sono un esempio modificabile. Regola la fase della pedivella destra e l’inclinazione del busto. La vista laterale e gli angoli di ginocchia e gomito si aggiornano insieme. **Avatar · centri articolari (non misure del fit)** raccoglie le lunghezze articolari e la posizione dell’anca rispetto alla sella. **Piedi e variazione durante il giro** raccoglie i riferimenti delle caviglie e, facoltativamente, la posa del piede in due fasi.
 
 **Scarica studio** include pose, riferimenti, configurazione e campionamento. **Salva nel progetto** conserva le impostazioni del manichino nel JSON e registra una modifica annullabile. La fase selezionata nel dialogo è temporanea. All’apertura la posa parte dalla fase della trasmissione. **Rimuovi impostazioni** ripristina l’assenza del manichino salvato.
 
-Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa **Ciclista → Usa rilievo del ciclista** ([misure del manichino](fit-advisor.md#misure-del-manichino)). Le misure salvate dal fit compaiono negli stessi campi del manichino.
+Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa **Ciclista → Avatar: rilievo articolare** ([misure del manichino](fit-advisor.md#misure-del-manichino)). Le misure salvate dal fit compaiono negli stessi campi del manichino.
 
 ## Riprodurre un giro
 
@@ -57,3 +57,33 @@ comando usato per entrare e il disegno principale resta sulla stessa vista.
 Prove browser a 1440 e 390 px e in Chrome al 200% con tastiera, recupero,
 annulla/ripeti e salvataggio/riapertura del progetto. Screen reader da
 verificare.
+
+## Profilo del ciclista
+
+`rider.body_measurements` e `rider.posture_preference` sono campi facoltativi e additivi del blocco `rider`; i file salvati prima non cambiano forma e si rileggono identici.
+
+```json
+"rider": {
+  "...": "lunghezze e riferimenti dell'avatar come prima",
+  "avatar_basis": "example",
+  "body_measurements": {"protocol": "bikecraft-body-v1", "provenance": "self_measured",
+                        "inseam_mm": 842, "foot_mm": 271},
+  "posture_preference": "endurance"
+}
+```
+
+| Campo (mm) | Intervallo | Metodo del protocollo `bikecraft-body-v1` |
+| --- | --- | --- |
+| `height_mm` | 900–2300 | Scalzi contro una parete, talloni uniti: dal pavimento alla sommità del capo. |
+| `inseam_mm` | 450–1100 | Scalzi, piedi a 15–20 cm: livella o libro premuto con decisione contro il cavallo; dal pavimento al bordo superiore. |
+| `torso_mm` | 350–850 | In piedi eretti: dal riferimento del cavallo all'incisura giugulare. |
+| `arm_mm` | 450–950 | Braccio teso di lato: dalla punta della spalla (acromion) al centro del pugno chiuso. |
+| `foot_mm` | 150–350 | Scalzi, in carico: dal retro del tallone alla punta del dito più lungo. |
+
+- **Protocollo.** I metodi sono di BikeCraft e **non ancora validati**. Non riproducono il protocollo di un servizio di fit: la pagina Fit Kit consultata non pubblica un protocollo («there is not a tightly defined methodology») e le istruzioni di Wrench Science, citate dalla comparativa di The Pro's Closet, non erano raggiungibili. `protocol` e `provenance` (`self_measured`, `assisted`, `fitter`) restano nel file per conservare metodo e origine di ogni profilo.
+- **Nessuna conversione.** Le misure del corpo sono registrate come inserite. Non generano lunghezze dell'avatar, angoli, altezza sella o altre quote; non aggiungono componenti. Almeno una misura è obbligatoria; le altre restano assenti.
+- **Postura dichiarata.** `posture_preference` (`aero`, `sport`, `endurance`, `upright`) è solo una preferenza: non imposta `torso_deg` né modifica la bici.
+- **Origine dell'avatar.** `avatar_basis` vale `example` per i valori del manichino ed `entered` dopo un rilievo o una modifica delle lunghezze; è assente nei file precedenti, che Studio indica come «origine non registrata».
+- **Studio.** In **Ciclista → Profilo del ciclista** i campi si precompilano dal progetto. Le modifiche restano locali fino a **Salva profilo**, una sola transazione annullabile; **Annulla modifiche** rilegge i valori salvati. Il salvataggio conserva ogni altro campo del ciclista. Su un progetto solo telaio il salvataggio lo trasforma in un assieme con ruote generiche (comportamento esistente di `assembly.rider`), senza sella, cockpit o trasmissione. Lo studio di postura e il rilievo articolare conservano profilo e preferenza; rimuovere l'avatar con un profilo salvato riporta l'avatar ai valori di esempio.
+- **Nuovo progetto.** Il wizard parte senza profilo. **Usa profilo ciclista corrente** copia, solo su richiesta, misure, preferenza e lunghezze avatar inserite del progetto aperto nei campi del nuovo progetto.
+- **Canali.** Lo stesso schema vale per core nativo, WASM, CLI (`bikecraft rider … --configuration … --save-configuration`) e MCP (`assembly_rider`, `project_rider`).

@@ -124,6 +124,10 @@ class BakfietsPayload(DocumentPayload):
     handlebar_deg: float = Field(default=0, ge=-70, le=70, strict=True)
 
 
+class LongtailPayload(DocumentPayload):
+    configuration: dict[str, Any]
+
+
 class BossAccessPayload(DocumentPayload):
     configuration: BossAccessConfiguration
 
@@ -245,7 +249,7 @@ class ProjectFitApply(ProjectFit):
 
 PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
-             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
              'project.rider': ProjectRider, 'assembly.rider': AssemblyRider,

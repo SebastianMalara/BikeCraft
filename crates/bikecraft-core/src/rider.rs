@@ -49,6 +49,92 @@ pub(crate) struct Configuration {
     nominal_foot_mm: f64,
     nominal_heel_to_pedal_mm: f64,
     foot_motion: Option<FootMotion>,
+    /// Whether the avatar lengths above are the mannequin example or values someone entered.
+    /// Absent in documents saved before the body profile existed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    avatar_basis: Option<AvatarBasis>,
+    /// Body measurements of the person (not avatar joint centres). Never converted to avatar lengths.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body_measurements: Option<BodyMeasurements>,
+    /// Declared riding-posture preference. It records intent only and drives no angle or geometry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    posture_preference: Option<PosturePreference>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AvatarBasis {
+    Example,
+    Entered,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum PosturePreference {
+    Aero,
+    Sport,
+    Endurance,
+    Upright,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Provenance {
+    SelfMeasured,
+    Assisted,
+    Fitter,
+}
+
+/// Optional body measurements in mm, each taken with the method named by `protocol`.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct BodyMeasurements {
+    protocol: String,
+    provenance: Provenance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    height_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    inseam_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    torso_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    arm_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    foot_mm: Option<f64>,
+}
+
+pub(crate) const BODY_PROTOCOL: &str = "bikecraft-body-v1";
+
+impl BodyMeasurements {
+    fn validate(&self) -> CoreResult<()> {
+        let invalid = |message: &str| {
+            Err(CoreError::new(
+                "validation_error",
+                "/payload/configuration/body_measurements",
+                message,
+            ))
+        };
+        if self.protocol != BODY_PROTOCOL {
+            return invalid("Protocollo delle misure del corpo non riconosciuto.");
+        }
+        let values = [
+            (self.height_mm, 900., 2300.),
+            (self.inseam_mm, 450., 1100.),
+            (self.torso_mm, 350., 850.),
+            (self.arm_mm, 450., 950.),
+            (self.foot_mm, 150., 350.),
+        ];
+        if values.iter().all(|(value, _, _)| value.is_none()) {
+            return invalid("Inserisci almeno una misura del corpo o rimuovi il profilo.");
+        }
+        if values
+            .iter()
+            .any(|&(value, min, max)| value.is_some_and(|v| !(min..=max).contains(&v)))
+        {
+            return invalid("Controlla le misure del corpo: un valore è fuori intervallo.");
+        }
+        Ok(())
+    }
 }
 
 impl Default for Configuration {
@@ -67,6 +153,9 @@ impl Default for Configuration {
             nominal_foot_mm: 270.,
             nominal_heel_to_pedal_mm: 170.,
             foot_motion: None,
+            avatar_basis: None,
+            body_measurements: None,
+            posture_preference: None,
         }
     }
 }
@@ -109,6 +198,9 @@ impl Configuration {
                 "/payload/configuration/foot_motion",
                 "Scegli due fasi distinte da 0° a meno di 360°, con inclinazioni fra −45° e 45°.",
             ));
+        }
+        if let Some(body) = &self.body_measurements {
+            body.validate()?;
         }
         Ok(())
     }
