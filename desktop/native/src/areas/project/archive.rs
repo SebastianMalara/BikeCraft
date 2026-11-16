@@ -1,0 +1,309 @@
+//! Local project revision archive. Uses the same per-user host store as CLI/MCP.
+use crate::area::{Area, Cx, Panel, Pending, Request};
+use eframe::egui;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Clone, Debug, Deserialize)]
+struct Entry {
+    revision: String,
+    name: String,
+    kind: String,
+    archived_at: String,
+}
+#[derive(Default, Deserialize)]
+struct Page {
+    entries: Vec<Entry>,
+    next_before: Option<u64>,
+}
+
+enum Outcome {
+    Page(Result<Page, String>, bool),
+    Saved { document: Value, created: bool, page: Result<Page, String> },
+    Document(Value, Purpose),
+}
+#[derive(Clone)]
+enum Purpose {
+    Open,
+    Download(String),
+}
+
+#[derive(Default)]
+pub struct Archive {
+    open: bool,
+    query: String,
+    applied_query: String,
+    entries: Vec<Entry>,
+    before: Option<u64>,
+    pending: Pending<Result<Outcome, String>>,
+    status: String,
+    error: String,
+}
+
+impl Archive {
+    fn show(&mut self, cx: &mut Cx) {
+        if self.pending.busy() {
+            return;
+        }
+        self.open = true;
+        self.query.clear();
+        self.applied_query.clear();
+        self.entries.clear();
+        self.before = None;
+        self.status = cx.t("archive.loading");
+        self.load(cx, false);
+    }
+    fn load(&mut self, cx: &mut Cx, append: bool) {
+        let query = if append { self.applied_query.clone() } else { self.query.trim().to_string() };
+        let before = if append { self.before } else { None };
+        self.error.clear();
+        match cx.host.client(cx.tr) {
+            Ok(client) => {
+                self.applied_query = query.clone();
+                self.pending.start(cx.egui, move || {
+                    let result = client.post("/api/archive/list", &json!({"query":query,"before":before}))?;
+                    let page = serde_json::from_value(result).map_err(|error| error.to_string());
+                    Ok(Outcome::Page(page, append))
+                });
+            }
+            Err(error) => self.error = error,
+        }
+    }
+    fn save(&mut self, cx: &mut Cx) {
+        self.error.clear();
+        let document = cx.project.document().clone();
+        match cx.host.client(cx.tr) {
+            Ok(client) => self.pending.start(cx.egui, move || {
+                let saved = client.post("/api/archive/save", &json!({"document":document}))?;
+                let page = client
+                    .post("/api/archive/list", &json!({"query":"","before":null}))
+                    .and_then(|value| serde_json::from_value(value).map_err(|error| error.to_string()));
+                Ok(Outcome::Saved { document, created: saved["created"] == true, page })
+            }),
+            Err(error) => self.error = error,
+        }
+    }
+    fn get(&mut self, cx: &mut Cx, revision: String, purpose: Purpose) {
+        self.error.clear();
+        match cx.host.client(cx.tr) {
+            Ok(client) => self.pending.start(cx.egui, move || {
+                let result = client.post("/api/archive/get", &json!({"revision":revision}))?;
+                Ok(Outcome::Document(result["document"].clone(), purpose))
+            }),
+            Err(error) => self.error = error,
+        }
+    }
+    fn page(&mut self, result: Result<Page, String>, append: bool, cx: &Cx) {
+        match result {
+            Ok(page) => {
+                self.before = page.next_before;
+                if !append {
+                    self.entries.clear();
+                }
+                self.entries.extend(page.entries);
+                self.status = if self.entries.is_empty() {
+                    cx.t(if self.applied_query.is_empty() { "archive.empty" } else { "archive.noMatch" })
+                } else {
+                    cx.tr.f(
+                        if self.entries.len() == 1 { "archive.count.one" } else { "archive.count.other" },
+                        &[("count", &self.entries.len().to_string())],
+                    )
+                };
+            }
+            Err(error) => self.error = error,
+        }
+    }
+}
+
+impl Area for Archive {
+    fn id(&self) -> &'static str {
+        "archive"
+    }
+    fn panels(&self) -> &[Panel] {
+        &[Panel::Project]
+    }
+    fn panel(&mut self, _panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
+        if ui.button(cx.t("inspector.archive")).clicked() {
+            self.show(cx);
+        }
+    }
+    fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if matches!(request, Request::Open(id) if id == self.id()) {
+            self.show(cx);
+            true
+        } else {
+            false
+        }
+    }
+    fn project_replaced(&mut self, _cx: &mut Cx) {
+        self.open = false;
+    }
+    fn poll(&mut self, cx: &mut Cx) {
+        if let Some(result) = self.pending.take() {
+            match result {
+                Ok(Outcome::Page(page, append)) => self.page(page, append, cx),
+                Ok(Outcome::Saved { document, created, page }) => {
+                    cx.project.mark_archived(&document);
+                    let status = cx.t(if created { "archive.saved" } else { "archive.alreadySaved" });
+                    cx.notify(status.clone());
+                    self.query.clear();
+                    self.applied_query.clear();
+                    self.page(page, false, cx);
+                    self.status = status;
+                }
+                Ok(Outcome::Document(document, Purpose::Open)) => {
+                    cx.request(Request::ReplaceProject { document, message: Some(cx.t("archive.opened")) })
+                }
+                Ok(Outcome::Document(document, Purpose::Download(revision))) => {
+                    match super::files::save_json(
+                        cx,
+                        &document,
+                        &format!("bikecraft-{}.json", revision.chars().take(12).collect::<String>()),
+                    ) {
+                        Ok(()) => self.status = cx.t("archive.downloadReady"),
+                        Err(error) => self.error = error,
+                    }
+                }
+                Err(error) => {
+                    self.status.clear();
+                    self.error = error;
+                }
+            }
+        }
+    }
+    fn windows(&mut self, cx: &mut Cx) {
+        if !self.open {
+            return;
+        }
+        if cx.egui.input(|input| input.key_pressed(egui::Key::Escape)) && (!self.pending.busy()) {
+            self.open = false;
+            return;
+        }
+        let context = cx.egui.clone();
+        let mut open = true;
+        egui::Window::new(cx.t("inspector.archive"))
+            .id(egui::Id::new(self.id()))
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(620.0)
+            .show(&context, |ui| {
+                egui::ScrollArea::vertical().max_height(650.0).show(ui, |ui| {
+                    ui.label(cx.t("archive.help"));
+                    ui.add_enabled_ui(!self.pending.busy(), |ui| {
+                        if ui.button(cx.t("archive.save")).clicked() {
+                            self.save(cx);
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label(cx.t("archive.searchLabel"));
+                            let response = ui.add(egui::TextEdit::singleline(&mut self.query).char_limit(120));
+                            if ui.button(cx.t("archive.search")).clicked()
+                                || (response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)))
+                            {
+                                self.load(cx, false);
+                            }
+                        });
+                        let mut action = None;
+                        for entry in &self.entries {
+                            ui.group(|ui| {
+                                ui.strong(&entry.name);
+                                let short = entry.revision.chars().take(12).collect::<String>();
+                                ui.weak(format!(
+                                    "{} · {} · {short}",
+                                    cx.t(&format!("archive.{}", entry.kind)),
+                                    entry.archived_at
+                                ));
+                                ui.horizontal(|ui| {
+                                    if ui.button(cx.t("archive.open")).clicked() {
+                                        action = Some((entry.revision.clone(), Purpose::Open));
+                                    }
+                                    if ui.button(cx.t("archive.download")).clicked() {
+                                        action =
+                                            Some((entry.revision.clone(), Purpose::Download(entry.revision.clone())));
+                                    }
+                                });
+                            });
+                        }
+                        if let Some((revision, purpose)) = action {
+                            self.get(cx, revision, purpose);
+                        }
+                        if self.before.is_some() && ui.button(cx.t("archive.more")).clicked() {
+                            self.load(cx, true);
+                        }
+                    });
+                    if self.pending.busy() {
+                        ui.spinner();
+                        cx.egui.request_repaint_after(std::time::Duration::from_millis(100));
+                    }
+                    if !self.status.is_empty() {
+                        ui.label(&self.status);
+                    }
+                    if !self.error.is_empty() {
+                        ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                    }
+                    if ui.add_enabled(!self.pending.busy(), egui::Button::new(cx.t("common.close"))).clicked() {
+                        self.open = false;
+                    }
+                });
+            });
+        if !self.pending.busy() {
+            self.open &= open;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pages_keep_the_host_cursor_and_revisions_without_truncating_identifiers() {
+        let page: Page = serde_json::from_value(json!({"entries":[{"revision":"0123456789abcdef", "name":"Road", "kind":"frame", "archived_at":"2026-11-16T12:00:00Z"}],"next_before":27})).unwrap();
+        assert_eq!(page.next_before, Some(27));
+        assert_eq!(page.entries[0].revision, "0123456789abcdef");
+        assert!(serde_json::from_value::<Page>(json!({"entries":[],"next_before":-1})).is_err());
+    }
+    #[test]
+    fn only_archiving_the_current_document_clears_the_modified_marker() {
+        let mut project = crate::project::road();
+        let old = project.document().clone();
+        project.apply(json!({"reach":395.0}), None).unwrap();
+        project.mark_archived(&old);
+        assert!(project.is_modified());
+        project.mark_archived(&project.document().clone());
+        assert!(!project.is_modified());
+        assert!(project.can_undo());
+        project.undo().unwrap();
+        assert!(project.is_modified());
+    }
+
+    #[test]
+    #[ignore = "Requires the staged desktop runtime and isolated desktop folders"]
+    fn real_archive_saves_searches_and_opens_the_exact_native_revision() {
+        use std::time::{Duration, Instant};
+        let mut h = crate::areas::project::test_support::Harness::start();
+        h.project.apply(json!({"name":"Native archive integration","reach":402.0}), None).unwrap();
+        let document = h.project.document().clone();
+        let mut archive = Archive::default();
+        let wait = |h: &mut crate::areas::project::test_support::Harness, archive: &mut Archive| {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while archive.pending.busy() {
+                h.cx(|cx| archive.poll(cx));
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert!(archive.error.is_empty(), "{}", archive.error);
+        };
+        h.cx(|cx| archive.save(cx));
+        wait(&mut h, &mut archive);
+        assert!(!h.project.is_modified());
+        archive.query = "Native archive integration".into();
+        h.cx(|cx| archive.load(cx, false));
+        wait(&mut h, &mut archive);
+        assert!(!archive.entries.is_empty());
+        let revision = archive.entries[0].revision.clone();
+        h.cx(|cx| archive.get(cx, revision, Purpose::Open));
+        wait(&mut h, &mut archive);
+        assert!(
+            matches!(h.requests.pop(), Some(Request::ReplaceProject { document: opened, .. }) if opened == document)
+        );
+    }
+}

@@ -56,6 +56,7 @@ pub struct Project {
     preview: Value,
     view: View,
     language: String,
+    canvas_grid: bool,
     /// Grows with every change of what must be drawn.
     revision: u64,
     /// Grows when the project is replaced (new, open, import).
@@ -75,6 +76,7 @@ impl Project {
             preview,
             view: View::Side,
             language: language.into(),
+            canvas_grid: true,
             revision: 0,
             generation: 0,
             saved_cursor: Some(0),
@@ -111,6 +113,13 @@ impl Project {
         self.saved_cursor != Some(self.cursor)
     }
 
+    /// An archived snapshot is a save only while it is still the current revision.
+    pub fn mark_archived(&mut self, document: &Value) {
+        if self.document() == document {
+            self.saved_cursor = Some(self.cursor);
+        }
+    }
+
     pub fn name(&self) -> &str {
         self.preview["effective_geometry"]["name"].as_str().unwrap_or("BikeCraft")
     }
@@ -132,7 +141,13 @@ impl Project {
     }
 
     fn draw(&self, document: &Value, view: View) -> Result<Value, String> {
-        self.engine.preview(document, view.id(), &self.language)
+        let mut preview = self.engine.preview(document, view.id(), &self.language)?;
+        if !self.canvas_grid {
+            if let Some(svg) = preview["svg"].as_str() {
+                preview["svg"] = json!(svg.replace("fill=\"url(#bike-grid)\"", "fill=\"none\""));
+            }
+        }
+        Ok(preview)
     }
 
     fn adopt(&mut self, document: Value, group: Option<&str>) -> Result<(), String> {
@@ -215,6 +230,14 @@ impl Project {
     pub fn set_drawing_language(&mut self, language: &str) -> Result<(), String> {
         let previous = std::mem::replace(&mut self.language, language.into());
         self.show(self.cursor, self.view).inspect_err(|_| self.language = previous)
+    }
+
+    /// Working-canvas preference; independent of the project and undo history.
+    pub fn set_canvas_grid(&mut self, visible: bool) {
+        if self.canvas_grid != visible {
+            self.canvas_grid = visible;
+            let _ = self.show(self.cursor, self.view);
+        }
     }
 
     pub fn can_undo(&self) -> bool {

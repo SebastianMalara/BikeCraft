@@ -5,11 +5,25 @@
 //! Owned files: everything under `src/areas/project/`.
 //! Status against Studio: `desktop/PARITY.md`.
 
+mod archive;
 mod diagnostics;
 mod export3d;
+mod files;
+mod imports;
+pub mod preferences;
+#[cfg(test)]
+mod test_support;
+mod wizard;
 
 use crate::area::Area;
 
 pub fn areas() -> Vec<Box<dyn Area>> {
-    vec![Box::new(export3d::Export3d::default()), Box::new(diagnostics::Diagnostics::default())]
+    vec![
+        Box::new(preferences::Preferences::default()),
+        Box::new(imports::Imports::default()),
+        Box::new(wizard::Wizard::default()),
+        Box::new(archive::Archive::default()),
+        Box::new(export3d::Export3d::default()),
+        Box::new(diagnostics::Diagnostics::default()),
+    ]
 }

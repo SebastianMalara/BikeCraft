@@ -57,7 +57,7 @@ reduced, **missing** = absent.
 | Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | partial: status line only; no "go to field to correct" or "restore valid values" | — |
 | Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
 | Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
-| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | missing. The UI language follows the system and has no picker yet. | `I18n::set_language`, `Project::set_drawing_language` exist |
+| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | partial: native picker, persistent validated Studio JSON, grid/text/start-view defaults; sheet defaults exposed, awaiting documents-area consumption | `I18n::set_language`, `Project::set_drawing_language` exist |
 | Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: 4,096 Studio keys bundled at build time | — |
 | Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
 | Static-demo mode | `static_demo/` | n/a (online edition only) | — |
@@ -142,11 +142,11 @@ reduced, **missing** = absent.
 
 | Studio feature | Studio module / host route | Native | Needs |
 | --- | --- | --- | --- |
-| Project wizard (preset, wheels, geometry, review, draft) | `project-wizard.js`, `/api/project-wizard` | missing | host |
+| Project wizard (preset, wheels, geometry, review, draft) | `project-wizard.js`, `/api/project-wizard` | done (portable host draft, all four steps, back/skip, JSON resume/export, guarded confirmation) | host |
 | Bike wizard (use, topology, rider, avatar, posture, review) | `bike-wizard.js` | missing | core + host wizard |
-| Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | missing | host |
-| Import BCAD with preset | `/api/import-bcad` | missing | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | missing | host |
+| Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption) | host |
+| Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review) | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download; comparison and encrypted-share launchers pending | host |
 | Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
 | Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | missing | Rust crypto or host `private_share.py` |
 | Templates: export from project, apply | `project-templates.js` | missing | core `project.template.*` |
