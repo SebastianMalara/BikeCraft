@@ -101,7 +101,7 @@ async function solveTandem(document, configuration, run) {
   });
   if (!has(result, "frame_connectivity")) fail("Tandem CAD requires a native core with frame connectivity support");
   if (result.frame_connectivity === null) {
-    fail("Tandem CAD study supports a straight diamond or supported step-through front without custom tubes, sleeves, rear triangle or unsupported hosts");
+    fail("Tandem CAD study requires a spatially connected straight front without custom tubes, sleeves or rear triangle");
   }
   return result;
 }

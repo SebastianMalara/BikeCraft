@@ -450,6 +450,24 @@
     invalid("Scelta della topologia non valida.");
   }
 
+  // Keep tandem wizard inputs in parity with project_wizard.py. These front
+  // rails are completed through the two stations by the shared core.
+  function tandemTopologyChanges(choice) {
+    if (choice === "step-through") return {
+      omit_top_tube: true,
+      extra_tubes: [{ id: "traverso-basso", start: { tube: "seat_tube", fraction: 0.48 },
+        end: { tube: "down_tube", fraction: 0.72 }, diameter_mm: 28.6, wall_mm: 1 }],
+    };
+    if (choice === "mixte") return {
+      omit_top_tube: true,
+      extra_tubes: ["longherone-destro", "longherone-sinistro"].map(id => ({
+        id, start: { tube: "head_tube", fraction: 0.45 },
+        end: { tube: "seat_tube", fraction: 0.6 }, diameter_mm: 16, wall_mm: 0.8,
+      })),
+    };
+    return topologyChanges(choice);
+  }
+
   async function resolveBike(values) {
     const use = values.use || "gravel";
     let [preset, topologyDefault, special] = USE_DEFAULTS[use];
@@ -468,7 +486,7 @@
       document = generated.document; longtail = generated.longtail; preset = "longtail";
       if (values.name) document = (await execute("project.geometry", {document, changes: {name: values.name}})).document;
     } else document = (await execute("project.new", { preset, name: values.name })).document;
-    const changes = topologyChanges(topology);
+    const changes = special === "tandem" ? tandemTopologyChanges(topology) : topologyChanges(topology);
     if (changes !== null && use !== "longtail") {
       document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
     }

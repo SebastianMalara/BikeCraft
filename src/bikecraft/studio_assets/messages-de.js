@@ -1,5 +1,14 @@
 // German interface copy. Keys and placeholders follow messages.js.
 export const german = {
+  "tandem.connectivity.tandem_mixte_drive_station": "Rechter Längsträger zwischen den Sitzpositionen",
+  "tandem.connectivity.tandem_mixte_left_station": "Linker Längsträger zwischen den Sitzpositionen",
+  "tandem.connectivity.tandem_mixte_drive_rear": "Hinterer rechter Längsträger",
+  "tandem.connectivity.tandem_mixte_left_rear": "Hinterer linker Längsträger",
+  "tandem.connectivity.captain_mixte_drive": "Rechter Anschluss am vorderen Sitzrohr",
+  "tandem.connectivity.captain_mixte_left": "Linker Anschluss am vorderen Sitzrohr",
+  "tandem.connectivity.stoker_mixte_drive": "Rechter Anschluss am hinteren Sitzrohr",
+  "tandem.connectivity.stoker_mixte_left": "Linker Anschluss am hinteren Sitzrohr",
+  "tandem.connectivity.mixte_rear": "Anschluss der Längsträger an die Hinterbaustreben",
   "longtail.edit.clearance": "Das Hinterrad lässt zu wenig Abstand unter der Longtail-Plattform. Wähle ein kleineres Rad oder einen kleineren Reifen oder erhöhe die Plattform im Assistenten.",
   "longtail.edit.position": "Diese Maße verschieben die Longtail-Plattform außerhalb des zulässigen Bereichs. Stelle die vorherigen Maße wieder her oder erstelle das Longtail im Assistenten neu.",
   "topology.preset.group": "Topologie-Vorlagen",

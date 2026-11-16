@@ -20,7 +20,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { createServer } = require("node:net");
 const { existsSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
@@ -319,6 +319,12 @@ const wizards = [
     { action: "update", move: "next" },
     { action: "confirm" },
   ]],
+  ...["step-through", "mixte", "branched"].map((topology) => [`bike wizard: tandem ${topology}`, [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "tandem", name: `Tandem ${topology}` }, move: "next" },
+    { action: "update", answers: { topology }, move: "next" },
+    { action: "confirm" },
+  ]]),
   ["bike wizard: long john study", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "long_john" }, move: "next" },
@@ -456,6 +462,28 @@ async function main() {
       if (delta) failures.push(`${label}: ${delta}`);
       return expected;
     };
+    const compareTandemGeometry = async (label, document, configuration) => {
+      const request = { contract_version: 1, operation: "project.tandem", payload: { document, configuration } };
+      const native = spawnSync(python, ["-c",
+        "import json,sys; from bikecraft.native_runtime import execute; print(json.dumps(execute(json.load(sys.stdin))))"],
+      { cwd: root, input: JSON.stringify(request), encoding: "utf8", timeout: 30000 });
+      assert.equal(native.status, 0, native.stderr);
+      const expected = JSON.parse(native.stdout);
+      const actual = await page.evaluate(async ([request, resources]) => {
+        if (!window.tandemParityEngine) {
+          const { default: init, Engine } = await import("/wasm/bikecraft_wasm.js");
+          await init();
+          window.tandemParityEngine = new Engine(resources);
+        }
+        return JSON.parse(window.tandemParityEngine.execute(JSON.stringify(request)));
+      }, [request, bootstrap.core_resources_json]);
+      compared += 1;
+      const delta = difference(expected.result, actual.result);
+      if (delta) failures.push(`${label} native/WASM geometry: ${delta}`);
+      assert.equal(expected.ok, true, `${label} must solve`);
+      assert.equal(actual.ok, true, `${label} must solve in WASM`);
+      assert.ok(expected.result.frame_connectivity, `${label} must have validated connectivity`);
+    };
 
     // The bootstrap: same catalog, presets, first document and engine identity.
     const onlineBootstrap = await page.evaluate(async () => (await fetch("/api/project")).json());
@@ -477,6 +505,26 @@ async function main() {
         const expected = await compare(`${label} step ${index + 1} (${step.action})`, "/api/project-wizard", payload, { refused });
         if (expected.status !== 200) break;
         draft = expected.body.draft;
+        if (request.action === "confirm" && expected.body.summary?.special_study === "tandem") {
+          const document = expected.body.document;
+          for (const configuration of [null, { boom_x_mm: 805, stoker_bb_z_mm: 27 }]) {
+            const saved = await compare(`${label} save ${configuration ? "shifted" : "default"}`,
+              "/api/tandem-document", { document, configuration });
+            if (saved.status === 200) {
+              await compare(`${label} reopen ${configuration ? "shifted" : "default"}`,
+                "/api/tandem-document", { study: saved.body.study });
+              await compareTandemGeometry(label, document, saved.body.study.configuration);
+            }
+          }
+          if (document.geometry.topology?.extra_tubes?.length) {
+            const duplicate = structuredClone(document);
+            const tube = structuredClone(duplicate.geometry.topology.extra_tubes[0]);
+            tube.id = "duplicate-member";
+            duplicate.geometry.topology.extra_tubes.push(tube);
+            await compare(`${label} refuses duplicate member`, "/api/tandem-document",
+              { document: duplicate, configuration: null }, { message: true });
+          }
+        }
       }
     }
 

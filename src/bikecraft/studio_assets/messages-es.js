@@ -1,5 +1,14 @@
 // Spanish interface copy. Keys and placeholders follow messages.js.
 export const spanish = {
+  "tandem.connectivity.tandem_mixte_drive_station": "Larguero derecho entre puestos",
+  "tandem.connectivity.tandem_mixte_left_station": "Larguero izquierdo entre puestos",
+  "tandem.connectivity.tandem_mixte_drive_rear": "Larguero trasero derecho",
+  "tandem.connectivity.tandem_mixte_left_rear": "Larguero trasero izquierdo",
+  "tandem.connectivity.captain_mixte_drive": "Unión derecha al tubo de sillín delantero",
+  "tandem.connectivity.captain_mixte_left": "Unión izquierda al tubo de sillín delantero",
+  "tandem.connectivity.stoker_mixte_drive": "Unión derecha al tubo de sillín trasero",
+  "tandem.connectivity.stoker_mixte_left": "Unión izquierda al tubo de sillín trasero",
+  "tandem.connectivity.mixte_rear": "Unión de los largueros con los tirantes traseros",
   "longtail.edit.clearance": "La rueda trasera deja muy poco espacio bajo la plataforma longtail. Usa una rueda o un neumático menor, o eleva la plataforma en el asistente.",
   "longtail.edit.position": "Estas medidas desplazan la plataforma longtail fuera de la zona permitida. Restablece las medidas anteriores o vuelve a crear el longtail en el asistente.",
   "topology.preset.group": "Preajustes de topología",

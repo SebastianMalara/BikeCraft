@@ -1,5 +1,14 @@
 // European Portuguese translations for editor-owned Studio text.
 export const portuguese = {
+  "tandem.connectivity.tandem_mixte_drive_station": "Longarina direita entre postos",
+  "tandem.connectivity.tandem_mixte_left_station": "Longarina esquerda entre postos",
+  "tandem.connectivity.tandem_mixte_drive_rear": "Longarina traseira direita",
+  "tandem.connectivity.tandem_mixte_left_rear": "Longarina traseira esquerda",
+  "tandem.connectivity.captain_mixte_drive": "Ligação direita ao tubo do selim dianteiro",
+  "tandem.connectivity.captain_mixte_left": "Ligação esquerda ao tubo do selim dianteiro",
+  "tandem.connectivity.stoker_mixte_drive": "Ligação direita ao tubo do selim traseiro",
+  "tandem.connectivity.stoker_mixte_left": "Ligação esquerda ao tubo do selim traseiro",
+  "tandem.connectivity.mixte_rear": "Junção das longarinas com os tirantes traseiros",
   "longtail.edit.clearance": "A roda traseira deixa pouca folga sob a plataforma longtail. Use uma roda ou um pneu menor, ou eleve a plataforma no assistente.",
   "longtail.edit.position": "Estas medidas deslocam a plataforma longtail para fora da área permitida. Reponha as medidas anteriores ou recrie o longtail no assistente.",
   "topology.preset.group": "Predefinições de topologia",

@@ -17,6 +17,12 @@ def test_front_frame_disclosure_renders_members_and_limits(tmp_path):
         return native_runtime.run('project.tandem', {'document': document, 'configuration': {}})['frame_connectivity']
     data = {'step': graph('examples/step-through-study.json'),
             'diamond': graph('tests/fixtures/core_contract/v1/road.json')}
+    from bikecraft.project_wizard import wizard_action
+    for topology in ('mixte', 'branched'):
+        document = wizard_action('confirm', {'wizard_version': 2, 'step': 'review',
+            'answers': {'use': 'tandem', 'topology': topology}})['document']
+        data[topology] = native_runtime.run('project.tandem',
+            {'document': document, 'configuration': {}})['frame_connectivity']
     file = tmp_path / 'graphs.json'
     file.write_text(json.dumps(data))
     run = subprocess.run(['node', 'scripts/test_tandem_front_frame_ui.cjs', str(file)],

@@ -1,5 +1,14 @@
 // French interface copy. Keys and placeholders follow messages.js.
 export const french = {
+  "tandem.connectivity.tandem_mixte_drive_station": "Longeron droit entre les postes",
+  "tandem.connectivity.tandem_mixte_left_station": "Longeron gauche entre les postes",
+  "tandem.connectivity.tandem_mixte_drive_rear": "Longeron arrière droit",
+  "tandem.connectivity.tandem_mixte_left_rear": "Longeron arrière gauche",
+  "tandem.connectivity.captain_mixte_drive": "Attache droite au tube de selle avant",
+  "tandem.connectivity.captain_mixte_left": "Attache gauche au tube de selle avant",
+  "tandem.connectivity.stoker_mixte_drive": "Attache droite au tube de selle arrière",
+  "tandem.connectivity.stoker_mixte_left": "Attache gauche au tube de selle arrière",
+  "tandem.connectivity.mixte_rear": "Jonction des longerons avec les haubans arrière",
   "longtail.edit.clearance": "La roue arrière laisse trop peu de dégagement sous la plateforme longtail. Choisissez une roue ou un pneu plus petit, ou relevez la plateforme dans l’assistant.",
   "longtail.edit.position": "Ces cotes déplacent la plateforme longtail hors de la zone autorisée. Rétablissez les cotes précédentes ou recréez le longtail dans l’assistant.",
   "topology.preset.group": "Préréglages de topologie",
