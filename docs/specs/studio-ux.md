@@ -56,6 +56,22 @@ Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo
 
 Verifica: `node scripts/studio_bike_wizard_smoke.cjs` con le variabili dello smoke Studio, su 1366 × 768, 390 × 844 e 720 × 500.
 
+### Minivelo: valori iniziali e pedali
+
+Nel wizard bici la scelta 406/451 usa geometrie dedicate, disponibili anche in
+**Nuovo** e nella procedura guidata v1. La nota accanto alle ruote dichiara le
+pedivelle da 170 mm, i pedali da 90 × 90 × 18 mm e il margine iniziale di 50 mm.
+Il riepilogo mostra altezza BB e luce minima del giro completo di pedivelle e
+pedali; la rotazione libera del pedale attorno al perno è compresa. Non aggiunge
+una trasmissione al progetto: **Aggiungi trasmissione** rimane esplicito.
+Un default che non supera il controllo non è restituito. Un edit incompatibile
+nel wizard v1 conserva progetto e valori validi e permette di correggere le quote.
+Le descrizioni e le nuove righe di riepilogo sono nelle sei lingue di Studio.
+
+Prova mirata: `scripts/studio_minivelo_smoke.cjs`, con `--zoom` per Chrome reale
+al 200%, oltre allo smoke esistente `scripts/studio_bike_wizard_smoke.cjs`.
+[Contratto e quote](project-wizard.md) · [Evidenza](../verification/minivelo-defaults-2026-11-16.md).
+
 ### Longtail dal wizard
 
 Nel passo Uso, Longtail espone ruote e piano posteriore; geometria e carico sono

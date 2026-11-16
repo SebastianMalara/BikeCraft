@@ -49,7 +49,7 @@ documento viene restituito prima di `confirm` dal riepilogo.
 | `gravel` (default) | Gravel | Diamante | Progetto |
 | `mtb` | MTB rigida | Diamante | Progetto |
 | `city` | Gravel | Step-through | Progetto |
-| `minivelo` | Personalizzato con ruote 406 o 451 mm | Diamante | Progetto |
+| `minivelo` | `minivelo_406` o `minivelo_451`, geometria dedicata | Diamante | Progetto |
 | `tandem` | Gravel | Diamante | Studio Tandem separato |
 | `long_john` | Gravel | Diamante | Studio Cargo a passo lungo separato |
 | `longtail` | Fixture longtail 559/406 | Diamante | Progetto con configurazione longtail e membri posteriori dichiarati |
@@ -77,10 +77,39 @@ documento viene restituito prima di `confirm` dal riepilogo.
 - Il nuovo progetto non eredita il profilo del progetto aperto. In Studio
   **Usa profilo ciclista corrente** lo copia nei campi solo su richiesta.
 - **Minivelo** (`wheel_format`): `406` (default) o `451` mm di BSD su entrambe
-  le ruote, accettati solo con `use: "minivelo"`. È un telaio rigido: nessun
-  meccanismo pieghevole è modellato. Le ruote ridotte abbassano il movimento
-  centrale rispetto alla geometria di partenza; quote e forcella vanno
-  verificate nel progetto.
+  le ruote, accettati solo con `use: "minivelo"`. I preset `minivelo_406` e
+  `minivelo_451` sono disponibili anche da `project.new`, nell'elenco preset e
+  nel wizard v1. Sono telai rigidi, senza meccanismo pieghevole. La geometria
+  non deriva dalla sola sostituzione delle ruote sul telaio neutro: ogni ruota
+  ha BB rise, forcella e tubo sterzo dedicati. Le quote comuni sono reach 390,
+  stack 560, angolo sterzo 72°, carro 430, piantone 480 e gomme da 35 mm.
+  La definizione unica è `src/bikecraft/data/minivelo_presets.json`, inclusa
+  anche nel core Rust nativo/WASM.
+
+  | BSD | BB drop (negativo = rise) | Forcella | Offset | Tubo sterzo | Altezza BB risolta |
+  | --- | --- | --- | --- | --- | --- |
+  | 406 | −35 mm | 300 mm | 35 mm | 330 mm | 274,15 mm |
+  | 451 | −15 mm | 325 mm | 35 mm | 280 mm | 275,17 mm |
+
+  Prima di elencare o restituire un default, il core monta temporaneamente
+  la trasmissione generica (pedivelle 170 mm, bracci 25 × 15 mm, pedali
+  90 × 90 × 18 mm) e richiede almeno **50 mm** di luce minima da terra.
+  `project.crank_sweep` calcola analiticamente il minimo sull'intero giro
+  delle pedivelle e sulla rotazione indipendente del pedale attorno al perno;
+  include tutti gli spigoli dei bracci e del corpo pedale. Non è una griglia
+  campionata. Il pedale completamente ruotabile dà rispettivamente **58,26**
+  e **59,27 mm**; con pedale tenuto piano, **95,03** e **96,13 mm**.
+  Il margine di 50 mm è una politica per questi valori iniziali, non una norma
+  né una certificazione. Il controllo è a bici verticale su terreno piano,
+  senza scarpa, carico o deformazione della gomma.
+
+  La trasmissione usata per il controllo non viene aggiunta al progetto
+  confermato. `summary.minivelo` conserva il rapporto e il riepilogo Studio
+  mostra altezza BB e luce minima, con testo nelle sei lingue. Tutte le quattro
+  topologie anteriori sono controllate. Modifiche alle quote nel wizard v1
+  ripetono il controllo e un errore conserva la bozza/progetto precedenti;
+  componenti reali e inclinazione vanno verificati dopo le modifiche.
+  Prove: [minivelo defaults](../verification/minivelo-defaults-2026-11-16.md).
 - **Tandem e long john**: la conferma restituisce il telaio base e
   `summary.special_study` (`tandem` o `bakfiets`). Studio apre lo studio
   corrispondente, che si salva come documento separato dal progetto. Misure

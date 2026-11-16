@@ -159,6 +159,17 @@ def main():
         add(prefix + '-miter-pdf', 'frame.miter', {'document':document, 'joint':'top_head',
                                                     'template_format':'pdf', 'paper':'a4'})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
+    for wheel in [406, 451]:
+        mini = native_execute({'contract_version': 1, 'operation': 'project.new', 'payload': {'preset': f'minivelo_{wheel}'}})['result']['document']
+        old = copy.deepcopy(road)
+        old['geometry'].update(json.loads((ROOT / 'src/bikecraft/data/minivelo_presets.json').read_text())['presets'][f'minivelo_{wheel}'])
+        old['geometry'].update({'stack':580, 'head_angle':71, 'head_length':140, 'bb_drop':70, 'fork_length':400, 'fork_offset':50})
+        for label, doc in [('default', mini), ('old-unsafe', old)]:
+            add(f'minivelo-{wheel}-sweep-' + label, 'project.crank_sweep', {'document': doc})
+        add(f'minivelo-{wheel}-new', 'project.new', {'preset': f'minivelo_{wheel}'})
+        mounted = native_execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{'document':mini, 'changes':{'crank_phase_deg':37, 'crank_length_mm':250, 'pedal_thickness_mm':60}}})['result']['document']
+        add(f'minivelo-{wheel}-mounted-pedal-overlap', 'project.crank_sweep', {'document':mounted, 'min_clearance_mm':0})
+        add(f'minivelo-{wheel}-reject-sweep-floor', 'project.crank_sweep', {'document':mini, 'min_clearance_mm':True})
     add('presets', 'project.presets', {})
     add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
         'reach':{'basis':'measured','reference':'Bench fixture'},

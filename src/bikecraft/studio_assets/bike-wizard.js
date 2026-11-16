@@ -91,6 +91,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       ['wizard.rearBsd', number(summary.rear_bsd_mm, 0) + ' mm'],
       ['wizard.reach', number(summary.reach_mm, 1) + ' mm'],
       ['wizard.stack', number(summary.stack_mm, 1) + ' mm'],
+      ...(summary.minivelo ? [
+        ['metrics.bbHeight', number(summary.minivelo.bb_height_mm, 1) + ' mm'],
+        ['bikeWizard.minivelo.clearance', number(summary.minivelo.min_clearance_mm, 1) + ' mm'],
+      ] : []),
       ...(summary.longtail ? [
         ['bikeWizard.longtail.members', String(summary.longtail.member_ids.length)],
         ['longtail.metric.clearance', number(summary.longtail.clearance_mm, 1) + ' mm'],

@@ -5,7 +5,7 @@ fn err(s: &str) -> CoreError {
     CoreError::geometry(s)
 }
 fn presets_data() -> Vec<(&'static str, &'static str, &'static str, Value)> {
-    vec![
+    let mut data = vec![
         (
             "blank",
             "Vuoto / personalizzato",
@@ -30,10 +30,52 @@ fn presets_data() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             "Geometria indicativa da mountain bike con forcella rigida.",
             json!({"reach":440,"stack":620,"head_angle":68,"head_length":120,"seat_angle":74,"seat_length":450,"chainstay":445,"bb_drop":60,"fork_length":470,"fork_offset":50,"front_tire_height":60,"rear_tire_height":60,"rear_tire_width":60,"rear_old":148,"bb_width":73}),
         ),
-    ]
+    ];
+    let minivelo: Value = serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/minivelo_presets.json"
+    ))
+    .expect("packaged minivelo presets");
+    data.extend([
+        (
+            "minivelo_406",
+            "Minivelo 406",
+            "Minivelo rigido 406 con geometria e luce pedali dedicate.",
+            minivelo["presets"]["minivelo_406"].clone(),
+        ),
+        (
+            "minivelo_451",
+            "Minivelo 451",
+            "Minivelo rigido 451 con geometria e luce pedali dedicate.",
+            minivelo["presets"]["minivelo_451"].clone(),
+        ),
+    ]);
+    data
 }
-pub fn presets() -> Value {
-    Value::Array(presets_data().iter().map(|(id,label,description,_)|json!({"id":id,"label":label,"description":description})).collect())
+pub fn presets(resources: &Resources) -> CoreResult<Value> {
+    // A minivelo default is discoverable only after its complete crank/pedal
+    // revolution passes the configured ground-clearance floor.
+    for id in ["minivelo_406", "minivelo_451"] {
+        new(id, None, resources)?;
+    }
+    Ok(Value::Array(presets_data().iter().map(|(id,label,description,_)|json!({"id":id,"label":label,"description":description})).collect()))
+}
+pub(crate) fn minivelo_clearance_mm() -> f64 {
+    let data: Value = serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/minivelo_presets.json"
+    ))
+    .expect("packaged minivelo presets");
+    data["minimum_clearance_mm"]
+        .as_f64()
+        .expect("preset clearance")
+}
+pub(crate) fn check_minivelo_default(document: &Value, resources: &Resources) -> CoreResult<()> {
+    let report = crate::crank_sweep::check(document, minivelo_clearance_mm(), resources)?;
+    if report["passes_minimum"] != true {
+        return Err(CoreError::validation(
+            "Minivelo default fails crank and pedal ground clearance",
+        ));
+    }
+    Ok(())
 }
 pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResult<Value> {
     let (_, label, _, mut g) = presets_data()
@@ -67,6 +109,9 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
         json!({"basis":if name.is_some(){"declared"}else{"assumed"},"reference":null,"note":""});
     d["evidence"]["source_id"] =
         json!({"basis":"declared","reference":null,"note":"Created as a new project."});
+    if preset.starts_with("minivelo_") {
+        check_minivelo_default(&d, resources)?;
+    }
     Ok(d)
 }
 fn number(g: &Value, k: &str) -> CoreResult<f64> {

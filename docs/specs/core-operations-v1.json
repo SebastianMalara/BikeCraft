@@ -250,6 +250,30 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.crank_sweep",
+      "boundary": "core-target",
+      "proof_suite": "tests/test_minivelo_defaults.py",
+      "required_payload_fields": [
+        "document"
+      ],
+      "optional_payload_fields": [
+        "min_clearance_mm"
+      ],
+      "result": "exact upright independent full crank and pedal-bearing revolutions, including body and spindle ground clearances with phase witnesses; default clearance floor 50 mm",
+      "fixtures": [],
+      "independent_proof": "Closed-form rotating box support, dense independent phase samples and witness poses; old 406/451 defaults fail and both new presets pass. Bare frames use a temporary default drivetrain without mutating the document.",
+      "tests": [
+        "test_every_minivelo_default_passes_full_crank_and_pedal_sweep",
+        "test_sweep_matches_independent_primitive_support_and_dense_rotation",
+        "test_pedal_body_can_fail_with_a_positive_spindle_and_crank_gap"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute",
+        "angle_deg_absolute"
+      ]
+    },
+    {
       "id": "project.lean",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

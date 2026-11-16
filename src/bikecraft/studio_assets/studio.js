@@ -123,7 +123,7 @@ const newDialog = $("#new-project");
 const newForm = $("#new-project-form");
 const newName = $("#new-name");
 const newPreset = $("#new-preset");
-const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb"]);
+const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"]);
 const groups = [
   ["position", ["reach", "stack", "handlebar_x", "handlebar_z", "bb_to_handlebar", "saddle_to_handlebar", "bb_to_hands", "bb_to_hands_angle", "effective_top_tube", "top_tube_angle", "front_center", "head_angle", "head_length", "seat_angle", "seat_length"]],
   ["rear", ["chainstay", "rear_horizontal", "rear_wheel_gap", "rear_axle_to_seat_tube", "bb_drop", "bb_height", "pedal_axle_height", "rear_old", "rear_tire_width", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]],

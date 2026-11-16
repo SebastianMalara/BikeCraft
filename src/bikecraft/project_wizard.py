@@ -21,7 +21,7 @@ WHEEL_BSD = {'700c': 622, '650b': 584, '26': 559, '406': 406, '451': 451}
 class WizardAnswers(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
 
-    preset: Literal['blank', 'road', 'gravel', 'rigid_mtb'] | None = None
+    preset: Literal['blank', 'road', 'gravel', 'rigid_mtb', 'minivelo_406', 'minivelo_451'] | None = None
     name: str | None = Field(default=None, max_length=120)
     wheel_format: Literal['preset', '700c', '650b', '26'] | None = None
     reach_mm: StrictFloat | None = None
@@ -61,6 +61,9 @@ def _resolve(answers):
         changes.update(front_bsd=bsd, rear_bsd=bsd)
     if changes:
         document = native_runtime.run('project.geometry', {'document': document, 'changes': changes})['document']
+    if preset.startswith('minivelo_'):
+        if not native_runtime.run('project.crank_sweep', {'document': document})['passes_minimum']:
+            raise ValueError('Minivelo default fails crank and pedal ground clearance')
     geometry = document['geometry']
     return document, {
         'preset': preset, 'name': geometry['name'],
@@ -134,8 +137,8 @@ USE_DEFAULTS = {
     'gravel': ('gravel', 'diamond', None),
     'mtb': ('rigid_mtb', 'diamond', None),
     'city': ('gravel', 'step-through', None),
-    # Small 20-inch wheels on the Base geometry. A rigid frame: there is no folding model.
-    'minivelo': ('blank', 'diamond', None),
+    # Wheel-specific rigid geometry is selected below; no folding model.
+    'minivelo': ('minivelo_406', 'diamond', None),
     'tandem': ('gravel', 'diamond', 'tandem'),
     'long_john': ('gravel', 'diamond', 'bakfiets'),
     'longtail': ('blank', 'diamond', None),
@@ -247,6 +250,9 @@ def _resolve_bike(answers):
     use = answers.use or 'gravel'
     preset, topology_default, special = USE_DEFAULTS[use]
     topology = answers.topology or topology_default
+    wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
+    if wheel:
+        preset = 'minivelo_' + wheel
     longtail = None
     if use == 'longtail':
         from .longtail_configuration import LongtailConfiguration
@@ -263,10 +269,6 @@ def _resolve_bike(answers):
             document = native_runtime.run('project.geometry', {'document': document, 'changes': {'name': answers.name}})['document']
     else:
         document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
-    wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
-    if wheel:
-        document = native_runtime.run('project.geometry', {'document': document, 'changes': {
-            'front_bsd': WHEEL_BSD[wheel], 'rear_bsd': WHEEL_BSD[wheel]}})['document']
     changes = topology_changes(topology)
     if changes is not None and use != 'longtail':
         document = native_runtime.run('project.geometry', {'document': document,
@@ -295,6 +297,11 @@ def _resolve_bike(answers):
     frame = document['frame'] if 'assembly_version' in document else document
     geometry = frame['geometry']
     rider = document.get('rider') if saves_rider else None
+    minivelo = None
+    if wheel:
+        minivelo = native_runtime.run('project.crank_sweep', {'document': document})
+        if not minivelo['passes_minimum']:
+            raise ValueError('Minivelo default fails crank and pedal ground clearance')
     summary = {
         'use': use, 'preset': preset, 'wheel_format': wheel, 'name': geometry['name'], 'topology': topology,
         'topology_default': topology_default,
@@ -308,6 +315,8 @@ def _resolve_bike(answers):
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
         'front_bsd_mm': geometry['front_bsd'], 'rear_bsd_mm': geometry['rear_bsd'],
     }
+    if minivelo is not None:
+        summary['minivelo'] = minivelo
     if longtail is not None:
         summary['longtail'] = longtail
     return document, summary

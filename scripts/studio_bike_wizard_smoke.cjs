@@ -177,7 +177,7 @@ async function exercise(page, label) {
   await step(page, 'use');
   await page.locator('input[name="bike-use"][value="minivelo"]').check();
   await page.locator('#bike-wizard-minivelo').waitFor({state: 'visible'});
-  assert.match(await page.locator('#bike-wizard-minivelo').innerText(), /non è una bici pieghevole/);
+  assert.match(await page.locator('#bike-wizard-minivelo').innerText(), /non pieghevole/);
   await page.locator('input[name="bike-wheel"][value="451"]').check();
   await next(page, 'topology'); await next(page, 'rider'); await next(page, 'posture'); await next(page, 'review');
   assert.equal(await page.locator('#bike-wizard-review-minivelo').isVisible(), true);

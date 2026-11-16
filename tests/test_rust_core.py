@@ -130,7 +130,7 @@ def test_complete_resolved_model_matches_python(native,name):
         equivalent(native,'frame.interfaces',{'document':document})
 
 
-@pytest.mark.parametrize('preset',['blank','road','gravel','rigid_mtb'])
+@pytest.mark.parametrize('preset',['blank','road','gravel','rigid_mtb','minivelo_406','minivelo_451'])
 def test_new_project_parity(native,preset):
     equivalent(native,'project.new',{'preset':preset})
     equivalent(native,'project.new',{'preset':preset,'name':'  Custom project  '})

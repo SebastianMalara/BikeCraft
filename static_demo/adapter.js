@@ -187,7 +187,7 @@
   // --- Portable wizard contract (project_wizard.py, versions 1 and 2) ---------
 
   const V1_STEPS = ["preset", "wheels", "geometry", "review"];
-  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb"];
+  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"];
   const V1_WHEELS = { "700c": 622, "650b": 584, "26": 559 };
   const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
 
@@ -215,7 +215,7 @@
     gravel: ["gravel", "diamond", null],
     mtb: ["rigid_mtb", "diamond", null],
     city: ["gravel", "step-through", null],
-    minivelo: ["blank", "diamond", null],
+    minivelo: ["minivelo_406", "diamond", null],
     tandem: ["gravel", "diamond", "tandem"],
     long_john: ["gravel", "diamond", "bakfiets"],
     longtail: ["blank", "diamond", null],
@@ -298,6 +298,8 @@
     if (Object.keys(changes).length) {
       document = (await execute("project.geometry", { document, changes })).document;
     }
+    if (preset.startsWith("minivelo_") && !(await execute("project.crank_sweep", {document})).passes_minimum)
+      invalid("Minivelo default fails crank and pedal ground clearance");
     const geometry = document.geometry;
     return {
       document,
@@ -452,6 +454,8 @@
     const use = values.use || "gravel";
     let [preset, topologyDefault, special] = USE_DEFAULTS[use];
     const topology = values.topology || topologyDefault;
+    const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
+    if (wheel) preset = "minivelo_" + wheel;
     let document, longtail = null;
     if (use === "longtail") {
       const inputs = values.longtail || {};
@@ -464,14 +468,6 @@
       document = generated.document; longtail = generated.longtail; preset = "longtail";
       if (values.name) document = (await execute("project.geometry", {document, changes: {name: values.name}})).document;
     } else document = (await execute("project.new", { preset, name: values.name })).document;
-    const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
-    if (wheel) {
-      const bsd = wheel === "406" ? 406 : 451;
-      document = (await execute("project.geometry", {
-        document,
-        changes: { front_bsd: bsd, rear_bsd: bsd },
-      })).document;
-    }
     const changes = topologyChanges(topology);
     if (changes !== null && use !== "longtail") {
       document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
@@ -500,6 +496,8 @@
     const frame = "assembly_version" in document ? document.frame : document;
     const geometry = frame.geometry;
     const rider = savesRider ? document.rider : null;
+    const minivelo = wheel ? await execute("project.crank_sweep", {document}) : null;
+    if (minivelo && !minivelo.passes_minimum) invalid("Minivelo default fails crank and pedal ground clearance");
     const summary = {
       use,
       preset,
@@ -516,6 +514,7 @@
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: special,
       ...(longtail === null ? {} : {longtail}),
+      ...(minivelo === null ? {} : {minivelo}),
       reach_mm: geometry.reach,
       stack_mm: geometry.stack,
       front_bsd_mm: geometry.front_bsd,

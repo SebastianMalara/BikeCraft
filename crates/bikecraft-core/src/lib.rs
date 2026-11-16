@@ -13,6 +13,7 @@ pub mod catalog;
 mod cnc_drill;
 mod component_library;
 pub mod connectivity;
+mod crank_sweep;
 pub mod documents;
 mod drivetrain;
 mod fenders;
@@ -146,6 +147,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.fork_travel",
     "project.fork_steering_envelope",
     "project.lean",
+    "project.crank_sweep",
     "project.rider",
     "assembly.rider",
     "project.uci",
@@ -256,6 +258,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.rider" => &["document", "configuration", "phase_deg", "include_frames"],
         "assembly.rider" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.crank_sweep" => &["document", "min_clearance_mm"],
         "project.fit" => &["document", "scheme", "measurements"],
         "project.fit.apply" => &["document", "scheme", "measurements", "target"],
         "project.uci" => &["document", "profile", "measurements"],
@@ -348,7 +351,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
-        "project.presets" => Ok(json!({"presets": projects::presets()})),
+        "project.presets" => Ok(json!({"presets": projects::presets(resources)?})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);
             let preset = if p.get("preset").is_none() {
@@ -668,6 +671,22 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             Ok(
                 json!({"document":assembly::set_rider(object_member(p, "document")?, configuration)?}),
             )
+        }
+        "project.crank_sweep" => {
+            let minimum = match p.get("min_clearance_mm") {
+                None => projects::minivelo_clearance_mm(),
+                Some(value) => value
+                    .as_f64()
+                    .filter(|v| (0. ..=200.).contains(v))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            "/payload/min_clearance_mm",
+                            "min_clearance_mm must be between 0 and 200",
+                        )
+                    })?,
+            };
+            crank_sweep::check(object_member(p, "document")?, minimum, resources)
         }
         "project.lean" => {
             let choice = |key: &str, default: &'static str, allowed: &[&str]| match p.get(key) {

@@ -150,6 +150,7 @@ const cases = [
   ["longtail: mounted valid tyre edit", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 42 } } }],
   ["longtail: mounted tyre clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 70 } } }, { message: true, error: "rear tyre clearance" }],
   ["longtail: mounted wheel clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_bsd_mm: 622, rim_bsd_mm: 622 } } }, { message: true, error: "rear tyre clearance" }],
+  ...["406", "451"].map(wheel => ["minivelo preset " + wheel, "/api/new", {preset: "minivelo_" + wheel}]),
   ["front end", "/api/front-end", { document: frame, view: "cockpit" }],
 
   ["csv tabular", "/api/import-csv", { csv_text: table, preset: tabularPreset, row: 0, view: "side" }],
@@ -288,6 +289,22 @@ const wizards = [
     { action: "update", answers: { posture: "endurance" }, move: "next" },
     { action: "confirm" },
   ]],
+  ...["406", "451"].flatMap(wheel => ["diamond", "step-through", "mixte", "branched"].map(topology => ["minivelo default sweep " + wheel + " " + topology, [
+    {action: "start", version: 2},
+    {action: "update", answers: {use: "minivelo", wheel_format: wheel}, move: "next"},
+    {action: "update", answers: {topology}, move: "next"},
+    {action: "update", move: "next"},
+    {action: "update", move: "next"},
+    {action: "confirm"},
+  ]])),
+  ...["406", "451"].map(wheel => ["minivelo V1 default and clearance recovery " + wheel, [
+    {action: "start", version: 1},
+    {action: "update", answers: {preset: "minivelo_" + wheel}, move: "next"},
+    {action: "update", move: "next"},
+    {action: "update", answers: {stack_mm: 800}, refused: true},
+    {action: "update", answers: {stack_mm: 560}, move: "next"},
+    {action: "confirm"},
+  ]]),
   ["bike wizard: minivelo 451, branched, avatar", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "minivelo", wheel_format: "451" }, move: "next" },
