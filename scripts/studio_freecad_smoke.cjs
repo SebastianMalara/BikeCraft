@@ -22,7 +22,7 @@ async function load(page, document) {
 async function witness(page) {
   await page.locator('#build').press('Enter');
   const dialog = page.locator('#build-dialog');
-  await dialog.getByText(/curve planari a sezione costante/).waitFor();
+  await dialog.locator('[data-l10n="build.dialog.fcstd"]').filter({hasText:/curve planari a sezione costante/}).waitFor();
   const build = page.locator('#build-fcstd');
   const status = page.locator('#freecad-status');
   const download = page.locator('#freecad-download');

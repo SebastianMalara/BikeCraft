@@ -176,12 +176,12 @@ def test_wheel_hook_platform_tags_and_required_staging(monkeypatch, tmp_path):
         (stage/filename).write_text('fixture')
     monkeypatch.setenv('BIKECRAFT_WHEEL_RUNTIME',str(stage))
     hook=object.__new__(CustomBuildHook)
-    for system,machine,expected in [('darwin','arm64','py3-none-macosx_11_0_arm64'),('linux','aarch64','py3-none-linux_aarch64')]:
+    for system,machine,expected in [('darwin','arm64','py3-none-macosx_11_0_arm64'),('linux','aarch64','py3-none-linux_aarch64'),('linux','x86_64','py3-none-linux_x86_64')]:
         monkeypatch.setattr(hatch_build.sys,'platform',system);monkeypatch.setattr(hatch_build.platform,'machine',lambda:machine)
         data={'force_include':{}};hook.initialize('standard',data)
         assert data['tag']==expected and data['pure_python'] is False and len(data['force_include'])==5
         with pytest.raises(ValueError):hook.initialize('editable',{'force_include':{}})
-    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'x86_64')
+    monkeypatch.setattr(hatch_build.platform,'machine',lambda:'unsupported')
     with pytest.raises(ValueError):hook.initialize('standard',{'force_include':{}})
     monkeypatch.setattr(hatch_build.platform,'machine',lambda:'aarch64');(stage/'bikecraft_wasm.js').unlink()
     with pytest.raises(ValueError,match='Missing wheel runtime'):hook.initialize('standard',{'force_include':{}})

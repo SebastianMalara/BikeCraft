@@ -20,7 +20,7 @@ def table():
 def test_registry_covers_current_numeric_dimensions():
     assert ANGLE_FIELDS|LENGTH_FIELDS==set(FrameSpec.model_fields)-{
         'name','source_id','top_tube','down_tube','tube_overrides','chainstay_layout',
-        'rear_triangle','topology','seat_sleeve','seat_sleeve_lower',
+        'rear_triangle','topology','seat_sleeve','seat_sleeve_lower','longtail',
     }
 
 
@@ -49,7 +49,7 @@ def test_mixed_units_decimal_comma_and_named_rows():
     assert 'in; normalized to mm' in doc.evidence['reach'].note
 
 
-@pytest.mark.parametrize('field,unit',[('reach','deg'),('head_angle','mm'),('source_id','mm'),('tube_overrides','mm'),('invented','mm')])
+@pytest.mark.parametrize('field,unit',[('reach','deg'),('head_angle','mm'),('source_id','mm'),('tube_overrides','mm'),('longtail','mm'),('invented','mm')])
 def test_dimension_unit_mismatches_rejected(field,unit):
     with pytest.raises(ValueError):ColumnBinding(field=field,unit=unit)
 

@@ -4407,7 +4407,7 @@ for (const button of document.querySelectorAll("[data-view]")) {
 }
 
 function viewForProject(requestedView, document) {
-  if(document.special_frame)return "side";
+  if(document?.special_frame)return "side";
   return requestedView === "cockpit" && !document?.front_end ? "side" : requestedView;
 }
 

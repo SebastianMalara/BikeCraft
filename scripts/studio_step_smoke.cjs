@@ -32,7 +32,7 @@ async function witness(page, mode) {
   await page.locator('#build').focus();
   await page.keyboard.press('Enter');
   const dialog = page.locator('#build-dialog');
-  await dialog.getByText(/senza FreeCAD/).waitFor();
+  await dialog.locator('[data-l10n="build.dialog.step"]').filter({hasText:/STEP/}).waitFor();
   let tabs = 0;
   while (await page.evaluate(() => document.activeElement?.id) !== 'build-step') {
     assert.ok(++tabs <= 12, 'STEP action not reachable with Tab');
@@ -43,7 +43,7 @@ async function witness(page, mode) {
   await page.waitForFunction(() => !document.querySelector('#build-dialog').open);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'build');
   await page.keyboard.press('Enter');
-  await dialog.getByText(/senza FreeCAD/).waitFor();
+  await dialog.locator('[data-l10n="build.dialog.step"]').filter({hasText:/STEP/}).waitFor();
   const build = page.locator('#build-step');
   const status = page.locator('#freecad-status');
   const error = page.locator('#freecad-error');
@@ -105,7 +105,7 @@ async function main() {
     const viewports = {desktop: {width: 1366, height: 768}, mobile: {width: 390, height: 844},
                        reflow: {width: 720, height: 500}};
     for (const [mode, viewport] of Object.entries(viewports)) {
-      const context = await browser.newContext({acceptDownloads: true, viewport});
+      const context = await browser.newContext({locale: 'it-IT', acceptDownloads: true, viewport});
       const page = await context.newPage();
       await page.addInitScript(() => document.addEventListener('bikecraft:preview',
         () => { window.__previewCount = (window.__previewCount || 0) + 1; }));
