@@ -30,7 +30,170 @@ function ring(center, radius, forward, up) {
   });
 }
 
-function draw(svg, result, plan) {
+const origin = [0, 0, 0];
+
+const finite = value => typeof value === "number" && Number.isFinite(value);
+const asPoint = value => Array.isArray(value) && value.length === 3 && value.every(finite) ? value : null;
+const numeric = (value, fallback = 0) => finite(value) ? value : fallback;
+const add = (a, b) => a.map((value, axis) => value + b[axis]);
+const subtract = (a, b) => a.map((value, axis) => value - b[axis]);
+const scale = (vector, factor) => vector.map(value => value * factor);
+const distance = vector => Math.hypot(...vector);
+const lerp = (a, b, fraction) => a.map((value, axis) => value + (b[axis] - value) * fraction);
+
+// Samples a rounded or straight centerline by arc length, matching the
+// fraction convention the core uses for declared tube attachments.
+function samplePath(points, fraction) {
+  if (!points?.length) return null;
+  if (points.length === 1) return points[0];
+  const spans = [];
+  let total = 0;
+  for (let index = 1; index < points.length; index++) {
+    const span = distance(subtract(points[index], points[index - 1]));
+    spans.push(span);
+    total += span;
+  }
+  if (!(total > 0)) return points[0];
+  let remaining = Math.max(0, Math.min(1, numeric(fraction))) * total;
+  for (let index = 0; index < spans.length; index++) {
+    const span = spans[index];
+    if (remaining <= span || index === spans.length - 1) {
+      return span > 0 ? lerp(points[index], points[index + 1], Math.min(1, remaining / span)) : points[index];
+    }
+    remaining -= span;
+  }
+  return points[points.length - 1];
+}
+
+// The study response carries the resolved member graph (`base_frame`) and the
+// cargo booms, but not their polylines. Rebuild the centerlines from the graph
+// anchors and the study document's declared joint geometry. No member is
+// invented: strokes exist only for members the resolved graph lists.
+export function bakfietsFrameStrokes(result, frameDocument) {
+  const neutral = result?.neutral ?? {};
+  const connectivity = result?.frame_connectivity ?? {};
+  const base = connectivity.base_frame ?? {};
+  const geometry = frameDocument?.geometry ?? frameDocument?.frame?.geometry ?? {};
+  const bb = asPoint(neutral.bb_mm) ?? origin;
+  const seatTop = asPoint(neutral.seat_top_mm);
+  const rearAxle = asPoint(neutral.rear_axle_mm);
+  const headBottom = asPoint(neutral.middle_bottom_mm) ?? asPoint(connectivity.anchors_mm?.middle_bottom);
+  const headTop = asPoint(neutral.middle_top_mm) ?? asPoint(connectivity.anchors_mm?.middle_top);
+  const headVector = headBottom && headTop ? subtract(headTop, headBottom) : null;
+  const headLength = headVector ? distance(headVector) : 0;
+  const headAxis = headLength > 0 ? scale(headVector, 1 / headLength) : null;
+  const topJoint = headAxis ? subtract(headTop, scale(headAxis, numeric(geometry.top_joint_inset))) : headTop;
+  const downJoint = headAxis ? add(headBottom, scale(headAxis, numeric(geometry.down_joint_inset))) : headBottom;
+  const seatInset = numeric(geometry.seat_joint_inset);
+  const seatBendHeight = numeric(geometry.seat_bend_height);
+  const seatAngle = numeric(geometry.seat_angle) * Math.PI / 180;
+  const seatBend = seatTop && seatBendHeight > 0 && seatAngle > 0 && seatAngle < Math.PI
+    ? [-seatBendHeight / Math.tan(seatAngle) + numeric(geometry.seat_bend_offset), 0, seatBendHeight] : null;
+  const seatPath = seatTop
+    ? [bb, ...(seatBend && seatBend[2] > 0 && seatBend[2] < seatTop[2] ? [seatBend] : []), seatTop]
+    : [];
+  const seatLeg = seatTop ? subtract(seatTop, seatPath[seatPath.length - 2]) : null;
+  const seatLegLength = seatLeg ? distance(seatLeg) : 0;
+  const seatJoint = seatTop && seatInset > 0 && seatLegLength > 0
+    ? subtract(seatTop, scale(seatLeg, seatInset / seatLegLength)) : seatTop;
+  const bbWidth = numeric(geometry.bb_width);
+  const rearOld = numeric(geometry.rear_old);
+  const seatOd = numeric(geometry.seat_od);
+  const members = new Set((base.members ?? []).map(member => member.id).filter(id => typeof id === "string"));
+  const anchors = new Map();
+  for (const anchor of base.anchors ?? []) {
+    if (!anchor?.member || (anchor.endpoint !== "start" && anchor.endpoint !== "end")) continue;
+    const row = anchors.get(anchor.member) ?? {};
+    row[anchor.endpoint] = anchor;
+    anchors.set(anchor.member, row);
+  }
+  const extraIds = new Set([...members]
+    .filter(id => id.startsWith("extra_tube_"))
+    .map(id => id.slice("extra_tube_".length)));
+  const rearDropout = side => rearAxle && [rearAxle[0], side * rearOld / 2, rearAxle[2]];
+  const stayStart = (kind, side) => {
+    if (kind === "chain") return [bb[0] - 15, side * (bbWidth / 2 - 8), bb[2]];
+    if (!seatTop) return null;
+    return [seatTop[0] + 5, side * seatOd / 2, seatTop[2] - 20];
+  };
+  const hostPaths = new Map();
+  if (seatPath.length > 1) hostPaths.set("seat_tube", seatPath);
+  if (headBottom && headTop) hostPaths.set("head_tube", [headBottom, headTop]);
+  if (seatJoint && topJoint) hostPaths.set("top_tube", [seatJoint, topJoint]);
+  if (downJoint) hostPaths.set("down_tube", [bb, downJoint]);
+  for (const [stay, kind] of [["chain", "chain"], ["seat", "seat"]]) {
+    for (const [side, sign] of [["left", 1], ["drive", -1]]) {
+      const start = stayStart(kind, sign), end = rearDropout(sign);
+      if (start && end) hostPaths.set(`${stay}_${side}`, [start, end]);
+    }
+  }
+  const extraPaths = new Map();
+  const resolving = new Set();
+  function hostPoint(host, fraction) {
+    if (typeof host !== "string") return null;
+    const at = numeric(fraction);
+    if (host === "bb_shell") return [bb[0], bbWidth * (at - 0.5), bb[2]];
+    if (host === "rear_axle") return rearAxle && [rearAxle[0], rearOld * (at - 0.5), rearAxle[2]];
+    if (host === "bb") return bb;
+    if (host === "seat_top") return seatTop;
+    if (host === "top_head_joint") return topJoint;
+    if (host === "down_head_joint") return downJoint;
+    const path = hostPaths.get(host);
+    if (path) return samplePath(path, at);
+    const id = host.startsWith("extra_tube_") ? host.slice("extra_tube_".length) : host;
+    if (extraIds.has(id)) {
+      const extra = resolveExtra(id);
+      if (extra) return samplePath(extra, at);
+    }
+    return null;
+  }
+  function resolveExtra(id) {
+    if (extraPaths.has(id)) return extraPaths.get(id);
+    if (resolving.has(id)) return null;
+    const attached = anchors.get(`extra_tube_${id}`) ?? anchors.get(id);
+    if (!attached?.start || !attached?.end) return null;
+    resolving.add(id);
+    const start = hostPoint(attached.start.host, attached.start.fraction);
+    const end = hostPoint(attached.end.host, attached.end.fraction);
+    resolving.delete(id);
+    const path = start && end ? [start, end] : null;
+    extraPaths.set(id, path);
+    return path;
+  }
+  const strokes = [];
+  const push = (member, kind, points, closed = false) => {
+    const clean = (points ?? []).filter(Boolean);
+    if (clean.length > 1) strokes.push({member, kind, points:clean, closed});
+  };
+  if (members.has("seat_tube") && seatPath.length > 1) push("seat_tube", "frame", seatPath);
+  if (members.has("top_tube") && seatTop && topJoint) push("top_tube", "frame", [seatJoint ?? seatTop, topJoint]);
+  if (members.has("down_tube") && downJoint) push("down_tube", "frame", [bb, downJoint]);
+  for (const [id, kind, sign] of [
+    ["chain_left", "chain", 1], ["chain_drive", "chain", -1],
+    ["seat_left", "seat", 1], ["seat_drive", "seat", -1],
+  ]) {
+    if (!members.has(id)) continue;
+    const start = stayStart(kind, sign), end = rearDropout(sign);
+    if (start && end) push(id, "rear", [start, end]);
+  }
+  for (const id of [...extraIds].sort()) {
+    const path = resolveExtra(id);
+    if (path) push(`extra_tube_${id}`, "frame", path);
+  }
+  const cargo = connectivity.members && typeof connectivity.members === "object" ? connectivity.members : {};
+  const cargoAnchors = connectivity.anchors_mm ?? {};
+  for (const [id, ends] of Object.entries(cargo)) {
+    if (!Array.isArray(ends) || ends.length !== 2) continue;
+    const points = ends.map(anchor => asPoint(cargoAnchors[anchor]));
+    if (points.every(Boolean)) push(id, id.includes("head") ? "axis" : "beam", points);
+  }
+  if (members.has("head_tube") && !Object.hasOwn(cargo, "Head_tube_PROXY") && headBottom && headTop) {
+    push("head_tube", "axis", [headBottom, headTop]);
+  }
+  return strokes;
+}
+
+function draw(svg, result, plan, frameDocument) {
   const n = result.neutral;
   const actual = result.pose;
   const pin = actual?.fork_pin_mm ?? n.fork_pin_mm;
@@ -40,31 +203,36 @@ function draw(svg, result, plan) {
   const project = ([x,y,z]) => plan ? [x, -y] : [x*cos-z*sin, n.ground_z_mm-x*sin-z*cos];
   const [x,y,z] = n.bucket_min_mm;
   const [X,Y,Z] = n.bucket_max_mm;
+  const frameStrokes = bakfietsFrameStrokes(result, frameDocument);
+  // The cargo booms run inside the declared bucket envelope. Draw them above
+  // the filled bucket so the resolved topology stays readable; the base frame
+  // stays below it as before.
+  const baseStrokes = frameStrokes.filter(({kind}) => kind !== "axis" && kind !== "beam");
+  const cargoStrokes = frameStrokes.filter(({kind}) => kind === "axis" || kind === "beam");
   const strokes = [
-    ["rear", [n.rear_axle_mm,n.bb_mm,n.seat_top_mm,n.rear_axle_mm], false],
-    ["beam", [n.bb_mm,n.middle_bottom_mm,n.front_bottom_mm], false],
-    ["axis", [n.middle_bottom_mm,n.middle_top_mm], false],
-    ["axis", [n.front_bottom_mm,n.front_top_mm], false],
-    ["fork", [n.fork_crown_mm,axle], false],
-    ["bucket", plan ? [[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]] : [[x,y,z],[X,y,z],[X,y,Z],[x,y,Z]], true],
-    ["tire", ring(n.rear_axle_mm,n.rear_tire_radius_mm,[1,0,0],[0,0,1]), true],
-    ["tire front", ring(axle,result.configuration.front_tire_radius_mm,actual?.wheel_forward ?? [1,0,0],actual?.wheel_up ?? [0,0,1]), true],
-    ["lever", [n.middle_bottom_mm,result.input_pin_mm], false],
-    ["lever", [n.front_bottom_mm,pin], false],
+    ...baseStrokes,
+    {kind:"fork", points:[n.fork_crown_mm,axle]},
+    {kind:"bucket", points:plan ? [[x,y,z],[X,y,z],[X,Y,z],[x,Y,z]] : [[x,y,z],[X,y,z],[X,y,Z],[x,y,Z]], closed:true},
+    ...cargoStrokes,
+    {kind:"tire", points:ring(n.rear_axle_mm,n.rear_tire_radius_mm,[1,0,0],[0,0,1]), closed:true},
+    {kind:"tire front", points:ring(axle,result.configuration.front_tire_radius_mm,actual?.wheel_forward ?? [1,0,0],actual?.wheel_up ?? [0,0,1]), closed:true},
+    {kind:"lever", points:[n.middle_bottom_mm,result.input_pin_mm]},
+    {kind:"lever", points:[n.front_bottom_mm,pin]},
   ];
-  if (actual) strokes.push(["tie-rod", [result.input_pin_mm,pin], false]);
-  const rows = strokes.map(([kind, points, closed]) => [kind, points.map(project), closed]);
-  const all = rows.flatMap(([,points]) => points);
+  if (actual) strokes.push({kind:"tie-rod", points:[result.input_pin_mm,pin]});
+  const rows = strokes.map(({kind, points, closed, member}) => ({kind, member, closed, points: points.map(project)}));
+  const all = rows.flatMap(({points}) => points);
   const xs = all.map(([x]) => x), ys = all.map(([,y]) => y);
   const left = Math.min(...xs)-35, right = Math.max(...xs)+35;
   const top = Math.min(0,...ys)-35, bottom = Math.max(0,...ys)+35;
-  if (!plan) rows.unshift(["ground", [[left,0],[right,0]], false]);
+  if (!plan) rows.unshift({kind:"ground", points:[[left,0],[right,0]]});
   svg.setAttribute("viewBox", [left,top,right-left,bottom-top].join(" "));
   svg.dataset.projection = plan ? "top" : "side";
   bindAriaLabel(svg, plan ? "special.bakfiets.top" : "special.bakfiets.side");
-  svg.replaceChildren(...rows.map(([kind,points,closed]) => {
+  svg.replaceChildren(...rows.map(({kind,points,closed,member}) => {
     const node = document.createElementNS(ns, closed ? "polygon" : "polyline");
     node.setAttribute("class", kind);
+    if (member) node.setAttribute("data-member", member);
     node.setAttribute("points", points.map(point => point.join(",")).join(" "));
     return node;
   }));
@@ -139,7 +307,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
   }
 
   function show() {
-    draw(get("plot"), result, view.value === "top");
+    draw(get("plot"), result, view.value === "top", snapshot);
     get("result").hidden = false;
     const forkAngle = result.pose?.fork_deg;
     bindMessage(get("fork-angle"), forkAngle === undefined ? "" : "special.numberDegrees", () => ({value:number(Math.abs(forkAngle) < 1e-9 ? 0 : forkAngle, 1)}));
@@ -191,7 +359,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     const group = event.target.closest("details");
     if (group) group.open = true;
   }, true);
-  view.addEventListener("change", () => { if (result) draw(get("plot"),result,view.value === "top"); });
+  view.addEventListener("change", () => { if (result) draw(get("plot"),result,view.value === "top",snapshot); });
   entry.addEventListener("click", () => {
     if (!ready) return;
     ticket++; pending = false;

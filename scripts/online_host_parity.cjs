@@ -104,6 +104,8 @@ const bakfietsStudy = example("bakfiets-study-document.json");
 const powerStudy = example("power-unit-study-document.json");
 const beamStudy = example("explicit-beam-study.json");
 const beamRear = example("beam-rear-support-study.json");
+// The four long-john wizard topologies used by the Studio cargo drawing.
+const topologyVariants = JSON.parse(readFileSync(join(root, "tests", "fixtures", "bakfiets-topology", "variants.json"), "utf8"));
 
 // Units, a decimal comma, a name column, quoting and stray whitespace in one
 // table: the evidence notes quote the raw cells, so this pins the text rules.
@@ -243,6 +245,10 @@ const cases = [
   ["long john from assembly", "/api/bakfiets-document", { document: assembly, configuration: null, handlebar_deg: 0 }, { message: true }],
   ["long john profile without wall", "/api/bakfiets-document", { study: { ...bakfietsStudy, cad_profile: "nominal-long-john-bucket-v1" } }, { refused: true }],
   ["long john wrong request", "/api/bakfiets-document", { document: frame }, { message: true }],
+  ["long john diamond topology", "/api/bakfiets-document", { document: topologyVariants.diamond.document, configuration: null, handlebar_deg: 0 }],
+  ["long john step-through topology", "/api/bakfiets-document", { document: topologyVariants["step-through"].document, configuration: null, handlebar_deg: 0 }],
+  ["long john mixte topology", "/api/bakfiets-document", { document: topologyVariants.mixte.document, configuration: null, handlebar_deg: 0 }],
+  ["long john branched topology", "/api/bakfiets-document", { document: topologyVariants.branched.document, configuration: null, handlebar_deg: 0 }],
 
   ["power unit load", "/api/power-unit-document", { study: powerStudy }],
   ["power unit load mount interface", "/api/power-unit-document", { study: example("power-unit-mount-interface-study.json") }],
