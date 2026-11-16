@@ -99,6 +99,11 @@ impl Project {
         self.view
     }
 
+    /// Language of the drawing and its exports, independent of interface text.
+    pub fn drawing_language(&self) -> &str {
+        &self.language
+    }
+
     pub fn revision(&self) -> u64 {
         self.revision
     }

@@ -16,6 +16,7 @@ serde_json = { version = "1.0", features = ["preserve_order"] }
 [dependencies]
 bikecraft-core = { path = "../../crates/bikecraft-core" }
 bikecraft-presentation = { path = "../../crates/bikecraft-presentation" }
+bikecraft-sheet-pdf = { path = "../../crates/bikecraft-sheet-pdf" }
 # Same features as the root workspace, so the core behaves identically.
 serde_json = { version = "1.0", features = ["preserve_order", "float_roundtrip"] }
 serde = { version = "1.0", features = ["derive"] }

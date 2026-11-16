@@ -68,17 +68,17 @@ reduced, **missing** = absent.
 | --- | --- | --- | --- |
 | Side view | `drawing-view.js` | done | core preview |
 | Rear-triangle plan view | same | done | core preview |
-| Cockpit plan view | same | partial: tab present, needs a front end (an error is shown otherwise) | core preview |
+| Cockpit plan view | same | partial: mounted-front-end gate implemented; native runtime proof pending | core preview |
 | Rider view tab | `#open-rider-view` | missing | area 2 rider |
-| Zoom, pan, fit | `#drawing-view-tools` | partial: wheel/pinch zoom, drag pan, fit, double-click fit; no ± buttons, no "lock scale", no scale readout | — |
+| Zoom, pan, fit | `#drawing-view-tools` | partial: ±, Alt-wheel/pinch, keyboard pan, per-view cameras, scale lock/readout implemented; native runtime proof pending | — |
 | Visible parts and saved visibility presets | `drawing-parts.js` | missing | core `preview_switchable` |
-| Plan chainline dimensions | `#plan-chainline` | missing | core `preview_in_language(..., chainline)` |
-| Ground metrics block | `#ground-metrics` | partial (some metrics in the Geometry panel) | — |
+| Plan chainline dimensions | `#plan-chainline` | partial: active/mean reference, readouts and drawing dimensions implemented; native tests/runtime proof pending | core `preview_in_language(..., chainline)` |
+| Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; native tests/runtime and area 2 integration pending | — |
 | Detached drawing window | `detached-drawing.js` | missing | egui viewport |
 | Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
 | Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
-| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | missing | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
+| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: native dialog, snapshots, whole/viewport size limits and encoders implemented; native tests/runtime proof and close-during-export behaviour pending | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | missing | presentation `construction` |
 | Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
 
