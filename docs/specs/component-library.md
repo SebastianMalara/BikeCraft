@@ -6,7 +6,7 @@ La [guida BikeCAD Pro](https://www.bikecad.ca/standard_parts_library) descrive i
 
 ## Parti e montaggio
 
-Il [registro delle famiglie](../../src/bikecraft/data/component_library.json) è la fonte delle parti supportate, dei campi trasferibili, delle destinazioni fisse e dei modelli di destinazione per ID. Le parti incluse sono generiche. Per consultare il numero corrente di famiglie, preset e destinazioni e le rispettive evidenze usare `bikecraft catalog-coverage` oppure il tool MCP `catalog_coverage`: il rapporto è derivato dal registro e non certifica compatibilità o fonti commerciali.
+Il [registro delle famiglie](../../src/bikecraft/data/component_library.json) è la fonte delle parti supportate, dei campi trasferibili, delle destinazioni fisse e dei modelli di destinazione per ID. Le parti incluse sono inviluppi di studio, con quote generiche o dichiarate da fonti del produttore. Per consultare il numero corrente di famiglie, preset e destinazioni e le rispettive evidenze usare `bikecraft catalog-coverage` oppure il tool MCP `catalog_coverage`: il rapporto è derivato dal registro e non certifica compatibilità o fonti commerciali.
 
 La famiglia `suspension_fork` aggiunge la corsa alle quote della forcella estesa.
 Applicandola a una forcella già sospesa si conserva la compressione impostata;
@@ -20,6 +20,8 @@ segnala prima della conferma. Il preset è un
 inviluppo generico; comportamento, compatibilità e sicurezza non sono verificati.
 
 Un preset contiene soltanto i parametri della famiglia, non la posa dell'intera bici. Per esempio, corsa e diametro appartengono al reggisella; esposizione, inserimento e compressione installati restano nel progetto. Analogamente, posizione e inclinazione installate della sella non vengono salvate come forma della sella. Applicare un preset produce una proposta con documento, differenze e avvisi; rispetta vincoli e impostazioni di installazione. Le incompatibilità validate rifiutano la transazione. I controlli nominali non dimostrano la compatibilità generale: un asse non specificato resta sconosciuto e il rapporto lo segnala.
+
+La famiglia `disc_rotor` applica soltanto diametro e spessore nominali (`rotor_front` o `rotor_rear`). Configurare prima un freno a disco per fornire pista e montaggio; un attacco o una pista non dichiarati dal produttore non vengono inventati. La proposta conserva queste quote del progetto e sostituisce l'eventuale binding del preset del rotore completo sulla stessa ruota. Le cinque varianti incluse sono quote pubblicate, non una verifica della forma, dell'interfaccia o della compatibilità. La ricerca, l'anteprima esplicita, la conferma e il salvataggio rimangono nel dialogo **Libreria parti**.
 
 Il preset generico per il freno a disco contiene soltanto diametro e spessore del rotore e larghezza della pista, con evidenza assunta. Le destinazioni `brake_front` e `brake_rear` conservano angolo, standard e posizione dell’attacco, offset del rotore e adattatore già installati. Se la destinazione è vuota si usano i valori iniziali del generatore freni; un freno a pattino esistente va rimosso esplicitamente prima di applicare il preset a disco. L’estrazione conserva le evidenze pertinenti ai valori invariati. Il modello 3D resta un inviluppo generico: fissaggio del rotore, compatibilità di pinza e telaio, funzionamento e sicurezza non sono verificati. [Prove di riuso](../../tests/test_component_library.py).
 

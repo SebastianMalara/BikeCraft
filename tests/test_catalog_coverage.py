@@ -47,7 +47,7 @@ async def test_cli_mcp_same_current_coverage():
             assert not result.isError
             assert decode_result(result) == expected
     families = expected['reusable_presets']['families']
-    assert len(families) == 39 and sum(row['preset_count'] for row in families) == 41
+    assert len(families) == 40 and sum(row['preset_count'] for row in families) == 83
     assert next(row for row in families if row['family'] == 'cable_guide')['slot_pattern'] == 'cable_guide:<id>'
     assert next(row for row in families if row['family'] == 'cable_port')['slot_pattern'] == 'cable_port:<id>'
     assert next(row for row in families if row['family'] == 'cable_stop')['slot_pattern'] == 'cable_stop:<id>'
@@ -57,4 +57,4 @@ async def test_cli_mcp_same_current_coverage():
     assert next(row for row in families if row['family'] == 'battery')['study_slot'] == 'power_unit:battery'
     assert next(row for row in families if row['family'] == 'power_housing')['study_slot'] == 'power_unit:housing'
     assert all(row['geometry_levels'] == {'envelope':row['preset_count']} for row in families)
-    assert expected['catalog']['tube_records'] == 32
+    assert expected['catalog']['tube_records'] == 48

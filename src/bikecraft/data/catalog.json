@@ -229,6 +229,26 @@
       "filename": "2024-road-frame-fit-specifications.pdf",
       "page_numbering": "Printed page 92; PDF page 92 of 132",
       "redistribution": "Not established; source PDF not bundled"
+    },
+    {
+      "id": "dedacciai-steel-2025",
+      "url": "https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf",
+      "title": "Dedacciai Steel Tubing, revision 01.2025",
+      "reviewed_on": "2026-11-16",
+      "sha256": "fa027ffd6b35edb083bc1b9f49d59e116f961ab69300cce5e115c04505b0640e",
+      "filename": "dedacciai-steel-tubes-catalog-2025.pdf",
+      "page_numbering": "1-based PDF page",
+      "redistribution": "Manufacturer catalogue cited by link; PDF not bundled"
+    },
+    {
+      "id": "dedacciai-zero-2017",
+      "url": "https://dedacciai.com/media/wysiwyg/download/steel.pdf",
+      "title": "Dedacciai ZERO / ZERO UNO, revision 03/2017",
+      "reviewed_on": "2026-11-16",
+      "sha256": "034434526182649f13e06a566ad65a41867d7eda0df2e66d8376412f5d21967b",
+      "filename": "steel.pdf",
+      "page_numbering": "1-based PDF page",
+      "redistribution": "Manufacturer catalogue cited by link; PDF not bundled"
     }
   ],
   "tubes": [
@@ -882,6 +902,342 @@
       ],
       "source_id": "columbus-2021",
       "source_page": 14,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO317A502",
+      "family": "Dedacciai Steel (2025)",
+      "od": 31.7,
+      "length": 600.0,
+      "thickness": [
+        0.6,
+        0.45,
+        0.6
+      ],
+      "lengths": [
+        120.0,
+        20.0,
+        400.0,
+        20.0,
+        40.0
+      ],
+      "source_id": "dedacciai-steel-2025",
+      "source_page": 3,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ350A702",
+      "family": "Dedacciai Steel (2025)",
+      "od": 35.0,
+      "length": 650.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        60.0,
+        30.0,
+        490.0,
+        30.0,
+        40.0
+      ],
+      "source_id": "dedacciai-steel-2025",
+      "source_page": 5,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ380A801",
+      "family": "Dedacciai Steel (2025)",
+      "od": 38.0,
+      "length": 670.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        80.0,
+        40.0,
+        390.0,
+        80.0,
+        80.0
+      ],
+      "source_id": "dedacciai-steel-2025",
+      "source_page": 6,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ380B806",
+      "family": "Dedacciai Steel (2025)",
+      "od": 38.0,
+      "length": 780.0,
+      "thickness": [
+        0.8,
+        0.6,
+        1.0
+      ],
+      "lengths": [
+        180.0,
+        60.0,
+        280.0,
+        60.0,
+        200.0
+      ],
+      "source_id": "dedacciai-steel-2025",
+      "source_page": 6,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ440K902",
+      "family": "Dedacciai Steel (2025)",
+      "od": 44.0,
+      "length": 660.0,
+      "thickness": [
+        0.7,
+        0.5,
+        0.7
+      ],
+      "lengths": [
+        80.0,
+        80.0,
+        340.0,
+        80.0,
+        80.0
+      ],
+      "source_id": "dedacciai-steel-2025",
+      "source_page": 7,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO286A303",
+      "family": "Dedacciai ZERO (2017)",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        85.0,
+        30.0,
+        415.0,
+        30.0,
+        40.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 4,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ317A503",
+      "family": "Dedacciai ZERO (2017)",
+      "od": 31.7,
+      "length": 650.0,
+      "thickness": [
+        0.7,
+        0.45,
+        0.7
+      ],
+      "lengths": [
+        100.0,
+        30.0,
+        450.0,
+        30.0,
+        40.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 5,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO254C102",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 25.4,
+      "length": 600.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        80.0,
+        60.0,
+        320.0,
+        60.0,
+        80.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 11,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO286B301",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 28.6,
+      "length": 600.0,
+      "thickness": [
+        0.75,
+        0.45,
+        0.75
+      ],
+      "lengths": [
+        100.0,
+        30.0,
+        400.0,
+        30.0,
+        40.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 11,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO317C501",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 31.7,
+      "length": 600.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        80.0,
+        60.0,
+        320.0,
+        60.0,
+        80.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 11,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTO350B703",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 35.0,
+      "length": 600.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        70.0,
+        60.0,
+        340.0,
+        60.0,
+        70.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 11,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ286B301",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 28.6,
+      "length": 650.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        90.0,
+        60.0,
+        380.0,
+        60.0,
+        60.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 12,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ317B501",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 31.7,
+      "length": 650.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.8
+      ],
+      "lengths": [
+        90.0,
+        60.0,
+        380.0,
+        60.0,
+        60.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 12,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ350B703",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 35.0,
+      "length": 650.0,
+      "thickness": [
+        0.8,
+        0.6,
+        0.8
+      ],
+      "lengths": [
+        110.0,
+        60.0,
+        340.0,
+        60.0,
+        80.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 12,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ380B802",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 38.0,
+      "length": 700.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        130.0,
+        80.0,
+        390.0,
+        40.0,
+        60.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 12,
+      "transition_model": "linear_assumption"
+    },
+    {
+      "code": "MTQ380B803",
+      "family": "Dedacciai ZERO UNO (2017)",
+      "od": 38.0,
+      "length": 740.0,
+      "thickness": [
+        0.8,
+        0.5,
+        0.9
+      ],
+      "lengths": [
+        170.0,
+        80.0,
+        390.0,
+        40.0,
+        60.0
+      ],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 12,
       "transition_model": "linear_assumption"
     }
   ],

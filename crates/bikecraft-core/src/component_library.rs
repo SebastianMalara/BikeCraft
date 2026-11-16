@@ -91,6 +91,10 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
 }
 fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
+        "brake_front" => &["rotor_front"],
+        "rotor_front" => &["brake_front"],
+        "brake_rear" => &["rotor_rear"],
+        "rotor_rear" => &["brake_rear"],
         "crank_arms" | "chainring_set" => &["crankset"],
         "crankset" => &["crank_arms", "chainring_set"],
         "tire_front" | "rim_front" | "hub_front" => &["wheel_front"],
@@ -512,7 +516,7 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
             let brakes: crate::brakes::Brakes = parse(json!({"front": pad}))?;
             model_error(brakes.validate())?;
         }
-        "disc_brake" | "disc_caliper" => {
+        "disc_brake" | "disc_caliper" | "disc_rotor" => {
             let brakes: crate::brakes::Brakes =
                 parse(json!({"front":value["parameters"], "rear":null}))?;
             model_error(brakes.validate())?;
@@ -710,7 +714,7 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
             return error("Component slot is not a rim brake");
         }
         brake
-    } else if name == "disc_brake" || name == "disc_caliper" {
+    } else if matches!(name, "disc_brake" | "disc_caliper" | "disc_rotor") {
         let side = slot.split_once('_').unwrap().1;
         let brake = &document["brakes"][side];
         if brake.is_null() || brake["kind"] == "rim" {
@@ -942,7 +946,9 @@ pub fn apply(
         .any(|other| original["component_presets"].get(*other).is_some())
     {
         warnings.push(
-            if slot == "crank_arms" || slot == "crankset" || slot == "chainring_set" {
+            if slot.starts_with("brake_") || slot.starts_with("rotor_") {
+                "The previous rotor preset binding will be replaced."
+            } else if slot == "crank_arms" || slot == "crankset" || slot == "chainring_set" {
                 "The existing overlapping drivetrain preset bindings will be replaced."
             } else if slot.starts_with("hub_")
                 || overlap.iter().any(|other| {
@@ -1058,7 +1064,7 @@ pub fn apply(
             warnings.push("Added generic rim brake installation assumptions; mounting dimensions require review.");
         }
     }
-    if family == "disc_caliper" {
+    if matches!(family, "disc_caliper" | "disc_rotor") {
         parameters(&doc, slot)?;
     }
     if family == "disc_brake" {
@@ -1137,7 +1143,7 @@ pub fn apply(
         let side = slot.split_once('_').unwrap().1;
         edits["wheel_changes"] = json!({});
         edits["wheel_changes"][side] = Value::Object(component.clone());
-    } else if family == "disc_brake" || family == "disc_caliper" {
+    } else if matches!(family, "disc_brake" | "disc_caliper" | "disc_rotor") {
         let side = slot.split_once('_').unwrap().1;
         edits["brake_changes"] = json!({(side): component.clone()});
     } else if family == "chainring_set" {
@@ -1364,7 +1370,7 @@ pub fn apply(
             "Generic caliper envelope only; shape, mounting and compatibility are not verified.",
         );
     }
-    if family == "disc_brake" {
+    if matches!(family, "disc_brake" | "disc_rotor") {
         warnings.push("Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.");
     }
     if family == "rim_brake_pad" {

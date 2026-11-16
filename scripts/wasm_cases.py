@@ -542,6 +542,14 @@ def main():
             add('library-crank-arms-no-drive','component.apply',{'document':road,'slot':slot,'preset':preset})
             invalid=copy.deepcopy(preset);invalid['parameters'].update(q_factor_mm=50,crank_arm_thickness_mm=30)
             add('library-crank-arms-invalid','component.apply',{'document':target,'slot':slot,'preset':invalid})
+        elif preset['family'] == 'disc_rotor':
+            target = execute({'contract_version':1,'operation':'assembly.brakes','payload':{
+                'document':road,'changes':{'front':{'track_width_mm':17,'rotor_inset_mm':15}}}})['result']['document']
+            add('library-no-brake-' + preset['id'], 'component.apply', {'document':road,'slot':slot,'preset':preset})
+        elif preset['family'] == 'stem' and preset['parameters']['stem_steerer_clamp_diameter_mm'] != 28.6:
+            diameter = preset['parameters']['stem_steerer_clamp_diameter_mm']
+            target = execute({'contract_version':1,'operation':'assembly.front_end','payload':{
+                'document':road,'changes':{'steerer_diameter_mm':diameter,'stem_steerer_clamp_diameter_mm':diameter}}})['result']['document']
         elif preset['family'] == 'disc_caliper':
             target = execute({'contract_version':1,'operation':'assembly.brakes','payload':{'document':road,'changes':{'front':{}}}})['result']['document']
             add('library-caliper-extract', 'component.extract', {'document':target,'slot':slot,'id':'caliper-copy','name':'Caliper copy'})

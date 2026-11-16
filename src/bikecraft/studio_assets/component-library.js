@@ -5,7 +5,7 @@ import {bindMessage, localizedOption, number, plural, text} from "./i18n.js";
 const storageKey = "bikecraft:component-library:v1";
 const libraryVersion = 1;
 
-const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "crank_arms", "chainring_set", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "brake_front", "brake_rear", "disc_caliper", "caliper_front", "caliper_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "accessory_boss", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
+const families = new Set(["bb_shell", "wheel", "fork", "suspension_fork", "headset", "stem", "handlebar", "seatpost", "saddle", "crankset", "crank_arms", "chainring_set", "cassette", "pedals", "wheel_front", "wheel_rear", "disc_brake", "disc_rotor", "rotor_front", "rotor_rear", "brake_front", "brake_rear", "disc_caliper", "caliper_front", "caliper_rear", "frame_pump", "frame_bag", "rear_dropout", "stay_bridge", "chain_bridge", "seat_bridge", "seat_sleeve", "seat_sleeve_lower", "fender", "fender_front", "fender_rear", "rear_rack", "rack_load", "rim_brake_pad", "rim_pad_front", "rim_pad_rear", "pannier", "pannier_left", "pannier_right", "rear_derailleur", "front_derailleur", "bottle", "bottle_cage", "accessory_boss", "battery", "power_housing", "tire", "tire_front", "tire_rear", "rim", "rim_front", "rim_rear", "hub", "hub_front", "hub_rear", "cable_guide", "cable_port", "cable_stop"]);
 const fields = new Set([
   "bb_width", "bb_od", "bb_bore", "assembly", "geometry", "wheels", "front", "rear", "front_end", "seating",
   "drivetrain", "component_presets", "tire_label", "tire_bsd_mm", "rim_bsd_mm", "tire_width_mm", "tire_height_mm",
@@ -36,6 +36,7 @@ const warningsByMessage = new Map([
   ["Generic cable housing stop envelope; mounting and compatibility are not verified.", "library.warning.cableStop"],
   ["Generic cable port envelope; mounting and compatibility are not verified.", "library.warning.cablePort"],
   ["Rear dropout axle hole is checked only when declared; axle standards and endcaps are not certified.", "library.warning.hubRear"],
+  ["The previous rotor preset binding will be replaced.", "library.warning.rotorBinding"],
   ["The overlapping wheel or component preset bindings will be replaced.", "library.warning.hubBinding"],
   ["Generic hub envelope only; axle interface, endcaps and compatibility are not certified.", "library.warning.hub"],
   ["The overlapping wheel, tire or rim preset bindings will be replaced.", "library.warning.rimBinding"],

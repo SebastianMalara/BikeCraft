@@ -534,6 +534,18 @@
       ],
       "generator_version": "cables-0.1.0",
       "slot_pattern": "cable_stop:<id>"
+    },
+    {
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "slots": [
+        "rotor_front",
+        "rotor_rear"
+      ],
+      "parameter_fields": [
+        "rotor_diameter_mm",
+        "rotor_thickness_mm"
+      ]
     }
   ],
   "presets": [
@@ -2279,6 +2291,1722 @@
           "basis": "assumed",
           "reference": null,
           "note": "Generic cable housing stop envelope; mounting and compatibility are not verified."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427033",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 60 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 60.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427033",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427033",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427033",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427033",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427033",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427034",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 70 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 70.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427034",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427034",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427034",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427034",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427034",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427035",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 80 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427035",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427035",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427035",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427035",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427035",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427036",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 90 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 90.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427036",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427036",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427036",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427036",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427036",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427037",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 100 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427037",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427037",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427037",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427037",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427037",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427038",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 110 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 110.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427038",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427038",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427038",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427038",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427038",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427039",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 120 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 120.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427039",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427039",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427039",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427039",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427039",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427040",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 130 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 130.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427040",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427040",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427040",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427040",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427040",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427081",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 140 mm 1-1/8\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 140.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427081",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427081",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427081",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427081",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427081",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427066",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 80 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427066",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427066",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427066",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427066",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427066",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427067",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 90 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 90.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427067",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427067",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427067",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427067",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427067",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427068",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 100 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427068",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427068",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427068",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427068",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427068",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427069",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 110 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 110.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427069",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427069",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427069",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427069",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427069",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427070",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 120 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 120.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427070",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427070",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427070",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427070",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427070",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427071",
+      "revision": 1,
+      "name": "Ritchey WCS C220 84D Stem 130 mm 1-1/4\"",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 31.8,
+        "stem_clamp_height_mm": 44.0,
+        "stem_length_mm": 130.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427071",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427071",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427071",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427071",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem?sku=31055427071",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427026",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 70 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 70.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427026",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427026",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427026",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427026",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427026",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427027",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 80 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427027",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427027",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427027",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427027",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427027",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427028",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 90 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 90.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427028",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427028",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427028",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427028",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427028",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427029",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 100 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427029",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427029",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427029",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427029",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427029",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427030",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 110 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 110.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427030",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427030",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427030",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427030",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427030",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427031",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 120 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 120.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427031",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427031",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427031",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427031",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427031",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427032",
+      "revision": 1,
+      "name": "Ritchey WCS C220 73D Stem 130 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 45.0,
+        "stem_length_mm": 130.0,
+        "stem_angle_deg": 17.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427032",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427032",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427032",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427032",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem?sku=31055427032",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427130",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 60 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 60.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427130",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427130",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427130",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427130",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427130",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427131",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 70 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 70.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427131",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427131",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427131",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427131",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427131",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427132",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 80 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427132",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427132",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427132",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427132",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427132",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427133",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 90 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 90.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427133",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427133",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427133",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427133",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427133",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427134",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 100 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427134",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427134",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427134",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427134",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427134",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427135",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 110 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 110.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427135",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427135",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427135",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427135",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427135",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31055427136",
+      "revision": 1,
+      "name": "Ritchey WCS TOYON Stem 120 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 120.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427136",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427136",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427136",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427136",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/wcs-toyon-stem?sku=31055427136",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317019",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 60 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 60.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317019",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317019",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317019",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317019",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317019",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317020",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 70 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 70.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317020",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317020",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317020",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317020",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317020",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317021",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 80 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317021",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317021",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317021",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317021",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317021",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317022",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 90 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 90.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317022",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317022",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317022",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317022",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317022",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317023",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 100 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317023",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317023",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317023",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317023",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317023",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317024",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 110 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 110.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317024",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317024",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317024",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317024",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317024",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317025",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 120 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 120.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317025",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317025",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317025",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317025",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317025",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "ritchey-31035317026",
+      "revision": 1,
+      "name": "Ritchey Comp 4-Axis-44 84D Stem 130 mm",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 42.0,
+        "stem_length_mm": 130.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317026",
+          "note": ""
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317026",
+          "note": ""
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317026",
+          "note": ""
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317026",
+          "note": "Published rise; preset uses the positive mounting orientation."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem?sku=31035317026",
+          "note": ""
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "shimano-rt-6b750-200",
+      "revision": 1,
+      "name": "Shimano RT-6B750 200 mm",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 2.2
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "shimano-rt-6b750-220",
+      "revision": 1,
+      "name": "Shimano RT-6B750 220 mm",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 220.0,
+        "rotor_thickness_mm": 2.2
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "shimano-rt-cl750-200",
+      "revision": 1,
+      "name": "Shimano RT-CL750 200 mm",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 2.2
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "shimano-rt-cl750-220",
+      "revision": 1,
+      "name": "Shimano RT-CL750 220 mm",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 220.0,
+        "rotor_thickness_mm": 2.2
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-paceline-x-160-cl",
+      "revision": 1,
+      "name": "SRAM Paceline X 160 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
         }
       }
     }

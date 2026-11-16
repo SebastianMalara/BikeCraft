@@ -16,7 +16,8 @@ REGISTRY=json.loads(files('bikecraft').joinpath('data/component_library.json').r
 FAMILIES={v['family']:v for v in REGISTRY['families']}
 SLOTS={slot: row['family'] for row in REGISTRY['families'] for slot in row['slots']}
 
-OVERLAPPING_WHEEL_SLOTS = {'crank_arms':('crankset',), 'chainring_set':('crankset',), 'crankset':('crank_arms','chainring_set'), 'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
+OVERLAPPING_WHEEL_SLOTS = {'brake_front':('rotor_front',), 'rotor_front':('brake_front',), 'brake_rear':('rotor_rear',), 'rotor_rear':('brake_rear',),
+                           'crank_arms':('crankset',), 'chainring_set':('crankset',), 'crankset':('crank_arms','chainring_set'), 'tire_front':('wheel_front',), 'tire_rear':('wheel_rear',),
                            'rim_front':('wheel_front',), 'rim_rear':('wheel_rear',),
                            'hub_front':('wheel_front',), 'hub_rear':('wheel_rear',),
                            'wheel_front':('tire_front','rim_front','hub_front'), 'wheel_rear':('tire_rear','rim_rear','hub_rear')}
@@ -137,7 +138,7 @@ def validate_preset(value, *, allow_unsupported=False):
     elif family=='rear_derailleur':
         from .rear_derailleur import RearDerailleurSpec
         RearDerailleurSpec.model_validate(params)
-    elif family in ('disc_brake','disc_caliper'):
+    elif family in ('disc_brake','disc_caliper','disc_rotor'):
         DiscBrake.model_validate(params)
     elif family=='rim_brake_pad':
         RimBrake.model_validate({'kind':'rim',**params})
@@ -281,7 +282,7 @@ def parameters(document,slot):
         brake=getattr(document.brakes,slot.removeprefix('rim_pad_')) if document.brakes else None
         if not isinstance(brake,RimBrake): raise ValueError('Component slot is not a rim brake')
         data=brake.model_dump(mode='json')
-    elif family in ('disc_brake','disc_caliper'):
+    elif family in ('disc_brake','disc_caliper','disc_rotor'):
         side=slot.split('_',1)[1]
         brake=getattr(document.brakes,side) if document.brakes else None
         if brake is None or isinstance(brake,RimBrake): raise ValueError('Component slot is not a disc brake')
@@ -364,7 +365,7 @@ def apply(document,slot,preset):
         warnings.append('The existing fork preset binding will be replaced.')
     overlap=OVERLAPPING_WHEEL_SLOTS.get(slot,())
     if any(other in existing_bindings for other in overlap):
-        warnings.append('The existing overlapping drivetrain preset bindings will be replaced.' if slot in ('crank_arms','crankset','chainring_set') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
+        warnings.append('The previous rotor preset binding will be replaced.' if slot.startswith(('brake_','rotor_')) else 'The existing overlapping drivetrain preset bindings will be replaced.' if slot in ('crank_arms','crankset','chainring_set') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
@@ -412,7 +413,7 @@ def apply(document,slot,preset):
         raise ValueError('Remove the existing disc brake before applying a rim brake pad preset.')
     if family=='rim_brake_pad' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('rim_pad_')) is None):
         warnings.append('Added generic rim brake installation assumptions; mounting dimensions require review.')
-    if family=='disc_caliper': parameters(doc,slot)
+    if family in ('disc_caliper','disc_rotor'): parameters(doc,slot)
     if family=='disc_brake' and doc.brakes and isinstance(getattr(doc.brakes,slot.removeprefix('brake_')), RimBrake):
         raise ValueError('Remove the existing rim brake before applying a disc brake preset.')
     if family=='disc_brake' and (not doc.brakes or getattr(doc.brakes,slot.removeprefix('brake_')) is None):
@@ -444,7 +445,7 @@ def apply(document,slot,preset):
         changes['rear_triangle']=triangle
         kwargs['wheel_changes']={}
     elif family in ('wheel','tire','rim','hub'): kwargs['wheel_changes']={slot.split('_',1)[1]:group_changes}
-    elif family in ('disc_brake','disc_caliper'): kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.split('_',1)[1]:group_changes}
+    elif family in ('disc_brake','disc_caliper','disc_rotor'): kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.split('_',1)[1]:group_changes}
     elif family=='rim_brake_pad': kwargs['wheel_changes']={}; kwargs['brake_changes']={slot.removeprefix('rim_pad_'):{'kind':'rim',**group_changes}}
     elif family=='chainring_set':
         rings=[{**ring.model_dump(mode='json'),**shape} for ring,shape in zip(doc.drivetrain.chainrings,group_changes['chainring_shapes'])]
@@ -541,7 +542,7 @@ def apply(document,slot,preset):
             warnings.append('The front derailleur cage requires multiple chainrings to appear.')
     if family=='rear_derailleur': warnings.append('Generic rear derailleur envelope only; shifting, mounting and compatibility are not verified.')
     if family=='disc_caliper': warnings.append('Generic caliper envelope only; shape, mounting and compatibility are not verified.')
-    if family=='disc_brake': warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
+    if family in ('disc_brake','disc_rotor'): warnings.append('Generic rotor envelope only; rotor mounting, caliper and frame compatibility are not verified.')
     if family=='rim_brake_pad': warnings.append('Generic rim brake pad envelopes only; mounting and compatibility are not verified.')
     if family=='cable_stop': warnings.append('Generic cable housing stop envelope; mounting and compatibility are not verified.')
     if family=='cable_port': warnings.append('Generic cable port envelope; mounting and compatibility are not verified.')

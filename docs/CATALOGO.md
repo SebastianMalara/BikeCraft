@@ -1,15 +1,15 @@
 # Curare il catalogo componenti
 
-Il catalogo distribuito è piccolo e verificabile: 26 componenti, 32 tubi e 29 fonti. Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
+Il catalogo distribuito è piccolo e verificabile: 26 componenti, 48 tubi e 31 fonti. Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
 
 I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizione [vendor-components.md](specs/vendor-components.md) resta una snapshot alla base `0c99c97` (25 componenti, 32 tubi e 28 fonti) e non descrive lo stato corrente.
 
 | Voce | Conteggio |
 |---|---:|
 | Componenti | 26 |
-| Tubi | 32 |
-| Fonti | 29 |
-| Fonti con SHA-256 dichiarato | 12 |
+| Tubi | 48 |
+| Fonti | 31 |
+| Fonti con SHA-256 dichiarato | 14 |
 | Fonti senza SHA-256 | 17 |
 | Record di componente `dimensioned` | 22 |
 | Record di componente `metadata` | 2 |
@@ -18,6 +18,12 @@ I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizio
 | Conflitti dichiarati | 1 |
 
 Le famiglie presenti sono `brake_rotor` (5), `crankset` (3), `hub` (3), `bb_shell` (2), `brake_lever` (2), `disc_brake_caliper` (2), `dropout` (2), `rim_brake_caliper` (2), e `frame`, `fork`, `handlebar`, `headset`, `yoke` (1 ciascuna). I record recenti includono SRAM Paceline X 160 mm Center Lock, Shimano GRX FC-RX820-2, Hope Pro5 front 100/110 e rear 135, Growtac EQUAL 140/160 e le scatole Paragon T47 BB2040/BB2042.
+
+## Scelte aggiunte in Studio
+
+**Tubi e costruzione** include 16 codici Dedacciai circolari a diametro esterno costante con tre sezioni di spessore e due transizioni quotate. Sono usate le quote dei disegni, da sinistra a destra; dove è indicata sul disegno, l'estremità verniciata è a destra. Per il verso opposto si usa il controllo di inversione esistente. La transizione lineare è un'ipotesi del generatore; i profili ovalizzati, rastremati, con manicotto o con più zone non sono rappresentati da questi record. Le voci tratte dall'edizione del 2017 non implicano disponibilità commerciale corrente. [Catalogo Dedacciai 2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf#page=3) · [Catalogo ZERO / ZERO UNO 2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf#page=4).
+
+**Progetto → Libreria parti** contiene 37 varianti SKU Ritchey, con lunghezza e interfacce nominali pubblicate, e cinque rotori Shimano/SRAM. Gli attacchi manubrio usano l'orientamento di montaggio a rialzo positivo; il controllo dell'accoppiamento esistente rifiuta diametri non corrispondenti. I rotori applicano solo diametro e spessore a un freno a disco già configurato: nessuna pista frenante, interfaccia mozzo o posizione pinza viene dedotta. La forma rimane un inviluppo di studio. [Ritchey WCS C220 84D](https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem) · [C220 73D](https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem) · [WCS Toyon](https://ritcheylogic.com/bike/stems/wcs-toyon-stem) · [Comp 4-Axis-44 84D](https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem).
 
 ## Livelli di affidabilità
 

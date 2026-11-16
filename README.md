@@ -78,7 +78,7 @@ SolidCraft MCP headless → file nativo + STEP + verifica
 
 ## Catalogo e database
 
-Fonte modificabile: `src/bikecraft/data/catalog.json`. Snapshot SQLite già pronto: `data/components-v0.1.sqlite`.
+Fonte modificabile: `src/bikecraft/data/catalog.json`. Snapshot SQLite già pronto: `data/components-v0.2.sqlite`.
 
 ```sh
 .venv/bin/bikecraft export-db build/components.sqlite

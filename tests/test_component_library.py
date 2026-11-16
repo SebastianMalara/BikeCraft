@@ -1152,3 +1152,32 @@ def test_chainring_set_preserves_installation_and_coexists_with_cranks(engine):
         invalid=copy.deepcopy(item);invalid['parameters']['chainring_shapes']=shapes
         invalid['evidence']={f'/parameters/chainring_shapes/{i}/{key}':{'basis':'assumed','reference':None,'note':'test'} for i in range(len(shapes)) for key in ('teeth','thickness_mm')}
         call(engine,'component.validate',{'preset':invalid},ok=False)
+
+
+@pytest.mark.parametrize('engine',[reference,native],ids=['reference','native'])
+def test_vendor_rotor_only_changes_published_dimensions(engine):
+    catalog = library()
+    rows = {row['id']: row for row in catalog['presets']}
+    call(engine, 'component.validate_library',
+         {'library': {'library_version':1, 'presets':catalog['presets']}})
+    source = call(engine,'component.apply',{'document':frame(),'slot':'brake_front','preset':preset('disc_brake')})['document']
+    source = call(engine,'assembly.brakes',{'document':source,'changes':{'front':{
+        'track_width_mm':17, 'rotor_inset_mm':15, 'mount_radius_mm':82}}})['document']
+    original = copy.deepcopy(source)
+    for item_id, expected in [('shimano-rt-6b750-220',(220,2.2)),('sram-paceline-x-160-cl',(160,1.85))]:
+        item = rows[item_id]
+        call(engine,'component.apply',{'document':frame(),'slot':'rotor_front','preset':item},ok=False)
+        proposal = call(engine,'component.apply',{'document':source,'slot':'rotor_front','preset':item})
+        saved = proposal['document']
+        assert source == original and saved['brakes']['rear'] == original['brakes']['rear']
+        assert saved['brakes']['front'] == {**original['brakes']['front'],
+            'rotor_diameter_mm':expected[0], 'rotor_thickness_mm':expected[1]}
+        assert set(saved['component_presets']) == {'rotor_front'}
+        assert 'The previous rotor preset binding will be replaced.' in proposal['warnings']
+        assert call(engine,'component.inspect',{'document':saved})['bindings'][0]['status']=='matching'
+        assert call(engine,'document.normalize',{'document':saved})['document']['component_presets']['rotor_front']==item
+
+    stem = rows['ritchey-31055427035']
+    applied = call(engine,'component.apply',{'document':frame(),'slot':'stem','preset':stem})['document']
+    assert applied['front_end']['stem_length_mm']==80
+    assert applied['front_end']['stem_clamp_height_mm']==42

@@ -7,7 +7,7 @@ from bikecraft.models import Tube
 
 def test_all_tubes_consistent_and_sourced():
     c=load_catalog(); sources={s['id'] for s in c['sources']}
-    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==32
+    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==48
     for row in c['tubes']:
         t=Tube.model_validate(row)
         assert t.source_id in sources
@@ -59,3 +59,12 @@ def test_database_no_overwrite(tmp_path):
         assert db.execute("select count(*) from components where kind='yoke'").fetchone()[0]==1
     with pytest.raises(ValueError): export_sqlite(path)
     assert {item['id'] for item in search(kind='dropout')}=={'paragon-dr0079','openframe-dl0009-v02'}
+
+
+def test_dedacciai_asymmetric_butting_and_source():
+    tube = get_tube('MTQ380B806')
+    assert (tube.od, tube.length, tube.source_page) == (38, 780, 6)
+    assert trimmed_profile(tube, 260) == [(0, .8), (180, .8), (240, .6), (260, .6)]
+    assert trimmed_profile(tube, 260, reverse=True) == [(0, 1), (200, 1), (260, .6)]
+    sources = {row['id']:row for row in load_catalog()['sources']}
+    assert sources[tube.source_id]['sha256'] == 'fa027ffd6b35edb083bc1b9f49d59e116f961ab69300cce5e115c04505b0640e'
