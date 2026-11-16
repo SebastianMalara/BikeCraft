@@ -366,7 +366,7 @@ impl eframe::App for Shell {
             context.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending = Some(Pending::Close);
         }
-        if self.pending.is_none() {
+        if self.pending.is_none() && context.memory(|memory| memory.top_modal_layer().is_none()) {
             self.shortcuts(ui);
         }
         let modified = if self.project.is_modified() { " •" } else { "" };
