@@ -33,7 +33,7 @@ async function exercise(page) {
   assert.equal(await select.locator('option').filter({hasText:'Ritchey'}).count(), 37);
   await dialog.locator('#library-family').selectOption('disc_rotor');
   await dialog.locator('#library-slot').selectOption('rotor_front');
-  assert.equal(await select.locator('option').filter({hasText:/Shimano|SRAM/}).count(), 5);
+  assert.equal(await select.locator('option').filter({hasText:/Shimano|SRAM/}).count(), 27);
   await select.selectOption(JSON.stringify(['shimano-rt-6b750-220', 1]));
   await dialog.locator('#library-preview').press('Enter');
   await dialog.locator('#library-confirm:visible').waitFor();

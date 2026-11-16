@@ -4009,6 +4009,556 @@
           "note": "Nominal dimensions only; the existing track width and installation stay in the project."
         }
       }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-paceline-x-140-cl",
+      "revision": 1,
+      "name": "SRAM Paceline X 140 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 140.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=92",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-xr-140-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine XR 140 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 140.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-xr-160-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine XR 160 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-xr-140-cl",
+      "revision": 1,
+      "name": "SRAM CenterLine XR 140 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 140.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-xr-160-cl",
+      "revision": 1,
+      "name": "SRAM CenterLine XR 160 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-160-6b",
+      "revision": 1,
+      "name": "SRAM HS2 160 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-180-6b",
+      "revision": 1,
+      "name": "SRAM HS2 180 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 180.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-200-6b",
+      "revision": 1,
+      "name": "SRAM HS2 200 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-220-6b",
+      "revision": 1,
+      "name": "SRAM HS2 220 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 220.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-160-cl",
+      "revision": 1,
+      "name": "SRAM HS2 160 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-180-cl",
+      "revision": 1,
+      "name": "SRAM HS2 180 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 180.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-200-cl",
+      "revision": 1,
+      "name": "SRAM HS2 200 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-hs2-220-cl",
+      "revision": 1,
+      "name": "SRAM HS2 220 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 220.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-160-cl",
+      "revision": 1,
+      "name": "SRAM CenterLine 160 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-180-cl",
+      "revision": 1,
+      "name": "SRAM CenterLine 180 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 180.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-200-cl",
+      "revision": 1,
+      "name": "SRAM CenterLine 200 mm Center Lock",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-140-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 140 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 140.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-160-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 160 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 160.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-203-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 203 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 203.0,
+        "rotor_thickness_mm": 1.85
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-180-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 180 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 180.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-200-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 200 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 200.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
+    },
+    {
+      "library_version": 1,
+      "id": "sram-centerline-220-6b",
+      "revision": 1,
+      "name": "SRAM CenterLine 220 mm 6-bolt",
+      "family": "disc_rotor",
+      "generator_version": "rotor-dimensions-0.1.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "rotor_diameter_mm": 220.0,
+        "rotor_thickness_mm": 2.0
+      },
+      "evidence": {
+        "/parameters/rotor_diameter_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        },
+        "/parameters/rotor_thickness_mm": {
+          "basis": "declared",
+          "reference": "https://www.sram.com/en/learn/brake-welcome-guide/rotor-overview",
+          "note": "Nominal dimensions only; the existing track width and installation stay in the project."
+        }
+      }
     }
   ]
 }
