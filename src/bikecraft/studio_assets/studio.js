@@ -301,11 +301,38 @@ function freecadRequest(document, format) {
   return {document, core:coreResources.core, ...(format === "step" && {format})};
 }
 
+function profileLabel(profile) {
+  try {
+    return text("freecad.profile." + profile);
+  } catch {
+    return profile;  // A profile without copy still names the exported scope.
+  }
+}
+
 function freecadStatusValues(result) {
   return {
     version:result.freecad_version, revision:result.document_sha256.slice(0,12),
-    scope:text("freecad.profile." + result.profile),
+    scope:profileLabel(result.profile),
   };
+}
+
+function exportRequest(document, format) {
+  // STEP always uses the direct OCP backend; FCStd stays on FreeCAD.
+  return format === "step"
+    ? api("/api/step-build", {document, core:coreResources.core})
+    : api("/api/freecad-build", freecadRequest(document, format));
+}
+
+function exportStatus(format, state) {
+  return (format === "step" ? "step." : "freecad.") + state;
+}
+
+function exportStatusValues(format, result) {
+  return () => (format === "step" ? directStepStatusValues : freecadStatusValues)(result);
+}
+
+function exportErrorMessage(format, error) {
+  return format === "step" ? directStepErrorMessage(error) : [freecadErrorMessage(error)];
 }
 
 function showFreecadDownload(link, result, format) {
@@ -347,8 +374,8 @@ function bindStudyFreecad({dialog, get, current, validateStudy}) {
     format.disabled = pending;
     const file = files.get(format.value);
     showFreecadDownload(link, file, format.value);
-    bindMessage(status, pending ? "freecad.pending" : file ? "freecad.ready" : "",
-      file ? () => freecadStatusValues(file) : undefined);
+    bindMessage(status, pending ? exportStatus(format.value, "pending") : file ? exportStatus(format.value, "ready") : "",
+      file ? exportStatusValues(format.value, file) : undefined);
   }
 
   format.addEventListener("change", () => {
@@ -371,11 +398,11 @@ function bindStudyFreecad({dialog, get, current, validateStudy}) {
     try {
       const {study} = await validateStudy(candidate.payload);
       if (!active()) return;
-      const result = await api("/api/freecad-build", freecadRequest(study, outputFormat));
+      const result = await exportRequest(study, outputFormat);
       if (active()) files.set(outputFormat, result);
     } catch (error) {
       if (!active()) return;
-      bindMessage(alert, freecadErrorMessage(error));
+      bindMessage(alert, ...exportErrorMessage(outputFormat, error));
       alert.hidden = false;
     } finally {
       if (active()) {
@@ -3359,9 +3386,9 @@ function syncControls() {
   const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
-  bindMessage($("#freecad-status"), freecadBusy ? "freecad.pending"
-    : !file ? "" : file.key === documentKey ? "freecad.ready" : "freecad.stale",
-    file ? () => freecadStatusValues(file.result) : undefined);
+  bindMessage($("#freecad-status"), freecadBusy ? exportStatus(outputFormat, "pending")
+    : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
+    file ? exportStatusValues(outputFormat, file.result) : undefined);
   miterEntry.disabled = !ready || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
     Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
   for (const tab of document.querySelectorAll("[data-view]")) {
@@ -3400,7 +3427,7 @@ async function api(path, payload) {
   if (path.startsWith("/api/archive/") || path.startsWith("/api/shared-archive/")
       || path.startsWith("/api/public-archive/")
       || ["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document", "/api/project-wizard"].includes(path)) options.signal = AbortSignal.timeout(25_000);
-  else if (path === "/api/beam-build" || path === "/api/freecad-build") options.signal = AbortSignal.timeout(315_000);
+  else if (path === "/api/beam-build" || path === "/api/freecad-build" || path === "/api/step-build") options.signal = AbortSignal.timeout(315_000);
   else if (payload === undefined || path.startsWith("/api/build/")) options.signal = AbortSignal.timeout(15_000);
   const response = await fetch(path, options);
   const result = await response.json();
@@ -5097,6 +5124,21 @@ function freecadErrorMessage(error) {
       : "freecad.failed";
 }
 
+function directStepStatusValues(result) {
+  return {
+    version:result.ocp_version, revision:result.document_sha256.slice(0,12),
+    solids:result.solid_count, scope:profileLabel(result.profile),
+  };
+}
+
+function directStepErrorMessage(error) {
+  return error.code === "core_mismatch" ? ["freecad.mismatch"]
+      : error.code === "step_busy" ? ["step.busy"]
+      : error.code === "step_unavailable" ? ["step.unavailable"]
+      : error.code === "step_unsupported" ? ["step.unsupported", {reason:error.message}]
+      : ["step.failed"];
+}
+
 async function runFreecad(outputFormat) {
   if (freecadBusy || !documentState || coreState !== "ready" || previewState !== "ready") return;
   const key = documentKey, snapshot = structuredClone(documentState);
@@ -5106,10 +5148,10 @@ async function runFreecad(outputFormat) {
   bindMessage($("#freecad-error"), "");
   syncControls();
   try {
-    const result = await api("/api/freecad-build", freecadRequest(snapshot, outputFormat));
+    const result = await exportRequest(snapshot, outputFormat);
     freecadResults.set(outputFormat, {key, result});
   } catch (error) {
-    bindMessage($("#freecad-error"), freecadErrorMessage(error));
+    bindMessage($("#freecad-error"), ...exportErrorMessage(outputFormat, error));
     $("#freecad-error").hidden = false;
   } finally {
     freecadBusy = false;

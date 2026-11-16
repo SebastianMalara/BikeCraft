@@ -210,6 +210,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
     build_lock = threading.Lock()
     mesh_lock = threading.Lock()
     freecad_lock = threading.Lock()
+    step_lock = threading.Lock()
     catalog = load_catalog()
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
     resource_metadata = {
@@ -343,7 +344,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                             return
                         path = jobs.artifact(*target)
                         data = path.read_bytes()
-                    elif target.get('freecad'):
+                    elif target.get('freecad') or target.get('step'):
                         path = target['path']
                         if path.is_symlink() or path.resolve() != target['resolved']:
                             raise JobNotFound('Artefatto non disponibile.')
@@ -376,7 +377,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 "/api/public-archive/search", "/api/public-archive/fetch",
                 "/api/public-archive/publish", "/api/public-archive/unpublish",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
-                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build",
+                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build", "/api/step-build",
                 "/api/new", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
                 "/api/beam-document", "/api/beam-build",
@@ -583,6 +584,60 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                                          'freecad_version':result['freecad_version']})
                     finally:
                         freecad_lock.release()
+                    return
+                if self.path == "/api/step-build":
+                    # Direct STEP with the optional OCP backend: no FreeCAD,
+                    # SolidCraft or other CAD process, and no fallback to one.
+                    if set(payload) != {'document', 'core'}:
+                        raise ValueError('L’esportazione STEP accetta solo documento e versione del motore.')
+                    if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
+                            or payload['core'] != resource_metadata['core']):
+                        self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
+                        return
+                    from . import step_ocp
+                    document = payload['document']
+                    if not isinstance(document, dict):
+                        raise ValueError('Documento non valido.')
+                    if not step_lock.acquire(blocking=False):
+                        self.reply(409, {'code':'step_busy','error':'È già in corso un’esportazione STEP.'})
+                        return
+                    try:
+                        root = output_root() / 'step-studio'
+                        try:
+                            result = step_ocp.build_new_step(document, root)
+                        except step_ocp.StepBackendUnavailable:
+                            self.reply(503, {'code':'step_unavailable', 'install':step_ocp.INSTALL_HINT,
+                                             'error':'Backend STEP diretto non installato. Installa con '
+                                                     f'{step_ocp.INSTALL_HINT} e riavvia Studio.'})
+                            return
+                        except step_ocp.UnsupportedStepData as exc:
+                            self.reply(422, {'code':'step_unsupported', 'error':str(exc)})
+                            return
+                        except step_ocp.StepOcpError as exc:
+                            self.reply(500, {'code':'step_failed', 'error':f'Verifica STEP non riuscita: {exc}'})
+                            return
+                        path = Path(result['path'])
+                        if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != 'model.step'
+                                or path.parent.parent.resolve() != root.resolve() or path.resolve().parent.parent != root.resolve()
+                                or not path.parent.name.startswith('step-ocp-')):
+                            raise ValueError('Percorso STEP non valido.')
+                        with path.open('rb') as stream:
+                            data = stream.read(64 * 1024 * 1024 + 1)
+                        document_bytes = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+                        if (not data or len(data) > 64 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != result['sha256']
+                                or hashlib.sha256(document_bytes).hexdigest() != result['document_sha256']
+                                or result.get('backend') != 'ocp' or type(result.get('solid_count')) is not int
+                                or result['solid_count'] <= 0 or result.get('validated_bodies') != result['solid_count']
+                                or result.get('profile') not in step_ocp.SUPPORTED_PLAN_PROFILES):
+                            raise ValueError('Artefatto STEP non valido.')
+                        url = f"/download/{secrets.token_urlsafe(18)}/step-ocp"
+                        artifacts[url] = {'step':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
+                        self.reply(200, {'download':url, 'sha256':result['sha256'], 'document_sha256':result['document_sha256'],
+                                         'profile':result['profile'], 'backend':'ocp', 'ocp_version':result['ocp_version'],
+                                         'solid_count':result['solid_count'], 'body_kinds':result['body_kinds'],
+                                         'limitations':result['limitations']})
+                    finally:
+                        step_lock.release()
                     return
                 if self.path == "/api/build/start":
                     if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):
