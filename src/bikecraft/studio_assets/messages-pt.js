@@ -2481,6 +2481,8 @@ export const portuguese = {
   "equipment.decimal": "{value}{unit}",
   "brake.rotorDiameter": "Diâmetro do disco (mm)",
   "brake.caliperAngle": "Ângulo da pinça (°)",
+  "brake.automaticPlacement": "Seguir a fixação na forqueta ou na escora",
+  "brake.automaticHelp": "Posição genérica automática. Desative para definir o ângulo em torno do disco. Atrás: flat mount na escora inferior, post/IS na superior; montagem real não verificada.",
   "brake.rotorThickness": "Espessura do disco (mm)",
   "brake.trackWidth": "Largura da pista de travagem (mm)",
   "brake.rotorInset": "Disco desde o lado esquerdo do cubo (mm)",

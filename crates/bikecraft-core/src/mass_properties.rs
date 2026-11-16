@@ -418,7 +418,7 @@ fn snapshot(doc: &Value, id: &str) -> Value {
     }
     if let Some(side) = id.strip_suffix("_brake") {
         result["brake"] = doc["brakes"][side].clone();
-        result["generator_revisions"]["brakes"] = json!("0.1.0");
+        result["generator_revisions"]["brakes"] = json!("0.2.0");
     }
     if id == "accessory_mounts" {
         result["accessories"] = doc["accessories"].clone();

@@ -2481,6 +2481,8 @@ export const messages = {
   "equipment.decimal": {"it": "{value}{unit}", "en": "{value}{unit}"},
   "brake.rotorDiameter": {"it": "Diametro disco (mm)", "en": "Rotor diameter (mm)"},
   "brake.caliperAngle": {"it": "Angolo pinza (°)", "en": "Caliper angle (°)"},
+  "brake.automaticPlacement": {"it": "Segui attacco su forcella o fodero", "en": "Follow fork or stay mount"},
+  "brake.automaticHelp": {"it": "Posa generica automatica. Disattiva per impostare l’angolo attorno al disco. Attacco posteriore flat sul fodero basso, post/IS sul fodero alto; compatibilità reale non verificata.", "en": "Automatic generic placement. Turn off to set the angle around the rotor. Rear flat mount uses the chainstay, post/IS the seatstay; actual fit is not verified."},
   "brake.rotorThickness": {"it": "Spessore disco (mm)", "en": "Rotor thickness (mm)"},
   "brake.trackWidth": {"it": "Larghezza pista (mm)", "en": "Track width (mm)"},
   "brake.rotorInset": {"it": "Disco dal lato sinistro mozzo (mm)", "en": "Rotor from left side of hub (mm)"},
