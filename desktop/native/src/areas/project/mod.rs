@@ -6,16 +6,21 @@
 //! Status against Studio: `desktop/PARITY.md`.
 
 mod archive;
+mod bike_wizard;
 pub mod capabilities;
 mod diagnostics;
 mod export3d;
+mod family;
 mod files;
+#[allow(dead_code)]
+pub mod handoff;
 mod imports;
 mod jobs;
 mod metadata;
 pub mod preferences;
 #[cfg(test)]
 mod test_support;
+mod text;
 mod wizard;
 
 use crate::area::Area;
@@ -26,6 +31,7 @@ pub fn areas() -> Vec<Box<dyn Area>> {
         Box::new(preferences::Preferences::default()),
         Box::new(imports::Imports::default()),
         Box::new(wizard::Wizard::default()),
+        Box::new(bike_wizard::BikeWizard::default()),
         Box::new(archive::Archive::default()),
         Box::new(export3d::Export3d::default()),
         Box::new(diagnostics::Diagnostics::default()),

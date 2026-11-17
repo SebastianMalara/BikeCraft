@@ -16,6 +16,7 @@ enum Reply {
 type Download = Result<(Vec<PathBuf>, Option<Exported>), String>;
 
 pub struct Export3d {
+    family: super::family::Family,
     open: bool,
     initialized: bool,
     bootstrap: Pending<Result<Value, String>>,
@@ -38,6 +39,7 @@ pub struct Export3d {
 impl Default for Export3d {
     fn default() -> Self {
         Self {
+            family: super::family::Family::default(),
             open: false,
             initialized: false,
             bootstrap: Pending::default(),
@@ -178,6 +180,40 @@ impl Export3d {
         self.open = true;
         self.persist(cx);
         self.control.start(cx.egui, move || jobs::command(&client, "start", &payload).map(Reply::Current));
+    }
+    fn family_action(&mut self, action: super::family::Action, cx: &mut Cx) {
+        if self.busy() || !self.declared.cad || !self.declared.study_documents {
+            return;
+        }
+        let Some(client) = self.client(cx) else {
+            return;
+        };
+        self.error.clear();
+        self.open = true;
+        match action {
+            super::family::Action::SolidCraft { document, options } => {
+                if document != *cx.project.document() {
+                    return;
+                }
+                let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+                let payload = json!({"document":document,"study":options,"idempotency_key":format!("native-family-{}-{nonce}",std::process::id())});
+                self.saved.current = Some(Job {
+                    id: None,
+                    document,
+                    origin: self.lineage.clone(),
+                    name: cx.project.name().into(),
+                    payload: payload.clone(),
+                    record: Value::Null,
+                    generation: Some(cx.project.generation()),
+                });
+                self.persist(cx);
+                self.control.start(cx.egui, move || jobs::command(&client, "start", &payload).map(Reply::Current));
+            }
+            super::family::Action::Cad { document, format, destination } => {
+                self.cad_record = Some((format, Value::Null, cx.project.document().clone()));
+                self.exporting.start(cx.egui, move || jobs::export_cad(&client, format, &document, &destination));
+            }
+        }
     }
     fn command(&mut self, action: &'static str, cx: &mut Cx) {
         if self.control.busy() {
@@ -509,6 +545,12 @@ impl Area for Export3d {
         "export3d"
     }
     fn toolbar(&mut self, bar: Bar, ui: &mut egui::Ui, cx: &mut Cx) {
+        if bar == Bar::Project
+            && cx.project.document()["special_frame"].is_object()
+            && ui.button(cx.t("special.catalog.edit")).clicked()
+        {
+            self.family.show(cx);
+        }
         if bar != Bar::Project || !self.declared.cad {
             return;
         }
@@ -538,6 +580,9 @@ impl Area for Export3d {
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
+        for action in self.family.poll(cx) {
+            self.family_action(action, cx);
+        }
         if !self.initialized {
             self.initialized = true;
             self.lineage = cx.project.document().clone();
@@ -644,6 +689,13 @@ impl Area for Export3d {
                 self.open = true;
                 true
             }
+            Request::Open(id)
+                if (id == "tandem" && cx.project.document()["special_frame"]["family"] == "tandem")
+                    || (id == "bakfiets" && cx.project.document()["special_frame"]["family"] == "long_john") =>
+            {
+                self.family.show(cx);
+                true
+            }
             _ => false,
         }
     }
@@ -657,6 +709,7 @@ impl Area for Export3d {
         }
     }
     fn windows(&mut self, cx: &mut Cx) {
+        self.family.windows(cx, self.busy());
         if !self.open {
             return;
         }
@@ -806,6 +859,32 @@ mod tests {
         wait(&mut h, &mut reopened, 40);
         assert_eq!(reopened.saved.completed.as_ref().unwrap().id, updated.id);
         assert!(reopened.saved.completed.as_ref().unwrap().record["download"]["manifest"].is_string());
+    }
+    #[test]
+    #[ignore = "Requires isolated folders and the current host with SolidCraft"]
+    fn real_family_solidcraft_uses_family_payload_without_generic_miters_or_update_source() {
+        let mut h = Harness::start();
+        for family in ["tandem", "long_john"] {
+            h.project = crate::project::road();
+            h.project.edit("project.special_frame.apply", json!({"family":family,"variant":"diamond"}), None).unwrap();
+            let document = h.project.document().clone();
+            let mut area = Export3d::default();
+            let mut options = json!({"kind":if family=="tandem" {"tandem"} else {"bakfiets"},"configuration":document["special_frame"]["configuration"]});
+            if family == "long_john" {
+                options["handlebar_deg"] = json!(0.0);
+            }
+            assert!(!h.cx(|cx| area.allowed(cx)));
+            h.cx(|cx| {
+                area.family_action(super::super::family::Action::SolidCraft { document: document.clone(), options }, cx)
+            });
+            wait(&mut h, &mut area, 240);
+            let job = area.saved.completed.as_ref().unwrap();
+            assert_eq!(job.record["status"], "complete");
+            assert!(job.payload["study"].is_object());
+            assert!(job.payload["miter_joints"].is_null());
+            assert!(job.payload["source_job_id"].is_null());
+            assert_eq!(h.project.document(), &document);
+        }
     }
     #[test]
     #[ignore = "Requires the current local host runtime, FreeCAD and isolated desktop folders"]
