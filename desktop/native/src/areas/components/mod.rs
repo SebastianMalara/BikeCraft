@@ -2,10 +2,20 @@
 mod brakes;
 mod cockpit;
 mod controls;
+mod drive_model;
+mod drive_parts;
+mod drivetrain;
+mod fit;
+mod lean;
 mod picking;
 mod seating;
+mod sizing;
+mod study_ui;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;
+mod uci;
 mod wheels;
 
 use crate::area::{Area, Bar, CanvasView, Cx, Panel, Request};
@@ -184,7 +194,7 @@ impl Area for Components {
         let hovered = pointer.and_then(|p| {
             self.hits
                 .iter()
-                .filter(|hit| hit.contains(canvas, p))
+                .filter(|hit| !matches!(hit.target, picking::Target::Drivetrain(_)) && hit.contains(canvas, p))
                 .min_by(|a, b| a.rect.area().total_cmp(&b.rect.area()))
                 .map(|h| h.target)
         });
@@ -207,6 +217,7 @@ impl Area for Components {
                         Section::Seating
                     }
                     picking::Target::Brake => Section::Brakes,
+                    picking::Target::Drivetrain(_) => unreachable!(),
                 });
             }
         }
@@ -257,5 +268,11 @@ impl Area for Components {
     }
 }
 pub fn areas() -> Vec<Box<dyn Area>> {
-    vec![Box::new(Components::default())]
+    vec![
+        Box::new(Components::default()),
+        Box::new(drivetrain::Drivetrain::default()),
+        Box::new(lean::Lean::default()),
+        Box::new(uci::Uci::default()),
+        Box::new(fit::Fit::default()),
+    ]
 }

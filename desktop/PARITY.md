@@ -127,16 +127,16 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
 | Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
 | Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | done: all saddle/post fields, remembered dropper settings, full-extension controls, reference offsets, independent fit datum/restore; native tests and real-window checks | core `assembly.seating` |
-| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
-| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
-| Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
+| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | done: fixed 8–100-tooth rulers, drag/add/move/remove, keyboard and focus, presets, clear/restore drafts and atomic history; native pointer tests plus real preset/drag/save/undo/redo | core `assembly.drivetrain` |
+| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | done: all rear/front mounting, cage/pulley and pedal fields, independent platform/clipless shoes under Rider, toe/heel conversion and drawing picking; core/UI tests and real-window checks | core `assembly.drivetrain` |
+| Drive sizing, chainline, gear table | `drive-sizing.js` | done: chain/single-speed/belt settings and candidates, active/mean chainlines, envelopes/bolt heads and all gear metrics/combinations; native tests and real-window checks | core |
 | Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | done: disc/rim fields, mounts, envelopes and rear-bridge hardware; registered below wheels and reached by drawing picking; native tests and real-window checks | core `assembly.brakes` |
 | Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | done: automatic/null default, resolved angle read-only, manual toggle retains the resolved angle and Studio help; mount matrix tests plus live save/undo/redo JSON verification | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
 | Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | done for area 2: persisted-marker gates on its panels, toolbar, drawing picking and tool requests with Studio help; 12 family/variant tests and real tandem/long-john/ordinary-longtail windows | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
 | Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
-| Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
-| UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
-| Lean study | `lean.js` | missing | core `project.lean` |
+| Fit (scheme, formulas, origins, apply) | `fit.js` | done: bike/rider targets, measurements/estimates, custom scheme import/export/reset, origins and explicit undoable applications; native tests and real apply/save check | core `project.fit`, `project.fit.apply` |
+| UCI checks with missing-measure inputs | `uci.js` | done: both pinned 2026 profiles, grouped optional overrides, validation, missing checks, stale-report invalidation and JSON report; native tests and live October/11-spoke result | core `project.uci` |
+| Lean study | `lean.js` | done: side/phase, angle/slider, conservative plot, clearances, analytic first-contact jump, retry and drivetrain link; native tests and live contact check without edits | core `project.lean` |
 
 ### Accessories, masses and library (area 3)
 

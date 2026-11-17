@@ -8,8 +8,16 @@ pub(super) enum Target {
     Cockpit(&'static str),
     Seating(&'static str),
     Brake,
+    Drivetrain(&'static str),
 }
 const TARGETS: &[(&str, Target)] = &[
+    ("data-drivetrain-part=\"shoe_left\"", Target::Drivetrain("shoe_left")),
+    ("data-drivetrain-part=\"shoe_right\"", Target::Drivetrain("shoe_right")),
+    ("data-drivetrain=\"crankset\"", Target::Drivetrain("crankset")),
+    ("data-drivetrain=\"cassette\"", Target::Drivetrain("cassette")),
+    ("data-drivetrain=\"pedals\"", Target::Drivetrain("pedals")),
+    ("data-drivetrain=\"rear-derailleur\"", Target::Drivetrain("rear-derailleur")),
+    ("data-drivetrain=\"front-derailleur\"", Target::Drivetrain("front-derailleur")),
     ("data-wheel=\"wheel.front\"", Target::Wheel("front")),
     ("data-wheel=\"wheel.rear\"", Target::Wheel("rear")),
     ("data-component=\"fork\"", Target::Cockpit("fork")),

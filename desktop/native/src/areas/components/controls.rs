@@ -72,7 +72,9 @@ impl Edits {
             .selected_text(tr.t(options.iter().find(|(id, _)| *id == before).map_or(before, |(_, label)| *label)))
             .show_ui(ui, |ui| {
                 for (id, label) in options {
-                    ui.selectable_value(&mut value, id.to_string(), tr.t(label));
+                    if ui.selectable_value(&mut value, id.to_string(), tr.t(label)).clicked() {
+                        ui.close();
+                    }
                 }
             });
         if self.focus == Some(key) {
@@ -152,6 +154,33 @@ pub(super) fn decimal(value: &Value, tr: &I18n) -> String {
 pub(super) fn number(value: &Value, tr: &I18n) -> String {
     format_number(value, tr, 2, false)
 }
+pub(super) fn fixed(value: &Value, tr: &I18n, digits: usize) -> String {
+    format_number(value, tr, digits, true)
+}
+pub(super) fn compact(value: &Value, tr: &I18n, digits: usize) -> String {
+    format_number(value, tr, digits, false)
+}
+pub(super) fn raw(value: &Value, tr: &I18n) -> String {
+    value.as_f64().map_or_else(
+        || "—".into(),
+        |v| {
+            let text = v.to_string();
+            if tr.language() == "en" {
+                text
+            } else {
+                text.replace('.', ",")
+            }
+        },
+    )
+}
+pub(super) fn signed(value: &Value, tr: &I18n, digits: usize) -> String {
+    let text = compact(value, tr, digits);
+    if value.as_f64().is_some_and(|v| v > 0.) {
+        format!("+{text}")
+    } else {
+        text
+    }
+}
 fn format_number(value: &Value, tr: &I18n, digits: usize, fixed: bool) -> String {
     value.as_f64().map_or_else(
         || "—".into(),
@@ -178,6 +207,10 @@ mod tests {
         assert_eq!(super::decimal(&serde_json::json!(12), &I18n::new("en")), "12.0");
         assert_eq!(super::number(&value, &I18n::new("de")), "12,3");
         assert_eq!(super::number(&serde_json::json!(12), &I18n::new("en")), "12");
+        assert_eq!(super::fixed(&serde_json::json!(1.6), &I18n::new("it"), 2), "1,60");
+        assert_eq!(super::signed(&serde_json::json!(-5), &I18n::new("it"), 2), "-5");
+        assert_eq!(super::signed(&serde_json::json!(1.234), &I18n::new("en"), 2), "+1.23");
+        assert_eq!(super::raw(&serde_json::json!(0.885123456789), &I18n::new("it")), "0,885123456789");
     }
     // Scan complete ordinary/raw literals. Splitting on every quote exposes
     // SVG attribute values inside an escaped string as if they were UI keys.
@@ -247,6 +280,17 @@ mod tests {
                     "brake.",
                     "common.",
                     "special.",
+                    "lean.",
+                    "analysis.",
+                    "uci.",
+                    "fit.",
+                    "drive.",
+                    "driveGrid.",
+                    "quickDrive.",
+                    "rearShift.",
+                    "frontShift.",
+                    "shoe.",
+                    "sizing.",
                 ]
                 .iter()
                 .any(|prefix| s.starts_with(prefix))
@@ -279,6 +323,13 @@ mod tests {
             include_str!("cockpit.rs"),
             include_str!("seating.rs"),
             include_str!("brakes.rs"),
+            include_str!("drivetrain.rs"),
+            include_str!("drive_parts.rs"),
+            include_str!("sizing.rs"),
+            include_str!("fit.rs"),
+            include_str!("uci.rs"),
+            include_str!("lean.rs"),
+            include_str!("study_ui.rs"),
         ] {
             for key in message_keys(source) {
                 assert!(I18n::has(&key), "Missing Studio key: {key}");
