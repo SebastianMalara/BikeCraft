@@ -41,13 +41,15 @@ pub fn ground(ui: &mut egui::Ui, cx: &mut Cx) {
     });
     ui.label(cx.t("metrics.groundHelp"));
     ui.label(cx.t("metrics.groundDefinitions"));
-    ui.horizontal(|ui| {
-        if ui.button(cx.t("metrics.uci")).clicked() {
-            cx.request(Request::Open("uci".into()));
-        }
-        if ui.button(cx.t("metrics.lean")).clicked() {
-            cx.request(Request::Open("lean".into()));
-        }
+    ui.add_enabled_ui(super::availability::ordinary(cx.project.document()), |ui| {
+        ui.horizontal(|ui| {
+            if ui.button(cx.t("metrics.uci")).clicked() {
+                cx.request(Request::Open("uci".into()));
+            }
+            if ui.button(cx.t("metrics.lean")).clicked() {
+                cx.request(Request::Open("lean".into()));
+            }
+        });
     });
 }
 

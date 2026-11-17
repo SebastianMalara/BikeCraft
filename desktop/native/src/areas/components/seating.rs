@@ -53,6 +53,9 @@ fn error_message(tr: &I18n, error: &str, frame_locked: bool) -> String {
     tr.t(key)
 }
 impl Seating {
+    pub(super) fn selection(&self) -> &'static str {
+        self.selected
+    }
     fn apply(&mut self, cx: &mut Cx, edits: Edits) {
         if !edits.changes.is_empty() {
             let result = cx.project.edit(

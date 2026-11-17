@@ -95,6 +95,12 @@ impl Project {
         &self.history[self.cursor].document
     }
 
+    // Area 4 — comparison session history (read-only snapshots).
+    pub fn undo_documents(&self) -> Vec<Value> {
+        self.history[..self.cursor].iter().rev().take(HISTORY_LIMIT).map(|step| step.document.clone()).collect()
+    }
+    // End Area 4 comparison history.
+
     /// The core's solution and drawing of the current revision in the current view.
     pub fn preview(&self) -> &Value {
         &self.preview

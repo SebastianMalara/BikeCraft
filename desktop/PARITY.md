@@ -63,7 +63,7 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | partial: status line only; no "go to field to correct" or "restore valid values" | — |
 | Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
 | Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
-| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | partial: native picker/persistent Studio JSON and canvas defaults; typed sheet defaults now tested through the real presentation renderer; documents-area sheet consumer still absent | `I18n::set_language`, `Project::set_drawing_language` exist |
+| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | done: native persistent Studio preferences and canvas defaults; documents consumes applied preferences::current(ctx).sheet_defaults() without rereading files; raster DPI stays separate; live A3/portrait/inch proof and six-language/default-change tests pass | `I18n::set_language`, `Project::set_drawing_language` exist |
 | Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: Studio keys bundled at build time, including new special-frame, minivelo and automatic-brake texts | — |
 | Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
 | Online edition: local wizard/archive, CSV/BCAD imports and study documents on WASM | `static_demo/adapter.js`, `host-imports.js`, `host-studies.js` | n/a: browser edition; desktop uses the local host for the same flows | area 5 tracks host parity |
@@ -75,83 +75,94 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | --- | --- | --- | --- |
 | Side view | `drawing-view.js` | done | core preview |
 | Rear-triangle plan view | same | done | core preview |
-| Cockpit plan view | same | partial: mounted-front-end gate implemented; merged tests pass; live shell captured; detailed interaction proof pending | core preview |
-| Rider view tab | `#open-rider-view` | missing | area 2 rider |
-| Zoom, pan, fit | `#drawing-view-tools` | partial: ±, Alt-wheel/pinch, keyboard pan, per-view cameras, scale lock/readout implemented; merged tests pass; live shell captured; detailed interaction proof pending | — |
-| Visible parts and saved visibility presets | `drawing-parts.js` | missing | core `preview_switchable` |
-| Plan chainline dimensions | `#plan-chainline` | partial: active/mean reference, readouts and drawing dimensions implemented; merged tests pass; detailed runtime proof pending | core `preview_in_language(..., chainline)` |
-| Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; merged tests pass; UCI/lean request handlers still missing in area 2 | — |
-| Detached drawing window | `detached-drawing.js` | missing | egui viewport |
-| Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
-| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
-| Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
-| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: native dialog, snapshots, whole/viewport size limits and encoders implemented; merged format tests pass; detailed dialog proof and close-during-export behaviour pending | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
-| Construction table CSV (choose columns, other projects) | `construction-export.js` | missing | presentation `construction` |
-| Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
-| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: native side canvas consumes the merged core SVG; family-study side/plan drawing UI remains missing | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
-| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | partial: core restrictions merged; native view/export controls need family-aware availability | family study views/exports; material longtail keeps ordinary drawings/sheets |
+| Cockpit plan view | same | done: mounted-front-end gate and core drawing tested; real window shows width/stem dimensions (`build/documents-parity/screenshots/cockpit.png`) | core preview |
+| Rider view tab | `#open-rider-view` | done: drawing-bar Request::Open("rider") reaches area 2's mounted rider view; real egui button-to-window routing preserves document/history; native shell-launched rider-view screenshot in build/desktop-contract-integration/screenshots/ | area 2 rider |
+| Zoom, pan, fit | `#drawing-view-tools` | done: cameras, pan/fit/scale math and unsmoothed Alt-wheel/pinch events tested; real window verified ±, fit, cross-view scale lock and camera restoration (`build/documents-parity/screenshots/camera-restored.png`); keyboard/drag interactions not manually exercised | — |
+| Visible parts and saved visibility presets | `drawing-parts.js` | done: all existing groups, wheel details, profiles and defaults retained; CanvasView publishes the final filtered SVG as Arc<str> and its presentation revision to all picking overlays; component/drivetrain, equipment and tube caches consume it. Hidden ancestors yield no component hits and root viewBox bounds are converted to model millimetres; cache/coordinate/history tests and real hidden-stem/crankset window pass | core `preview_switchable`; filtered SVG/revision for area 2 picking |
+| Plan chainline dimensions | `#plan-chainline` | done: active/mean readouts and dimensions, language/grid/wheel preference composition without project edits tested; both references captured in the real window (`build/documents-parity/screenshots/chainline-{active,mean}.native.png`) | core `preview_in_language(..., chainline)` |
+| Ground metrics block | `#ground-metrics` | done: all five readouts/help retained; real egui UCI/lean button requests reach area 2's actual windows without project edits, with applied-family gating; real-window ground/UCI/lean captures in build/desktop-contract-integration/screenshots/ | area 2 UCI/lean handlers |
+| Detached drawing window | `detached-drawing.js` | done: one independent read-only native viewport follows framing, projection, language and visibility; show/close/reopen and safe SVG-copy logic tested; real child-window capture `build/documents-parity/screenshots/detached-child.detached.png` | egui deferred viewport |
+| Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | done: six kinds, edit/remove, fixed/datum anchors, missing-datum labels, limits/errors, picker and click-to-edit through core `project.annotations`; undo/atomic-error/40-item/coordinate-rounding and real rendered-note click tests pass; live editor/picker `build/documents-parity/screenshots/annotations{,-picker}.native.png` | core `project.annotations` |
+| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | done: revision capture/JSON import, read-only session undo history, four alignment anchors, opacity, dimensions/CSV, translated evidence and morph GIF; local JPEG/PNG/WebP (including EXIF orientation), A/B picking, datum/manual X/Z calibration and SHA-256-matched templates with Studio limits/atomic failures implemented and tested. Six-language photo forms and live `build/documents-parity/screenshots/comparison-{history,photo,photo-picker,photo-fields,photo-template}.native.png`; archive comparison now consumes area 5's existing one-shot handoff and returns through the archive handler | presentation `comparison`, `calibrate_photo`, `morph`; `Project::undo_documents`; sheet-pdf GIF |
+| Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | done: paper/orientation/auto or explicit scale/units/title/subtitle/language/font/grid and preference defaults; SVG/PDF/raster, immutable ordered collection, shallow JSON folders, atomic imports/20-page limit and cancelled writes implemented/tested. Six-language modal tests and live settings/three-project collection (`build/documents-parity/screenshots/sheet-{settings,batch}.native.png`); Poppler verifies three PDF pages/text, ZIP CRC passes | presentation `sheet` + `bikecraft-sheet-pdf` (rlib) |
+| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
+| Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
+| Steering and rider animation GIFs | `steering.js`, `rider.js` | partial: native range/analysis/frame/width/delay/repeat/boomerang controls, mounted-rider readiness and cancellable file export implemented; real GIF encoder tests plus ffprobe decode pass for steering/rider (and comparison morph); live dialogs `build/documents-parity/screenshots/gif-{steering,rider}.native.png`. Current entry points use stored project configuration; unsaved study configuration/phase must be supplied by area 2 through the documented request contract | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
+| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: applied-family read-only side/long-john plan viewer and translated member/attachment report implemented; canonical graph/topology/finite-bounds/label tests pass; live `build/documents-parity/screenshots/family-{labels,plan}.native.png`. Area 5's separate unsaved family-study result/pose is not yet routed to this viewer; plan currently uses the applied neutral configuration | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
+| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | done for current entry points: native side-only view gates, help, parts/overlay and UCI/lean gates; all 12 applied family/variant combinations tested; tandem, long-john and ordinary longtail captured in the real window (`build/documents-parity/screenshots/{tandem-final,long-john-side,longtail-side}.native.png`). Sheet/annotation/comparison/GIF entries use the ordinary-project gate; the family drawing remains available | family study views/exports; material longtail keeps ordinary drawings/sheets |
 
 ### Frame and construction (area 1)
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
 | Geometry fields: position group (15 keys), rear group (13), seat (4), wheels (7), head (6), tubes (2) | `studio.js` `groups` | done: all 47 fields in Studio's homes (Geometria; Tubi: carro e forcellini, piantone, sterzo with taper, catalogue, BB shell; Cockpit: fork; Ruote: tyres, hidden with mounted wheels), Studio labels with unit and indicator, input validation, full-precision tooltip, Studio error texts | core `project.geometry` |
-| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | partial: three selectors with availability and help, rear-gap hint; edits send all active values with full precision. The "edit grip point" link sends `Request::Open("hand-contact")`, which nothing handles until area 2 adds the cockpit grip control | core `project.geometry` (`mode`, `values`, `constraints`) |
+| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | done: all selectors, availability/help and full-precision active values; hand-mode link opens the native grip-point editor (drop positions and X/Z offsets), through core edits/Undo; regression tests and live link/edit/save check | core `project.geometry` (`mode`, `values`, `constraints`) |
 | Locks: per-field locks, frame lock | `#lock-frame` | done (frame lock button sits at the top of the Geometry panel, not in an inspector header) | core `constraints` |
 | Drag head-tube top and rear axle in the side view | `studio.js` drag | done: Studio's `canDrag` and mode mapping (ETT, rear horizontal, axle-seat modes, rear x ≥ 0 refused); applied live as one undo step | — |
 | Derived results (wheelbase, trail, standover, …) | inspector | done: calculated dimensions per section, derived-change list, board metrics and ground dimensions | — |
-| Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | missing | core |
-| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | missing native catalogue/apply UI; canonical core is merged | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
-| Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | partial: core rejects ordinary edits; native controls still need special-project gating and `special.catalog.active` help | persisted `special_frame`; material longtail keeps ordinary tools |
-| Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | partial: merged core validates edits; native error mapping/recovery still missing | `geometry.longtail`, `project.geometry` |
-| Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | missing | core |
-| Nominal connectivity report | `frame-connectivity.js` | missing | core `frame.connectivity` |
-| Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | missing | core `project.geometry` tube payloads |
+| Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | done: four canonical presets, current/default comparison, descriptions and ordered host/lock blockers; atomic core edits and Undo; regression tests and real-window apply/Undo check | core |
+| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | partial: core catalogue cards, all 12 family/variant applications, study-only cards, atomic assembly/lock refusals, name/view replacement and one Undo; six-language texts, save/reopen regressions and native capture; family-control launchers await area 5 dialogs | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
+| Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | done: ordinary reference fields, field/frame locks, modes, topology and tube editors gated by applied family; `special.catalog.active` help; longtail stays editable; family regression tests and real-window screenshots | persisted `special_frame`; material longtail keeps ordinary tools |
+| Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | done: retained invalid drafts, localized deck-position and tyre-clearance errors, focus/correction window and restore of last valid dimensions without history changes; regression tests for both guards and live invalid/blur/focus/restore check | `geometry.longtail`, `project.geometry` |
+| Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | done: omitted top/down tubes, up to eight extra members and eight XYZ/member-hosted joints, dependencies, missing/omitted/rear hosts, original fraction precision, validation, atomic Apply/Cancel; regression tests and live node/tube editing | core |
+| Nominal connectivity report | `frame-connectivity.js` | done: core report with nominal groups, proxy badges, abstract anchors and non-material envelopes; pending/retry and revision/generation/close invalidation; core regression tests and live report/reopen check | core `frame.connectivity` |
+| Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | done: all four kinds, stock/source, up to sixteen stations and three bends, trim/reverse/roll, catalogue reset, Studio validation/error texts and atomic Apply/Cancel; core regressions and live shape/apply/save check | core `project.geometry` tube payloads |
 | Catalogue tube choice | inspector tubes group | done | catalogue in `core.rs` resources |
-| Tube section inspector | `cad-section.js` | missing | — |
-| Seat sleeves (upper, lower) | `seat-sleeve.js` | missing | core |
-| Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | missing | core `project.rear_triangle` |
-| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | missing | core `frame.miter`; host build options |
-| Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | missing | core `frame.miter_cnc` |
-| Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | missing | core `frame.workshop` |
-| Frame appearance (colours, marks, logos) | `frame-appearance.js` | missing | core `project.appearance` |
-| Frame evidence (sources of dimensions) | `frame-evidence.js` | missing | core `project.evidence` |
-| BCAD/CSV assumptions review | `#bcad-assumptions` | missing | area 5 import |
+| Tube section inspector | `cad-section.js` | done: core outer/inner section contours, per-tube station selection, dimensions, stock/offcuts, wall minima/bounds with Studio precision; actual tube picking/highlight; regression tests and real-window section/report check | — |
+| Seat sleeves (upper, lower) | `seat-sleeve.js` | done: independent upper/lower editors, length/wall/setback/radial gap, resolved bore/clearance summary, remove, Studio bounds/errors and Undo; core regressions and live edit/remove/save check | core |
+| Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | done: fixed/slider dropouts, independent references/hoods, four stays/flanges/XYZ offsets/bends, both bridges/oval/drill/nut/curvature, locked-frame slider, localized errors/reveal, part picking/highlight, nominal clearance intervals/witnesses and plan overlay; core round-trip/Undo tests and live edit/save/plan-pick plus native capture | core `project.rear_triangle` |
+| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | partial: all eligible joints, head study dimensions, results/pre-cut, SVG and physical PDF/DXF templates/papers/languages, build selections and lower-end exclusivity; core export regressions and native capture; selected-miter 3D dispatch awaits area 5/shared build-options contract | core `frame.miter`; host build options |
+| Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | done: single/paired ends, native profile import, plot/program selection, drilling, G-code/JSON/example exports, localized validation and result invalidation; core regressions and live import/paired calculation; indexed-angle text checked in all six languages and native shell-launched single-end English/paired-end Italian captures | core `frame.miter_cnc` |
+| Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | done: fixture origin/tilt/extensions/reset/recalculate, point/settings tables, cut list/member stock/miters/finished spans, exact CSV exports and stale-result policy; core/setup/CSV tests and real-window captures of both tabs | core `frame.workshop` |
+| Frame appearance (colours, marks, logos) | `frame-appearance.js` | done: base/eight part colours, up to twelve text/vector marks, normalized JSON logo import, dimensions/position/rotation/colour, limits and atomic Apply/Cancel; assembly/save/reopen/Undo regressions and real-window capture | core `project.appearance` |
+| Frame evidence (sources of dimensions) | `frame-evidence.js` | done: Studio numeric-field selector and five provenance bases, per-field drafts, required source references, note, atomic source-only Save/Cancel, stale-project guard and one Undo; assembly/lock/geometry/save/reopen regressions and native valid/invalid-reference captures | core `project.evidence` |
+| BCAD/CSV assumptions review | `#bcad-assumptions` | partial: existing area-5 pre-adoption review audited; frame-owned persisted-default review, sorted full list with eight-digit localized values/code fallbacks and evidence link; real CSV/BCAD host reports match persisted keys through save/reopen, native captures checked; area-5 pre-import quantity formatter still needs the prepared locale fix described in area-1 notes | area 5 import |
 
 ### Mounted components and rider (area 2)
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Wheels and brakes: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` `#panel-wheels` / `wheelsPanel` (renamed Wheels and brakes) | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `project.geometry` `wheel_changes` |
-| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.front_end`, `project.geometry` `front_end_changes` |
-| Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
-| Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
-| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.seating` |
-| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
-| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
-| Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
-| Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | partial: native editor implemented but still registered under Drivetrain, not Wheels and brakes; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.brakes` |
-| Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | partial: merged Rust core supplies automatic placement; native checkbox, resolved angle and help missing; brake editor still under Drivetrain | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
-| Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | partial: core refusals retained; native availability/help needs parity | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
-| Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
-| Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
-| UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
-| Lean study | `lean.js` | missing | core `project.lean` |
+| Wheels and brakes: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` `#panel-wheels` / `wheelsPanel` (renamed Wheels and brakes) | done: all mounted-wheel fields, front/rear selection, drawing visibility and ground readouts; no duplicate frame tyre controls/hint; native tests and real-window checks | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | done: all fork/headset/stem/flat/drop fields, suspension, hand contacts and hand-contact request; Studio validation texts, native tests and real-window checks | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | done: toe/front/mounted modes, per-side hand/lever validation, pose/sweep/worst controls, diagrams and native GIF encoder; core/UI tests and real mounted sweep/worst window checks | core `project.steering` |
+| Fork travel and fork-steering domain | `fork-travel.js` | done: configured compression, fixed travel, worst-sample jump/playback, full steering/compression domain with limits and stale-result invalidation; core/UI tests and real 45-pose domain window check | core `project.fork_travel`, `project.fork_steering_envelope` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | done: all saddle/post fields, remembered dropper settings, full-extension controls, reference offsets, independent fit datum/restore; native tests and real-window checks | core `assembly.seating` |
+| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | done: fixed 8–100-tooth rulers, drag/add/move/remove, keyboard and focus, presets, clear/restore drafts and atomic history; native pointer tests plus real preset/drag/save/undo/redo | core `assembly.drivetrain` |
+| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | done: all rear/front mounting, cage/pulley and pedal fields, independent platform/clipless shoes under Rider, toe/heel conversion and drawing picking; core/UI tests and real-window checks | core `assembly.drivetrain` |
+| Drive sizing, chainline, gear table | `drive-sizing.js` | done: chain/single-speed/belt settings and candidates, active/mean chainlines, envelopes/bolt heads and all gear metrics/combinations; native tests and real-window checks | core |
+| Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | done: disc/rim fields, mounts, envelopes and rear-bridge hardware; registered below wheels and reached by drawing picking; native tests and real-window checks | core `assembly.brakes` |
+| Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | done: automatic/null default, resolved angle read-only, manual toggle retains the resolved angle and Studio help; mount matrix tests plus live save/undo/redo JSON verification | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
+| Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | done for area 2: persisted-marker gates on its panels, toolbar, drawing picking and tool requests with Studio help; 12 family/variant tests and real tandem/long-john/ordinary-longtail windows | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
+| Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | done: independent profile/body/provenance/posture, explicit avatar drafts/save/remove, shoes, shared rider mass records, native view/cycle/GIF/JSON; core/UI tests plus real full-precision avatar/profile saves and window checks | core `project.rider`, `assembly.rider` |
+| Fit (scheme, formulas, origins, apply) | `fit.js` | done: bike/rider targets, measurements/estimates, custom scheme import/export/reset, origins and explicit undoable applications; native tests and real apply/save check | core `project.fit`, `project.fit.apply` |
+| UCI checks with missing-measure inputs | `uci.js` | done: both pinned 2026 profiles, grouped optional overrides, validation, missing checks, stale-report invalidation and JSON report; native tests and live October/11-spoke result | core `project.uci` |
+| Lean study | `lean.js` | done: side/phase, angle/slider, conservative plot, clearances, analytic first-contact jump, retry and drivetrain link; native tests and live contact check without edits | core `project.lean` |
+
+
+Area 2 → area 4 picking integration is landed (uncommitted coordinator work):
+`CanvasView::source_svg: Arc<str>` and `source_revision: u64` carry the final
+filtered projection and its presentation token. Area 4 publishes them after all
+local filters; unchanged SVG retains its Arc/token, camera reset does not reset
+the token, and visibility-only changes do not create document history. Both area
+2 consumers now use this source/token. Equipment and frame tube overlays also
+used the pre-filter source, so their cache reads were migrated as part of the
+same boundary. Hidden component ancestors and nonzero root viewBox coordinates
+are covered by regression tests. No project JSON/core change is needed.
 
 ### Accessories, masses and library (area 3)
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Accessory mounts (patterns on tubes) | `accessories.js`, `#accessory-dialog` | missing | core `assembly.accessories` |
-| Boss access and tool orientation | `boss-access.js` | missing | core `project.boss_access` |
-| Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | missing | core `assembly.cables`, `project.cable_steering` |
-| Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | missing | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
-| Rear rack | `rack.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.rack` |
-| Frame pump | `pump.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.pump` |
-| Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.fenders` |
-| Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
-| Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
-| Applied tandem/long-john equipment availability (area 3): accessories, boss access, cables, cargo, rack/pump/fenders, mass and library controls disabled | `studio.js` `syncControls`, `syncMassControls` | partial: core safeguards merged; native rack/pump/fender gates and future equipment tools must respect the same scope | `special_frame`; ordinary longtail keeps its mounted-tool workflows |
+| Accessory mounts (patterns on tubes) | `accessories.js`, `#accessory-dialog` | done: all fields, 24 patterns, six hosts with availability, default/custom orientation, cage alignment, add/edit/remove/Undo and drawing selection; native tests and real-window audit pass | core `assembly.accessories` |
+| Boss access and tool orientation | `boss-access.js` | done: per-mount/boss tool direction, unit/outward validation, bottle/frame/rack pairs and bounds, missing-obstacle and stale-result states; native tests and real-window audit pass | core `project.boss_access` |
+| Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | done: guide/stop/port fields, ordered free/guide-channel waypoints, list limits and reference guards, temporary steering selection with bottle bounds and stale-result protection, drawing selection; core/egui tests and real-window audit pass | core `assembly.cables`, `project.cable_steering` |
+| Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | done: generated/custom convex bag outlines and area scaling, rack loads, both panniers with measurement copy and clearance/shoe summaries, SVG and exact-scale single-page/A4 PDF templates; core/egui/export tests and real-window audit pass | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
+| Rear rack | `rack.js` | done: all platform/mount/stay controls, percentage conversion, load dependency, clearance summaries and drawing selection; native tests and individual real-window audit pass | core `assembly.rack` |
+| Frame pump | `pump.js` | done: all host/stroke/orientation controls, omitted-tube fallback, three clearance stages and drawing selection; native tests and individual real-window audit pass | core `assembly.pump` |
+| Fenders | `fenders.js` | done: independent front/rear shells, optional fixed radius and stays, clearance summaries and shape-aware drawing selection; native tests and both real-window audits pass | core `assembly.fenders` |
+| Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | done: measured/declared/calculated evidence, provenance/quantity/uncertainty/centres, inventory/stale/orphan states, rider-only load editing in Ciclista, support tolerances and reaction bounds, CSV/JSON reports; core/egui tests and real-window audit pass; CSV and report metadata match Studio | core `assembly.mass_properties` |
+| Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | done: all preset families and dynamic targets, review/confirm with one Undo, parameter evidence and warnings, extract/save/import/export, conflict-safe personal storage and original-file recovery, read-only vendor filters and sources; native tests and real-window audit pass | core `component.*` |
+| Applied tandem/long-john equipment availability (area 3): accessories, boss access, cables, cargo, rack/pump/fenders, mass and library controls disabled | `studio.js` `syncControls`, `syncMassControls` | done: one area gate covers every equipment tool, UI, Open requests, active dialogs and drawing selection; both families/all variants tested, tandem/long-john disabled and material-longtail enabled in real windows | `special_frame`; ordinary longtail keeps its mounted-tool workflows |
 
 ### Project, studies and 3D (area 5)
 
@@ -165,7 +176,7 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | done: persisted active configuration/apply/Undo, graph-based side/plan study plots (including paired mixte members and cargo steering pose), translated front connectivity, separate portable study import/save and guarded family CAD; core/host tests and real native windows in build/area5-m3/proof/ | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption; current-host test and native window captured in `build/area5/proof/`) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review; current-host test and native window captured in `build/area5/proof/`) | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted-share launcher/return implemented and host-tested; one-shot comparison reference handoff remains without a documents-area consumer | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted-share launcher/return implemented and host-tested; documents now consumes the comparison handoff and captions the revision; comparison return still clears the search filter | host |
 | Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
 | Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | done: interoperable bundled CLI AES-GCM export/import, separate key, authentication, size limits and explicit guarded adoption; tamper/wrong-key/archived-revision tests and real native window in build/area5-m3/proof/ | existing `private_share.py` via bundled CLI; no new dependency |
 | Templates: export from project, apply | `project-templates.js` | partial: all seven core template kinds import/export/apply through one undoable edit, validation and family scope tests; native window checked; sheet/visibility handoffs wait for documents-area settings consumers | core `project.template.*`; advertised view-settings provider |
@@ -333,7 +344,46 @@ Local CAD programs on this Mac: SolidCraft (`/opt/homebrew/bin/solidcraft-cli`,
 from `SolidCraft.app`) and FreeCAD 1.1.4 (`/Applications/FreeCAD.app`). Both
 were used by the `--cad` smoke run.
 
-Current main-merge verification (2026-11-17, macOS arm64):
+Current five-area contract integration (2026-11-17, macOS arm64):
+
+- Exactly five merge commits: `c0cfdd7` (df02e9e), `b73cfaf` (0c5595f),
+  `f28bd09` (f3b6053), `13cfd00` (5b124de), `5155688` (exactly 58015b0).
+  PARITY note conflicts retain each area's own latest rows/notes. Native-message
+  conflict retains all area-3 library and area-5 keys in contiguous blocks. A
+  merge-only CoreFoundation bool/u8 declaration conflict is resolved to u8 in
+  the last merge commit; no warnings are suppressed. Contract work is uncommitted.
+- Fast release profile: `CARGO_BUILD_JOBS=4 CARGO_PROFILE_RELEASE_LTO=false
+  CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`.
+  Release build, all-target clippy with `-D warnings`, rustfmt and whitespace
+  checks pass. The default native suite has 304 passed, 10 ignored; explicitly
+  running all ignored tests serially adds 10 passed, including real SolidCraft,
+  FreeCAD, family exports, wizards/import/archive and frame-assumptions tests.
+  Combined: 314 passed, no failures. By area: frame 70, components 58,
+  equipment 48, documents 58, project 39, shared 41.
+- Desktop smoke passes against the existing merged-main Python runtime
+  (`build/desktop-main-merge/runtime`, source 8fb3759; host/core sources have not
+  changed in these native-only checkpoints). Edited STEP export, session guard,
+  persistence, normal shutdown and forced-exit cleanup pass. Working directory
+  checks precede explicit process stops. No push/deploy, installers or signing.
+- New real-window PNGs are in `build/desktop-contract-integration/screenshots/`:
+  visible parts, rider view, ground metrics/UCI/lean, applied sheet preferences
+  and the archive-reference comparison. Each launches the built binary directly
+  from the shell with `BIKECRAFT_NATIVE_SCREENSHOT` and its own config/data/log
+  directories. No open command, app bundle, Cua or permission dialog was used.
+  The screenshot hook now retries a pending capture after a missed framebuffer
+  event; the initial lean capture missed its one-shot request and was closed
+  through the smoke quit hook after its cwd was checked.
+- Counts by inventory section: area 1 **19 done / 3 partial / 0 missing**;
+  area 2 **15 / 0 / 0**; area 3 **10 / 0 / 0**; area 4 **15 / 2 / 0**;
+  area 5 **12 / 3 / 6**. Shared shell rows are separate: **7 / 3 / 2**, plus
+  one online-only n/a row. Counts preserve area-5's checkpoint statuses rather
+  than claiming its unfinished branch work. Detailed evidence is in
+  `build/desktop-contract-integration/summary.json` and adjacent logs.
+- Deferred: the four contracts requiring area-5 work listed below; full native
+  Linux/Windows builds, macOS permission flows and physical printing remain
+  unverified. The full Python/web suites were not rerun for native-only changes.
+
+Historical main-merge verification (2026-11-17, macOS arm64):
 
 - Merge `8fb3759` has parents `6765e83` and `0271a69`. No textual conflicts;
   `scripts/build_static_bundle.py` automatically keeps main's online metadata
@@ -521,36 +571,214 @@ Not built, not run. There is no local route yet, and GitHub Actions is out.
 Merged checkpoint state (2026-11-17); inventory "partial" still means further
 parity work, even when the implemented subset builds and passes tests:
 
-- **Area 1 — frame:** all 47 geometry fields, control selectors, field/frame
-  locks, catalogue choices, derived metrics and drag/undo are implemented.
-  `construction.rs`, `topology_model.rs`, `topology.rs`, `profile.rs` and
-  `tubes.rs` remain unregistered checkpoint drafts. Still missing: topology
-  presets/editor/connectivity, profiles/bends/section inspector, seat sleeves,
-  rear-triangle editor, miter/templates/CNC, workshop, appearance and evidence.
-  The hand-contact request has no handler yet; BCAD assumptions review is in
-  area 5's import review, without completing frame evidence.
-- **Area 2 — components/rider:** wheel/tyre/rim/hub controls and visibility,
-  fork/cockpit, seating and brakes editors, drawing picking and their tests
-  are implemented. Still missing: steering and fork-travel/envelope studies,
-  drivetrain grid/derailleurs/pedals/shoes/sizing/gears, rider/profile/avatar,
-  rider view, fit, UCI and lean. Ground-metrics UCI/lean requests therefore
-  remain unhandled. The catalogue scanner now reads complete escaped/raw string
-  literals; the six-language check and its new real-key regression both pass.
-  The scanner fix remains uncommitted for the coordinator. New Studio automatic
-  brake controls and the Wheels/brakes panel move still need native UI work.
-  No full interactive field-by-field parity audit yet.
-- **Area 3 — equipment:** rack, pump and fenders editors, core summaries,
-  validation and undo tests are implemented; modal shortcut guard survives.
-  Still missing: accessories/boss access, cables/routes/steering, cargo/bags/
-  templates/rack loads, mass/CoG/support/load editors and reports, and the
-  component library.
-- **Area 4 — documents:** views with mounted-cockpit gate, per-view camera,
-  zoom/pan/fit/scale controls, ground/chainline metrics and SVG/DXF/PNG/JPG/BMP
-  export path are implemented; the PDF encoder/browser-adapter split is kept.
-  Still missing: rider view, visibility presets, detached drawing, annotations,
-  comparison/photo/morph, scale-sheet/batch-PDF/ZIP UI, construction CSV and
-  steering/rider GIF UI. Close-during-export, all metric request destinations
-  and sheet-default consumption still need completion/interactive verification.
+- **Area 1 — frame (37fe7d1 checkpoint plus current work):** geometry,
+  modes/locks/drag, topology/connectivity, tubes/sections/sleeves, rear triangle,
+  workshop and appearance are registered and verified. The focused hand-contact
+  editor is owned here and handles `Request::Open("hand-contact")`. Evidence and
+  the CNC recheck are complete in the current checkpoint; imported-default
+  review is implemented but blocked on the small area-5 locale correction below.
+  Area 1 now has 19 done rows, 3 partial and no missing rows. The two feature
+  integrations below remain deliberately deferred; keep their inventory rows
+  partial until their receivers are merged and tested. Current verification:
+  158 tests passed (70 frame, all 5 runtime tests explicitly enabled), strict
+  release clippy, rustfmt and the release app build, using two Cargo jobs and
+  the no-LTO iteration profile. Logs, fixtures and native framebuffer captures
+  are in this worktree's `build/frame-m4/`.
+
+  **BCAD/CSV assumptions audit:** area 5 already renders the pre-adoption
+  `#bcad-assumptions` equivalent, CSV default-field names, mapped fields and
+  guarded adoption. Area 1 now provides the persisted assumed-field list and
+  evidence editor after adoption; real-host regressions compare its sorted keys
+  with both import reports and verify Save/reopen. A remaining area-5 formatting
+  defect prevents claiming full pre-adoption parity: `imports.rs::quantity`
+  hard-codes decimal points and does not take the UI locale. Studio uses
+  `number(value, 8)` for mapped and assumed dimensions in every language.
+  The compatible formatter is available without a shared-file edit:
+
+  ```rust
+  use crate::areas::frame::assumptions::format_quantity;
+  // Signature: fn(&serde_json::Value, &str) -> String
+  let display = format_quantity(value, cx.tr.language());
+  ```
+
+  During integration, area 5 should replace its local `quantity` formatter and
+  its two call sites with this helper, passing `cx.tr.language()`. It returns
+  a bare localized eight-digit number, a literal string/catalogue code, or `—`;
+  the caller still supplies the existing Studio unit texts. The frame-owned
+  full-list `quantity` additionally supplies degrees/mm for its read-only list.
+  An exact, unapplied patch is staged as an artifact, not in Git:
+  `build/frame-m4/area5-import-quantity.patch` (`git apply --check` passes).
+  Recheck the actual pre-import BCAD and CSV review in Italian and English after
+  the call sites are integrated; the assumptions row remains partial meanwhile.
+  No area-5 or shared Rust source was edited in this checkpoint.
+
+  **Area 1 → area 5: selected-miter SolidCraft build contract.** The coordinator
+  adds this variant to `area.rs::Request` (types below use existing imports):
+
+  ```rust
+  BuildFrameWithMiters {
+      document: serde_json::Value,
+      miter_joints: Vec<String>,
+  },
+  ```
+
+  Area 1's `frame::miter::Miter` emits it from `miter.build.start` and closes its
+  modal. `document` is the immutable active-document snapshot at the click;
+  `miter_joints` contains the selected raw joint IDs from
+  `frame/miter_model.rs::JOINTS`, with no duplicates and never both `down_bb`
+  and `down_bb_seat`. Empty selections, explicit analysis-only head diameters,
+  unavailable/omitted joints and dropout targets without a declared flange wall
+  do not enable this action. Selection is native study state, not a project edit.
+
+  Area 5's `project::export3d::Export3d::handle` owns this request, chooses the
+  SolidCraft destination and starts/follows the job using that supplied snapshot
+  and joint list (never a later `cx.project.document()`). Add an additive service
+  method, leaving `Client::export` and existing requests compatible:
+
+  ```rust
+  pub fn export_solidcraft_with_miters(
+      &self,
+      document: &serde_json::Value,
+      miter_joints: &[String],
+      destination: &std::path::Path,
+  ) -> Result<crate::service::Exported, String>;
+  ```
+
+  It obtains `core` and the session token through the existing client/session
+  path, then posts `/api/build/start` with `{document, core, miter_joints}`;
+  retains the options for retry/update; follows status and downloads the same
+  SolidCraft/STEP outputs as the ordinary SolidCraft export. It uses the normal
+  `Cx` notices and `Event::Exported` result; no callback to area 1 is needed.
+  The host already accepts `miter_joints`; no host/core edit is requested.
+
+  **Area 1 → area 5: family-control launcher contract.** Reuse the existing
+  `Request::Open(String)` type; no new shared enum or document state is needed:
+
+  ```rust
+  // Area 1 catalogue family "tandem":
+  Request::Open("tandem".to_owned())
+  // Area 1 catalogue family "long_john":
+  Request::Open("bakfiets".to_owned())
+  ```
+
+  Area 5 registers exactly these IDs on its tandem and long-john study areas.
+  The receiver reads `cx.project.document()` at dispatch: with matching
+  `special_frame.family`, it initializes the dialog from
+  `special_frame.configuration` and the persisted variant and enables the
+  separate explicit apply-to-active-project action; on an ordinary frame it
+  opens the standalone family study with its normal defaults. The request
+  itself neither applies a catalogue variant nor changes the document. A
+  different applied family blocks the launcher, as Studio's catalogue does.
+  Area 1 enables these two currently disabled buttons only after the handlers
+  are merged; it hides them for longtail, beam and power-unit cards. Area 5
+  retains ownership of solve/stale validation, family apply/Undo, study save
+  and family CAD. Applying a catalogue card remains area 1's atomic core edit.
+
+- **Area 2 — components/rider:** all 15 inventory rows are done, with core/UI
+  tests and real-window checks. Steering and rider use in-process core queries
+  and the shared Rust GIF encoder; body profiles, avatar studies and mass records
+  retain Studio's separate persistence. The native suite passes 145 tests
+  (57 area-2 tests), with four staged-runtime tests ignored; clippy and the fast
+  release build pass. Evidence: `build/desktop-components-round4/` (screenshots,
+  JSON fixtures, GIF decoder checks and logs). No shared code or dependency change.
+  The picking handoff is now integrated with the final rendered SVG; the new
+  hidden-ancestor/viewBox regression passes alongside all existing area-2 tests.
+- **Area 3 — equipment:** all ten inventory rows are done on macOS arm64.
+  Accessories/boss tools/rack/pump/fenders retain the previous checkpoint;
+  cables/routes/steering/bottle clearance, cargo/custom bags/panniers/templates,
+  mass/CoG/support/rider loads/reports and the component library are complete.
+  Native suite: 141 passed, 4 existing staged-host tests ignored; equipment:
+  48 passed (23 new witnesses). Clippy and the fast release build pass with two
+  Cargo jobs, LTO off, opt-level 1 and 16 codegen units. Reproduce with
+  `python3 build/equipment-next/verify_native.py` in this worktree (ignored proof
+  script); logs, current-core fixtures, real-window screenshots and export
+  evidence are in `build/equipment-next/`. The mass CSV is byte-for-byte equal
+  to Studio's formatter for the fixture, and JSON metadata matches the host.
+  Bag SVG has a 100 mm ruler; the exact-size PDF and nine-page A4 example have
+  checked physical page dimensions. Native Save/Cancel/Remove/Apply/Undo flows
+  and all six languages have egui tests. The library stores personal presets in
+  `config_dir/component-library-v1.json`, locks and compares original bytes
+  before replacing it; corrupt originals stay exportable and external changes
+  are never overwritten.
+  Only area files, these area-3 rows/notes and five six-language native keys in
+  the contiguous `desktop.equipment.library.*` block changed. No Cargo contract,
+  host/core, Studio asset or other-area changes. Native locale comparison uses
+  the existing macOS CoreFoundation framework; non-macOS collation fallback and
+  Linux/Windows remain unverified. The full packaged-host/CAD smoke, four ignored
+  runtime tests, physical printing and file-dialog selection were not rerun.
+- **Area 4 — documents:** 15 of 17 rows are now done after coordinator integration. Views with mounted-cockpit
+  gate, per-view camera, zoom/pan/fit/scale, chainline dimensions, detached
+  viewport, annotations, drawing/CSV exports, sheets/PDF/raster/batch ZIP and
+  standalone revision/history/photo comparison have tests and real-window proof.
+  The PDF encoder/browser-adapter split is kept. Local fast-release checks:
+  151 tests pass, 4 runtime tests ignored, build/clippy pass. Evidence is under
+  `build/documents-parity/screenshots/`; direct shell-child launches with
+  `BIKECRAFT_NATIVE_SCREENSHOT` work (two initial automatic captures stalled,
+  Cua captured those windows; subsequent direct launches saved native PNGs and
+  exited normally). No copied app bundles or LaunchServices were used.
+  Export close/reopen discards stale writes; sheet defaults consume preferences.
+  Comparison now includes local JPEG/PNG/WebP decoding with original-byte
+  SHA-256 identity, EXIF orientation, two-point datum/manual calibration,
+  matching import/export templates and a bounded read-only undo-history snapshot.
+  Photo failures preserve the prior image/calibration/template/opacity; closing
+  during decode ignores the late result. English and five other languages are
+  tested. Photo proof uses a generated local raster fixture, not a real camera
+  photograph. `comparison-{photo,photo-picker,photo-fields,photo-template,history}.native.png`
+  show the real controls. The native arrow glyph issue is fixed by appending the
+  existing DejaVu font as a fallback, without replacing installed UI fonts;
+  `family-labels.native.png` shows both attachment arrows and connectivity arrows.
+  Shared changes in this round are only the approved marked image/sha2 manifest
+  block, five lockfile dependency lines (no package/version changes), and the
+  marked `Project::undo_documents` getter. No message catalogue changes.
+  Remaining partial rows: unsaved-study GIF context and family-study pose.
+  Visibility picking, rider view and ground-metric destinations are now done. The relevant
+  cross-area contracts are below; no additional independent panels remain.
+  Independent export evidence from the previous checkpoint is under
+  `build/documents-parity/third-exports/` (Poppler PDF render/text, ZIP CRC and
+  ffprobe GIF frame counts). No CI, CAD-host smoke or staged-runtime tests ran
+  in this round; the native proof runs report `runtime_missing` and do not need
+  a host for these linked-core tools.
+
+  Implemented coordinator projection contract (uncommitted): the final SVG and
+  presentation token are direct `CanvasView::source_svg: Arc<str>` and
+  `source_revision: u64` fields (rather than the earlier nested DrawingProjection
+  proposal). Both component pickers, equipment and tube overlays consume them.
+  Display-only changes invalidate picking without modifying project history.
+  Hidden ancestor groups are excluded and component bounds undo the SVG root's
+  viewBox transform before `CanvasView::to_screen`. Real egui tests route the
+  rider and ground-metric buttons into the merged rider/UCI/lean windows.
+
+  Implemented shared history boundary:
+  `Project::undo_documents(&self) -> Vec<serde_json::Value>` returns cloned undo
+  states, newest first, excluding the current state and redo branch, capped at
+  the existing history limit. Area 4 calls it when opening comparison and uses
+  a selected document only as a read-only reference; tests cover gesture grouping,
+  rejected edits, undo/redo and the history bound.
+
+  Rider and ground-metric routing is now implemented and verified through the
+  existing `Request::Open(String)` IDs "rider", "uci" and "lean". Applied
+  preferences are consumed through `preferences::current(ctx).sheet_defaults()`;
+  sheet payloads exclude DPI, and the separate raster DPI uses the applied value.
+
+  Still deferred this round (no shared implementation):
+  For unsaved study exports, add one routed request
+  `Request::OpenWith { id: String, payload: serde_json::Value }`: area 2 sends
+  `id="rider-gif"` with `{document, configuration, phase_deg}` or
+  `id="steering-gif"` with `{document, analysis, from_deg, to_deg}`; area 4 owns
+  the GIF settings/encoder and must use that snapshot without applying an edit.
+  Area 5 sends `id="family-drawing"` with `{family, document, result}` from its
+  current tandem/bakfiets study (including unsaved configuration and pose).
+  Area 4 owns the read-only drawing and refreshes it from that source, without
+  adopting a special project. Until this route lands, GIFs use the stored project
+  and the family viewer uses the applied project's resolved graph only.
+  Archive comparison uses the existing area-5 handoff instead of the proposed
+  OpenWith route: documents advertises `comparison_ready`, consumes
+  `take_comparison` on Open("comparison"), validates the reference, forces revision
+  mode and shows `comparison.archiveReference` with 12 revision characters.
+  Closing sends Open("archive") without adopting the reference. That existing
+  handler reloads and clears its search filter; preserving that filter requires
+  a later area-5 change. The archive row remains partial for encrypted sharing.
+
 - **Area 5 — project:** preferences, named wizards/family creation, import,
   project name, local archive/share, core templates, guarded CAD/results and
   native special/power-study UIs are implemented. Remaining: area 4 sheet/

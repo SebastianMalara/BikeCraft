@@ -163,6 +163,10 @@ pub struct CanvasView {
     pub rect: egui::Rect,
     pub view: View,
     pub camera: Camera,
+    /// Final rendered projection after all local display filters, in SVG coordinates.
+    pub source_svg: std::sync::Arc<str>,
+    /// Changes when source_svg changes, independently of document history.
+    pub source_revision: u64,
 }
 
 impl CanvasView {
@@ -300,6 +304,8 @@ mod tests {
             rect: egui::Rect::from_min_size(egui::pos2(300.0, 60.0), egui::vec2(1000.0, 700.0)),
             view: View::Side,
             camera: Camera::fit(view),
+            source_svg: "".into(),
+            source_revision: 0,
         };
         let screen = canvas.to_screen((385.0, 555.0));
         let (x, y) = canvas.to_frame(screen);
