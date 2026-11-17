@@ -76,20 +76,20 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Side view | `drawing-view.js` | done | core preview |
 | Rear-triangle plan view | same | done | core preview |
 | Cockpit plan view | same | done: mounted-front-end gate and core drawing tested; real window shows width/stem dimensions (`build/documents-parity/screenshots/cockpit.png`) | core preview |
-| Rider view tab | `#open-rider-view` | missing | area 2 rider |
+| Rider view tab | `#open-rider-view` | partial: native drawing-bar button uses `rider.view`, forwards `Request::Open("rider")` and is disabled for applied special frames; area 2's rider panel/handler is still absent on this branch | area 2 rider |
 | Zoom, pan, fit | `#drawing-view-tools` | done: cameras, pan/fit/scale math and unsmoothed Alt-wheel/pinch events tested; real window verified ±, fit, cross-view scale lock and camera restoration (`build/documents-parity/screenshots/camera-restored.png`); keyboard/drag interactions not manually exercised | — |
 | Visible parts and saved visibility presets | `drawing-parts.js` | partial: all groups/parts, wheel details, frame/reset presets, separate plan/cockpit profiles and saved defaults implemented/tested; real-window proof in `build/documents-parity/screenshots/parts*.native.png`; canvas/export/detached filters compose with shared wheel/grid preferences without document edits. Component picking still reads the unfiltered shared preview; needs a coordinated display-projection contract before this row is done | core `preview_switchable`; filtered SVG/revision for area 2 picking |
 | Plan chainline dimensions | `#plan-chainline` | done: active/mean readouts and dimensions, language/grid/wheel preference composition without project edits tested; both references captured in the real window (`build/documents-parity/screenshots/chainline-{active,mean}.native.png`) | core `preview_in_language(..., chainline)` |
-| Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; merged tests pass; UCI/lean request handlers still missing in area 2 | — |
+| Ground metrics block | `#ground-metrics` | partial: all five readouts/help tested and captured (`build/documents-parity/screenshots/ground-final.native.png`); UCI/lean use `Request::Open("uci"/"lean")`, disabled for applied specials; destination handlers still missing in area 2 | area 2 UCI/lean handlers |
 | Detached drawing window | `detached-drawing.js` | done: one independent read-only native viewport follows framing, projection, language and visibility; show/close/reopen and safe SVG-copy logic tested; real child-window capture `build/documents-parity/screenshots/detached-child.detached.png` | egui deferred viewport |
-| Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
-| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
-| Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
+| Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | done: six kinds, edit/remove, fixed/datum anchors, missing-datum labels, limits/errors, picker and click-to-edit through core `project.annotations`; undo/atomic-error/40-item/coordinate-rounding and real rendered-note click tests pass; live editor/picker `build/documents-parity/screenshots/annotations{,-picker}.native.png` | core `project.annotations` |
+| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | partial: capture/import revision, alignment, opacity, dimensions/CSV, evidence and actual morph GIF implemented/tested; real window `build/documents-parity/screenshots/comparison-differences.native.png`. Undo-history getter and archive/draft routing still need integration; local photo decode/calibration-template UI waits for approval of image/sha2 direct dependencies (proposal in `build/documents-parity/photo-dependencies-proposal.patch`) | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF; shared history getter |
+| Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | done: paper/orientation/auto or explicit scale/units/title/subtitle/language/font/grid and preference defaults; SVG/PDF/raster, immutable ordered collection, shallow JSON folders, atomic imports/20-page limit and cancelled writes implemented/tested. Six-language modal tests and live settings/three-project collection (`build/documents-parity/screenshots/sheet-{settings,batch}.native.png`); Poppler verifies three PDF pages/text, ZIP CRC passes | presentation `sheet` + `bikecraft-sheet-pdf` (rlib) |
 | Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
-| Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
-| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: native side canvas consumes the merged core SVG; family-study side/plan drawing UI remains missing | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
-| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | done for current entry points: native side-only view gates, help, parts/overlay and UCI/lean gates; all 12 applied family/variant combinations tested; tandem, long-john and ordinary longtail captured in the real window (`build/documents-parity/screenshots/{tandem-final,long-john-side,longtail-side}.native.png`). Future sheet/annotation/comparison entry points must retain the same ordinary-project gate | family study views/exports; material longtail keeps ordinary drawings/sheets |
+| Steering and rider animation GIFs | `steering.js`, `rider.js` | partial: native range/analysis/frame/width/delay/repeat/boomerang controls, mounted-rider readiness and cancellable file export implemented; real GIF encoder tests plus ffprobe decode pass for steering/rider (and comparison morph); live dialogs `build/documents-parity/screenshots/gif-{steering,rider}.native.png`. Current entry points use stored project configuration; unsaved study configuration/phase must be supplied by area 2 through the documented request contract | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
+| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: applied-family read-only side/long-john plan viewer and translated member/attachment report implemented; canonical graph/topology/finite-bounds/label tests pass; live `build/documents-parity/screenshots/family-{labels,plan}.native.png`. Area 5's separate unsaved family-study result/pose is not yet routed to this viewer; plan currently uses the applied neutral configuration | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
+| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | done for current entry points: native side-only view gates, help, parts/overlay and UCI/lean gates; all 12 applied family/variant combinations tested; tandem, long-john and ordinary longtail captured in the real window (`build/documents-parity/screenshots/{tandem-final,long-john-side,longtail-side}.native.png`). Sheet/annotation/comparison/GIF entries use the ordinary-project gate; the family drawing remains available | family study views/exports; material longtail keeps ordinary drawings/sheets |
 
 ### Frame and construction (area 1)
 
@@ -471,15 +471,64 @@ parity work, even when the implemented subset builds and passes tests:
   cameras, active/mean chainlines, export/size limit, CSV, family gates and the
   independent detached viewport. Direct shell-child launches work; do not use
   copied app bundles/LaunchServices for these captures. Export close/reopen
-  discards stale writes. Local fast-release checks: 123 tests pass, 4 runtime
+  discards stale writes. Local fast-release checks: 141 tests pass, 4 runtime
   tests ignored, build/clippy pass. Visibility groups/profiles/defaults and wheel
   details are implemented and captured, but remain partial: area 2 picking must
   receive the filtered SVG and its local revision through a coordinated shared
   display-projection contract. Hidden geometry handles do not suppress other
   areas' picking. No shared Rust files or messages were changed in this round.
-  Still missing: rider view, annotations, comparison/photo/morph,
-  scale-sheet/batch-PDF/ZIP UI, resolved family-study drawing UI and steering/rider
-  GIF UI. Ground-metric request destinations and sheet-default consumption remain.
+  Annotations and sheets/PDF/raster/batch ZIP now have tests and live proof;
+  preferences for the sheet are consumed. Revision/delta/evidence/morph UI,
+  GIF controls/encoders and the applied-family side/cargo-plan viewer are also
+  implemented and captured, but remain partial pending the integration boundaries
+  below. Remaining area rows: visibility picking, rider view, UCI/lean destinations,
+  full comparison/photo/history, unsaved-study GIF context and family-study pose.
+  The photo part needs approval before adding direct image/sha2 dependencies;
+  manifests/locks remain untouched. Independent export evidence is under
+  `build/documents-parity/third-exports/` (Poppler PDF render/text, ZIP CRC and
+  ffprobe steering/rider/morph frame counts). No CI or staged-runtime tests ran.
+  The native connection labels also expose a shared-font issue: the arrow
+  separator appears as a missing glyph in egui captures, although translated
+  member/attachment labels and the SVG/PDF fonts render correctly.
+
+  Pending area-4/area-2 integration contract (not implemented in shared files):
+  add `DrawingProjection { svg: std::sync::Arc<str>, revision: u64 }` in `area.rs`
+  and `CanvasView::projection: std::sync::Arc<DrawingProjection>` (remove `Copy`
+  if present; retain `Clone`). Area 4 constructs/publishes this value in
+  `Canvas::show`, after composing the core SVG, drawing language, chainline,
+  wheel/grid preferences and visibility profiles, before calling each
+  `Area::canvas(&CanvasView, ...)`. Its `revision` is an area-4 monotonic cache
+  token, advanced whenever the final SVG changes, including local presentation
+  changes without project edits; unchanged SVG retains its token. Area 2 reads
+  `canvas.projection.svg.as_ref()` in `components::canvas` instead of
+  `cx.project.preview()["svg"]`, and keys its hit cache by
+  `canvas.projection.revision` instead of `Project::revision()`. Hidden SVG
+  groups must yield no hit targets (including `display="none"` on ancestors).
+  usvg absolute bounding boxes include the SVG-root viewBox transform: area 2
+  must invert that transform back to model millimetres before using
+  `CanvasView::to_screen`; area 4's rendered-note click regression exercises
+  this mapping against a nonzero root viewBox origin.
+  No change to project JSON, dirty state, undo or the core is required. The
+  coordinator owns the shared type/constructor migration; area 4 owns publishing
+  the final projection; area 2 owns consuming it and the hidden-target regression.
+
+  Other pending documents integration boundaries (no shared implementation here):
+  `Project::undo_documents(&self) -> Vec<serde_json::Value>` should return cloned
+  undo states, newest first, excluding the current state and redo branch, capped
+  at the existing history limit. Area 4 calls it when opening comparison and
+  uses a selected document only as a read-only reference. Area 2 handles IDs
+  `"rider"`, `"uci"`, `"lean"` through the existing `Request::Open(String)`;
+  the area-4 callers already exist.
+  For unsaved study exports, add one routed request
+  `Request::OpenWith { id: String, payload: serde_json::Value }`: area 2 sends
+  `id="rider-gif"` with `{document, configuration, phase_deg}` or
+  `id="steering-gif"` with `{document, analysis, from_deg, to_deg}`; area 4 owns
+  the GIF settings/encoder and must use that snapshot without applying an edit.
+  Area 5 sends `id="family-drawing"` with `{family, document, result}` from its
+  current tandem/bakfiets study (including unsaved configuration and pose).
+  Area 4 owns the read-only drawing and refreshes it from that source, without
+  adopting a special project. Until this route lands, GIFs use the stored project
+  and the family viewer uses the applied project's resolved graph only.
 - **Area 5 — project:** preferences/languages/grid/start view,
   portable named project wizard/drafts, CSV/BCAD import/review and local archive
   save/search/open/download are implemented. Still missing: bike wizard,

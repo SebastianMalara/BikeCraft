@@ -64,7 +64,7 @@ impl Problem {
     }
 }
 
-fn plural(tr: &I18n, key: &str, count: usize) -> String {
+pub(super) fn plural(tr: &I18n, key: &str, count: usize) -> String {
     let one = count == 1 || (tr.language() == "fr" && count == 0);
     tr.f(&format!("{key}.{}", if one { "one" } else { "other" }), &[("count", &count.to_string())])
 }

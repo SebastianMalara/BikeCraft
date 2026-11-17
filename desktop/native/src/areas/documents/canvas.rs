@@ -16,6 +16,7 @@ pub struct Canvas {
     rect: Option<Rect>,
     source: Option<(u64, Option<PlanChainline>, u64, String)>,
     pub parts: super::parts::Parts,
+    pub annotations: super::annotations::Annotations,
     pub chainline: Option<PlanChainline>,
 }
 
@@ -31,6 +32,7 @@ impl Default for Canvas {
             rect: None,
             source: None,
             parts: super::parts::Parts::default(),
+            annotations: super::annotations::Annotations::default(),
             chainline: None,
         }
     }
@@ -305,6 +307,9 @@ impl Canvas {
         if self.pan_mode {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
         } else if super::availability::ordinary(cx.project.document()) {
+            if self.annotations.canvas(cx, &svg, area, camera, ui) {
+                return;
+            }
             let canvas = CanvasView { rect: area, view: cx.project.view(), camera };
             for overlay in overlays {
                 if overlay_enabled(overlay.id(), self.parts.handles()) {
