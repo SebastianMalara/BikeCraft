@@ -152,6 +152,7 @@ fn invalid_fender_stays_and_radius_are_rejected_and_fixed_radius_does_not_save_a
     fender.with_stays = false;
     for radius in ["49", "801", "NaN", "inf", "abc"] {
         fender.radius = radius.into();
+        assert!(fender.invalid_radius());
         assert!(
             project
                 .edit(Kind::Fender("front").operation(), Kind::Fender("front").payload(fender.changes()), None)
@@ -391,4 +392,135 @@ fn modal_keyboard_cancel_submit_and_translated_errors_preserve_the_document() {
     ui.frame(vec![key(egui::Key::Enter)]);
     assert!(ui.mounted.editor.is_none());
     assert!(ui.project.document()["pump"].is_object());
+}
+
+#[test]
+fn accessory_dialog_buttons_cancel_save_edit_remove_and_undo_the_real_core_document() {
+    let mut ui = TestUi::new(Kind::Rack, "en");
+    ui.mounted.editor = None;
+    ui.mounted.accessory_editor = Some(accessories::Editor::new(ui.project.document(), None));
+    ui.click("common.cancel");
+    assert!(ui.mounted.accessory_editor.is_none() && !ui.project.is_modified());
+    ui.mounted.accessory_editor = Some(accessories::Editor::new(ui.project.document(), None));
+    ui.click("attachment.save");
+    assert!(ui.mounted.accessory_editor.is_none());
+    assert_eq!(ui.project.document()["accessories"][0]["id"], "attacco-1");
+    let mut editor = accessories::Editor::new(ui.project.document(), Some("attacco-1"));
+    editor.draft["distance_mm"] = json!(160.123456789);
+    ui.mounted.accessory_editor = Some(editor);
+    ui.click("attachment.save");
+    assert_eq!(ui.project.document()["accessories"][0]["distance_mm"], 160.123456789);
+    ui.mounted.accessory_editor = Some(accessories::Editor::new(ui.project.document(), Some("attacco-1")));
+    ui.click("attachment.remove");
+    assert!(accessories::mounts(ui.project.document()).is_empty());
+    ui.project.undo().unwrap();
+    assert_eq!(accessories::mounts(ui.project.document()).len(), 1);
+}
+
+#[test]
+fn accessory_advanced_disabled_fields_and_boss_window_render_in_all_languages_without_an_edit() {
+    for (language, _) in LANGUAGES {
+        let mut ui = TestUi::new(Kind::Rack, language);
+        ui.mounted.editor = None;
+        let mut editor = accessories::Editor::new(ui.project.document(), None);
+        editor.details = true;
+        editor.draft["count"] = json!(1);
+        editor.draft["equipment"] = json!("bosses");
+        let before = editor.draft.clone();
+        ui.mounted.accessory_editor = Some(editor);
+        for _ in 0..3 {
+            ui.frame(Vec::new());
+        }
+        assert_eq!(ui.mounted.accessory_editor.as_ref().unwrap().draft, before);
+        assert!(!ui.project.is_modified());
+        ui.mounted.accessory_editor = None;
+        ui.mounted.boss_access.open = true;
+        ui.frame(Vec::new());
+        ui.click("common.close");
+        assert!(!ui.mounted.boss_access.open && !ui.project.is_modified());
+    }
+}
+
+#[test]
+fn special_project_ui_and_requests_are_disabled_for_every_family_variant_and_longtail_stays_editable() {
+    let mut ui = TestUi::new(Kind::Rack, "en");
+    for family in ["tandem", "long_john"] {
+        for variant in ["diamond", "step-through", "mixte", "branched"] {
+            let document =
+                ui.project.query("project.special_frame.apply", json!({"family":family,"variant":variant})).unwrap()
+                    ["document"]
+                    .clone();
+            ui.project.replace(document, None).unwrap();
+            ui.mounted = Mounted::default();
+            let mut notice = None;
+            let mut requests = Vec::new();
+            let mut events = Vec::new();
+            let mut cx = Cx {
+                project: &mut ui.project,
+                tr: &ui.tr,
+                host: &ui.host,
+                egui: &ui.context,
+                notice: &mut notice,
+                requests: &mut requests,
+                events: &mut events,
+            };
+            for id in ["accessory", "accessory:water", "boss-access", "rack", "pump", "fender-front", "fender-rear"] {
+                assert!(ui.mounted.handle(&Request::Open(id.into()), &mut cx));
+                assert!(!ui.mounted.editor_open(), "{family} {variant}: {id}");
+            }
+            ui.mounted.overview = true;
+            let before = ui.project.document().clone();
+            let output = ui.frame(Vec::new());
+            // Draw once more after egui's first sizing pass.
+            let next = ui.frame(Vec::new());
+            assert!(output.shapes.iter().chain(&next.shapes).any(|clipped| matches!(&clipped.shape,
+                egui::epaint::Shape::Text(shape) if shape.galley.text() == ui.tr.t("special.catalog.active"))));
+            assert_eq!(ui.project.document(), &before);
+        }
+    }
+    let document =
+        ui.project.query("project.special_frame.apply", json!({"family":"longtail","variant":"diamond"})).unwrap()
+            ["document"]
+            .clone();
+    ui.project.replace(document, None).unwrap();
+    assert!(available(ui.project.document()));
+    ui.mounted.editor = Some(Editor::new(Kind::Rack, ui.project.document()));
+    ui.click("rack.save");
+    assert!(ui.project.document()["rack"].is_object());
+}
+
+#[test]
+fn equipped_json_round_trips_and_supplies_current_core_fixtures_for_the_real_window_audit() {
+    let mut project = road();
+    project
+        .edit(
+            "assembly.accessories",
+            json!({"mounts":[
+                {"id":"seat","tube":"seat_tube","equipment":"bosses","count":1,"distance_mm":460.0,"clock_deg":0.0},
+                {"id":"water","tube":"down_tube"}
+            ]}),
+            None,
+        )
+        .unwrap();
+    for kind in [Kind::Rack, Kind::Pump, Kind::Fender("front"), Kind::Fender("rear")] {
+        let mut editor = Editor::new(kind, project.document());
+        if let Some(fender) = editor.fender.as_mut() {
+            fender.with_stays = true;
+        }
+        save(&mut project, &editor);
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/equipment-proof");
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("mounted.json");
+    project.save(&path).unwrap();
+    let mut reopened = road();
+    reopened.open(&path).unwrap();
+    assert_eq!(reopened.document(), project.document());
+    for family in ["tandem", "long_john", "longtail"] {
+        let document = project
+            .query("project.special_frame.apply", json!({"family":family,"variant":"diamond"}))
+            .unwrap()["document"]
+            .clone();
+        std::fs::write(root.join(format!("{family}.json")), serde_json::to_vec_pretty(&document).unwrap()).unwrap();
+    }
 }

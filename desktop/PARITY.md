@@ -142,16 +142,16 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Accessory mounts (patterns on tubes) | `accessories.js`, `#accessory-dialog` | missing | core `assembly.accessories` |
-| Boss access and tool orientation | `boss-access.js` | missing | core `project.boss_access` |
+| Accessory mounts (patterns on tubes) | `accessories.js`, `#accessory-dialog` | done: all fields, 24 patterns, six hosts with availability, default/custom orientation, cage alignment, add/edit/remove/Undo and drawing selection; native tests and real-window audit pass | core `assembly.accessories` |
+| Boss access and tool orientation | `boss-access.js` | done: per-mount/boss tool direction, unit/outward validation, bottle/frame/rack pairs and bounds, missing-obstacle and stale-result states; native tests and real-window audit pass | core `project.boss_access` |
 | Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | missing | core `assembly.cables`, `project.cable_steering` |
 | Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | missing | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
-| Rear rack | `rack.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.rack` |
-| Frame pump | `pump.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.pump` |
-| Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.fenders` |
+| Rear rack | `rack.js` | done: all platform/mount/stay controls, percentage conversion, load dependency, clearance summaries and drawing selection; native tests and individual real-window audit pass | core `assembly.rack` |
+| Frame pump | `pump.js` | done: all host/stroke/orientation controls, omitted-tube fallback, three clearance stages and drawing selection; native tests and individual real-window audit pass | core `assembly.pump` |
+| Fenders | `fenders.js` | done: independent front/rear shells, optional fixed radius and stays, clearance summaries and shape-aware drawing selection; native tests and both real-window audits pass | core `assembly.fenders` |
 | Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
 | Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
-| Applied tandem/long-john equipment availability (area 3): accessories, boss access, cables, cargo, rack/pump/fenders, mass and library controls disabled | `studio.js` `syncControls`, `syncMassControls` | partial: core safeguards merged; native rack/pump/fender gates and future equipment tools must respect the same scope | `special_frame`; ordinary longtail keeps its mounted-tool workflows |
+| Applied tandem/long-john equipment availability (area 3): accessories, boss access, cables, cargo, rack/pump/fenders, mass and library controls disabled | `studio.js` `syncControls`, `syncMassControls` | done for all implemented equipment tools: one area gate covers UI, Open requests, active dialogs and drawing selection; both families/all variants tested, tandem/long-john disabled and material-longtail enabled in real windows; future missing tools must reuse this gate | `special_frame`; ordinary longtail keeps its mounted-tool workflows |
 
 ### Project, studies and 3D (area 5)
 
@@ -459,11 +459,16 @@ parity work, even when the implemented subset builds and passes tests:
   The scanner fix remains uncommitted for the coordinator. New Studio automatic
   brake controls and the Wheels/brakes panel move still need native UI work.
   No full interactive field-by-field parity audit yet.
-- **Area 3 — equipment:** rack, pump and fenders editors, core summaries,
-  validation and undo tests are implemented; modal shortcut guard survives.
-  Still missing: accessories/boss access, cables/routes/steering, cargo/bags/
-  templates/rack loads, mass/CoG/support/load editors and reports, and the
-  component library.
+- **Area 3 — equipment:** accessory patterns, boss access/tool orientation,
+  rack, pump, fenders and applied-special equipment availability are done.
+  Native area tests: 25 passed; full default suite: 118 passed, 4 existing
+  staged-host tests ignored. Clippy and the fast release build pass with two
+  Cargo jobs, LTO off, opt-level 1 and 16 codegen units. Ten real-window
+  screenshots and per-run logs are in `build/equipment-proof/`; dialogs,
+  results and tandem/long-john/longtail availability were visually checked.
+  Only area files changed; the existing shared modal guard is retained.
+  Still missing: cables/routes/steering, cargo/bags/templates/rack loads,
+  mass/CoG/support/load editors and reports, and the component library.
 - **Area 4 — documents:** views with mounted-cockpit gate, per-view camera,
   zoom/pan/fit/scale controls, ground/chainline metrics and SVG/DXF/PNG/JPG/BMP
   export path are implemented; the PDF encoder/browser-adapter split is kept.
