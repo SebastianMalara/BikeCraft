@@ -85,7 +85,7 @@ fn export(runtime: &Runtime, paths: &AppPaths, document: &Value, path: &Path) ->
     let key = std::fs::read_to_string(key).map_err(|_| "share.exportError")?;
     Ok(key.trim().into())
 }
-fn decrypt(runtime: &Runtime, paths: &AppPaths, bytes: &[u8], key: &str) -> Result<Value, String> {
+pub(super) fn decrypt(runtime: &Runtime, paths: &AppPaths, bytes: &[u8], key: &str) -> Result<Value, String> {
     if !envelope(bytes) || key.len() > 1000 {
         return Err("share.importError".into());
     }
@@ -115,6 +115,8 @@ enum Reply {
 #[derive(Default)]
 pub struct Share {
     open: bool,
+    shared: super::remote::SharedArchive,
+    shared_import: bool,
     archive: Option<super::handoff::ArchiveReference>,
     file: Option<PathBuf>,
     import_key: String,
@@ -136,6 +138,8 @@ impl Share {
         self.archive = super::handoff::take_share(cx.egui);
     }
     fn clear(&mut self) {
+        self.shared.clear();
+        self.shared_import = false;
         for key in [&mut self.import_key, &mut self.export_key] {
             let zeros = "\0".repeat(key.len());
             key.replace_range(.., &zeros);
@@ -169,7 +173,7 @@ impl Share {
         }
         self.error.clear();
         self.status.clear();
-        let key = self.import_key.clone();
+        let key = if self.shared_import { self.shared.key.clone() } else { self.import_key.clone() };
         match (Runtime::locate(), cx.host.paths.clone()) {
             (Ok(runtime), Ok(paths)) => {
                 self.pending.start(cx.egui, move || decrypt(&runtime, &paths, &bytes, &key).map(Reply::Document))
@@ -219,9 +223,13 @@ impl Share {
             }
             ui.label(cx.t("share.importKey"));
             ui.add(
-                egui::TextEdit::singleline(&mut self.import_key).char_limit(1000).desired_width(ui.available_width()),
+                egui::TextEdit::singleline(&mut self.import_key)
+                    .password(true)
+                    .char_limit(1000)
+                    .desired_width(ui.available_width()),
             );
             if ui.add_enabled(self.file.is_some(), egui::Button::new(cx.t("share.import"))).clicked() {
+                self.shared_import = false;
                 if let Some(file) = &self.file {
                     match super::files::read_limited(file, (HEADER.len() + 12 + 16 + MAX) as u64) {
                         Ok(bytes) => self.start_import(cx, bytes),
@@ -229,6 +237,7 @@ impl Share {
                     }
                 }
             }
+            self.shared.ui(ui, cx);
         }
     }
 }
@@ -245,6 +254,26 @@ impl Area for Share {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == "shared-archive" {
+                self.show(cx);
+                self.shared.fixture = Some(payload.clone());
+                return true;
+            }
+            if id == self.id() {
+                if let Some(document) = payload.get("document") {
+                    super::handoff::offer_share(
+                        cx.egui,
+                        super::handoff::ArchiveReference {
+                            document: document.clone(),
+                            revision: payload["revision"].as_str().unwrap_or_default().into(),
+                        },
+                    );
+                }
+                self.show(cx);
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id)if id==self.id()) {
             self.show(cx);
             true
@@ -259,6 +288,10 @@ impl Area for Share {
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
+        if let Some(bytes) = self.shared.poll(cx) {
+            self.shared_import = true;
+            self.start_import(cx, bytes);
+        }
         if let Some(outcome) = self.pending.take() {
             match outcome {
                 Ok(Reply::Key(key)) => {
@@ -267,8 +300,13 @@ impl Area for Share {
                 }
                 Ok(Reply::Document(document)) => self.candidate = Some(document),
                 Err(key) => {
-                    self.error =
-                        cx.t(if key == "share.exportError" { "share.exportError" } else { "share.importError" })
+                    self.error = cx.t(if key == "share.exportError" {
+                        "share.exportError"
+                    } else if self.shared_import {
+                        "sharedArchive.openError"
+                    } else {
+                        "share.importError"
+                    })
                 }
             }
         }
@@ -285,7 +323,9 @@ impl Area for Share {
             .default_width(640.)
             .collapsible(false)
             .show(&context, |ui| {
-                ui.add_enabled_ui(!self.pending.busy() && self.candidate.is_none(), |ui| self.form(ui, cx));
+                ui.add_enabled_ui(!self.pending.busy() && !self.shared.busy() && self.candidate.is_none(), |ui| {
+                    egui::ScrollArea::vertical().max_height(650.).show(ui, |ui| self.form(ui, cx));
+                });
                 if self.pending.busy() {
                     ui.spinner();
                     context.request_repaint_after(std::time::Duration::from_millis(100));
@@ -296,7 +336,10 @@ impl Area for Share {
                 if !self.error.is_empty() {
                     ui.colored_label(ui.visuals().error_fg_color, &self.error);
                 }
-                if ui.add_enabled(!self.pending.busy(), egui::Button::new(cx.t("common.close"))).clicked() {
+                if ui
+                    .add_enabled(!self.pending.busy() && !self.shared.busy(), egui::Button::new(cx.t("common.close")))
+                    .clicked()
+                {
                     self.open = false;
                 }
             });
@@ -315,7 +358,7 @@ impl Area for Share {
                 });
             });
         }
-        if !self.pending.busy() {
+        if !self.pending.busy() && !self.shared.busy() {
             self.open &= open;
         }
         if !self.open {

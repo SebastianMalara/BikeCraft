@@ -11,6 +11,7 @@ pub struct Longtail {
     geometry: Value,
     result: Value,
     dirty: bool,
+    focus: Option<String>,
     source: String,
     error: String,
     status: String,
@@ -23,7 +24,7 @@ fn preset() -> Value {
 fn read(study: Value) -> Result<Value, &'static str> {
     if study["longtail_study_version"].as_f64() != Some(1.)
         || !study["document"].is_object()
-        || !study["document"]["assembly_version"].is_null()
+        || study["document"].get("assembly_version").is_some()
         || !study["configuration"].is_object()
         || study.as_object().is_none_or(|o| {
             o.keys().any(|k| !matches!(k.as_str(), "longtail_study_version" | "document" | "configuration"))
@@ -108,6 +109,29 @@ impl Longtail {
     }
     fn calculate(&mut self, cx: &mut Cx) {
         self.error.clear();
+        super::handoff::clear_study(cx.egui, "longtail");
+        self.focus = None;
+        for fields in [
+            super::bike_wizard::GEOMETRY,
+            super::bike_wizard::TIRES,
+            super::bike_wizard::DECK,
+            super::bike_wizard::LOAD,
+        ] {
+            for (key, min, max) in fields {
+                let config = fields == super::bike_wizard::DECK || fields == super::bike_wizard::LOAD;
+                let value = if config { &self.configuration[*key] } else { &self.geometry[*key] };
+                if fields == super::bike_wizard::LOAD && value.is_null() {
+                    continue;
+                }
+                let min = if *key == "deck_thickness_mm" { 5. } else { *min };
+                if !value.as_f64().is_some_and(|v| v.is_finite() && (min..=*max).contains(&v)) {
+                    self.error = cx.tr.f("longtail.error.field", &[("label", &cx.t(&format!("longtail.field.{key}")))]);
+                    self.focus = Some((*key).into());
+                    self.dirty = true;
+                    return;
+                }
+            }
+        }
         let mut changes = json!({});
         for fields in [super::bike_wizard::GEOMETRY, super::bike_wizard::TIRES] {
             for (key, _, _) in fields {
@@ -131,6 +155,7 @@ impl Longtail {
                 .query("project.geometry", json!({"document":self.frame,"changes":changes}))
                 .map(|v| v["document"].clone())
         };
+        let geometry_failed = candidate.is_err();
         match candidate.and_then(|document| {
             cx.project
                 .query("project.longtail", json!({"document":document,"configuration":self.configuration}))
@@ -158,10 +183,13 @@ impl Longtail {
             Err(error) => {
                 self.dirty = true;
                 super::handoff::clear_study(cx.egui, "longtail");
-                self.error = if error.to_lowercase().contains("long-john") {
+                self.error = if error.to_lowercase().contains("long-john") || error.to_lowercase().contains("bakfiets")
+                {
                     cx.t("longtail.error.longJohn")
                 } else if error.contains("behind the rear axle") {
                     cx.t("longtail.error.deckBehind")
+                } else if geometry_failed {
+                    cx.t("longtail.error.geometry")
                 } else {
                     cx.tr.f("longtail.error.core", &[("message", &error)])
                 };
@@ -171,6 +199,17 @@ impl Longtail {
     fn import(&mut self, cx: &mut Cx, value: Value) {
         match read(value) {
             Ok(study) => {
+                if cx
+                    .project
+                    .query(
+                        "project.longtail",
+                        json!({"document":study["document"],"configuration":study["configuration"]}),
+                    )
+                    .is_err()
+                {
+                    self.error = cx.t("longtail.error.file");
+                    return;
+                }
                 self.load_fields(study["document"].clone(), study["configuration"].clone());
                 self.calculate(cx);
                 if self.error.is_empty() {
@@ -205,13 +244,35 @@ impl Longtail {
             ("longtail.load", super::bike_wizard::LOAD),
         ] {
             egui::CollapsingHeader::new(cx.t(label))
+                .open(if self.focus.as_ref().is_some_and(|key| fields.iter().any(|(field, _, _)| *field == key)) {
+                    Some(true)
+                } else {
+                    None
+                })
                 .default_open(matches!(label, "longtail.wheels" | "longtail.deck"))
                 .show(ui, |ui| {
                     if fields == super::bike_wizard::TIRES {
                         for side in ["front_bsd", "rear_bsd"] {
                             let mut value = self.geometry[side].as_f64().unwrap_or_default().to_string();
-                            let labels = [406, 451, 507, 559, 584, 622]
-                                .map(|v| (v.to_string(), cx.t(&format!("longtail.bsd.{v}"))));
+                            let mut labels = [406, 451, 507, 559, 584, 622]
+                                .map(|v| (v.to_string(), cx.t(&format!("longtail.bsd.{v}"))))
+                                .to_vec();
+                            if !labels.iter().any(|(v, _)| v == &value) {
+                                labels.push((
+                                    value.clone(),
+                                    cx.tr.f(
+                                        "longtail.bsd.other",
+                                        &[(
+                                            "value",
+                                            &super::text::number(
+                                                self.geometry[side].as_f64().unwrap_or_default(),
+                                                0,
+                                                cx.tr.language(),
+                                            ),
+                                        )],
+                                    ),
+                                ));
+                            }
                             let choices = labels.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect::<Vec<_>>();
                             super::preferences::choice(ui, cx, &format!("longtail.field.{side}"), &mut value, &choices);
                             if let Ok(v) = value.parse::<f64>() {
@@ -236,16 +297,18 @@ impl Longtail {
                             }
                             if !optional || !value.is_null() {
                                 let mut v = value.as_f64().unwrap_or(*min);
-                                if ui
-                                    .add(
-                                        egui::DragValue::new(&mut v)
-                                            .range((if *key == "deck_thickness_mm" { 5. } else { *min })..=*max)
-                                            .speed(0.1)
-                                            .max_decimals(8),
-                                    )
-                                    .changed()
-                                {
+                                let response = ui.add(
+                                    egui::DragValue::new(&mut v)
+                                        .range((if *key == "deck_thickness_mm" { 5. } else { *min })..=*max)
+                                        .speed(0.1)
+                                        .max_decimals(8),
+                                );
+                                if self.focus.as_deref() == Some(key) {
+                                    response.request_focus();
+                                }
+                                if response.changed() {
                                     *value = json!(v);
+                                    self.focus = None;
                                 }
                             }
                             ui.end_row();
@@ -263,7 +326,13 @@ impl Longtail {
         }
         if self.result.is_object() {
             ui.heading(cx.t("longtail.result"));
-            ui.weak(cx.t(if self.dirty { "longtail.stale" } else { "longtail.fresh" }));
+            ui.weak(cx.t(if self.dirty && !self.error.is_empty() {
+                "longtail.lastValid"
+            } else if self.dirty {
+                "longtail.stale"
+            } else {
+                "longtail.fresh"
+            }));
             if self.texture.is_none() {
                 let renderer = self.renderer.get_or_insert_with(Renderer::new);
                 if let Ok(image) = renderer.render(&drawing(&self.result, cx.tr), 1200) {
@@ -397,6 +466,14 @@ impl Area for Longtail {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == self.id() {
+                self.open = true;
+                self.import(cx, payload["study"].clone());
+                crate::smoke::proof_result(&json!({"ok":self.error.is_empty(),"error":self.error}));
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id)if id==self.id()) {
             self.open = true;
             if self.frame.is_null() {
@@ -456,5 +533,28 @@ mod tests {
         assert_eq!(h.project.document(), &original);
         assert!(super::super::handoff::study(&h.egui, "longtail").is_none());
         assert!(read(json!({"longtail_study_version":2})).is_err());
+    }
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use super::*;
+    #[test]
+    fn failed_import_keeps_the_previous_frame_configuration_and_valid_export() {
+        let mut h = super::super::test_support::Harness::without_host();
+        let mut a = Longtail::default();
+        h.cx(|cx| a.start(cx, false));
+        let before = (a.frame.clone(), a.configuration.clone(), a.result.clone());
+        let mut invalid = json!({"longtail_study_version":1,"document":a.frame,"configuration":a.configuration});
+        invalid["configuration"]["deck_length_mm"] = json!(-1);
+        h.cx(|cx| a.import(cx, invalid));
+        assert!(!a.error.is_empty());
+        assert_eq!((a.frame.clone(), a.configuration.clone(), a.result.clone()), before);
+        assert!(!a.dirty);
+        a.geometry["reach"] = json!(999.);
+        h.cx(|cx| a.calculate(cx));
+        assert!(a.dirty);
+        assert_eq!(a.focus.as_deref(), Some("reach"));
+        assert_eq!(a.result, before.2);
     }
 }

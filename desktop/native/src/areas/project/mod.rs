@@ -22,6 +22,7 @@ mod longtail;
 mod metadata;
 mod power;
 pub mod preferences;
+mod remote;
 mod share;
 pub mod study_plot;
 mod templates;
@@ -34,6 +35,7 @@ use crate::area::Area;
 
 pub fn areas() -> Vec<Box<dyn Area>> {
     vec![
+        Box::new(remote::RelayStatus::default()),
         Box::new(metadata::Metadata::default()),
         Box::new(preferences::Preferences::default()),
         Box::new(imports::Imports::default()),

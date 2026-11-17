@@ -190,6 +190,11 @@ impl Client {
         timeout: Duration,
     ) -> Result<Vec<u8>, String> {
         let mut headers = vec![(self.session_header.as_str(), self.session_key.as_str())];
+        // Area 5: relay routes retain Studio's same-origin check as well as both session guards.
+        let origin = format!("http://127.0.0.1:{}", self.port);
+        if path.starts_with("/api/shared-archive/") || path.starts_with("/api/public-archive/") {
+            headers.push(("Origin", origin.as_str()));
+        }
         if let Some(token) = token {
             headers.push(("X-BikeCraft-Token", token));
         }

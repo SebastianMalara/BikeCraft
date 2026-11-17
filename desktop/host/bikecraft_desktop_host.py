@@ -32,7 +32,7 @@ PROTOCOL = 1
 MARKER = "bikecraft_desktop_host"
 SESSION_HEADER = "X-BikeCraft-Desktop-Session"
 SETTINGS_FILE = "settings.json"
-SETTINGS_KEYS = ("output_dir", "solidcraft_cli", "freecad_python", "freecad_lib_dir")
+SETTINGS_KEYS = ("output_dir", "solidcraft_cli", "freecad_python", "freecad_lib_dir", "shared_archive_relay")
 PROBE_TIMEOUT_SECONDS = 30
 
 
@@ -163,6 +163,14 @@ def configure_environment(data_dir, config_dir, environ=None, *, change_director
     config_dir = Path(config_dir).expanduser().resolve()
     data_dir.mkdir(parents=True, exist_ok=True)
     settings, warning = load_settings(config_dir)
+    # Area 5: the same explicit startup relay used by self-hosted Studio.
+    relay = environ.get("BIKECRAFT_SHARED_ARCHIVE_RELAY") or settings.get("shared_archive_relay")
+    if relay:
+        try:
+            from bikecraft.share_relay_client import _url
+            _url(relay, resource=False)
+        except ValueError as exc:
+            raise LauncherError("relay_invalid", str(exc)) from exc
 
     if environ.get("BIKECRAFT_OUTPUT_DIR"):
         output_source = "environment"
@@ -187,6 +195,7 @@ def configure_environment(data_dir, config_dir, environ=None, *, change_director
         "output_source": output_source,
         "solidcraft_source": _resolve_solidcraft(environ, settings),
         "freecad_source": _resolve_freecad(environ, settings),
+        "shared_archive_relay": relay,
     }
 
 
@@ -309,7 +318,7 @@ def serve(args, protocol=None):
         document = _initial_document(project, assembly, native_runtime)
         try:
             # Port 0: the system picks a free loopback port for this launch.
-            server = studio.make_server(document, 0)
+            server = studio.make_server(document, 0, shared_archive_relay=report["shared_archive_relay"])
         except OSError as exc:
             raise LauncherError("bind_failed", f"Cannot open a loopback port: {exc}") from exc
     except LauncherError as exc:

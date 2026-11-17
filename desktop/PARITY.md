@@ -176,17 +176,17 @@ are covered by regression tests. No project JSON/core change is needed.
 | Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | done: persisted active configuration/apply/Undo, graph-based side/plan study plots (including paired mixte members and cargo steering pose), translated front connectivity, separate portable study import/save and guarded family CAD; core/host tests and real native windows in build/area5-m3/proof/ | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption; current-host test and native window captured in `build/area5/proof/`) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review; current-host test and native window captured in `build/area5/proof/`) | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted sharing are implemented and host-tested; comparison consumes the revision and returns through archive-return, preserving query and pagination (regression tested); final archive sharing window audit remains in group 2 | host |
-| Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | done: save/search/pagination/open/download, exact-revision encrypted sharing and comparison return preserving query/page; native/core/host tests and populated archive/exact-share windows checked in build/area5-group2/proof/ | host |
+| Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | done: configured startup relay availability, token/title search, encrypted fetch/decrypt/guarded adoption, public search/open and exact-content review with PUBLIC confirmation, owner publish/revoke and credential clearing; real isolated relay tests, six-language forms and native windows in build/area5-group2/proof/ | Existing host routes; launcher accepts shared_archive_relay in settings.json or BIKECRAFT_SHARED_ARCHIVE_RELAY |
 | Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | done: interoperable bundled CLI AES-GCM export/import, separate key, authentication, size limits and explicit guarded adoption; tamper/wrong-key/archived-revision tests and real native window in build/area5-m3/proof/ | existing `private_share.py` via bundled CLI; no new dependency |
-| Templates: export from project, apply | `project-templates.js` | partial: all seven core kinds and both live sheet/visibility consumers are wired and tested; view templates validate atomically, reopen invalid candidates with the owning error and never edit history; native sheet/visibility template captures pass; final whole-template workflow audit remains in group 2 | core `project.template.*`; advertised view-settings provider |
+| Templates: export from project, apply | `project-templates.js` | done: all nine kinds round-trip real files and reach their owning core/view reducer; atomic invalid-view/sheet recovery clears the candidate and retains live settings/history; native template and live sheet/visibility windows checked | core `project.template.*`; advertised view-settings provider |
 | Generate 3D: SolidCraft with job status, cancel, retry, fresh build, update from a verified source, miter options | `#build-dialog`, `/api/build/*` | done: native job window, status/cancel/retry/fresh/update, canonical miter selection, persistent verified source references; real cancel/retry/miter/update/restore tests and live results screenshots | host |
 | FreeCAD FCStd and STEP | `/api/freecad-build` | done: FCStd and FreeCAD STEP, independent downloads and stale snapshots; real exports and native window verified | host |
 | Direct STEP (OCP) | `/api/step-build` | done | host |
 | 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | done: all ten Studio artifact links, source files, revision/staleness and update summary; real files downloaded, restored and displayed | host download links in job status |
 | 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
-| Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | partial: standalone tandem/bakfiets import/solve/plots/connectivity/CAD, independent longtail fields/plot/document/SVG, and explicit beam import/connectivity/SolidCraft/STEP implemented; all core/host tests pass and family/longtail windows checked; loaded beam window still needs interactive proof | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
-| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | partial: native Drivetrain study, housing/output/battery/mount fields, plots, clearance/placement summaries, portable documents and built-in library bindings implemented/tested and native window checked; personal preset provider is now integrated and tested; final study workflow audit remains in group 2 | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
+| Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | done: standalone family/longtail/beam workflows, graph plots/connectivity and supported CAD; failed longtail import preserves the previous valid study, exact input ranges/focus and stale exports tested; loaded abstract/rear-support beam windows checked in Italian/English in build/area5-group2/proof/ | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
+| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | done: full Drivetrain study, fields/plots/clearance/placement, portable document save/load and built-in/personal housing/battery bindings; native/core/host tests and loaded study/binding windows checked in build/area5-group2/proof/ | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
 | Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | done: applied tandem/long-john retain family controls/plots/CAD; generic builds and templates disabled with Studio explanation; archive/open/save retained; material longtail retains ordinary scope; tests and native family windows in build/area5-m3/proof/ | family-study build routes; material longtail retains frame CAD/workshop |
 | Diagnostics (desktop only): host, CAD programs, folders, MCP config | — | done | host probe |
 
@@ -446,7 +446,7 @@ Historical checkpoint verification before the main merge (2026-11-17, macOS arm6
 - Historical full Python suite before the module split: 2106 passed,
   329 skipped. The entire Python suite was not rerun for this integration.
 
-### Integrated contracts (group 1, current)
+### Integrated contracts (group 1 checkpoint)
 
 This supersedes the deferred contract proposals in the historical area notes.
 The user authorized a single writer across all native areas for this integration.
@@ -516,6 +516,70 @@ build, and BCAD/CSV assumptions; area 4 unsaved GIF context and family-study pos
 Area 1 now has 22/22 done rows; area 4 has 17/17. Areas 2 and 3 retain all done
 rows. Area 5's remaining workflow audits and shared-shell work are the next groups.
 No dependency/message keys were added and no other agents were used.
+
+### Area 5 workflow audit (group 2, current)
+
+Completed the five group-2 rows: local archive, shared/public archive, templates,
+special studies and power-unit study. Area 5 is now **20 done / 0 partial /
+1 missing**; the remaining row is the native 3D preview (group 3). Shared-shell
+work remains group 4. Areas 1–4 retain their done rows.
+
+- The desktop launcher forwards the optional startup relay from
+  `settings.json` (`shared_archive_relay`) or `BIKECRAFT_SHARED_ARCHIVE_RELAY`
+  (environment wins), validated by Studio's existing relay URL policy. Without
+  it the remote archive controls stay hidden. No Studio host/assets/core changed.
+- The native relay client retains Studio's same-origin check, Studio token and
+  desktop launch-session guard. Public publication sends exactly the explicitly
+  reviewed snapshot; an intervening edit refuses publication. Revoke requires
+  the selected ID, owner credential and an explicit confirmation. Shared fetch
+  uses the existing bounded base64 decoder and interoperable AES-GCM CLI, then
+  the normal import confirmation and unsaved-project guard.
+- Tokens/keys are masked, kept in dialog state and cleared on close/replacement/
+  archive comparison or sharing transitions. Public search results persist across
+  owner-state clearing as in Studio. Result lists disable when empty.
+- All nine template kinds round-trip files and reach their actual reducers.
+  Invalid sheet/visibility templates reopen the template dialog with its owning
+  error and clear the invalid candidate (correcting the group-1 candidate
+  retention). Settings and project/history remain unchanged on rejection.
+- Standalone longtail import is atomic, preserving the last valid study/export
+  on invalid input. Validation opens/focuses the rejected field and retains the
+  last valid plot. Power plots now use Studio's outline/fill/marker conventions;
+  loaded personal housing/battery bindings and source documents are visible.
+- Native date presentation uses macOS's locale/system time zone (all six UI
+  languages). Linux/Windows are not verified; their date fallback currently shows
+  the epoch value, so the platform-specific date formatter needs a later port.
+- Smoke requests can load `beam-study`, `longtail`, `power-unit`,
+  `project-templates`, `archive`, `public-archive` and `shared-archive` fixtures
+  through OpenWith. These do not auto-publish, revoke or adopt a fetched project.
+  The screenshot-only `BIKECRAFT_NATIVE_PROJECT_DETAILS` opens the audited
+  sections; public management uses the normal scroll area's bottom anchor.
+
+Verification (isolated config/data/log/temp folders throughout):
+
+- `CARGO_BUILD_JOBS=4`, release LTO off, opt-level 0, codegen-units 256:
+  **327 default tests + all 15 explicit host tests pass (342 total)**;
+  strict all-target clippy, fast release build and full desktop smoke pass.
+- Python launcher/relay/public suites: **43 passed**. Their subprocess helper
+  checks child working directories before signalling. The root native core CLI
+  was built locally because these tests deliberately strip BIKECRAFT overrides.
+- Relay writes were exercised only against an isolated loopback fixture with
+  disposable credentials, encrypted file and SQLite database. No external relay
+  or user's archive was touched; private fixture files have mode 0600.
+- Real-window captures use the binary directly, with no foreground automation,
+  file pickers or consent prompts. Evidence/logs/runners are under
+  `build/area5-group2/`; captures include `beam-loaded-{it,en}.png`,
+  `beam-rear-{it,en}.png`, `longtail-loaded.png`,
+  `power-personal-{housing,battery,study}.png`, `template-geometry.png`,
+  `archive-local-populated.png`, `archive-exact-share.png`,
+  `shared-search.png`, `public-search-{it,en}.png` and
+  `public-review-complete-{it,en}.png` in its `proof/` directory.
+
+Files outside area 5: `areas/frame/mod.rs` exposes its existing strict decoder
+crate-wide; `areas/documents/mod.rs` keeps exact template errors/atomic recovery;
+shared `service.rs` adds the relay-only Origin header. The desktop launcher and
+`tests/test_desktop_host.py` carry startup configuration/validation tests.
+No dependencies, Cargo files, messages or other inventory rows changed. No other
+agents were used; no commit, push, PR or deployment was made in this group.
 
 ### Historical area 5 checkpoint 3 verification and outstanding work
 

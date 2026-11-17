@@ -366,3 +366,22 @@ def test_mcp_mode_serves_the_bikecraft_tools_over_standard_streams(tmp_path):
 
     tools = asyncio.run(session())
     assert {"project_new", "project_geometry", "core_execute"} <= set(tools)
+
+
+def test_shared_archive_relay_uses_explicit_environment_then_settings_and_rejects_unsafe_urls(tmp_path):
+    settings = {"shared_archive_relay": "https://relay.example"}
+    assert configure(tmp_path, {}, settings)["shared_archive_relay"] == settings["shared_archive_relay"]
+    assert configure(tmp_path, {"BIKECRAFT_SHARED_ARCHIVE_RELAY": "http://127.0.0.1:9211"}, settings)["shared_archive_relay"] == "http://127.0.0.1:9211"
+    for value in ("http://remote.example", "https://user:secret@relay.example", "https://relay.example/path"):
+        with pytest.raises(launcher.LauncherError) as error:
+            configure(tmp_path, {"BIKECRAFT_SHARED_ARCHIVE_RELAY": value}, settings)
+        assert error.value.code == "relay_invalid"
+
+
+def test_configured_relay_is_passed_to_studio_bootstrap(tmp_path, host):
+    configure(tmp_path, {}, {"shared_archive_relay": "http://127.0.0.1:9211"})
+    running = host()
+    assert running.first["shared_archive_relay"] == "http://127.0.0.1:9211"
+    status, raw = running.request("GET", "/api/project")
+    assert status == 200
+    assert json.loads(raw)["shared_archive_enabled"] is True

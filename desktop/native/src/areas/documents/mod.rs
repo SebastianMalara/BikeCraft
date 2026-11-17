@@ -264,12 +264,21 @@ impl Area for Documents {
                     self.sheets.restore(cx, &template.data)
                 } else if template.kind == "visibility" {
                     self.canvas.parts.prepare(cx);
-                    self.canvas.parts.restore(template.data.clone()).map_err(|_| cx.t("drawingLayers.invalidProfile"))
+                    let invalid_view = template
+                        .data
+                        .as_object()
+                        .is_some_and(|o| o.keys().any(|k| !["shared", "top", "cockpit"].contains(&k.as_str())));
+                    self.canvas.parts.restore(template.data.clone()).map_err(|_| {
+                        cx.t(if invalid_view { "drawingLayers.invalidView" } else { "drawingLayers.invalidProfile" })
+                    })
                 } else {
                     Err(cx.t("template.invalid"))
                 };
                 if let Err(error) = result {
-                    cx.request(Request::OpenWith {id:"project-templates".into(),payload:serde_json::json!({"template":{"template_version":1,"kind":template.kind,"data":template.data},"error":error})});
+                    cx.request(Request::OpenWith {
+                        id: "project-templates".into(),
+                        payload: serde_json::json!({"error":error}),
+                    });
                     return true;
                 }
             }

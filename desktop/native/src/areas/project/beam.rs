@@ -11,6 +11,7 @@ enum Reply {
 #[derive(Default)]
 pub struct Beam {
     open: bool,
+    fixture: Option<Value>,
     source: Value,
     generation: u64,
     stale: bool,
@@ -241,6 +242,13 @@ impl Area for Beam {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == self.id() {
+                self.show(cx);
+                self.fixture = Some(payload["study"].clone());
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id)if id==self.id()) {
             self.show(cx);
             true
@@ -249,6 +257,11 @@ impl Area for Beam {
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
+        if cx.host.client(cx.tr).is_ok() {
+            if let Some(value) = self.fixture.take() {
+                self.load(cx, value);
+            }
+        }
         if self.open && self.changed(cx) {
             self.stale = true;
             self.error = cx.t("beam.changed");
@@ -263,6 +276,7 @@ impl Area for Beam {
                 Ok(Reply::Study(value)) => {
                     self.study = value["study"].clone();
                     self.result = value["beam"].clone();
+                    crate::smoke::proof_result(&json!({"ok":true,"bodies":self.result["modeled_bodies"]}));
                     self.status = cx.tr.f(
                         "beam.loaded",
                         &[(
@@ -320,12 +334,17 @@ impl Area for Beam {
         }
         let context = cx.egui.clone();
         let mut open = true;
-        egui::Window::new(cx.t("beam.title")).id(egui::Id::new(self.id())).default_width(740.).open(&mut open).show(
-            &context,
-            |ui| {
-                egui::ScrollArea::vertical().max_height(700.).show(ui, |ui| self.form(ui, cx));
-            },
-        );
+        egui::Window::new(cx.t("beam.title"))
+            .id(egui::Id::new(self.id()))
+            .default_width(740.)
+            .default_height(650.)
+            .open(&mut open)
+            .show(&context, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(650.)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.form(ui, cx));
+            });
         self.open &= open;
         if !self.open {
             self.pending = Pending::default();

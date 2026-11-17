@@ -927,6 +927,7 @@ mod tests {
             include_str!("power.rs"),
             include_str!("share.rs"),
             include_str!("templates.rs"),
+            include_str!("remote.rs"),
             include_str!("connectivity.rs"),
         ] {
             for key in source.split('"').skip(1).step_by(2) {

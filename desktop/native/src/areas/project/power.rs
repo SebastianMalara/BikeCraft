@@ -30,6 +30,7 @@ const BATTERY: &[Field] = &[
 #[derive(Default)]
 pub struct Power {
     open: bool,
+    fixture: Option<Value>,
     document: Value,
     source: Value,
     generation: u64,
@@ -127,29 +128,50 @@ fn plot(result: &Value) -> String {
             bounds[3] = bounds[3].max(-p[2]);
         }
         let coords = path.iter().map(|p| format!("{},{}", p[0], -p[2])).collect::<Vec<_>>().join(" ");
-        let color = if kind == "frame" {
-            "#536d5f"
-        } else if kind == "battery" {
-            "#577a4a"
-        } else {
-            "#a8753a"
+        let color = match kind.as_str() {
+            "frame" => "#526b5e",
+            "battery" => "#4e6776",
+            "housing" => "#795235",
+            _ => "#91631d",
         };
+        let fill = match kind.as_str() {
+            "battery" => "#bdcfd8",
+            "housing" => "#d9baa0",
+            _ => "none",
+        };
+        let width = if kind == "frame" { 4 } else { 2 };
         body.push_str(&format!(
-            "<{} points=\"{coords}\" stroke=\"{color}\" stroke-width=\"3\" fill=\"{}\"/>",
-            if closed { "polygon" } else { "polyline" },
-            if closed { "#e1e8d7" } else { "none" }
+            "<{} points=\"{coords}\" stroke=\"{color}\" stroke-width=\"@{width}@\" fill=\"{fill}\"/>",
+            if closed { "polygon" } else { "polyline" }
         ));
     }
     for (key, radius) in [("output_mm", 5.), ("crank_axis", 11.)] {
         let p = if key == "crank_axis" { point(&result[key]["origin_mm"]) } else { point(&result[key]) };
         if let Some(p) = p {
-            body.push_str(&format!("<circle cx=\"{}\" cy=\"{}\" r=\"{radius}\" fill=\"#24392d\"/>", p[0], -p[2]));
+            for (i, v) in [p[0], -p[2]].into_iter().enumerate() {
+                bounds[i] = bounds[i].min(v);
+                bounds[i + 2] = bounds[i + 2].max(v);
+            }
+            let (fill, stroke, width) =
+                if key == "crank_axis" { ("none", "#263f34", 3) } else { ("#795235", "#fff", 2) };
+            body.push_str(&format!("<circle cx=\"{}\" cy=\"{}\" r=\"{radius}\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"@{width}@\"/>", p[0], -p[2]));
+        }
+    }
+    for pair in result["mounting"]["pairs"].as_array().into_iter().flatten() {
+        if let Some(p) = point(&pair["unit_mm"]) {
+            body.push_str(&format!(
+                "<circle cx=\"{}\" cy=\"{}\" r=\"4\" fill=\"none\" stroke=\"#91631d\" stroke-width=\"@2@\"/>",
+                p[0], -p[2]
+            ));
         }
     }
     let [x, y, right, bottom] = [bounds[0] - 25., bounds[1] - 25., bounds[2] + 25., bounds[3] + 25.];
     let w = right - x;
     let h = bottom - y;
-    body = body.replace("stroke-width=\"3\"", &format!("stroke-width=\"{}\"", 3. * w / 700.));
+    for width in [2, 3, 4] {
+        body = body
+            .replace(&format!("stroke-width=\"@{width}@\""), &format!("stroke-width=\"{}\"", width as f64 * w / 700.));
+    }
 
     format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"{}\" viewBox=\"{x} {y} {w} {h}\">{body}</svg>",1200.*h/w)
 }
@@ -249,59 +271,63 @@ impl Power {
     fn preset(&mut self, ui: &mut egui::Ui, cx: &mut Cx, housing: bool) {
         let family = if housing { "power_housing" } else { "battery" };
         let prefix = if housing { "power.housingPreset" } else { "power.batteryPreset" };
-        egui::CollapsingHeader::new(cx.t(&format!("{prefix}.title"))).show(ui, |ui| {
-            ui.weak(cx.t(&format!("{prefix}.help")));
-            let selected = if housing { &mut self.housing_choice } else { &mut self.battery_choice };
-            let personal = super::handoff::component_presets(cx.egui);
-            let presets =
-                self.presets.iter().chain(personal.iter()).filter(|p| p["family"] == family).collect::<Vec<_>>();
-            if presets.is_empty() {
-                ui.weak(cx.t("library.noMatches"));
-                return;
-            }
-            *selected = (*selected).min(presets.len() - 1);
-            let label = |p: &Value| {
-                cx.tr.f(
-                    "library.itemRevision",
-                    &[
-                        (
-                            "name",
-                            &if p["id"] == "generic-battery" && p["revision"] == 1 {
-                                cx.t("library.builtin.battery")
-                            } else if p["id"] == "generic-power-housing" && p["revision"] == 1 {
-                                cx.t("library.builtin.powerHousing")
-                            } else {
-                                p["name"].as_str().unwrap_or_default().into()
-                            },
-                        ),
-                        ("revision", &p["revision"].to_string()),
-                    ],
-                )
-            };
-            egui::ComboBox::from_id_salt(prefix).selected_text(label(presets[*selected])).show_ui(ui, |ui| {
-                for (i, p) in presets.iter().enumerate() {
-                    ui.selectable_value(selected, i, label(p));
+        egui::CollapsingHeader::new(cx.t(&format!("{prefix}.title"))).default_open(super::remote::proof("power")).show(
+            ui,
+            |ui| {
+                ui.weak(cx.t(&format!("{prefix}.help")));
+                let selected = if housing { &mut self.housing_choice } else { &mut self.battery_choice };
+                let personal = super::handoff::component_presets(cx.egui);
+                let presets =
+                    self.presets.iter().chain(personal.iter()).filter(|p| p["family"] == family).collect::<Vec<_>>();
+                if presets.is_empty() {
+                    ui.weak(cx.t("library.noMatches"));
+                    return;
                 }
-            });
-            let preset = presets[*selected].clone();
-            let available =
-                self.fresh(cx) && !self.pending.busy() && (housing || self.configuration["battery_mount"] != "none");
-            if ui.add_enabled(available, egui::Button::new(cx.t(&format!("{prefix}.apply")))).clicked() {
-                let mut payload = json!({"study":self.envelope()});
-                payload[if housing { "housing_preset" } else { "preset" }] = preset;
-                self.validate(cx, payload, Action::Preset);
-            }
-            let bound = if housing { &self.housing } else { &self.battery };
-            if bound.is_object() {
-                ui.label(cx.tr.f(
-                    "power.batteryPreset.bound",
-                    &[
-                        ("name", bound["name"].as_str().unwrap_or_default()),
-                        ("revision", &bound["revision"].to_string()),
-                    ],
-                ));
-            }
-        });
+                *selected = (*selected).min(presets.len() - 1);
+                let label = |p: &Value| {
+                    cx.tr.f(
+                        "library.itemRevision",
+                        &[
+                            (
+                                "name",
+                                &if p["id"] == "generic-battery" && p["revision"] == 1 {
+                                    cx.t("library.builtin.battery")
+                                } else if p["id"] == "generic-power-housing" && p["revision"] == 1 {
+                                    cx.t("library.builtin.powerHousing")
+                                } else {
+                                    p["name"].as_str().unwrap_or_default().into()
+                                },
+                            ),
+                            ("revision", &p["revision"].to_string()),
+                        ],
+                    )
+                };
+                egui::ComboBox::from_id_salt(prefix).selected_text(label(presets[*selected])).show_ui(ui, |ui| {
+                    for (i, p) in presets.iter().enumerate() {
+                        ui.selectable_value(selected, i, label(p));
+                    }
+                });
+                let preset = presets[*selected].clone();
+                let available = self.fresh(cx)
+                    && !self.pending.busy()
+                    && (housing || self.configuration["battery_mount"] != "none");
+                if ui.add_enabled(available, egui::Button::new(cx.t(&format!("{prefix}.apply")))).clicked() {
+                    let mut payload = json!({"study":self.envelope()});
+                    payload[if housing { "housing_preset" } else { "preset" }] = preset;
+                    self.validate(cx, payload, Action::Preset);
+                }
+                let bound = if housing { &self.housing } else { &self.battery };
+                if bound.is_object() {
+                    ui.label(cx.tr.f(
+                        "power.batteryPreset.bound",
+                        &[
+                            ("name", bound["name"].as_str().unwrap_or_default()),
+                            ("revision", &bound["revision"].to_string()),
+                        ],
+                    ));
+                }
+            },
+        );
     }
     fn form(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
         if !super::capabilities::ordinary_cad(cx.project.document()) {
@@ -327,38 +353,40 @@ impl Power {
             }
         });
         for (label, fields) in [("power.housing", HOUSING), ("power.battery", BATTERY)] {
-            egui::CollapsingHeader::new(cx.t(label)).show(ui, |ui| {
-                if fields == BATTERY {
-                    let mut mount = self.configuration["battery_mount"].as_str().unwrap_or("none").to_string();
-                    super::preferences::choice(
-                        ui,
-                        cx,
-                        "power.mount",
-                        &mut mount,
-                        &[
-                            ("none", "power.none"),
-                            ("downtube_inner", "power.inner"),
-                            ("downtube_outer", "power.outer"),
-                            ("rear_rack", "power.rack"),
-                        ],
-                    );
-                    self.configuration["battery_mount"] = json!(mount);
-                }
-                egui::Grid::new(label).show(ui, |ui| {
-                    for (key, min, max) in fields {
-                        ui.label(cx.t(&format!("special.power-unit.{key}")));
-                        let mut value = self.configuration[*key].as_f64().unwrap_or(*min);
-                        if ui
-                            .add(egui::DragValue::new(&mut value).range(*min..=*max).speed(0.1).max_decimals(8))
-                            .changed()
-                        {
-                            self.configuration[*key] = json!(value);
-                        }
-                        ui.end_row();
+            egui::CollapsingHeader::new(cx.t(label))
+                .default_open(super::remote::proof(if fields == HOUSING { "power-housing" } else { "power-battery" }))
+                .show(ui, |ui| {
+                    if fields == BATTERY {
+                        let mut mount = self.configuration["battery_mount"].as_str().unwrap_or("none").to_string();
+                        super::preferences::choice(
+                            ui,
+                            cx,
+                            "power.mount",
+                            &mut mount,
+                            &[
+                                ("none", "power.none"),
+                                ("downtube_inner", "power.inner"),
+                                ("downtube_outer", "power.outer"),
+                                ("rear_rack", "power.rack"),
+                            ],
+                        );
+                        self.configuration["battery_mount"] = json!(mount);
                     }
+                    egui::Grid::new(label).show(ui, |ui| {
+                        for (key, min, max) in fields {
+                            ui.label(cx.t(&format!("special.power-unit.{key}")));
+                            let mut value = self.configuration[*key].as_f64().unwrap_or(*min);
+                            if ui
+                                .add(egui::DragValue::new(&mut value).range(*min..=*max).speed(0.1).max_decimals(8))
+                                .changed()
+                            {
+                                self.configuration[*key] = json!(value);
+                            }
+                            ui.end_row();
+                        }
+                    });
+                    self.preset(ui, cx, fields == HOUSING);
                 });
-                self.preset(ui, cx, fields == HOUSING);
-            });
         }
         if before != self.configuration {
             self.dirty = true;
@@ -385,7 +413,7 @@ impl Power {
                 }
             }
         });
-        egui::CollapsingHeader::new(cx.t("power.study.title")).show(ui,|ui|{ui.weak(cx.t("power.study.help"));ui.label(if self.portable{cx.tr.f("power.study.loaded",&[("name",self.document.get("frame").unwrap_or(&self.document)["geometry"]["name"].as_str().unwrap_or_default())])}else{cx.t("power.study.current")});
+        egui::CollapsingHeader::new(cx.t("power.study.title")).default_open(super::remote::proof("power-study")).show(ui,|ui|{ui.weak(cx.t("power.study.help"));ui.label(if self.portable{cx.tr.f("power.study.loaded",&[("name",self.document.get("frame").unwrap_or(&self.document)["geometry"]["name"].as_str().unwrap_or_default())])}else{cx.t("power.study.current")});
             if ui.button(cx.t("power.study.open")).clicked(){if let Some(path)=super::files::open_json(cx){match super::files::read_limited(&path,512_000).ok().and_then(|b|super::files::parse_json(&b).ok()){Some(value)=>self.validate(cx,json!({"study":value}),Action::Load),None=>self.error=cx.t("power.study.invalid")}}}
             if ui.add_enabled(self.fresh(cx)&&super::capabilities::current(cx.egui).study_documents,egui::Button::new(cx.t("power.study.save"))).clicked(){self.validate(cx,json!({"document":self.document,"configuration":self.configuration,"battery_preset":self.battery,"housing_preset":self.housing}),Action::Save);}
             if !super::capabilities::current(cx.egui).study_documents{ui.weak(cx.t("topologyStudies.localOnly"));}
@@ -541,6 +569,13 @@ impl Area for Power {
         }
     }
     fn handle(&mut self, r: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = r {
+            if id == self.id() {
+                self.show(cx);
+                self.fixture = Some(payload.clone());
+                return true;
+            }
+        }
         if matches!(r,Request::Open(id)if id==self.id()) {
             self.show(cx);
             true
@@ -549,6 +584,11 @@ impl Area for Power {
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
+        if cx.host.client(cx.tr).is_ok() {
+            if let Some(value) = self.fixture.take() {
+                self.validate(cx, value, Action::Load);
+            }
+        }
         if self.open && self.changed(cx) {
             self.stale_source = true;
             super::handoff::clear_study(cx.egui, "power_unit");
@@ -571,8 +611,14 @@ impl Area for Power {
                     self.housing = study["housing_preset"].clone();
                     self.portable |= matches!(action, Action::Load);
                     self.calculate(cx);
+                    crate::smoke::proof_result(
+                        &json!({"ok":self.error.is_empty(),"configuration":self.configuration,"battery_bound":self.battery.is_object(),"housing_bound":self.housing.is_object()}),
+                    );
                 }
-                Err(_) => self.error = cx.t("power.study.invalid"),
+                Err(_) => {
+                    self.error = cx.t("power.study.invalid");
+                    crate::smoke::proof_result(&json!({"ok":false}));
+                }
             }
         }
     }
@@ -618,6 +664,7 @@ mod tests {
         assert!(area.result["primitives"].as_array().unwrap().len() >= 2);
         assert!(!area.presets.is_empty());
         let first = plot(&area.result);
+        assert!(!first.contains('@'));
         Renderer::new().render(&first, 1200).unwrap();
         area.configuration["rotation_deg"] = json!(30.);
         h.cx(|cx| area.calculate(cx));

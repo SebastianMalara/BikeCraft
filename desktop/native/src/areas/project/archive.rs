@@ -33,6 +33,8 @@ enum Purpose {
 #[derive(Default)]
 pub struct Archive {
     open: bool,
+    public: super::remote::PublicArchive,
+    fixture_wait: bool,
     query: String,
     applied_query: String,
     entries: Vec<Entry>,
@@ -47,6 +49,7 @@ impl Archive {
         if self.pending.busy() {
             return;
         }
+        self.public.clear();
         self.open = true;
         self.query.clear();
         self.applied_query.clear();
@@ -103,6 +106,7 @@ impl Archive {
                     self.entries.clear();
                 }
                 self.entries.extend(page.entries);
+                crate::smoke::proof_result(&json!({"ok":true,"archive_count":self.entries.len()}));
                 self.status = if self.entries.is_empty() {
                     cx.t(if self.applied_query.is_empty() { "archive.empty" } else { "archive.noMatch" })
                 } else {
@@ -130,6 +134,20 @@ impl Area for Archive {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == "public-archive" {
+                self.open = true;
+                self.public.clear();
+                self.public.fixture = Some(payload.clone());
+                return true;
+            }
+            if id == self.id() {
+                self.open = true;
+                self.query = payload["query"].as_str().unwrap_or_default().into();
+                self.fixture_wait = true;
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id)if id=="archive-return") {
             self.open = true;
             true
@@ -142,8 +160,14 @@ impl Area for Archive {
     }
     fn project_replaced(&mut self, _cx: &mut Cx) {
         self.open = false;
+        self.public.clear();
     }
     fn poll(&mut self, cx: &mut Cx) {
+        self.public.poll(cx);
+        if self.fixture_wait && cx.host.client(cx.tr).is_ok() {
+            self.fixture_wait = false;
+            self.load(cx, false);
+        }
         if let Some(result) = self.pending.take() {
             match result {
                 Ok(Outcome::Page(page, append)) => self.page(page, append, cx),
@@ -162,6 +186,7 @@ impl Area for Archive {
                 Ok(Outcome::Document(document, Purpose::Share(revision))) => {
                     super::handoff::offer_share(cx.egui, super::handoff::ArchiveReference { document, revision });
                     self.open = false;
+                    self.public.clear();
                     cx.request(Request::Open("encrypted-share".into()));
                 }
                 Ok(Outcome::Document(document, Purpose::Compare(revision))) => {
@@ -171,6 +196,7 @@ impl Area for Archive {
                             super::handoff::ArchiveReference { document, revision },
                         );
                         self.open = false;
+                        self.public.clear();
                         cx.request(Request::Open("comparison".into()));
                     }
                 }
@@ -195,8 +221,10 @@ impl Area for Archive {
         if !self.open {
             return;
         }
-        if cx.egui.input(|input| input.key_pressed(egui::Key::Escape)) && (!self.pending.busy()) {
+        if cx.egui.input(|input| input.key_pressed(egui::Key::Escape)) && (!self.pending.busy() && !self.public.busy())
+        {
             self.open = false;
+            self.public.clear();
             return;
         }
         let context = cx.egui.clone();
@@ -206,10 +234,15 @@ impl Area for Archive {
             .open(&mut open)
             .collapsible(false)
             .default_width(620.0)
+            .default_height(650.0)
             .show(&context, |ui| {
-                egui::ScrollArea::vertical().max_height(650.0).show(ui, |ui| {
+                let mut scroll = egui::ScrollArea::vertical().max_height(650.0).auto_shrink([false, false]);
+                if super::remote::proof("public-manage") {
+                    scroll = scroll.stick_to_bottom(true);
+                }
+                scroll.show(ui, |ui| {
                     ui.label(cx.t("archive.help"));
-                    ui.add_enabled_ui(!self.pending.busy(), |ui| {
+                    ui.add_enabled_ui(!self.pending.busy() && !self.public.busy(), |ui| {
                         if ui.button(cx.t("archive.save")).clicked() {
                             self.save(cx);
                         }
@@ -230,7 +263,7 @@ impl Area for Archive {
                                 ui.weak(format!(
                                     "{} · {} · {short}",
                                     cx.t(&format!("archive.{}", entry.kind)),
-                                    entry.archived_at
+                                    super::text::archive_date(&entry.archived_at, cx.tr.language())
                                 ));
                                 ui.horizontal(|ui| {
                                     if ui.button(cx.t("archive.open")).clicked() {
@@ -268,19 +301,30 @@ impl Area for Archive {
                         ui.spinner();
                         cx.egui.request_repaint_after(std::time::Duration::from_millis(100));
                     }
+                    ui.add_enabled_ui(!self.pending.busy(), |ui| self.public.ui(ui, cx));
                     if !self.status.is_empty() {
                         ui.label(&self.status);
                     }
                     if !self.error.is_empty() {
                         ui.colored_label(ui.visuals().error_fg_color, &self.error);
                     }
-                    if ui.add_enabled(!self.pending.busy(), egui::Button::new(cx.t("common.close"))).clicked() {
+                    if ui
+                        .add_enabled(
+                            !self.pending.busy() && !self.public.busy(),
+                            egui::Button::new(cx.t("common.close")),
+                        )
+                        .clicked()
+                    {
                         self.open = false;
                     }
                 });
             });
-        if !self.pending.busy() {
-            self.open &= open;
+        if !self.pending.busy() && !self.public.busy() {
+            self.public.modal(cx);
+            self.open &= open || self.public.busy();
+            if !self.open {
+                self.public.clear();
+            }
         }
     }
 }

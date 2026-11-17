@@ -126,33 +126,41 @@ impl Templates {
                 })
             ));
         }
-        egui::CollapsingHeader::new(cx.t("template.create")).show(ui, |ui| {
-            ui.label(cx.t("template.kind"));
-            egui::ComboBox::from_id_salt("template-kind").selected_text(cx.t(&title(&self.kind))).show_ui(ui, |ui| {
-                for kind in KINDS {
-                    let available = !(matches!(*kind, "components" | "rider")
-                        && cx.project.document()["assembly_version"].is_null())
-                        && (!matches!(*kind, "sheet" | "visibility")
-                            || super::handoff::view_settings(cx.egui, kind).is_some());
-                    ui.add_enabled_ui(available, |ui| {
-                        ui.selectable_value(&mut self.kind, (*kind).into(), cx.t(&title(kind)));
-                    });
-                }
-            });
-            ui.weak(cx.t(&format!("template.description.{}", self.kind)));
-            if ui.button(cx.t("template.download")).clicked() {
-                match self.extract(cx) {
-                    Ok(template) => {
-                        if let Err(error) =
-                            super::files::save_json(cx, &template, &format!("bikecraft-{}.template.json", self.kind))
-                        {
-                            self.error = error;
+        egui::CollapsingHeader::new(cx.t("template.create")).default_open(super::remote::proof("templates")).show(
+            ui,
+            |ui| {
+                ui.label(cx.t("template.kind"));
+                egui::ComboBox::from_id_salt("template-kind").selected_text(cx.t(&title(&self.kind))).show_ui(
+                    ui,
+                    |ui| {
+                        for kind in KINDS {
+                            let available = !(matches!(*kind, "components" | "rider")
+                                && cx.project.document()["assembly_version"].is_null())
+                                && (!matches!(*kind, "sheet" | "visibility")
+                                    || super::handoff::view_settings(cx.egui, kind).is_some());
+                            ui.add_enabled_ui(available, |ui| {
+                                ui.selectable_value(&mut self.kind, (*kind).into(), cx.t(&title(kind)));
+                            });
                         }
+                    },
+                );
+                ui.weak(cx.t(&format!("template.description.{}", self.kind)));
+                if ui.button(cx.t("template.download")).clicked() {
+                    match self.extract(cx) {
+                        Ok(template) => {
+                            if let Err(error) = super::files::save_json(
+                                cx,
+                                &template,
+                                &format!("bikecraft-{}.template.json", self.kind),
+                            ) {
+                                self.error = error;
+                            }
+                        }
+                        Err(error) => self.error = error,
                     }
-                    Err(error) => self.error = error,
                 }
-            }
-        });
+            },
+        );
         if !self.error.is_empty() {
             ui.colored_label(ui.visuals().error_fg_color, &self.error);
         }
@@ -182,8 +190,18 @@ impl Area for Templates {
         if let Request::OpenWith { id, payload } = request {
             if id == self.id() {
                 self.show(cx);
-                self.candidate = payload.get("template").cloned();
-                self.error = payload["error"].as_str().unwrap_or_default().into();
+                if let Some(value) = payload.get("template") {
+                    match read(&serde_json::to_vec(value).unwrap_or_default()) {
+                        Ok(value) => self.candidate = Some(value),
+                        Err(key) => self.error = cx.t(key),
+                    }
+                }
+                if let Some(kind) = payload["kind"].as_str().filter(|k| KINDS.contains(k)) {
+                    self.kind = kind.into();
+                }
+                if let Some(error) = payload["error"].as_str() {
+                    self.error = error.into();
+                }
                 return true;
             }
         }
@@ -257,5 +275,65 @@ mod tests {
         h.project.edit("project.special_frame.apply", json!({"family":"tandem","variant":"diamond"}), None).unwrap();
         assert!(!h.cx(|cx| Templates::allowed(cx)));
         assert!(h.cx(|cx| area.extract(cx)).is_err());
+    }
+}
+
+#[cfg(test)]
+mod workflow_tests {
+    use super::*;
+    use crate::area::Area;
+    #[test]
+    fn rejected_view_templates_reopen_the_dialog_clear_candidate_and_keep_live_settings() {
+        let mut h = super::super::test_support::Harness::without_host();
+        let mut documents = crate::areas::documents::Documents::default();
+        h.cx(|cx| documents.poll(cx));
+        let before = (h.project.document().clone(), h.project.revision());
+        for kind in ["sheet", "visibility"] {
+            let settings = super::super::handoff::view_settings(&h.egui, kind).unwrap();
+            let mut t = Templates {
+                open: true,
+                candidate: Some(json!({"template_version":1,"kind":kind,"data":{"unknown":true}})),
+                ..Default::default()
+            };
+            h.cx(|cx| t.apply(cx));
+            for request in std::mem::take(&mut h.requests) {
+                assert!(h.cx(|cx| documents.handle(&request, cx)));
+            }
+            for request in std::mem::take(&mut h.requests) {
+                assert!(h.cx(|cx| t.handle(&request, cx)));
+            }
+            assert!(t.open && t.candidate.is_none() && !t.error.is_empty());
+            h.cx(|cx| documents.poll(cx));
+            assert_eq!(super::super::handoff::view_settings(&h.egui, kind), Some(settings));
+            assert_eq!((h.project.document().clone(), h.project.revision()), before);
+        }
+    }
+    #[test]
+    fn every_template_kind_round_trips_files_and_reaches_its_real_reducer() {
+        let mut h = super::super::test_support::Harness::without_host();
+        h.project.edit("assembly.mass_properties", json!({}), None).unwrap();
+        let mut documents = crate::areas::documents::Documents::default();
+        h.cx(|cx| documents.poll(cx));
+        let dir = std::env::temp_dir().join(format!("area5-templates-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for kind in KINDS {
+            let mut templates = Templates { kind: (*kind).into(), ..Default::default() };
+            let value = h.cx(|cx| templates.extract(cx)).unwrap();
+            let path = dir.join(format!("{kind}.json"));
+            super::super::files::write_json(&path, &value).unwrap();
+            templates.candidate = Some(read(&super::super::files::read_limited(&path, 1_000_000).unwrap()).unwrap());
+            let before = h.project.document().clone();
+            h.cx(|cx| templates.apply(cx));
+            assert!(templates.error.is_empty(), "{kind}: {}", templates.error);
+            for request in std::mem::take(&mut h.requests) {
+                assert!(h.cx(|cx| documents.handle(&request, cx)));
+            }
+            if matches!(*kind, "sheet" | "visibility") {
+                assert_eq!(h.project.document(), &before);
+                h.cx(|cx| documents.poll(cx));
+                assert_eq!(super::super::handoff::view_settings(&h.egui, kind), Some(value["data"].clone()));
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

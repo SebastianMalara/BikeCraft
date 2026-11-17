@@ -22,7 +22,7 @@ mod profile;
 mod rear;
 mod rear_model;
 mod special_frames;
-mod study;
+pub(crate) mod study;
 mod topology;
 mod topology_model;
 mod tube_picking;
