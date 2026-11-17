@@ -26,6 +26,7 @@ enum Outcome {
 enum Purpose {
     Open,
     Compare(String),
+    Share(String),
     Download(String),
 }
 
@@ -129,7 +130,10 @@ impl Area for Archive {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
-        if matches!(request, Request::Open(id) if id == self.id()) {
+        if matches!(request,Request::Open(id)if id=="archive-return") {
+            self.open = true;
+            true
+        } else if matches!(request, Request::Open(id) if id == self.id()) {
             self.show(cx);
             true
         } else {
@@ -154,6 +158,11 @@ impl Area for Archive {
                 }
                 Ok(Outcome::Document(document, Purpose::Open)) => {
                     cx.request(Request::ReplaceProject { document, message: Some(cx.t("archive.opened")) })
+                }
+                Ok(Outcome::Document(document, Purpose::Share(revision))) => {
+                    super::handoff::offer_share(cx.egui, super::handoff::ArchiveReference { document, revision });
+                    self.open = false;
+                    cx.request(Request::Open("encrypted-share".into()));
                 }
                 Ok(Outcome::Document(document, Purpose::Compare(revision))) => {
                     if super::handoff::can_compare(cx.egui) {
@@ -237,6 +246,9 @@ impl Area for Archive {
                                     {
                                         action =
                                             Some((entry.revision.clone(), Purpose::Compare(entry.revision.clone())));
+                                    }
+                                    if ui.button(cx.t("archive.share")).clicked() {
+                                        action = Some((entry.revision.clone(), Purpose::Share(entry.revision.clone())));
                                     }
                                     if ui.button(cx.t("archive.download")).clicked() {
                                         action =

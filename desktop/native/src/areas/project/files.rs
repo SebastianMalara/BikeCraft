@@ -3,8 +3,20 @@ use crate::area::Cx;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// Proof runs keep native pickers inside their isolated data folder, rather than
+/// inheriting another application's last-used macOS Open panel directory.
+pub fn dialog(cx: &Cx) -> rfd::FileDialog {
+    let dialog = rfd::FileDialog::new();
+    if std::env::var_os("BIKECRAFT_DESKTOP_SMOKE_DIR").is_some() {
+        if let Ok(paths) = &cx.host.paths {
+            return dialog.set_directory(&paths.data_dir);
+        }
+    }
+    dialog
+}
+
 pub fn open_json(cx: &Cx) -> Option<PathBuf> {
-    rfd::FileDialog::new().add_filter(cx.t("desktop.fileFilter"), &["json"]).pick_file()
+    dialog(cx).add_filter(cx.t("desktop.fileFilter"), &["json"]).pick_file()
 }
 
 pub fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>, &'static str> {
@@ -38,10 +50,31 @@ pub fn write_json(path: &Path, value: &Value) -> Result<(), String> {
 }
 
 pub fn save_json(cx: &Cx, value: &Value, filename: &str) -> Result<(), String> {
-    if let Some(path) =
-        rfd::FileDialog::new().add_filter(cx.t("desktop.fileFilter"), &["json"]).set_file_name(filename).save_file()
+    if let Some(path) = dialog(cx).add_filter(cx.t("desktop.fileFilter"), &["json"]).set_file_name(filename).save_file()
     {
         write_json(&path, value)?;
     }
     Ok(())
+}
+
+/// Binary transport with the same atomic replacement guarantee as project JSON.
+pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let temporary = path.with_extension(format!("{}-{stamp}.part", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let outcome = options
+        .open(&temporary)
+        .and_then(|mut file| file.write_all(bytes))
+        .and_then(|()| std::fs::rename(&temporary, path));
+    if outcome.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    outcome.map_err(|e| e.to_string())
 }

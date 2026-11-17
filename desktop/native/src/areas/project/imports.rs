@@ -230,7 +230,7 @@ impl Imports {
                 ui.label(cx.tr.f(
                     "import.quantity",
                     &[
-                        ("value", &quantity(&entry["value"])),
+                        ("value", &quantity(&entry["value"], cx.tr.language())),
                         ("unit", if entry["unit"] == "deg" { "°" } else { entry["unit"].as_str().unwrap_or_default() }),
                     ],
                 ));
@@ -282,7 +282,7 @@ impl Imports {
                                         "value",
                                         &format!(
                                             "{} {}",
-                                            quantity(&geometry[field]),
+                                            quantity(&geometry[field], cx.tr.language()),
                                             if is_angle(field) {
                                                 "°"
                                             } else if geometry[field].is_number() {
@@ -329,9 +329,9 @@ impl Imports {
     }
 }
 
-fn quantity(value: &Value) -> String {
+fn quantity(value: &Value, language: &str) -> String {
     if let Some(number) = value.as_f64() {
-        format!("{number:.8}").trim_end_matches('0').trim_end_matches('.').to_string()
+        super::text::number(number, 8, language)
     } else if let Some(text) = value.as_str().or_else(|| value["code"].as_str()) {
         text.to_string()
     } else {
@@ -407,7 +407,7 @@ impl Area for Imports {
                                 let extensions: &[&str] =
                                     if self.format == Format::Csv { &["csv"] } else { &["bcad", "xml"] };
                                 if let Some(path) =
-                                    rfd::FileDialog::new().add_filter(cx.t("common.format"), extensions).pick_file()
+                                    super::files::dialog(cx).add_filter(cx.t("common.format"), extensions).pick_file()
                                 {
                                     self.file = Some(path);
                                     self.invalidate();
@@ -597,5 +597,26 @@ mod tests {
             client.post("/api/import-csv", &json!({"csv_text":csv,"preset":preset,"row":0,"view":"side"})).unwrap();
         project.replace(imported["document"].clone(), None).unwrap();
         assert_eq!(imported["import_report"]["row"], 0);
+    }
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::*;
+    #[test]
+    fn quantities_match_studio_decimal_conventions_without_changing_codes() {
+        for (language, decimal) in [
+            ("it", "73,12345679"),
+            ("en", "73.12345679"),
+            ("de", "73,12345679"),
+            ("es", "73,12345679"),
+            ("fr", "73,12345679"),
+            ("pt", "73,12345679"),
+        ] {
+            assert_eq!(quantity(&json!(73.123456789), language), decimal);
+        }
+        assert_eq!(quantity(&json!(400), "it"), "400");
+        assert_eq!(quantity(&json!({"code":"ZONA.01"}), "it"), "ZONA.01");
+        assert_eq!(quantity(&Value::Null, "en"), "—");
     }
 }

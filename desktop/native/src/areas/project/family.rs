@@ -11,6 +11,7 @@ pub(super) enum Action {
 }
 enum Validation {
     Save,
+    Import,
     Cad(Format, std::path::PathBuf),
 }
 #[derive(Default)]
@@ -20,6 +21,10 @@ pub(super) struct Family {
     generation: u64,
     source_changed: bool,
     snapshot: Value,
+    source: Value,
+    imported: bool,
+    bucket_wall: Option<f64>,
+    plan: bool,
     configuration: Value,
     result: Value,
     draft_document: Value,
@@ -34,19 +39,40 @@ pub(super) struct Family {
 
 impl Family {
     pub fn show(&mut self, cx: &mut Cx) {
-        let family = cx.project.document()["special_frame"]["family"].as_str().unwrap_or_default();
+        let family = cx.project.document()["special_frame"]["family"].as_str().unwrap_or_default().to_string();
+        self.show_kind(cx, &family);
+    }
+    pub fn show_kind(&mut self, cx: &mut Cx, family: &str) {
         if !matches!(family, "tandem" | "long_john") {
             return;
         }
+        super::handoff::clear_study(cx.egui, self.kind());
         self.family = family.into();
         self.snapshot = cx.project.document().clone();
-        self.configuration = self.snapshot["special_frame"]["configuration"].clone();
+        self.source = self.snapshot.clone();
+        self.configuration = if self.snapshot["special_frame"]["family"] == family {
+            self.snapshot["special_frame"]["configuration"].clone()
+        } else {
+            Value::Null
+        };
         self.generation = cx.project.generation();
         self.source_changed = false;
-        self.handlebar_deg = 0.0;
+        self.handlebar_deg = 0.;
+        self.imported = false;
+        self.bucket_wall = None;
+        self.plan = family == "long_john";
+        self.validation = Pending::default();
+        self.actions.clear();
+        self.result = Value::Null;
         self.open = true;
         self.error.clear();
         self.calculate(cx);
+    }
+    fn applicable(&self) -> bool {
+        !self.imported && self.snapshot["special_frame"]["family"] == self.family
+    }
+    fn fresh(&self, cx: &Cx) -> bool {
+        !self.dirty && !self.changed(cx) && self.result.is_object()
     }
     fn kind(&self) -> &str {
         if self.family == "tandem" {
@@ -56,43 +82,53 @@ impl Family {
         }
     }
     fn changed(&self, cx: &Cx) -> bool {
-        self.source_changed || self.generation != cx.project.generation() || self.snapshot != *cx.project.document()
+        self.source_changed || self.generation != cx.project.generation() || self.source != *cx.project.document()
     }
     fn supported(&self, cx: &Cx) -> bool {
-        !self.dirty
-            && !self.changed(cx)
+        self.fresh(cx)
+            && self.snapshot["assembly_version"].is_null()
             && self.result["frame_connectivity"].is_object()
-            && !self.draft_document.is_null()
+            && (self.family != "long_john" || self.result["state"] == "solved")
     }
     fn calculate(&mut self, cx: &mut Cx) {
         self.dirty = true;
         self.error.clear();
         self.texture = None;
+        super::handoff::clear_study(cx.egui, self.kind());
         if self.changed(cx) {
-            self.error = cx.t("tandem.study.changed");
+            self.error = cx.t(&format!("{}.study.changed", self.kind()));
             return;
         }
-        let mut payload = json!({"document":self.snapshot,"configuration":self.configuration});
+        let mut payload = json!({"document":self.snapshot});
+        if !self.configuration.is_null() {
+            payload["configuration"] = self.configuration.clone();
+        }
         if self.family == "long_john" {
             payload["handlebar_deg"] = json!(self.handlebar_deg);
         }
-        let outcome = cx.project.query(&format!("project.{}", self.kind()), payload).and_then(|result| {
-            if !result["frame_connectivity"].is_object() || (self.family == "long_john" && result["state"] != "solved")
-            {
-                return Err(cx.t("tandem.study.invalid"));
-            }
-            let payload = self.apply_payload(&result["configuration"]);
-            let document = cx.project.query("project.special_frame.apply", payload)?["document"].take();
-            Ok((result, document))
-        });
+        let outcome = cx.project.query(&format!("project.{}", self.kind()), payload);
         match outcome {
-            Ok((result, document)) => {
+            Ok(result) => {
                 self.configuration = result["configuration"].clone();
                 self.result = result;
-                self.draft_document = document;
+                self.draft_document = Value::Null;
                 self.dirty = false;
+                // Applying remains a separate explicit core edit. Drawing uses the study result.
+                super::handoff::publish_study(
+                    cx.egui,
+                    super::handoff::StudyDraft {
+                        kind: self.kind().into(),
+                        document: self.snapshot.clone(),
+                        configuration: self.configuration.clone(),
+                        result: self.result.clone(),
+                        handlebar_deg: self.handlebar_deg,
+                        bucket_wall_mm: self.bucket_wall,
+                        source: self.source.clone(),
+                        generation: self.generation,
+                    },
+                );
             }
-            Err(error) => self.error = error,
+            Err(_) => self.error = cx.t("special.failure"),
         }
     }
     fn apply_payload(&self, configuration: &Value) -> Value {
@@ -107,7 +143,7 @@ impl Family {
             "name":self.snapshot["geometry"]["name"],"geometry":geometry,"configuration":configuration})
     }
     fn apply(&mut self, cx: &mut Cx) {
-        if !self.supported(cx) {
+        if !self.supported(cx) || !self.applicable() {
             return;
         }
         let outcome =
@@ -117,7 +153,13 @@ impl Family {
                 cx.notify(cx.t("special.catalog.applied"));
                 self.open = false;
             }
-            Err(error) => self.error = error,
+            Err(error) => {
+                self.error = cx.t(&format!(
+                    "{}.study.{}",
+                    self.kind(),
+                    if error.contains("non risponde") { "unavailable" } else { "invalid" }
+                ))
+            }
         }
     }
     fn validate(&mut self, action: Validation, cx: &mut Cx) {
@@ -140,64 +182,121 @@ impl Family {
         let mut payload = json!({"document":self.snapshot,"configuration":self.result["configuration"]});
         if self.family == "long_john" {
             payload["handlebar_deg"] = json!(self.handlebar_deg);
+            if let Some(wall) = self.bucket_wall {
+                payload["bucket_wall_mm"] = json!(wall);
+            }
         }
         self.validation
             .start(cx.egui, move || client.post(&route, &payload).map(|result| (action, result["study"].clone())));
     }
     pub fn poll(&mut self, cx: &mut Cx) -> Vec<Action> {
-        if self.open && self.changed(cx) {
-            self.source_changed = true;
+        if self.open && (self.changed(cx) || self.dirty) {
+            self.source_changed |= self.changed(cx);
+            super::handoff::clear_study(cx.egui, self.kind());
         }
         if let Some(outcome) = self.validation.take() {
-            if self.changed(cx) || self.dirty {
-                self.error = cx.t("tandem.study.changed");
+            if self.changed(cx) || (self.dirty && !matches!(outcome, Ok((Validation::Import, _)))) {
+                self.error = cx.t(&format!("{}.study.changed", self.kind()));
             } else {
                 match outcome {
+                    Ok((Validation::Import, study)) => {
+                        self.snapshot = study["document"].clone();
+                        self.configuration = study["configuration"].clone();
+                        self.handlebar_deg = study["handlebar_deg"].as_f64().unwrap_or_default();
+                        self.bucket_wall = study["bucket_wall_mm"].as_f64();
+                        self.imported = true;
+                        self.calculate(cx);
+                    }
                     Ok((Validation::Save, study)) => {
-                        if let Err(error) =
-                            super::files::save_json(cx, &study, &format!("bikecraft-{}-study.json", self.kind()))
-                        {
+                        if let Err(error) = super::files::save_json(
+                            cx,
+                            &study,
+                            if self.family == "tandem" {
+                                "bikecraft-tandem-study.json"
+                            } else {
+                                "bikecraft-cargo-study.json"
+                            },
+                        ) {
                             self.error = error;
                         }
                     }
                     Ok((Validation::Cad(format, destination), document)) => {
                         self.actions.push(Action::Cad { document, format, destination })
                     }
-                    Err(error) => self.error = error,
+                    Err(error) => {
+                        self.error = cx.t(&format!(
+                            "{}.study.{}",
+                            self.kind(),
+                            if error.contains("non risponde") { "unavailable" } else { "invalid" }
+                        ))
+                    }
                 }
             }
         }
         std::mem::take(&mut self.actions)
     }
-    fn plot(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
-        if self.draft_document.is_null() {
+    fn import_study(&mut self, cx: &mut Cx, study: Value) {
+        if self.validation.busy() {
             return;
         }
+        match cx.host.client(cx.tr) {
+            Ok(client) => {
+                let route = format!("/api/{}-document", self.kind());
+                self.error.clear();
+                self.validation.start(cx.egui, move || {
+                    client.post(&route, &json!({"study":study})).map(|v| (Validation::Import, v["study"].clone()))
+                });
+            }
+            Err(_) => self.error = cx.t(&format!("{}.study.unavailable", self.kind())),
+        }
+    }
+    fn plot(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
+        if !self.result.is_object() {
+            return;
+        }
+        if self.family == "long_john" {
+            let before = self.plan;
+            let mut projection = if self.plan { "top".into() } else { "side".into() };
+            super::preferences::choice(
+                ui,
+                cx,
+                "bakfiets.view",
+                &mut projection,
+                &[("top", "bakfiets.top"), ("side", "bakfiets.side")],
+            );
+            self.plan = projection == "top";
+            if before != self.plan {
+                self.texture = None;
+            }
+        }
         if self.texture.is_none() {
-            let svg = cx.project.engine().preview(&self.draft_document, "side", cx.tr.language());
-            if let Ok(preview) = svg {
-                if let Some(svg) = preview["svg"].as_str() {
+            match super::study_plot::svg(self.kind(), &self.snapshot, &self.result, self.plan) {
+                Ok(svg) => {
                     let renderer = self.renderer.get_or_insert_with(Renderer::new);
-                    if let Ok(raster) = renderer.render(svg, 1200) {
+                    if let Ok(raster) = renderer.render(&svg, 1200) {
                         self.texture = Some(cx.egui.load_texture(
-                            "active-family-study",
+                            "family-study",
                             egui::ColorImage::from_rgba_premultiplied(raster.size, &raster.pixels),
                             egui::TextureOptions::LINEAR,
                         ));
                     }
                 }
+                Err(key) => self.error = cx.t(&key),
             }
         }
         if let Some(texture) = &self.texture {
             let size = texture.size_vec2();
-            ui.image((texture.id(), size * (ui.available_width() / size.x).min(250.0 / size.y).min(1.0)));
+            ui.image((texture.id(), size * (ui.available_width() / size.x).min(250. / size.y).min(1.)));
         }
+        ui.weak(cx.t(if self.family == "tandem" { "tandem.legend" } else { "bakfiets.legend" }));
     }
     fn form(&mut self, ui: &mut egui::Ui, cx: &mut Cx, cad_busy: bool) {
         ui.label(cx.t(if self.family == "tandem" { "tandem.help" } else { "bakfiets.help" }));
-        ui.label(cx.t("special.catalog.active"));
+        if self.applicable() {
+            ui.label(cx.t("special.catalog.active"));
+        }
         if self.changed(cx) {
-            ui.colored_label(ui.visuals().error_fg_color, cx.t("tandem.study.changed"));
+            ui.colored_label(ui.visuals().error_fg_color, cx.t(&format!("{}.study.changed", self.kind())));
         }
         ui.add_enabled_ui(!self.validation.busy() && !self.changed(cx), |ui| {
             if self.family == "long_john" {
@@ -243,12 +342,7 @@ impl Family {
         self.plot(ui, cx);
         if !self.dirty && !self.changed(cx) && self.result.is_object() {
             let rows = if self.family == "tandem" {
-                vec![
-                    ("tandem.wheelbase", self.result["ground"]["wheelbase_mm"].as_f64(), "mm"),
-                    ("tandem.ratio", self.result["timing"]["speed_ratio"].as_f64(), ""),
-                    ("tandem.timing", self.result["timing"]["ideal_loop_length_mm"].as_f64(), "mm"),
-                    ("tandem.drive", self.result["final_drive"]["ideal_loop_length_mm"].as_f64(), "mm"),
-                ]
+                vec![("tandem.wheelbase", self.result["ground"]["wheelbase_mm"].as_f64(), "mm")]
             } else {
                 vec![
                     ("bakfiets.forkAngle", self.result["pose"]["fork_deg"].as_f64(), "°"),
@@ -259,46 +353,119 @@ impl Family {
             egui::Grid::new("active-family-metrics").show(ui, |ui| {
                 for (label, value, unit) in rows {
                     ui.label(cx.t(label));
-                    ui.label(
-                        value.map_or("—".into(), |v| {
-                            format!("{} {unit}", super::text::number(v, 2, cx.tr.language()))
-                        }),
-                    );
+                    ui.label(value.map_or("—".into(), |v| {
+                        format!(
+                            "{} {unit}",
+                            super::text::number(
+                                if v.abs() < 1e-9 { 0. } else { v },
+                                if self.family == "long_john" { 1 } else { 2 },
+                                cx.tr.language()
+                            )
+                        )
+                    }));
                     ui.end_row();
                 }
             });
+        }
+        if self.fresh(cx) {
+            if self.family == "tandem" {
+                for (name, label) in [("timing", "tandem.timing"), ("final_drive", "tandem.drive")] {
+                    let circuit = &self.result[name];
+                    let state = circuit["state"].as_str().unwrap_or_default();
+                    let key = if state == "solved" {
+                        "special.numberMm"
+                    } else if state == "misaligned" {
+                        "special.tandem.misaligned"
+                    } else {
+                        "special.tandem.overlap"
+                    };
+                    let value = if state == "solved" {
+                        circuit["ideal_loop_length_mm"].as_f64().unwrap_or_default()
+                    } else {
+                        circuit["chainline_offset_mm"].as_f64().unwrap_or_default().abs()
+                    };
+                    ui.label(format!(
+                        "{}: {}",
+                        cx.t(label),
+                        cx.tr.f(key, &[("value", &super::text::number(value, 2, cx.tr.language()))])
+                    ));
+                }
+                ui.label(format!(
+                    "{}: {}",
+                    cx.t("tandem.ratio"),
+                    cx.tr.f(
+                        "special.ratio",
+                        &[(
+                            "value",
+                            &super::text::number(
+                                self.result["timing"]["speed_ratio"].as_f64().unwrap_or_default(),
+                                2,
+                                cx.tr.language()
+                            )
+                        )]
+                    )
+                ));
+            } else {
+                ui.label(cx.t(&format!("special.bakfiets.{}", self.result["state"].as_str().unwrap_or_default())));
+            }
         }
         if self.dirty {
             ui.label(cx.t("special.stale"));
         }
         let supported = self.supported(cx) && !self.validation.busy();
-        if self.result["frame_connectivity"].is_object() {
-            egui::CollapsingHeader::new(cx.t("special.connectivity.title")).show(ui, |ui| {
-                ui.weak(cx.t(if self.family == "tandem" {
-                    "tandem.connectivity.help"
+        super::connectivity::show(
+            ui,
+            cx,
+            self.kind(),
+            &self.result["frame_connectivity"],
+            self.dirty || self.changed(cx),
+        );
+        egui::CollapsingHeader::new(cx.t(&format!("{}.study.title", self.kind()))).show(ui, |ui| {
+            ui.weak(cx.t(&format!("{}.study.help", self.kind())));
+            ui.label(if self.imported {
+                cx.tr.f(
+                    &format!("{}.study.loaded", self.kind()),
+                    &[("name", self.snapshot["geometry"]["name"].as_str().unwrap_or_default())],
+                )
+            } else {
+                cx.t(&format!("{}.study.current", self.kind()))
+            });
+            if self.family == "long_john" {
+                ui.weak(if let Some(wall) = self.bucket_wall {
+                    cx.tr.f("bakfiets.study.bucket", &[("wall", &super::text::number(wall, 2, cx.tr.language()))])
                 } else {
-                    "bakfiets.connectivity.help"
-                }));
-                if !self.dirty && !self.changed(cx) {
-                    if let Some(members) = self.result["frame_connectivity"]["members"].as_object() {
-                        for (member, anchors) in members {
-                            let label = |id: &str| cx.t(&format!("{}.connectivity.{id}", self.kind()));
-                            let ends = anchors
-                                .as_array()
-                                .map(|a| a.iter().filter_map(Value::as_str).map(label).collect::<Vec<_>>().join(" → "))
-                                .unwrap_or_default();
-                            ui.label(format!("{}: {ends}", label(member)));
-                        }
+                    cx.t("bakfiets.study.noBucket")
+                });
+            }
+            if ui
+                .add_enabled(!self.validation.busy(), egui::Button::new(cx.t(&format!("{}.study.open", self.kind()))))
+                .clicked()
+            {
+                if let Some(path) = super::files::open_json(cx) {
+                    match super::files::read_limited(&path, 512_000)
+                        .ok()
+                        .and_then(|bytes| super::files::parse_json(&bytes).ok())
+                    {
+                        Some(study) => self.import_study(cx, study),
+                        None => self.error = cx.t(&format!("{}.study.invalid", self.kind())),
                     }
                 }
-            });
+            }
+        });
+        if !self.snapshot["assembly_version"].is_null() {
+            ui.weak(cx.t("special.buildFrameOnly"));
         }
         let flags = capabilities::current(cx.egui);
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(supported, egui::Button::new(cx.t("special.catalog.applyConfiguration"))).clicked() {
+            if self.applicable()
+                && ui.add_enabled(supported, egui::Button::new(cx.t("special.catalog.applyConfiguration"))).clicked()
+            {
                 self.apply(cx);
             }
-            if ui.add_enabled(supported, egui::Button::new(cx.t("special.export"))).clicked() {
+            if ui
+                .add_enabled(self.fresh(cx) && !self.validation.busy(), egui::Button::new(cx.t("special.export")))
+                .clicked()
+            {
                 if let Err(error) =
                     super::files::save_json(cx, &self.result["configuration"], &format!("studio-{}.json", self.kind()))
                 {
@@ -330,13 +497,16 @@ impl Family {
                     let mut options = json!({"kind":self.kind(),"configuration":self.result["configuration"]});
                     if self.family == "long_john" {
                         options["handlebar_deg"] = self.result["handlebar_deg"].clone();
+                        if let Some(wall) = self.bucket_wall {
+                            options["bucket_wall_mm"] = json!(wall);
+                        }
                     }
                     self.actions.push(Action::SolidCraft { document: self.snapshot.clone(), options });
                 }
                 ui.horizontal(|ui| {
                     for format in [Format::Fcstd, Format::Step] {
                         if ui.button(cx.t(format.label())).clicked() {
-                            if let Some(path) = rfd::FileDialog::new()
+                            if let Some(path) = super::files::dialog(cx)
                                 .set_file_name(format!("{}.{}", self.family, format.extension()))
                                 .save_file()
                             {
@@ -375,6 +545,7 @@ impl Family {
             });
         self.open &= open;
         if !self.open {
+            super::handoff::clear_study(cx.egui, self.kind());
             self.validation = Pending::default();
         }
     }
@@ -562,6 +733,67 @@ mod host_tests {
                 assert!(bytes.starts_with(if format == Format::Fcstd { b"PK" } else { b"ISO-10303-21;" }));
                 assert_eq!(h.project.document(), &snapshot);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::super::test_support::Harness;
+    use super::*;
+    use std::time::{Duration, Instant};
+    #[test]
+    #[ignore = "Requires isolated desktop folders and current study-document host routes"]
+    fn real_standalone_study_import_preserves_project_and_cargo_profile_and_rejects_stale_completion() {
+        let mut h = Harness::start();
+        let client = h.host.client(&h.tr).unwrap();
+        let main = h.project.document().clone();
+        for (kind, family) in [("tandem", "tandem"), ("bakfiets", "long_john")] {
+            let source = h.project.engine().run("project.new", json!({"preset":"gravel"})).unwrap()["document"].take();
+            let mut payload = json!({"document":source});
+            if kind == "bakfiets" {
+                payload["handlebar_deg"] = json!(12.);
+            }
+            let solved = h.project.query(&format!("project.{kind}"), payload.clone()).unwrap();
+            payload["configuration"] = solved["configuration"].clone();
+            if kind == "bakfiets" {
+                payload["bucket_wall_mm"] = json!(4.);
+            }
+            let study = client.post(&format!("/api/{kind}-document"), &payload).unwrap()["study"].clone();
+            let mut area = Family::default();
+            h.cx(|cx| area.show_kind(cx, family));
+            h.cx(|cx| area.import_study(cx, study.clone()));
+            let wait = |h: &mut Harness, area: &mut Family| {
+                let limit = Instant::now() + Duration::from_secs(30);
+                while area.validation.busy() {
+                    h.cx(|cx| {
+                        area.poll(cx);
+                    });
+                    assert!(Instant::now() < limit);
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            };
+            wait(&mut h, &mut area);
+            assert!(area.error.is_empty(), "{}", area.error);
+            assert!(area.imported);
+            assert!(!area.applicable());
+            assert!(h.cx(|cx| area.supported(cx)));
+            assert_eq!(h.project.document(), &main);
+            let draft = super::super::handoff::study(&h.egui, kind).unwrap();
+            assert_eq!(draft.document, source);
+            assert!(draft.is_current(&main, h.project.generation()));
+            if kind == "bakfiets" {
+                assert_eq!(draft.handlebar_deg, 12.);
+                assert_eq!(draft.bucket_wall_mm, Some(4.));
+            }
+            h.cx(|cx| area.apply(cx));
+            assert_eq!(h.project.document(), &main);
+            h.cx(|cx| area.import_study(cx, study));
+            h.project.apply(json!({"name":"Changed"}), None).unwrap();
+            wait(&mut h, &mut area);
+            assert!(!area.error.is_empty());
+            assert!(super::super::handoff::study(&h.egui, kind).is_none());
+            h.project.undo().unwrap();
         }
     }
 }

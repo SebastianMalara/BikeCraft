@@ -82,7 +82,7 @@ const AVATAR: &[Field] = &[
     ("upper_arm_mm", 80., 650.),
     ("forearm_mm", 80., 650.),
 ];
-const GEOMETRY: &[Field] = &[
+pub(super) const GEOMETRY: &[Field] = &[
     ("reach", 300., 650.),
     ("stack", 450., 800.),
     ("head_angle", 60., 75.),
@@ -91,7 +91,7 @@ const GEOMETRY: &[Field] = &[
     ("fork_length", 300., 600.),
     ("fork_offset", 0., 99.),
 ];
-const DECK: &[Field] = &[
+pub(super) const DECK: &[Field] = &[
     ("deck_front_from_axle_mm", -300., 900.),
     ("deck_length_mm", 200., 1500.),
     ("deck_width_mm", 80., 700.),
@@ -99,8 +99,8 @@ const DECK: &[Field] = &[
     ("deck_top_from_axle_mm", 50., 700.),
     ("min_tire_clearance_mm", 0., 200.),
 ];
-const TIRES: &[Field] = &[("front_tire_height", 20., 80.), ("rear_tire_height", 20., 80.)];
-const LOAD: &[Field] = &[("load_height_mm", 0., 1500.), ("load_width_mm", 50., 700.)];
+pub(super) const TIRES: &[Field] = &[("front_tire_height", 20., 80.), ("rear_tire_height", 20., 80.)];
+pub(super) const LOAD: &[Field] = &[("load_height_mm", 0., 1500.), ("load_width_mm", 50., 700.)];
 fn defaults() -> BTreeMap<String, String> {
     serde_json::from_value::<BTreeMap<String,Value>>(json!({"reach":480,"stack":650,"head_angle":68,"chainstay":650,"bb_drop":45,"fork_length":440,"fork_offset":45,"front_bsd":559,"rear_bsd":406,"front_tire_height":50,"rear_tire_height":50,"deck_front_from_axle_mm":515,"deck_length_mm":800,"deck_width_mm":150,"deck_thickness_mm":25,"deck_top_from_axle_mm":297,"min_tire_clearance_mm":10})).unwrap().into_iter().map(|(key,value)|(key,value.to_string())).collect()
 }
@@ -919,13 +919,30 @@ mod tests {
     fn all_literal_form_and_dynamic_field_texts_exist_in_six_languages() {
         use crate::i18n::{I18n, LANGUAGES};
         let mut keys = Vec::new();
-        for source in [include_str!("bike_wizard.rs"), include_str!("family.rs")] {
+        for source in [
+            include_str!("bike_wizard.rs"),
+            include_str!("family.rs"),
+            include_str!("beam.rs"),
+            include_str!("longtail.rs"),
+            include_str!("power.rs"),
+            include_str!("share.rs"),
+            include_str!("templates.rs"),
+            include_str!("connectivity.rs"),
+        ] {
             for key in source.split('"').skip(1).step_by(2) {
-                if key.contains('.')
+                if key.chars().next().is_some_and(char::is_alphabetic)
+                    && key.contains('.')
                     && !key.contains(['{', ' ', '\n', '/', '\\'])
                     && !key.starts_with("project.")
+                    && !key.starts_with("assembly.")
+                    && !key.starts_with("component.")
+                    && !["power.housingPreset", "power.batteryPreset"].contains(&key)
                     && !key.ends_with(".json")
                     && !key.ends_with(".rs")
+                    && !key.ends_with(".solidcraft")
+                    && !key.ends_with(".bikecraft-share")
+                    && !key.ends_with(".svg")
+                    && !key.ends_with(".step")
                     && !key.starts_with("bikecraft.")
                 {
                     keys.push(key.to_string());

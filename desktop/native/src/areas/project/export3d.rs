@@ -1,7 +1,7 @@
 //! Studio CAD generation and verified artifact downloads, without blocking the editor.
 use super::capabilities::{self, Capabilities};
 use super::jobs::{self, Format, Job, Saved};
-use crate::area::{Area, Bar, Cx, Event, Pending, Request};
+use crate::area::{Area, Bar, Cx, Event, Panel, Pending, Request};
 use crate::i18n::I18n;
 use crate::service::{Client, ExportKind, Exported};
 use eframe::egui;
@@ -95,7 +95,7 @@ impl Export3d {
             self.start(false, cx);
             return;
         }
-        if let Some(path) = rfd::FileDialog::new()
+        if let Some(path) = super::files::dialog(cx)
             .add_filter(cx.t(format.label()), &[format.extension()])
             .set_file_name(format!("{}.{}", cx.project.name(), format.extension()))
             .save_file()
@@ -192,9 +192,6 @@ impl Export3d {
         self.open = true;
         match action {
             super::family::Action::SolidCraft { document, options } => {
-                if document != *cx.project.document() {
-                    return;
-                }
                 let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
                 let payload = json!({"document":document,"study":options,"idempotency_key":format!("native-family-{}-{nonce}",std::process::id())});
                 self.saved.current = Some(Job {
@@ -324,7 +321,7 @@ impl Export3d {
         if self.downloading.busy() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new().set_file_name(artifact.filename).save_file() else {
+        let Some(path) = super::files::dialog(cx).set_file_name(artifact.filename).save_file() else {
             return;
         };
         let Some(client) = self.client(cx) else {
@@ -519,7 +516,7 @@ impl Export3d {
                 )
                 .clicked()
             {
-                if let Some(path) = rfd::FileDialog::new().set_file_name(filename).save_file() {
+                if let Some(path) = super::files::dialog(cx).set_file_name(filename).save_file() {
                     if let Some(client) = self.client(cx) {
                         self.downloading.start(cx.egui, move || {
                             client.download(&record["download"], &path).map(|()| (vec![path], None))
@@ -543,6 +540,30 @@ impl Export3d {
 impl Area for Export3d {
     fn id(&self) -> &'static str {
         "export3d"
+    }
+    fn panels(&self) -> &[Panel] {
+        &[Panel::Project]
+    }
+    fn panel(&mut self, _: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
+        egui::CollapsingHeader::new(cx.t("topologyStudies.title")).show(ui, |ui| {
+            ui.weak(cx.t("topologyStudies.help"));
+            let flags = capabilities::current(cx.egui);
+            for (family, label) in [("tandem", "topologyStudies.tandem"), ("long_john", "topologyStudies.longJohn")] {
+                let marker = &cx.project.document()["special_frame"]["family"];
+                if ui
+                    .add_enabled(
+                        flags.study_documents && (marker.is_null() || marker == family),
+                        egui::Button::new(cx.t(label)),
+                    )
+                    .clicked()
+                {
+                    self.family.show_kind(cx, family);
+                }
+            }
+            if !flags.study_documents {
+                ui.weak(cx.t("topologyStudies.localOnly"));
+            }
+        });
     }
     fn toolbar(&mut self, bar: Bar, ui: &mut egui::Ui, cx: &mut Cx) {
         if bar == Bar::Project
@@ -687,13 +708,35 @@ impl Area for Export3d {
             }
             Request::Open(id) if id == self.id() || id == "build-results" => {
                 self.open = true;
+                if let Some(request) = super::handoff::take_build(cx.egui) {
+                    if request.document != *cx.project.document()
+                        || request.generation != cx.project.generation()
+                        || !self.allowed(cx)
+                        || self.busy()
+                        || (request.miter_joints.iter().any(|j| j == "down_bb")
+                            && request.miter_joints.iter().any(|j| j == "down_bb_seat"))
+                        || request.miter_joints.iter().any(|joint| {
+                            !jobs::JOINTS.contains(&joint.as_str())
+                                || !jobs::joint_available(cx.project.preview(), joint)
+                        })
+                    {
+                        self.error = cx.t("desktop.project.cadScope");
+                    } else {
+                        self.joints.clear();
+                        for joint in request.miter_joints {
+                            jobs::select_joint(&mut self.joints, &joint, true);
+                        }
+                        self.start(false, cx);
+                    }
+                }
                 true
             }
-            Request::Open(id)
-                if (id == "tandem" && cx.project.document()["special_frame"]["family"] == "tandem")
-                    || (id == "bakfiets" && cx.project.document()["special_frame"]["family"] == "long_john") =>
-            {
-                self.family.show(cx);
+            Request::Open(id) if matches!(id.as_str(), "tandem" | "bakfiets" | "long_john" | "family-controls") => {
+                if id == "family-controls" {
+                    self.family.show(cx);
+                } else {
+                    self.family.show_kind(cx, if id == "tandem" { "tandem" } else { "long_john" });
+                }
                 true
             }
             _ => false,
@@ -813,8 +856,18 @@ mod tests {
         wait(&mut h, &mut area, 30);
         h.project.edit("assembly.mass_properties", json!({}), None).unwrap();
         area.saved = Saved::default();
-        area.joints = vec!["top_head".into()];
-        h.cx(|cx| area.start(false, cx));
+        h.cx(|cx| {
+            super::super::handoff::offer_build(
+                cx.egui,
+                super::super::handoff::BuildRequest {
+                    document: cx.project.document().clone(),
+                    generation: cx.project.generation(),
+                    miter_joints: vec!["top_head".into()],
+                },
+            );
+            assert!(area.handle(&Request::Open("export3d".into()), cx));
+            assert!(super::super::handoff::take_build(cx.egui).is_none());
+        });
         // Receive the queued record, then cancel through the exact native action.
         let deadline = Instant::now() + Duration::from_secs(30);
         while area.control.busy() {

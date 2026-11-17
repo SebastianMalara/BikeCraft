@@ -162,21 +162,21 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Special-frame wizard application (area 5): same 3 families × 4 variants as Topology, apply the complete model on confirmation, persisted JSON/reopen and Undo | `bike-wizard.js`, `project_wizard.py` version 2, `special_frames.json` | done: shared 3-family × 4-variant catalogue, canonical confirmation, persisted JSON/reopen and family-configuration Undo tests; live tandem confirmation opens its family controls (build/area5-next/proof/tandem-wizard-applied.png) | `project.special_frame.apply`; area 1 owns the Topology entry point |
 | Longtail wizard configuration (area 5): wheels/tyres, deck geometry, frame geometry and optional load envelope; validation focus, review member count/clearance, portable drafts | `longtail-wizard.js`, `#bike-wizard-longtail`, `bike-wizard.js` | done: exact wheel/tyre/deck/frame/optional-load fields and limits, invalid-field focus, material member/clearance review, portable draft resume; all four variants tested; live form/scroll/review captured in build/area5-next/proof/ | shared longtail study field limits, `project.longtail.apply`, canonical family apply; no structural assessment |
 | Minivelo 406/451 defaults and review (area 5): wheel-specific geometry, BB height and analytic full-revolution crank/pedal ground clearance | `bike-wizard.js`, `#bike-wizard-minivelo`, `data/minivelo_presets.json`; New preset picker | done: both wheel-specific defaults and clearance summaries tested through the host; BB height, full-revolution minimum clearance and Studio assumptions shown in native review; live creation captured in build/area5-next/proof/minivelo-review.png | `project.crank_sweep`; 170 mm cranks, 90 × 90 × 18 mm pedals, required 50 mm clearance; actual components/lean require a new check |
-| Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | partial: active tandem/long-john fields, explicit core apply/Undo/reopen, separate validated study save, SolidCraft/FCStd/direct STEP and stale/invalid guards implemented and tested; neutral project preview only; full study plots/front graph/import still pending | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
+| Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | done: persisted active configuration/apply/Undo, graph-based side/plan study plots (including paired mixte members and cargo steering pose), translated front connectivity, separate portable study import/save and guarded family CAD; core/host tests and real native windows in build/area5-m3/proof/ | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption; current-host test and native window captured in `build/area5/proof/`) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review; current-host test and native window captured in `build/area5/proof/`) | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download; one-shot comparison reference handoff added but documents-area consumer absent; encrypted-share launcher pending | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted-share launcher/return implemented and host-tested; one-shot comparison reference handoff remains without a documents-area consumer | host |
 | Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
-| Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | missing | Rust crypto or host `private_share.py` |
-| Templates: export from project, apply | `project-templates.js` | missing | core `project.template.*` |
+| Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | done: interoperable bundled CLI AES-GCM export/import, separate key, authentication, size limits and explicit guarded adoption; tamper/wrong-key/archived-revision tests and real native window in build/area5-m3/proof/ | existing `private_share.py` via bundled CLI; no new dependency |
+| Templates: export from project, apply | `project-templates.js` | partial: all seven core template kinds import/export/apply through one undoable edit, validation and family scope tests; native window checked; sheet/visibility handoffs wait for documents-area settings consumers | core `project.template.*`; advertised view-settings provider |
 | Generate 3D: SolidCraft with job status, cancel, retry, fresh build, update from a verified source, miter options | `#build-dialog`, `/api/build/*` | done: native job window, status/cancel/retry/fresh/update, canonical miter selection, persistent verified source references; real cancel/retry/miter/update/restore tests and live results screenshots | host |
 | FreeCAD FCStd and STEP | `/api/freecad-build` | done: FCStd and FreeCAD STEP, independent downloads and stale snapshots; real exports and native window verified | host |
 | Direct STEP (OCP) | `/api/step-build` | done | host |
 | 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | done: all ten Studio artifact links, source files, revision/staleness and update summary; real files downloaded, restored and displayed | host download links in job status |
 | 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
-| Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | missing native study UIs; separate studies remain distinct from applied family projects; longtail study stays 2D without CAD | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
-| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | missing native study UI; move its future entry to Drivetrain | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
-| Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | partial: generic CAD/build gate retained; active family controls and real SolidCraft/FCStd/direct STEP paths now work; templates and full study presentation remain pending; material longtail keeps ordinary CAD | family-study build routes; material longtail retains frame CAD/workshop |
+| Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | partial: standalone tandem/bakfiets import/solve/plots/connectivity/CAD, independent longtail fields/plot/document/SVG, and explicit beam import/connectivity/SolidCraft/STEP implemented; all core/host tests pass and family/longtail windows checked; loaded beam window still needs interactive proof | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
+| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | partial: native Drivetrain study, housing/output/battery/mount fields, plots, clearance/placement summaries, portable documents and built-in library bindings implemented/tested and native window checked; personal preset provider from area 3 still needs integration | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
+| Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | done: applied tandem/long-john retain family controls/plots/CAD; generic builds and templates disabled with Studio explanation; archive/open/save retained; material longtail retains ordinary scope; tests and native family windows in build/area5-m3/proof/ | family-study build routes; material longtail retains frame CAD/workshop |
 | Diagnostics (desktop only): host, CAD programs, folders, MCP config | — | done | host probe |
 
 ## 2. Proposed split
@@ -396,6 +396,86 @@ Historical checkpoint verification before the main merge (2026-11-17, macOS arm6
 - Historical full Python suite before the module split: 2106 passed,
   329 skipped. The entire Python suite was not rerun for this integration.
 
+### Area 5 integration contracts (checkpoint 3)
+
+These are area 5 contracts for the next integration; other owners do not need to
+edit area 5 files. Shared `Request` additions remain coordinator-owned.
+
+- **Area 1, miter build:** offer a `handoff::BuildRequest` containing the exact
+  source `document`, canonical `miter_joints: Vec<String>` and its project
+  generation with `handoff::offer_build(ctx, request)`, then send
+  `Request::Open("export3d")`. Area 5 consumes it once, rejects a changed source
+  or unavailable joints, and starts a fresh SolidCraft build with that selection.
+  Ordinary generic builds remain unavailable for applied tandem/long-john projects.
+  A future typed shared `Request::Build3d { miter_joints }` may replace this
+  handoff without changing its validation or starting an HTTP edit.
+- **Area 1, family launchers:** `Request::Open("family-controls")` opens the
+  persisted active family; `"tandem"` and `"bakfiets"` open that family when
+  active and a separate study otherwise. `"long_john"` aliases `"bakfiets"`.
+  Dedicated separate studies use `"longtail"`, `"beam-study"`, `"power-unit"`.
+  The power-unit entry belongs under Drivetrain. Material longtail projects
+  retain ordinary frame, CAD and drawing tools.
+- **Area 4, study drafts:** `handoff::study(ctx, kind)` returns a clone of a
+  `StudyDraft` with `document`, exact solved `configuration`, `result`,
+  `handlebar_deg` / optional `bucket_wall_mm`, and source document/generation.
+  Only fresh, successfully calculated drafts are published. Draft edits, failed solves
+  and closing the dialog remove the draft; source changes invalidate it through `is_current`. Consumers must also call
+  `draft.is_current(document, generation)` immediately before drawing/export.
+  Kind IDs are `tandem`, `bakfiets`, `longtail`, `beam`, `power_unit`; a fresh cargo result may report an unsolved pose, which consumers must respect.
+  These are study drafts, never edits to the active project. Tandem/long-john
+  drawings and cargo GIFs must use the study result/pose, not the neutral
+  active-project SVG. Area 4 owns animation encoding and drawing export UI.
+- **Area 4, existing sheet/comparison:** consume
+  `preferences::current(ctx).sheet_defaults()` (DPI stays a separate raster
+  setting). Advertise `handoff::comparison_ready(ctx, true)` only once the
+  comparison handler exists, and consume `take_comparison(ctx)` on
+  `Request::Open("comparison")`; the full archived revision is preserved.
+
+- **Area 4, view templates:** advertise `handoff::publish_view_settings(ctx,
+  "sheet" | "visibility", snapshot)` only when each settings UI exists.
+  Consume `take_view_template(ctx)` on `Request::Open("sheet")` or
+  `Request::Open("drawing-parts")`, validate with the owning settings reducer,
+  and apply without project history. Until advertised, these template kinds
+  are disabled; all seven core template kinds remain usable on ordinary projects.
+- **Area 3, power-study presets:** `handoff::publish_component_presets(ctx,
+  presets)` advertises validated personal battery/power-housing revisions. Area 5
+  combines them with `component.library` built-ins and preflights bindings via
+  `/api/power-unit-document`; a manual parameter edit drops an obsolete binding.
+- **Relay launcher contract:** the current desktop host never passes
+  `shared_archive_relay` to Studio. The coordinator must expose the configured
+  relay URL through the host startup/settings contract for shared/public archive
+  routes and their bootstrap availability flag; area 5 does not edit the host.
+
+### Area 5 checkpoint 3 verification and outstanding work
+
+- Local isolated commands: `build/area5-m3/cargo.sh test --release` (135 passed,
+  13 deliberately ignored); all 13 ignored host/CAD tests ran serially and passed.
+  The archive-share revision regression also passed after its final extension.
+  Release build, clippy `--all-targets -- -D warnings`, and real desktop smoke
+  pass. Proof/config/data/log/temp directories are all under `build/area5-m3/`.
+- Native screenshot flag captures: `proof/tandem-native.png`,
+  `bakfiets-native.png`, `longtail-native.png`, `power-unit-native.png`,
+  `encrypted-share-native.png`; live expanded graph: `front-connectivity-live.png`;
+  templates: `project-templates-live.png` (all under `build/area5-m3/`).
+- Area 1's quantity patch was reviewed read-only. Its frame formatter is absent
+  on this branch, so imports use area 5's existing localized number formatter
+  at eight decimal places, preserving text/tube codes. Mapped and assumed values
+  have tests in all six languages, including Italian comma and English point.
+  The requested real Italian/English pre-import review remains unverified:
+  native file selection did not deliver a file, and foreground automation was
+  refused because a system consent prompt was present. No prompt was answered.
+- Remaining integration: area 4 sheet defaults, comparison and sheet/visibility
+  template consumers; area 3 personal power/battery presets; shared/public archive
+  relay startup availability. The corresponding contracts are above.
+- Remaining area work: shared/public archive UI, loaded beam and localized import
+  review interactive proof, complete personal-preset integration, and native 3D
+  preview/section/vertex measurement. No renderer dependency was added.
+- Header New has no core `longtail` preset (`project.new` rejects it); material
+  longtail creation works through the v2 family wizard/canonical apply. A header
+  preset addition is an area 1/core integration, not an area 5 host edit.
+- Shared source files, manifests, locks and message blocks were not changed.
+  No other agents were used; no commit, push or PR was made.
+
 ### Linux and Windows
 
 Not built, not run. There is no local route yet, and GitHub Actions is out.
@@ -471,12 +551,12 @@ parity work, even when the implemented subset builds and passes tests:
   comparison/photo/morph, scale-sheet/batch-PDF/ZIP UI, construction CSV and
   steering/rider GIF UI. Close-during-export, all metric request destinations
   and sheet-default consumption still need completion/interactive verification.
-- **Area 5 — project:** preferences/languages/grid/start view,
-  portable named project wizard/drafts, CSV/BCAD import/review and local archive
-  save/search/open/download are implemented. Still missing: bike wizard,
-  archive comparison/share launchers, shared/public archive, encrypted share,
-  templates, standalone project-name editing, build cancel/retry/update/source/miter controls and results list,
-  FreeCAD STEP, native 3D preview/section/measurement, all special-study UIs.
+- **Area 5 — project:** preferences, named wizards/family creation, import,
+  project name, local archive/share, core templates, guarded CAD/results and
+  native special/power-study UIs are implemented. Remaining: area 4 sheet/
+  comparison/view-template consumers, area 3 personal-study presets, shared/public
+  archive relay/UI, loaded beam/localized import interactive proof, and native
+  3D preview/section/measurement. See checkpoint 3 notes and the owned rows above.
 - **Shared shell:** tasks dialog, floating palettes/dock and recovery links/
   restore-valid-values remain missing; New in the header still has only a
   preset picker (the separate wizard provides a named multi-step creation).
