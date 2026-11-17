@@ -14,7 +14,8 @@ pub struct Canvas {
     locked_scale: Option<f32>,
     pan_mode: bool,
     rect: Option<Rect>,
-    source: Option<(u64, Option<PlanChainline>, String)>,
+    source: Option<(u64, Option<PlanChainline>, u64, String)>,
+    pub parts: super::parts::Parts,
     pub chainline: Option<PlanChainline>,
 }
 
@@ -29,6 +30,7 @@ impl Default for Canvas {
             pan_mode: false,
             rect: None,
             source: None,
+            parts: super::parts::Parts::default(),
             chainline: None,
         }
     }
@@ -40,6 +42,12 @@ fn index(view: View) -> usize {
         View::Top => 1,
         View::Cockpit => 2,
     }
+}
+
+fn overlay_enabled(id: &str, handles: bool) -> bool {
+    // The shared geometry area draws the two drag handles; component picking
+    // remains available when a user hides those reference handles.
+    handles || id != "geometry"
 }
 
 fn gesture_zoom(events: &[egui::Event]) -> f32 {
@@ -117,6 +125,7 @@ impl Canvas {
     }
 
     pub fn tools(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
+        self.parts.prepare(cx);
         self.active = index(cx.project.view());
         let tools = ui.menu_button(cx.t("drawing.viewTools"), |ui| {
             ui.horizontal(|ui| {
@@ -147,6 +156,7 @@ impl Canvas {
             ui.label(cx.t("drawing.zoomHelp"));
         });
         super::proof::menu(ui, &tools.response, "tools");
+        self.parts.ui(ui, cx);
         if let (Some(camera), Some(rect)) = (self.cameras[self.active], self.rect) {
             let scale = camera.scale(rect.size().into());
             let display = super::metrics::decimal(f64::from(scale), 3, &crate::i18n::I18n::new("it"));
@@ -160,8 +170,8 @@ impl Canvas {
     }
 
     pub fn snapshot(&self, cx: &Cx) -> Option<Snapshot> {
-        let (revision, _, svg) = self.source.as_ref()?;
-        if *revision != cx.project.revision() {
+        let (revision, _, parts, svg) = self.source.as_ref()?;
+        if *revision != cx.project.revision() || *parts != self.parts.revision {
             return None;
         }
         let rect = self.rect?;
@@ -206,17 +216,23 @@ impl Canvas {
         self.rect = Some(area);
         let chainline = if cx.project.view() == View::Top { self.chainline } else { None };
         let revision = cx.project.revision();
-        if !matches!(&self.source, Some((r,c,_)) if *r == revision && *c == chainline) {
-            let result = drawing_svg(cx.project, chainline);
+        if !matches!(&self.source, Some((r,c,p,_)) if *r == revision && *c == chainline && *p == self.parts.revision) {
+            let result = drawing_svg(cx.project, chainline).and_then(|svg| {
+                if super::availability::ordinary(cx.project.document()) {
+                    self.parts.filter(&svg)
+                } else {
+                    Ok(svg)
+                }
+            });
             match result {
-                Ok(svg) => self.source = Some((revision, chainline, svg)),
+                Ok(svg) => self.source = Some((revision, chainline, self.parts.revision, svg)),
                 Err(message) => {
                     cx.fail(message);
                     return;
                 }
             }
         }
-        let svg = self.source.as_ref().unwrap().2.clone();
+        let svg = self.source.as_ref().unwrap().3.clone();
         let Some(view) = ViewBox::parse(&svg) else { return };
         let mut camera = self.cameras[self.active].unwrap_or_else(|| Camera::fit(view));
         let (centre, extent) = (area.center().to_vec2().into(), area.size().into());
@@ -291,7 +307,9 @@ impl Canvas {
         } else if super::availability::ordinary(cx.project.document()) {
             let canvas = CanvasView { rect: area, view: cx.project.view(), camera };
             for overlay in overlays {
-                overlay.canvas(&canvas, ui, cx);
+                if overlay_enabled(overlay.id(), self.parts.handles()) {
+                    overlay.canvas(&canvas, ui, cx);
+                }
             }
         }
     }
@@ -301,6 +319,13 @@ impl Canvas {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn hiding_drag_handles_does_not_disable_component_picking() {
+        assert!(!overlay_enabled("geometry", false));
+        assert!(overlay_enabled("components", false));
+        assert!(overlay_enabled("geometry", true));
+    }
 
     #[test]
     fn wheel_steps_do_not_repeat_on_smoothing_frames_and_ctrl_wheel_is_ignored() {

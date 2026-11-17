@@ -3,8 +3,10 @@ mod availability;
 mod canvas;
 mod collation;
 mod construction;
+mod detached;
 mod export;
 mod metrics;
+mod parts;
 mod proof;
 #[cfg(test)]
 mod testing;
@@ -19,6 +21,7 @@ use eframe::egui;
 pub struct Documents {
     pub canvas: Canvas,
     export: export::DrawingExport,
+    detached: detached::Detached,
     chainline_mean: bool,
     chainline_show: bool,
     capture_opened: bool,
@@ -61,6 +64,7 @@ impl Area for Documents {
         if ui.button(cx.t("drawing.export")).clicked() {
             self.open_export(cx);
         }
+        self.detached.entry(ui, cx);
         if !availability::ordinary(cx.project.document()) {
             ui.label(cx.t("special.catalog.active"));
         }
@@ -83,10 +87,14 @@ impl Area for Documents {
 
     fn windows(&mut self, cx: &mut Cx) {
         self.export.window(cx);
+        self.detached.window(cx, self.canvas.snapshot(cx));
     }
 
     fn poll(&mut self, cx: &mut Cx) {
         let panel = proof::panel();
+        if panel.as_deref() == Some("detached") {
+            self.detached.open = true;
+        }
         if panel.as_deref().is_some_and(|p| p.starts_with("chainline")) {
             if cx.project.view() != View::Top {
                 let outcome = cx.project.set_view(View::Top);
@@ -113,6 +121,9 @@ impl Area for Documents {
         if matches!(request,Request::Open(id) if id=="drawing-export") {
             self.open_export(cx);
             true
+        } else if matches!(request,Request::Open(id) if id=="detached-drawing") {
+            self.detached.show(cx.egui);
+            true
         } else {
             false
         }
@@ -122,6 +133,10 @@ impl Area for Documents {
         self.canvas.reset();
         self.chainline_mean = false;
         self.chainline_show = false;
+    }
+
+    fn exit(&mut self) {
+        self.detached.open = false;
     }
 }
 

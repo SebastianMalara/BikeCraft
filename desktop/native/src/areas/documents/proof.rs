@@ -2,7 +2,8 @@
 use eframe::egui;
 
 pub fn panel() -> Option<String> {
-    std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT")?;
+    std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT")
+        .or_else(|| std::env::var_os("BIKECRAFT_NATIVE_DOCUMENTS_SCREENSHOT"))?;
     std::env::var("BIKECRAFT_NATIVE_DOCUMENTS_PANEL").ok()
 }
 

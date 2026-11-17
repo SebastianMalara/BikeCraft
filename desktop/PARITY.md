@@ -78,18 +78,18 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Cockpit plan view | same | done: mounted-front-end gate and core drawing tested; real window shows width/stem dimensions (`build/documents-parity/screenshots/cockpit.png`) | core preview |
 | Rider view tab | `#open-rider-view` | missing | area 2 rider |
 | Zoom, pan, fit | `#drawing-view-tools` | done: cameras, pan/fit/scale math and unsmoothed Alt-wheel/pinch events tested; real window verified ±, fit, cross-view scale lock and camera restoration (`build/documents-parity/screenshots/camera-restored.png`); keyboard/drag interactions not manually exercised | — |
-| Visible parts and saved visibility presets | `drawing-parts.js` | missing | core `preview_switchable` |
-| Plan chainline dimensions | `#plan-chainline` | partial: active/mean reference, readouts and drawing dimensions tested, including language/grid/wheel preference composition without project edits; real-window capture blocked by macOS volume-access request | core `preview_in_language(..., chainline)` |
+| Visible parts and saved visibility presets | `drawing-parts.js` | partial: all groups/parts, wheel details, frame/reset presets, separate plan/cockpit profiles and saved defaults implemented/tested; real-window proof in `build/documents-parity/screenshots/parts*.native.png`; canvas/export/detached filters compose with shared wheel/grid preferences without document edits. Component picking still reads the unfiltered shared preview; needs a coordinated display-projection contract before this row is done | core `preview_switchable`; filtered SVG/revision for area 2 picking |
+| Plan chainline dimensions | `#plan-chainline` | done: active/mean readouts and dimensions, language/grid/wheel preference composition without project edits tested; both references captured in the real window (`build/documents-parity/screenshots/chainline-{active,mean}.native.png`) | core `preview_in_language(..., chainline)` |
 | Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; merged tests pass; UCI/lean request handlers still missing in area 2 | — |
-| Detached drawing window | `detached-drawing.js` | missing | egui viewport |
+| Detached drawing window | `detached-drawing.js` | done: one independent read-only native viewport follows framing, projection, language and visibility; show/close/reopen and safe SVG-copy logic tested; real child-window capture `build/documents-parity/screenshots/detached-child.detached.png` | egui deferred viewport |
 | Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
 | Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
-| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: real modal, snapshots, whole/viewport limits, format encoders and six-language UI tests pass; close/reopen cancels stale writes and preserves the destination; real-window dialog capture blocked by macOS volume-access request | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
-| Construction table CSV (choose columns, other projects) | `construction-export.js` | partial: native column groups/defaults/preferences, current/additional projects, shallow folder selection, English locale ordering, file/count/byte limits, translated file/field errors and cancelled-write protection implemented and tested; real-window capture blocked by macOS volume-access request | presentation `construction` |
+| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
+| Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
 | Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
 | Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: native side canvas consumes the merged core SVG; family-study side/plan drawing UI remains missing | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
-| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | partial: native side-only view gates, explanatory text, overlay and UCI/lean gates implemented; all 12 applied family/variant combinations tested, longtail retains ordinary tools; real-window capture blocked; future sheets/annotations/comparison/parts entry points must retain these gates | family study views/exports; material longtail keeps ordinary drawings/sheets |
+| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | done for current entry points: native side-only view gates, help, parts/overlay and UCI/lean gates; all 12 applied family/variant combinations tested; tandem, long-john and ordinary longtail captured in the real window (`build/documents-parity/screenshots/{tandem-final,long-john-side,longtail-side}.native.png`). Future sheet/annotation/comparison entry points must retain the same ordinary-project gate | family study views/exports; material longtail keeps ordinary drawings/sheets |
 
 ### Frame and construction (area 1)
 
@@ -467,15 +467,19 @@ parity work, even when the implemented subset builds and passes tests:
 - **Area 4 — documents:** views with mounted-cockpit gate, per-view camera,
   zoom/pan/fit/scale controls, ground/chainline metrics and SVG/DXF/PNG/JPG/BMP
   export path are implemented; the PDF encoder/browser-adapter split is kept.
-  Cockpit and camera controls have real-window proof in
-  `build/documents-parity/screenshots/`. Construction CSV and family availability
-  are implemented; export close/reopen discards stale writes. Local fast-release
-  checks: 115 tests pass, 4 runtime tests ignored, build/clippy pass. Further
-  window captures are blocked by a macOS removable-volume access request.
-  Still missing: rider view, visibility presets, detached drawing, annotations,
-  comparison/photo/morph, scale-sheet/batch-PDF/ZIP UI, resolved family-study
-  drawing UI and steering/rider GIF UI. Chainline/export/CSV/family-gate live
-  checks, all metric request destinations and sheet-default consumption remain.
+  Real-window proof in `build/documents-parity/screenshots/` covers cockpit,
+  cameras, active/mean chainlines, export/size limit, CSV, family gates and the
+  independent detached viewport. Direct shell-child launches work; do not use
+  copied app bundles/LaunchServices for these captures. Export close/reopen
+  discards stale writes. Local fast-release checks: 123 tests pass, 4 runtime
+  tests ignored, build/clippy pass. Visibility groups/profiles/defaults and wheel
+  details are implemented and captured, but remain partial: area 2 picking must
+  receive the filtered SVG and its local revision through a coordinated shared
+  display-projection contract. Hidden geometry handles do not suppress other
+  areas' picking. No shared Rust files or messages were changed in this round.
+  Still missing: rider view, annotations, comparison/photo/morph,
+  scale-sheet/batch-PDF/ZIP UI, resolved family-study drawing UI and steering/rider
+  GIF UI. Ground-metric request destinations and sheet-default consumption remain.
 - **Area 5 — project:** preferences/languages/grid/start view,
   portable named project wizard/drafts, CSV/BCAD import/review and local archive
   save/search/open/download are implemented. Still missing: bike wizard,
