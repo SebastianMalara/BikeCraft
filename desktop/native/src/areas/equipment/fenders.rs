@@ -28,6 +28,17 @@ pub struct Draft {
 }
 
 impl Draft {
+    pub fn invalid_radius(&self) -> bool {
+        !self.radius.trim().is_empty()
+            && self
+                .radius
+                .trim()
+                .replace(',', ".")
+                .parse::<f64>()
+                .ok()
+                .is_none_or(|value| !(50.0..=800.0).contains(&value))
+    }
+
     pub fn new(saved: &Value) -> Self {
         Self {
             shell: controls::draft(saved, FIELDS),
@@ -75,7 +86,11 @@ impl Draft {
             egui::Grid::new("fender-profile").num_columns(2).spacing([16.0, 7.0]).show(ui, |ui| {
                 FIELDS[4].show(ui, &mut self.shell, tr, focus);
                 let label = ui.label(tr.t("fender.radius"));
-                ui.add(egui::TextEdit::singleline(&mut self.radius).desired_width(100.0)).labelled_by(label.id);
+                let response =
+                    ui.add(egui::TextEdit::singleline(&mut self.radius).desired_width(100.0)).labelled_by(label.id);
+                if focus == Some("fixed_inner_radius_mm") {
+                    response.request_focus();
+                }
                 ui.end_row();
                 FIELDS[5].show(ui, &mut self.shell, tr, focus);
             });
