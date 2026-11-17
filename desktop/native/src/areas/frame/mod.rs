@@ -6,10 +6,12 @@
 //! Status against Studio: `desktop/PARITY.md`.
 
 mod appearance;
+pub(crate) mod assumptions;
 mod cnc;
 mod construction;
 #[cfg(test)]
 mod construction_tests;
+mod evidence;
 mod form;
 mod geometry;
 mod hand_contact;
@@ -41,5 +43,7 @@ pub fn areas() -> Vec<Box<dyn Area>> {
         Box::new(cnc::Cnc::default()),
         Box::new(workshop::Workshop::default()),
         Box::new(appearance::Appearance::default()),
+        Box::new(evidence::Evidence::default()),
+        Box::new(assumptions::Assumptions::default()),
     ]
 }

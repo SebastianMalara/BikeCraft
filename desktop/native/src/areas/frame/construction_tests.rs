@@ -390,6 +390,8 @@ fn literal_and_dynamic_construction_messages_exist_in_all_languages() {
         include_str!("tubes.rs"),
         include_str!("profile.rs"),
         include_str!("appearance.rs"),
+        include_str!("evidence.rs"),
+        include_str!("assumptions.rs"),
         include_str!("cnc.rs"),
         include_str!("hand_contact.rs"),
         include_str!("miter.rs"),
@@ -412,6 +414,9 @@ fn literal_and_dynamic_construction_messages_exist_in_all_languages() {
                 "cnc.",
                 "miter.",
                 "appearance.",
+                "frameEvidence.",
+                "import.",
+                "comparison.evidenceBasis.",
                 "front.",
             ]
             .iter()

@@ -168,16 +168,37 @@ impl Area for Cnc {
                 Ok("cnc") => {
                     self.open(cx);
                     self.machine = profile(EXAMPLE.as_bytes()).ok();
-                    self.calculate(cx);
                 }
                 Ok("cnc-drill") => {
                     self.open(cx);
                     self.joint = "top_seat".into();
                     self.end = "top_head".into();
                     self.machine = profile(DRILL_EXAMPLE.as_bytes()).ok();
-                    self.calculate(cx);
                 }
                 _ => {}
+            }
+        }
+
+        // Screenshot launches can redraw their initial view/preferences after
+        // opening. Populate the real result synchronously for the capture,
+        // including after that presentation-only revision invalidates it.
+        if self.screenshot_checked
+            && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some()
+            && matches!(std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref(), Ok("cnc" | "cnc-drill"))
+            && self.query.report.is_none()
+            && self.query.error.is_empty()
+        {
+            if let Some(machine) = &self.machine {
+                match cx
+                    .project
+                    .query("frame.miter_cnc", payload(cx.project.document(), &self.joint, &self.end, machine))
+                {
+                    Ok(report) => {
+                        self.query.report = Some(report);
+                        self.status = "cnc.ready".into();
+                    }
+                    Err(error) => self.query.error = error,
+                }
             }
         }
     }
