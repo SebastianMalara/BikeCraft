@@ -91,13 +91,30 @@ pub fn row(tr: &I18n, label: &str, result: &str) -> String {
 
 /// Like Studio's Intl.NumberFormat (at most two fractional digits).
 pub fn format_number(value: f64, tr: &I18n) -> String {
-    let text = format!("{value:.2}");
-    let text = text.trim_end_matches('0').trim_end_matches('.').to_string();
+    format_digits(value, 2, tr)
+}
+
+pub fn format_digits(value: f64, digits: usize, tr: &I18n) -> String {
+    let text = format!("{value:.digits$}");
+    let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text };
     if tr.language() == "en" {
         text
     } else {
         text.replace('.', ",")
     }
+}
+
+/// Explicit native-window evidence may start at a lower part of a long form.
+/// Normal UI runs retain egui's own scroll position.
+pub fn proof_scroll(area: egui::ScrollArea) -> egui::ScrollArea {
+    if std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some() {
+        if let Some(offset) =
+            std::env::var("BIKECRAFT_NATIVE_EQUIPMENT_SCROLL").ok().and_then(|s| s.parse::<f32>().ok())
+        {
+            return area.vertical_scroll_offset(offset);
+        }
+    }
+    area
 }
 
 #[cfg(test)]

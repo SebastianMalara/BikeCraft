@@ -48,20 +48,32 @@ pub fn hits(svg: &str) -> Vec<Hit> {
             continue;
         }
         marked.push('<');
-        if let Some(rest) = part.strip_prefix("g ") {
+        if let Some((element, rest)) =
+            part.split_once(' ').filter(|(element, _)| ["g", "circle", "polyline"].contains(element))
+        {
             let tag = part.split('>').next().unwrap_or_default();
             if !tag.contains("visibility=\"hidden\"") {
-                let request = ["accessory", "rack", "pump", "fender"].into_iter().find_map(|family| {
-                    let value = tag.split_once(&format!("data-{family}=\""))?.1.split('"').next()?;
-                    Some(match family {
-                        "accessory" => format!("accessory:{value}"),
-                        "fender" => format!("fender-{value}"),
-                        _ => family.to_string(),
-                    })
-                });
+                let request = ["accessory", "rack", "pump", "fender", "cargo", "cable-guide", "cable-route"]
+                    .into_iter()
+                    .find_map(|family| {
+                        let value = tag.split_once(&format!("data-{family}=\""))?.1.split('"').next()?;
+                        Some(match family {
+                            "accessory" => format!("accessory:{value}"),
+                            "fender" => format!("fender-{value}"),
+                            "cargo" => format!("cargo:{value}"),
+                            "cable-guide" | "cable-route" => format!("{family}:{value}"),
+                            _ => family.to_string(),
+                        })
+                    });
                 if let Some(request) = request {
                     let id = format!("native-equipment-hit-{}", targets.len());
-                    marked.push_str(&format!("g id=\"{id}\" {rest}"));
+                    if element == "g" {
+                        marked.push_str(&format!("g id=\"{id}\" {rest}"));
+                    } else if let Some((tag, tail)) = part.split_once('>') {
+                        // A horizontal/vertical route has a zero-height/width
+                        // path box. A group includes its stroke in the layer box.
+                        marked.push_str(&format!("g id=\"{id}\"><{tag}></g>{tail}"));
+                    }
                     targets.push((id, request));
                     continue;
                 }

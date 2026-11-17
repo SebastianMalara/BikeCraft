@@ -352,7 +352,9 @@ impl Area for Mounted {
             );
             if ui.input(|input| input.pointer.primary_clicked()) {
                 let request = Request::Open(hit.request.clone());
-                self.handle(&request, cx);
+                if !self.handle(&request, cx) {
+                    cx.request(request);
+                }
             }
         }
     }
