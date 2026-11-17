@@ -1,7 +1,7 @@
-use super::controls::{decimal, message, Edits};
+use super::controls::{decimal, edit_error, message, Edits};
 use crate::area::{Area, Cx, Panel};
 use eframe::egui;
-use serde_json::{json, Value};
+use serde_json::json;
 
 pub(super) const FIELDS: &[&str] = &[
     "tire_bsd_mm",
@@ -24,6 +24,9 @@ impl Default for Wheels {
     }
 }
 impl Wheels {
+    pub(super) fn selection(&self) -> &'static str {
+        self.selected
+    }
     pub(super) fn select(&mut self, part: &'static str) {
         self.selected = part;
     }
@@ -37,27 +40,10 @@ impl Area for Wheels {
     }
     fn panel(&mut self, _: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
         let wheels = cx.project.document()["wheels"].clone();
+        // The frame area owns the five unmounted tyre fields in this shared panel.
         if !wheels.is_object() {
-            let mut changes = Edits::default();
-            for key in ["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"] {
-                changes.number(
-                    ui,
-                    cx.tr,
-                    &cx.project.preview()["effective_geometry"],
-                    key,
-                    &format!("geometry.field.{key}"),
-                );
-            }
-            if !changes.changes.is_empty() {
-                let result = cx.project.apply(Value::Object(changes.changes), Some("components.frame-wheels"));
-                cx.report(result, None);
-            }
-            if changes.ended {
-                cx.project.end_gesture();
-            }
             return;
         }
-        ui.weak(cx.t("geometry.review.mountedWheelHint"));
         ui.horizontal(|ui| {
             for side in ["front", "rear"] {
                 let w = &wheels[side];
@@ -83,6 +69,7 @@ impl Area for Wheels {
                 json!({"wheel_changes":{self.selected:edits.changes}}),
                 Some(&format!("components.wheel.{}.{}", self.selected, edits.group.unwrap_or_default())),
             );
+            let result = result.map_err(|error| edit_error(cx.tr, &error, false));
             cx.report(result, None);
         }
         if edits.ended {
@@ -92,7 +79,13 @@ impl Area for Wheels {
         if ground.is_object() {
             let compression = &cx.project.preview()["front_end"]["suspension"]["compression_mm"];
             let pose = if compression.is_number() {
-                format!(" · {}", cx.tr.f("wheel.forkCompression", &[("value", &compression.to_string())]))
+                format!(
+                    " · {}",
+                    cx.tr.f(
+                        "wheel.forkCompression",
+                        &[("value", &compression.as_f64().unwrap_or_default().to_string())]
+                    )
+                )
             } else {
                 String::new()
             };

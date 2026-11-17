@@ -9,6 +9,7 @@ pub(super) struct Edits {
     pub changes: Map<String, Value>,
     pub ended: bool,
     pub group: Option<String>,
+    pub focus: Option<&'static str>,
 }
 impl Edits {
     pub fn number(&mut self, ui: &mut egui::Ui, tr: &I18n, current: &Value, key: &str, label: &str) {
@@ -31,6 +32,10 @@ impl Edits {
             let mut value = current[key].as_f64().unwrap_or(0.0);
             let response =
                 ui.add(egui::DragValue::new(&mut value).speed(0.1).range(range).max_decimals(10)).labelled_by(label.id);
+            response.clone().on_hover_text(value.to_string());
+            if self.focus == Some(key) {
+                response.request_focus();
+            }
             if response.changed() {
                 self.changes.insert(key.into(), json!(value));
                 self.group = Some(key.into());
@@ -62,7 +67,7 @@ impl Edits {
         let before = current[key].as_str().unwrap_or(options[0].0);
         let mut value = before.to_string();
         ui.label(tr.t(label));
-        egui::ComboBox::from_id_salt(key)
+        let response = egui::ComboBox::from_id_salt(key)
             .width(ui.available_width().min(240.0))
             .selected_text(tr.t(options.iter().find(|(id, _)| *id == before).map_or(before, |(_, label)| *label)))
             .show_ui(ui, |ui| {
@@ -70,6 +75,9 @@ impl Edits {
                     ui.selectable_value(&mut value, id.to_string(), tr.t(label));
                 }
             });
+        if self.focus == Some(key) {
+            response.response.request_focus();
+        }
         if before != value {
             self.changes.insert(key.into(), json!(value));
             self.ended = true;
@@ -79,12 +87,45 @@ impl Edits {
         if !self.changes.is_empty() {
             let group = self.group.map(|key| format!("components.{section}.{key}"));
             let result = cx.project.edit("project.geometry", json!({section:self.changes}), group.as_deref());
+            let frame = cx.project.document().get("frame").unwrap_or(cx.project.document());
+            let result =
+                result.map_err(|error| edit_error(cx.tr, &error, frame["constraints"]["frame_locked"] == true));
             cx.report(result, None);
         }
         if self.ended {
             cx.project.end_gesture();
         }
     }
+}
+/// Studio's geometry error keys shared by mounted-wheel, fork and brake edits.
+pub(super) fn edit_error(tr: &I18n, error: &str, frame_locked: bool) -> String {
+    let key = if error.starts_with("Fork travel must be positive") {
+        "geometry.error.forkCompression"
+    } else if error.starts_with("Fork travel exceeds") {
+        "geometry.error.forkTravel"
+    } else if error == "Longtail deck does not provide the requested rear tyre clearance" {
+        "longtail.edit.clearance"
+    } else if [
+        "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets",
+        "The deck underside must stay above the frame origin",
+    ]
+    .contains(&error)
+    {
+        "longtail.edit.position"
+    } else if error.contains("Bridge axle distance is unreachable on these stays") {
+        if frame_locked {
+            "geometry.error.lockedBridge"
+        } else {
+            "geometry.error.bridgeDistance"
+        }
+    } else if error == "Handlebar distances have no stable solution on the current side of the saddle line" {
+        "geometry.error.barDistances"
+    } else if error.starts_with("Hand distance must be positive") || error.starts_with("Hand position must be away") {
+        "geometry.error.handDistance"
+    } else {
+        return error.to_owned();
+    };
+    tr.t(key)
 }
 pub(super) fn message(ui: &mut egui::Ui, cx: &Cx, key: &str, values: &[(&str, String)]) {
     let values: Vec<_> = values.iter().map(|(key, value)| (*key, value.as_str())).collect();
@@ -195,9 +236,20 @@ mod tests {
         string_literals(source)
             .into_iter()
             .filter(|s| {
-                ["equipment.", "panel.", "front.", "wheel.", "seat.", "brake.", "common."]
-                    .iter()
-                    .any(|prefix| s.starts_with(prefix))
+                [
+                    "geometry.",
+                    "longtail.",
+                    "equipment.",
+                    "panel.",
+                    "front.",
+                    "wheel.",
+                    "seat.",
+                    "brake.",
+                    "common.",
+                    "special.",
+                ]
+                .iter()
+                .any(|prefix| s.starts_with(prefix))
                     && !s.contains(['{', ' ', '\n'])
             })
             .collect()

@@ -1,4 +1,4 @@
-use super::controls::{message, number, Edits};
+use super::controls::{edit_error, message, number, Edits};
 use crate::area::{Area, Cx, Panel};
 use eframe::egui;
 use serde_json::{json, Map, Value};
@@ -128,6 +128,14 @@ fn fields(ui: &mut egui::Ui, cx: &Cx, current: &Value, definitions: &[Field], ed
         edits.bounded(ui, cx.tr, current, key, title, *min..=*max);
     }
 }
+/// Switching to manual retains the actual automatic pose, as Studio does.
+fn placement_change(automatic: bool, resolved: &Value) -> Value {
+    if automatic {
+        Value::Null
+    } else {
+        resolved["caliper_angle_deg"].clone()
+    }
+}
 impl Brakes {
     fn bridge(&mut self, ui: &mut egui::Ui, cx: &Cx, current: &Value, report: &Value, edits: &mut Edits) {
         ui.collapsing(cx.t("brake.bridge"), |ui| {
@@ -196,7 +204,7 @@ impl Area for Brakes {
         "brakes"
     }
     fn panels(&self) -> &[Panel] {
-        &[Panel::Drivetrain]
+        &[Panel::Wheels]
     }
     fn project_replaced(&mut self, _: &mut Cx) {
         *self = Self::default();
@@ -231,7 +239,19 @@ impl Area for Brakes {
                                 ui.collapsing(cx.t("brake.padDimensions"),|ui|fields(ui,cx,&current,RIM_ADVANCED,&mut edits,bridge));
                                 if *side == "rear" && current["mount_family"] == "central" { self.bridge(ui,cx,&current["bridge_mount"],&solved["bridge_mount"],&mut edits); }
                             } else {
-                                fields(ui,cx,&current,DISC,&mut edits,false);
+                                fields(ui,cx,&current,&DISC[..1],&mut edits,false);
+                                let mut automatic = current["caliper_angle_deg"].is_null();
+                                if ui.checkbox(&mut automatic, cx.t("brake.automaticPlacement")).changed() {
+                                    edits.changes.insert("caliper_angle_deg".into(), placement_change(automatic, &solved));
+                                    edits.ended = true;
+                                }
+                                let mut displayed = current.clone();
+                                displayed["caliper_angle_deg"] = current.get("caliper_angle_deg").filter(|v| v.is_number())
+                                    .unwrap_or(&solved["caliper_angle_deg"]).clone();
+                                ui.add_enabled_ui(!automatic, |ui| {
+                                    fields(ui,cx,&displayed,&DISC[1..],&mut edits,false);
+                                });
+                                ui.weak(cx.t("brake.automaticHelp"));
                                 let mounts: Vec<_> = [("flat_mount","Flat mount"),("flat_thru","Flat thru-bolt"),("post_mount","Post mount"),("is_mount","International Standard")].into_iter().filter(|(id,_)|*id != "flat_thru" || *side == "front").collect();
                                 edits.select(ui,cx.tr,&current,"mount_family","brake.mountFamily",&mounts);
                                 let mut adapter = Edits::default();
@@ -241,7 +261,7 @@ impl Area for Brakes {
                                 ui.collapsing(cx.t("brake.discDimensions"),|ui| {
                                     fields(ui,cx,&current,DISC_ADVANCED,&mut edits,false);
                                     ui.collapsing(cx.t("brake.caliperEnvelope"),|ui| {
-                                        let envelope = current.get("caliper_envelope").cloned().unwrap_or(json!({"radial_length_mm":16,"cheek_thickness_mm":6,"tangential_width_mm":34}));
+                                        let envelope = current.get("caliper_envelope").filter(|v|v.is_object()).cloned().unwrap_or(json!({"radial_length_mm":16,"cheek_thickness_mm":6,"tangential_width_mm":34}));
                                         let mut dimensions = Edits::default(); fields(ui,cx,&envelope,CALIPER,&mut dimensions,false);
                                         if !dimensions.changes.is_empty() {
                                             let mut next = envelope; next.as_object_mut().unwrap().extend(dimensions.changes);
@@ -257,7 +277,10 @@ impl Area for Brakes {
                         if toggle || !edits.changes.is_empty() {
                             let changes = if toggle { if mounted {Value::Null} else if rim {json!({"kind":"rim"})} else {json!({})} } else {Value::Object(edits.changes)};
                             let group = edits.group.map(|key|format!("components.brake.{side}.{key}"));
-                            let result = cx.project.edit("assembly.brakes",json!({"changes":{*side:changes}}),group.as_deref()); cx.report(result,None);
+                            let result = cx.project.edit("assembly.brakes",json!({"changes":{*side:changes}}),group.as_deref());
+                            let frame=cx.project.document().get("frame").unwrap_or(cx.project.document());
+                            let result=result.map_err(|error|edit_error(cx.tr,&error,frame["constraints"]["frame_locked"]==true));
+                            cx.report(result,None);
                         }
                         if toggle || edits.ended { cx.project.end_gesture(); }
                     });
@@ -270,6 +293,40 @@ impl Area for Brakes {
 mod tests {
     use super::*;
     use crate::{i18n::I18n, project::road};
+    #[test]
+    fn automatic_and_manual_caliper_placement_follow_studio_for_every_mount() {
+        for family in ["flat_mount", "flat_thru", "post_mount", "is_mount"] {
+            let mut p = road();
+            p.edit("assembly.front_end", json!({}), None).unwrap();
+            let rear = if family == "flat_thru" { "flat_mount" } else { family };
+            p.edit(
+                "assembly.brakes",
+                json!({"changes":{"front":{"mount_family":family},"rear":{"mount_family":rear}}}),
+                None,
+            )
+            .unwrap();
+            for side in ["front", "rear"] {
+                let report = p.preview()["brakes"]["sides"][side].clone();
+                assert_eq!(report["placement"], "automatic");
+                let angle = placement_change(false, &report);
+                assert!(angle.is_number());
+                p.edit("assembly.brakes", json!({"changes":{side:{"caliper_angle_deg":angle}}}), None).unwrap();
+                assert_eq!(p.preview()["brakes"]["sides"][side]["placement"], "manual");
+                assert_eq!(p.preview()["brakes"]["sides"][side]["caliper_angle_deg"], angle);
+                p.edit(
+                    "assembly.brakes",
+                    json!({"changes":{side:{"caliper_angle_deg":placement_change(true,&report)}}}),
+                    None,
+                )
+                .unwrap();
+                assert_eq!(p.preview()["brakes"]["sides"][side]["placement"], "automatic");
+                p.undo().unwrap();
+                assert_eq!(p.document()["brakes"][side]["caliper_angle_deg"], angle);
+                p.redo().unwrap();
+                assert!(p.document()["brakes"][side]["caliper_angle_deg"].is_null());
+            }
+        }
+    }
     #[test]
     fn brake_fields_use_studio_keys() {
         for (_, key, ..) in
@@ -341,6 +398,11 @@ mod tests {
         assert!(p.document()["brakes"]["rear"]["bridge_mount"]["hardware"].is_null());
         p.undo().unwrap();
         assert_eq!(p.document()["brakes"]["rear"]["bridge_mount"], mount);
+        if let Some(folder) = std::env::var_os("BIKECRAFT_COMPONENTS_EVIDENCE_DIR").map(std::path::PathBuf::from) {
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("rear-bridge.json"), serde_json::to_string_pretty(p.document()).unwrap())
+                .unwrap();
+        }
     }
     #[test]
     fn both_brake_kinds_change_remove_and_undo_through_the_core() {
