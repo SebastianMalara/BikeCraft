@@ -2,7 +2,7 @@
 use super::export::{export_svg, viewport_svg, Snapshot};
 use crate::area::{Area, CanvasView, Cx};
 use crate::drawing::{Camera, Renderer, ViewBox};
-use crate::project::View;
+use crate::project::{Project, View};
 use bikecraft_presentation::PlanChainline;
 use eframe::egui::{self, Color32, Key, Pos2, Rect, Sense, Vec2};
 
@@ -14,7 +14,9 @@ pub struct Canvas {
     locked_scale: Option<f32>,
     pan_mode: bool,
     rect: Option<Rect>,
-    source: Option<(u64, Option<PlanChainline>, String)>,
+    source: Option<(u64, Option<PlanChainline>, u64, String)>,
+    pub parts: super::parts::Parts,
+    pub annotations: super::annotations::Annotations,
     pub chainline: Option<PlanChainline>,
 }
 
@@ -29,6 +31,8 @@ impl Default for Canvas {
             pan_mode: false,
             rect: None,
             source: None,
+            parts: super::parts::Parts::default(),
+            annotations: super::annotations::Annotations::default(),
             chainline: None,
         }
     }
@@ -40,6 +44,59 @@ fn index(view: View) -> usize {
         View::Top => 1,
         View::Cockpit => 2,
     }
+}
+
+fn overlay_enabled(id: &str, handles: bool) -> bool {
+    // The shared geometry area draws the two drag handles; component picking
+    // remains available when a user hides those reference handles.
+    handles || id != "geometry"
+}
+
+fn gesture_zoom(events: &[egui::Event]) -> f32 {
+    events.iter().fold(1.0, |factor, event| {
+        factor
+            * match event {
+                egui::Event::MouseWheel { delta, modifiers, .. } if modifiers.alt && !modifiers.ctrl => {
+                    if delta.y > 0.0 {
+                        1.25
+                    } else if delta.y < 0.0 {
+                        1.0 / 1.25
+                    } else {
+                        1.0
+                    }
+                }
+                egui::Event::Zoom(zoom) => *zoom,
+                _ => 1.0,
+            }
+    })
+}
+
+fn drawing_svg(project: &Project, chainline: Option<PlanChainline>) -> Result<String, String> {
+    let current = project.preview()["svg"].as_str().unwrap_or_default();
+    let Some(chainline) = chainline else { return Ok(current.into()) };
+    let result = project.engine().presentation(|resources| {
+        bikecraft_presentation::preview_in_language(
+            project.document(),
+            "top",
+            resources,
+            Some(&serde_json::json!(project.drawing_language())),
+            Some(chainline),
+        )
+    })?;
+    let mut svg = result["svg"].as_str().unwrap_or_default().to_string();
+    // Compose the shared display preferences; adding dimensions must never reset them.
+    for side in ["front", "rear"] {
+        if !project.wheel_visible(side) {
+            svg = svg.replace(
+                &format!("data-wheel=\"wheel.{side}\""),
+                &format!("data-wheel=\"wheel.{side}\" visibility=\"hidden\""),
+            );
+        }
+    }
+    if !current.contains("fill=\"url(#bike-grid)\"") {
+        svg = svg.replace("fill=\"url(#bike-grid)\"", "fill=\"none\"");
+    }
+    Ok(svg)
 }
 
 impl Canvas {
@@ -70,8 +127,9 @@ impl Canvas {
     }
 
     pub fn tools(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
+        self.parts.prepare(cx);
         self.active = index(cx.project.view());
-        ui.menu_button(cx.t("drawing.viewTools"), |ui| {
+        let tools = ui.menu_button(cx.t("drawing.viewTools"), |ui| {
             ui.horizontal(|ui| {
                 if ui.button("−").on_hover_text(cx.t("drawing.zoomOut")).clicked() {
                     self.zoom(1.0 / 1.25);
@@ -99,6 +157,8 @@ impl Canvas {
             }
             ui.label(cx.t("drawing.zoomHelp"));
         });
+        super::proof::menu(ui, &tools.response, "tools");
+        self.parts.ui(ui, cx);
         if let (Some(camera), Some(rect)) = (self.cameras[self.active], self.rect) {
             let scale = camera.scale(rect.size().into());
             let display = super::metrics::decimal(f64::from(scale), 3, &crate::i18n::I18n::new("it"));
@@ -112,8 +172,8 @@ impl Canvas {
     }
 
     pub fn snapshot(&self, cx: &Cx) -> Option<Snapshot> {
-        let (revision, _, svg) = self.source.as_ref()?;
-        if *revision != cx.project.revision() {
+        let (revision, _, parts, svg) = self.source.as_ref()?;
+        if *revision != cx.project.revision() || *parts != self.parts.revision {
             return None;
         }
         let rect = self.rect?;
@@ -158,31 +218,23 @@ impl Canvas {
         self.rect = Some(area);
         let chainline = if cx.project.view() == View::Top { self.chainline } else { None };
         let revision = cx.project.revision();
-        if !matches!(&self.source, Some((r,c,_)) if *r == revision && *c == chainline) {
-            let result = if chainline.is_some() {
-                cx.project.engine().presentation(|resources| {
-                    bikecraft_presentation::preview_in_language(
-                        cx.project.document(),
-                        "top",
-                        resources,
-                        Some(&serde_json::json!(cx.project.drawing_language())),
-                        chainline,
-                    )
-                })
-            } else {
-                Ok(cx.project.preview().clone())
-            };
-            match result {
-                Ok(result) => {
-                    self.source = Some((revision, chainline, result["svg"].as_str().unwrap_or_default().into()))
+        if !matches!(&self.source, Some((r,c,p,_)) if *r == revision && *c == chainline && *p == self.parts.revision) {
+            let result = drawing_svg(cx.project, chainline).and_then(|svg| {
+                if super::availability::ordinary(cx.project.document()) {
+                    self.parts.filter(&svg)
+                } else {
+                    Ok(svg)
                 }
+            });
+            match result {
+                Ok(svg) => self.source = Some((revision, chainline, self.parts.revision, svg)),
                 Err(message) => {
                     cx.fail(message);
                     return;
                 }
             }
         }
-        let svg = self.source.as_ref().unwrap().2.clone();
+        let svg = self.source.as_ref().unwrap().3.clone();
         let Some(view) = ViewBox::parse(&svg) else { return };
         let mut camera = self.cameras[self.active].unwrap_or_else(|| Camera::fit(view));
         let (centre, extent) = (area.center().to_vec2().into(), area.size().into());
@@ -194,25 +246,17 @@ impl Canvas {
             response.request_focus();
         }
         if let Some(pointer) = response.hover_pos() {
-            let (scroll, pinch) = ui.input(|input| {
-                (
-                    if input.modifiers.alt && !input.modifiers.ctrl { input.smooth_scroll_delta().y } else { 0. },
-                    input.zoom_delta(),
-                )
-            });
-            let factor = pinch
-                * if scroll > 0. {
-                    1.25
-                } else if scroll < 0. {
-                    1.0 / 1.25
-                } else {
-                    1.0
-                };
+            // One Studio step per actual wheel event, never per smoothing frame.
+            let factor = if self.pan_mode && response.is_pointer_button_down_on() {
+                1.0
+            } else {
+                ui.input(|input| gesture_zoom(&input.raw.events))
+            };
             if factor != 1.0 {
                 camera.zoom_about(centre, extent, pointer.to_vec2().into(), factor);
             }
         }
-        if response.dragged() {
+        if self.pan_mode && response.dragged() {
             camera.pan_by(extent, response.drag_delta().into());
         }
         if response.has_focus() && ui.input(|i| !i.modifiers.alt && !i.modifiers.ctrl && !i.modifiers.command) {
@@ -262,11 +306,66 @@ impl Canvas {
         }
         if self.pan_mode {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
-        } else {
+        } else if super::availability::ordinary(cx.project.document()) {
+            if self.annotations.canvas(cx, &svg, area, camera, ui) {
+                return;
+            }
             let canvas = CanvasView { rect: area, view: cx.project.view(), camera };
             for overlay in overlays {
-                overlay.canvas(&canvas, ui, cx);
+                if overlay_enabled(overlay.id(), self.parts.handles()) {
+                    overlay.canvas(&canvas, ui, cx);
+                }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn hiding_drag_handles_does_not_disable_component_picking() {
+        assert!(!overlay_enabled("geometry", false));
+        assert!(overlay_enabled("components", false));
+        assert!(overlay_enabled("geometry", true));
+    }
+
+    #[test]
+    fn wheel_steps_do_not_repeat_on_smoothing_frames_and_ctrl_wheel_is_ignored() {
+        let wheel = |y, modifiers| egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., y),
+            phase: egui::TouchPhase::Move,
+            modifiers,
+        };
+        let alt = egui::Modifiers { alt: true, ..Default::default() };
+        assert_eq!(gesture_zoom(&[wheel(80., alt)]), 1.25);
+        assert_eq!(gesture_zoom(&[]), 1.0);
+        assert_eq!(gesture_zoom(&[wheel(1., alt), wheel(-50., alt)]), 1.0);
+        assert_eq!(gesture_zoom(&[wheel(80., egui::Modifiers::CTRL)]), 1.0);
+        assert_eq!(gesture_zoom(&[wheel(80., egui::Modifiers::NONE)]), 1.0);
+        assert_eq!(gesture_zoom(&[egui::Event::Zoom(1.1)]), 1.1);
+    }
+
+    #[test]
+    fn chainline_changes_keep_wheel_grid_and_language_preferences_without_history_edits() {
+        let mut project = crate::project::road();
+        project.edit("assembly.drivetrain", json!({}), None).unwrap();
+        project.set_view(View::Top).unwrap();
+        project.set_drawing_language("de").unwrap();
+        project.set_wheel_visible("rear", false).unwrap();
+        project.set_canvas_grid(false);
+        let document = project.document().clone();
+        let revision = project.revision();
+        for mode in [PlanChainline::Active, PlanChainline::Mean] {
+            let svg = drawing_svg(&project, Some(mode)).unwrap();
+            assert!(svg.contains("data-wheel=\"wheel.rear\" visibility=\"hidden\""));
+            assert!(!svg.contains("fill=\"url(#bike-grid)\""));
+            assert!(svg.contains("Kettenblatt") || svg.contains("Kettenblätter"));
+        }
+        assert_eq!(project.document(), &document);
+        assert_eq!(project.revision(), revision);
     }
 }

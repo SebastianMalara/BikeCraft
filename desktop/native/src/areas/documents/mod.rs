@@ -1,7 +1,23 @@
 //! Area "Disegno e documenti": views, canvas and native document tools.
+mod animations;
+mod annotations;
+mod availability;
 mod canvas;
+mod collation;
+mod comparison;
+mod construction;
+mod detached;
 mod export;
+mod family;
+mod fonts;
 mod metrics;
+mod parts;
+mod photo;
+mod proof;
+mod sheets;
+#[cfg(test)]
+mod testing;
+mod ui;
 
 use crate::area::{Area, Bar, Cx, Request};
 use crate::project::View;
@@ -13,9 +29,15 @@ use eframe::egui;
 pub struct Documents {
     pub canvas: Canvas,
     export: export::DrawingExport,
+    detached: detached::Detached,
+    sheets: sheets::Sheets,
+    animations: animations::Animations,
+    comparison: comparison::Comparison,
+    family: family::FamilyDrawing,
     chainline_mean: bool,
     chainline_show: bool,
     capture_opened: bool,
+    proof_frames: u8,
     open_requested: bool,
 }
 
@@ -40,7 +62,7 @@ impl Area for Documents {
         }
         let mut chosen = cx.project.view();
         for view in View::ALL {
-            ui.add_enabled_ui(view != View::Cockpit || cx.project.document()["front_end"].is_object(), |ui| {
+            ui.add_enabled_ui(availability::view_enabled(cx.project.document(), view), |ui| {
                 ui.selectable_value(&mut chosen, view, cx.t(view.label()));
             });
         }
@@ -48,20 +70,71 @@ impl Area for Documents {
             let outcome = cx.project.set_view(chosen);
             cx.report(outcome, None);
         }
+        if ui
+            .add_enabled(availability::ordinary(cx.project.document()), egui::Button::new(cx.t("rider.view")))
+            .clicked()
+        {
+            cx.request(Request::Open("rider".into()));
+        }
         self.canvas.tools(ui, cx);
+        if ui
+            .add_enabled(
+                availability::ordinary(cx.project.document()) && cx.project.view() == View::Side,
+                egui::Button::new(cx.t("comparison.title")),
+            )
+            .clicked()
+        {
+            self.comparison.show(cx);
+        }
+        if ui
+            .add_enabled(
+                availability::ordinary(cx.project.document()) && cx.project.view() == View::Side,
+                egui::Button::new(cx.t("drawing.annotations")),
+            )
+            .clicked()
+        {
+            self.canvas.annotations.show(cx, "");
+        }
         if ui.button(cx.t("drawing.fit")).clicked() {
             self.canvas.fit();
         }
         if ui.button(cx.t("drawing.export")).clicked() {
             self.open_export(cx);
         }
-        ui.menu_button(cx.t("metrics.ground"), |ui| {
+        self.detached.entry(ui, cx);
+        ui.add_enabled_ui(availability::ordinary(cx.project.document()), |ui| {
+            ui.menu_button(cx.t("steering.gif"), |ui| {
+                if ui.button(cx.t("steering.gif")).clicked() {
+                    self.animations.show(cx, "steering");
+                    ui.close();
+                }
+                if ui.button(cx.t("rider.gif")).clicked() {
+                    self.animations.show(cx, "rider");
+                    ui.close();
+                }
+            });
+        });
+        if ui
+            .add_enabled(availability::ordinary(cx.project.document()), egui::Button::new(cx.t("drawing.sheet")))
+            .clicked()
+        {
+            self.sheets.show(cx);
+        }
+        if !availability::ordinary(cx.project.document()) {
+            ui.label(cx.t("special.catalog.active"));
+            if ui.button(cx.t("drawing.label")).clicked() {
+                self.family.show(cx);
+            }
+        }
+        let ground = ui.menu_button(cx.t("metrics.ground"), |ui| {
             metrics::ground(ui, cx);
         });
+        proof::menu(ui, &ground.response, "ground");
         if cx.project.view() == View::Top && cx.project.preview()["drivetrain"]["metrics"].is_object() {
-            ui.menu_button(cx.t("planChainline.title"), |ui| {
+            let chainline = ui.menu_button(cx.t("planChainline.title"), |ui| {
                 metrics::chainline(ui, &mut self.chainline_mean, &mut self.chainline_show, cx);
             });
+            proof::menu(ui, &chainline.response, "chainline");
         }
         self.canvas.chainline = self.chainline_show.then_some(if self.chainline_mean {
             PlanChainline::Mean
@@ -72,17 +145,62 @@ impl Area for Documents {
 
     fn windows(&mut self, cx: &mut Cx) {
         self.export.window(cx);
+        self.sheets.window(cx);
+        self.animations.window(cx);
+        self.comparison.window(cx);
+        self.family.window(cx);
+        self.canvas.annotations.window(cx);
+        self.detached.window(cx, self.canvas.snapshot(cx));
     }
 
     fn poll(&mut self, cx: &mut Cx) {
+        fonts::install(cx.egui);
+        let panel = proof::panel();
+        if panel.is_some() {
+            self.proof_frames = self.proof_frames.saturating_add(1);
+        }
+        let proof_ready = self.proof_frames > 1;
+        if panel.as_deref().is_some_and(|p| p.starts_with("family-")) && !self.capture_opened && proof_ready {
+            self.family.proof(cx, panel.as_deref() == Some("family-plan"));
+            self.capture_opened = true;
+        }
+        if panel.as_deref().is_some_and(|p| p.starts_with("comparison")) && !self.capture_opened && proof_ready {
+            self.comparison.proof(cx);
+            self.capture_opened = true;
+        }
+        if panel.as_deref().is_some_and(|p| p.starts_with("gif-")) && !self.capture_opened && proof_ready {
+            self.animations.show(cx, if panel.as_deref() == Some("gif-rider") { "rider" } else { "steering" });
+            self.capture_opened = true;
+        }
+        if panel.as_deref().is_some_and(|p| p.starts_with("sheet")) && !self.capture_opened && proof_ready {
+            self.sheets.proof(cx, panel.as_deref() == Some("sheet-batch"));
+            self.capture_opened = true;
+        }
+        if panel.as_deref().is_some_and(|p| p.starts_with("annotations")) && !self.capture_opened && proof_ready {
+            self.canvas.annotations.show(cx, "");
+            self.capture_opened = true;
+        }
+        if panel.as_deref() == Some("detached") {
+            self.detached.open = true;
+        }
+        if panel.as_deref().is_some_and(|p| p.starts_with("chainline")) {
+            if cx.project.view() != View::Top {
+                let outcome = cx.project.set_view(View::Top);
+                cx.report(outcome, None);
+            }
+            self.chainline_show = true;
+            self.chainline_mean = panel.as_deref() == Some("chainline-mean");
+        }
         self.export.poll(cx);
+        self.sheets.poll(cx);
+        self.animations.poll(cx);
+        self.comparison.poll(cx);
         if self.open_requested {
             self.open_export(cx);
         }
         // Opt-in screenshot hook: opens the real dialog after the first drawing.
         if !self.capture_opened
-            && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some()
-            && std::env::var("BIKECRAFT_NATIVE_DOCUMENTS_PANEL").as_deref() == Ok("export")
+            && panel.as_deref().is_some_and(|p| p.starts_with("export") || p.starts_with("construction"))
             && self.canvas.snapshot(cx).is_some()
         {
             self.open_export(cx);
@@ -91,8 +209,25 @@ impl Area for Documents {
     }
 
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::Open(id) = request {
+            if ["steering-gif", "rider-gif"].contains(&id.as_str()) && availability::ordinary(cx.project.document()) {
+                self.animations.show(cx, if id == "rider-gif" { "rider" } else { "steering" });
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id) if id=="drawing-export") {
             self.open_export(cx);
+            true
+        } else if matches!(request,Request::Open(id) if id=="detached-drawing") {
+            self.detached.show(cx.egui);
+            true
+        } else if matches!(request,Request::Open(id) if id=="annotations")
+            && availability::ordinary(cx.project.document())
+        {
+            self.canvas.annotations.show(cx, "");
+            true
+        } else if matches!(request,Request::Open(id) if id=="sheet") && availability::ordinary(cx.project.document()) {
+            self.sheets.show(cx);
             true
         } else {
             false
@@ -101,8 +236,13 @@ impl Area for Documents {
 
     fn project_replaced(&mut self, _cx: &mut Cx) {
         self.canvas.reset();
+        self.canvas.annotations = annotations::Annotations::default();
         self.chainline_mean = false;
         self.chainline_show = false;
+    }
+
+    fn exit(&mut self) {
+        self.detached.open = false;
     }
 }
 
@@ -125,6 +265,8 @@ mod tests {
     fn chainline_dimensions_and_exports_use_the_current_project_and_drawing_language() {
         let mut project = crate::project::road();
         project.edit("assembly.drivetrain", json!({}), None).unwrap();
+        project.edit("assembly.front_end", json!({}), None).unwrap();
+        testing::fixture("mounted", project.document());
         project.set_view(View::Top).unwrap();
         project.set_drawing_language("en").unwrap();
         assert!(metrics::chainlines(&project.preview()["drivetrain"]["metrics"], false).is_some());

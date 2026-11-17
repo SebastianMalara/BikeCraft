@@ -1,6 +1,7 @@
 //! Drawing export: an immutable snapshot, the same encoders and limits as Studio.
 use eframe::egui;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 
 use crate::area::{Cx, Pending};
 use crate::core::Engine;
@@ -112,13 +113,16 @@ impl Snapshot {
 
 #[derive(Default)]
 pub struct DrawingExport {
+    construction: super::construction::Construction,
     source: Option<Snapshot>,
     open: bool,
     just_opened: bool,
     viewport: bool,
     format: usize,
     width: u32,
-    work: Pending<Result<&'static str, String>>,
+    work: Pending<Result<Vec<u8>, String>>,
+    destination: Option<(u64, PathBuf)>,
+    opening: u64,
     dxf_status: String,
     image_status: String,
     running_dxf: bool,
@@ -126,23 +130,34 @@ pub struct DrawingExport {
 
 impl DrawingExport {
     pub fn open(&mut self, snapshot: Snapshot) {
-        self.open = true;
-        if self.work.busy() {
-            return;
+        if self.open {
+            self.close();
         }
+        self.open = true;
         self.source = Some(snapshot);
         self.just_opened = true;
         self.viewport = false;
         self.width = 1600;
+        if super::proof::panel().as_deref() == Some("export-limit") {
+            self.width = 6000;
+            self.viewport = true;
+        }
         self.dxf_status.clear();
         self.image_status.clear();
     }
 
     pub fn poll(&mut self, cx: &mut Cx) {
+        self.construction.poll(cx);
         if let Some(result) = self.work.take() {
+            let Some((ticket, path)) = self.destination.take() else { return };
+            if !self.open || ticket != self.opening {
+                return;
+            }
+            let result = result.and_then(|bytes| std::fs::write(path, bytes).map_err(|error| error.to_string()));
             let status = if self.running_dxf { &mut self.dxf_status } else { &mut self.image_status };
             match result {
-                Ok(key) => {
+                Ok(()) => {
+                    let key = if self.running_dxf { "export.dxfReady" } else { "export.imageReady" };
                     *status = cx.t(key);
                     cx.notify(status.clone());
                 }
@@ -167,6 +182,13 @@ impl DrawingExport {
             cx.report(std::fs::write(path, source.svg).map_err(|error| error.to_string()), None);
             return;
         }
+        self.start(kind, path, source, cx);
+    }
+
+    fn start(&mut self, kind: &str, path: PathBuf, source: Snapshot, cx: &mut Cx) {
+        if self.work.busy() {
+            return;
+        }
         let (width, viewport) = (self.width, self.viewport);
         let format = match self.format {
             1 => export::raster::Format::Jpg,
@@ -175,29 +197,39 @@ impl DrawingExport {
         };
         let kind = kind.to_string();
         self.running_dxf = kind == "dxf";
+        self.destination = Some((self.opening, path));
         if self.running_dxf {
             self.dxf_status = cx.t("export.dxfPending");
         } else {
             self.image_status = cx.t("export.imagePending");
         }
-        self.work.start(cx.egui, move || {
-            let (bytes, done) = match kind.as_str() {
-                "dxf" => (source.dxf()?, "export.dxfReady"),
-                _ => (source.raster(format, width, viewport)?, "export.imageReady"),
-            };
-            std::fs::write(path, bytes).map_err(|error| error.to_string())?;
-            Ok(done)
-        });
+        self.work.start(
+            cx.egui,
+            move || {
+                if kind == "dxf" {
+                    source.dxf()
+                } else {
+                    source.raster(format, width, viewport)
+                }
+            },
+        );
+    }
+
+    fn close(&mut self) {
+        self.open = false;
+        self.opening = self.opening.wrapping_add(1);
+        self.construction.close();
     }
 
     pub fn window(&mut self, cx: &mut Cx) {
-        let mut open = self.open;
+        if !self.open {
+            return;
+        }
         let mut close = false;
-        egui::Window::new(cx.t("drawing.export"))
-            .id(egui::Id::new("drawing-export"))
-            .open(&mut open)
-            .default_width(460.0)
-            .show(cx.egui, |ui| {
+        let modal = egui::Modal::new(egui::Id::new("drawing-export")).show(cx.egui, |ui| {
+            ui.set_width(460.0);
+            ui.heading(cx.t("drawing.export"));
+            egui::ScrollArea::vertical().max_height(cx.egui.viewport_rect().height() * 0.70).show(ui, |ui| {
                 ui.label(cx.t("export.help"));
                 if ui.button(cx.t("export.svg")).clicked() {
                     self.save("svg", cx);
@@ -212,8 +244,7 @@ impl DrawingExport {
                             }
                             ui.label(&self.dxf_status);
                         });
-                    let capture = std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some()
-                        && std::env::var("BIKECRAFT_NATIVE_DOCUMENTS_PANEL").as_deref() == Ok("export");
+                    let capture = super::proof::panel().is_some_and(|p| p.starts_with("export"));
                     egui::CollapsingHeader::new(cx.t("export.raster")).open(self.just_opened.then_some(capture)).show(
                         ui,
                         |ui| {
@@ -266,9 +297,16 @@ impl DrawingExport {
                 if self.work.busy() {
                     ui.spinner();
                 }
-                close = ui.button(cx.t("common.close")).clicked();
+                self.construction.ui(ui, cx);
             });
-        self.open = open && !close;
+            close = ui.button(cx.t("common.close")).clicked();
+        });
+        let escape = modal.is_top_modal
+            && !modal.any_popup_open
+            && cx.egui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        if close || escape {
+            self.close();
+        }
         self.just_opened = false;
     }
 }
@@ -277,6 +315,53 @@ impl DrawingExport {
 mod tests {
     use super::*;
     use crate::project::road;
+
+    #[test]
+    fn native_export_is_modal_in_all_six_languages_and_does_not_edit_the_project() {
+        for (language, _) in crate::i18n::LANGUAGES {
+            super::super::testing::with_language(language, |cx| {
+                let document = cx.project.document().clone();
+                let mut tool = DrawingExport::default();
+                tool.open(snapshot());
+                let ctx = cx.egui.clone();
+                let output = ctx.run_ui(egui::RawInput::default(), |_| tool.window(cx));
+                assert!(!output.shapes.is_empty());
+                assert!(
+                    ctx.memory(|memory| memory.top_modal_layer().is_some()),
+                    "{language}: background shortcuts must be guarded"
+                );
+                assert_eq!(cx.project.document(), &document);
+            });
+        }
+    }
+
+    #[test]
+    fn close_and_reopen_discard_the_old_export_without_overwriting_then_allow_a_new_export() {
+        super::super::testing::with_cx(|cx| {
+            let path = super::super::testing::folder("cancel-image").join("drawing.png");
+            std::fs::write(&path, b"keep").unwrap();
+            let mut tool = DrawingExport::default();
+            tool.open(snapshot());
+            tool.width = 320;
+            tool.start("png", path.clone(), snapshot(), cx);
+            tool.close();
+            tool.open(snapshot());
+            super::super::testing::wait(|| {
+                tool.poll(cx);
+                !tool.work.busy()
+            });
+            assert_eq!(std::fs::read(&path).unwrap(), b"keep");
+            assert!(tool.image_status.is_empty());
+            tool.width = 320;
+            tool.start("png", path.clone(), snapshot(), cx);
+            super::super::testing::wait(|| {
+                tool.poll(cx);
+                !tool.work.busy()
+            });
+            assert!(std::fs::read(path).unwrap().starts_with(b"\x89PNG"));
+            assert_eq!(tool.image_status, cx.t("export.imageReady"));
+        });
+    }
 
     fn snapshot() -> Snapshot {
         let project = road();
