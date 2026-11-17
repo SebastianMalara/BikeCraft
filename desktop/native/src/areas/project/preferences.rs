@@ -45,6 +45,14 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Initial settings for Studio's scale sheet. DPI belongs to raster export,
+    /// not to the sheet payload (which rejects unknown fields).
+    #[allow(dead_code)]
+    pub fn sheet_defaults(&self) -> Value {
+        serde_json::json!({"paper":self.paper,"orientation":self.orientation,"units":self.units,
+            "grid":self.sheet_grid,"font":self.font,"language":self.language})
+    }
+
     fn initial() -> Self {
         let detected = I18n::detect().language().to_string();
         Self { ui_language: detected.clone(), language: detected, ..Self::default() }
@@ -96,6 +104,7 @@ impl Settings {
 }
 
 /// Sheet/export areas can read the applied defaults without owning preference UI.
+#[allow(dead_code)]
 pub fn current(context: &egui::Context) -> Settings {
     context.data(|data| data.get_temp::<Settings>(egui::Id::new("bikecraft.preferences"))).unwrap_or_default()
 }
@@ -204,6 +213,7 @@ impl Area for Preferences {
             return;
         }
         self.initialized = true;
+        super::text::install_symbol_fallback(cx.egui);
         if let Ok(paths) = &cx.host.paths {
             match std::fs::read(paths.config_dir.join("preferences.json")) {
                 Ok(bytes) => match Settings::parse(&bytes) {
@@ -359,6 +369,32 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn sheet_defaults_are_accepted_by_real_presentation_and_leave_project_and_ui_language_alone() {
+        let project = crate::project::road();
+        let before = project.document().clone();
+        let settings = Settings {
+            paper: "a3".into(),
+            orientation: "portrait".into(),
+            units: "in".into(),
+            sheet_grid: true,
+            font: "mono".into(),
+            language: "de".into(),
+            ui_language: "fr".into(),
+            dpi: 300,
+            ..Default::default()
+        };
+        let payload = serde_json::json!({"document":project.document(),"view":"side","settings":settings.sheet_defaults(),"ui_language":settings.ui_language});
+        let sheet = project
+            .engine()
+            .presentation(|resources| bikecraft_presentation::sheet::from_payload(&payload, resources))
+            .unwrap();
+        assert!(sheet["svg"].as_str().unwrap().contains("<svg"));
+        assert!(settings.sheet_defaults().get("dpi").is_none());
+        assert_eq!(settings.dpi, 300);
+        assert_eq!(project.document(), &before);
+        assert!(!project.is_modified());
+    }
     #[test]
     fn preferences_accept_studio_defaults_and_preserve_all_six_languages() {
         for (code, _) in LANGUAGES {

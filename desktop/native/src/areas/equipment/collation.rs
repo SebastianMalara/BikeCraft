@@ -17,13 +17,8 @@ pub fn compare(left: &str, right: &str, language: &str) -> Ordering {
     }
     #[link(name = "CoreFoundation", kind = "framework")]
     unsafe extern "C" {
-        fn CFStringCreateWithBytes(
-            allocator: Ref,
-            bytes: *const u8,
-            length: isize,
-            encoding: u32,
-            external: bool,
-        ) -> Ref;
+        fn CFStringCreateWithBytes(allocator: Ref, bytes: *const u8, length: isize, encoding: u32, external: u8)
+            -> Ref;
         fn CFStringGetLength(string: Ref) -> isize;
         fn CFLocaleCreate(allocator: Ref, identifier: Ref) -> Ref;
         fn CFStringCompareWithOptionsAndLocale(
@@ -46,9 +41,7 @@ pub fn compare(left: &str, right: &str, language: &str) -> Ordering {
     fn string(value: &str) -> Owned {
         // All inputs are live UTF-8 slices. CoreFoundation copies their bytes;
         // the returned Create-rule reference is released by Owned.
-        Owned(unsafe {
-            CFStringCreateWithBytes(std::ptr::null(), value.as_ptr(), value.len() as isize, 0x08000100, false)
-        })
+        Owned(unsafe { CFStringCreateWithBytes(std::ptr::null(), value.as_ptr(), value.len() as isize, 0x08000100, 0) })
     }
     let left_cf = string(left);
     let right_cf = string(right);

@@ -25,6 +25,7 @@ enum Outcome {
 #[derive(Clone)]
 enum Purpose {
     Open,
+    Compare(String),
     Download(String),
 }
 
@@ -154,6 +155,16 @@ impl Area for Archive {
                 Ok(Outcome::Document(document, Purpose::Open)) => {
                     cx.request(Request::ReplaceProject { document, message: Some(cx.t("archive.opened")) })
                 }
+                Ok(Outcome::Document(document, Purpose::Compare(revision))) => {
+                    if super::handoff::can_compare(cx.egui) {
+                        super::handoff::offer_comparison(
+                            cx.egui,
+                            super::handoff::ArchiveReference { document, revision },
+                        );
+                        self.open = false;
+                        cx.request(Request::Open("comparison".into()));
+                    }
+                }
                 Ok(Outcome::Document(document, Purpose::Download(revision))) => {
                     match super::files::save_json(
                         cx,
@@ -215,6 +226,17 @@ impl Area for Archive {
                                 ui.horizontal(|ui| {
                                     if ui.button(cx.t("archive.open")).clicked() {
                                         action = Some((entry.revision.clone(), Purpose::Open));
+                                    }
+                                    if ui
+                                        .add_enabled(
+                                            super::handoff::can_compare(cx.egui),
+                                            egui::Button::new(cx.t("archive.compare")),
+                                        )
+                                        .on_disabled_hover_text(cx.t("desktop.notYet"))
+                                        .clicked()
+                                    {
+                                        action =
+                                            Some((entry.revision.clone(), Purpose::Compare(entry.revision.clone())));
                                     }
                                     if ui.button(cx.t("archive.download")).clicked() {
                                         action =

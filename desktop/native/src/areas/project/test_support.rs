@@ -17,6 +17,20 @@ pub struct Harness {
     events: Vec<Event>,
 }
 impl Harness {
+    pub fn without_host() -> Self {
+        let mut host = HostService::new(|| {});
+        // A hostless unit test must never persist into the user's application folders.
+        host.paths = Err("Hostless tests have no application storage".into());
+        Self {
+            egui: egui::Context::default(),
+            host: Arc::new(host),
+            project: crate::project::road(),
+            tr: I18n::new("en"),
+            requests: Vec::new(),
+            notice: None,
+            events: Vec::new(),
+        }
+    }
     pub fn start() -> Self {
         for name in ["BIKECRAFT_DESKTOP_DATA_DIR", "BIKECRAFT_DESKTOP_CONFIG_DIR", "BIKECRAFT_DESKTOP_LOG_DIR"] {
             assert!(std::env::var_os(name).is_some(), "Set {name} to isolate the host integration test");
