@@ -132,9 +132,9 @@ reduced, **missing** = absent.
 | Boss access and tool orientation | `boss-access.js` | missing | core `project.boss_access` |
 | Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | missing | core `assembly.cables`, `project.cable_steering` |
 | Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | missing | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
-| Rear rack | `rack.js` | missing | core `assembly.rack` |
-| Frame pump | `pump.js` | missing | core `assembly.pump` |
-| Fenders | `fenders.js` | missing | core `assembly.fenders` |
+| Rear rack | `rack.js` | partial: full native editor and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.rack` |
+| Frame pump | `pump.js` | partial: full native editor and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.pump` |
+| Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.fenders` |
 | Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
 | Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
 
