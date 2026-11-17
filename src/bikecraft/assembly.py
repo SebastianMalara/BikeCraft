@@ -73,6 +73,8 @@ class AssemblyDocument(StrictModel):
 
     @model_validator(mode="after")
     def check_rear_spacing(self):
+        if self.frame.special_frame is not None:
+            raise ValueError("Applied special frames cannot use ordinary assembly components")
         validate_mounts(self.accessories)
         if self.cargo and self.cargo.requires_rack() and not self.rack:
             raise ValueError("Rack cargo requires a configured rear rack.")

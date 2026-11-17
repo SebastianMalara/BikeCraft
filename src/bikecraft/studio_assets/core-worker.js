@@ -1,6 +1,6 @@
 const libraryOperations = ["component.library", "component.validate", "component.validate_library", "component.extract", "component.apply", "component.inspect"];
-const readOnlyOperations = [...libraryOperations, "project.steering", "project.cable_steering", "project.boss_access", "project.frame_bag_template", "project.fork_travel", "project.fork_steering_envelope", "project.lean", "project.uci", "project.fit", "project.rider", "project.bakfiets", "project.longtail", "project.tandem", "project.power_unit", "project.template.extract", "frame.miter", "frame.miter_cnc", "frame.workshop", "frame.connectivity"];
-const operations = ["project.new", "project.geometry", "project.annotations", "project.appearance", "project.evidence", "project.template.apply", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.accessories", "assembly.fenders", "assembly.pump", "assembly.rack", "assembly.cables", "assembly.cargo", "assembly.mass_properties", ...readOnlyOperations];
+const readOnlyOperations = [...libraryOperations, "project.steering", "project.cable_steering", "project.boss_access", "project.frame_bag_template", "project.fork_travel", "project.fork_steering_envelope", "project.lean", "project.crank_sweep", "project.special_frame.catalog", "project.special_frame.resolve", "project.uci", "project.fit", "project.rider", "project.bakfiets", "project.longtail", "project.tandem", "project.power_unit", "project.template.extract", "frame.miter", "frame.miter_cnc", "frame.workshop", "frame.connectivity"];
+const operations = ["project.special_frame.apply", "project.longtail.apply", "project.new", "project.geometry", "project.annotations", "project.appearance", "project.evidence", "project.template.apply", "project.rear_triangle", "assembly.front_end", "assembly.seating", "assembly.drivetrain", "assembly.brakes", "assembly.accessories", "assembly.fenders", "assembly.pump", "assembly.rack", "assembly.cables", "assembly.cargo", "assembly.mass_properties", ...readOnlyOperations];
 const generators = ["geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "cargo", "mass_properties", "component_library"];
 const views = ["side", "top", "cockpit"];
 const contractVersion = 1;
@@ -116,6 +116,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
     })), requestId);
     if (resultOnly && readOnlyOperations.includes(operation)) return result;
     document = result.document;
+    if (operation === "project.special_frame.apply") view = "side";
     if (operation === "project.template.apply" && view === "cockpit" && !document.front_end) view = "side";
   }
   return unwrap(engine.preview_switchable(JSON.stringify(document), view));

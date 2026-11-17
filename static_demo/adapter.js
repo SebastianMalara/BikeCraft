@@ -1,16 +1,24 @@
 /*
- * BikeCraft Studio static demo adapter.
+ * BikeCraft online: the in-browser host of Studio.
  *
- * The ordinary Studio expects a loopback Python service for bootstrap, the
- * portable wizard, project archive and CAD jobs. This adapter keeps the
- * browser-only workflow available from a plain static host:
+ * The self-hosted and desktop editions run Studio against a loopback Python
+ * service. The online edition is a folder of static files, so this script
+ * answers the same host contract inside the page and nothing under /api/ ever
+ * reaches the network:
  *
- *   - /api/project            -> static-demo-config.json (generated at build)
+ *   - /api/project            -> static-demo-config.json (generated at build),
+ *                                including the edition capabilities
  *   - /api/project-wizard     -> WebAssembly core, same draft/action contract
  *   - /api/archive/*          -> this browser's localStorage
  *   - /api/preview, /api/new, /api/front-end -> WebAssembly core
- *   - CAD, BCAD/CSV import, shared archives and special studies fail with an
- *     explicit message instead of pretending to work.
+ *   - /api/import-csv, /api/import-bcad      -> host-imports.js + core
+ *   - /api/tandem-document, /api/bakfiets-document, /api/power-unit-document,
+ *     /api/beam-document                     -> host-studies.js + core
+ *
+ * 3D/CAD generation (including the CAD build of a study) and the relay
+ * archives, which need a cloud service, are not part of this edition. Studio
+ * hides those controls from the capabilities in the bootstrap; the routes
+ * still answer 501 so a stale caller fails explicitly.
  *
  * It patches fetch and the Worker URL only. index.html and studio.js remain
  * the source files; the build inserts this script before studio.js.
@@ -85,16 +93,16 @@
     if (!configPromise) {
       configPromise = nativeFetch(new URL(CONFIG_PATH, document.baseURI), { cache: "no-store" })
         .then(async (response) => {
-          if (!response.ok) throw new DemoError(503, "Configurazione della demo statica non disponibile.");
+          if (!response.ok) throw new DemoError(503, "Configurazione di BikeCraft online non disponibile.");
           const data = await response.json();
           if (!data || data.format !== "bikecraft-static-demo-v1" || !data.bootstrap) {
-            throw new DemoError(503, "Configurazione della demo statica non valida.");
+            throw new DemoError(503, "Configurazione di BikeCraft online non valida.");
           }
           return data.bootstrap;
         })
         .catch((error) => {
           configPromise = undefined;
-          throw error instanceof DemoError ? error : new DemoError(503, "Configurazione della demo statica non disponibile.");
+          throw error instanceof DemoError ? error : new DemoError(503, "Configurazione di BikeCraft online non disponibile.");
         });
     }
     return configPromise;
@@ -112,10 +120,24 @@
         enginePromise = undefined;
         throw error instanceof DemoError
           ? error
-          : new DemoError(503, "Motore WebAssembly non disponibile nella demo statica. Ricarica la pagina.");
+          : new DemoError(503, "Motore WebAssembly non disponibile. Ricarica la pagina.");
       });
     }
     return enginePromise;
+  }
+
+  // The import and study ports are ES modules next to this script. They load on
+  // first use and receive `execute`, so every decision stays in the core.
+  const hostModules = new Map();
+  function hostModule(name) {
+    if (!hostModules.has(name)) {
+      const loading = import(new URL(name, document.baseURI).href).catch((error) => {
+        hostModules.delete(name);
+        throw error instanceof DemoError ? error : new DemoError(503, "Modulo di BikeCraft online non disponibile. Ricarica la pagina.");
+      });
+      hostModules.set(name, loading);
+    }
+    return hostModules.get(name);
   }
 
   let requestSequence = 0;
@@ -145,11 +167,13 @@
     return envelope.result;
   }
 
+  // Same presentation call as the reference host (studio.preview without a
+  // language): Studio localizes the drawings it shows from these answers.
   async function preview(document, view = "side") {
     const core = await engine();
     let envelope;
     try {
-      envelope = JSON.parse(core.preview_switchable(JSON.stringify(document), view));
+      envelope = JSON.parse(core.preview(JSON.stringify(document), view, undefined));
     } catch {
       throw new DemoError(503, "Anteprima WebAssembly non disponibile.", "static_preview");
     }
@@ -163,14 +187,14 @@
   // --- Portable wizard contract (project_wizard.py, versions 1 and 2) ---------
 
   const V1_STEPS = ["preset", "wheels", "geometry", "review"];
-  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb"];
+  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"];
   const V1_WHEELS = { "700c": 622, "650b": 584, "26": 559 };
   const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
 
   const BIKE_STEPS = ["use", "topology", "rider", "posture", "review"];
-  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john"];
-  const UNAVAILABLE_USES = ["longtail", "folding"];
-  const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
+  let USES = ["road", "gravel", "mtb", "city", "minivelo"];
+  const UNAVAILABLE_USES = ["folding"];
+  let TOPOLOGIES = [];
   const POSTURES = ["aero", "sport", "endurance", "upright"];
   const PROVENANCES = ["self_measured", "assisted", "fitter"];
   const BODY_PROTOCOL = "bikecraft-body-v1";
@@ -191,11 +215,9 @@
     gravel: ["gravel", "diamond", null],
     mtb: ["rigid_mtb", "diamond", null],
     city: ["gravel", "step-through", null],
-    minivelo: ["blank", "diamond", null],
-    tandem: ["gravel", "diamond", "tandem"],
-    long_john: ["gravel", "diamond", "bakfiets"],
+    minivelo: ["minivelo_406", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -273,6 +295,8 @@
     if (Object.keys(changes).length) {
       document = (await execute("project.geometry", { document, changes })).document;
     }
+    if (preset.startsWith("minivelo_") && !(await execute("project.crank_sweep", {document})).passes_minimum)
+      invalid("Minivelo default fails crank and pedal ground clearance");
     const geometry = document.geometry;
     return {
       document,
@@ -326,6 +350,7 @@
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
+      longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
     };
@@ -363,6 +388,13 @@
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
     }
+    if (answers.longtail !== null) {
+      if (answers.use !== "longtail") invalid("Longtail inputs are offered only for a longtail.");
+      plainObject(answers.longtail, "Longtail");
+      for (const value of Object.values(answers.longtail)) {
+        if (typeof value !== "number" || !Number.isFinite(value)) invalid("Invalid longtail input.");
+      }
+    }
     const special = USE_DEFAULTS[answers.use || "gravel"][2];
     if (special && RIDER_ANSWERS.some((key) => answers[key] !== null)) {
       invalid("Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.");
@@ -390,47 +422,40 @@
     return USE_DEFAULTS[values.use || "gravel"][2] ? ["use", "topology", "review"] : BIKE_STEPS;
   }
 
+  let variantDefinitions=[];
   function topologyChanges(choice) {
-    if (choice === "diamond") return null;
-    if (choice === "step-through") return { omit_top_tube: true };
-    if (choice === "mixte") {
-      return {
-        omit_top_tube: true,
-        extra_tubes: [
-          { id: "longherone-destro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 0 }, diameter_mm: 16, wall_mm: 0.8 },
-          { id: "longherone-sinistro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 1 }, diameter_mm: 16, wall_mm: 0.8 },
-        ],
-      };
-    }
-    if (choice === "branched") {
-      return {
-        omit_top_tube: true,
-        omit_down_tube: true,
-        extra_tubes: [
-          { id: "montante-ramo", start: { tube: "bb_shell", fraction: 0.5 }, end: { tube: "trave-principale", fraction: 0.45 }, diameter_mm: 25.4, wall_mm: 1 },
-          { id: "trave-principale", start: { tube: "seat_tube", fraction: 0.7 }, end: { tube: "head_tube", fraction: 0.8 }, diameter_mm: 31.8, wall_mm: 1 },
-        ],
-      };
-    }
-    invalid("Scelta della topologia non valida.");
+    const row=variantDefinitions.find(v=>v.id===choice);
+    if(!row) invalid("Scelta della topologia non valida.");
+    return structuredClone(row.topology);
   }
 
   async function resolveBike(values) {
     const use = values.use || "gravel";
-    const [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    let [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    const familyCatalog = await execute("project.special_frame.catalog", {});
+    const selectedFamily = familyCatalog.families.find(f=>f.id===use && f.apply);
+    if (selectedFamily) {preset=selectedFamily.base_preset; topologyDefault=selectedFamily.default_variant;}
     const topology = values.topology || topologyDefault;
-    let document = (await execute("project.new", { preset, name: values.name })).document;
     const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
-    if (wheel) {
-      const bsd = wheel === "406" ? 406 : 451;
-      document = (await execute("project.geometry", {
-        document,
-        changes: { front_bsd: bsd, rear_bsd: bsd },
-      })).document;
-    }
-    const changes = topologyChanges(topology);
-    if (changes !== null) {
-      document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
+    if (wheel) preset = "minivelo_" + wheel;
+    const specialCatalog = await execute("project.special_frame.catalog", {});
+    const family = specialCatalog.families.find(family => family.id === use && family.apply);
+    let document, longtail = null;
+    if (family) {
+      const payload = {family:use, variant:topology};
+      if (values.name) payload.name = values.name;
+      if (use === "longtail") {
+        const inputs = values.longtail || {};
+        const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
+        payload.configuration = Object.fromEntries(Object.entries(inputs).filter(([key]) => configKeys.includes(key)));
+        payload.geometry = Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key)));
+      }
+      const result = await execute("project.special_frame.apply", payload);
+      document=result.document; longtail=result.longtail || null;
+    } else {
+      document = (await execute("project.new", {preset, name:values.name})).document;
+      const changes = topologyChanges(topology);
+      if (changes !== null) document=(await execute("project.geometry", {document, changes:{topology:changes}})).document;
     }
     const avatar = values.thigh_mm !== null;
     const body = bodyProfile(values);
@@ -456,6 +481,8 @@
     const frame = "assembly_version" in document ? document.frame : document;
     const geometry = frame.geometry;
     const rider = savesRider ? document.rider : null;
+    const minivelo = wheel ? await execute("project.crank_sweep", {document}) : null;
+    if (minivelo && !minivelo.passes_minimum) invalid("Minivelo default fails crank and pedal ground clearance");
     const summary = {
       use,
       preset,
@@ -471,6 +498,8 @@
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: special,
+      ...(longtail === null ? {} : {longtail}),
+      ...(minivelo === null ? {} : {minivelo}),
       reach_mm: geometry.reach,
       stack_mm: geometry.stack,
       front_bsd_mm: geometry.front_bsd,
@@ -480,6 +509,11 @@
   }
 
   async function wizardActionV2(action, draft, answers, move) {
+    const catalog=await execute("project.special_frame.catalog", {});
+    variantDefinitions=catalog.variants;
+    TOPOLOGIES=catalog.variants.map(v=>v.id);
+    USES=["road","gravel","mtb","city","minivelo",...catalog.families.filter(f=>f.apply).map(f=>f.id)];
+    for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:f.study_operation.split('.')[1]];
     let state;
     if (action === "start") {
       if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
@@ -498,7 +532,8 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
-        if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"][2]) {
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"]?.[2]) {
           for (const key of RIDER_ANSWERS) merged[key] = null;
         }
         values = validateBikeAnswers(merged);
@@ -518,7 +553,8 @@
       summary,
       steps: [...steps],
       uses: [...USES],
-      unavailable_uses: [...UNAVAILABLE_USES],
+      unavailable_uses: [...UNAVAILABLE_USES, ...(await execute("project.special_frame.catalog", {})).families.filter(f=>!f.apply).map(f=>f.id)],
+      special_frames: await execute("project.special_frame.catalog", {}),
       next_step: index + 1 < steps.length ? steps[index + 1] : null,
       previous_step: index ? steps[index - 1] : null,
     };
@@ -585,7 +621,7 @@
     try {
       localStorage.setItem(ARCHIVE_KEY, JSON.stringify(state));
     } catch {
-      throw new DemoError(507, "Archivio della demo pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+      throw new DemoError(507, "Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
     }
   }
 
@@ -621,7 +657,7 @@
     const stored = new TextDecoder().decode(raw);
     const bytes = state.entries.reduce((total, row) => total + new TextEncoder().encode(row.document).length, 0);
     if (state.entries.length >= ARCHIVE_MAX_ENTRIES || bytes + raw.length > ARCHIVE_MAX_BYTES) {
-      throw new DemoError(507, "Archivio della demo pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+      throw new DemoError(507, "Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
     }
     const row = {
       sequence: state.next_sequence,
@@ -677,12 +713,11 @@
     return { entry: archiveEntry(row), document };
   }
 
-  // --- Explicitly unavailable host features --------------------------------
-  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile nella demo statica. Usa la versione locale di Studio.";
-  const HOST_MESSAGE = "Funzione del servizio locale non disponibile nella demo statica. Usa la versione completa di BikeCraft.";
-  const IMPORT_MESSAGE = "Importazione BCAD/CSV non disponibile nella demo statica. Apri un progetto JSON oppure usa la versione completa.";
-  const SPECIAL_MESSAGE = "Studi tandem, long-john, motore/batteria e beam non disponibili nella demo statica.";
-  const SHARE_MESSAGE = "Archivio condiviso e pubblico non disponibile nella demo statica.";
+  // --- Not part of the online edition ----------------------------------------
+  // Studio hides these controls (bootstrap capabilities); the answers below
+  // are the explicit failure for any caller that still reaches a route.
+  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile in BikeCraft online. Usa l'edizione self-hosted o desktop.";
+  const SHARE_MESSAGE = "Archivio condiviso e pubblico non disponibile in BikeCraft online: richiede un servizio relay. L'archivio locale del browser resta disponibile.";
 
   const DISABLED = {
     "/api/build": CAD_MESSAGE,
@@ -692,13 +727,7 @@
     "/api/build/retry": CAD_MESSAGE,
     "/api/freecad-build": CAD_MESSAGE,
     "/api/step-build": CAD_MESSAGE,
-    "/api/beam-build": SPECIAL_MESSAGE,
-    "/api/beam-document": SPECIAL_MESSAGE,
-    "/api/tandem-document": SPECIAL_MESSAGE,
-    "/api/bakfiets-document": SPECIAL_MESSAGE,
-    "/api/power-unit-document": SPECIAL_MESSAGE,
-    "/api/import-bcad": IMPORT_MESSAGE,
-    "/api/import-csv": IMPORT_MESSAGE,
+    "/api/beam-build": CAD_MESSAGE,
     "/api/shared-archive/search": SHARE_MESSAGE,
     "/api/shared-archive/fetch": SHARE_MESSAGE,
     "/api/public-archive/search": SHARE_MESSAGE,
@@ -726,6 +755,28 @@
     if (path === "/api/archive/save") return jsonResponse(200, await archiveSave(payload));
     if (path === "/api/archive/list") return jsonResponse(200, archiveList(payload));
     if (path === "/api/archive/get") return jsonResponse(200, archiveGet(payload));
+    if (path === "/api/import-csv" || path === "/api/import-bcad") {
+      const imports = await hostModule("host-imports.js");
+      const imported = path === "/api/import-csv"
+        ? await imports.importCsv(payload, execute)
+        : await imports.importBcad(payload, execute);
+      return jsonResponse(200, { ...(await preview(imported.document, payload.view || "side")), import_report: imported.report });
+    }
+    if (["/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"].includes(path)) {
+      const studies = await hostModule("host-studies.js");
+      const handler = {
+        "/api/tandem-document": studies.tandemDocument,
+        "/api/bakfiets-document": studies.bakfietsDocument,
+        "/api/power-unit-document": studies.powerUnitDocument,
+        "/api/beam-document": studies.beamDocument,
+      }[path];
+      return jsonResponse(200, await handler(payload, execute));
+    }
+    if (path === "/api/special-frame-catalog") return jsonResponse(200,await execute("project.special_frame.catalog",payload));
+    if (path === "/api/special-frame") {
+      const {document}=await execute("project.special_frame.apply",payload);
+      return jsonResponse(200,await preview(document,"side"));
+    }
     if (path === "/api/new") {
       const preset = payload.preset ?? "blank";
       const name = payload.name ?? null;
@@ -758,8 +809,9 @@
     try {
       return await handleApi(path, (init.method || "GET").toUpperCase(), init.headers, input, init);
     } catch (error) {
-      if (error instanceof DemoError) return failure(error.status, error.message, error.code);
-      return failure(500, "Errore della demo statica. Ricarica la pagina.", "static_error");
+      // DemoError and the errors of the host modules carry an HTTP-like status.
+      if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code);
+      return failure(500, "Errore di BikeCraft online. Ricarica la pagina.", "static_error");
     }
   };
 
@@ -776,6 +828,18 @@
   Object.setPrototypeOf(StaticDemoWorker, NativeWorker);
   window.Worker = StaticDemoWorker;
 
+  // One compact, dismissible note states what this edition keeps local and
+  // what it leaves to the editions with a CAD toolchain. It follows Studio's
+  // language and stores nothing: closing it lasts for this page view.
+  const NOTE = {
+    it: ["Calcolo e progetti restano in questo browser: salva il JSON per conservarli. Generazione 3D e CAD sono nelle edizioni self-hosted e desktop.", "Privacy e dati locali", "Chiudi questa nota"],
+    en: ["Calculation and projects stay in this browser: save the JSON to keep them. 3D and CAD generation are in the self-hosted and desktop editions.", "Privacy and local data", "Close this note"],
+    fr: ["Le calcul et les projets restent dans ce navigateur : enregistrez le JSON pour les conserver. La génération 3D et CAO se trouve dans les éditions auto-hébergée et bureau.", "Confidentialité et données locales", "Fermer cette note"],
+    de: ["Berechnung und Projekte bleiben in diesem Browser: Speichern Sie die JSON-Datei, um sie zu behalten. 3D- und CAD-Erzeugung gibt es in der selbst gehosteten und der Desktop-Edition.", "Datenschutz und lokale Daten", "Diesen Hinweis schließen"],
+    es: ["El cálculo y los proyectos permanecen en este navegador: guarda el JSON para conservarlos. La generación 3D y CAD está en las ediciones autoalojada y de escritorio.", "Privacidad y datos locales", "Cerrar esta nota"],
+    pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. A geração 3D e CAD está nas edições auto-hospedada e desktop.", "Privacidade e dados locais", "Fechar esta nota"],
+  };
+
   function installBanner() {
     if (document.getElementById("static-demo-banner")) return;
     const banner = document.createElement("aside");
@@ -783,13 +847,31 @@
     banner.className = "static-demo-banner";
     banner.setAttribute("role", "note");
     const title = document.createElement("strong");
-    title.textContent = "Demo statica";
+    title.textContent = "BikeCraft online";
     const detail = document.createElement("span");
-    detail.textContent = " Modifiche e anteprima restano nel browser. 3D/CAD, import BCAD/CSV, archivi condivisi e studi tandem/long-john non sono inclusi.";
     const privacy = document.createElement("a");
     privacy.href = new URL("privacy.html", document.baseURI).href;
-    privacy.textContent = "Privacy e dati locali";
-    banner.append(title, detail, document.createElement("br"), privacy);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "static-demo-banner-close";
+    close.textContent = "\u00d7";
+    close.addEventListener("click", () => {
+      observer.disconnect();
+      banner.remove();
+    });
+    const translate = () => {
+      const language = (document.documentElement.lang || "it").slice(0, 2).toLowerCase();
+      const [text, privacyLabel, closeLabel] = NOTE[language] ?? NOTE.en;
+      banner.lang = NOTE[language] ? language : "en";
+      detail.textContent = text;
+      privacy.textContent = privacyLabel;
+      close.setAttribute("aria-label", closeLabel);
+      close.title = closeLabel;
+    };
+    const observer = new MutationObserver(translate);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    translate();
+    banner.append(close, title, detail, document.createElement("br"), privacy);
     document.body.prepend(banner);
   }
 

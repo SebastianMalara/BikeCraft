@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+// Real entry-point equality and active-project save/reopen for the shared catalog.
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const os=require('node:os');
+const {chromium}=require('playwright');
+const url=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773/';
+const artifacts=process.env.BIKECRAFT_UX_ARTIFACTS||'build/special-frames';
+async function exercise(page,label){
+ const keyboard=label==='keyboard';
+ const activate=locator=>keyboard?locator.press('Enter'):locator.click();
+ const check=locator=>keyboard?locator.press('Space'):locator.check();
+ const choose=async(locator,value)=>{if(!keyboard)return locator.selectOption(value);
+  // Native macOS headless selects support type-ahead; allow its previous buffer to expire.
+  const option=locator.locator('option[value="'+value+'"]');await page.waitForTimeout(1100);
+  await locator.press((await option.textContent()).trim()[0]);
+  assert.equal(await locator.inputValue(),value,'Keyboard selects requested variant');};
+ page.setDefaultTimeout(90000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};});});
+ await page.goto(url);await page.locator('#save:enabled').waitFor();
+ const read=()=>page.evaluate(()=>structuredClone(window.specialQA));
+ const initial=(await read()).document;
+ const openTopology=async()=>{
+  const panel=page.locator('#panel-topology');
+  if(!await panel.evaluate(e=>e.open))await panel.locator('summary').first().press('Enter');
+  else if(!await panel.evaluate(e=>e.classList.contains('palette-front')))await panel.locator('..').locator('.slot-label').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#panel-topology').classList.contains('palette-front'));
+ };
+ const changed=async n=>{await page.waitForFunction(n=>window.specialQA.sequence>n,n);await page.locator('#save:enabled').waitFor();};
+ const next=async step=>{await activate(page.locator('#bike-wizard-next'));await page.locator('#bike-wizard-'+step).waitFor({state:'visible'});};
+ const catalog=await page.evaluate(async()=>{const p=await(await fetch('/api/project')).json();return(await fetch('/api/special-frame-catalog',{method:'POST',headers:{'Content-Type':'application/json','X-BikeCraft-Token':p.token},body:'{}'})).json();});
+ for(const family of catalog.families.filter(f=>f.apply))for(const variant of family.variants){
+  await page.locator('#open-bike-wizard').press('Enter');await page.locator('#bike-wizard-use').waitFor({state:'visible'});
+  await check(page.locator(`input[name="bike-use"][value="${family.id}"]`));await next('topology');
+  await check(page.locator(`input[name="bike-topology"][value="${variant}"]`));
+  if(family.capabilities.supports_rider){await next('rider');await next('posture');}
+  await next('review');const beforeWizard=(await read()).sequence;
+  await activate(page.locator('#bike-wizard-confirm'));await page.locator('#bike-wizard').waitFor({state:'hidden'});await changed(beforeWizard);
+  if(family.id!=='longtail'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
+  const wizard=(await read()).document;
+  await openTopology();const selectionBefore=await read();await choose(page.locator(`[data-special-variant="${family.id}"]`),variant);
+  await page.locator('#save:enabled').waitFor();assert.equal((await read()).sequence,selectionBefore.sequence,'Selecting a special variant makes no project transaction');
+  const before=(await read()).sequence;
+  await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));await changed(before);
+  const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
+  const svg=await page.locator('#drawing').innerHTML();
+  if(family.id==='tandem'){assert.ok(await page.locator('#drawing [data-special-member]').count()>10);assert.ok(await page.locator('#attach-drivetrain').isDisabled());}
+  if(family.id==='long_john')assert.ok(svg.includes('bakfiets_front_head'));
+  if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
+  const prefix=path.join(artifacts,`${family.id}-${variant}-${label}`);
+  await fs.writeFile(prefix+'.json',JSON.stringify(topology,null,2));
+  while(await page.locator('.inspector-section[open]').count())await page.locator('.inspector-section[open].palette-front > summary').press('Enter');
+  await page.locator('#drawing').screenshot({path:prefix+'.png'});
+  const [download]=await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);await download.saveAs(prefix+'-saved.json');
+  const n=(await read()).sequence;await page.locator('#file').setInputFiles(path.resolve(prefix+'-saved.json'));await changed(n);
+  assert.deepEqual((await read()).document,topology,'Actual file download/reopen');
+  assert.equal(await page.locator('#drawing').innerHTML(),svg,'Reopened drawing exact');
+  console.log(`PASS ${label} ${family.id}/${variant}: wizard = Topology = reopened`);
+ }
+ await openTopology();
+ for(const family of catalog.families.filter(f=>!f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isDisabled(),family.id+' study-only');
+ // Application is one undo step and can be redone without losing the graph.
+ const beforeUndo=(await read()).document;
+ await choose(page.locator('[data-special-variant="longtail"]'),'diamond');let n=(await read()).sequence;
+ await activate(page.locator('[data-special-apply="longtail"]:enabled'));await changed(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
+ n=(await read()).sequence;await page.locator('#undo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,beforeUndo);
+ n=(await read()).sequence;await page.locator('#redo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,afterApply);
+ if(label==='desktop'){
+  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805],['long_john','bakfiets','front_offset_x_mm',800]]){
+   await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');let n=(await read()).sequence;
+   await page.locator(`[data-special-apply="${family}"]`).click();await changed(n);
+   await page.locator(`[data-special-family="${family}"] button`).nth(1).click();
+   await page.locator(`#${prefix}-apply-project:enabled`).waitFor();
+   const input=page.locator(`#${prefix}-dialog label`).filter({has:page.locator(`[data-l10n="special.${prefix}.${key}"]`)}).locator('input');
+   await input.fill(String(value));await page.locator(`#${prefix}-calculate`).click();await page.locator(`#${prefix}-apply-project:enabled`).waitFor();
+   n=(await read()).sequence;await page.locator(`#${prefix}-apply-project`).click();await page.locator(`#${prefix}-dialog`).waitFor({state:'hidden'});await changed(n);
+   assert.equal((await read()).document.special_frame.configuration[key],value,'Family configuration persisted by canonical apply');
+  }
+ }
+ if(label==='desktop'){
+  const locked=structuredClone(initial);locked.constraints.frame_locked=true;
+  const dimensionLocked=structuredClone(initial);dimensionLocked.constraints.locked_fields=['reach'];
+  const mounted=JSON.parse(await fs.readFile(path.join(__dirname,'../examples/gravel-seating.json'),'utf8'));
+  for(const [name,doc]of[['locked',locked],['dimension-locked',dimensionLocked],['mounted',mounted]]){
+   const file=path.join(artifacts,'refuse-'+name+'.json');await fs.writeFile(file,JSON.stringify(doc));let n=(await read()).sequence;
+   await page.locator('#file').setInputFiles(path.resolve(file));await changed(n);const before=(await read()).document;
+   await openTopology();for(const family of catalog.families.filter(f=>f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isDisabled(),name+' refuses '+family.id);
+   assert.deepEqual((await read()).document,before);console.log('PASS UI replacement refusal '+name);
+  }
+ }
+ if(label==='desktop'){
+  for(const locale of ['it','en','de','es','fr','pt']){
+   await page.locator('#open-preferences').click();await page.locator('#preferences-ui-language').selectOption(locale);await page.locator('#preferences-save').click();await page.locator('#preferences-dialog').waitFor({state:'hidden'});
+   await openTopology();for(const family of catalog.families){const card=page.locator(`[data-special-family="${family.id}"]`);assert.equal(await card.locator('select').getAttribute('aria-label'),await card.locator('h4').innerText(),locale+' accessible family name');}const text=await page.locator('#special-frames').innerText();assert.ok(!/special\.catalog\.|bikeWizard\.|topology\.preset\./.test(text),locale+' translated catalog');
+   await page.screenshot({path:path.join(artifacts,'catalog-'+locale+'.png')});
+  }
+ }
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No horizontal page overflow');
+ assert.deepEqual(errors,[]);
+}
+module.exports={exercise};
+if(require.main===module)(async()=>{
+ await fs.mkdir(artifacts,{recursive:true});
+ if(process.argv.includes('--zoom')){
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'bikecraft-special-zoom-'));
+  const context=await chromium.launchPersistentContext(profile,{channel:'chrome',viewport:null,headless:false,locale:'it-IT',acceptDownloads:true,args:['--window-size=1440,1000']});
+  try{const page=context.pages()[0];await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof window.chrome?.settingsPrivate?.setDefaultZoom==='function');
+   const before=await page.evaluate(()=>[innerWidth,devicePixelRatio]);await page.evaluate(()=>new Promise(r=>window.chrome.settingsPrivate.setDefaultZoom(2,r)));
+   await exercise(page,'zoom200');assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[Math.floor(before[0]/2),before[1]*2]);console.log('PASS special frames real Chrome zoom 200%');
+  }finally{await context.close();await fs.rm(profile,{recursive:true,force:true});}return;
+ }
+ const browser=await chromium.launch();
+ try{for(const [label,width,height]of(process.argv.includes('--keyboard')?[['keyboard',1366,768]]:process.argv.includes('--desktop')?[['desktop',1366,768]]:[['desktop',1366,768],['mobile',390,844],['reflow',720,500]])){const page=await browser.newPage({viewport:{width,height},acceptDownloads:true,locale:'it-IT'});try{await exercise(page,label);}finally{await page.close();}}}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

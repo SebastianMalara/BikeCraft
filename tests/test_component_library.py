@@ -244,10 +244,10 @@ def test_disc_brake_preset_creation_invalid_inputs_and_rim_rejection(engine):
     added=call(engine,'component.apply',{'document':original,'slot':'brake_front','preset':item})
     assert any('installation assumptions' in warning for warning in added['warnings'])
     doc=added['document']
-    assert doc['brakes']['front']['caliper_angle_deg']==125 and doc['brakes']['front']['adapter'] is True
+    assert doc['brakes']['front']['caliper_angle_deg'] is None and doc['brakes']['front']['adapter'] is True
     assert doc['brakes']['rear'] is None
     rear=call(engine,'component.apply',{'document':doc,'slot':'brake_rear','preset':item})['document']
-    assert rear['brakes']['front']==doc['brakes']['front'] and rear['brakes']['rear']['caliper_angle_deg']==55
+    assert rear['brakes']['front']==doc['brakes']['front'] and rear['brakes']['rear']['caliper_angle_deg'] is None
     invalid=copy.deepcopy(item);invalid['parameters']['rotor_diameter_mm']=50
     call(engine,'component.validate',{'preset':invalid},ok=False)
     rim=call(engine,'assembly.brakes',{'document':original,'changes':{'rear':{'kind':'rim'}}})['document']

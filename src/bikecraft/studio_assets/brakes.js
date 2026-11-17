@@ -312,6 +312,18 @@ export function bindBrakes(parent, editSide) {
       }
     }
     numbers(grid, primary, inputs);
+    const automatic = document.createElement("input");
+    automatic.type = "checkbox";
+    automatic.id = `brake-${side}-automatic`;
+    const automaticLabel = document.createElement("label");
+    automaticLabel.className = "choice";
+    const automaticText = document.createElement("span");
+    bindMessage(automaticText, "brake.automaticPlacement");
+    automaticLabel.append(automatic, automaticText);
+    grid.prepend(automaticLabel);
+    const angleHelp = document.createElement("p");
+    bindMessage(angleHelp, "brake.automaticHelp");
+    grid.append(angleHelp);
     numbers(dimensionGrid, advanced, inputs);
     const caliperDetails = disclosure("brake.caliperEnvelope");
     const caliperGrid = document.createElement("div");
@@ -367,13 +379,15 @@ export function bindBrakes(parent, editSide) {
     actions.append(button);
     details.append(editor, rimEditor, actions);
     panel.append(details);
-    const record = {details, dimensions, rimDimensions, button, kind, inputs, rimInputs, caliperInputs, metric, rimMetric, bridgeMount, current: null};
+    const record = {details, dimensions, rimDimensions, button, kind, inputs, rimInputs, caliperInputs, metric, rimMetric, bridgeMount, automatic, current: null};
     const spacing = rimInputs.get("boss_spacing_mm");
     function availability() {
       const active = record.current && (record.current.kind ?? "disc") === kind.value;
       editor.hidden = !active || kind.value !== "disc";
       rimEditor.hidden = !active || kind.value !== "rim";
       for (const input of inputs.values()) input.disabled = editor.hidden;
+      automatic.disabled = editor.hidden;
+      inputs.get("caliper_angle_deg").disabled ||= automatic.checked;
       for (const input of rimInputs.values()) input.disabled = rimEditor.hidden;
       for (const input of caliperInputs.values()) input.disabled = editor.hidden;
       spacing.parentElement.hidden = rimMount.value !== "cantilever";
@@ -385,6 +399,10 @@ export function bindBrakes(parent, editSide) {
       }
     }
     record.availability = availability;
+    automatic.addEventListener("input", () => {
+      availability();
+      editSide(side, {caliper_angle_deg: automatic.checked ? null : inputs.get("caliper_angle_deg").valueAsNumber});
+    });
     kind.addEventListener("input", (event) => {
       availability();
       if (!record.current) event.stopPropagation();
@@ -404,6 +422,7 @@ export function bindBrakes(parent, editSide) {
       for (const [side, record] of Object.entries(sides)) {
         const current = settings?.[side] ?? null;
         record.current = current;
+        record.automatic.checked = current?.caliper_angle_deg == null;
         if (current || resetInputs) record.kind.value = current?.kind ?? "disc";
         const action = current ? "brake.remove" : "brake.add";
         bindMessage(record.button, action);
@@ -411,7 +430,7 @@ export function bindBrakes(parent, editSide) {
         if (resetInputs || !current || current.kind === "rim") record.dimensions.open = false;
         if (resetInputs || current?.kind !== "rim") record.rimDimensions.open = false;
         for (const [key, input] of [...record.inputs, ...record.rimInputs]) {
-          const value = String(current?.[key] ?? "");
+          const value = String((key === "caliper_angle_deg" ? current?.[key] ?? resolved?.sides[side]?.caliper_angle_deg : current?.[key]) ?? "");
           if (input.value !== value || input.validity.badInput) input.value = value;
         }
         const caliper = current?.caliper_envelope ?? {radial_length_mm:16, cheek_thickness_mm:6, tangential_width_mm:34};
@@ -443,6 +462,8 @@ export function bindBrakes(parent, editSide) {
           continue;
         }
         if (currentKind === "disc") {
+          const angle = record.automatic.checked ? null : record.inputs.get("caliper_angle_deg").valueAsNumber;
+          if (angle !== record.current.caliper_angle_deg) (changes[side] ??= {}).caliper_angle_deg = angle;
           const previous = record.current.caliper_envelope ?? {radial_length_mm:16, cheek_thickness_mm:6, tangential_width_mm:34};
           const next = Object.fromEntries([...record.caliperInputs].map(([key,input]) => [key,input.valueAsNumber]));
           if (Object.keys(next).some(key => next[key] !== previous[key])) (changes[side] ??= {}).caliper_envelope = next;

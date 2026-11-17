@@ -72,7 +72,7 @@ function draw(svg, result) {
   svg.replaceChildren(nodes.pop(),...nodes);
 }
 
-export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad}) {
+export function bindTandem({entry, dialog, currentDocument, request, download, build, validateStudy, bindFreecad, applyProject}) {
   const get = name => dialog.querySelector("#tandem-" + name);
   const form = dialog.querySelector("form");
   const connectivity = bindStudyConnectivity(get, "tandem.connectivity");
@@ -99,9 +99,14 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   let result;
   let stale = true;
 
+  // The core reports connectivity only for geometry accepted by the tandem
+  // compiler. Saving a study preflights that same compiler, so every action
+  // must use this result rather than the presence of a drawing alone.
+  const supported = () => ready && Boolean(result?.frame_connectivity)
+    && !snapshot?.assembly_version && currentAtOpen === currentDocument() && !stale;
+
   const syncFreecad = bindFreecad({dialog, get, validateStudy, current: () => {
-    if (!ready || !result || snapshot?.assembly_version || currentAtOpen !== currentDocument()
-        || stale || !result.frame_connectivity) return null;
+    if (!supported()) return null;
     return {result, blocked:pending, payload:{document:snapshot, configuration:result.configuration}};
   }});
 
@@ -114,11 +119,13 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     connectivity.sync(result?.frame_connectivity, stale || changed);
     get("export").disabled = pending || !result || stale;
     get("study-file").disabled = !ready || pending;
-    get("study-save").disabled = !ready || pending || !result || stale || Boolean(snapshot?.assembly_version) || currentAtOpen !== currentDocument();
+    get("study-save").disabled = pending || !supported();
+    get("apply-project").hidden=!snapshot?.special_frame || snapshot!==currentAtOpen;
+    get("apply-project").disabled=get("study-save").disabled;
+
     const frameOnly = Boolean(snapshot?.assembly_version);
     get("build-frame-only").hidden = !frameOnly;
-    get("build").disabled = !buildReady || frameOnly || currentAtOpen !== currentDocument()
-      || pending || !result || stale;
+    get("build").disabled = !buildReady || pending || !supported();
     bindMessage(get("status"), pending ? "special.tandem.pending" : !ready ? "special.waiting" : "");
   }
 
@@ -184,6 +191,11 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     ticket++; pending = false;
     snapshot = currentDocument();
     currentAtOpen = snapshot;
+    if(snapshot?.special_frame?.family==="tandem") {
+      configuration=snapshot.special_frame.configuration;
+      for(const [key,input] of fields){input.value=configuration[key];input.disabled=false;}
+    }
+
     bindMessage(get("study-source"), "tandem.study.current");
     result = undefined;
     get("result").hidden = true;
@@ -192,6 +204,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     dialog.showModal();
     (configuration ? fields.get("boom_x_mm") : get("calculate")).focus();
     if (form.checkValidity()) calculate();
+  });
+  get("apply-project").addEventListener("click",async()=>{
+    if(!get("apply-project").disabled && applyProject && await applyProject(snapshot,result.configuration)) dialog.close();
   });
   get("close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",()=>{
@@ -223,7 +238,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     } finally { if (mine === ticket) { pending = false; sync(); } }
   });
   get("study-save").addEventListener("click", async () => {
-    if (pending || !result || stale || snapshot?.assembly_version || currentAtOpen !== currentDocument()) return;
+    if (pending || !supported()) return;
     const mine = ++ticket, frame = snapshot, main = currentDocument(), config = result.configuration;
     pending = true; bindMessage(get("error"), ""); sync();
     try {
@@ -236,6 +251,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
   });
   get("export").addEventListener("click",()=>download(JSON.stringify(configuration,null,2)+"\n","application/json","studio-tandem.json"));
   get("build").addEventListener("click", () => {
+    if (!buildReady || pending || !supported()) return;
     dialog.close();
     build({configuration:result.configuration}, snapshot);
   });

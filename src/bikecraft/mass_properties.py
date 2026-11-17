@@ -176,7 +176,7 @@ def snapshot(document, identifier):
         result['generator_revisions']['rear_derailleur'] = '0.1.0'
     if identifier in ('front_brake', 'rear_brake'):
         result['brake'] = data['brakes'][identifier.removesuffix('_brake')]
-        result['generator_revisions']['brakes'] = '0.1.0'
+        result['generator_revisions']['brakes'] = '0.2.0'
     if identifier == 'accessory_mounts':
         result['accessories'] = data['accessories']
         if any(mount['tube'].startswith('fork_') for mount in data['accessories']):

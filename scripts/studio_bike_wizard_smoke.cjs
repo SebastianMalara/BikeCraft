@@ -109,7 +109,7 @@ async function exercise(page, label) {
   await page.keyboard.press('Enter');
   await step(page, 'use');
   assert.equal(await page.locator('#bike-wizard-step').evaluate(e => e === document.activeElement), true, 'focus on step');
-  for (const use of ['longtail', 'folding']) {
+  for (const use of ['folding']) {
     const input = page.locator(`input[name="bike-use"][value="${use}"]`);
     assert.equal(await input.isDisabled(), true, use + ' unavailable');
     const reason = await input.locator('xpath=..').innerText();
@@ -177,7 +177,7 @@ async function exercise(page, label) {
   await step(page, 'use');
   await page.locator('input[name="bike-use"][value="minivelo"]').check();
   await page.locator('#bike-wizard-minivelo').waitFor({state: 'visible'});
-  assert.match(await page.locator('#bike-wizard-minivelo').innerText(), /non è una bici pieghevole/);
+  assert.match(await page.locator('#bike-wizard-minivelo').innerText(), /non pieghevole/);
   await page.locator('input[name="bike-wheel"][value="451"]').check();
   await next(page, 'topology'); await next(page, 'rider'); await next(page, 'posture'); await next(page, 'review');
   assert.equal(await page.locator('#bike-wizard-review-minivelo').isVisible(), true);

@@ -179,7 +179,58 @@ Lo studio longtail parte dal **preset 26″ / 20″** (la fixture 559/406) oppur
 
 Il risultato mostra la vista laterale 2D con interasse, quota del piano all'asse e sbalzo, più interasse, lunghezza con il piano, distanza ruota–piano con stato testuale (libera, sotto il minimo, interferenza), altezza BB, avancorsa e inclinazione a terra. **Salva studio longtail** scarica `{"longtail_study_version": 1, "document": …, "configuration": …}`; **Apri studio longtail** lo ricontrolla e ricalcola. **Scarica vista SVG** esporta il disegno mostrato. Lo studio non è una topologia del telaio, non entra nel progetto e non genera CAD o verifiche strutturali.
 
-Nella demo web statica Longtail funziona interamente nel motore WebAssembly. Tandem e Long John restano elencati ma disattivati con la nota «Disponibile nella copia locale di Studio», perché validazione, salvataggio e CAD dei loro studi richiedono il servizio locale.
+Nell’edizione online Longtail funziona interamente nel motore WebAssembly, come Tandem e Long John: i loro documenti di studio sono convalidati e salvati nel browser, mentre il CAD resta alle edizioni self-hosted e desktop.
+
+## Progetto longtail dal wizard
+
+Il wizard bici offre ora **Longtail** e usa la fixture 559/406 come base. A
+differenza del dialogo di studio descritto sopra, la conferma crea il progetto
+attivo: `geometry.longtail` conserva la configurazione del piano e del carico,
+`rear_triangle` dichiara foderi e piastre, e `topology` conserva quattro nodi e
+sei membri della coda. I due longheroni e le due traverse formano il piano
+nominale; due sostegni terminano sui longheroni e partono da membri materiali
+del carro. Gli attacchi dei quattro foderi e quelli alle piastre sono espliciti.
+Non vengono collegati membri mediante il solo datum dell'asse.
+
+Wizard e Topologia ora usano `project.special_frame.apply` con famiglia
+`longtail`, che riusa questa stessa costruzione materiale e il solver di luce.
+[Catalogo e contratto comune](special-frames.md).
+
+`project.longtail.apply` è l'operazione comune nativa/WASM. Accetta un documento
+facoltativo (in assenza usa la fixture), modifiche `configuration`, modifiche
+`geometry` limitate ai campi del wizard e una `topology` anteriore facoltativa.
+Restituisce il documento e il riepilogo `longtail`: input risolti, identificativi
+dei membri, stato di connettività e luce del piano. Riapplicare l'operazione
+rigenera i membri riservati `longtail-*`; i documenti senza longtail non cambiano.
+Il piano interamente davanti al BB, le interferenze e la luce sotto il minimo
+sono rifiutati senza cambiare l'input. Spessori sotto 6 mm restano ammessi nello
+studio d'inviluppo, ma non nel progetto con tubi.
+
+La vista attiva e gli export di disegno riusano i membri del documento telaio.
+Ogni risoluzione di un progetto longtail ricontrolla la posizione e la luce minima
+ruota-piano con lo stesso minimo analitico dello studio. Sono comprese le modifiche
+alle quote generali, alle ruote e agli pneumatici; negli assiemi si usano le ruote
+montate effettive. Un conflitto o una luce sotto il minimo rifiuta la modifica
+senza sostituire il progetto valido. Anche disegni, officina e CAD rifiutano un
+progetto modificato esternamente che non supera questo controllo.
+
+L'officina include lunghezze nominali dei sei tubi della coda e dodici datums
+per gli estremi, compresi gli attacchi dei sostegni ai foderi e ai longheroni.
+Il cambio origine e l'inclinazione del banco trasformano anche questi datums;
+i CSV conservano gli stessi identificativi. Lo studio laterale usa i foderi
+dichiarati e i tubi aggiuntivi senza duplicare il carro con proxy.
+
+Gli export SVG, PNG, tavole PDF e DXF includono la coda. FreeCAD e SolidCraft
+sono verificati con salvataggio e riapertura nativa e reimportazione STEP in mm
+per i quattro anteriori del wizard: diamante 17 corpi, step-through 16, mixte 18,
+ramificato 17. Le traverse perpendicolari alla vista laterale restano solidi 3D;
+la loro proiezione puntiforme viene omessa dallo schizzo di riferimento CAD.
+Il piano è un'intelaiatura tubolare nominale, senza superficie piena, giunti
+sagomati, saldature o qualifica strutturale. Il controllo ruota-piano non certifica
+gli altri ingombri o le interfacce reali. Lo studio separato continua a funzionare
+come prima e non applica modifiche al progetto.
+
+Prove e limiti: [verifica milestone 2](../verification/longtail-wizard-m2-2026-11-16.md).
 
 ## Prove
 

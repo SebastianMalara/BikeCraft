@@ -101,6 +101,8 @@ pub struct FrameSpec {
     pub rear_triangle: Option<crate::rear_triangle::RearTriangle>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub topology: Option<crate::topology::FrameTopology>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub longtail: Option<crate::longtail::Configuration>,
     pub source_id: String,
 }
 impl Default for FrameSpec {
@@ -153,6 +155,7 @@ impl Default for FrameSpec {
             seat_sleeve_lower: None,
             rear_triangle: None,
             topology: None,
+            longtail: None,
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -177,6 +180,7 @@ impl FrameSpec {
     }
 
     pub fn validate(&self) -> CoreResult<()> {
+        crate::longtail_project::validate(self)?;
         for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
             .into_iter()
             .flatten()
@@ -201,7 +205,11 @@ impl FrameSpec {
                 let Some(host) = &stay.start_host else {
                     continue;
                 };
-                let Some(topology) = self.topology.as_ref().filter(|t| t.omit_seat_tube) else {
+                let Some(topology) = self
+                    .topology
+                    .as_ref()
+                    .filter(|t| t.omit_seat_tube || self.longtail.is_some())
+                else {
                     return Err(CoreError::validation(format!(
                         "{role}: A stay start host requires a seat-tube-less topology"
                     )));
@@ -216,6 +224,7 @@ impl FrameSpec {
                 let supported = match host.tube.as_str() {
                     "head_tube" | "bb_shell" => true,
                     "down_tube" => self.has_down_tube(),
+                    "seat_tube" => self.longtail.is_some() && !topology.omit_seat_tube,
                     id => topology.has_extra_tube(id),
                 };
                 if !supported {

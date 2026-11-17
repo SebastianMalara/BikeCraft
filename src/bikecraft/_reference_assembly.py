@@ -61,7 +61,7 @@ def resolve_assembly(document, *, geometry=None):
         "front_end": front_end,
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": drivetrain,
-        "brakes": resolve_brakes(document.brakes, geometry, document.wheels),
+        "brakes": resolve_brakes(document.brakes, geometry, document.wheels, front_end),
         "mass_properties": resolve_mass_properties(document, geometry),
         "geometry": geometry,
         "wheels": wheels,

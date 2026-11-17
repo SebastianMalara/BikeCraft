@@ -1,9 +1,13 @@
-# Demo statica di BikeCraft Studio
+# Bundle statico di BikeCraft Studio
 
-Questo pacchetto permette di provare Studio senza il servizio Python e senza
-generazione 3D. Il browser esegue il motore Rust in WebAssembly dentro il Worker
-reale di Studio; un adattatore statico sostituisce solo il confine HTTP con il
-servizio locale.
+Questo pacchetto è l'edizione online di BikeCraft: Studio senza il servizio
+Python e senza generazione 3D. Il browser esegue il motore Rust in WebAssembly
+dentro il Worker reale di Studio; un host nella pagina sostituisce solo il
+confine HTTP con il servizio locale. Edizioni, inventario del confine,
+pubblicazione su Cloudflare e CI/CD sono in [online.md](online.md); qui restano
+i dettagli di build, guida e privacy del bundle. Verifica e rilascio si eseguono
+in locale con `python3 scripts/release_online.py` (`--no-deploy` per la sola
+verifica); il workflow GitHub è dormiente, avviabile solo a mano.
 
 La build registra in `manifest.json` il commit corrente del checkout. Per
 bloccare una revisione specifica usare `--expect-commit <sha>`; la prima
@@ -22,23 +26,24 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
   immagini), component library e preferenze locali.
 - Guida utente italiana (`guide.html`) con indice interno, link Aiuto
   nell'header generato e rimando alla pagina Privacy.
-- Studio longtail (Topologia → Studi di telai speciali): calcolo
-  `project.longtail` nel motore WebAssembly, disegno 2D, salvataggio e
-  riapertura del file dello studio.
+- Import BCAD e CSV: file letti nel browser, quote calcolate dal motore.
+- Studi tandem, long john, longtail e motore/batteria (Topologia → Studi di
+  telai speciali, Trasmissione): calcolo nel motore WebAssembly, disegno
+  2D, salvataggio e riapertura del documento dello studio. Studio beam:
+  apertura e verifica del documento.
 
 ## Che cosa non è incluso
 
-Le funzioni che richiedono il servizio locale rispondono con un errore esplicito
-e un messaggio in italiano; non restituiscono un risultato simulato.
+Ciò che richiede una catena CAD non fa parte dell'edizione: Studio legge le
+capacità dal bootstrap e non disegna quei controlli. Gli archivi condivisi
+richiedono un servizio relay che il bundle non ha.
 
-| Funzione | Comportamento nella demo |
+| Funzione | Comportamento nel bundle |
 | --- | --- |
-| Generazione 3D, SolidCraft/STEP, anteprima CAD | Controlli nascosti; le API rispondono `501 static_unavailable`. |
-| Export FreeCAD | Controlli nascosti; API `501`. |
-| Import BCAD e CSV | API `501`; usare Apri progetto JSON. |
-| Archivi condivisi, pubblici, relay | Nascosti; API `501`. |
-| Studi tandem, long-john, motore/batteria, beam | API `501`; in Topologia Tandem e Long John sono disattivati con la nota «Disponibile nella copia locale di Studio». Il wizard può mostrare le voci tandem/long-john ma la conferma fallisce in modo esplicito. |
-| Archivio progetti remoto | Sostituito da localStorage: massimo 24 revisioni e 4 MB. |
+| Generazione 3D, SolidCraft/STEP, anteprima CAD | Controlli assenti; le API rispondono `501 static_unavailable` a un chiamante rimasto indietro. |
+| Export FreeCAD e CAD di studio (tandem, long john, beam) | Controlli assenti; API `501`. Gli studi restano utilizzabili. |
+| Archivi condivisi e pubblici su relay | Nessun relay configurato: controlli assenti, come in uno Studio locale avviato senza relay; API `501`. |
+| Archivio progetti | Funziona nel browser (localStorage): massimo 24 revisioni e 4 MB. |
 
 Il token incluso nel bundle è un identificatore fisso della demo, non un segreto
 di servizio. Non ci sono chiavi, credenziali o percorsi locali.
@@ -149,8 +154,10 @@ NODE_PATH=/percorso/node_modules node scripts/static_language_smoke.cjs \
 
 La prova avvia solo il server statico incluso, crea una bici con misure body e
 postura dal wizard, esporta e riapre il JSON, archivia una revisione, riusa il
-profilo in un nuovo progetto, verifica il MIME del WASM e i fallimenti espliciti
-di 3D e import BCAD/CSV. La prova lingua copre prima visita `en/fr/de/es/pt`,
+profilo in un nuovo progetto, importa BCAD e CSV, modifica e riapre una quota,
+salva e riapre uno studio tandem, verifica il MIME del WASM, l'assenza dei
+controlli 3D e che nessuna richiesta `/api/` arrivi al server
+([online.md](online.md#verifica)). La prova lingua copre prima visita `en/fr/de/es/pt`,
 override manuale persistente e passaggio della lingua alla pagina Privacy.
 
 Test del manifest, degli header e del server statico:
@@ -172,7 +179,8 @@ livello. Configurare:
   `worker-src 'self'`
 - `X-Content-Type-Options: nosniff`
 
-Il server Node incluso è il riferimento per header e MIME. Non aprire il bundle
+Gli header sono nel file `_headers` del bundle, letto da Cloudflare e dal server
+Node incluso, che resta il riferimento per i MIME. Non aprire il bundle
 con `file://`: i moduli, il Worker e WebAssembly richiedono HTTP.
 
 ## Provenienza e integrità

@@ -15,6 +15,73 @@
   },
   "operations": [
     {
+      "id": "project.special_frame.catalog",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": [],
+      "result": "shared families, variants, topology definitions and explicit capabilities",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
+      "id": "project.special_frame.apply",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [
+        "family"
+      ],
+      "optional_payload_fields": [
+        "document",
+        "variant",
+        "configuration",
+        "geometry",
+        "name"
+      ],
+      "result": "atomic complete preset replacement, material longtail or persisted tandem/long-john family model",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
+      "id": "project.special_frame.resolve",
+      "proof_suite": "tests/test_special_frames.py",
+      "boundary": "core-target",
+      "required_payload_fields": [
+        "document"
+      ],
+      "optional_payload_fields": [],
+      "result": "validated full family geometry and its reference frame",
+      "fixtures": [],
+      "independent_proof": "All twelve family/variant projects agree between wizard and Topology, retain their validated graph after JSON round trip, and refuse locked, mounted and unsupported inputs.",
+      "tests": [
+        "test_wizard_and_topology_apply_identical_complete_projects",
+        "test_canonical_refusals",
+        "test_study_only_families_are_explicit_and_cannot_be_applied"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ]
+    },
+    {
       "id": "project.presets",
       "boundary": "core-target",
       "result": "presets with ID, label and description",
@@ -250,6 +317,30 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "project.crank_sweep",
+      "boundary": "core-target",
+      "proof_suite": "tests/test_minivelo_defaults.py",
+      "required_payload_fields": [
+        "document"
+      ],
+      "optional_payload_fields": [
+        "min_clearance_mm"
+      ],
+      "result": "exact upright independent full crank and pedal-bearing revolutions, including body and spindle ground clearances with phase witnesses; default clearance floor 50 mm",
+      "fixtures": [],
+      "independent_proof": "Closed-form rotating box support, dense independent phase samples and witness poses; old 406/451 defaults fail and both new presets pass. Bare frames use a temporary default drivetrain without mutating the document.",
+      "tests": [
+        "test_every_minivelo_default_passes_full_crank_and_pedal_sweep",
+        "test_sweep_matches_independent_primitive_support_and_dense_rotation",
+        "test_pedal_body_can_fail_with_a_positive_spindle_and_crank_gap"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute",
+        "angle_deg_absolute"
+      ]
+    },
+    {
       "id": "project.lean",
       "boundary": "core-target",
       "required_payload_fields": ["document"],
@@ -343,6 +434,29 @@
       "proof_suite": "tests/test_cargo_longtail.py",
       "tests": ["test_longtail_geometry_and_mixed_wheels", "test_assembly_wheels_govern_mixed_bsd", "test_tire_conflict_is_reported_without_faking_a_build", "test_front_deck_and_invalid_configuration_are_rejected", "test_long_john_remains_a_separate_two_axis_study", "test_cli_mcp_and_svg_export"],
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
+      "id": "project.longtail.apply",
+      "boundary": "core-target",
+      "required_payload_fields": [],
+      "optional_payload_fields": [
+        "document",
+        "configuration",
+        "geometry",
+        "topology"
+      ],
+      "result": "Frame project with persisted longtail configuration, declared rear stays/dropouts, six tail/deck members and four joints; resolved clearance and connected nominal graph.",
+      "fixtures": ["../../../../examples/longtail-wizard-project.json"],
+      "independent_proof": "Verify member endpoints and material hosts, persistence, existing clearance fixture and atomic refusal of conflicts.",
+      "tests": [
+        "test_longtail_project_members_and_roundtrip",
+        "test_longtail_wizard_variants"
+      ],
+      "comparison": [
+        "exact",
+        "length_mm_absolute"
+      ],
+      "proof_suite": "tests/test_longtail_project.py"
     },
     {
       "id": "project.tandem",

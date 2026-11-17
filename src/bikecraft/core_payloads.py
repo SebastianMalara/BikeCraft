@@ -99,6 +99,26 @@ class AssemblyAccessories(DocumentPayload):
     mounts: list[dict]
 
 
+class CrankSweepPayload(DocumentPayload):
+    min_clearance_mm: float = Field(default=50, ge=0, le=200, strict=True)
+
+
+class LongtailApplyPayload(ContractModel):
+    document: dict | None = None
+    configuration: dict | None = None
+    geometry: dict | None = None
+    topology: dict | None = None
+
+
+class SpecialFramePayload(ContractModel):
+    document: dict | None = None
+    family: StrictStr
+    variant: StrictStr | None = None
+    configuration: dict | None = None
+    geometry: dict | None = None
+    name: StrictStr | None = None
+
+
 class LeanPayload(DocumentPayload):
     side: Literal["left", "right"] = "right"
     angle_deg: float = Field(default=0, ge=0, le=80, strict=True)
@@ -249,7 +269,7 @@ class ProjectFitApply(ProjectFit):
 
 PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
-             'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
+             'project.crank_sweep': CrankSweepPayload, 'project.special_frame.catalog': ContractModel, 'project.special_frame.apply': SpecialFramePayload, 'project.special_frame.resolve': DocumentPayload, 'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.longtail.apply': LongtailApplyPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,
              'project.fit': ProjectFit, 'project.fit.apply': ProjectFitApply,
              'project.rider': ProjectRider, 'assembly.rider': AssemblyRider,

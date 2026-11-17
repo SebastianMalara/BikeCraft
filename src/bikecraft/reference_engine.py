@@ -121,6 +121,12 @@ def _dispatch(operation, payload):
         if updated.accessories:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}
+    if operation.startswith('project.special_frame.') or operation == 'project.longtail.apply':
+        from . import native_runtime
+        return native_runtime.run(operation,payload.model_dump(mode='json',exclude_unset=True))
+    if operation == 'project.crank_sweep':
+        from . import native_runtime
+        return native_runtime.run(operation, payload.model_dump(mode='json', exclude_unset=True))
     if operation == 'project.lean':
         from .lean import analyze
         solved = resolve_assembly(promote_assembly(load_project(payload.document)))
@@ -266,7 +272,7 @@ def execute(request: dict, *, host_metadata: dict | None = None) -> dict:
     request_id = request.get('request_id') if isinstance(request, dict) and type(request.get('request_id')) is str else None
     envelope = {'engine': {'id': 'python-reference', 'version': __version__},
                 'generator_versions': {'geometry': 'legacy-python-0.4.0', 'front_end': 'legacy-python-0.2.0',
-                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'brakes': 'legacy-python-0.1.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
+                                       'wheels': 'legacy-python-0.1.0', 'tubes': 'legacy-python-0.1.0', 'seating': 'legacy-python-0.3.0', 'drivetrain': 'legacy-python-0.1.0', 'brakes': 'legacy-python-0.2.0', 'mass_properties': 'legacy-python-0.1.0', 'component_library':'legacy-python-0.1.0'},
                 'host_adapter': metadata, 'request_id': request_id}
     def reply(*, result=None, errors=None):
         response = CoreResponse(**envelope, ok=not errors, result=_json_ready(result), errors=errors or [])

@@ -1,17 +1,27 @@
 #!/usr/bin/env python3
-"""Build the static BikeCraft Studio demo bundle.
+"""Build BikeCraft online: the static, deployable edition of Studio.
+
+BikeCraft ships in three editions. Self-hosted and desktop run Studio against
+the local Python service with MCP and the CAD toolchains. The online edition
+is this bundle: a folder of static files with no runtime Python, MCP or CAD.
 
 The bundle keeps the real Studio files and the real WebAssembly engine. It
 replaces only the host boundary: a generated config carries the data that the
-Python server normally returns at /api/project, and a small adapter implements
-the portable wizard and the browser-local project archive. CAD, BCAD/CSV
-imports, shared archives and special study documents fail explicitly.
+Python server normally returns at /api/project (catalog, presets, first
+document, engine identity and the edition capabilities), and an in-page host
+answers the wizard, the browser-local archive, CSV/BCAD import and the tandem,
+long-john, power-unit and beam study documents with the WebAssembly core.
+Studio hides what the capabilities leave out: 3D/CAD generation and export,
+including the CAD build of a study. Relay archives need a cloud service and
+are not configured.
 
 The script is deliberately stdlib-only. It invokes the pinned native core CLI
 to obtain the bootstrap document/presets and the catalog identity, then copies
 the assets declared by bikecraft.studio.ASSETS. No local path or secret is
-written into the bundle; manifest.json records the commit, tool versions and a
-SHA-256 for every file.
+written into the bundle. manifest.json records the commit, tool versions and a
+SHA-256 for every file; version.json, the config and index.html carry the same
+build id; _headers holds the response headers for static hosts that read it
+(Cloudflare) and for the bundled Node host.
 
 Usage:
     python scripts/build_static_bundle.py
@@ -41,6 +51,38 @@ COMPILED = ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm")
 PRIVACY_FILES = ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json")
 GUIDE_FILES = ("guide.html", "guide.css", "guide.js")
 GUIDE_META = {"page": "guide.html", "language": "it", "privacy_page": "privacy.html"}
+EDITION = "online"
+VERSION_FORMAT = "bikecraft-online-version-v1"
+# Host modules loaded on demand by the adapter (static_demo/ -> bundle root).
+HOST_MODULES = ("host-imports.js", "host-studies.js")
+# What Studio must not offer in this edition. Keys absent here are available;
+# the self-hosted and desktop hosts send no capabilities and offer everything.
+CAPABILITIES = {"cad": False, "study_documents": True}
+# The engine runs in a module Worker and compiles WebAssembly, so the page
+# needs 'wasm-unsafe-eval' and worker-src 'self'. Nothing else leaves the origin.
+CONTENT_SECURITY_POLICY = "; ".join((
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "worker-src 'self'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "font-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+))
+# One rule for every path. no-cache means "revalidate": after a deploy a page
+# never mixes modules, WASM and config from two builds.
+RESPONSE_HEADERS = (
+    ("Cache-Control", "no-cache"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
+    ("Content-Security-Policy", CONTENT_SECURITY_POLICY),
+)
 PRIVACY_REQUIRED = (
     ("controller.name", "nome del titolare"),
     ("controller.address", "indirizzo del titolare"),
@@ -254,7 +296,8 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         "core_resources_json": resources_json,
         "core_resources_sha256": sha256_bytes(resources_json.encode()),
         "catalog_sha256": catalog_sha256,
-        "demo": {"mode": "static", "host_api": False, "generation_3d": False},
+        "edition": EDITION,
+        "capabilities": dict(CAPABILITIES),
     }
     core_meta = {
         "contract_version": new_envelope["contract_version"],
@@ -267,7 +310,28 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
     return bootstrap, core_meta, catalog
 
 
-def rewrite_index(source_index: str) -> str:
+def headers_file() -> str:
+    lines = [
+        "# BikeCraft online: response headers for every file of the bundle.",
+        "# Read by Cloudflare static hosting and by serve-static.mjs.",
+        "/*",
+    ]
+    lines += [f"  {name}: {value}" for name, value in RESPONSE_HEADERS]
+    return "\n".join(lines) + "\n"
+
+
+def build_id(temp: Path, commit: str, *unstamped: str) -> str:
+    """Identity of this build's inputs: the same sources give the same id."""
+    digest = hashlib.sha256(commit.encode())
+    for path in sorted(temp.rglob("*")):
+        if path.is_file():
+            digest.update(f"\0{path.relative_to(temp).as_posix()}\0{sha256_file(path)}".encode())
+    for text in unstamped:
+        digest.update(b"\0" + sha256_bytes(text.encode()).encode())
+    return digest.hexdigest()[:20]
+
+
+def rewrite_index(source_index: str, build: str = "unstamped") -> str:
     replacements = [
         (
             '<link rel="stylesheet" href="/studio.css">',
@@ -279,7 +343,12 @@ def rewrite_index(source_index: str) -> str:
         ),
         ('href="/miter-cnc-example.json"', 'href="miter-cnc-example.json"'),
         ('href="/miter-cnc-drill-example.json"', 'href="miter-cnc-drill-example.json"'),
-        ("<title>BikeCraft Studio</title>", "<title>BikeCraft Studio · demo statica</title>"),
+        ("<title>BikeCraft Studio</title>", "<title>BikeCraft Studio · online</title>"),
+        # Same attributes studio.js sets from the bootstrap capabilities: set
+        # here too so controls of missing capabilities never flash at load.
+        ('<html lang="it">', '<html lang="it"' + "".join(
+            f' data-host-{key.replace("_", "-")}="unavailable"'
+            for key, available in CAPABILITIES.items() if not available) + ">"),
     ]
     result = source_index
     for old, new in replacements:
@@ -290,7 +359,8 @@ def rewrite_index(source_index: str) -> str:
     result = result.replace(
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        '  <meta name="bikecraft-demo" content="static-no-server">\n'
+        f'  <meta name="bikecraft-edition" content="{EDITION}">\n'
+        f'  <meta name="bikecraft-build" content="{build}">\n'
         '  <link rel="icon" href="data:,">',
         1,
     )
@@ -328,40 +398,53 @@ def worker_relative(source: bytes) -> bytes:
     return text.encode("utf-8")
 
 
-def readme(commit: str) -> str:
-    return f"""BikeCraft Studio - demo statica (bundle {BUNDLE_FORMAT})
+def readme(commit: str, build: str) -> str:
+    return f"""BikeCraft online - edizione statica di Studio (bundle {BUNDLE_FORMAT})
 
 Commit di origine: {commit}
-Nessun server Python e nessuna API: il bootstrap e' in static-demo-config.json,
-il wizard e l'archivio locale girano nel browser con il motore WebAssembly.
+Build: {build}
+
+BikeCraft ha tre edizioni. Questa e' quella online: una cartella di file
+statici, senza Python, senza MCP e senza integrazione 3D/CAD. Le edizioni
+self-hosted e desktop sono complete.
+
+Il bootstrap e' in static-demo-config.json; wizard, archivio locale,
+importazioni e studi girano nel browser con il motore WebAssembly. Nessuna
+richiesta /api/ raggiunge la rete.
 
 Avvio locale
 ------------
   node serve-static.mjs
   Apri http://127.0.0.1:8769/
 
-Serve Node.js 18 o successivo. Il server incluso imposta application/wasm,
-text/javascript, CSP e worker-src 'self'. Puoi anche pubblicare questa cartella
-su un host statico che serva .wasm come application/wasm; il bundle deve stare
-alla radice del sito (index.html, studio.js e wasm/ allo stesso livello).
+Serve Node.js 18 o successivo. Il server incluso imposta application/wasm e
+text/javascript e applica gli header di _headers (CSP con worker-src 'self').
+
+Pubblicazione
+-------------
+Pubblica questa cartella cosi' com'e' alla radice del sito. Su Cloudflare
+(Workers static assets o Pages) _headers viene letto dall'host. Il bundle deve
+stare alla radice (index.html, studio.js e wasm/ allo stesso livello).
+version.json identifica la build pubblicata.
 
 Incluso
 -------
 - Modifica della geometria, anteprima SVG, viste laterale/dall'alto/cockpit.
-- Wizard bici e procedura guidata classica, con motore WebAssembly.
-- Guida utente in italiano (guide.html) con indice, link Aiuto nell'header e
-  rimando alla pagina Privacy.
+- Wizard bici e procedura guidata classica.
 - Apri/Salva progetto JSON, archivio locale del browser, copia cifrata locale.
+- Importazione CSV (preset di mappatura) e BCAD.
+- Studi tandem, long john, longtail e motore/batteria: calcolo 2D, file dello
+  studio salvato e riaperto. Studio beam: apertura e verifica del documento.
 - Export disegno SVG/PDF/DXF e immagini prodotti dal browser.
+- Guida utente in italiano (guide.html) e pagina Privacy.
 
-Non incluso (messaggio esplicito, nessun falso successo)
---------------------------------------------------------
-- Generazione 3D, file SolidCraft/STEP, FreeCAD.
-- Import BCAD/CSV (richiede i parser host Python).
-- Archivi condivisi o pubblici e relay.
-- Studi tandem, long-john, motore/batteria e beam.
-- Tandem e long-john restano selezionabili nel wizard ma la richiesta viene
-  rifiutata con un messaggio esplicito.
+Non incluso (controlli assenti, non pulsanti che falliscono)
+-----------------------------------------------------------
+- Generazione 3D, file SolidCraft/STEP, FreeCAD, anteprima CAD, anche dagli
+  studi.
+- Archivi condivisi o pubblici: richiedono un servizio relay. L'archivio
+  locale del browser funziona.
+- Server MCP.
 
 Dati e privacy
 --------------
@@ -369,15 +452,16 @@ Apri privacy.html per l'informativa provvisoria e l'inventario reale di
 localStorage/sessionStorage. Non ci sono tracker, analytics, cookie di
 profilazione, fingerprinting o geo-IP; le richieste di rete sono solo GET di
 file statici. L'archivio progetti usa localStorage di questo browser e non
-viene inviato nulla. Salva i JSON che vuoi conservare. La demo non contiene
+viene inviato nulla. Salva i JSON che vuoi conservare. Il bundle non contiene
 segreti, token di servizio o percorsi locali. Titolare e hosting sono in
-privacy-config.json e restano "Da definire" finché non vengono compilati.
+privacy-config.json e restano "Da definire" finche' non vengono compilati.
 manifest.json elenca commit, versioni degli strumenti e SHA-256 di ogni file.
 """
 
 
 def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: dict,
-                 wasm_bindgen: str, worker_source: bytes, privacy_meta: dict) -> dict:
+                 wasm_bindgen: str, worker_source: bytes, privacy_meta: dict,
+                 build: str, created_at: str) -> dict:
     files = []
     for path in sorted(out.rglob("*")):
         if not path.is_file() or path.name == "manifest.json":
@@ -391,7 +475,10 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
     worker_copy = out / "core-worker.js"
     return {
         "format": BUNDLE_FORMAT,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "edition": EDITION,
+        "build_id": build,
+        "created_at": created_at,
+        "capabilities": dict(CAPABILITIES),
         "source": {
             "repository": "BikeCraft",
             "commit": commit,
@@ -425,12 +512,15 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
         },
         "files": files,
         "totals": {"files": len(files), "bytes": sum(item["bytes"] for item in files)},
+        "headers": {"path": "_headers", "values": dict(RESPONSE_HEADERS)},
         "limits": {
             "host_api": False,
+            "runtime_python": False,
+            "mcp": False,
             "generation_3d": False,
-            "bcad_csv_import": False,
-            "shared_archives": False,
-            "special_studies": False,
+            "relay_archives": False,
+            "bcad_csv_import": True,
+            "study_documents": True,
             "project_archive": "localStorage",
             "archive_max_bytes": 4_000_000,
             "archive_max_entries": 24,
@@ -509,25 +599,42 @@ def build(args: argparse.Namespace) -> Path:
             target = temp / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        (temp / "index.html").write_text(rewrite_index((asset_dir / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
         shutil.copyfile(source / "static_demo" / "adapter.js", temp / "static-demo-adapter.js")
+        for name in HOST_MODULES:
+            shutil.copyfile(source / "static_demo" / name, temp / name)
         shutil.copyfile(source / "static_demo" / "demo.css", temp / "static-demo.css")
         shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
         for name in PRIVACY_FILES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
         for name in GUIDE_FILES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
-        (temp / "static-demo-config.json").write_text(
-            json.dumps({"format": CONFIG_FORMAT, "bootstrap": bootstrap, "limits": {
-                "generation_3d": False, "bcad_csv_import": False,
-                "shared_archives": False, "special_studies": False,
-                "project_archive": "localStorage",
-            }}, separators=(",", ":"), ensure_ascii=False, allow_nan=False),
-            encoding="utf-8",
-        )
         if args.privacy_config:
             shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")
-        (temp / "README.txt").write_text(readme(commit), encoding="utf-8")
+        (temp / "_headers").write_text(headers_file(), encoding="utf-8")
+        # Everything above is the build's input. Stamp its identity into the
+        # files a deployed page reads, so a mixed deploy is detectable.
+        source_index = (asset_dir / "index.html").read_text(encoding="utf-8")
+        build = build_id(temp, commit, source_index,
+                         json.dumps(bootstrap, sort_keys=True, ensure_ascii=False, allow_nan=False))
+        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        (temp / "index.html").write_text(rewrite_index(source_index, build), encoding="utf-8")
+        (temp / "static-demo-config.json").write_text(
+            json.dumps({"format": CONFIG_FORMAT, "edition": EDITION, "build_id": build,
+                        "bootstrap": bootstrap},
+                       separators=(",", ":"), ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+        )
+        (temp / "version.json").write_text(json.dumps({
+            "format": VERSION_FORMAT,
+            "edition": EDITION,
+            "build_id": build,
+            "commit": commit,
+            "created_at": created_at,
+            "engine": {key: core_meta[key] for key in ("contract_version", "engine_version", "generator_versions")},
+            "catalog_sha256": core_meta["catalog_sha256"],
+            "capabilities": dict(CAPABILITIES),
+        }, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+        (temp / "README.txt").write_text(readme(commit, build), encoding="utf-8")
         wasm_bindgen = "unavailable"
         candidate = args.wasm_bindgen or os.environ.get("BIKECRAFT_WASM_BINDGEN")
         candidate_path = Path(candidate).expanduser() if candidate else source / "build" / "tools" / "bin" / "wasm-bindgen"
@@ -535,7 +642,8 @@ def build(args: argparse.Namespace) -> Path:
             wasm_bindgen = run_version([str(candidate_path), "--version"]).removeprefix("wasm-bindgen ")
         elif shutil.which("wasm-bindgen"):
             wasm_bindgen = run_version(["wasm-bindgen", "--version"]).removeprefix("wasm-bindgen ")
-        manifest = manifest_for(temp, source, commit, core_meta, assets, wasm_bindgen, worker_source, privacy_meta)
+        manifest = manifest_for(temp, source, commit, core_meta, assets, wasm_bindgen, worker_source,
+                                privacy_meta, build, created_at)
         (temp / "manifest.json").write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8",
@@ -552,13 +660,14 @@ def build(args: argparse.Namespace) -> Path:
     print(f"Bundle: {out}")
     print(f"Files: {manifest['totals']['files']} ({manifest['totals']['bytes']} bytes)")
     print(f"Commit: {commit}")
+    print(f"Build: {manifest['build_id']}")
     print(f"Serve: node serve-static.mjs --root {out} --port 8769")
     print("Open: http://127.0.0.1:8769/")
     return out
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build the BikeCraft static demo bundle")
+    parser = argparse.ArgumentParser(description="Build BikeCraft online, the static edition of Studio")
     parser.add_argument("--source", default=Path(__file__).resolve().parents[1])
     parser.add_argument("--out", default=None)
     parser.add_argument("--core-binary", default=None)

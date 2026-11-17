@@ -1,0 +1,28 @@
+services:
+  studio:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/Dockerfile
+    image: bikecraft-selfhost:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${BIKECRAFT_BIND_IP:-127.0.0.1}:${BIKECRAFT_PORT:-8769}:8769"
+    environment:
+      # Explicit container bind; publishing on the host remains loopback-only.
+      BIKECRAFT_LISTEN: 0.0.0.0
+      BIKECRAFT_PUBLIC_ORIGIN: "${BIKECRAFT_PUBLIC_ORIGIN:-http://127.0.0.1:8769}"
+      BIKECRAFT_ALLOW_INSECURE_HTTP: "${BIKECRAFT_ALLOW_INSECURE_HTTP:-0}"
+    volumes:
+      - bikecraft-data:/data
+    read_only: true
+    mem_limit: 2g
+    pids_limit: 128
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  bikecraft-data:

@@ -41,6 +41,7 @@ ASSETS = {
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
     "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
+    "/longtail-wizard.js": ("longtail-wizard.js", "text/javascript; charset=utf-8"),
     "/rider-profile.js": ("rider-profile.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
@@ -81,6 +82,7 @@ ASSETS = {
     "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/topology-presets.js": ("topology-presets.js", "text/javascript; charset=utf-8"),
+    "/special-frames.js": ("special-frames.js", "text/javascript; charset=utf-8"),
     "/topology-preset-ui.js": ("topology-preset-ui.js", "text/javascript; charset=utf-8"),
     "/longtail.js": ("longtail.js", "text/javascript; charset=utf-8"),
     "/longtail-preset.js": ("longtail-preset.js", "text/javascript; charset=utf-8"),
@@ -203,7 +205,7 @@ _ARCHIVE_ROUTES = {
 }
 
 
-def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
+def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None):
     if shared_archive_relay is not None:
         from .share_relay_client import _url
         _url(shared_archive_relay, resource=False)
@@ -261,6 +263,33 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
         return data
 
     class Handler(BaseHTTPRequestHandler):
+        def handle_one_request(self):
+            if access is None:
+                return super().handle_one_request()
+            from .selfhost_http import read_deadline
+            with read_deadline(self.connection, self.server.header_deadline) as timer:
+                # End the header deadline after parse_request, before CAD work.
+                self._header_timer = timer
+                return super().handle_one_request()
+
+        def parse_request(self):
+            try:
+                return super().parse_request()
+            finally:
+                if access is not None:
+                    self._header_timer.cancel()
+
+        def read_body(self, size):
+            if access is None:
+                return self.rfile.read(size)
+            from .selfhost_http import read_deadline
+            self.connection.settimeout(self.server.body_deadline)
+            with read_deadline(self.connection, self.server.body_deadline):
+                body = self.rfile.read(size)
+            if len(body) != size:
+                raise ValueError('Richiesta incompleta o scaduta.')
+            return body
+
         def send_data(self, status, data, media, *, filename=None):
             self.send_response(status)
             self.send_header("Content-Type", media)
@@ -277,9 +306,16 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
             self.send_data(status, json.dumps(data, allow_nan=False).encode(), "application/json; charset=utf-8")
 
         def valid_host(self):
+            if access is not None:
+                return self.headers.get("Host") == access.authority
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
+        def expected_origin(self):
+            return access.origin if access is not None else f"http://127.0.0.1:{self.server.server_port}"
+
         def do_GET(self):
+            if access is not None and not access.authorize(self):
+                return
             path = urlsplit(self.path).path
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
@@ -374,6 +410,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 self.reply(404, {"error": "Risorsa non trovata."})
 
         def do_POST(self):
+            if access is not None and not access.authorize(self):
+                return
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
@@ -382,7 +420,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                 "/api/public-archive/publish", "/api/public-archive/unpublish",
                 "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
                 "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build", "/api/step-build",
-                "/api/new", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
+                "/api/new", "/api/special-frame", "/api/special-frame-catalog", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
                 "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
                 "/api/beam-document", "/api/beam-build",
             }:
@@ -396,14 +434,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                          6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000)
                 if not 0 < size <= limit:
                     raise ValueError("Dimensione del progetto non valida.")
-                payload = json.loads(self.rfile.read(size))
+                payload = json.loads(self.read_body(size))
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
                     raise ValueError("Progetto o modifiche non validi.")
                 if self.path in {"/api/public-archive/search", "/api/public-archive/fetch", "/api/public-archive/publish", "/api/public-archive/unpublish"}:
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio pubblico non abilitato."})
                         return
-                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                    if self.headers.get("Origin") != self.expected_origin():
                         self.reply(403, {"error": "Origine non valida."})
                         return
                     from .share_relay_client import list_public_projects, fetch_public_bytes, publish_public_document, unpublish_public_id
@@ -428,7 +466,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio condiviso non abilitato."})
                         return
-                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                    if self.headers.get("Origin") != self.expected_origin():
                         self.reply(403, {"error": "Origine non valida."})
                         return
                     from .share_relay_client import search_shared_archive_with_token, fetch_archive_bytes
@@ -662,6 +700,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
                                                   answers=payload.get('answers'), move=payload.get('move', 'stay'),
                                                   version=payload.get('version', 1)))
                     return
+                if self.path == "/api/special-frame-catalog":
+                    self.reply(200, native_runtime.run("project.special_frame.catalog", payload))
+                    return
+                if self.path == "/api/special-frame":
+                    active = native_runtime.run("project.special_frame.apply", payload)['document']
+                    self.reply(200, preview(active, "side"))
+                    return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
                                                                "name": payload.get("name")})["document"]
@@ -761,6 +806,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None):
         def log_message(self, format, *args):
             pass
 
+    if access is not None:
+        from .selfhost_http import BoundedHTTPServer
+        return BoundedHTTPServer((access.listen, port), Handler)
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 

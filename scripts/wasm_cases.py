@@ -48,6 +48,43 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    from bikecraft.special_frames import CATALOG as SPECIAL_CATALOG
+    special_documents = {}
+    add('special-catalog', 'project.special_frame.catalog', {})
+    for family in SPECIAL_CATALOG['families']:
+        if not family['apply']:
+            add('special-refuse-'+family['id'], 'project.special_frame.apply', {'family':family['id']})
+            continue
+        for variant in family['variants']:
+            label='special-'+family['id']+'-'+variant
+            payload={'family':family['id'],'variant':variant}
+            add(label, 'project.special_frame.apply', payload)
+            doc=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+            special_documents[label]=doc
+            add(label+'-reopen','document.normalize',{'document':doc})
+            add(label+'-resolve','project.special_frame.resolve',{'document':doc})
+            if family['id']!='longtail':
+                add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+                add(label+'-no-reference-solve','frame.solve',{'document':doc})
+        for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
+            doc=native_execute({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}})['result']['document']
+            doc['constraints'].update(constraints)
+            add('special-'+family['id']+'-locked-'+str(len(constraints.get('locked_fields',[]))), 'project.special_frame.apply',{'family':family['id'],'document':doc})
+        mounted=json.loads((ROOT/'examples/gravel-seating.json').read_text())
+        add('special-'+family['id']+'-assembly', 'project.special_frame.apply',{'family':family['id'],'document':mounted})
+        add('special-'+family['id']+'-unknown-variant', 'project.special_frame.apply',{'family':family['id'],'variant':'missing'})
+    for family,configuration,geometry in [
+        ('tandem',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
+        ('long_john',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
+        ('longtail',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
+        payload={'family':family,'variant':'mixte','configuration':configuration,'geometry':geometry}
+        label='special-'+family+'-custom'
+        add(label,'project.special_frame.apply',payload)
+        special_documents[label]=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+    for i,payload in enumerate([{'family':'missing'},{'family':'tandem','configuration':{'boom_x_mm':0}},
+        {'family':'long_john','configuration':{'unknown':1}},{'family':'longtail','configuration':{'deck_top_from_axle_mm':100}},
+        {'family':'long_john','geometry':{'reach':'400'}},{'family':'tandem','unexpected':1}]):
+        add('special-malformed-'+str(i),'project.special_frame.apply',payload)
     longtail_frame = json.loads((ROOT / 'examples/longtail-559-406-frame.json').read_text())
     longtail_configuration = json.loads((ROOT / 'examples/longtail-559-406-study.json').read_text())
     for label, options in (
@@ -58,6 +95,19 @@ def main():
     ):
         add('longtail-' + label, 'project.longtail', {
             'document': longtail_frame, 'configuration': {**longtail_configuration, **options}})
+    for label, payload in (
+        ('default', {}),
+        ('custom', {'geometry': {'rear_bsd': 451}, 'configuration': {'deck_top_from_axle_mm': 330, 'deck_length_mm': 900}}),
+        ('reject-overlap', {'configuration': {'deck_top_from_axle_mm': 150}}),
+    ):
+        add('longtail-project-' + label, 'project.longtail.apply', payload)
+    saved_longtail = json.loads((ROOT / 'examples/longtail-wizard-project.json').read_text())
+    for label, changes in [('valid', {'reach': 420, 'rear_tire_height': 42}),
+                           ('reject-wheel', {'rear_bsd': 622}),
+                           ('reject-position', {'chainstay': 480})]:
+        add('longtail-edit-' + label, 'project.geometry', {'document': saved_longtail, 'changes': changes})
+    add('longtail-workshop', 'frame.workshop', {'document': saved_longtail, 'setup': {'origin': 'rear_axle', 'tilt_deg': 12}})
+    add('longtail-project-drawing', 'project.longtail', {'document': saved_longtail, 'configuration': saved_longtail['geometry']['longtail']})
     for name, document in documents.items():
         operation = 'assembly.solve' if name.startswith('assembly_') else 'frame.solve'
         add(name, operation, {'document': document})
@@ -146,6 +196,17 @@ def main():
         add(prefix + '-miter-pdf', 'frame.miter', {'document':document, 'joint':'top_head',
                                                     'template_format':'pdf', 'paper':'a4'})
     road, gravel, assembly = (documents[k] for k in ('road', 'gravel', 'assembly_flat'))
+    for wheel in [406, 451]:
+        mini = native_execute({'contract_version': 1, 'operation': 'project.new', 'payload': {'preset': f'minivelo_{wheel}'}})['result']['document']
+        old = copy.deepcopy(road)
+        old['geometry'].update(json.loads((ROOT / 'src/bikecraft/data/minivelo_presets.json').read_text())['presets'][f'minivelo_{wheel}'])
+        old['geometry'].update({'stack':580, 'head_angle':71, 'head_length':140, 'bb_drop':70, 'fork_length':400, 'fork_offset':50})
+        for label, doc in [('default', mini), ('old-unsafe', old)]:
+            add(f'minivelo-{wheel}-sweep-' + label, 'project.crank_sweep', {'document': doc})
+        add(f'minivelo-{wheel}-new', 'project.new', {'preset': f'minivelo_{wheel}'})
+        mounted = native_execute({'contract_version':1, 'operation':'assembly.drivetrain', 'payload':{'document':mini, 'changes':{'crank_phase_deg':37, 'crank_length_mm':250, 'pedal_thickness_mm':60}}})['result']['document']
+        add(f'minivelo-{wheel}-mounted-pedal-overlap', 'project.crank_sweep', {'document':mounted, 'min_clearance_mm':0})
+        add(f'minivelo-{wheel}-reject-sweep-floor', 'project.crank_sweep', {'document':mini, 'min_clearance_mm':True})
     add('presets', 'project.presets', {})
     add('evidence-assembly', 'project.evidence', {'document':assembly, 'changes':{
         'reach':{'basis':'measured','reference':'Bench fixture'},
@@ -1607,10 +1668,17 @@ def main():
                 errors[0]['code'], errors[0]['path']
             ) != ('validation_error', '/payload/document/geometry/topology/omit_seat_tube'):
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
+        elif case['label'].startswith('special-'):
+            label=case['label']
+            refused=any(part in label for part in ('refuse','no-reference','locked','assembly','unknown-variant','malformed'))
+            if response['ok']==refused:raise RuntimeError('Unexpected special-frame result: '+label+' '+str(response))
+        elif case['label'].startswith('longtail-edit-'):
+            if response['ok'] != (case['label'] == 'longtail-edit-valid'):
+                raise RuntimeError('Unexpected longtail edit result: ' + case['label'])
         elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])
-        elif case['request']['operation'] not in ('frame.connectivity', 'frame.connectivity_geometry', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.longtail', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
+        elif case['request']['operation'] not in ('frame.connectivity', 'frame.connectivity_geometry', 'project.connectivity', 'frame.miter', 'frame.miter_cnc', 'frame.workshop', 'project.bakfiets', 'project.tandem', 'project.longtail', 'project.longtail.apply', 'project.power_unit', 'project.uci', 'project.fit', 'project.fit.apply', 'project.rider', 'assembly.rider', 'project.fork_travel', 'project.fork_steering_envelope', 'project.frame_bag_template'):
             case['python'] = execute(case['request'])
         case['native'] = response
     legacy_cases = {case['label']:case['native'] for case in requests if case['label'].startswith('legacy-road-')}
@@ -1912,6 +1980,9 @@ def main():
             expected = native_preview(document, view) if native else preview(model, view)
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference'})
+    for label,document in special_documents.items():
+        previews.append({'label':label+'-side','document':document,'view':'side',
+                         'reference':native_preview(document,'side'),'reference_engine':'rust-native'})
     # SVG annotations share the production renderer. Independent geometric
     # witnesses live in test_drawing_annotations.py.
     for label, document in [('oval',oval_gap),('aero',aero_gap)]:

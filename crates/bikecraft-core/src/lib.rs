@@ -13,6 +13,7 @@ pub mod catalog;
 mod cnc_drill;
 mod component_library;
 pub mod connectivity;
+mod crank_sweep;
 pub mod documents;
 mod drivetrain;
 mod fenders;
@@ -24,6 +25,7 @@ pub mod geometry;
 pub mod interfaces;
 mod lean;
 mod longtail;
+mod longtail_project;
 mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
@@ -39,6 +41,7 @@ pub mod rear_triangle;
 mod rider;
 pub mod seat_sleeve;
 mod seating;
+pub mod special_frames;
 mod steering;
 mod tandem;
 pub mod templates;
@@ -121,6 +124,9 @@ impl Resources {
 
 pub const OPERATIONS: &[&str] = &[
     "project.new",
+    "project.special_frame.catalog",
+    "project.special_frame.apply",
+    "project.special_frame.resolve",
     "project.presets",
     "document.normalize",
     "document.compare",
@@ -145,6 +151,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.fork_travel",
     "project.fork_steering_envelope",
     "project.lean",
+    "project.crank_sweep",
     "project.rider",
     "assembly.rider",
     "project.uci",
@@ -152,6 +159,7 @@ pub const OPERATIONS: &[&str] = &[
     "project.fit.apply",
     "project.bakfiets",
     "project.longtail",
+    "project.longtail.apply",
     "project.tandem",
     "project.power_unit",
     "assembly.solve",
@@ -180,7 +188,7 @@ pub const OPERATIONS: &[&str] = &[
 pub fn capabilities() -> Value {
     json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
            "operations":OPERATIONS,"host_operations":["import.csv","import.bcad"],"catalog":"injected validated tube records",
-           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","miters":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
+           "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","miters":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.2.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
@@ -222,7 +230,16 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let empty = json!({});
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name"],
-        "project.presets" => &[],
+        "project.presets" | "project.special_frame.catalog" => &[],
+        "project.special_frame.apply" => &[
+            "document",
+            "family",
+            "variant",
+            "configuration",
+            "geometry",
+            "name",
+        ],
+        "project.special_frame.resolve" => &["document"],
         "document.normalize"
         | "frame.solve"
         | "frame.interfaces"
@@ -254,10 +271,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.rider" => &["document", "configuration", "phase_deg", "include_frames"],
         "assembly.rider" => &["document", "configuration"],
         "project.lean" => &["document", "side", "angle_deg", "phase"],
+        "project.crank_sweep" => &["document", "min_clearance_mm"],
         "project.fit" => &["document", "scheme", "measurements"],
         "project.fit.apply" => &["document", "scheme", "measurements", "target"],
         "project.uci" => &["document", "profile", "measurements"],
         "project.bakfiets" => &["document", "configuration", "handlebar_deg"],
+        "project.longtail.apply" => &["document", "configuration", "geometry", "topology"],
         "project.longtail" | "project.tandem" | "project.power_unit" => {
             &["document", "configuration"]
         }
@@ -339,12 +358,53 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
     };
     check_payload(p, fields)?;
+    if operation == "project.geometry" && p["document"]["special_frame"].is_object() {
+        let no_edits = p
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| k.as_str() != "document")
+            .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
+        if no_edits {
+            special_frames::resolve(&p["document"], resources)?;
+            return Ok(json!({"document":documents::load_document(&p["document"])?}));
+        }
+    }
+    if p["document"]["special_frame"].is_object()
+        && ((operation == "project.tandem" && p["document"]["special_frame"]["family"] != "tandem")
+            || (operation == "project.bakfiets"
+                && p["document"]["special_frame"]["family"] != "long_john"))
+    {
+        return Err(CoreError::validation(
+            "Apply this special family before opening its controls",
+        ));
+    }
+    if p["document"]["special_frame"].is_object()
+        && !matches!(
+            operation,
+            "project.special_frame.apply"
+                | "project.special_frame.resolve"
+                | "document.normalize"
+                | "document.compare"
+                | "project.tandem"
+                | "project.bakfiets"
+                | "project.evidence"
+        )
+    {
+        return Err(CoreError::validation("Use the applied special frame controls or its family study; ordinary frame tools would operate only on its reference frame"));
+    }
     match operation {
+        "project.special_frame.catalog" => Ok(special_frames::catalog()),
+        "project.special_frame.apply" => special_frames::apply(p, resources),
+        "project.special_frame.resolve" => {
+            special_frames::resolve(object_member(p, "document")?, resources)
+        }
         "project.bakfiets" => bakfiets::study(p, resources),
         "project.longtail" => longtail::study(p, resources),
+        "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
-        "project.presets" => Ok(json!({"presets": projects::presets()})),
+        "project.presets" => Ok(json!({"presets": projects::presets(resources)?})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);
             let preset = if p.get("preset").is_none() {
@@ -364,6 +424,9 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         }
         "document.normalize" => {
             let document = object_member(p, "document")?;
+            if document["special_frame"].is_object() {
+                special_frames::resolve(document, resources)?;
+            }
             if document.get("assembly_version").is_some() {
                 let doc = assembly::normalize(document)?;
                 let mut assumed: Vec<String> = doc["frame"]["evidence"]
@@ -664,6 +727,22 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             Ok(
                 json!({"document":assembly::set_rider(object_member(p, "document")?, configuration)?}),
             )
+        }
+        "project.crank_sweep" => {
+            let minimum = match p.get("min_clearance_mm") {
+                None => projects::minivelo_clearance_mm(),
+                Some(value) => value
+                    .as_f64()
+                    .filter(|v| (0. ..=200.).contains(v))
+                    .ok_or_else(|| {
+                        CoreError::new(
+                            "validation_error",
+                            "/payload/min_clearance_mm",
+                            "min_clearance_mm must be between 0 and 200",
+                        )
+                    })?,
+            };
+            crank_sweep::check(object_member(p, "document")?, minimum, resources)
         }
         "project.lean" => {
             let choice = |key: &str, default: &'static str, allowed: &[&str]| match p.get(key) {
@@ -1150,7 +1229,7 @@ pub fn execute_json_bytes(input: &[u8], resources: &Resources) -> Value {
 
 fn response(request_id: Value, outcome: CoreResult<Value>) -> Value {
     let mut result = json!({"contract_version":1,"engine":{"id":"rust-native","version":env!("CARGO_PKG_VERSION")},
-        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.1.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
+        "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.2.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"},
         "host_adapter":{},"request_id":request_id,"ok":outcome.is_ok(),"errors":[]});
     match outcome {
         Ok(value) => {

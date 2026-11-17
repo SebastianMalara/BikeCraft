@@ -50,6 +50,7 @@ import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
@@ -123,7 +124,7 @@ const newDialog = $("#new-project");
 const newForm = $("#new-project-form");
 const newName = $("#new-name");
 const newPreset = $("#new-preset");
-const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb"]);
+const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"]);
 const groups = [
   ["position", ["reach", "stack", "handlebar_x", "handlebar_z", "bb_to_handlebar", "saddle_to_handlebar", "bb_to_hands", "bb_to_hands_angle", "effective_top_tube", "top_tube_angle", "front_center", "head_angle", "head_length", "seat_angle", "seat_length"]],
   ["rear", ["chainstay", "rear_horizontal", "rear_wheel_gap", "rear_axle_to_seat_tube", "bb_drop", "bb_height", "pedal_axle_height", "rear_old", "rear_tire_width", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]],
@@ -431,6 +432,7 @@ const bakfiets = bindBakfiets({
   build: (options, snapshot) => startBuild(null, [], {kind:"bakfiets", ...options}, snapshot),
   validateStudy: payload => api("/api/bakfiets-document", payload),
   bindFreecad: bindStudyFreecad,
+  applyProject:(snapshot,configuration)=>commitProjectEdit("project.special_frame.apply",{family:snapshot.special_frame.family,variant:snapshot.special_frame.variant,name:snapshot.geometry.name,geometry:Object.fromEntries(Object.entries(snapshot.geometry).filter(([,v])=>typeof v==="number")),configuration},{id:"special.catalog.applied"},undefined,undefined,snapshot),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation: "project.bakfiets", payload, resultOnly:true});
@@ -451,6 +453,7 @@ const tandem = bindTandem({
   build: (options, snapshot) => startBuild(null, [], {kind:"tandem", ...options}, snapshot),
   validateStudy: payload => api("/api/tandem-document", payload),
   bindFreecad: bindStudyFreecad,
+  applyProject:(snapshot,configuration)=>commitProjectEdit("project.special_frame.apply",{family:snapshot.special_frame.family,variant:snapshot.special_frame.variant,name:snapshot.geometry.name,geometry:Object.fromEntries(Object.entries(snapshot.geometry).filter(([,v])=>typeof v==="number")),configuration},{id:"special.catalog.applied"},undefined,undefined,snapshot),
   request: async (payload) => {
     try {
       return await core.request(++revision, {operation:"project.tandem", payload, resultOnly:true});
@@ -482,10 +485,21 @@ const longtail = bindLongtail({
     }
   },
 });
+// What the host behind /api/ provides. A host that declares nothing is the complete local service
+// (self-hosted or desktop). BikeCraft online declares in its bootstrap what it leaves out; those
+// controls are removed (studio.css, [data-host-*]) instead of failing after a click.
+const hostCapabilities = {cad: true, study_documents: true};
+function applyHostCapabilities(declared) {
+  for (const key of Object.keys(hostCapabilities)) {
+    hostCapabilities[key] = declared?.[key] !== false;
+    const attribute = "host" + key.replace(/(^|_)([a-z])/g, (match, separator, letter) => letter.toUpperCase());
+    if (hostCapabilities[key]) delete document.documentElement.dataset[attribute];
+    else document.documentElement.dataset[attribute] = "unavailable";
+  }
+}
 // Topologia lists the special-frame studies next to (not among) the frame presets. Tandem and long
-// john reuse their real dialogs; in the static web demo they need the local service, so they are shown
-// as available in the local copy instead of pretending to work.
-let staticDemo = false;
+// john reuse their real dialogs; a host that cannot validate and save their study documents shows
+// them as unavailable, with the reason, instead of pretending to work.
 const topologyStudies = [
   [$("#topology-study-tandem"), $("#open-tandem"), $("#tandem-dialog"), $("#topology-study-tandem-local")],
   [$("#topology-study-longjohn"), $("#open-bakfiets"), $("#bakfiets-dialog"), $("#topology-study-longjohn-local")],
@@ -506,18 +520,17 @@ for (const [button, entry, dialog] of topologyStudies) {
 }
 function syncTopologyStudies() {
   for (const [button, entry, , note] of topologyStudies) {
-    button.disabled = staticDemo || entry.disabled;
-    note.hidden = !staticDemo;
+    button.disabled = !hostCapabilities.study_documents || entry.disabled;
+    note.hidden = hostCapabilities.study_documents;
   }
 }
 const powerUnitEntry = document.createElement("details");
 powerUnitEntry.className = "advanced-controls";
 powerUnitEntry.innerHTML = '<summary data-l10n="special.power.entry">Motore e gearbox</summary><button type="button" id="open-power-unit" data-l10n="special.power.open" disabled>Studia gruppo e batteria</button>';
-cockpitPanel.append(powerUnitEntry);
 bindMessage(powerUnitEntry.querySelector("summary"), "special.power.entry");
 bindMessage(powerUnitEntry.querySelector("button"), "special.power.open");
 const powerUnit = bindPowerUnit({
-  entry: $("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
+  entry: powerUnitEntry.querySelector("#open-power-unit"), dialog: $("#power-unit-dialog"), currentDocument: () => documentState, download,
   validateStudy: payload => api("/api/power-unit-document", payload),
   batteryPresets: () => componentLibrary.studyPresets("battery"),
   housingPresets: () => componentLibrary.studyPresets("power_housing"),
@@ -717,6 +730,12 @@ const topologyPresetUI = bindTopologyPresets({
   root: $("#topology-presets"), current: () => documentState,
   commit: (payload, snapshot, onError) => commitProjectEdit(
     payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
+});
+const specialFrames = bindSpecialFrames({
+  root:$("#special-frames"),current:()=>documentState,
+  load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
+  commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
+  edit:family=>{const selector=family==="tandem"?"#open-tandem":"#open-bakfiets";$(selector).click();},
 });
 const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
@@ -964,7 +983,9 @@ const driveGrid = bindDrivetrainGrid({
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
-const brakes = bindBrakes(drivetrainInspector, (side, changes) => {
+// The power unit is the drive unit: it belongs with the transmission, not with the cockpit.
+drivetrainInspector.append(powerUnitEntry);
+const brakes = bindBrakes(wheelsPanel, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
     {id:changes === null ? "brake.removed" : Object.hasOwn(changes, "bridge_mount") ? "brake.mountUpdated" : "brake.added"},
@@ -2584,6 +2605,8 @@ for (const position of ["front", "rear"]) {
 const groundInfo = document.createElement("p");
 wheelPanel.append(groundInfo);
 wheelsPanel.append(wheelPanel);
+// Brakes attach to the wheels and their mounts; keep them after the wheel editors in the same group.
+wheelsPanel.append(brakes.panel);
 
 function syncMountedWheelTitles(wheels) {
   for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
@@ -2701,6 +2724,9 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
+  if (message === "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets") return text("longtail.edit.position");
+  if (message === "The deck underside must stay above the frame origin") return text("longtail.edit.position");
   if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
   if (/^rear_(chain|seat)_(drive|left) requires a declared stay$/.test(message)) return text("topology.rearStayRequired");
   if (message === "An open frame requires a custom frame bag outline.") return text("topology.customBagRequired");
@@ -3344,7 +3370,7 @@ function status(message, error = false) {
 }
 
 function frameFieldLocked(key) {
-  return constraints.frame_locked && !frameLockExceptions.has(key);
+  return Boolean(documentState?.special_frame) || (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
 function canDrag(handle) {
@@ -3363,64 +3389,67 @@ function syncControls() {
   fields.disabled = driveDimensions.disabled = locked || Boolean(drag);
   retryCore.hidden = !retryCoreAction;
   retryCore.disabled = coreState === "loading";
-  attachFrontEnd.disabled = !ready;
-  attachSeating.disabled = !ready;
+  const appliedSpecial=Boolean(documentState?.special_frame);
+  $("#applied-special-help").hidden=!appliedSpecial;
+  specialFrames.setReady(ready);
+  attachFrontEnd.disabled = !ready || appliedSpecial;
+  attachSeating.disabled = !ready || appliedSpecial;
   $("#seating-fit-apply").disabled = !ready || !documentState.seating;
   $("#seating-fit-restore").disabled = !ready || !documentState.seating;
   seatingPositionMode.disabled = !ready || !documentState.seating || Boolean(documentState.seating.independent_fit_datum);
-  attachDrivetrain.disabled = !ready;
-  driveGrid.setReady(ready);
-  brakes.setReady(ready);
-  accessories.setReady(ready);
-  bossAccess.setReady(ready);
-  fenders.setReady(ready);
-  pump.setReady(ready);
-  rack.setReady(ready);
-  cables.setReady(ready);
-  cableSteering.setReady(ready);
-  cargo.setReady(ready);
-  steering.setReady(ready);
-  forkTravel.setReady(ready);
-  bakfiets.setReady(ready);
-  tandem.setReady(ready);
-  longtail.setReady(ready);
+  attachDrivetrain.disabled = !ready || appliedSpecial;
+  driveGrid.setReady(ready && !appliedSpecial);
+  brakes.setReady(ready && !appliedSpecial);
+  accessories.setReady(ready && !appliedSpecial);
+  bossAccess.setReady(ready && !appliedSpecial);
+  fenders.setReady(ready && !appliedSpecial);
+  pump.setReady(ready && !appliedSpecial);
+  rack.setReady(ready && !appliedSpecial);
+  cables.setReady(ready && !appliedSpecial);
+  cableSteering.setReady(ready && !appliedSpecial);
+  cargo.setReady(ready && !appliedSpecial);
+  steering.setReady(ready && !appliedSpecial);
+  forkTravel.setReady(ready && !appliedSpecial);
+  bakfiets.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "long_john"));
+  tandem.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "tandem"));
+  longtail.setReady(ready && !appliedSpecial);
   syncTopologyStudies();
-  beamStudy.setReady(ready);
-  powerUnit.setReady(ready);
-  workshop.setReady(ready);
-  miterCnc.setReady(ready);
-  drawingAnnotations.setReady(ready && renderedView === "side");
-  drawingComparison.setReady(ready && renderedView === "side");
-  drawingSheet.setReady(ready);
+  beamStudy.setReady(ready && !appliedSpecial);
+  powerUnit.setReady(ready && !appliedSpecial);
+  workshop.setReady(ready && !appliedSpecial);
+  miterCnc.setReady(ready && !appliedSpecial);
+  drawingAnnotations.setReady(ready && !appliedSpecial && renderedView === "side");
+  drawingComparison.setReady(ready && !appliedSpecial && renderedView === "side");
+  drawingSheet.setReady(ready && !appliedSpecial);
   drawingExport.setReady(ready);
   drawingView.setReady(ready);
-  drawingParts.setReady(ready);
-  lean.setReady(ready);
-  uci.setReady(ready);
-  fit.setReady(ready);
-  rider.setReady(ready);
-  riderProfile.setReady(ready);
-  componentLibrary.setReady(ready);
-  rearTriangle.setReady(ready);
-  frameAppearance.setReady(ready);
+  drawingParts.setReady(ready && !appliedSpecial);
+  lean.setReady(ready && !appliedSpecial);
+  uci.setReady(ready && !appliedSpecial);
+  fit.setReady(ready && !appliedSpecial);
+  rider.setReady(ready && !appliedSpecial);
+  riderProfile.setReady(ready && !appliedSpecial);
+  componentLibrary.setReady(ready && !appliedSpecial);
+  rearTriangle.setReady(ready && !appliedSpecial);
+  frameAppearance.setReady(ready && !appliedSpecial);
   frameEvidence.setReady(ready);
-  projectTemplates.setReady(ready);
+  projectTemplates.setReady(ready && !appliedSpecial);
   projectArchive.setReady(ready);
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   topologyPresetUI.setReady(ready && !frameFieldLocked("topology"));
-  frameConnectivity.setReady(ready);
+  frameConnectivity.setReady(ready && !appliedSpecial);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   experimentalSleeve?.notify();
   tubeEditButton.disabled = !ready || frameFieldLocked("tube_overrides") || constraints.locked_fields.includes("tube_overrides");
   $("#tube-edit-controls").disabled = replacing || coreState !== "ready";
-  syncMassControls(ready);
+  syncMassControls(ready && !appliedSpecial);
   undoEdit.disabled = !ready || undoHistory.length === 0;
   redoEdit.disabled = !ready || redoHistory.length === 0;
-  for (const {select} of modeSelectors.values()) select.disabled = !ready;
+  for (const {select} of modeSelectors.values()) select.disabled = !ready || appliedSpecial;
   handContactLink.disabled = !ready;
   const frameLock = $("#lock-frame");
-  frameLock.disabled = !ready;
+  frameLock.disabled = !ready || appliedSpecial;
   frameLock.setAttribute("aria-pressed", String(constraints.frame_locked));
   const lockMessage = constraints.frame_locked ? "inspector.unlock" : "inspector.lock";
   frameLock.title = text(lockMessage);
@@ -3449,17 +3478,17 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy;
+  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial;
   const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
   bindMessage($("#freecad-status"), freecadBusy ? exportStatus(outputFormat, "pending")
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
     file ? exportStatusValues(outputFormat, file.result) : undefined);
-  miterEntry.disabled = !ready || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
+  miterEntry.disabled = !ready || appliedSpecial || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
     Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
   for (const tab of document.querySelectorAll("[data-view]")) {
-    tab.disabled = locked || Boolean(drag) || (tab.dataset.view === "cockpit" && !documentState?.front_end);
+    tab.disabled = locked || Boolean(drag) || ((tab.dataset.view === "cockpit" && !documentState?.front_end) || (appliedSpecial && tab.dataset.view !== "side"));
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
@@ -3766,6 +3795,7 @@ function render(result, resetInputs) {
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
   topologyPresetUI.sync();
+  specialFrames.sync();
   frameConnectivity.sync();
   rearTriangle.sync(result, resetInputs, renderedView);
   drawingParts.render(renderedView, resetInputs);
@@ -4097,8 +4127,8 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
     // The Worker can reply after cancellation, a project replacement or lock change.
     if (!guardCurrent()) { restoreGuardedStatus(); return false; }
     recordEdit(result.document);
-    if (operation === "project.template.apply") {
-      view = viewForProject(view, result.document);
+    if (["project.template.apply","project.special_frame.apply"].includes(operation)) {
+      view = operation === "project.special_frame.apply" ? "side" : viewForProject(view, result.document);
       nameInput.value = result.effective_geometry.name;
     }
     render(result, false);
@@ -4336,7 +4366,7 @@ drawing.addEventListener("click", event => {
   }
   const brake = event.target.closest("[data-brake]");
   if (brake) {
-    openInspector("panel-drivetrain");
+    openInspector("panel-wheels");
     brakes.select(brake.dataset.brake);
     return;
   }
@@ -4377,6 +4407,7 @@ for (const button of document.querySelectorAll("[data-view]")) {
 }
 
 function viewForProject(requestedView, document) {
+  if(document?.special_frame)return "side";
   return requestedView === "cockpit" && !document?.front_end ? "side" : requestedView;
 }
 
@@ -4999,7 +5030,7 @@ function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
   const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
-  $("#build").disabled = !ready;
+  $("#build").disabled = !ready || Boolean(documentState?.special_frame);
   $("#build-solidcraft").disabled = !canStart;
   bindMessage($("#build-solidcraft"), updateSource() ? "build.dialog.solidcraftUpdate" : "build.dialog.solidcraftAction");
   tandem.setBuildReady(canStart);
@@ -5376,7 +5407,7 @@ async function startCore(resume) {
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
-    staticDemo = bootstrap.demo?.mode === "static";
+    applyHostCapabilities(bootstrap.capabilities);
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
@@ -5394,7 +5425,7 @@ async function startCore(resume) {
     syncControls();
     if (!restoredBuilds) {
       restoredBuilds = true;
-      restoreBuilds();
+      if (hostCapabilities.cad) restoreBuilds();
     }
   } catch (error) {
     coreFailed(error, resume ?? (() => status({id: "core.study"})));

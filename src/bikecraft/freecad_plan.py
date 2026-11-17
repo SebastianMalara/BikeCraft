@@ -103,21 +103,24 @@ def _tandem_freecad_plan(document):
 
     source, solved = load_tandem_document(document)
     frame = source.document.model_dump(mode='json')
+    frame.pop('special_frame',None)
     solidcraft = compile_tandem(frame, source.configuration)
     if solidcraft['tandem'] != solved:
         raise ValueError('Tandem study changed between geometry resolutions.')
     plan = make_freecad_plan(frame)
     # The tandem rear end is formed by the two nominal centre-plane stays.
     removed = {'chainstay_left', 'chainstay_drive', 'seatstay_left', 'seatstay_drive'}
-    plan['bodies'] = [body for body in plan['bodies'] if body['name'] not in removed]
-    # Align extra-member identities with the existing SolidCraft body names.
-    for body in plan['bodies']:
-        if body['name'].startswith('extra_'):
-            body['name'] = 'extra_tube_' + body['name'].removeprefix('extra_').replace('-', '_')
-    _add_study_tubes(plan, solidcraft, (
-        'tandem_boom', 'tandem_stoker_seat', 'tandem_stoker_top',
-        'tandem_seat_stay', 'tandem_chain_stay', 'tandem_stoker_bb',
-    ))
+    plan['bodies'] = [body for body in plan['bodies'] if body['name'] not in removed
+                      and not body['name'].startswith('extra_')]
+    # The tandem solver owns the paired mixte rail positions and continuations.
+    # Reuse those axes rather than retaining make_freecad_plan(frame)'s rails.
+    for tube in solidcraft['geometry'].get('extra_tubes', []):
+        length = norm(sub(tube['end'], tube['start']))
+        name = 'extra_tube_' + tube['id'].replace('-', '_')
+        plan['bodies'].append(_revolution(name, tube['start'], tube['end'],
+            _round_profile(length, tube['diameter_mm'], [(0,tube['wall_mm']),(length,tube['wall_mm'])])))
+    _add_study_tubes(plan, solidcraft, [name for name in solidcraft['geometry']['tubes']
+                                      if name.startswith('tandem_')])
     anchors = solved['frame_connectivity']['anchors_mm']
     plan['datums']['rear_axle']['origin_mm'] = anchors['rear_axle']
     plan['datums']['stoker_bb_axis'] = {**plan['datums']['bb_axis'], 'name': 'stoker_bb_axis',
@@ -187,6 +190,7 @@ def _bakfiets_freecad_plan(document):
         raise ValueError('Unsupported FreeCAD long-john profile.')
     source, solved = load_bakfiets_document(document)
     frame = source.document.model_dump(mode='json')
+    frame.pop('special_frame',None)
     solidcraft = compile_bakfiets(frame, source.configuration, source.handlebar_deg,
                                   source.bucket_wall_mm)
     if solidcraft['bakfiets'] != solved:
@@ -538,6 +542,9 @@ def _seatless_frame_freecad_plan(document):
 
 def make_freecad_plan(document):
     """Build a conservative body inventory from BikeCraft's resolved document."""
+    if isinstance(document,dict) and document.get('special_frame'):
+        raise ValueError('Use the applied special frame family study CAD exporter')
+
     if isinstance(document, dict) and document.get('kind') == 'tandem':
         return _tandem_freecad_plan(document)
     if isinstance(document, dict) and document.get('kind') == 'bakfiets':

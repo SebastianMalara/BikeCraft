@@ -4,6 +4,8 @@ The effective top tube is measured horizontally at head-top height to the
 extension of the BB-to-seat-top chord, consistent with the document convention.
 """
 import math
+import json
+from importlib.resources import files
 from copy import deepcopy
 
 from .geometry import solve, top_seat_joint
@@ -36,7 +38,15 @@ _PRESETS = {
 }
 
 
+_MINIVELO = json.loads(files('bikecraft').joinpath('data/minivelo_presets.json').read_text())
+for _wheel in (406, 451):
+    _id = f'minivelo_{_wheel}'
+    _PRESETS[_id] = (f'Minivelo {_wheel}', f'Minivelo rigido {_wheel} con geometria e luce pedali dedicate.', _MINIVELO['presets'][_id])
+
+
 def list_project_presets():
+    for preset in ('minivelo_406', 'minivelo_451'):
+        create_project(preset)
     return [{'id': key, 'label': label, 'description': description}
             for key, (label, description, _) in _PRESETS.items()]
 
@@ -52,11 +62,18 @@ def create_project(preset='blank', name=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail'}}
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)
-    return from_geometry(geometry, evidence=evidence)
+    document = from_geometry(geometry, evidence=evidence)
+    if preset.startswith('minivelo_'):
+        from . import native_runtime
+        report = native_runtime.run('project.crank_sweep', {'document': document.model_dump(mode='json'),
+            'min_clearance_mm': _MINIVELO['minimum_clearance_mm']})
+        if not report['passes_minimum']:
+            raise ValueError('Minivelo default fails crank and pedal ground clearance')
+    return document
 
 
 # Fork and wheel dimensions can change while the frame itself is locked.

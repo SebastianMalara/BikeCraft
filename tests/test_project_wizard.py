@@ -174,7 +174,7 @@ def test_bike_wizard_refuses_partial_avatar_missing_provenance_invalid_values_an
     with pytest.raises(ValueError):
         wizard_action('update', draft, {**AVATAR, 'thigh_mm': 20.0})
     with pytest.raises(ValueError):
-        wizard_action('update', draft, {'use': 'longtail'})
+        wizard_action('update', draft, {'use': 'folding'})
     with pytest.raises(ValueError, match='review|Review'):
         wizard_action('confirm', draft)
     with pytest.raises(ValueError, match='Wizard version'):
@@ -225,7 +225,7 @@ def test_bike_wizard_minivelo_sets_small_wheels_on_a_rigid_frame(wheel):
 @requires_core
 def test_bike_wizard_lists_unmodelled_uses_only_as_unavailable():
     from bikecraft.project_wizard import USES, UNAVAILABLE_USES, WHEEL_BSD
-    assert set(UNAVAILABLE_USES) == {'longtail', 'folding'} and not set(UNAVAILABLE_USES) & set(USES)
+    assert set(UNAVAILABLE_USES) == {'folding','beam','power_unit'} and not set(UNAVAILABLE_USES) & set(USES)
     assert WHEEL_BSD['406'] == 406 and WHEEL_BSD['451'] == 451
     for use in UNAVAILABLE_USES:
         with pytest.raises(ValueError):
