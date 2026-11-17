@@ -1,7 +1,13 @@
 //! Area "Disegno e documenti": views, canvas and native document tools.
+mod availability;
 mod canvas;
+mod collation;
+mod construction;
 mod export;
 mod metrics;
+mod proof;
+#[cfg(test)]
+mod testing;
 
 use crate::area::{Area, Bar, Cx, Request};
 use crate::project::View;
@@ -40,7 +46,7 @@ impl Area for Documents {
         }
         let mut chosen = cx.project.view();
         for view in View::ALL {
-            ui.add_enabled_ui(view != View::Cockpit || cx.project.document()["front_end"].is_object(), |ui| {
+            ui.add_enabled_ui(availability::view_enabled(cx.project.document(), view), |ui| {
                 ui.selectable_value(&mut chosen, view, cx.t(view.label()));
             });
         }
@@ -55,13 +61,18 @@ impl Area for Documents {
         if ui.button(cx.t("drawing.export")).clicked() {
             self.open_export(cx);
         }
-        ui.menu_button(cx.t("metrics.ground"), |ui| {
+        if !availability::ordinary(cx.project.document()) {
+            ui.label(cx.t("special.catalog.active"));
+        }
+        let ground = ui.menu_button(cx.t("metrics.ground"), |ui| {
             metrics::ground(ui, cx);
         });
+        proof::menu(ui, &ground.response, "ground");
         if cx.project.view() == View::Top && cx.project.preview()["drivetrain"]["metrics"].is_object() {
-            ui.menu_button(cx.t("planChainline.title"), |ui| {
+            let chainline = ui.menu_button(cx.t("planChainline.title"), |ui| {
                 metrics::chainline(ui, &mut self.chainline_mean, &mut self.chainline_show, cx);
             });
+            proof::menu(ui, &chainline.response, "chainline");
         }
         self.canvas.chainline = self.chainline_show.then_some(if self.chainline_mean {
             PlanChainline::Mean
@@ -75,14 +86,22 @@ impl Area for Documents {
     }
 
     fn poll(&mut self, cx: &mut Cx) {
+        let panel = proof::panel();
+        if panel.as_deref().is_some_and(|p| p.starts_with("chainline")) {
+            if cx.project.view() != View::Top {
+                let outcome = cx.project.set_view(View::Top);
+                cx.report(outcome, None);
+            }
+            self.chainline_show = true;
+            self.chainline_mean = panel.as_deref() == Some("chainline-mean");
+        }
         self.export.poll(cx);
         if self.open_requested {
             self.open_export(cx);
         }
         // Opt-in screenshot hook: opens the real dialog after the first drawing.
         if !self.capture_opened
-            && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some()
-            && std::env::var("BIKECRAFT_NATIVE_DOCUMENTS_PANEL").as_deref() == Ok("export")
+            && panel.as_deref().is_some_and(|p| p.starts_with("export") || p.starts_with("construction"))
             && self.canvas.snapshot(cx).is_some()
         {
             self.open_export(cx);
@@ -125,6 +144,8 @@ mod tests {
     fn chainline_dimensions_and_exports_use_the_current_project_and_drawing_language() {
         let mut project = crate::project::road();
         project.edit("assembly.drivetrain", json!({}), None).unwrap();
+        project.edit("assembly.front_end", json!({}), None).unwrap();
+        testing::fixture("mounted", project.document());
         project.set_view(View::Top).unwrap();
         project.set_drawing_language("en").unwrap();
         assert!(metrics::chainlines(&project.preview()["drivetrain"]["metrics"], false).is_some());
