@@ -146,7 +146,9 @@ impl TestHooks {
     fn capture(&mut self, ui: &egui::Ui, close_confirmed: &mut bool) {
         let Some(path) = self.screenshot.clone() else { return };
         self.frames += 1;
-        if self.frames == 5 {
+        // A layout discard can drop a one-shot viewport command. Retry while
+        // waiting for the framebuffer event; ordinary launches never enter here.
+        if self.frames >= 5 && (self.frames - 5).is_multiple_of(30) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
         }
         let image = ui.input(|input| {

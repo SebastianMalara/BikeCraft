@@ -33,6 +33,7 @@ pub struct Comparison {
     history_index: usize,
     reference_notice: Option<String>,
     just_opened: bool,
+    return_to_archive: bool,
 }
 impl Default for Comparison {
     fn default() -> Self {
@@ -57,12 +58,14 @@ impl Default for Comparison {
             history_index: 0,
             reference_notice: None,
             just_opened: false,
+            return_to_archive: false,
         }
     }
 }
 impl Comparison {
     pub fn show(&mut self, cx: &Cx) {
         self.open = true;
+        self.return_to_archive = false;
         self.just_opened = true;
         self.job.status.clear();
         self.history = cx.project.undo_documents();
@@ -70,6 +73,23 @@ impl Comparison {
         self.photos.reopen();
         self.refresh(cx);
     }
+    pub fn show_archive(
+        &mut self,
+        cx: &Cx,
+        reference: crate::areas::project::handoff::ArchiveReference,
+    ) -> Result<(), String> {
+        // Validate before replacing the prior reference or presentation mode.
+        self.adopt(cx, reference.document)?;
+        self.photo_mode = false;
+        self.reference_notice = Some(cx.tr.f(
+            "comparison.archiveReference",
+            &[("revision", &reference.revision.chars().take(12).collect::<String>())],
+        ));
+        self.show(cx);
+        self.return_to_archive = true;
+        Ok(())
+    }
+
     fn refresh(&mut self, cx: &Cx) {
         match compare(
             cx.project.document(),
@@ -187,6 +207,9 @@ impl Comparison {
             let mut scroll = egui::ScrollArea::vertical().max_height(560.);
             if super::proof::panel().as_deref() == Some("comparison-differences") {
                 scroll = scroll.vertical_scroll_offset(330.);
+            }
+            if super::proof::panel().as_deref() == Some("comparison-archive") {
+                scroll = scroll.vertical_scroll_offset(100.);
             }
             if super::proof::panel().as_deref() == Some("comparison-photo-fields") {
                 scroll = scroll.vertical_scroll_offset(350.);
@@ -380,6 +403,9 @@ impl Comparison {
             self.job.cancel();
             self.photos.close();
             self.history.clear();
+            if std::mem::take(&mut self.return_to_archive) {
+                cx.request(crate::area::Request::Open("archive".into()));
+            }
         }
     }
     fn revision_controls(&mut self, ui: &mut egui::Ui, cx: &Cx) {
@@ -515,6 +541,56 @@ fn evidence(value: &Value, cx: &Cx) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn archive_reference_is_validated_read_only_and_closing_returns_to_archive() {
+        super::super::testing::with_cx(|cx| {
+            let reference = cx.project.document().clone();
+            cx.project.apply(json!({"reach":410.}), None).unwrap();
+            let before = (cx.project.document().clone(), cx.project.revision(), cx.project.is_modified());
+            let mut comparison = Comparison { photo_mode: true, ..Default::default() };
+            comparison
+                .show_archive(
+                    cx,
+                    crate::areas::project::handoff::ArchiveReference {
+                        document: reference.clone(),
+                        revision: "0123456789abcdef0123456789".into(),
+                    },
+                )
+                .unwrap();
+            assert!(!comparison.photo_mode);
+            assert_eq!(comparison.reference.as_ref(), Some(&reference));
+            assert_eq!(comparison.reference_notice.as_deref(), Some("Archived revision · 0123456789ab"));
+            assert!(comparison
+                .show_archive(
+                    cx,
+                    crate::areas::project::handoff::ArchiveReference {
+                        document: json!({"broken":true}),
+                        revision: "bad".into(),
+                    }
+                )
+                .is_err());
+            assert_eq!(comparison.reference.as_ref(), Some(&reference));
+            let context = cx.egui.clone();
+            let _ = context.run_ui(egui::RawInput::default(), |_| comparison.window(cx));
+            let _ = context.run_ui(
+                egui::RawInput {
+                    events: vec![egui::Event::Key {
+                        key: egui::Key::Escape,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }],
+                    ..Default::default()
+                },
+                |_| comparison.window(cx),
+            );
+            assert!(!comparison.open);
+            assert!(cx.requests.contains(&crate::area::Request::Open("archive".into())));
+            assert_eq!((cx.project.document().clone(), cx.project.revision(), cx.project.is_modified()), before);
+        });
+    }
+
     #[test]
     fn session_history_excludes_current_redo_and_failed_edits_and_is_read_only() {
         super::super::testing::with_cx(|cx| {

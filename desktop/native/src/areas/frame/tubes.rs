@@ -533,17 +533,17 @@ impl Area for Tubes {
             }
         }
         self.panel_visible = false;
-        let now = (cx.project.generation(), cx.project.revision());
-        if self.seen != Some(now) {
-            self.outlines = super::tube_picking::outlines(cx.project.preview()["svg"].as_str().unwrap_or_default());
-            self.seen = Some(now);
-        }
     }
     fn canvas(&mut self, canvas: &CanvasView, ui: &mut egui::Ui, cx: &mut Cx) {
         if canvas.view != crate::project::View::Side
             || Snapshot::new(cx.project.preview(), cx.project.document()).applied_special()
         {
             return;
+        }
+        let now = (cx.project.generation(), canvas.source_revision);
+        if self.seen != Some(now) {
+            self.outlines = super::tube_picking::outlines(canvas.source_svg.as_ref());
+            self.seen = Some(now);
         }
         if let Some(pointer) = ui.input(|input| input.pointer.hover_pos()).filter(|p| {
             canvas.rect.contains(*p)

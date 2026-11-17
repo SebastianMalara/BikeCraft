@@ -42,6 +42,17 @@ pub fn with_language(language: &str, action: impl FnOnce(&mut Cx)) {
     let host = Arc::new(host);
     let egui = egui::Context::default();
     let tr = I18n::new(language);
+    // Match the applied preference handoff that area 5 supplies in the app.
+    egui.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::new("bikecraft.preferences"),
+            crate::areas::project::preferences::Settings {
+                ui_language: language.into(),
+                language: language.into(),
+                ..Default::default()
+            },
+        )
+    });
     let mut notice = None;
     let mut requests = Vec::new();
     let mut events = Vec::new();

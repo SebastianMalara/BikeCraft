@@ -63,7 +63,7 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | partial: status line only; no "go to field to correct" or "restore valid values" | — |
 | Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
 | Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
-| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | partial: native picker/persistent Studio JSON and canvas defaults; typed sheet defaults now tested through the real presentation renderer; documents-area sheet consumer still absent | `I18n::set_language`, `Project::set_drawing_language` exist |
+| Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | done: native persistent Studio preferences and canvas defaults; documents consumes applied preferences::current(ctx).sheet_defaults() without rereading files; raster DPI stays separate; live A3/portrait/inch proof and six-language/default-change tests pass | `I18n::set_language`, `Project::set_drawing_language` exist |
 | Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: Studio keys bundled at build time, including new special-frame, minivelo and automatic-brake texts | — |
 | Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
 | Online edition: local wizard/archive, CSV/BCAD imports and study documents on WASM | `static_demo/adapter.js`, `host-imports.js`, `host-studies.js` | n/a: browser edition; desktop uses the local host for the same flows | area 5 tracks host parity |
@@ -76,14 +76,14 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Side view | `drawing-view.js` | done | core preview |
 | Rear-triangle plan view | same | done | core preview |
 | Cockpit plan view | same | done: mounted-front-end gate and core drawing tested; real window shows width/stem dimensions (`build/documents-parity/screenshots/cockpit.png`) | core preview |
-| Rider view tab | `#open-rider-view` | partial: native drawing-bar button uses `rider.view`, forwards `Request::Open("rider")` and is disabled for applied special frames; area 2's rider panel/handler is still absent on this branch | area 2 rider |
+| Rider view tab | `#open-rider-view` | done: drawing-bar Request::Open("rider") reaches area 2's mounted rider view; real egui button-to-window routing preserves document/history; native shell-launched rider-view screenshot in build/desktop-contract-integration/screenshots/ | area 2 rider |
 | Zoom, pan, fit | `#drawing-view-tools` | done: cameras, pan/fit/scale math and unsmoothed Alt-wheel/pinch events tested; real window verified ±, fit, cross-view scale lock and camera restoration (`build/documents-parity/screenshots/camera-restored.png`); keyboard/drag interactions not manually exercised | — |
-| Visible parts and saved visibility presets | `drawing-parts.js` | partial: all groups/parts, wheel details, frame/reset presets, separate plan/cockpit profiles and saved defaults implemented/tested; real-window proof in `build/documents-parity/screenshots/parts*.native.png`; canvas/export/detached filters compose with shared wheel/grid preferences without document edits. Component picking still reads the unfiltered shared preview; needs a coordinated display-projection contract before this row is done | core `preview_switchable`; filtered SVG/revision for area 2 picking |
+| Visible parts and saved visibility presets | `drawing-parts.js` | done: all existing groups, wheel details, profiles and defaults retained; CanvasView publishes the final filtered SVG as Arc<str> and its presentation revision to all picking overlays; component/drivetrain, equipment and tube caches consume it. Hidden ancestors yield no component hits and root viewBox bounds are converted to model millimetres; cache/coordinate/history tests and real hidden-stem/crankset window pass | core `preview_switchable`; filtered SVG/revision for area 2 picking |
 | Plan chainline dimensions | `#plan-chainline` | done: active/mean readouts and dimensions, language/grid/wheel preference composition without project edits tested; both references captured in the real window (`build/documents-parity/screenshots/chainline-{active,mean}.native.png`) | core `preview_in_language(..., chainline)` |
-| Ground metrics block | `#ground-metrics` | partial: all five readouts/help tested and captured (`build/documents-parity/screenshots/ground-final.native.png`); UCI/lean use `Request::Open("uci"/"lean")`, disabled for applied specials; destination handlers still missing in area 2 | area 2 UCI/lean handlers |
+| Ground metrics block | `#ground-metrics` | done: all five readouts/help retained; real egui UCI/lean button requests reach area 2's actual windows without project edits, with applied-family gating; real-window ground/UCI/lean captures in build/desktop-contract-integration/screenshots/ | area 2 UCI/lean handlers |
 | Detached drawing window | `detached-drawing.js` | done: one independent read-only native viewport follows framing, projection, language and visibility; show/close/reopen and safe SVG-copy logic tested; real child-window capture `build/documents-parity/screenshots/detached-child.detached.png` | egui deferred viewport |
 | Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | done: six kinds, edit/remove, fixed/datum anchors, missing-datum labels, limits/errors, picker and click-to-edit through core `project.annotations`; undo/atomic-error/40-item/coordinate-rounding and real rendered-note click tests pass; live editor/picker `build/documents-parity/screenshots/annotations{,-picker}.native.png` | core `project.annotations` |
-| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | done: revision capture/JSON import, read-only session undo history, four alignment anchors, opacity, dimensions/CSV, translated evidence and morph GIF; local JPEG/PNG/WebP (including EXIF orientation), A/B picking, datum/manual X/Z calibration and SHA-256-matched templates with Studio limits/atomic failures implemented and tested. Six-language photo forms and live `build/documents-parity/screenshots/comparison-{history,photo,photo-picker,photo-fields,photo-template}.native.png`; archive comparison launcher remains area 5's separate integration task below | presentation `comparison`, `calibrate_photo`, `morph`; `Project::undo_documents`; sheet-pdf GIF |
+| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | done: revision capture/JSON import, read-only session undo history, four alignment anchors, opacity, dimensions/CSV, translated evidence and morph GIF; local JPEG/PNG/WebP (including EXIF orientation), A/B picking, datum/manual X/Z calibration and SHA-256-matched templates with Studio limits/atomic failures implemented and tested. Six-language photo forms and live `build/documents-parity/screenshots/comparison-{history,photo,photo-picker,photo-fields,photo-template}.native.png`; archive comparison now consumes area 5's existing one-shot handoff and returns through the archive handler | presentation `comparison`, `calibrate_photo`, `morph`; `Project::undo_documents`; sheet-pdf GIF |
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | done: paper/orientation/auto or explicit scale/units/title/subtitle/language/font/grid and preference defaults; SVG/PDF/raster, immutable ordered collection, shallow JSON folders, atomic imports/20-page limit and cancelled writes implemented/tested. Six-language modal tests and live settings/three-project collection (`build/documents-parity/screenshots/sheet-{settings,batch}.native.png`); Poppler verifies three PDF pages/text, ZIP CRC passes | presentation `sheet` + `bikecraft-sheet-pdf` (rlib) |
 | Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
@@ -139,17 +139,15 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Lean study | `lean.js` | done: side/phase, angle/slider, conservative plot, clearances, analytic first-contact jump, retry and drivetrain link; native tests and live contact check without edits | core `project.lean` |
 
 
-Area 2 → area 4 picking integration (proposed contract; no shared code changed):
-area 4 should publish the **final filtered SVG** as `Arc<str>` and an independent
-`u64` display revision through `CanvasView` (for example `source_svg` and
-`source_revision`). Its `Canvas` produces this pair after Visible parts, wheel
-visibility and other display filters; the shell passes the same source and camera
-to all `Area::canvas` overlays. Area 2's `Components` and `Drivetrain` then call
-`components::picking::hits(&canvas.source_svg)` and cache by `source_revision`,
-instead of reading the unfiltered `Project::preview()["svg"]` and project revision.
-A visibility-only change must advance that display revision without adding history.
-Area 4 does not call area 2 directly; the coordinator lands the shared contract,
-then area 2 adapts its two consumers and verifies hidden parts cannot be picked.
+Area 2 → area 4 picking integration is landed (uncommitted coordinator work):
+`CanvasView::source_svg: Arc<str>` and `source_revision: u64` carry the final
+filtered projection and its presentation token. Area 4 publishes them after all
+local filters; unchanged SVG retains its Arc/token, camera reset does not reset
+the token, and visibility-only changes do not create document history. Both area
+2 consumers now use this source/token. Equipment and frame tube overlays also
+used the pre-filter source, so their cache reads were migrated as part of the
+same boundary. Hidden component ancestors and nonzero root viewBox coordinates
+are covered by regression tests. No project JSON/core change is needed.
 
 ### Accessories, masses and library (area 3)
 
@@ -178,7 +176,7 @@ then area 2 adapts its two consumers and verifies hidden parts cannot be picked.
 | Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | partial: active tandem/long-john fields, explicit core apply/Undo/reopen, separate validated study save, SolidCraft/FCStd/direct STEP and stale/invalid guards implemented and tested; neutral project preview only; full study plots/front graph/import still pending | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption; current-host test and native window captured in `build/area5/proof/`) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review; current-host test and native window captured in `build/area5/proof/`) | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download; one-shot comparison reference handoff added but documents-area consumer absent; encrypted-share launcher pending | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download retained; documents now advertises and consumes the one-shot archive comparison handoff, validates the reference, forces revision mode and captions its 12-character revision; encrypted-share launcher still pending. Returning uses the existing Open("archive") handler, which reloads and clears the search filter | host |
 | Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
 | Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | missing | Rust crypto or host `private_share.py` |
 | Templates: export from project, apply | `project-templates.js` | missing | core `project.template.*` |
@@ -346,7 +344,46 @@ Local CAD programs on this Mac: SolidCraft (`/opt/homebrew/bin/solidcraft-cli`,
 from `SolidCraft.app`) and FreeCAD 1.1.4 (`/Applications/FreeCAD.app`). Both
 were used by the `--cad` smoke run.
 
-Current main-merge verification (2026-11-17, macOS arm64):
+Current five-area contract integration (2026-11-17, macOS arm64):
+
+- Exactly five merge commits: `c0cfdd7` (df02e9e), `b73cfaf` (0c5595f),
+  `f28bd09` (f3b6053), `13cfd00` (5b124de), `5155688` (exactly 58015b0).
+  PARITY note conflicts retain each area's own latest rows/notes. Native-message
+  conflict retains all area-3 library and area-5 keys in contiguous blocks. A
+  merge-only CoreFoundation bool/u8 declaration conflict is resolved to u8 in
+  the last merge commit; no warnings are suppressed. Contract work is uncommitted.
+- Fast release profile: `CARGO_BUILD_JOBS=4 CARGO_PROFILE_RELEASE_LTO=false
+  CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`.
+  Release build, all-target clippy with `-D warnings`, rustfmt and whitespace
+  checks pass. The default native suite has 304 passed, 10 ignored; explicitly
+  running all ignored tests serially adds 10 passed, including real SolidCraft,
+  FreeCAD, family exports, wizards/import/archive and frame-assumptions tests.
+  Combined: 314 passed, no failures. By area: frame 70, components 58,
+  equipment 48, documents 58, project 39, shared 41.
+- Desktop smoke passes against the existing merged-main Python runtime
+  (`build/desktop-main-merge/runtime`, source 8fb3759; host/core sources have not
+  changed in these native-only checkpoints). Edited STEP export, session guard,
+  persistence, normal shutdown and forced-exit cleanup pass. Working directory
+  checks precede explicit process stops. No push/deploy, installers or signing.
+- New real-window PNGs are in `build/desktop-contract-integration/screenshots/`:
+  visible parts, rider view, ground metrics/UCI/lean, applied sheet preferences
+  and the archive-reference comparison. Each launches the built binary directly
+  from the shell with `BIKECRAFT_NATIVE_SCREENSHOT` and its own config/data/log
+  directories. No open command, app bundle, Cua or permission dialog was used.
+  The screenshot hook now retries a pending capture after a missed framebuffer
+  event; the initial lean capture missed its one-shot request and was closed
+  through the smoke quit hook after its cwd was checked.
+- Counts by inventory section: area 1 **19 done / 3 partial / 0 missing**;
+  area 2 **15 / 0 / 0**; area 3 **10 / 0 / 0**; area 4 **15 / 2 / 0**;
+  area 5 **12 / 3 / 6**. Shared shell rows are separate: **7 / 3 / 2**, plus
+  one online-only n/a row. Counts preserve area-5's checkpoint statuses rather
+  than claiming its unfinished branch work. Detailed evidence is in
+  `build/desktop-contract-integration/summary.json` and adjacent logs.
+- Deferred: the four contracts requiring area-5 work listed below; full native
+  Linux/Windows builds, macOS permission flows and physical printing remain
+  unverified. The full Python/web suites were not rerun for native-only changes.
+
+Historical main-merge verification (2026-11-17, macOS arm64):
 
 - Merge `8fb3759` has parents `6765e83` and `0271a69`. No textual conflicts;
   `scripts/build_static_bundle.py` automatically keeps main's online metadata
@@ -564,8 +601,8 @@ parity work, even when the implemented subset builds and passes tests:
   (57 area-2 tests), with four staged-runtime tests ignored; clippy and the fast
   release build pass. Evidence: `build/desktop-components-round4/` (screenshots,
   JSON fixtures, GIF decoder checks and logs). No shared code or dependency change.
-  The filtered-drawing picking contract proposed above still needs coordinator
-  integration with area 4; current picking continues to use the project preview.
+  The picking handoff is now integrated with the final rendered SVG; the new
+  hidden-ancestor/viewBox regression passes alongside all existing area-2 tests.
 - **Area 3 — equipment:** all ten inventory rows are done on macOS arm64.
   Accessories/boss tools/rack/pump/fenders retain the previous checkpoint;
   cables/routes/steering/bottle clearance, cargo/custom bags/panniers/templates,
@@ -589,7 +626,7 @@ parity work, even when the implemented subset builds and passes tests:
   the existing macOS CoreFoundation framework; non-macOS collation fallback and
   Linux/Windows remain unverified. The full packaged-host/CAD smoke, four ignored
   runtime tests, physical printing and file-dialog selection were not rerun.
-- **Area 4 — documents:** 12 of 17 rows are done. Views with mounted-cockpit
+- **Area 4 — documents:** 15 of 17 rows are now done after coordinator integration. Views with mounted-cockpit
   gate, per-view camera, zoom/pan/fit/scale, chainline dimensions, detached
   viewport, annotations, drawing/CSV exports, sheets/PDF/raster/batch ZIP and
   standalone revision/history/photo comparison have tests and real-window proof.
@@ -613,8 +650,8 @@ parity work, even when the implemented subset builds and passes tests:
   Shared changes in this round are only the approved marked image/sha2 manifest
   block, five lockfile dependency lines (no package/version changes), and the
   marked `Project::undo_documents` getter. No message catalogue changes.
-  Remaining partial rows: visibility picking, rider view, ground-metric UCI/lean
-  destinations, unsaved-study GIF context and family-study pose. The relevant
+  Remaining partial rows: unsaved-study GIF context and family-study pose.
+  Visibility picking, rider view and ground-metric destinations are now done. The relevant
   cross-area contracts are below; no additional independent panels remain.
   Independent export evidence from the previous checkpoint is under
   `build/documents-parity/third-exports/` (Poppler PDF render/text, ZIP CRC and
@@ -622,26 +659,14 @@ parity work, even when the implemented subset builds and passes tests:
   in this round; the native proof runs report `runtime_missing` and do not need
   a host for these linked-core tools.
 
-  Pending area-4/area-2 integration contract (not implemented in shared files):
-  add `DrawingProjection { svg: std::sync::Arc<str>, revision: u64 }` in `area.rs`
-  and `CanvasView::projection: std::sync::Arc<DrawingProjection>` (remove `Copy`
-  if present; retain `Clone`). Area 4 constructs/publishes this value in
-  `Canvas::show`, after composing the core SVG, drawing language, chainline,
-  wheel/grid preferences and visibility profiles, before calling each
-  `Area::canvas(&CanvasView, ...)`. Its `revision` is an area-4 monotonic cache
-  token, advanced whenever the final SVG changes, including local presentation
-  changes without project edits; unchanged SVG retains its token. Area 2 reads
-  `canvas.projection.svg.as_ref()` in `components::canvas` instead of
-  `cx.project.preview()["svg"]`, and keys its hit cache by
-  `canvas.projection.revision` instead of `Project::revision()`. Hidden SVG
-  groups must yield no hit targets (including `display="none"` on ancestors).
-  usvg absolute bounding boxes include the SVG-root viewBox transform: area 2
-  must invert that transform back to model millimetres before using
-  `CanvasView::to_screen`; area 4's rendered-note click regression exercises
-  this mapping against a nonzero root viewBox origin.
-  No change to project JSON, dirty state, undo or the core is required. The
-  coordinator owns the shared type/constructor migration; area 4 owns publishing
-  the final projection; area 2 owns consuming it and the hidden-target regression.
+  Implemented coordinator projection contract (uncommitted): the final SVG and
+  presentation token are direct `CanvasView::source_svg: Arc<str>` and
+  `source_revision: u64` fields (rather than the earlier nested DrawingProjection
+  proposal). Both component pickers, equipment and tube overlays consume them.
+  Display-only changes invalidate picking without modifying project history.
+  Hidden ancestor groups are excluded and component bounds undo the SVG root's
+  viewBox transform before `CanvasView::to_screen`. Real egui tests route the
+  rider and ground-metric buttons into the merged rider/UCI/lean windows.
 
   Implemented shared history boundary:
   `Project::undo_documents(&self) -> Vec<serde_json::Value>` returns cloned undo
@@ -650,10 +675,12 @@ parity work, even when the implemented subset builds and passes tests:
   a selected document only as a read-only reference; tests cover gesture grouping,
   rejected edits, undo/redo and the history bound.
 
-  Other pending documents integration boundaries (no shared implementation here):
-  Area 2 handles IDs
-  `"rider"`, `"uci"`, `"lean"` through the existing `Request::Open(String)`;
-  the area-4 callers already exist.
+  Rider and ground-metric routing is now implemented and verified through the
+  existing `Request::Open(String)` IDs "rider", "uci" and "lean". Applied
+  preferences are consumed through `preferences::current(ctx).sheet_defaults()`;
+  sheet payloads exclude DPI, and the separate raster DPI uses the applied value.
+
+  Still deferred this round (no shared implementation):
   For unsaved study exports, add one routed request
   `Request::OpenWith { id: String, payload: serde_json::Value }`: area 2 sends
   `id="rider-gif"` with `{document, configuration, phase_deg}` or
@@ -664,20 +691,25 @@ parity work, even when the implemented subset builds and passes tests:
   Area 4 owns the read-only drawing and refreshes it from that source, without
   adopting a special project. Until this route lands, GIFs use the stored project
   and the family viewer uses the applied project's resolved graph only.
-  Area 5's archive comparison launcher also needs the routed request:
-  `Request::OpenWith { id: "comparison".into(), payload: {reference: Value,
-  revision: String} }`. Area 5 fetches the chosen archived project and sends it;
-  area 4 validates it with the linked comparison core, forces revision mode and
-  shows `comparison.archiveReference` with its 12-character revision. Closing
-  must return to the existing archive window, without adopting the reference
-  project. This does not block the standalone comparison inventory row; the
-  archive launcher remains tracked by area 5's archive row.
-- **Area 5 — project:** preferences/languages/grid/start view,
-  portable named project wizard/drafts, CSV/BCAD import/review and local archive
-  save/search/open/download are implemented. Still missing: bike wizard,
-  archive comparison/share launchers, shared/public archive, encrypted share,
-  templates, standalone project-name editing, build cancel/retry/update/source/miter controls and results list,
-  FreeCAD STEP, native 3D preview/section/measurement, all special-study UIs.
+  Archive comparison uses the existing area-5 handoff instead of the proposed
+  OpenWith route: documents advertises `comparison_ready`, consumes
+  `take_comparison` on Open("comparison"), validates the reference, forces revision
+  mode and shows `comparison.archiveReference` with 12 revision characters.
+  Closing sends Open("archive") without adopting the reference. That existing
+  handler reloads and clears its search filter; preserving that filter requires
+  a later area-5 change. The archive row remains partial for encrypted sharing.
+
+- **Area 5 — project (pinned 58015b0, not its moving branch tip):** metadata,
+  preferences/capabilities, both wizards, special-family catalogue/longtail/
+  minivelo creation, imports, job cancel/retry/update/artifacts and both FreeCAD
+  formats are merged. Family apply/exports are implemented, while full study
+  presentation/import is still partial. Shared/public archive, encrypted share,
+  templates, native 3D preview, standalone studies and power-unit UI remain
+  missing. The table has 12 done, 3 partial and 6 missing rows. No file under
+  `src/areas/project/` was edited during contract integration. The selected-miter
+  build request, family launchers, unsaved-study drafts/GIF/drawings and pre-import
+  formatter are deliberately deferred as requested, even where lower-level area-5
+  pieces are already present in the checkpoint.
 - **Shared shell:** tasks dialog, floating palettes/dock and recovery links/
   restore-valid-values remain missing; New in the header still has only a
   preset picker (the separate wizard provides a named multi-step creation).

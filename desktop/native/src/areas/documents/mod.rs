@@ -155,6 +155,7 @@ impl Area for Documents {
 
     fn poll(&mut self, cx: &mut Cx) {
         fonts::install(cx.egui);
+        crate::areas::project::handoff::comparison_ready(cx.egui, availability::ordinary(cx.project.document()));
         let panel = proof::panel();
         if panel.is_some() {
             self.proof_frames = self.proof_frames.saturating_add(1);
@@ -165,7 +166,25 @@ impl Area for Documents {
             self.capture_opened = true;
         }
         if panel.as_deref().is_some_and(|p| p.starts_with("comparison")) && !self.capture_opened && proof_ready {
-            self.comparison.proof(cx);
+            if panel.as_deref() == Some("comparison-archive") {
+                // Exercise the exact one-shot archive boundary in a shell-launched proof.
+                if let Ok(path) = std::env::var("BIKECRAFT_NATIVE_COMPARISON_REFERENCE") {
+                    if let Ok(bytes) = std::fs::read(path) {
+                        if let Ok(document) = serde_json::from_slice(&bytes) {
+                            crate::areas::project::handoff::offer_comparison(
+                                cx.egui,
+                                crate::areas::project::handoff::ArchiveReference {
+                                    document,
+                                    revision: "0123456789abcdef0123456789abcdef".into(),
+                                },
+                            );
+                            self.handle(&Request::Open("comparison".into()), cx);
+                        }
+                    }
+                }
+            } else {
+                self.comparison.proof(cx);
+            }
             self.capture_opened = true;
         }
         if panel.as_deref().is_some_and(|p| p.starts_with("gif-")) && !self.capture_opened && proof_ready {
@@ -209,6 +228,17 @@ impl Area for Documents {
     }
 
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if matches!(request, Request::Open(id) if id == "comparison") {
+            if availability::ordinary(cx.project.document()) {
+                if let Some(reference) = crate::areas::project::handoff::take_comparison(cx.egui) {
+                    let outcome = self.comparison.show_archive(cx, reference);
+                    cx.report(outcome, None);
+                } else {
+                    self.comparison.show(cx);
+                }
+            }
+            return true;
+        }
         if let Request::Open(id) = request {
             if ["steering-gif", "rider-gif"].contains(&id.as_str()) && availability::ordinary(cx.project.document()) {
                 self.animations.show(cx, if id == "rider-gif" { "rider" } else { "steering" });
@@ -250,6 +280,98 @@ impl Area for Documents {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn archive_handoff_is_advertised_and_consumed_once_by_the_comparison_handler() {
+        testing::with_cx(|cx| {
+            let mut documents = Documents::default();
+            documents.poll(cx);
+            assert!(crate::areas::project::handoff::can_compare(cx.egui));
+            crate::areas::project::handoff::offer_comparison(
+                cx.egui,
+                crate::areas::project::handoff::ArchiveReference {
+                    document: cx.project.document().clone(),
+                    revision: "a".repeat(64),
+                },
+            );
+            assert!(documents.handle(&Request::Open("comparison".into()), cx));
+            assert!(documents.comparison.open);
+            assert!(crate::areas::project::handoff::take_comparison(cx.egui).is_none());
+            assert!(!cx.project.is_modified());
+        });
+    }
+
+    #[test]
+    fn drawing_rider_and_ground_buttons_route_to_the_real_component_windows_without_edits() {
+        for (key, request, title) in [
+            ("rider.view", "rider", "rider.panelTitle"),
+            ("metrics.uci", "uci", "uci.title"),
+            ("metrics.lean", "lean", "lean.title"),
+        ] {
+            testing::with_cx(|cx| {
+                let before = (cx.project.document().clone(), cx.project.revision());
+                let context = cx.egui.clone();
+                let mut documents = Documents::default();
+                let mut areas = crate::areas::components::areas();
+                let label = cx.tr.t(key);
+                let mut render = |events| {
+                    context.run_ui(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1800., 1000.))),
+                            events,
+                            ..Default::default()
+                        },
+                        |ui| {
+                            if request == "rider" {
+                                documents.toolbar(Bar::Drawing, ui, cx);
+                            } else {
+                                metrics::ground(ui, cx);
+                            }
+                        },
+                    )
+                };
+                render(vec![]);
+                let output = render(vec![]);
+                let position = output
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        egui::epaint::Shape::Text(text) if text.galley.text() == label => {
+                            Some(text.pos + text.galley.size() / 2.)
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                for pressed in [true, false] {
+                    render(vec![
+                        egui::Event::PointerMoved(position),
+                        egui::Event::PointerButton {
+                            pos: position,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ]);
+                }
+                assert!(cx.requests.contains(&Request::Open(request.into())), "{request}");
+                for request in std::mem::take(cx.requests) {
+                    assert!(areas.iter_mut().any(|area| area.handle(&request, cx)));
+                }
+                let _ = context.run_ui(egui::RawInput::default(), |_| {
+                    for area in &mut areas {
+                        area.windows(cx);
+                    }
+                });
+                let output = context.run_ui(egui::RawInput::default(), |_| {
+                    for area in &mut areas {
+                        area.windows(cx);
+                    }
+                });
+                assert!(output.shapes.iter().any(|shape| matches!(&shape.shape,egui::epaint::Shape::Text(text) if text.galley.text()==cx.tr.t(title))), "{title}");
+                assert_eq!((cx.project.document().clone(), cx.project.revision()), before);
+            });
+        }
+    }
 
     #[test]
     fn cockpit_plan_uses_a_mounted_front_end_without_changing_the_document() {

@@ -328,9 +328,9 @@ impl Area for Mounted {
         if !available(cx.project.document()) || self.editor_open() {
             return;
         }
-        if self.hit_revision != Some(cx.project.revision()) {
-            self.hit_revision = Some(cx.project.revision());
-            self.hits = picking::hits(cx.project.preview()["svg"].as_str().unwrap_or_default());
+        if self.hit_revision != Some(canvas.source_revision) {
+            self.hit_revision = Some(canvas.source_revision);
+            self.hits = picking::hits(canvas.source_svg.as_ref());
         }
         let Some(pointer) =
             ui.input(|input| input.pointer.hover_pos()).filter(|pointer| canvas.rect.contains(*pointer))

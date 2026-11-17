@@ -158,6 +158,8 @@ mod tests {
                     rect: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0)),
                     view,
                     camera: crate::drawing::Camera::fit(crate::drawing::ViewBox::parse(svg).unwrap()),
+                    source_svg: svg.into(),
+                    source_revision: 0,
                 };
                 for hit in regions.iter().filter(|hit| hit.request.starts_with("fender-")) {
                     assert!(!hit.contains(&canvas, hit.screen(&canvas).center()), "The arc interior must remain empty");

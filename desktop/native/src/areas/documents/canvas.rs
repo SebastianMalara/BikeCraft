@@ -15,6 +15,8 @@ pub struct Canvas {
     pan_mode: bool,
     rect: Option<Rect>,
     source: Option<(u64, Option<PlanChainline>, u64, String)>,
+    source_svg: std::sync::Arc<str>,
+    source_revision: u64,
     pub parts: super::parts::Parts,
     pub annotations: super::annotations::Annotations,
     pub chainline: Option<PlanChainline>,
@@ -31,6 +33,8 @@ impl Default for Canvas {
             pan_mode: false,
             rect: None,
             source: None,
+            source_svg: "".into(),
+            source_revision: 0,
             parts: super::parts::Parts::default(),
             annotations: super::annotations::Annotations::default(),
             chainline: None,
@@ -100,6 +104,13 @@ fn drawing_svg(project: &Project, chainline: Option<PlanChainline>) -> Result<St
 }
 
 impl Canvas {
+    fn publish_source(&mut self, svg: &str) {
+        if self.source_svg.as_ref() != svg {
+            self.source_svg = svg.into();
+            self.source_revision += 1;
+        }
+    }
+
     /// Fit only this view. Other tabs keep their own framing, as in Studio.
     pub fn fit(&mut self) {
         self.cameras[self.active] = None;
@@ -235,6 +246,7 @@ impl Canvas {
             }
         }
         let svg = self.source.as_ref().unwrap().3.clone();
+        self.publish_source(&svg);
         let Some(view) = ViewBox::parse(&svg) else { return };
         let mut camera = self.cameras[self.active].unwrap_or_else(|| Camera::fit(view));
         let (centre, extent) = (area.center().to_vec2().into(), area.size().into());
@@ -310,7 +322,13 @@ impl Canvas {
             if self.annotations.canvas(cx, &svg, area, camera, ui) {
                 return;
             }
-            let canvas = CanvasView { rect: area, view: cx.project.view(), camera };
+            let canvas = CanvasView {
+                rect: area,
+                view: cx.project.view(),
+                camera,
+                source_svg: self.source_svg.clone(),
+                source_revision: self.source_revision,
+            };
             for overlay in overlays {
                 if overlay_enabled(overlay.id(), self.parts.handles()) {
                     overlay.canvas(&canvas, ui, cx);
@@ -324,6 +342,32 @@ impl Canvas {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn published_projection_changes_only_with_final_svg_and_survives_camera_reset() {
+        let project = crate::project::road();
+        let document = project.document().clone();
+        let revision = project.revision();
+        let mut canvas = Canvas::default();
+        let svg = drawing_svg(&project, None).unwrap();
+        canvas.publish_source(&svg);
+        let first = canvas.source_revision;
+        let shared = canvas.source_svg.clone();
+        canvas.fit();
+        canvas.publish_source(&svg);
+        assert_eq!(canvas.source_revision, first);
+        assert!(std::sync::Arc::ptr_eq(&shared, &canvas.source_svg));
+        canvas
+            .publish_source(&svg.replace("data-wheel=\"wheel.front\"", "data-wheel=\"wheel.front\" display=\"none\""));
+        assert!(canvas.source_revision > first);
+        let hidden = canvas.source_revision;
+        canvas.reset();
+        canvas.publish_source(&svg);
+        assert!(canvas.source_revision > hidden);
+        assert_eq!(project.document(), &document);
+        assert_eq!(project.revision(), revision);
+        assert!(!project.can_undo());
+    }
 
     #[test]
     fn hiding_drag_handles_does_not_disable_component_picking() {

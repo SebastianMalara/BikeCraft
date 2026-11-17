@@ -852,9 +852,9 @@ impl Area for Drivetrain {
         if !ordinary_tools(cx.project.document()) {
             return;
         }
-        if self.revision != Some(cx.project.revision()) {
-            self.revision = Some(cx.project.revision());
-            self.hits = super::picking::hits(cx.project.preview()["svg"].as_str().unwrap_or(""));
+        if self.revision != Some(canvas.source_revision) {
+            self.revision = Some(canvas.source_revision);
+            self.hits = super::picking::hits(canvas.source_svg.as_ref());
         }
         let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|p| canvas.rect.contains(*p));
         if let Some(hit) = pointer.and_then(|pos| {

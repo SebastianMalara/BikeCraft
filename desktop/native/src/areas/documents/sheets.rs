@@ -157,16 +157,8 @@ impl Default for Sheets {
 }
 impl Sheets {
     fn apply_defaults(&mut self, cx: &Cx) {
-        let mut defaults =
-            crate::areas::project::preferences::Settings { language: cx.tr.language().into(), ..Default::default() };
-        if let Some(path) = cx.host.paths.as_ref().ok().map(|p| p.config_dir.join("preferences.json")) {
-            if let Ok(bytes) = std::fs::read(path) {
-                if let Ok(saved) = crate::areas::project::preferences::Settings::parse(&bytes) {
-                    defaults = saved;
-                }
-            }
-        }
-        let next = json!({"paper":defaults.paper,"orientation":defaults.orientation,"units":defaults.units,"font":defaults.font,"language":defaults.language,"grid":defaults.sheet_grid,"dpi":defaults.dpi});
+        let defaults = crate::areas::project::preferences::current(cx.egui);
+        let next = json!({"sheet":defaults.sheet_defaults(),"dpi":defaults.dpi});
         if self.defaults.as_ref() != Some(&next) {
             self.settings.paper = defaults.paper;
             self.settings.orientation = defaults.orientation;
@@ -779,15 +771,13 @@ mod tests {
             sheets.close();
             sheets.show(cx);
             assert_eq!(sheets.settings.paper, "letter");
-            let path = cx.host.paths.as_ref().unwrap().config_dir.join("preferences.json");
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             let settings = crate::areas::project::preferences::Settings {
                 paper: "a3".into(),
                 language: "de".into(),
                 dpi: 240,
                 ..Default::default()
             };
-            std::fs::write(path, serde_json::to_vec(&settings).unwrap()).unwrap();
+            cx.egui.data_mut(|data| data.insert_temp(egui::Id::new("bikecraft.preferences"), settings));
             sheets.show(cx);
             assert_eq!(sheets.settings.paper, "a3");
             assert_eq!(sheets.settings.language, "de");

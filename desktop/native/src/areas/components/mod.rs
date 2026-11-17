@@ -193,9 +193,9 @@ impl Area for Components {
         if !ordinary_tools(cx.project.document()) {
             return;
         }
-        if self.hit_revision != Some(cx.project.revision()) {
-            self.hit_revision = Some(cx.project.revision());
-            self.hits = picking::hits(cx.project.preview()["svg"].as_str().unwrap_or_default());
+        if self.hit_revision != Some(canvas.source_revision) {
+            self.hit_revision = Some(canvas.source_revision);
+            self.hits = picking::hits(canvas.source_svg.as_ref());
         }
         let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|p| canvas.rect.contains(*p));
         let hovered = pointer.and_then(|p| {
