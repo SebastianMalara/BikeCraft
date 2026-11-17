@@ -68,17 +68,17 @@ reduced, **missing** = absent.
 | --- | --- | --- | --- |
 | Side view | `drawing-view.js` | done | core preview |
 | Rear-triangle plan view | same | done | core preview |
-| Cockpit plan view | same | partial: mounted-front-end gate implemented; native runtime proof pending | core preview |
+| Cockpit plan view | same | partial: mounted-front-end gate implemented; merged tests pass; live shell captured; detailed interaction proof pending | core preview |
 | Rider view tab | `#open-rider-view` | missing | area 2 rider |
-| Zoom, pan, fit | `#drawing-view-tools` | partial: ±, Alt-wheel/pinch, keyboard pan, per-view cameras, scale lock/readout implemented; native runtime proof pending | — |
+| Zoom, pan, fit | `#drawing-view-tools` | partial: ±, Alt-wheel/pinch, keyboard pan, per-view cameras, scale lock/readout implemented; merged tests pass; live shell captured; detailed interaction proof pending | — |
 | Visible parts and saved visibility presets | `drawing-parts.js` | missing | core `preview_switchable` |
-| Plan chainline dimensions | `#plan-chainline` | partial: active/mean reference, readouts and drawing dimensions implemented; native tests/runtime proof pending | core `preview_in_language(..., chainline)` |
-| Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; native tests/runtime and area 2 integration pending | — |
+| Plan chainline dimensions | `#plan-chainline` | partial: active/mean reference, readouts and drawing dimensions implemented; merged tests pass; detailed runtime proof pending | core `preview_in_language(..., chainline)` |
+| Ground metrics block | `#ground-metrics` | partial: all five readouts, help and UCI/lean requests implemented; merged tests pass; UCI/lean request handlers still missing in area 2 | — |
 | Detached drawing window | `detached-drawing.js` | missing | egui viewport |
 | Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | missing | core `project.annotations` |
 | Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | missing | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF |
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | missing | presentation `sheet` + `bikecraft-sheet-pdf` (link as rlib) |
-| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: native dialog, snapshots, whole/viewport size limits and encoders implemented; native tests/runtime proof and close-during-export behaviour pending | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
+| Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: native dialog, snapshots, whole/viewport size limits and encoders implemented; merged format tests pass; detailed dialog proof and close-during-export behaviour pending | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | missing | presentation `construction` |
 | Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
 
@@ -110,15 +110,15 @@ reduced, **missing** = absent.
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `project.geometry` `wheel_changes` |
-| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.front_end`, `project.geometry` `front_end_changes` |
 | Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
 | Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
-| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.seating` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.seating` |
 | Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
 | Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
 | Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
-| Brakes (rim, disc, mounts, rotors) | `brakes.js` | partial: native editor implemented; clippy green; release tests and window screenshot pending (paused) | core `assembly.brakes` |
+| Brakes (rim, disc, mounts, rotors) | `brakes.js` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.brakes` |
 | Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
 | Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
 | UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
@@ -132,9 +132,9 @@ reduced, **missing** = absent.
 | Boss access and tool orientation | `boss-access.js` | missing | core `project.boss_access` |
 | Cable guides, routes, cable steering and bottle clearance | `cables.js`, `cable-steering.js` | missing | core `assembly.cables`, `project.cable_steering` |
 | Cargo: frame bag (with 1:1 PDF template), panniers, rack loads | `cargo.js`, `#frame-bag-dialog`, `#rack-load-dialog` | missing | core `assembly.cargo`, `project.frame_bag_template`; sheet-pdf bag PDF |
-| Rear rack | `rack.js` | partial: full native editor and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.rack` |
-| Frame pump | `pump.js` | partial: full native editor and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.pump` |
-| Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green, real-window screenshot pending (paused) | core `assembly.fenders` |
+| Rear rack | `rack.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.rack` |
+| Frame pump | `pump.js` | partial: full native editor and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.pump` |
+| Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.fenders` |
 | Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
 | Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
 
@@ -172,13 +172,30 @@ Five areas that can proceed in parallel. Each one owns one folder under
 | 4 | Disegno e documenti | `src/areas/documents/`, `src/drawing.rs` | `canvas.rs`, view tabs |
 | 5 | Progetto, studi e 3D | `src/areas/project/` | `export3d.rs`, `diagnostics.rs` |
 
-Shared files, changed by one agent at a time and coordinated: `src/area.rs`,
-`src/project.rs`, `src/core.rs`, `src/service.rs`, `src/i18n.rs`,
-`src/shell.rs`, `src/smoke.rs`, `src/main.rs`, `messages-native.json`,
-`Cargo.toml`, `Cargo.lock`. `messages-native.json` and `Cargo.toml` are the
-likely conflict points. Add keys in alphabetical blocks per area, and agree
-new dependencies with the coordinator first (for example `bikecraft-sheet-pdf`
-for area 4, a 3D renderer for area 5).
+### Shared files
+
+Each area registers panels, toolbars, windows and tests through its existing
+`src/areas/<area>/mod.rs` and the `Area` trait; do not add per-area branches to
+`shell.rs` or reorder another area's registration. Several areas may contribute
+to the same `Panel`: the shell calls every claimant, so keep both contributors
+(for example frame geometry plus mounted components in Cockpit and Wheels).
+
+Project document fields stay in core payloads edited by the owning area. New
+native-only state belongs to the area's struct. If a shared `Project` field or
+method is unavoidable, put it in a clearly delimited `Area N` block and have the
+coordinator land that contract before areas resume. The merged display pipeline
+composes area 2 wheel visibility and area 5 grid visibility, and retains area 4's
+drawing-language getter; neither display preference changes document history.
+
+Native message additions use one contiguous key-prefix block per area, following
+the existing `desktop.project.*` block for area 5; reserve `desktop.frame.*`,
+`desktop.components.*`, `desktop.equipment.*` and `desktop.documents.*` for areas
+1–4. Keep all six languages per key; do not reformat or sort another block.
+`area.rs`, `project.rs`, `shell.rs`, `smoke.rs`, `core.rs`, `service.rs`, `i18n.rs`,
+`main.rs`, both Cargo manifests/locks and shared message-block boundaries have
+one writer at a time: the coordinator integrates requested contract changes.
+The PDF encoder stays separate from `bikecraft-sheet-pdf-wasm`: native eframe
+uses its own compatible wasm-bindgen resolution, while web remains =0.2.106.
 
 Order that makes sense:
 
@@ -199,7 +216,8 @@ Order that makes sense:
 ### Where things are
 
 - Worktree `/Volumes/Workspace/Repos/BikeCraft-8d3e6e8b`, branch
-  `ghostex/8d3e6e8b` (Ghostex may rename it). Nothing is committed.
+  `ghostex/desktop-parity-inventory-and-modules`; five checkpoint branches are
+  merged here. Use this base for the next round; do not use the stale main checkout.
 - `desktop/native/` is the app: a separate Cargo workspace, so the root
   workspace builds without window libraries.
 - `desktop/host/bikecraft_desktop_host.py` is the launcher the app uses to run
@@ -294,12 +312,34 @@ Local CAD programs on this Mac: SolidCraft (`/opt/homebrew/bin/solidcraft-cli`,
 from `SolidCraft.app`) and FreeCAD 1.1.4 (`/Applications/FreeCAD.app`). Both
 were used by the `--cad` smoke run.
 
-State at handover:
+Merged verification (2026-11-17, macOS arm64):
 
-- `cargo test`: 41 passed; clippy clean.
-- Smoke on the rebuilt `.app`: passed.
-- Last full Python suite (before the module split, which touched no Python):
-  2106 passed, 329 skipped.
+- `CARGO_BUILD_JOBS=4 cargo build --release --locked` and native clippy with
+  `--all-targets -- -D warnings`: pass. Area 5's redundant `&& true` was
+  removed inside its merge commit; no functional editor behaviour was dropped.
+- Native default suite: 102 passed, 1 failed, 4 ignored (107 registered).
+  All four ignored staged-runtime tests were then explicitly run serially:
+  4 passed. Combined: 106 passed, 1 pre-existing area 2 scanner failure.
+- Per area: frame 20 passed; components 14 passed / 1 failed; equipment 11
+  passed; documents 7 passed; project 13 passed (including 4 runtime tests);
+  shared infrastructure 41 passed, including the wheel/grid merge regression.
+- Sheet-PDF Rust tests: 3 passed. Python PDF/build-isolation tests: 14 passed;
+  sheet/batch/DXF/morph tests: 25 passed. The supplied 0.2.106 wasm-bindgen
+  binary built both web modules; API signatures, 11 encoded output cases and
+  10 error cases match a `31fceaf` pre-split source snapshot byte for byte.
+- Documented `smoke_app.py` logic against the rebuilt release executable and
+  existing staged runtime: passed (edited STEP export, session isolation,
+  persistence, orderly shutdown and forced-exit cleanup). Before stops,
+  `lsof -a -p <pid> -d cwd` confirmed this worktree. Optional FreeCAD and
+  SolidCraft exports were not rerun; no installer was built.
+- Live-window screenshot: `build/desktop-integration/merged-live.png` (all five
+  area entry points visible). Logs and browser comparison evidence are in
+  `build/desktop-integration/`; smoke host logs and STEP are also copied there.
+- The staged Python runtime predates the checkpoints (its manifest records
+  source `9a4d838`, dirty); these checkpoints change native UI and split the
+  PDF crate, not Python host logic. The native tests use current Rust sources.
+- Historical full Python suite before the module split: 2106 passed,
+  329 skipped. The entire Python suite was not rerun for this integration.
 
 ### Linux and Windows
 
@@ -343,7 +383,54 @@ Not built, not run. There is no local route yet, and GitHub Actions is out.
 
 ### Unfinished
 
-- Everything marked partial or missing in the inventory.
+Merged checkpoint state (2026-11-17); inventory "partial" still means further
+parity work, even when the implemented subset builds and passes tests:
+
+- **Area 1 — frame:** all 47 geometry fields, control selectors, field/frame
+  locks, catalogue choices, derived metrics and drag/undo are implemented.
+  `construction.rs`, `topology_model.rs`, `topology.rs`, `profile.rs` and
+  `tubes.rs` remain unregistered checkpoint drafts. Still missing: topology
+  presets/editor/connectivity, profiles/bends/section inspector, seat sleeves,
+  rear-triangle editor, miter/templates/CNC, workshop, appearance and evidence.
+  The hand-contact request has no handler yet; BCAD assumptions review is in
+  area 5's import review, without completing frame evidence.
+- **Area 2 — components/rider:** wheel/tyre/rim/hub controls and visibility,
+  fork/cockpit, seating and brakes editors, drawing picking and their tests
+  are implemented. Still missing: steering and fork-travel/envelope studies,
+  drivetrain grid/derailleurs/pedals/shoes/sizing/gears, rider/profile/avatar,
+  rider view, fit, UCI and lean. Ground-metrics UCI/lean requests therefore
+  remain unhandled. All 15 checkpoint tests were run: 14 pass; the unchanged
+  `controls::tests::all_literal_studio_messages_exist_in_six_languages` fails
+  because its source scanner reads the escaped SVG attribute `wheel.front\`
+  as a translation key. This is checkpoint test debt, not a removed/skipped test.
+  No full interactive field-by-field parity audit yet.
+- **Area 3 — equipment:** rack, pump and fenders editors, core summaries,
+  validation and undo tests are implemented; modal shortcut guard survives.
+  Still missing: accessories/boss access, cables/routes/steering, cargo/bags/
+  templates/rack loads, mass/CoG/support/load editors and reports, and the
+  component library.
+- **Area 4 — documents:** views with mounted-cockpit gate, per-view camera,
+  zoom/pan/fit/scale controls, ground/chainline metrics and SVG/DXF/PNG/JPG/BMP
+  export path are implemented; the PDF encoder/browser-adapter split is kept.
+  Still missing: rider view, visibility presets, detached drawing, annotations,
+  comparison/photo/morph, scale-sheet/batch-PDF/ZIP UI, construction CSV and
+  steering/rider GIF UI. Close-during-export, all metric request destinations
+  and sheet-default consumption still need completion/interactive verification.
+- **Area 5 — project:** preferences/languages/grid/start view,
+  portable named project wizard/drafts, CSV/BCAD import/review and local archive
+  save/search/open/download are implemented. Still missing: bike wizard,
+  archive comparison/share launchers, shared/public archive, encrypted share,
+  templates, standalone project-name editing, build cancel/retry/update/source/miter controls and results list,
+  FreeCAD STEP, native 3D preview/section/measurement, all special-study UIs.
+- **Shared shell:** tasks dialog, floating palettes/dock and recovery links/
+  restore-valid-values remain missing; New in the header still has only a
+  preset picker (the separate wizard provides a named multi-step creation).
+- **Verification:** see `build/desktop-integration/` for merged release test,
+  build, clippy, host smoke and browser byte-parity evidence. A live screenshot
+  proves the shared shell and entry points, not all unfinished Studio behaviour.
+- **Platforms:** Linux and Windows remain unbuilt/unrun; only macOS arm64 is
+  exercised by this integration.
+
 - Signing and notarisation: the app is unsigned. Signing must happen before
   the runtime wheel is built, because it changes hashed files.
 - The app icon is a placeholder (`desktop/assets/app-icon.svg`).
