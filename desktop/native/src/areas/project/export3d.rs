@@ -16,6 +16,7 @@ enum Reply {
 type Download = Result<(Vec<PathBuf>, Option<Exported>), String>;
 
 pub struct Export3d {
+    preview: super::cad_preview::Preview,
     family: super::family::Family,
     open: bool,
     initialized: bool,
@@ -39,6 +40,7 @@ pub struct Export3d {
 impl Default for Export3d {
     fn default() -> Self {
         Self {
+            preview: super::cad_preview::Preview::default(),
             family: super::family::Family::default(),
             open: false,
             initialized: false,
@@ -384,7 +386,10 @@ impl Export3d {
             }
         });
         if let Some(artifact) = chosen {
-            self.save_link(artifact, job.record, cx);
+            self.save_link(artifact, job.record.clone(), cx);
+        }
+        if job.record["download"]["mesh"].is_string() && ui.button(cx.t("cadPreview.open")).clicked() {
+            self.preview.show(cx, &job);
         }
         ui.weak(cx.t("build.modelScope"));
     }
@@ -599,11 +604,20 @@ impl Area for Export3d {
         if self.saved.current.is_some() && ui.button(cx.t("build.review")).clicked() {
             self.open = true;
         }
+        if let Some(job) = &self.saved.completed {
+            if job.record["status"] == "complete"
+                && job.record["download"]["mesh"].is_string()
+                && ui.button(cx.t("cadPreview.open")).clicked()
+            {
+                self.preview.show(cx, job);
+            }
+        }
         if let Some(format) = chosen {
             self.choose(format, cx);
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
+        self.preview.poll(cx);
         for action in self.family.poll(cx) {
             self.family_action(action, cx);
         }
@@ -704,6 +718,21 @@ impl Area for Export3d {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == "cad-preview" && self.declared.cad {
+                self.preview.show_fixture(payload.clone());
+                return true;
+            }
+        }
+        if matches!(request, Request::Open(id) if id == "cad-preview") {
+            if self.declared.cad {
+                if let Some(job) = &self.saved.completed {
+                    self.preview.show(cx, job);
+                }
+            }
+            return true;
+        }
+
         match request {
             Request::BuildFrameWithMiters { document, miter_joints } => {
                 let preview = cx.project.engine().preview(document, "side", cx.project.drawing_language());
@@ -778,6 +807,7 @@ impl Area for Export3d {
     }
     fn windows(&mut self, cx: &mut Cx) {
         self.family.windows(cx, self.busy());
+        self.preview.windows(cx);
         if !self.open {
             return;
         }
@@ -985,5 +1015,53 @@ mod tests {
             assert_eq!(h.project.document(), &before);
         }
         assert_eq!(area.cad_results.len(), 2, "Both FreeCAD formats retain their own download");
+    }
+}
+
+#[cfg(test)]
+mod preview_entry_tests {
+    use super::*;
+    #[test]
+    fn completed_results_keep_the_native_preview_launcher_available_without_a_current_job() {
+        let mut h = super::super::test_support::Harness::without_host();
+        let document = h.project.document().clone();
+        let mut area = Export3d::default();
+        area.saved.completed = Some(Job {
+            id: Some("a".repeat(32)),
+            document: document.clone(),
+            origin: document,
+            name: "Pinned frame".into(),
+            payload: json!({}),
+            record: json!({"status":"complete","download":{"mesh":"/download/pinned/mesh"},"input_sha256":"b".repeat(64)}),
+            generation: Some(h.project.generation()),
+        });
+        let context = h.egui.clone();
+        let mut output = None;
+        for _ in 0..2 {
+            output = Some(context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600., 900.))),
+                    ..Default::default()
+                },
+                |ui| h.cx(|cx| area.toolbar(Bar::Project, ui, cx)),
+            ));
+        }
+        let text = output
+            .unwrap()
+            .shapes
+            .into_iter()
+            .filter_map(|s| {
+                if let egui::epaint::Shape::Text(t) = s.shape {
+                    Some(t.galley.text().to_string())
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(text.contains(&h.tr.t("cadPreview.open")));
+        assert!(area.saved.current.is_none());
+        assert!(h.cx(|cx| area.handle(&Request::Open("cad-preview".into()), cx)));
+        assert!(!h.project.can_undo());
     }
 }

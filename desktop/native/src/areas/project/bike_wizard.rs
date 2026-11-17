@@ -928,9 +928,10 @@ mod tests {
             include_str!("share.rs"),
             include_str!("templates.rs"),
             include_str!("remote.rs"),
+            include_str!("cad_preview.rs"),
             include_str!("connectivity.rs"),
         ] {
-            for key in source.split('"').skip(1).step_by(2) {
+            for key in source.split("#[cfg(test)]").next().unwrap().split('"').skip(1).step_by(2) {
                 if key.chars().next().is_some_and(char::is_alphabetic)
                     && key.contains('.')
                     && !key.contains(['{', ' ', '\n', '/', '\\'])

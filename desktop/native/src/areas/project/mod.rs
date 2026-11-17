@@ -8,6 +8,9 @@
 mod archive;
 mod beam;
 mod bike_wizard;
+mod cad_mesh;
+mod cad_preview;
+mod cad_raster;
 pub mod capabilities;
 mod connectivity;
 mod diagnostics;

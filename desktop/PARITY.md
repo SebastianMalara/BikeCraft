@@ -184,7 +184,7 @@ are covered by regression tests. No project JSON/core change is needed.
 | FreeCAD FCStd and STEP | `/api/freecad-build` | done: FCStd and FreeCAD STEP, independent downloads and stale snapshots; real exports and native window verified | host |
 | Direct STEP (OCP) | `/api/step-build` | done | host |
 | 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | done: all ten Studio artifact links, source files, revision/staleness and update summary; real files downloaded, restored and displayed | host download links in job status |
-| 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
+| 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | done: pinned verified-job mesh, native software depth renderer, drag/keyboard orbit/zoom/reset, exact axis sections/reverse/outline and whole/per-body extreme-vertex coordinates/deltas/distance; Studio mesh/section equivalence, six-language UI, real host and Italian/English window checks pass in build/area5-group3/proof/ | existing same-session host mesh download; no renderer dependency |
 | Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | done: standalone family/longtail/beam workflows, graph plots/connectivity and supported CAD; failed longtail import preserves the previous valid study, exact input ranges/focus and stale exports tested; loaded abstract/rear-support beam windows checked in Italian/English in build/area5-group2/proof/ | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
 | Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | done: full Drivetrain study, fields/plots/clearance/placement, portable document save/load and built-in/personal housing/battery bindings; native/core/host tests and loaded study/binding windows checked in build/area5-group2/proof/ | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
 | Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | done: applied tandem/long-john retain family controls/plots/CAD; generic builds and templates disabled with Studio explanation; archive/open/save retained; material longtail retains ordinary scope; tests and native family windows in build/area5-m3/proof/ | family-study build routes; material longtail retains frame CAD/workshop |
@@ -517,7 +517,7 @@ Area 1 now has 22/22 done rows; area 4 has 17/17. Areas 2 and 3 retain all done
 rows. Area 5's remaining workflow audits and shared-shell work are the next groups.
 No dependency/message keys were added and no other agents were used.
 
-### Area 5 workflow audit (group 2, current)
+### Area 5 workflow audit (group 2 checkpoint)
 
 Completed the five group-2 rows: local archive, shared/public archive, templates,
 special studies and power-unit study. Area 5 is now **20 done / 0 partial /
@@ -580,6 +580,70 @@ shared `service.rs` adds the relay-only Origin header. The desktop launcher and
 `tests/test_desktop_host.py` carry startup configuration/validation tests.
 No dependencies, Cargo files, messages or other inventory rows changed. No other
 agents were used; no commit, push, PR or deployment was made in this group.
+
+### Area 5 native CAD preview (group 3, current)
+
+The last area-5 row, 3D preview/section/measurement, is complete: **21/21 done**.
+The five shared-shell rows (three partial, two missing) remain group 4. Previous
+checkpoint notes above/below are historical where they list area-5 work as pending.
+
+- `cad_mesh.rs` ports Studio's OBJ subset, 450,000-face limit, bounded finite
+  vertices/normals, Float32 referenced extrema and first-vertex tie semantics.
+  Global bounds retain unreferenced vertices, as Studio does. Object occurrences
+  remain separate, including duplicate and unnamed bodies. Numeric token handling
+  retains Studio's Number() integral decimal/exponent/prefixed-index acceptance.
+- `cad_raster.rs` implements the orthographic camera, materials/normal lighting,
+  depth buffer, per-fragment section clipping and depth-biased intersection lines
+  in native Rust. Section construction retains exact classification (no epsilon),
+  tangent/coplanar/degenerate rules and shared-edge duplicates. It makes no filled
+  section or exact-CAD-dimension claim, matching Studio's existing texts.
+- `cad_preview.rs` provides loading/failure/retry, pinned name/revision/staleness,
+  drag and arrow-key orbit, pitch/zoom limits, +/−/0/reset, axis/bounds/midpoint,
+  reverse and outline recomputation on slider commit. Measurements select six
+  extrema over the whole mesh or either body independently, with duplicate-name
+  indices, XYZ/delta/distance and all six localized catalogues. The canvas keeps
+  Studio's viewport-based sizing and accessible label.
+- Mesh loading and rasterization run outside the UI thread; a single render is
+  in flight, obsolete frames are ignored, and close/retry/reopen cancels/discards
+  old work, textures and selection state. The generated source stays pinned while
+  the active project changes. No project edit/history or new host route is used.
+- `export3d.rs` exposes the preview from completed results and the toolbar even
+  when only a completed job was restored. It consumes Open("cad-preview"); the
+  existing OpenWith hook can resolve a verified `job_id` with optional section,
+  point and body selections for isolated proofs. Capability revocation closes the
+  preview. FreeCAD/direct STEP/beam result types retain their existing scope.
+
+Verification (own `build/area5-group3/` config/data/log/temp folders):
+
+- Fast release (four Cargo jobs, LTO off, opt-level 0): **339 regular tests + all
+  16 explicit host tests pass (355 total)**; strict all-target clippy, release
+  binary build and complete desktop smoke pass. Existing groups remain green.
+- A new real-host test builds and verifies a SolidCraft job, fetches its mesh,
+  sections/measures/renders it and reopens the pinned source as stale after an
+  active-project edit. It also checks refusal of a missing mesh capability.
+- `compare_studio.cjs` imports the unchanged Studio parser/section helper in Node.
+  On the real 46,944-triangle, nine-body OBJ, native/Studio bounds, every body and
+  whole-mesh extremum, and **all three complete section segment arrays match
+  exactly**. Native 900 × 400 section rasterization measured about 0.1 seconds in
+  the unoptimized proof profile; this is one model, not a maximum-size benchmark.
+- Unit witnesses cover invalid/oversize meshes and indices, Float32 ties, duplicate
+  bodies, crossings/in-plane edges/tangencies/degeneracy/no epsilon, cube section
+  perimeters, depth ordering/reversal/cancellation, real egui pointer/keyboard
+  controls, six-language forms, lifecycle cleanup and capability gating.
+- Direct-binary native window captures (no foreground automation, pickers or
+  consent prompts): `proof/cad-section-{it,en}.png`,
+  `proof/cad-measure-{it,en}.png`, `proof/cad-reverse.png` and
+  `proof/cad-whole-model.png`. Fixtures include the real OBJ, measured JSON,
+  section raster and replay request. `final_checks.sh` records the final checks;
+  `proof/studio-match.log` records the exact comparison and render timing.
+
+Only area-5 project files and this row/notes changed: three new CAD modules,
+registration, export integration and the catalogue test scanner (which now scans
+production code before test-only fixture strings). No other-area/shared Rust
+files, messages, manifests, dependencies, Studio assets, Python host/core or
+workflows changed. No agents, commits, pushes, PRs or deployments were used.
+Linux/Windows, maximum-size interactive performance and GPU/WebGL pixel equality
+are not verified; this implementation uses the permitted native software renderer.
 
 ### Historical area 5 checkpoint 3 verification and outstanding work
 
