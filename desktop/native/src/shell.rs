@@ -101,6 +101,13 @@ impl Shell {
 
     fn dispatch(&mut self, request: Request, context: &egui::Context) {
         match request {
+            Request::SetUiLanguage(language) => {
+                if self.tr.set_language(&language) {
+                    for (id, name) in &mut self.presets {
+                        *name = self.tr.t(&format!("preset.{id}"));
+                    }
+                }
+            }
             Request::ReplaceProject { document, message } => {
                 self.request(Pending::Replace { document, message }, context)
             }

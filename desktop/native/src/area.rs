@@ -87,6 +87,8 @@ pub enum Bar {
 /// Requests from an area to the shell or to other areas.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
+    /// Apply a supported interface language without changing the project.
+    SetUiLanguage(String),
     /// Replace the project, asking first if unsaved changes would be lost.
     ReplaceProject { document: Value, message: Option<String> },
     /// Open an area's window by id (Studio tasks, smoke tests).

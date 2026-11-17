@@ -56,6 +56,7 @@ pub struct Project {
     preview: Value,
     view: View,
     language: String,
+    canvas_grid: bool,
     /// Grows with every change of what must be drawn.
     revision: u64,
     /// Grows when the project is replaced (new, open, import).
@@ -77,6 +78,7 @@ impl Project {
             preview,
             view: View::Side,
             language: language.into(),
+            canvas_grid: true,
             revision: 0,
             generation: 0,
             wheel_visibility: [true; 2],
@@ -119,6 +121,13 @@ impl Project {
         self.saved_cursor != Some(self.cursor)
     }
 
+    /// An archived snapshot is a save only while it is still the current revision.
+    pub fn mark_archived(&mut self, document: &Value) {
+        if self.document() == document {
+            self.saved_cursor = Some(self.cursor);
+        }
+    }
+
     pub fn name(&self) -> &str {
         self.preview["effective_geometry"]["name"].as_str().unwrap_or("BikeCraft")
     }
@@ -152,6 +161,11 @@ impl Project {
                 }
             }
             preview["svg"] = Value::String(svg);
+        }
+        if !self.canvas_grid {
+            if let Some(svg) = preview["svg"].as_str() {
+                preview["svg"] = json!(svg.replace("fill=\"url(#bike-grid)\"", "fill=\"none\""));
+            }
         }
         Ok(preview)
     }
@@ -258,6 +272,14 @@ impl Project {
     pub fn set_drawing_language(&mut self, language: &str) -> Result<(), String> {
         let previous = std::mem::replace(&mut self.language, language.into());
         self.show(self.cursor, self.view).inspect_err(|_| self.language = previous)
+    }
+
+    /// Working-canvas preference; independent of the project and undo history.
+    pub fn set_canvas_grid(&mut self, visible: bool) {
+        if self.canvas_grid != visible {
+            self.canvas_grid = visible;
+            let _ = self.show(self.cursor, self.view);
+        }
     }
 
     pub fn can_undo(&self) -> bool {
@@ -441,6 +463,34 @@ mod tests {
         assert!(reopened.open(&path).is_err());
         assert_eq!(reopened.value("stack"), Some(570.0), "a file that cannot be drawn is not opened");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn wheel_and_grid_visibility_compose_across_redraws_without_editing() {
+        let mut project = road();
+        project.edit("assembly.front_end", json!({}), None).unwrap();
+        let document = project.document().clone();
+        let cursor = project.cursor;
+        project.set_wheel_visible("front", false).unwrap();
+        project.set_canvas_grid(false);
+        for view in [View::Top, View::Side] {
+            project.set_view(view).unwrap();
+            project.set_drawing_language("en").unwrap();
+            let svg = project.preview()["svg"].as_str().unwrap();
+            // Rear-triangle plan omits the front wheel entirely.
+            assert_eq!(
+                svg.contains("data-wheel=\"wheel.front\" visibility=\"hidden\""),
+                svg.contains("data-wheel=\"wheel.front\"")
+            );
+            assert!(!svg.contains("fill=\"url(#bike-grid)\""));
+        }
+        project.set_canvas_grid(true);
+        assert!(project.preview()["svg"].as_str().unwrap().contains("fill=\"url(#bike-grid)\""));
+        assert!(!project.wheel_visible("front"));
+        project.set_wheel_visible("front", true).unwrap();
+        assert!(!project.preview()["svg"].as_str().unwrap().contains("visibility=\"hidden\""));
+        assert_eq!(project.document(), &document);
+        assert_eq!(project.cursor, cursor);
     }
 
     #[test]

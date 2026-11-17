@@ -124,6 +124,13 @@ impl TestHooks {
                 }
             }
         }
+        let open = folder.join("open.json");
+        if let Ok(text) = std::fs::read_to_string(&open) {
+            let _ = std::fs::remove_file(&open);
+            if let Ok(serde_json::Value::String(id)) = serde_json::from_str(&text) {
+                requests.push(Request::Open(id));
+            }
+        }
         if folder.join("diagnostics").exists() {
             let _ = std::fs::remove_file(folder.join("diagnostics"));
             requests.push(Request::Open("diagnostics".into()));
