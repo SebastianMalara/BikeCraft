@@ -36,6 +36,7 @@ class TubeAssignment(StrictModel):
 from .tubing import TubeOverride
 from .rear_triangle import RearTriangle
 from .frame_topology import FrameTopology
+from .longtail_configuration import LongtailConfiguration
 
 
 class SeatSleeve(StrictModel):
@@ -86,6 +87,7 @@ class FrameSpec(StrictModel):
     seat_sleeve_lower: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     topology: FrameTopology | None = Field(default=None, exclude_if=lambda v: v is None)
+    longtail: LongtailConfiguration | None = Field(default=None, exclude_if=lambda v: v is None)
     source_id: str = "nordest-albarda3"
 
     @property
@@ -119,12 +121,13 @@ class FrameSpec(StrictModel):
             host = stay.start_host
             if host is None:
                 continue
-            topology = self.topology if self.topology and self.topology.omit_seat_tube else None
+            topology = self.topology if self.topology and (self.topology.omit_seat_tube or self.longtail) else None
             if topology is None:
                 raise ValueError(f"{role}: A stay start host requires a seat-tube-less topology")
             if (host.tube.startswith('rear_') and host.tube != 'rear_axle') or (topology.has_extra_tube(host.tube) and topology.depends_on_rear(host.tube)):
                 raise ValueError(f"{role}: A stay start host cannot depend on a declared rear stay")
             if not (host.tube in ('head_tube', 'bb_shell') or (host.tube == 'down_tube' and self.has_down_tube())
+                    or (host.tube == 'seat_tube' and self.longtail and not topology.omit_seat_tube)
                     or topology.has_extra_tube(host.tube)):
                 raise ValueError(f"{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube")
         return self

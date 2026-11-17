@@ -20,7 +20,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { createServer } = require("node:net");
 const { existsSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
@@ -84,6 +84,15 @@ function start(command, args, url, options = {}) {
 
 const frame = example("tandem-reference-frame.json");
 const assembly = example("gravel-seating.json");
+const longtail = example("longtail-wizard-project.json");
+const longtailAssembly = structuredClone(assembly);
+longtailAssembly.frame = structuredClone(longtail);
+longtailAssembly.wheels.rear.hub_old_mm = longtail.geometry.rear_old;
+for (const side of ["front", "rear"]) {
+  longtailAssembly.wheels[side].tire_bsd_mm = longtail.geometry[side + "_bsd"];
+  longtailAssembly.wheels[side].rim_bsd_mm = longtail.geometry[side + "_bsd"];
+  longtailAssembly.wheels[side].tire_height_mm = longtail.geometry[side + "_tire_height"];
+}
 const tabularPreset = example("import-presets/geometry-table-v1.json");
 const verticalPreset = example("import-presets/bikecad-pro-20.1-it.json");
 const table = text("examples", "geometry-table.csv");
@@ -95,6 +104,8 @@ const bakfietsStudy = example("bakfiets-study-document.json");
 const powerStudy = example("power-unit-study-document.json");
 const beamStudy = example("explicit-beam-study.json");
 const beamRear = example("beam-rear-support-study.json");
+// The four long-john wizard topologies used by the Studio cargo drawing.
+const topologyVariants = JSON.parse(readFileSync(join(root, "tests", "fixtures", "bakfiets-topology", "variants.json"), "utf8"));
 
 // Units, a decimal comma, a name column, quoting and stray whitespace in one
 // table: the evidence notes quote the raw cells, so this pins the text rules.
@@ -135,6 +146,13 @@ const cases = [
   ["new unknown preset", "/api/new", { preset: "nope" }, { refused: true }],
   ["preview edit", "/api/preview", { document: frame, changes: { reach: 401.5, chainstay: 430 }, view: "side" }],
   ["preview invalid edit", "/api/preview", { document: frame, changes: { reach: -1 }, view: "side" }, { refused: true }],
+  ["longtail: general valid edit", "/api/preview", { document: longtail, changes: { reach: 420, rear_tire_height: 42 } }],
+  ["longtail: general wheel clearance refusal", "/api/preview", { document: longtail, changes: { rear_bsd: 622 } }, { message: true, error: "rear tyre clearance" }],
+  ["longtail: general geometry refusal", "/api/preview", { document: longtail, changes: { chainstay: 480 } }, { message: true, error: "ahead of the bottom bracket" }],
+  ["longtail: mounted valid tyre edit", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 42 } } }],
+  ["longtail: mounted tyre clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_height_mm: 70 } } }, { message: true, error: "rear tyre clearance" }],
+  ["longtail: mounted wheel clearance refusal", "/api/preview", { document: longtailAssembly, wheel_changes: { rear: { tire_bsd_mm: 622, rim_bsd_mm: 622 } } }, { message: true, error: "rear tyre clearance" }],
+  ...["406", "451"].map(wheel => ["minivelo preset " + wheel, "/api/new", {preset: "minivelo_" + wheel}]),
   ["front end", "/api/front-end", { document: frame, view: "cockpit" }],
 
   ["csv tabular", "/api/import-csv", { csv_text: table, preset: tabularPreset, row: 0, view: "side" }],
@@ -227,6 +245,10 @@ const cases = [
   ["long john from assembly", "/api/bakfiets-document", { document: assembly, configuration: null, handlebar_deg: 0 }, { message: true }],
   ["long john profile without wall", "/api/bakfiets-document", { study: { ...bakfietsStudy, cad_profile: "nominal-long-john-bucket-v1" } }, { refused: true }],
   ["long john wrong request", "/api/bakfiets-document", { document: frame }, { message: true }],
+  ["long john diamond topology", "/api/bakfiets-document", { document: topologyVariants.diamond.document, configuration: null, handlebar_deg: 0 }],
+  ["long john step-through topology", "/api/bakfiets-document", { document: topologyVariants["step-through"].document, configuration: null, handlebar_deg: 0 }],
+  ["long john mixte topology", "/api/bakfiets-document", { document: topologyVariants.mixte.document, configuration: null, handlebar_deg: 0 }],
+  ["long john branched topology", "/api/bakfiets-document", { document: topologyVariants.branched.document, configuration: null, handlebar_deg: 0 }],
 
   ["power unit load", "/api/power-unit-document", { study: powerStudy }],
   ["power unit load mount interface", "/api/power-unit-document", { study: example("power-unit-mount-interface-study.json") }],
@@ -273,6 +295,22 @@ const wizards = [
     { action: "update", answers: { posture: "endurance" }, move: "next" },
     { action: "confirm" },
   ]],
+  ...["406", "451"].flatMap(wheel => ["diamond", "step-through", "mixte", "branched"].map(topology => ["minivelo default sweep " + wheel + " " + topology, [
+    {action: "start", version: 2},
+    {action: "update", answers: {use: "minivelo", wheel_format: wheel}, move: "next"},
+    {action: "update", answers: {topology}, move: "next"},
+    {action: "update", move: "next"},
+    {action: "update", move: "next"},
+    {action: "confirm"},
+  ]])),
+  ...["406", "451"].map(wheel => ["minivelo V1 default and clearance recovery " + wheel, [
+    {action: "start", version: 1},
+    {action: "update", answers: {preset: "minivelo_" + wheel}, move: "next"},
+    {action: "update", move: "next"},
+    {action: "update", answers: {stack_mm: 800}, refused: true},
+    {action: "update", answers: {stack_mm: 560}, move: "next"},
+    {action: "confirm"},
+  ]]),
   ["bike wizard: minivelo 451, branched, avatar", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "minivelo", wheel_format: "451" }, move: "next" },
@@ -287,6 +325,12 @@ const wizards = [
     { action: "update", move: "next" },
     { action: "confirm" },
   ]],
+  ...["step-through", "mixte", "branched"].map((topology) => [`bike wizard: tandem ${topology}`, [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "tandem", name: `Tandem ${topology}` }, move: "next" },
+    { action: "update", answers: { topology }, move: "next" },
+    { action: "confirm" },
+  ]]),
   ["bike wizard: long john study", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "long_john" }, move: "next" },
@@ -295,9 +339,26 @@ const wizards = [
     { action: "update", move: "next" },
     { action: "confirm" },
   ]],
+  ...["diamond", "step-through", "mixte", "branched"].map((topology) => ["bike wizard: longtail " + topology, [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "longtail", name: "Longtail parity", longtail: { deck_length_mm: 900, deck_top_from_axle_mm: 330, rear_bsd: 451 } }, move: "next" },
+    { action: "update", answers: { topology }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", answers: { posture: "upright" }, move: "next" },
+    { action: "resume" },
+    { action: "confirm" },
+  ]]),
+  ["bike wizard: longtail recovery", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "longtail", longtail: { deck_top_from_axle_mm: 150 } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { unknown_field: 1 } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { deck_length_mm: true } }, refused: true },
+    { action: "update", answers: { use: "longtail", longtail: { deck_top_from_axle_mm: 330, load_height_mm: 400, load_width_mm: 150 } }, move: "next" },
+    { action: "update", answers: { use: "road" }, move: "back" },
+  ]],
   ["bike wizard: refusals", [
     { action: "start", version: 2 },
-    { action: "update", answers: { use: "longtail" }, refused: true },
+    { action: "update", answers: { use: "folding" }, refused: true },
   ]],
   ["bike wizard: confirm before review", [
     { action: "start", version: 2 },
@@ -384,7 +445,11 @@ async function main() {
       compared += 1;
       if (process.argv.includes("--verbose")) console.log(`${expected.status} ${actual.status} ${label}${expected.status === 200 ? "" : `: ${String(expected.body.error).split("\n")[0]}`}`);
       const wanted = options.refused || options.message ? 422 : 200;
-      if (expected.status !== wanted) {
+      if (options.error && !String(expected.body.error).includes(options.error)) {
+      failures.push(`${label}: unexpected refusal: ${expected.body.error}`);
+      return expected;
+    }
+    if (expected.status !== wanted) {
         failures.push(`${label}: the reference host answered ${expected.status}, the case expects ${wanted} (${JSON.stringify(expected.body).slice(0, 200)})`);
         return expected;
       }
@@ -403,6 +468,28 @@ async function main() {
       if (delta) failures.push(`${label}: ${delta}`);
       return expected;
     };
+    const compareTandemGeometry = async (label, document, configuration) => {
+      const request = { contract_version: 1, operation: "project.tandem", payload: { document, configuration } };
+      const native = spawnSync(python, ["-c",
+        "import json,sys; from bikecraft.native_runtime import execute; print(json.dumps(execute(json.load(sys.stdin))))"],
+      { cwd: root, input: JSON.stringify(request), encoding: "utf8", timeout: 30000 });
+      assert.equal(native.status, 0, native.stderr);
+      const expected = JSON.parse(native.stdout);
+      const actual = await page.evaluate(async ([request, resources]) => {
+        if (!window.tandemParityEngine) {
+          const { default: init, Engine } = await import("/wasm/bikecraft_wasm.js");
+          await init();
+          window.tandemParityEngine = new Engine(resources);
+        }
+        return JSON.parse(window.tandemParityEngine.execute(JSON.stringify(request)));
+      }, [request, bootstrap.core_resources_json]);
+      compared += 1;
+      const delta = difference(expected.result, actual.result);
+      if (delta) failures.push(`${label} native/WASM geometry: ${delta}`);
+      assert.equal(expected.ok, true, `${label} must solve`);
+      assert.equal(actual.ok, true, `${label} must solve in WASM`);
+      assert.ok(expected.result.frame_connectivity, `${label} must have validated connectivity`);
+    };
 
     // The bootstrap: same catalog, presets, first document and engine identity.
     const onlineBootstrap = await page.evaluate(async () => (await fetch("/api/project")).json());
@@ -415,6 +502,56 @@ async function main() {
     assert.equal(bootstrap.capabilities, undefined, "the reference host declares no capability limits");
     assert.deepEqual(onlineBootstrap.capabilities, { cad: false, study_documents: true });
 
+    await compare("shared special catalog", "/api/special-frame-catalog", {});
+    const specialCatalog=JSON.parse(readFileSync(join(root,"src/bikecraft/data/special_frames.json"),"utf8"));
+    for(const family of specialCatalog.families) {
+      if(!family.apply) {
+        await compare(`${family.id} study-only refusal`,"/api/special-frame",{family:family.id},{message:true});
+        const start=await compare(family.id+" wizard start","/api/project-wizard",{action:"start",version:2});
+        await compare(family.id+" wizard refusal","/api/project-wizard",{action:"update",draft:start.body.draft,answers:{use:family.id},move:"next"},{refused:true});
+        continue;
+      }
+      for(const variant of family.variants) {
+        const label=`special ${family.id}/${variant}`;
+        const applied=await compare(label,"/api/special-frame",{document:frame,family:family.id,variant});
+        assert.equal(applied.status,200,label);
+        let draft;
+        let confirmed;
+        for(const step of [{action:"start",version:2},{action:"update",move:"next",answers:{use:family.id}},
+          {action:"update",move:"next",answers:{topology:variant}},
+          ...(family.capabilities.supports_rider?[{action:"update",move:"next"},{action:"update",move:"next"}]:[]),{action:"confirm"}]) {
+          confirmed=await compare(label+" wizard "+step.action,"/api/project-wizard",step.action==="start"?step:{...step,draft});
+          assert.equal(confirmed.status,200,label+" wizard");draft=confirmed.body.draft;
+        }
+        assert.deepEqual(confirmed.body.document,applied.body.document,label+" Wizard/Topology document");
+        await compare(label+" save/reopen", "/api/preview",{document:JSON.parse(JSON.stringify(applied.body.document)),changes:{},view:"side"});
+        if(family.id!=="longtail") {
+          await compare(label+" reference edit refused","/api/preview",{document:applied.body.document,changes:{reach:420}},{message:true});
+          await compare(label+" top refused","/api/preview",{document:applied.body.document,view:"top"},{message:true});
+        }
+      }
+    }
+    for(const [family,configuration,geometry]of[
+      ["tandem",{boom_x_mm:805,stoker_bb_z_mm:27},{}],
+      ["long_john",{front_offset_x_mm:800,bucket_width_mm:520},{}],
+      ["longtail",{deck_top_from_axle_mm:330,deck_length_mm:900},{rear_bsd:451}]]) {
+      const applied=await compare(family+" custom applied project","/api/special-frame",{family,variant:"mixte",configuration,geometry});
+      assert.equal(applied.status,200);
+      await compare(family+" custom project reopen","/api/preview",{document:applied.body.document,view:"side"});
+    }
+    for(const family of ["tandem","long_john","longtail"]) {
+      for(const constraints of [{frame_locked:true},{locked_fields:["reach"]}]) {
+        const locked=structuredClone(frame);locked.constraints={...locked.constraints,...constraints};
+        await compare(family+" locked refusal","/api/special-frame",{document:locked,family},{message:true});
+      }
+      await compare(family+" assembly refusal","/api/special-frame",{document:assembly,family},{message:true});
+      await compare(family+" unknown variant refusal","/api/special-frame",{family,variant:"missing"},{message:true});
+    }
+    for(const payload of [{family:"missing"},{family:"tandem",configuration:{boom_x_mm:0}},
+      {family:"long_john",configuration:{unknown:1}},{family:"longtail",configuration:{deck_top_from_axle_mm:100}},
+      {family:"long_john",geometry:{reach:"400"}},{family:"tandem",unexpected:1}])
+      await compare("special malformed refusal", "/api/special-frame",payload,{message:true});
+
     for (const [label, path, payload, options] of cases) await compare(label, path, payload, options);
     for (const [label, steps] of wizards) {
       let draft;
@@ -424,6 +561,26 @@ async function main() {
         const expected = await compare(`${label} step ${index + 1} (${step.action})`, "/api/project-wizard", payload, { refused });
         if (expected.status !== 200) break;
         draft = expected.body.draft;
+        if (request.action === "confirm" && expected.body.summary?.special_study === "tandem") {
+          const document = expected.body.document;
+          for (const configuration of [null, { boom_x_mm: 805, stoker_bb_z_mm: 27 }]) {
+            const saved = await compare(`${label} save ${configuration ? "shifted" : "default"}`,
+              "/api/tandem-document", { document, configuration });
+            if (saved.status === 200) {
+              await compare(`${label} reopen ${configuration ? "shifted" : "default"}`,
+                "/api/tandem-document", { study: saved.body.study });
+              await compareTandemGeometry(label, document, saved.body.study.configuration);
+            }
+          }
+          if (document.geometry.topology?.extra_tubes?.length) {
+            const duplicate = structuredClone(document);
+            const tube = structuredClone(duplicate.geometry.topology.extra_tubes[0]);
+            tube.id = "duplicate-member";
+            duplicate.geometry.topology.extra_tubes.push(tube);
+            await compare(`${label} refuses duplicate member`, "/api/tandem-document",
+              { document: duplicate, configuration: null }, { message: true });
+          }
+        }
       }
     }
 

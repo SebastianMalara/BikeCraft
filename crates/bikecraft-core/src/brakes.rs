@@ -3,7 +3,7 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     assembly::Wheel,
-    interfaces::{add, scale, vector, Vector},
+    interfaces::{add, cross, scale, unit, vector, Vector},
     models::coerce_number,
     CoreError, CoreResult,
 };
@@ -14,6 +14,10 @@ mod caliper_bridge;
 mod rim_brakes;
 
 const PATTERN_SOURCE: &str = "SRAM GEN.0000000005232 Rev V, pp. 6–7";
+
+fn sub(a: Vector, b: Vector) -> Vector {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -48,7 +52,7 @@ struct DiscBrake {
     rotor_thickness_mm: f64,
     track_width_mm: f64,
     rotor_inset_mm: f64,
-    caliper_angle_deg: f64,
+    caliper_angle_deg: Option<f64>,
     mount_family: MountFamily,
     mount_radius_mm: f64,
     mount_inset_mm: f64,
@@ -64,7 +68,7 @@ impl Default for DiscBrake {
             rotor_thickness_mm: 1.8,
             track_width_mm: 14.,
             rotor_inset_mm: 13.,
-            caliper_angle_deg: 55.,
+            caliper_angle_deg: None,
             mount_family: MountFamily::FlatMount,
             mount_radius_mm: 65.,
             mount_inset_mm: 8.,
@@ -174,12 +178,13 @@ impl Brakes {
                 (b.rotor_thickness_mm, 1., 4.),
                 (b.track_width_mm, 5., 30.),
                 (b.rotor_inset_mm, 2., 40.),
-                (b.caliper_angle_deg, -180., 180.),
                 (b.mount_radius_mm, 25., 180.),
                 (b.mount_inset_mm, 0., 40.),
             ]
             .iter()
             .any(|&(v, min, max)| !(min..=max).contains(&v))
+                || b.caliper_angle_deg
+                    .is_some_and(|v| !(-180. ..=180.).contains(&v))
             {
                 return Err(CoreError::validation(
                     "Disc brake dimensions are out of bounds",
@@ -230,7 +235,6 @@ impl Brakes {
                 json!(TaggedBrake::Rim(rim_brakes::RimSpec::for_side(&side)))
             } else if kind == "disc" {
                 json!(DiscBrake {
-                    caliper_angle_deg: if side == "front" { 125. } else { 55. },
                     adapter: side == "front",
                     ..DiscBrake::default()
                 })
@@ -271,6 +275,7 @@ impl Brakes {
         geometry: &Value,
         front_wheel: &Wheel,
         rear_wheel: &Wheel,
+        front_end: &Value,
     ) -> CoreResult<Value> {
         let mut primitives = Vec::new();
         let mut sides = Map::new();
@@ -294,7 +299,15 @@ impl Brakes {
             let rotor_y = old / 2. - b.rotor_inset_mm;
             let mount_y = old / 2. - b.mount_inset_mm;
             let radius = b.rotor_diameter_mm / 2.;
-            let (sin, cos) = b.caliper_angle_deg.to_radians().sin_cos();
+            let (host, mut host_center, host_axis) =
+                disc_mount_host(side, b, geometry, axle, front_end)?;
+            if side == "front" {
+                host_center[1] = old / 2.;
+            }
+            let angle = b.caliper_angle_deg.unwrap_or_else(|| {
+                (host_axis[2].atan2(host_axis[0]).to_degrees() + 240.).rem_euclid(360.) - 180.
+            });
+            let (sin, cos) = angle.to_radians().sin_cos();
             let radial = [cos, 0., sin];
             let lateral = [0., 1., 0.];
             let tangent = [-sin, 0., cos];
@@ -305,9 +318,13 @@ impl Brakes {
                 "axis":lateral,"outer_radius_mm":radius,"inner_radius_mm":radius-b.track_width_mm,
                 "thickness_mm":b.rotor_thickness_mm}),
             );
-            let mut envelope = |role, center: Vector, dimensions: Vector| {
+            let mut envelope = |role: &str,
+                                center: Vector,
+                                dimensions: Vector,
+                                x_axis: Vector,
+                                z_axis: Vector| {
                 primitives.push(json!({"id":format!("{side}_{role}"),"kind":"oriented_box",
-                    "center_mm":center,"x_axis":radial,"y_axis":lateral,"z_axis":tangent,"dimensions_mm":dimensions}));
+                    "center_mm":center,"x_axis":x_axis,"y_axis":lateral,"z_axis":z_axis,"dimensions_mm":dimensions}));
             };
             let gap = b.rotor_thickness_mm + 2.;
             let default_caliper = CaliperEnvelope::default();
@@ -323,6 +340,8 @@ impl Brakes {
                     caliper.cheek_thickness_mm,
                     caliper.tangential_width_mm,
                 ],
+                radial,
+                tangent,
             );
             envelope(
                 "caliper_inboard",
@@ -335,11 +354,15 @@ impl Brakes {
                     caliper.cheek_thickness_mm,
                     caliper.tangential_width_mm,
                 ],
+                radial,
+                tangent,
             );
             envelope(
                 "caliper_bridge",
                 point(radius + 5., rotor_y),
                 [6., gap, caliper.tangential_width_mm],
+                radial,
+                tangent,
             );
 
             let pitch = match b.mount_family {
@@ -348,28 +371,222 @@ impl Brakes {
                 MountFamily::PostMount => 74.,
                 MountFamily::IsMount => 51.,
             };
-            let mount = point(b.mount_radius_mm, mount_y);
-            let bolt_centers = [-1., 1.].map(|sign| add(mount, scale(tangent, sign * pitch / 2.)));
-            envelope("mount", mount, [8., 6., pitch + 12.]);
+            let mount = [host_center[0], mount_y, host_center[2]];
+            let bolt_centers =
+                [-1., 1.].map(|sign| add(mount, scale(host_axis, sign * pitch / 2.)));
+            let normal = [host_axis[2], 0., -host_axis[0]];
+            envelope("mount", mount, [8., 6., pitch + 12.], normal, host_axis);
+            let cheek_y =
+                rotor_y + (gap / 2. + caliper.cheek_thickness_mm / 2.).copysign(mount_y - rotor_y);
+            let cheek_center = point(radius + 5. - caliper.radial_length_mm / 2., cheek_y);
+            let order = if host_axis
+                .iter()
+                .zip(tangent)
+                .map(|(a, b)| a * b)
+                .sum::<f64>()
+                >= 0.
+            {
+                1.
+            } else {
+                -1.
+            };
+            for (index, (sign, bolt)) in [-1., 1.].into_iter().zip(bolt_centers).enumerate() {
+                let end = add(
+                    cheek_center,
+                    scale(
+                        tangent,
+                        sign * order * (caliper.tangential_width_mm / 2. - 3.),
+                    ),
+                );
+                let delta = [end[0] - bolt[0], 0., end[2] - bolt[2]];
+                let length = delta[0].hypot(delta[2]);
+                let axis = if length > 1e-9 {
+                    scale(delta, 1. / length)
+                } else {
+                    radial
+                };
+                envelope(
+                    &format!("caliper_ear_{index}"),
+                    scale(add(bolt, end), 0.5),
+                    [length + 6., (cheek_y - mount_y).abs() + 6., 6.],
+                    axis,
+                    [-axis[2], 0., axis[0]],
+                );
+            }
             if b.adapter {
-                let cheek_y = rotor_y
-                    + (gap / 2. + caliper.cheek_thickness_mm / 2.).copysign(mount_y - rotor_y);
                 envelope(
                     "adapter",
-                    point(
-                        (radius + 5. + b.mount_radius_mm) / 2.,
-                        (cheek_y + mount_y) / 2.,
-                    ),
-                    [
-                        (radius + 5. - b.mount_radius_mm).abs() + 6.,
-                        (cheek_y - mount_y).abs() + 4.,
-                        30.,
-                    ],
+                    add(mount, scale(normal, -8.)),
+                    [8., (cheek_y - mount_y).abs() + 6., pitch + 12.],
+                    normal,
+                    host_axis,
                 );
             }
             sides.insert(side.into(), json!({"rotor_center_mm":rotor,"mount_center_mm":mount,
-                "bolt_centers_mm":bolt_centers,"bolt_spacing_mm":pitch,"pattern_source":PATTERN_SOURCE,"fit":"not_evaluated"}));
+                "bolt_centers_mm":bolt_centers,"bolt_spacing_mm":pitch,"pattern_source":PATTERN_SOURCE,"fit":"not_evaluated",
+                "mount_host":host,"mount_axis":host_axis,"host_center_mm":host_center,
+                "caliper_angle_deg":angle,"placement":if b.caliper_angle_deg.is_none() {"automatic"} else {"manual"}}));
         }
         Ok(json!({"sides":sides,"primitives":primitives}))
+    }
+}
+
+/// Axle-relative station on the actual host. Flat rear mounts use the chainstay;
+/// the generic post/IS arrangement uses the seatstay. No OEM fit is implied.
+fn disc_mount_host(
+    side: &str,
+    brake: &DiscBrake,
+    geometry: &Value,
+    axle: Vector,
+    front_end: &Value,
+) -> CoreResult<(&'static str, Vector, Vector)> {
+    let host = if side == "front" {
+        "fork_left"
+    } else if matches!(brake.mount_family, MountFamily::FlatMount) {
+        "chain_left"
+    } else {
+        "seat_left"
+    };
+    let stay = &geometry["rear_triangle"]["stays"][host];
+    let blade = front_end["primitives"]
+        .as_array()
+        .and_then(|parts| parts.iter().find(|p| p["id"] == "fork_blade_left"));
+    let (center, direction) = if side == "front" && blade.is_some() {
+        let blade = blade.unwrap();
+        let base = vector(&blade["end_mm"])?;
+        let direction = unit(sub(vector(&blade["start_mm"])?, base))?;
+        let delta = sub(axle, base);
+        let station =
+            delta.iter().zip(direction).map(|(a, b)| a * b).sum::<f64>() + brake.mount_radius_mm;
+        (add(base, scale(direction, station)), direction)
+    } else if side == "rear" && !stay.is_null() {
+        let pieces = stay["segments"]
+            .as_array()
+            .ok_or_else(|| CoreError::geometry("Missing rear stay segments"))?;
+        let n = |v: &Value| {
+            v.as_f64()
+                .ok_or_else(|| CoreError::geometry("Missing rear stay station"))
+        };
+        let last = pieces
+            .last()
+            .ok_or_else(|| CoreError::geometry("Missing rear stay segments"))?;
+        let station = (n(&last["s1_mm"])? - brake.mount_radius_mm).max(0.);
+        let piece = pieces
+            .iter()
+            .find(|p| p["s1_mm"].as_f64().is_some_and(|s| station <= s + 1e-9))
+            .unwrap_or(last);
+        let f = ((station - n(&piece["s0_mm"])?) / (n(&piece["s1_mm"])? - n(&piece["s0_mm"])?))
+            .clamp(0., 1.);
+        let start = vector(&piece["start_mm"])?;
+        if piece["kind"] == "arc" {
+            let center = vector(&piece["center_mm"])?;
+            let radial = sub(start, center);
+            let normal = vector(&piece["normal"])?;
+            let (sin, cos) = (f * n(&piece["angle_rad"])?).sin_cos();
+            let rotated = add(scale(radial, cos), scale(cross(normal, radial), sin));
+            (
+                add(center, rotated),
+                scale(unit(cross(normal, rotated))?, -1.),
+            )
+        } else {
+            let delta = sub(vector(&piece["end_mm"])?, start);
+            (add(start, scale(delta, f)), scale(unit(delta)?, -1.))
+        }
+    } else {
+        let target = if side == "front" {
+            "fork_crown"
+        } else if host == "chain_left" {
+            "bb"
+        } else {
+            "seat_top"
+        };
+        let direction = unit(sub(vector(&geometry["points"][target])?, axle))?;
+        (
+            add(axle, scale(direction, brake.mount_radius_mm)),
+            direction,
+        )
+    };
+    Ok((host, center, unit([direction[0], 0., direction[2]])?))
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::*;
+
+    #[test]
+    fn all_mounts_and_integer_rotors_have_attached_patterns_and_straddle_the_track() {
+        let geometry = json!({"points":{
+            "front_axle":[400.,0.,70.], "fork_crown":[240.,0.,450.],
+            "rear_axle":[-420.,0.,70.], "bb":[0.,0.,0.], "seat_top":[-140.,0.,500.]
+        }});
+        let wheel = Wheel::assumed(622., 35., 35., 100.);
+        for family in [
+            MountFamily::FlatMount,
+            MountFamily::FlatThru,
+            MountFamily::PostMount,
+            MountFamily::IsMount,
+        ] {
+            for diameter in 120..=240 {
+                let settings = Brakes {
+                    front: Some(Brake::Disc(DiscBrake {
+                        mount_family: family,
+                        rotor_diameter_mm: diameter as f64,
+                        ..DiscBrake::default()
+                    })),
+                    rear: if matches!(family, MountFamily::FlatThru) {
+                        None
+                    } else {
+                        Some(Brake::Disc(DiscBrake {
+                            mount_family: family,
+                            rotor_diameter_mm: diameter as f64,
+                            ..DiscBrake::default()
+                        }))
+                    },
+                };
+                let solved = settings
+                    .resolve(&geometry, &wheel, &wheel, &Value::Null)
+                    .unwrap();
+                for (side, mount) in solved["sides"].as_object().unwrap() {
+                    let axle = vector(&geometry["points"][format!("{side}_axle")]).unwrap();
+                    let host = vector(&mount["mount_axis"]).unwrap();
+                    let bolts = mount["bolt_centers_mm"].as_array().unwrap();
+                    let axis =
+                        unit(sub(vector(&bolts[1]).unwrap(), vector(&bolts[0]).unwrap())).unwrap();
+                    assert!(axis.iter().zip(host).all(|(a, b)| (a - b).abs() < 1e-9));
+                    let body = solved["primitives"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|p| p["id"] == format!("{side}_caliper_outboard"))
+                        .unwrap();
+                    let tangent = vector(&body["z_axis"]).unwrap();
+                    assert!(
+                        host.iter()
+                            .zip(tangent)
+                            .map(|(a, b)| a * b)
+                            .sum::<f64>()
+                            .abs()
+                            > 35_f64.to_radians().cos()
+                    );
+                    let delta = sub(vector(&body["center_mm"]).unwrap(), axle);
+                    let radius = delta[0].hypot(delta[2]);
+                    assert!(
+                        radius - 8. < diameter as f64 / 2. && radius + 8. > diameter as f64 / 2.
+                    );
+                    assert_eq!(mount["placement"], "automatic");
+                }
+                for p in solved["primitives"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|p| p["kind"] == "oriented_box")
+                {
+                    let x = vector(&p["x_axis"]).unwrap();
+                    let y = vector(&p["y_axis"]).unwrap();
+                    let z = vector(&p["z_axis"]).unwrap();
+                    assert!(cross(x, y).iter().zip(z).all(|(a, b)| (a - b).abs() < 1e-9));
+                }
+            }
+        }
     }
 }

@@ -135,12 +135,12 @@ async function witness(page, mode) {
   const rulerWidth = await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width);
   assert.equal(left40, `${PAD + (40 - MIN) * CELL}px`);
 
-  // Parts outside the visible stretch: an indicator names the nearest one per side and brings it into view.
+  // Fully hidden parts offer a jump; a partially visible chip remains directly reachable.
   const visibleTeeth = () => chips(page, 'chainrings').evaluateAll((nodes) => {
     const view = nodes[0].closest('.drive-track').getBoundingClientRect();
     return nodes.map((node) => {
       const box = node.getBoundingClientRect();
-      return {teeth: Number(node.dataset.teeth), inside: box.left >= view.left - 1 && box.right <= view.right + 1};
+      return {teeth: Number(node.dataset.teeth), inside: box.right > view.left + 1 && box.left < view.right - 1};
     });
   });
   const hidden = (await visibleTeeth()).filter((part) => !part.inside);

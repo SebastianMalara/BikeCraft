@@ -11,7 +11,7 @@ const EPSILON: f64 = 1e-9;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Configuration {
+pub struct Configuration {
     deck_front_from_axle_mm: f64,
     deck_length_mm: f64,
     deck_width_mm: f64,
@@ -30,7 +30,7 @@ fn default_clearance() -> f64 {
 }
 
 impl Configuration {
-    fn validate(&self) -> CoreResult<()> {
+    pub(crate) fn validate(&self) -> CoreResult<()> {
         for (field, value, min, max) in [
             (
                 "deck_front_from_axle_mm",
@@ -252,6 +252,34 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     configuration.validate()?;
 
     let frame = geometry::solve(&spec, resources)?;
+    resolved(&spec, &configuration, &frame)
+}
+
+// Reuse the study's analytic tyre/deck solver on the already resolved frame.
+// This also sees assembly wheel overrides, without recursively solving geometry.
+pub(crate) fn validate_project_clearance(
+    spec: &models::FrameSpec,
+    frame: &Value,
+) -> CoreResult<()> {
+    let Some(configuration) = &spec.longtail else {
+        return Ok(());
+    };
+    let study = resolved(spec, configuration, frame)?;
+    if matches!(study["checks"]["state"].as_str(), Some("overlap" | "tight")) {
+        return Err(CoreError::new(
+            "validation_error",
+            "/payload/document/geometry/longtail",
+            "Longtail deck does not provide the requested rear tyre clearance",
+        ));
+    }
+    Ok(())
+}
+
+fn resolved(
+    spec: &models::FrameSpec,
+    configuration: &Configuration,
+    frame: &Value,
+) -> CoreResult<Value> {
     let rear = point(&frame["points"]["rear_axle"])?;
     let front = point(&frame["points"]["front_axle"])?;
     let theta = frame["ground_pitch_deg"]
@@ -373,25 +401,44 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     if let Some(line) = path_line("seat_tube", &frame["seat_path"], theta, ground_z) {
         polylines.push(line);
     }
-    for (side, name) in [("Left", "chainstay_left"), ("Drive", "chainstay_drive")] {
-        if let Some(line) = path_line(name, &frame["chainstay_paths"][side], theta, ground_z) {
-            polylines.push(line);
-        }
-    }
-    for (side, name) in [("Left", "seatstay_left"), ("Drive", "seatstay_drive")] {
-        if let Some(stay) = frame["study_proxies"]["seatstays"].get(side) {
-            if let (Ok(start), Ok(end)) = (point(&stay["start"]), point(&stay["end"])) {
-                polylines.push(polyline(
-                    name,
-                    "frame",
-                    false,
-                    vec![
-                        ground_point(start, theta, ground_z),
-                        ground_point(end, theta, ground_z),
-                    ],
-                ));
+    if let Some(stays) = frame["rear_triangle"]["stays"].as_object() {
+        for (id, stay) in stays {
+            if let Some(line) = path_line(&format!("rear_{id}"), stay, theta, ground_z) {
+                polylines.push(line);
             }
         }
+    } else {
+        for (side, name) in [("Left", "chainstay_left"), ("Drive", "chainstay_drive")] {
+            if let Some(line) = path_line(name, &frame["chainstay_paths"][side], theta, ground_z) {
+                polylines.push(line);
+            }
+        }
+        for (side, name) in [("Left", "seatstay_left"), ("Drive", "seatstay_drive")] {
+            if let Some(stay) = frame["study_proxies"]["seatstays"].get(side) {
+                if let (Ok(start), Ok(end)) = (point(&stay["start"]), point(&stay["end"])) {
+                    polylines.push(polyline(
+                        name,
+                        "frame",
+                        false,
+                        vec![
+                            ground_point(start, theta, ground_z),
+                            ground_point(end, theta, ground_z),
+                        ],
+                    ));
+                }
+            }
+        }
+    }
+    for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
+        polylines.push(polyline(
+            tube["id"].as_str().expect("resolved member id"),
+            "frame",
+            false,
+            vec![
+                ground_point(point(&tube["start"])?, theta, ground_z),
+                ground_point(point(&tube["end"])?, theta, ground_z),
+            ],
+        ));
     }
     let deck_points = vec![rear_bottom, rear_top, front_top, front_bottom];
     polylines.push(polyline("deck", "cargo", true, deck_points));
@@ -432,6 +479,9 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         "No structural, braking, steering, fatigue or load-case verification is performed.",
         "Front cargo with a second steering axis is a separate long-john study (project.bakfiets), not this operation.",
     ];
+    if spec.longtail.is_some() {
+        warnings[0] = "Tail rails, cross members, braces and rear stays are nominal modeled members; deck and load remain envelopes, without fasteners or structural verification.";
+    }
     if clearance_state == "overlap" {
         warnings.push("The declared deck underside intersects the rear tire envelope; this is a geometry conflict, not a valid build.");
     } else if clearance_state == "tight" {

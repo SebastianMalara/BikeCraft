@@ -4,7 +4,8 @@ from typing import Literal
 
 from pydantic import Field, model_validator, model_serializer
 
-from .geometry import add, scale
+from .geometry import add, scale, sub, unit
+from .tubing import _at
 from .models import StrictModel
 from .rim_brakes import RimBrake, resolve_rim_brake
 
@@ -22,7 +23,8 @@ class DiscBrake(StrictModel):
     rotor_thickness_mm: float = Field(default=1.8, ge=1, le=4)
     track_width_mm: float = Field(default=14, ge=5, le=30)
     rotor_inset_mm: float = Field(default=13, ge=2, le=40)
-    caliper_angle_deg: float = Field(default=55, ge=-180, le=180)
+    # None follows the fork/stay. A saved numeric value remains a manual polar angle.
+    caliper_angle_deg: float | None = Field(default=None, ge=-180, le=180)
     mount_family: Literal["flat_mount", "flat_thru", "post_mount", "is_mount"] = "flat_mount"
     mount_radius_mm: float = Field(default=65, ge=25, le=180)
     mount_inset_mm: float = Field(default=8, ge=0, le=40)
@@ -67,7 +69,7 @@ def apply_brake_changes(brakes, changes):
                 defaults = RimBrake(kind="rim", angle_deg=110 if side == "front" else 55,
                                     mount_radius_mm=280 if family == "cantilever" else 366)
             elif kind == "disc":
-                defaults = DiscBrake(caliper_angle_deg=125, adapter=True) if side == "front" else DiscBrake()
+                defaults = DiscBrake(adapter=True) if side == "front" else DiscBrake()
                 patch.pop("kind", None)
             else:
                 raise ValueError("Brake kind must be disc or rim")
@@ -84,7 +86,42 @@ def apply_brake_changes(brakes, changes):
     return result if result.front or result.rear else None
 
 
-def resolve_brakes(brakes, geometry, wheels):
+def disc_mount_host(side, brake, geometry, front_end=None):
+    """Mount station is measured from the axle along the fork or left stay.
+
+    Rear flat mounts use the chainstay; post/IS use the seatstay. Follow the
+    actual stay centerline when modeled, including bends and slider movement.
+    Lateral seating remains the explicitly declared mount inset.
+    """
+    axle = geometry['points'][side + '_axle']
+    if side == 'front':
+        host = 'fork_left'
+        blade = next((p for p in (front_end or {}).get('primitives', []) if p['id'] == 'fork_blade_left'), None)
+        if blade:
+            base = blade['end_mm']
+            direction = unit(sub(blade['start_mm'], base))
+            station = sum(a*b for a,b in zip(sub(axle, base), direction)) + brake.mount_radius_mm
+            center = add(base, scale(direction, station))
+        else:
+            direction = unit(sub(geometry['points']['fork_crown'], axle))
+            center = add(axle, scale(direction, brake.mount_radius_mm))
+    else:
+        host = 'chain_left' if brake.mount_family == 'flat_mount' else 'seat_left'
+        stay = (geometry.get('rear_triangle') or {}).get('stays', {}).get(host)
+        if stay:
+            path = stay['segments']
+            center, direction = _at(path, max(0, path[-1]['s1_mm'] - brake.mount_radius_mm))
+            direction = scale(direction, -1)
+        else:
+            target = geometry['points']['bb' if host == 'chain_left' else 'seat_top']
+            direction = unit(sub(target, axle))
+            center = add(axle, scale(direction, brake.mount_radius_mm))
+    # The mount pattern is in the rotor plane, even on a laterally shaped stay.
+    axis = unit([direction[0], 0, direction[2]])
+    return host, center, axis
+
+
+def resolve_brakes(brakes, geometry, wheels, front_end=None):
     if brakes is None:
         return None
     parts = {}
@@ -102,7 +139,16 @@ def resolve_brakes(brakes, geometry, wheels):
         rotor_y = hub_left - brake.rotor_inset_mm
         mount_y = hub_left - brake.mount_inset_mm
         radius = brake.rotor_diameter_mm / 2
-        a = math.radians(brake.caliper_angle_deg)
+        host, host_center, host_axis = disc_mount_host(side, brake, geometry, front_end)
+        if side == 'front':
+            host_center[1] = hub_left
+        # A generic trailing caliper: its long side is 30 degrees from the host,
+        # rather than the old near-perpendicular fork default. This is a study
+        # envelope, not a standard-specific OEM installation drawing.
+        angle = brake.caliper_angle_deg
+        if angle is None:
+            angle = (math.degrees(math.atan2(host_axis[2], host_axis[0])) + 60 + 180) % 360 - 180
+        a = math.radians(angle)
         radial = [math.cos(a), 0, math.sin(a)]
         lateral = [0, 1, 0]
         tangent = [-radial[2], 0, radial[0]]
@@ -110,9 +156,9 @@ def resolve_brakes(brakes, geometry, wheels):
         def point(r, y):
             return add(add(axle, scale(radial, r)), [0, y, 0])
 
-        def box(role, center, dimensions):
+        def box(role, center, dimensions, x_axis=None, z_axis=None):
             primitives.append(dict(id=f"{side}_{role}", kind="oriented_box", center_mm=center,
-                                   x_axis=radial, y_axis=lateral, z_axis=tangent, dimensions_mm=dimensions))
+                                   x_axis=x_axis or radial, y_axis=lateral, z_axis=z_axis or tangent, dimensions_mm=dimensions))
 
         rotor = point(0, rotor_y)
         primitives.append(dict(id=f"{side}_rotor", kind="annulus", center_mm=rotor, axis=lateral,
@@ -126,15 +172,26 @@ def resolve_brakes(brakes, geometry, wheels):
 
         pitch = {"flat_mount": 70 if side == "front" else 34,
                  "flat_thru": 34, "post_mount": 74, "is_mount": 51}[brake.mount_family]
-        mount = point(brake.mount_radius_mm, mount_y)
-        bolt_centers = [add(mount, scale(tangent, sign*pitch/2)) for sign in (-1, 1)]
-        box("mount", mount, [8, 6, pitch+12])
+        mount = [host_center[0], mount_y, host_center[2]]
+        bolt_centers = [add(mount, scale(host_axis, sign*pitch/2)) for sign in (-1, 1)]
+        box("mount", mount, [8, 6, pitch+12], [host_axis[2], 0, -host_axis[0]], host_axis)
+        cheek_y = rotor_y + math.copysign(gap/2 + caliper.cheek_thickness_mm/2, mount_y - rotor_y)
+        cheek_center = point(radius+5-caliper.radial_length_mm/2, cheek_y)
+        order = 1 if sum(a*b for a,b in zip(host_axis, tangent)) >= 0 else -1
+        for index, (sign, bolt) in enumerate(zip((-1, 1), bolt_centers)):
+            end = add(cheek_center, scale(tangent, sign*order*(caliper.tangential_width_mm/2-3)))
+            delta = [end[0]-bolt[0], 0, end[2]-bolt[2]]
+            length = math.hypot(delta[0], delta[2])
+            axis = scale(delta, 1/length) if length > 1e-9 else radial
+            box(f"caliper_ear_{index}", scale(add(bolt, end), .5),
+                [length+6, abs(cheek_y-mount_y)+6, 6], axis, [-axis[2], 0, axis[0]])
         if brake.adapter:
-            cheek_y = rotor_y + math.copysign(gap/2 + caliper.cheek_thickness_mm/2, mount_y - rotor_y)
-            box("adapter", point((radius+5+brake.mount_radius_mm)/2, (cheek_y+mount_y)/2),
-                [abs(radius+5-brake.mount_radius_mm)+6, abs(cheek_y-mount_y)+4, 30])
+            box("adapter", add(mount, scale([host_axis[2], 0, -host_axis[0]], -8)),
+                [8, abs(cheek_y-mount_y)+6, pitch+12], [host_axis[2], 0, -host_axis[0]], host_axis)
         parts[side] = {
             "rotor_center_mm": rotor, "mount_center_mm": mount, "bolt_centers_mm": bolt_centers,
             "bolt_spacing_mm": pitch, "pattern_source": PATTERN_SOURCE, "fit": "not_evaluated",
+            "mount_host": host, "mount_axis": host_axis, "host_center_mm": host_center,
+            "caliper_angle_deg": angle, "placement": "automatic" if brake.caliper_angle_deg is None else "manual",
         }
     return {"sides": parts, "primitives": primitives}

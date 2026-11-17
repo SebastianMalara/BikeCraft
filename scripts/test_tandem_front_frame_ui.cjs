@@ -70,7 +70,9 @@ globalThis.document = {documentElement: root, createElement: tag => new Node_(ta
   view.render(solved.step);
   for (const language of supportedLanguages) {
     setLanguage(language);
-    assert.doesNotThrow(() => view.render(solved.step), language);
+    for (const graph of Object.values(solved)) {
+      assert.doesNotThrow(() => view.render(graph), language);
+    }
   }
   console.log('tandem front frame UI ok');
 })().catch(e => { console.error(e); process.exit(1); });

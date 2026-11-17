@@ -41,6 +41,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "seat_sleeve_lower",
     "rear_triangle",
     "topology",
+    "longtail",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -211,6 +212,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
                 "origin_format",
                 "drawing_annotations",
                 "appearance",
+                "special_frame",
             ],
         )?;
         if p.get("schema_version").and_then(Value::as_i64) != Some(1) {
@@ -290,6 +292,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "seat_joint_inset",
             "head_upper_od",
             "topology",
+            "longtail",
         ]
         .contains(field)
             && geometry.get(*field).is_none()
@@ -321,6 +324,9 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         if !look.is_empty() {
             document["appearance"] = json!(look);
         }
+    }
+    if let Some(value) = p.get("special_frame") {
+        document["special_frame"] = crate::special_frames::marker(value)?;
     }
     Ok(document)
 }

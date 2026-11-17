@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator,
 
 from . import native_runtime
 from .rider import BODY_PROTOCOL
+from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
 
 
 Step = Literal['preset', 'wheels', 'geometry', 'review']
@@ -21,7 +22,7 @@ WHEEL_BSD = {'700c': 622, '650b': 584, '26': 559, '406': 406, '451': 451}
 class WizardAnswers(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
 
-    preset: Literal['blank', 'road', 'gravel', 'rigid_mtb'] | None = None
+    preset: Literal['blank', 'road', 'gravel', 'rigid_mtb', 'minivelo_406', 'minivelo_451'] | None = None
     name: str | None = Field(default=None, max_length=120)
     wheel_format: Literal['preset', '700c', '650b', '26'] | None = None
     reach_mm: StrictFloat | None = None
@@ -61,6 +62,9 @@ def _resolve(answers):
         changes.update(front_bsd=bsd, rear_bsd=bsd)
     if changes:
         document = native_runtime.run('project.geometry', {'document': document, 'changes': changes})['document']
+    if preset.startswith('minivelo_'):
+        if not native_runtime.run('project.crank_sweep', {'document': document})['passes_minimum']:
+            raise ValueError('Minivelo default fails crank and pedal ground clearance')
     geometry = document['geometry']
     return document, {
         'preset': preset, 'name': geometry['name'],
@@ -113,12 +117,11 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
 # Same immutable draft/action contract as version 1, with steps chosen by intended use.
 # Nothing is applied to an open project: `confirm` only returns a new document.
 
-Use = Literal['road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john']
-USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', 'tandem', 'long_john')
-# Listed in Studio as unavailable: BikeCraft has no model for these frames, so the wizard does not offer them.
-UNAVAILABLE_USES = ('longtail', 'folding')
+USES = ('road', 'gravel', 'mtb', 'city', 'minivelo', *APPLICABLE)
+Use = Literal[USES]
+UNAVAILABLE_USES = ('folding', *STUDY_ONLY)
 MiniveloWheel = Literal['406', '451']
-TopologyChoice = Literal['diamond', 'step-through', 'mixte', 'branched']
+TopologyChoice = Literal[tuple(VARIANTS)]
 Posture = Literal['aero', 'sport', 'endurance', 'upright']
 BIKE_STEPS = ('use', 'topology', 'rider', 'posture', 'review')
 # Avatar joint-centre lengths of the rider study (rider-direct fit scheme). Not body measurements.
@@ -127,41 +130,28 @@ AVATAR_FIELDS = ('thigh_mm', 'shank_mm', 'torso_mm', 'upper_arm_mm', 'forearm_mm
 BODY_FIELDS = ('height_mm', 'inseam_mm', 'torso_mm', 'arm_mm', 'foot_mm')
 BODY_ANSWERS = tuple('body_' + key for key in BODY_FIELDS)
 RIDER_ANSWERS = (*BODY_ANSWERS, 'body_provenance', *AVATAR_FIELDS, 'posture')
-# Starting preset and proposed topology for each use. Tandem and long-john start from a frame
-# and hand over to the existing special studies, which read the confirmed frame.
+# Ordinary presets remain here; special families and variants come from the shared catalog.
 USE_DEFAULTS = {
     'road': ('road', 'diamond', None),
     'gravel': ('gravel', 'diamond', None),
     'mtb': ('rigid_mtb', 'diamond', None),
     'city': ('gravel', 'step-through', None),
-    # Small 20-inch wheels on the Base geometry. A rigid frame: there is no folding model.
-    'minivelo': ('blank', 'diamond', None),
-    'tandem': ('gravel', 'diamond', 'tandem'),
-    'long_john': ('gravel', 'diamond', 'bakfiets'),
+    # Wheel-specific rigid geometry is selected below; no folding model.
+    'minivelo': ('minivelo_406', 'diamond', None),
 }
+
+for _family in APPLICABLE:
+    _definition = FAMILIES[_family]
+    USE_DEFAULTS[_family] = (_definition['base_preset'], _definition['default_variant'],
+        None if _definition['capabilities']['supports_rider'] else _definition['study_operation'].split('.')[1])
 
 
 def topology_changes(choice):
-    """`changes.topology` for a Studio topology preset; kept in parity with topology-presets.js."""
-    if choice == 'diamond':
-        return None
-    if choice == 'step-through':
-        return {'omit_top_tube': True}
-    if choice == 'mixte':
-        return {'omit_top_tube': True, 'extra_tubes': [
-            {'id': 'longherone-destro', 'start': {'tube': 'head_tube', 'fraction': 0.45},
-             'end': {'tube': 'rear_axle', 'fraction': 0}, 'diameter_mm': 16, 'wall_mm': 0.8},
-            {'id': 'longherone-sinistro', 'start': {'tube': 'head_tube', 'fraction': 0.45},
-             'end': {'tube': 'rear_axle', 'fraction': 1}, 'diameter_mm': 16, 'wall_mm': 0.8},
-        ]}
-    if choice == 'branched':
-        return {'omit_top_tube': True, 'omit_down_tube': True, 'extra_tubes': [
-            {'id': 'montante-ramo', 'start': {'tube': 'bb_shell', 'fraction': 0.5},
-             'end': {'tube': 'trave-principale', 'fraction': 0.45}, 'diameter_mm': 25.4, 'wall_mm': 1},
-            {'id': 'trave-principale', 'start': {'tube': 'seat_tube', 'fraction': 0.7},
-             'end': {'tube': 'head_tube', 'fraction': 0.8}, 'diameter_mm': 31.8, 'wall_mm': 1},
-        ]}
-    raise ValueError('Unknown topology choice.')
+    return variant_topology('long_john', choice)
+
+
+def tandem_topology_changes(choice):
+    return variant_topology('tandem', choice)
 
 
 class BikeWizardAnswers(BaseModel):
@@ -171,6 +161,7 @@ class BikeWizardAnswers(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
+    longtail: dict[str, StrictFloat] | None = None
     # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
     body_height_mm: StrictFloat | None = Field(default=None, ge=900, le=2300)
     body_inseam_mm: StrictFloat | None = Field(default=None, ge=450, le=1100)
@@ -202,6 +193,8 @@ class BikeWizardAnswers(BaseModel):
             raise ValueError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
+        if self.longtail is not None and self.use != 'longtail':
+            raise ValueError('Longtail inputs are offered only for a longtail.')
         special = USE_DEFAULTS[self.use or 'gravel'][2]
         if special and any(getattr(self, key) is not None for key in RIDER_ANSWERS):
             raise ValueError('Tandem and long-john studies start from a frame without saved rider settings.')
@@ -243,15 +236,27 @@ def _resolve_bike(answers):
     use = answers.use or 'gravel'
     preset, topology_default, special = USE_DEFAULTS[use]
     topology = answers.topology or topology_default
-    document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
     wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
     if wheel:
-        document = native_runtime.run('project.geometry', {'document': document, 'changes': {
-            'front_bsd': WHEEL_BSD[wheel], 'rear_bsd': WHEEL_BSD[wheel]}})['document']
-    changes = topology_changes(topology)
-    if changes is not None:
-        document = native_runtime.run('project.geometry', {'document': document,
-                                                           'changes': {'topology': changes}})['document']
+        preset = 'minivelo_' + wheel
+    longtail = None
+    if use in APPLICABLE:
+        payload = {'family':use, 'variant':topology}
+        if answers.name:
+            payload['name'] = answers.name
+        if use == 'longtail':
+            from .longtail_configuration import LongtailConfiguration
+            inputs = answers.longtail or {}
+            config_fields = LongtailConfiguration.model_fields
+            payload['configuration'] = {k:v for k,v in inputs.items() if k in config_fields}
+            payload['geometry'] = {k:v for k,v in inputs.items() if k not in config_fields}
+        generated = native_runtime.run('project.special_frame.apply', payload)
+        document, longtail = generated['document'], generated.get('longtail')
+    else:
+        document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name})['document']
+        changes = topology_changes(topology)
+        if changes is not None:
+            document = native_runtime.run('project.geometry', {'document':document, 'changes':{'topology':changes}})['document']
     avatar = answers.thigh_mm is not None
     body = body_profile(answers)
     saves_rider = avatar or body is not None or answers.posture is not None
@@ -276,6 +281,11 @@ def _resolve_bike(answers):
     frame = document['frame'] if 'assembly_version' in document else document
     geometry = frame['geometry']
     rider = document.get('rider') if saves_rider else None
+    minivelo = None
+    if wheel:
+        minivelo = native_runtime.run('project.crank_sweep', {'document': document})
+        if not minivelo['passes_minimum']:
+            raise ValueError('Minivelo default fails crank and pedal ground clearance')
     summary = {
         'use': use, 'preset': preset, 'wheel_format': wheel, 'name': geometry['name'], 'topology': topology,
         'topology_default': topology_default,
@@ -289,6 +299,10 @@ def _resolve_bike(answers):
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
         'front_bsd_mm': geometry['front_bsd'], 'rear_bsd_mm': geometry['rear_bsd'],
     }
+    if minivelo is not None:
+        summary['minivelo'] = minivelo
+    if longtail is not None:
+        summary['longtail'] = longtail
     return document, summary
 
 
@@ -306,6 +320,8 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
+            if 'use' in patch and merged['use'] != 'longtail':
+                merged['longtail'] = None
             if 'use' in patch and USE_DEFAULTS[merged['use'] or 'gravel'][2]:
                 # Choosing a special study drops rider answers recorded for an ordinary bike.
                 merged.update(dict.fromkeys(RIDER_ANSWERS))
@@ -323,6 +339,7 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
         'summary': summary,
         'steps': list(steps),
         'uses': list(USES), 'unavailable_uses': list(UNAVAILABLE_USES),
+        'special_frames': catalog_data(),
         'next_step': steps[index + 1] if index + 1 < len(steps) else None,
         'previous_step': steps[index - 1] if index else None,
     }

@@ -187,14 +187,14 @@
   // --- Portable wizard contract (project_wizard.py, versions 1 and 2) ---------
 
   const V1_STEPS = ["preset", "wheels", "geometry", "review"];
-  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb"];
+  const V1_PRESETS = ["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"];
   const V1_WHEELS = { "700c": 622, "650b": 584, "26": 559 };
   const V1_WHEEL_FORMATS = ["preset", "700c", "650b", "26"];
 
   const BIKE_STEPS = ["use", "topology", "rider", "posture", "review"];
-  const USES = ["road", "gravel", "mtb", "city", "minivelo", "tandem", "long_john"];
-  const UNAVAILABLE_USES = ["longtail", "folding"];
-  const TOPOLOGIES = ["diamond", "step-through", "mixte", "branched"];
+  let USES = ["road", "gravel", "mtb", "city", "minivelo"];
+  const UNAVAILABLE_USES = ["folding"];
+  let TOPOLOGIES = [];
   const POSTURES = ["aero", "sport", "endurance", "upright"];
   const PROVENANCES = ["self_measured", "assisted", "fitter"];
   const BODY_PROTOCOL = "bikecraft-body-v1";
@@ -215,11 +215,9 @@
     gravel: ["gravel", "diamond", null],
     mtb: ["rigid_mtb", "diamond", null],
     city: ["gravel", "step-through", null],
-    minivelo: ["blank", "diamond", null],
-    tandem: ["gravel", "diamond", "tandem"],
-    long_john: ["gravel", "diamond", "bakfiets"],
+    minivelo: ["minivelo_406", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -297,6 +295,8 @@
     if (Object.keys(changes).length) {
       document = (await execute("project.geometry", { document, changes })).document;
     }
+    if (preset.startsWith("minivelo_") && !(await execute("project.crank_sweep", {document})).passes_minimum)
+      invalid("Minivelo default fails crank and pedal ground clearance");
     const geometry = document.geometry;
     return {
       document,
@@ -350,6 +350,7 @@
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
+      longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
     };
@@ -387,6 +388,13 @@
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
     }
+    if (answers.longtail !== null) {
+      if (answers.use !== "longtail") invalid("Longtail inputs are offered only for a longtail.");
+      plainObject(answers.longtail, "Longtail");
+      for (const value of Object.values(answers.longtail)) {
+        if (typeof value !== "number" || !Number.isFinite(value)) invalid("Invalid longtail input.");
+      }
+    }
     const special = USE_DEFAULTS[answers.use || "gravel"][2];
     if (special && RIDER_ANSWERS.some((key) => answers[key] !== null)) {
       invalid("Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.");
@@ -414,47 +422,40 @@
     return USE_DEFAULTS[values.use || "gravel"][2] ? ["use", "topology", "review"] : BIKE_STEPS;
   }
 
+  let variantDefinitions=[];
   function topologyChanges(choice) {
-    if (choice === "diamond") return null;
-    if (choice === "step-through") return { omit_top_tube: true };
-    if (choice === "mixte") {
-      return {
-        omit_top_tube: true,
-        extra_tubes: [
-          { id: "longherone-destro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 0 }, diameter_mm: 16, wall_mm: 0.8 },
-          { id: "longherone-sinistro", start: { tube: "head_tube", fraction: 0.45 }, end: { tube: "rear_axle", fraction: 1 }, diameter_mm: 16, wall_mm: 0.8 },
-        ],
-      };
-    }
-    if (choice === "branched") {
-      return {
-        omit_top_tube: true,
-        omit_down_tube: true,
-        extra_tubes: [
-          { id: "montante-ramo", start: { tube: "bb_shell", fraction: 0.5 }, end: { tube: "trave-principale", fraction: 0.45 }, diameter_mm: 25.4, wall_mm: 1 },
-          { id: "trave-principale", start: { tube: "seat_tube", fraction: 0.7 }, end: { tube: "head_tube", fraction: 0.8 }, diameter_mm: 31.8, wall_mm: 1 },
-        ],
-      };
-    }
-    invalid("Scelta della topologia non valida.");
+    const row=variantDefinitions.find(v=>v.id===choice);
+    if(!row) invalid("Scelta della topologia non valida.");
+    return structuredClone(row.topology);
   }
 
   async function resolveBike(values) {
     const use = values.use || "gravel";
-    const [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    let [preset, topologyDefault, special] = USE_DEFAULTS[use];
+    const familyCatalog = await execute("project.special_frame.catalog", {});
+    const selectedFamily = familyCatalog.families.find(f=>f.id===use && f.apply);
+    if (selectedFamily) {preset=selectedFamily.base_preset; topologyDefault=selectedFamily.default_variant;}
     const topology = values.topology || topologyDefault;
-    let document = (await execute("project.new", { preset, name: values.name })).document;
     const wheel = use === "minivelo" ? values.wheel_format || "406" : null;
-    if (wheel) {
-      const bsd = wheel === "406" ? 406 : 451;
-      document = (await execute("project.geometry", {
-        document,
-        changes: { front_bsd: bsd, rear_bsd: bsd },
-      })).document;
-    }
-    const changes = topologyChanges(topology);
-    if (changes !== null) {
-      document = (await execute("project.geometry", { document, changes: { topology: changes } })).document;
+    if (wheel) preset = "minivelo_" + wheel;
+    const specialCatalog = await execute("project.special_frame.catalog", {});
+    const family = specialCatalog.families.find(family => family.id === use && family.apply);
+    let document, longtail = null;
+    if (family) {
+      const payload = {family:use, variant:topology};
+      if (values.name) payload.name = values.name;
+      if (use === "longtail") {
+        const inputs = values.longtail || {};
+        const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
+        payload.configuration = Object.fromEntries(Object.entries(inputs).filter(([key]) => configKeys.includes(key)));
+        payload.geometry = Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key)));
+      }
+      const result = await execute("project.special_frame.apply", payload);
+      document=result.document; longtail=result.longtail || null;
+    } else {
+      document = (await execute("project.new", {preset, name:values.name})).document;
+      const changes = topologyChanges(topology);
+      if (changes !== null) document=(await execute("project.geometry", {document, changes:{topology:changes}})).document;
     }
     const avatar = values.thigh_mm !== null;
     const body = bodyProfile(values);
@@ -480,6 +481,8 @@
     const frame = "assembly_version" in document ? document.frame : document;
     const geometry = frame.geometry;
     const rider = savesRider ? document.rider : null;
+    const minivelo = wheel ? await execute("project.crank_sweep", {document}) : null;
+    if (minivelo && !minivelo.passes_minimum) invalid("Minivelo default fails crank and pedal ground clearance");
     const summary = {
       use,
       preset,
@@ -495,6 +498,8 @@
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: special,
+      ...(longtail === null ? {} : {longtail}),
+      ...(minivelo === null ? {} : {minivelo}),
       reach_mm: geometry.reach,
       stack_mm: geometry.stack,
       front_bsd_mm: geometry.front_bsd,
@@ -504,6 +509,11 @@
   }
 
   async function wizardActionV2(action, draft, answers, move) {
+    const catalog=await execute("project.special_frame.catalog", {});
+    variantDefinitions=catalog.variants;
+    TOPOLOGIES=catalog.variants.map(v=>v.id);
+    USES=["road","gravel","mtb","city","minivelo",...catalog.families.filter(f=>f.apply).map(f=>f.id)];
+    for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:f.study_operation.split('.')[1]];
     let state;
     if (action === "start") {
       if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
@@ -522,6 +532,7 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"]?.[2]) {
           for (const key of RIDER_ANSWERS) merged[key] = null;
         }
@@ -542,7 +553,8 @@
       summary,
       steps: [...steps],
       uses: [...USES],
-      unavailable_uses: [...UNAVAILABLE_USES],
+      unavailable_uses: [...UNAVAILABLE_USES, ...(await execute("project.special_frame.catalog", {})).families.filter(f=>!f.apply).map(f=>f.id)],
+      special_frames: await execute("project.special_frame.catalog", {}),
       next_step: index + 1 < steps.length ? steps[index + 1] : null,
       previous_step: index ? steps[index - 1] : null,
     };
@@ -759,6 +771,11 @@
         "/api/beam-document": studies.beamDocument,
       }[path];
       return jsonResponse(200, await handler(payload, execute));
+    }
+    if (path === "/api/special-frame-catalog") return jsonResponse(200,await execute("project.special_frame.catalog",payload));
+    if (path === "/api/special-frame") {
+      const {document}=await execute("project.special_frame.apply",payload);
+      return jsonResponse(200,await preview(document,"side"));
     }
     if (path === "/api/new") {
       const preset = payload.preset ?? "blank";

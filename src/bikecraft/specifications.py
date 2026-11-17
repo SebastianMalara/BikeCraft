@@ -55,11 +55,18 @@ class GeometryConstraints(StrictModel):
         return fields
 
 
+class AppliedSpecialFrame(StrictModel):
+    family: Literal['tandem','long_john']
+    variant: Literal['diamond','step-through','mixte','branched']
+    configuration: dict
+
+
 class SpecDocument(StrictModel):
     schema_version: Literal[1]
     units: Units
     conventions: Conventions
     geometry: FrameSpec
+    special_frame: AppliedSpecialFrame | None = Field(default=None, exclude_if=lambda value: value is None)
     appearance: Appearance = Field(default_factory=Appearance, exclude_if=Appearance.empty)
     drawing_annotations: AnnotationList = Field(default_factory=list, exclude_if=lambda rows: not rows)
     constraints: GeometryConstraints = Field(default_factory=GeometryConstraints)
@@ -89,6 +96,7 @@ class SpecDocument(StrictModel):
                 or (name == 'head_upper_od' and self.geometry.head_upper_od is None)
                 or (name == 'seat_joint_inset' and self.geometry.seat_joint_inset == 0)
                 or (name == 'topology' and self.geometry.topology is None)
+                or (name == 'longtail' and self.geometry.longtail is None)
             )
             if optional_absent and name not in evidence:
                 continue

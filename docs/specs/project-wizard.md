@@ -49,13 +49,15 @@ documento viene restituito prima di `confirm` dal riepilogo.
 | `gravel` (default) | Gravel | Diamante | Progetto |
 | `mtb` | MTB rigida | Diamante | Progetto |
 | `city` | Gravel | Step-through | Progetto |
-| `minivelo` | Personalizzato con ruote 406 o 451 mm | Diamante | Progetto |
-| `tandem` | Gravel | Diamante | Studio Tandem separato |
-| `long_john` | Gravel | Diamante | Studio Cargo a passo lungo separato |
+| `minivelo` | `minivelo_406` o `minivelo_451`, geometria dedicata | Diamante | Progetto |
+| `tandem` | Riferimento Gravel | Diamante | Progetto tandem completo e controlli della famiglia |
+| `long_john` | Riferimento Gravel | Step-through | Progetto long john completo e controlli della famiglia |
+| `longtail` | Fixture longtail 559/406 | Diamante | Progetto con configurazione longtail e membri posteriori dichiarati |
 
 - **Topologia** (`topology`): `diamond`, `step-through`, `mixte`, `branched`.
-  Le modifiche sono le stesse dei preset di Topologia di Studio
-  (`topology-presets.js`, invariato); un test ne verifica la parità.
+  Per le famiglie speciali, varianti e modifiche provengono dal catalogo comune
+  `data/special_frames.json`, usato anche da Topologia. I riferimenti tandem
+  usano gli attacchi dedicati della famiglia.
 - **Misure del corpo**: `body_height_mm`, `body_inseam_mm`, `body_torso_mm`,
   `body_arm_mm`, `body_foot_mm`, tutte facoltative, con `body_provenance`
   obbligatoria se ce n'è almeno una. Diventano `rider.body_measurements` con
@@ -76,18 +78,49 @@ documento viene restituito prima di `confirm` dal riepilogo.
 - Il nuovo progetto non eredita il profilo del progetto aperto. In Studio
   **Usa profilo ciclista corrente** lo copia nei campi solo su richiesta.
 - **Minivelo** (`wheel_format`): `406` (default) o `451` mm di BSD su entrambe
-  le ruote, accettati solo con `use: "minivelo"`. È un telaio rigido: nessun
-  meccanismo pieghevole è modellato. Le ruote ridotte abbassano il movimento
-  centrale rispetto alla geometria di partenza; quote e forcella vanno
-  verificate nel progetto.
-- **Tandem e long john**: la conferma restituisce il telaio base e
-  `summary.special_study` (`tandem` o `bakfiets`). Studio apre lo studio
-  corrispondente, che si salva come documento separato dal progetto. Misure
-  e postura non sono accettate: lo studio salva e genera il 3D solo da un
-  progetto telaio e regola da sé le postazioni.
-- **Longtail e pieghevole** compaiono in `unavailable_uses` e in Studio come
-  scelte disattivate con il motivo: BikeCraft non ha un modello di questi
-  telai. Il contratto li rifiuta.
+  le ruote, accettati solo con `use: "minivelo"`. I preset `minivelo_406` e
+  `minivelo_451` sono disponibili anche da `project.new`, nell'elenco preset e
+  nel wizard v1. Sono telai rigidi, senza meccanismo pieghevole. La geometria
+  non deriva dalla sola sostituzione delle ruote sul telaio neutro: ogni ruota
+  ha BB rise, forcella e tubo sterzo dedicati. Le quote comuni sono reach 390,
+  stack 560, angolo sterzo 72°, carro 430, piantone 480 e gomme da 35 mm.
+  La definizione unica è `src/bikecraft/data/minivelo_presets.json`, inclusa
+  anche nel core Rust nativo/WASM.
+
+  | BSD | BB drop (negativo = rise) | Forcella | Offset | Tubo sterzo | Altezza BB risolta |
+  | --- | --- | --- | --- | --- | --- |
+  | 406 | −35 mm | 300 mm | 35 mm | 330 mm | 274,15 mm |
+  | 451 | −15 mm | 325 mm | 35 mm | 280 mm | 275,17 mm |
+
+  Prima di elencare o restituire un default, il core monta temporaneamente
+  la trasmissione generica (pedivelle 170 mm, bracci 25 × 15 mm, pedali
+  90 × 90 × 18 mm) e richiede almeno **50 mm** di luce minima da terra.
+  `project.crank_sweep` calcola analiticamente il minimo sull'intero giro
+  delle pedivelle e sulla rotazione indipendente del pedale attorno al perno;
+  include tutti gli spigoli dei bracci e del corpo pedale. Non è una griglia
+  campionata. Il pedale completamente ruotabile dà rispettivamente **58,26**
+  e **59,27 mm**; con pedale tenuto piano, **95,03** e **96,13 mm**.
+  Il margine di 50 mm è una politica per questi valori iniziali, non una norma
+  né una certificazione. Il controllo è a bici verticale su terreno piano,
+  senza scarpa, carico o deformazione della gomma.
+
+  La trasmissione usata per il controllo non viene aggiunta al progetto
+  confermato. `summary.minivelo` conserva il rapporto e il riepilogo Studio
+  mostra altezza BB e luce minima, con testo nelle sei lingue. Tutte le quattro
+  topologie anteriori sono controllate. Modifiche alle quote nel wizard v1
+  ripetono il controllo e un errore conserva la bozza/progetto precedenti;
+  componenti reali e inclinazione vanno verificati dopo le modifiche.
+  Prove: [minivelo defaults](../verification/minivelo-defaults-2026-11-16.md).
+- **Tandem e long john**: la conferma applica il modello della famiglia al
+  progetto e apre i suoi controlli. Configurazione e variante sono salvate nel
+  progetto e il disegno attivo rappresenta l'intero grafo risolto. Le modifiche
+  dello studio passano al progetto con **Applica configurazione al progetto**.
+  Misure e postura del wizard non sono accettate per queste due famiglie.
+- **Pieghevole**, **Beam** e **Power unit** sono in `unavailable_uses`:
+  il primo non ha un modello; gli altri due sono studi con salvataggio e CAD
+  dedicati, senza un preset bici completo applicabile.
+
+Contratto e limiti dei progetti speciali: [Telai speciali](special-frames.md).
 
 In Studio, **Wizard** nella barra del progetto, accanto a **Nuovo**, apre il
 dialogo; il dock non ha una voce per il wizard. **Avanti**
@@ -96,3 +129,32 @@ registra il passaggio, **Indietro** conserva le risposte registrate,
 salvataggio. Con modifiche non salvate la conferma chiede di scartarle. La
 bozza JSON della versione 2 è trasferibile via MCP; il dialogo di Studio non
 offre ancora il salvataggio o la riapertura della bozza.
+
+
+### Longtail nel progetto
+
+`use: "longtail"` crea un vero documento telaio, non apre lo studio separato.
+Il dizionario facoltativo `answers.longtail` contiene le sole quote inserite;
+i valori assenti usano la fixture documentata 559/406. Il core condiviso
+`project.longtail.apply` genera il documento usato dall'host Python e dall'host
+online: configurazione in `geometry.longtail`, quattro foderi e due piastre
+posteriori dichiarati, quattro nodi del piano, due longheroni, due traverse e
+due sostegni sui foderi bassi. Le quattro topologie anteriori restano disponibili;
+con mixte/ramificato il totale è otto tubi aggiuntivi. I longheroni mixte
+terminano sui foderi dichiarati, non sul solo datum astratto dell'asse.
+
+Nel passo **Uso**, ruote e piano sono primari; geometria e inviluppo di carico
+sono dettagli inizialmente chiusi. Sono disponibili gli stessi campi e limiti
+dello studio longtail, con spessore del piano minimo 6 mm per i membri tubolari.
+Le ruote accettano BSD 406, 451, 507, 559, 584 e 622. Le quote di geometria sono
+reach, stack, angolo sterzo, carro, BB drop, lunghezza e offset forcella;
+le quote del piano sono posizione, lunghezza, larghezza, spessore, altezza e
+luce minima. Altezza e larghezza del carico sono facoltative.
+
+Un piano davanti al BB o senza luce richiesta dalla gomma è rifiutato prima
+della conferma. Il progetto aperto rimane invariato; il campo interessato torna
+raggiungibile. Indietro conserva i valori. Un nuovo wizard riparte dalla fixture.
+Il riepilogo espone il numero dei membri e la luce ruota-piano; la conferma
+mostra i membri nella vista del progetto. JSON e relativa riapertura conservano
+configurazione e attacchi. Il core respinge dichiarazioni salvate private dei
+membri generati. Restano geometrie nominali: non qualificano saldature o resistenza.

@@ -15,7 +15,7 @@ BikeCAD documenta la visibilità per componente, una vista ausiliaria dei foderi
 Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel PR indicare la prova eseguita e il risultato; una voce non pertinente richiede una breve motivazione. Una funzione futura non va presentata come disponibile. Per le scelte di disclosure: [NN/g, Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/); per semantica e tastiera: [W3C Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) e [W3C Accordion](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/).
 
 1. **Definire il compito.** Nel PR scrivere utente, risultato, punto di ingresso, percorso principale e condizione di completamento; indicare unità, assunzioni, limiti e dipendenze quando incidono sulla decisione.
-2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare launcher compatti per categoria (Topologia del telaio, Geometria telaio, Tubi e costruzione, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Ciclista, Progetto) che aprono un pannello flottante, con dettagli avanzati apribili su richiesta dentro il pannello. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
+2. **Classificare i controlli.** Mettere in primo piano ciò che serve al percorso principale; raccogliere i dettagli rari sotto un'etichetta specifica e riconoscibile. Nell'ispettore usare launcher compatti per categoria (Topologia del telaio, Geometria telaio, Tubi e costruzione, Ruote e freni, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Ciclista, Progetto) che aprono un pannello flottante, con dettagli avanzati apribili su richiesta dentro il pannello. Non aggiungere un controllo senza decidere gruppo, priorità e stato iniziale.
 3. **Collegare selezione e contesto.** Selezionare un elemento deve rivelare il gruppo pertinente e identificare il componente; prevedere un percorso equivalente da elenco o controllo accessibile. Conservare dati inseriti, selezione e contesto quando si aprono o chiudono gruppi. Per i collegamenti tra disegno e ispettore, ripristinare il focus sull’ultimo campo utilizzabile. Dopo una validazione fallita, offrire un collegamento al campo anche a gruppo chiuso.
 4. **Rendere visibili stato e recupero.** Stato del progetto, calcolo, errori e azioni necessarie restano raggiungibili anche con gruppi chiusi. Se un errore riguarda un campo nascosto, mostrare il gruppo interessato, aprirlo o fornire un collegamento che lo apra e porti al campo; non bloccare salvataggio o generazione con un errore invisibile. Conservare i valori validi e offrire una correzione chiara.
 5. **Usare controlli accessibili.** Per disclosure usare elementi nativi appropriati o pulsanti con nome e `aria-expanded` coerente; se si usa il pattern accordion, seguire heading e `aria-controls` del W3C. `Enter` e `Spazio` attivano il controllo; `Tab` raggiunge solo contenuti visibili e il focus resta visibile e sensato dopo apertura, chiusura e selezione. Gli stati non dipendono solo dal colore.
@@ -46,7 +46,7 @@ Il dock contiene dieci categorie: nove per bici e progetto, con **Topologia del 
 
 ### Studi di telai speciali in Topologia
 
-La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Gli studi non sono preset: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
+La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Le voci del gruppo Studi restano distinte dalle nuove schede di applicazione: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
 
 Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.
 
@@ -55,6 +55,60 @@ Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 
 Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo**; il dock contiene soltanto le dieci categorie. È un'azione, non una palette: apre un dialogo modale, non cambia le palette aperte e alla chiusura restituisce il focus a **Wizard**. Passaggi: uso, topologia, misure del ciclista, postura, riepilogo; tandem e cargo long john saltano ciclista e postura. Il progetto aperto cambia solo con **Conferma e crea** dal riepilogo; **Annulla**, Esc e ogni passaggio intermedio non chiamano il motore di calcolo e lasciano documento, cronologia e stato di salvataggio invariati. Contratto, valori e limiti: [Wizard bici](project-wizard.md#wizard-bici-versione-2).
 
 Verifica: `node scripts/studio_bike_wizard_smoke.cjs` con le variabili dello smoke Studio, su 1366 × 768, 390 × 844 e 720 × 500.
+
+### Minivelo: valori iniziali e pedali
+
+Nel wizard bici la scelta 406/451 usa geometrie dedicate, disponibili anche in
+**Nuovo** e nella procedura guidata v1. La nota accanto alle ruote dichiara le
+pedivelle da 170 mm, i pedali da 90 × 90 × 18 mm e il margine iniziale di 50 mm.
+Il riepilogo mostra altezza BB e luce minima del giro completo di pedivelle e
+pedali; la rotazione libera del pedale attorno al perno è compresa. Non aggiunge
+una trasmissione al progetto: **Aggiungi trasmissione** rimane esplicito.
+Un default che non supera il controllo non è restituito. Un edit incompatibile
+nel wizard v1 conserva progetto e valori validi e permette di correggere le quote.
+Le descrizioni e le nuove righe di riepilogo sono nelle sei lingue di Studio.
+
+Prova mirata: `scripts/studio_minivelo_smoke.cjs`, con `--zoom` per Chrome reale
+al 200%, oltre allo smoke esistente `scripts/studio_bike_wizard_smoke.cjs`.
+[Contratto e quote](project-wizard.md) · [Evidenza](../verification/minivelo-defaults-2026-11-16.md).
+
+### Longtail dal wizard
+
+Nel passo Uso, Longtail espone ruote e piano posteriore; geometria e carico sono
+in dettagli chiusi. Indietro conserva le quote; un nuovo wizard riparte dalla
+fixture 559/406. Una configurazione che non rispetta la luce ruota-piano lascia
+il progetto invariato e riporta al campo interessato. La conferma crea il telaio
+con coda, nodi e supporti dichiarati nella vista attiva, senza aprire uno studio
+separato. Salva JSON e Apri JSON conservano la stessa configurazione e gli
+stessi membri. Le etichette sono disponibili nelle sei lingue di Studio.
+
+Le quote generali e le ruote del progetto ricontrollano la posizione del piano
+e la luce minima dopo ogni modifica, anche per le ruote montate di un assieme.
+Un errore conserva il progetto e il disegno validi, identifica il campo e offre
+**Vai al campo da correggere** e **Ripristina quote valide** anche quando il
+pannello viene chiuso. Il messaggio, nelle sei lingue, propone una ruota o uno
+pneumatico più piccolo oppure la rigenerazione del longtail con piano più alto.
+Una modifica valida allo pneumatico si salva e si riapre con la stessa coda.
+
+Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
+720 px; `--zoom` per Chrome reale al 200%), oltre allo smoke dello studio
+`scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non
+costituiscono una verifica strutturale.
+
+### Famiglie speciali in Topologia
+
+La stessa definizione del wizard alimenta le schede **Tandem**, **Cargo long john**
+e **Longtail**, ciascuna con le quattro varianti. **Applica al progetto** sostituisce
+nome e geometria con il preset completo della famiglia; il testo lo dichiara prima
+dell'azione e Annulla ripristina il documento precedente. Assiemi e quote bloccate
+impediscono la sostituzione. Beam e power unit sono indicati come studi, con il
+comando di applicazione disattivato e una spiegazione.
+
+Tandem e long john mostrano il grafo completo nella vista laterale e conservano
+variante e configurazione al salvataggio. I controlli ordinari del telaio di
+riferimento sono bloccati; **Apri controlli della famiglia** consente le modifiche,
+poi **Applica configurazione al progetto** le riporta nel documento attivo.
+[Contratto e limiti](special-frames.md).
 
 ### Preset di Topologia
 
@@ -144,7 +198,7 @@ Dopo un calcolo valido, **Applica sgolature al modello 3D** propone il taglio la
 
 ### Icone di orientamento
 
-Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuna delle dieci categorie del dock: nove per la bici e il progetto (Geometria telaio, Tubi e costruzione, Topologia del telaio, Ruote, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Progetto) più Ciclista. Alla prima apertura della sessione nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
+Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. Nell’ispettore, una piccola icona distingue ciascuna delle dieci categorie del dock: nove per la bici e il progetto (Geometria telaio, Tubi e costruzione, Topologia del telaio, Ruote e freni, Forcella e cockpit, Sella, Trasmissione, Masse e carichi, Progetto) più Ciclista. Alla prima apertura della sessione nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
 
 Il runner verifica che le icone siano visibili e i pulsanti si trovino con le loro etichette. Registra schermate dei controlli a 1366 × 768 e 390 × 844 CSS px. Le prove di tastiera, stato, recupero e persistenza seguono la matrice sopra.
 
@@ -222,7 +276,7 @@ Verificati a 390 px modalità, modifica, errore e recupero, focus sulla correzio
 
 ### Contratto BC-014 · Freni a disco
 
-In **Trasmissione → Freni**, con **Disco** selezionato, anteriore e posteriore si aprono separatamente. L’aggiunta mostra diametro, angolo, tipo attacco, adattatore e interasse nominale. Gli offset e le quote della pista stanno sotto **Quote disco e attacco**. La selezione nel disegno apre lo stesso pannello. La rimozione è annullabile e gli errori usano il recupero esistente. [Contratto](disc-brake-assembly.md).
+In **Ruote e freni → Freni**, con **Disco** selezionato, anteriore e posteriore si aprono separatamente. L’aggiunta mostra diametro, angolo, tipo attacco, adattatore e interasse nominale. Gli offset e le quote della pista stanno sotto **Quote disco e attacco**. La selezione nel disegno apre lo stesso pannello. La rimozione è annullabile e gli errori usano il recupero esistente. [Contratto](disc-brake-assembly.md).
 
 Verificati a 390 px i due lati indipendenti, il cambio diametro e attacco, il recupero, la selezione dal disegno e la riapertura. Lo smoke generale passa su desktop e nel reflow a 720 px. In Chrome, prova da tastiera a zoom reale 200% con focus visibile e senza scorrimento orizzontale. Screen reader non provato. [Schermata al 200%](../images/disc-brakes-zoom200.png).
 
@@ -405,7 +459,7 @@ Verificati desktop, mobile a 390 px, reflow e zoom reale 200% in Chrome. A zoom 
 
 ## Freni a pattino
 
-In **Trasmissione → Freni**, scegliere **Pattino** per ciascuna ruota interessata. Il gruppo resta chiuso all’apertura del progetto. La portata radiale e la sporgenza si leggono accanto a distanza dell’attacco e quota del pattino. L’interasse compare solo con **Due perni (cantilever)**. Le quote secondarie stanno in **Quote pattini e orientamento**. Cambiare fissaggio carica la distanza radiale iniziale indicata nel pannello. Cambiare tipo carica il nuovo modello. Si può annullare il passaggio con il comando generale.
+In **Ruote e freni → Freni**, scegliere **Pattino** per ciascuna ruota interessata. Il gruppo resta chiuso all’apertura del progetto. La portata radiale e la sporgenza si leggono accanto a distanza dell’attacco e quota del pattino. L’interasse compare solo con **Due perni (cantilever)**. Le quote secondarie stanno in **Quote pattini e orientamento**. Cambiare fissaggio carica la distanza radiale iniziale indicata nel pannello. Cambiare tipo carica il nuovo modello. Si può annullare il passaggio con il comando generale.
 
 La selezione di un pattino nel disegno apre il lato pertinente. Il flusso verificato comprende apertura da tastiera, avviso di sporgenza, errore in un campo avanzato e ripristino, cambio tipo, salvataggio e riapertura. [Contratto](disc-brake-assembly.md#freni-a-pattino).
 
@@ -603,7 +657,7 @@ Verificati a 390 px modifica della geometria, segnalazione fuori piano, ripristi
 
 ### Contratto BC-020 · Gruppo motore e batteria
 
-**Forcella e cockpit** contiene il dettaglio chiuso **Motore e gearbox**. Tipo e rotazione sono in primo piano. Corpo, uscita, batteria e import si aprono su richiesta. Gli scostamenti sono disponibili dopo il caricamento di punti corrispondenti. Un errore conserva il risultato precedente e i parametri da correggere. [Contratto](power-unit-study.md)
+**Trasmissione** contiene il dettaglio chiuso **Motore e gearbox**. Tipo e rotazione sono in primo piano. Corpo, uscita, batteria e import si aprono su richiesta. Gli scostamenti sono disponibili dopo il caricamento di punti corrispondenti. Un errore conserva il risultato precedente e i parametri da correggere. [Contratto](power-unit-study.md)
 
 A 390 px sono stati verificati rotazione, portapacchi assente, recupero, import e download. Al 200% reale sono stati verificati modifica, lettura del risultato e ritorno del focus. Resta la prova con screen reader. [Dialogo a 390 px](../images/power-unit-mobile.png) · [Zoom al 200%](../images/power-unit-zoom200.png)
 
@@ -795,9 +849,9 @@ Per estendere la copertura, aggiungi una chiave che descriva il significato del 
 
 Le etichette generate nelle viste laterale, pianta del carro e pianta cockpit cambiano sul disegno corrente, anche offline. Inquadratura e selezione rimangono disponibili. SVG, immagini e DXF della vista corrente usano la lingua dell’interfaccia. Il DXF conserva la grafia come contorni sul livello delle etichette e mantiene la geometria a scala reale. Il dialogo **Tavola in scala** usa la lingua dell’interfaccia per i propri comandi e stati. Per la tavola generata, l’opzione **Lingua del cartiglio** governa anche le etichette della vista sulla tavola.
 
-I pannelli **Ruote**, **Forcella e cockpit** e **Sella** localizzano controlli, opzioni e risultati principali. Il cambio lingua conserva componente selezionato e posizione corrente. Il percorso verificato comprende modifica dell’attacco, sospensione, selezione della ruota e reggisella telescopico. Le analisi specialistiche raggiungibili da questi pannelli hanno una localizzazione separata.
+I pannelli **Ruote e freni**, **Forcella e cockpit** e **Sella** localizzano controlli, opzioni e risultati principali. Il cambio lingua conserva componente selezionato e posizione corrente. Il percorso verificato comprende modifica dell’attacco, sospensione, selezione della ruota e reggisella telescopico. Le analisi specialistiche raggiungibili da questi pannelli hanno una localizzazione separata.
 
-In **Trasmissione** sono localizzati anche i rapporti, i dettagli di corona e pignone, i deragliatori, le scarpe e il dimensionamento di catena e cinghia. I **Freni** traducono le opzioni disco e pattino, le quote e il controllo del montaggio sul ponticello. Il cambio lingua aggiorna testi, unità di presentazione e nomi accessibili delle azioni sulle righe mantenendo il rapporto scelto e il pannello aperto. Il runner verifica aggiunta di una corona sulla griglia, selezione di un pignone, deragliatore, risultato della catena e modifica del diametro disco.
+In **Trasmissione** sono localizzati anche i rapporti, i dettagli di corona e pignone, i deragliatori, le scarpe e il dimensionamento di catena e cinghia. In **Ruote e freni** i **Freni** traducono le opzioni disco e pattino, le quote e il controllo del montaggio sul ponticello. Il cambio lingua aggiorna testi, unità di presentazione e nomi accessibili delle azioni sulle righe mantenendo il rapporto scelto e il pannello aperto. Il runner verifica aggiunta di una corona sulla griglia, selezione di un pignone, deragliatore, risultato della catena e modifica del diametro disco.
 
 In **Progetto**, archivio, template riutilizzabili e livrea usano la lingua dell’interfaccia. L’archivio adatta formato di data e ora e singolare o plurale del conteggio. Nomi, identificativi e contenuto delle revisioni sono conservati. L’anteprima del template spiega quali dati sostituisce. La livrea conserva le scritte e i loghi inseriti. I dettagli diagnostici restituiti dal motore o dal servizio possono ancora essere in italiano.
 

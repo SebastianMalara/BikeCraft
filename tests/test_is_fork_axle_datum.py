@@ -50,22 +50,31 @@ def test_datum_intervals_and_input_guard():
             ISForkAxleDatums.model_validate(invalid)
 
 
-def test_generic_is_cad_is_a_solid_envelope_with_equal_axle_radii():
+def test_generic_is_cad_is_an_unverified_solid_envelope_on_the_fork_leg():
     frame = native_runtime.run('project.new', {'preset': 'road'})['document']
     document = native_runtime.run('assembly.front_end', {'document': frame})['document']
     document = native_runtime.run('assembly.brakes', {'document': document, 'changes': {
         'front': {'mount_family': 'is_mount'},
     }})['document']
     plan = compile_assembly(AssemblyDocument.model_validate(document))
-    wheel = plan['geometry']['points']['front_axle']
     brake = plan['assembly']['brakes']['sides']['front']
     first, second = brake['bolt_centers_mm']
     assert math.dist(first, second) == pytest.approx(51)
-    assert math.hypot(first[0]-wheel[0], first[2]-wheel[2]) == pytest.approx(
-        math.hypot(second[0]-wheel[0], second[2]-wheel[2]))
+    blade, = [p for p in plan['assembly']['front_end']['primitives']
+              if p['id'] == 'fork_blade_left']
+    dx, dz = [blade['start_mm'][i] - blade['end_mm'][i] for i in (0, 2)]
+    length = math.hypot(dx, dz)
+    axis = [dx / length, 0, dz / length]
+    assert [(b-a)/51 for a,b in zip(first,second)] == pytest.approx(axis)
+    for bolt in (first,second):
+        # The generic mount follows the actual fork leg in side projection;
+        # it does not claim the independent OEM axle-radius dimensions.
+        x,z = [bolt[i] - blade['end_mm'][i] for i in (0,2)]
+        assert x*axis[2] - z*axis[0] == pytest.approx(0, abs=1e-9)
     primitive, = [p for p in plan['assembly']['brakes']['primitives'] if p['id'] == 'front_mount']
     assert primitive['kind'] == 'oriented_box'
     assert primitive['dimensions_mm'] == [8, 6, 63]
+    assert primitive['z_axis'] == pytest.approx(axis)
     assert brake['fit'] == 'not_evaluated'
 
 

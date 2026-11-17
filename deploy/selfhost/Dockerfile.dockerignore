@@ -1,0 +1,17 @@
+**
+!Cargo.toml
+!Cargo.lock
+!pyproject.toml
+!hatch_build.py
+!crates/
+!crates/**
+!src/
+!src/bikecraft/
+!src/bikecraft/**
+src/bikecraft/**/__pycache__/
+src/bikecraft/studio_assets/wasm/
+!scripts/
+!scripts/build_wasm.py
+!scripts/build_macos_wheel.py
+!scripts/build_linux_arm64_wheel.py
+!scripts/build_selfhost_wheel.py

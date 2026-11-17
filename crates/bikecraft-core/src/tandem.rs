@@ -8,7 +8,118 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::f64::consts::TAU;
+use std::{collections::BTreeMap, f64::consts::TAU};
+
+type Axes = BTreeMap<String, [Vector; 2]>;
+const CONNECTION_TOLERANCE_MM: f64 = 1e-6;
+
+fn along(axis: [Vector; 2], fraction: f64) -> Vector {
+    add(axis[0], scale(sub(axis[1], axis[0]), fraction))
+}
+
+fn fraction_on(axis: [Vector; 2], point: Vector) -> f64 {
+    let delta = sub(axis[1], axis[0]);
+    let offset = sub(point, axis[0]);
+    offset.iter().zip(delta).map(|(a, b)| a * b).sum::<f64>()
+        / delta.iter().map(|v| v * v).sum::<f64>()
+}
+
+/// A material endpoint must coincide with its declared host station, either
+/// on the centreline or on the explicitly declared cylindrical side surface.
+/// This is a spatial check, not a weld, interference or strength assessment.
+fn check_end(
+    axes: &Axes,
+    checks: &mut Vec<Value>,
+    member: &str,
+    endpoint: usize,
+    host: &str,
+    fraction: f64,
+    offset: Vector,
+    radius: f64,
+) -> bool {
+    let (Some(member_axis), Some(host_axis)) = (axes.get(member), axes.get(host)) else {
+        return false;
+    };
+    let target = along(*host_axis, fraction);
+    let expected = add(target, offset);
+    let error = geometry::norm(sub(member_axis[endpoint], expected));
+    let radial = geometry::norm(offset);
+    let direction = sub(host_axis[1], host_axis[0]);
+    let axial_offset = offset
+        .iter()
+        .zip(direction)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let valid = (0. ..=1.).contains(&fraction)
+        && error <= CONNECTION_TOLERANCE_MM
+        && axial_offset.abs() <= CONNECTION_TOLERANCE_MM
+        && (radial <= CONNECTION_TOLERANCE_MM
+            || (radius > 0. && (radial - radius).abs() <= CONNECTION_TOLERANCE_MM));
+    checks.push(
+        json!({"member":member,"endpoint":if endpoint==0 {"start"} else {"end"},
+        "host":host,"fraction":fraction,"offset_mm":offset,"host_radius_mm":radius,
+        "position_mm":member_axis[endpoint],"host_position_mm":target,"error_mm":error,
+        "valid":valid}),
+    );
+    valid
+}
+
+fn distinct_members(axes: &Axes) -> bool {
+    let rows: Vec<_> = axes.iter().collect();
+    rows.iter().enumerate().all(|(index, (_, a))| {
+        geometry::norm(sub(a[1], a[0])) >= 1.
+            && a.iter().flatten().all(|coordinate| coordinate.is_finite())
+            && rows[index + 1..].iter().all(|(_, b)| {
+                !((geometry::norm(sub(a[0], b[0])) <= CONNECTION_TOLERANCE_MM
+                    && geometry::norm(sub(a[1], b[1])) <= CONNECTION_TOLERANCE_MM)
+                    || (geometry::norm(sub(a[0], b[1])) <= CONNECTION_TOLERANCE_MM
+                        && geometry::norm(sub(a[1], b[0])) <= CONNECTION_TOLERANCE_MM))
+            })
+    })
+}
+
+fn host_id(name: &str, axes: &Axes) -> String {
+    let extra = format!("extra_tube_{name}");
+    // A source-frame extra may have a name such as "boom". Resolve its
+    // declared identity before considering the tandem's generated members.
+    if axes.contains_key(&extra) {
+        extra
+    } else {
+        name.to_string()
+    }
+}
+
+/// The paired wizard rails are a tandem member family. Their front declarations
+/// attach at the captain station; the station/rear spans are generated below.
+/// Recognize the old single-bike wizard declaration too, so reopening an old
+/// draft resolves the same connected two-station structure without mutating it.
+fn mixte_pair(topology: &Value) -> bool {
+    let Some(tubes) = topology["extra_tubes"].as_array() else {
+        return false;
+    };
+    if tubes.len() != 2
+        || topology["omit_top_tube"] != true
+        || topology["omit_down_tube"] == true
+        || topology["omit_seat_tube"] == true
+    {
+        return false;
+    }
+    ["longherone-destro", "longherone-sinistro"]
+        .iter()
+        .enumerate()
+        .all(|(side, id)| {
+            tubes
+                .iter()
+                .find(|tube| tube["id"] == *id)
+                .is_some_and(|tube| {
+                    tube["start"]["tube"] == "head_tube"
+                        && tube["start"]["fraction"] == 0.45
+                        && ((tube["end"]["tube"] == "seat_tube" && tube["end"]["fraction"] == 0.6)
+                            || (tube["end"]["tube"] == "rear_axle"
+                                && tube["end"]["fraction"] == side as f64))
+                })
+        })
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -232,6 +343,286 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         [config.drive_ring_teeth, config.rear_cog_teeth],
         config.chain_pitch_mm,
     );
+    let topology = spec
+        .topology
+        .as_ref()
+        .map(serde_json::to_value)
+        .transpose()
+        .expect("serializable topology")
+        .unwrap_or(Value::Null);
+    let mixte = mixte_pair(&topology);
+    let mut front_spec = spec.clone();
+    if mixte {
+        // Old wizard mixte drafts used the single-bike axle. Normalize the
+        // declared front graph to the captain seat without changing the file.
+        let mut normalized = topology.clone();
+        for tube in normalized["extra_tubes"].as_array_mut().unwrap() {
+            tube["end"] = json!({"tube":"seat_tube","fraction":0.6});
+        }
+        front_spec.topology = Some(serde_json::from_value(normalized).expect("valid mixte hosts"));
+    }
+    let front_graph = connectivity::front_report(&front_spec)?;
+    let mut axes = Axes::from([
+        (
+            "bb_shell".into(),
+            [
+                add(captain_bb, [0., -spec.bb_width / 2., 0.]),
+                add(captain_bb, [0., spec.bb_width / 2., 0.]),
+            ],
+        ),
+        ("seat_tube".into(), [captain_bb, captain_top]),
+        (
+            "head_tube".into(),
+            [
+                vector(&points["head_bottom"])?,
+                vector(&points["head_top"])?,
+            ],
+        ),
+        (
+            "stoker-bb-shell".into(),
+            [
+                add(stoker_bb, [0., -spec.bb_width / 2., 0.]),
+                add(stoker_bb, [0., spec.bb_width / 2., 0.]),
+            ],
+        ),
+        ("boom".into(), [captain_bb, stoker_bb]),
+        ("stoker-seat".into(), [stoker_bb, stoker_top]),
+        ("stoker-top".into(), [captain_top, stoker_top]),
+        ("seat-stay".into(), [stoker_top, rear]),
+        ("chain-stay".into(), [stoker_bb, rear]),
+    ]);
+    for (role, tube) in frame["tubes"].as_object().unwrap() {
+        axes.insert(
+            role.clone(),
+            [vector(&tube["start"])?, vector(&tube["end"])?],
+        );
+    }
+    let mut resolved_extras = frame["extra_tubes"].as_array().cloned().unwrap_or_default();
+    let mut generated = Vec::new();
+    let mut rail_checks = Vec::new();
+    let mut rail_anchors = Vec::new();
+    if mixte {
+        let head_radius = along(
+            [
+                [spec.head_od / 2., 0., 0.],
+                [spec.head_diameters()[1] / 2., 0., 0.],
+            ],
+            0.45,
+        )[0];
+        for (slug, side, sign) in [
+            ("longherone-destro", "drive", -1.),
+            ("longherone-sinistro", "left", 1.),
+        ] {
+            let front_id = format!("extra_tube_{slug}");
+            let head_offset = [0., sign * head_radius, 0.];
+            let captain_offset = [0., sign * spec.seat_od / 2., 0.];
+            let stoker_offset = [0., sign * 28.6 / 2., 0.];
+            let head_point = add(along(axes["head_tube"], 0.45), head_offset);
+            let captain_point = add(along(axes["seat_tube"], 0.6), captain_offset);
+            let stoker_point = add(along(axes["stoker-seat"], 0.6), stoker_offset);
+            let tube = resolved_extras
+                .iter_mut()
+                .find(|tube| tube["id"] == slug)
+                .unwrap();
+            tube["start"] = json!(head_point);
+            tube["end"] = json!(captain_point);
+            let length = geometry::norm(sub(captain_point, head_point));
+            tube["length_mm"] = json!(length);
+            let diameter = tube["diameter_mm"].as_f64().unwrap();
+            let wall = tube["wall_mm"].as_f64().unwrap();
+            tube["volume_mm3"] = json!(std::f64::consts::PI * wall * (diameter - wall) * length);
+            axes.insert(front_id.clone(), [head_point, captain_point]);
+            for (span, start, end) in [
+                ("station", captain_point, stoker_point),
+                ("rear", stoker_point, rear),
+            ] {
+                let id = format!("mixte-{side}-{span}");
+                let body = format!("tandem_mixte_{side}_{span}");
+                axes.insert(id.clone(), [start, end]);
+                generated.push(json!({"id":id,"body_name":body,"start":start,"end":end,
+                    "diameter_mm":diameter,"wall_mm":wall}));
+            }
+            rail_checks.extend([
+                (
+                    front_id,
+                    0,
+                    "head_tube".to_string(),
+                    0.45,
+                    head_offset,
+                    head_radius,
+                ),
+                (
+                    format!("extra_tube_{slug}"),
+                    1,
+                    "seat_tube".to_string(),
+                    0.6,
+                    captain_offset,
+                    spec.seat_od / 2.,
+                ),
+                (
+                    format!("mixte-{side}-station"),
+                    0,
+                    "seat_tube".to_string(),
+                    0.6,
+                    captain_offset,
+                    spec.seat_od / 2.,
+                ),
+                (
+                    format!("mixte-{side}-station"),
+                    1,
+                    "stoker-seat".to_string(),
+                    0.6,
+                    stoker_offset,
+                    28.6 / 2.,
+                ),
+                (
+                    format!("mixte-{side}-rear"),
+                    0,
+                    "stoker-seat".to_string(),
+                    0.6,
+                    stoker_offset,
+                    28.6 / 2.,
+                ),
+                (
+                    format!("mixte-{side}-rear"),
+                    1,
+                    "seat-stay".to_string(),
+                    1.,
+                    [0.; 3],
+                    0.,
+                ),
+            ]);
+            rail_anchors.push((side, captain_point, stoker_point));
+        }
+    }
+    for tube in &resolved_extras {
+        axes.insert(
+            format!("extra_tube_{}", tube["id"].as_str().unwrap()),
+            [vector(&tube["start"])?, vector(&tube["end"])?],
+        );
+    }
+    let mut checks = Vec::new();
+    let mut spatially_connected = distinct_members(&axes);
+    for (member, endpoint, host, fraction) in [
+        ("seat_tube", 0, "bb_shell", 0.5),
+        ("seat_tube", 1, "stoker-top", 0.),
+        ("boom", 0, "bb_shell", 0.5),
+        ("boom", 1, "stoker-bb-shell", 0.5),
+        ("stoker-seat", 0, "stoker-bb-shell", 0.5),
+        ("stoker-seat", 1, "stoker-top", 1.),
+        ("stoker-top", 0, "seat_tube", 1.),
+        ("stoker-top", 1, "stoker-seat", 1.),
+        ("seat-stay", 0, "stoker-seat", 1.),
+        ("seat-stay", 1, "chain-stay", 1.),
+        ("chain-stay", 0, "stoker-bb-shell", 0.5),
+        ("chain-stay", 1, "seat-stay", 1.),
+    ] {
+        spatially_connected &= check_end(
+            &axes,
+            &mut checks,
+            member,
+            endpoint,
+            host,
+            fraction,
+            [0.; 3],
+            0.,
+        );
+    }
+    for role in ["top_tube", "down_tube"] {
+        if let Some(axis) = axes.get(role) {
+            for (endpoint, host) in [
+                (
+                    0,
+                    if role == "top_tube" {
+                        "seat_tube"
+                    } else {
+                        "bb_shell"
+                    },
+                ),
+                (1, "head_tube"),
+            ] {
+                let fraction = fraction_on(axes[host], axis[endpoint]);
+                spatially_connected &= check_end(
+                    &axes,
+                    &mut checks,
+                    role,
+                    endpoint,
+                    host,
+                    fraction,
+                    [0.; 3],
+                    0.,
+                );
+            }
+        }
+    }
+    for (member, endpoint, host, fraction, offset, radius) in rail_checks {
+        spatially_connected &= check_end(
+            &axes,
+            &mut checks,
+            &member,
+            endpoint,
+            &host,
+            fraction,
+            offset,
+            radius,
+        );
+    }
+    if !mixte {
+        for anchor in front_graph["anchors"].as_array().into_iter().flatten() {
+            let member = anchor["member"].as_str().unwrap();
+            let endpoint = usize::from(anchor["endpoint"] == "end");
+            let host_anchor = anchor.get("joint_host").unwrap_or(anchor);
+            let host_name = host_anchor
+                .get("tube")
+                .or_else(|| host_anchor.get("host"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let host = host_id(host_name, &axes);
+            if axes.contains_key(&host) {
+                let fraction = host_anchor["fraction"].as_f64().unwrap_or(0.);
+                spatially_connected &= check_end(
+                    &axes,
+                    &mut checks,
+                    member,
+                    endpoint,
+                    &host,
+                    fraction,
+                    [0.; 3],
+                    0.,
+                );
+            } else if anchor["host_kind"] == "nominal_joint" && anchor.get("joint_host").is_none() {
+                // A free nominal joint is material only if another resolved
+                // member actually meets it. Shared names alone are insufficient.
+                let point = axes[member][endpoint];
+                let found = axes
+                    .iter()
+                    .filter(|(id, _)| id.as_str() != member)
+                    .find_map(|(id, axis)| {
+                        let fraction = fraction_on(*axis, point);
+                        ((0. ..=1.).contains(&fraction)
+                            && geometry::norm(sub(point, along(*axis, fraction)))
+                                <= CONNECTION_TOLERANCE_MM)
+                            .then_some((id.clone(), fraction))
+                    });
+                if let Some((host, fraction)) = found {
+                    spatially_connected &= check_end(
+                        &axes,
+                        &mut checks,
+                        member,
+                        endpoint,
+                        &host,
+                        fraction,
+                        [0.; 3],
+                        0.,
+                    );
+                } else {
+                    spatially_connected = false;
+                }
+            } else {
+                spatially_connected = false;
+            }
+        }
+    }
     let mut paths = vec![
         json!({"id":"boom","points":[captain_bb,stoker_bb]}),
         json!({"id":"stoker-seat","points":[stoker_bb,stoker_top]}),
@@ -250,39 +641,24 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         });
         paths.push(json!({"id":role,"points":samples.unwrap_or_else(|| vec![tube["start"].clone(),tube["end"].clone()])}));
     }
-    for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
+    for tube in &resolved_extras {
         let id = format!("extra_tube_{}", tube["id"].as_str().unwrap());
         paths.push(json!({"id":id,"points":[tube["start"],tube["end"]]}));
     }
-    // The ordinary front frame stays unchanged in the tandem. Extra members
-    // are supported only when every endpoint references a host retained in
-    // that front frame; rear-axle hosts would otherwise point to the original
-    // bicycle axle, not the relocated tandem rear axle. An omitted top tube
-    // (step-through) needs at least one extra member, and is never recreated.
-    let front_supported = match spec.topology.as_ref() {
-        None => frame.get("extra_tubes").is_none() && frame["tubes"].get("top_tube").is_some(),
-        Some(topology) => {
-            let value = serde_json::to_value(topology).expect("serializable topology");
-            let tubes = value["extra_tubes"].as_array().cloned().unwrap_or_default();
-            let top_retained = !topology.omit_top_tube;
-            !topology.omit_down_tube
-                && topology.joints.is_empty()
-                && (top_retained || !tubes.is_empty())
-                && frame["tubes"].get("top_tube").is_some() == top_retained
-                && tubes.iter().all(|tube| {
-                    ["start", "end"]
-                        .iter()
-                        .all(|end| match tube[end]["tube"].as_str() {
-                            Some("seat_tube" | "down_tube" | "head_tube" | "bb_shell") => true,
-                            Some("top_tube") => top_retained,
-                            _ => false,
-                        })
-                })
-        }
-    };
+    for tube in &generated {
+        paths.push(json!({"id":tube["id"],"points":[tube["start"],tube["end"]]}));
+    }
+    // A connected front graph with a closed load path, whose declared hosts
+    // coincide spatially with the retained material. Chained and hosted-joint
+    // attachments are evaluated from geometry, not a list of approved names.
+    let front_supported = front_graph["status"] == "nominal_connected"
+        && front_graph["connections"].as_array().unwrap().len()
+            >= front_graph["members"].as_array().unwrap().len()
+        && !spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube)
+        && spatially_connected;
     // `members`/`anchors_mm` stay the nominal rear/station subgraph. The
     // additive `front_frame` is the resolved front-frame member graph.
-    let frame_connectivity = if document.get("assembly_version").is_none()
+    let mut frame_connectivity = if document.get("assembly_version").is_none()
         && frame["seat_curve"]["radius"].is_null()
         && [
             "tubing",
@@ -312,14 +688,47 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "tandem_seat_stay": ["stoker_seat_top", "rear_axle"],
                 "tandem_chain_stay": ["stoker_bb", "rear_axle"],
             },
-            "front_frame": connectivity::front_report(&spec)?,
+            "front_frame": front_graph,
             "front_frame_shared_cad_bodies": ["BB_shell_PROXY", "Bent_seat_tube_PROXY"],
+            "spatial_connections":checks,
+            "spatial_members":axes.iter().map(|(id,axis)|json!({"id":id,"points":axis})).collect::<Vec<_>>(),
+            "terminal_interfaces":[{"member":"head_tube","endpoints":["start","end"],"interface":"headset"},
+                {"member":"bb_shell","endpoints":["start","end"],"interface":"captain_cranks"},
+                {"member":"stoker-bb-shell","endpoints":["start","end"],"interface":"stoker_cranks"}],
         })
     } else {
         Value::Null
     };
+    if !frame_connectivity.is_null() && mixte {
+        for (side, captain_point, stoker_point) in rail_anchors {
+            let captain_name = format!("captain_mixte_{side}");
+            let stoker_name = format!("stoker_mixte_{side}");
+            frame_connectivity["anchors_mm"][&captain_name] = json!(captain_point);
+            frame_connectivity["anchors_mm"][&stoker_name] = json!(stoker_point);
+            frame_connectivity["members"][format!("tandem_mixte_{side}_station")] =
+                json!([captain_name, stoker_name]);
+            frame_connectivity["members"][format!("tandem_mixte_{side}_rear")] =
+                json!([stoker_name, "mixte_rear"]);
+            frame_connectivity["members"]["Bent_seat_tube_PROXY"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(captain_name));
+            frame_connectivity["members"]["tandem_stoker_seat"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(stoker_name));
+        }
+        frame_connectivity["anchors_mm"]["mixte_rear"] = json!(rear);
+        for member in ["tandem_seat_stay", "tandem_chain_stay"] {
+            frame_connectivity["members"][member]
+                .as_array_mut()
+                .unwrap()
+                .push(json!("mixte_rear"));
+        }
+    }
     Ok(json!({
         "frame_connectivity":frame_connectivity,
+        "resolved_extra_tubes":resolved_extras,"generated_tubes":generated,
         "configuration":config,"members":paths,"timing":timing,"final_drive":drive,
         "ground":{"pitch_deg":pitch.to_degrees(),"z_mm":ground_z,"wheelbase_mm":dx*cos-dz*sin},
         "captain":{"bb_mm":captain_bb,"seat_top_mm":captain_top,"saddle_mm":captain_saddle,
@@ -329,4 +738,74 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         "wheels":{"front":{"center_mm":front,"radius_mm":front_radius},
             "rear":{"center_mm":rear,"radius_mm":rear_radius}},
     }))
+}
+
+#[cfg(test)]
+mod mechanical_checks {
+    use super::*;
+
+    #[test]
+    fn endpoint_must_lie_on_the_declared_host_station_or_surface() {
+        let mut axes = Axes::from([
+            ("host".into(), [[0., 0., 0.], [0., 0., 100.]]),
+            ("rail".into(), [[0., 14.3, 50.], [100., 0., 50.]]),
+        ]);
+        let mut checks = Vec::new();
+        assert!(check_end(
+            &axes,
+            &mut checks,
+            "rail",
+            0,
+            "host",
+            0.5,
+            [0., 14.3, 0.],
+            14.3
+        ));
+        axes.get_mut("rail").unwrap()[0][2] += 0.01;
+        assert!(!check_end(
+            &axes,
+            &mut checks,
+            "rail",
+            0,
+            "host",
+            0.5,
+            [0., 14.3, 0.],
+            14.3
+        ));
+        // An offset along the host axis cannot masquerade as a side surface.
+        axes.get_mut("rail").unwrap()[0] = [0., 0., 64.3];
+        assert!(!check_end(
+            &axes,
+            &mut checks,
+            "rail",
+            0,
+            "host",
+            0.5,
+            [0., 0., 14.3],
+            14.3
+        ));
+        assert!(!check_end(
+            &axes,
+            &mut checks,
+            "rail",
+            0,
+            "missing",
+            0.5,
+            [0.; 3],
+            0.
+        ));
+    }
+
+    #[test]
+    fn reversed_duplicate_and_zero_length_members_are_invalid() {
+        let mut axes = Axes::from([
+            ("first".into(), [[0., 0., 0.], [100., 0., 50.]]),
+            ("second".into(), [[100., 0., 50.], [0., 0., 0.]]),
+        ]);
+        assert!(!distinct_members(&axes));
+        axes.remove("second");
+        assert!(distinct_members(&axes));
+        axes.insert("zero".into(), [[10., 0., 0.], [10., 0., 0.]]);
+        assert!(!distinct_members(&axes));
+    }
 }

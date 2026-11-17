@@ -1,0 +1,233 @@
+//! Shared special-frame catalog and atomic replacement of a frame project.
+use crate::{documents, geometry, models, projects, CoreError, CoreResult, Resources};
+use serde_json::{json, Value};
+
+pub fn catalog() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../src/bikecraft/data/special_frames.json"
+    ))
+    .expect("packaged special-frame catalog")
+}
+fn error(message: &str) -> CoreError {
+    CoreError::new("validation_error", "/payload", message)
+}
+fn definition(family: &str, variant: &str) -> CoreResult<(Value, Value)> {
+    let data = catalog();
+    let f = data["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == family)
+        .ok_or_else(|| error("Unknown special frame family"))?
+        .clone();
+    if f["apply"] != true {
+        return Err(error(
+            "This family is study-only; it cannot be applied as a complete frame preset",
+        ));
+    }
+    if !f["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == variant)
+    {
+        return Err(error("Unknown special frame variant"));
+    }
+    let mut v = data["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == variant)
+        .unwrap()
+        .clone();
+    if let Some(over) = f["topology_overrides"].get(variant) {
+        v["topology"] = over.clone();
+    }
+    Ok((f, v))
+}
+pub fn marker(value: &Value) -> CoreResult<Value> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| error("Invalid special frame declaration"))?;
+    if object.len() != 3
+        || !object.contains_key("configuration")
+        || !value["configuration"].is_object()
+    {
+        return Err(error("Invalid special frame declaration"));
+    }
+    let family = value["family"]
+        .as_str()
+        .ok_or_else(|| error("Invalid special frame family"))?;
+    let variant = value["variant"]
+        .as_str()
+        .ok_or_else(|| error("Invalid special frame variant"))?;
+    definition(family, variant)?;
+    if family == "longtail" {
+        return Err(error(
+            "Longtail configuration belongs to its material frame geometry",
+        ));
+    }
+    Ok(value.clone())
+}
+pub fn bare(document: &Value) -> Value {
+    let mut base = document.clone();
+    if let Some(object) = base.as_object_mut() {
+        object.remove("special_frame");
+    }
+    base
+}
+pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
+    let doc = documents::load_document(document)?;
+    if doc["geometry"]["longtail"].is_object() {
+        let spec = models::frame_spec(&doc["geometry"])?;
+        let front = spec.topology.as_ref();
+        let variant = if front.is_some_and(|t| t.omit_down_tube) {
+            "branched"
+        } else if doc["geometry"]["topology"]["extra_tubes"]
+            .as_array()
+            .is_some_and(|t| {
+                t.iter().any(|m| {
+                    m["id"]
+                        .as_str()
+                        .is_some_and(|id| id.starts_with("longherone-"))
+                })
+            })
+        {
+            "mixte"
+        } else if front.is_some_and(|t| t.omit_top_tube) {
+            "step-through"
+        } else {
+            "diamond"
+        };
+        let geometry = crate::longtail::study(
+            &json!({"document":doc,"configuration":doc["geometry"]["longtail"]}),
+            resources,
+        )?;
+        return Ok(
+            json!({"family":"longtail","variant":variant,"configuration":doc["geometry"]["longtail"],"geometry":geometry,"base_geometry":geometry::solve(&spec,resources)?}),
+        );
+    }
+    let m = marker(&doc["special_frame"])?;
+    let base = bare(&doc);
+    let (family, variant) = (
+        m["family"].as_str().unwrap(),
+        m["variant"].as_str().unwrap(),
+    );
+    let (_, v) = definition(family, variant)?;
+    let spec = models::frame_spec(&base["geometry"])?;
+    let target: Option<crate::topology::FrameTopology> =
+        serde_json::from_value(v["topology"].clone())
+            .map_err(|_| error("Invalid catalog topology"))?;
+    if serde_json::to_value(&spec.topology).unwrap() != serde_json::to_value(target).unwrap() {
+        return Err(error(
+            "Special frame variant does not match its reference topology",
+        ));
+    }
+    let payload = json!({"document":base,"configuration":m["configuration"]});
+    let study = if family == "tandem" {
+        crate::tandem::study(&payload, resources)?
+    } else {
+        crate::bakfiets::study(&payload, resources)?
+    };
+    if family == "tandem" && study["frame_connectivity"].is_null() {
+        return Err(error(
+            "Special frame has no supported connected member graph",
+        ));
+    }
+    if family == "long_john" && study["state"] != "solved" {
+        return Err(error(
+            "Long john steering linkage must solve before applying the frame",
+        ));
+    }
+    Ok(
+        json!({"family":family,"variant":variant,"configuration":study["configuration"],"geometry":study,"base_geometry":geometry::solve(&spec,resources)?}),
+    )
+}
+pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let family = crate::member(payload, "family")?
+        .as_str()
+        .ok_or_else(|| error("Special frame family must be text"))?;
+    let data = catalog();
+    let family_def = data["families"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == family)
+        .ok_or_else(|| error("Unknown special frame family"))?;
+    let variant = match payload.get("variant") {
+        None => family_def["default_variant"].as_str().unwrap(),
+        Some(v) => v
+            .as_str()
+            .ok_or_else(|| error("Special frame variant must be text"))?,
+    };
+    let (f, v) = definition(family, variant)?;
+    if let Some(source) = payload.get("document") {
+        if source.get("assembly_version").is_some() {
+            return Err(error(
+                "Special frame replacement requires a frame document, not an assembly",
+            ));
+        }
+        let source = documents::load_document(source)?;
+        if source["constraints"]["frame_locked"] == true
+            || source["constraints"]["locked_fields"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty())
+        {
+            return Err(error(
+                "Unlock the frame and its dimensions before applying a special frame",
+            ));
+        }
+    }
+    if let Some(geometry) = payload.get("geometry") {
+        if !geometry
+            .as_object()
+            .is_some_and(|o| o.values().all(Value::is_number))
+        {
+            return Err(error("Special frame geometry requires numeric dimensions"));
+        }
+    }
+    let name = payload
+        .get("name")
+        .filter(|v| !v.is_null())
+        .map(|v| v.as_str().ok_or_else(|| error("Project name must be text")))
+        .transpose()?;
+    if family == "longtail" {
+        let mut p = json!({"topology":v["topology"]});
+        for key in ["configuration", "geometry"] {
+            if let Some(value) = payload.get(key) {
+                p[key] = value.clone();
+            }
+        }
+        let mut result = crate::longtail_project::apply(&p, resources)?;
+        if let Some(name) = name {
+            result["document"] = projects::apply_geometry(
+                &result["document"],
+                &json!({"changes":{"name":name}}),
+                resources,
+            )?;
+        }
+        result["family"] = json!(family);
+        result["variant"] = json!(variant);
+        return Ok(result);
+    }
+    let mut doc = projects::new(f["base_preset"].as_str().unwrap(), name, resources)?;
+    let mut changes = payload.get("geometry").cloned().unwrap_or(json!({}));
+    if !changes.is_object() {
+        return Err(error("Special frame geometry must be an object"));
+    }
+    changes["topology"] = v["topology"].clone();
+    doc = projects::apply_geometry(&doc, &json!({"changes":changes}), resources)?;
+    let mut p = json!({"document":doc});
+    if let Some(config) = payload.get("configuration") {
+        p["configuration"] = config.clone();
+    }
+    let study = if family == "tandem" {
+        crate::tandem::study(&p, resources)?
+    } else {
+        crate::bakfiets::study(&p, resources)?
+    };
+    doc["special_frame"] =
+        json!({"family":family,"variant":variant,"configuration":study["configuration"]});
+    let result = resolve(&doc, resources)?;
+    Ok(json!({"document":doc,"family":family,"variant":variant,"special_frame":result}))
+}

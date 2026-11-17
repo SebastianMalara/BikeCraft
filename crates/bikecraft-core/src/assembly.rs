@@ -339,6 +339,12 @@ impl Assembly {
     }
 
     fn validate(&self) -> CoreResult<()> {
+        if self.frame["special_frame"].is_object() {
+            return Err(CoreError::geometry(
+                "Applied special frames cannot use ordinary assembly components",
+            ));
+        }
+
         if let Some(rider) = &self.rider {
             rider.validate()?;
         }
@@ -571,7 +577,14 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let brakes = assembly
         .brakes
         .as_ref()
-        .map(|brakes| brakes.resolve(&geometry, &assembly.wheels.front, &assembly.wheels.rear))
+        .map(|brakes| {
+            brakes.resolve(
+                &geometry,
+                &assembly.wheels.front,
+                &assembly.wheels.rear,
+                &front_end,
+            )
+        })
         .transpose()?;
     let accessories = if assembly.accessories.is_empty() {
         Value::Null

@@ -58,13 +58,15 @@ async def test_cli_and_mcp_solve_same_saved_assembly(tmp_path):
 async def test_mounted_assembly_solidcraft_and_step(tmp_path):
     doc=AssemblyDocument.model_validate_json(FIXTURE.read_text())
     result=await build_assembly(doc,root=tmp_path); folder=Path(result['directory'])
-    assert result['body_count']==81
+    assert result['body_count']==85
     measurements=json.loads((folder/'measurements.json').read_text())
     bodies={body['name']:body for body in measurements['bodies']}
     required={'rear_dropout_left','rear_dropout_drive','extra_tube_longherone_left','extra_tube_longherone_drive',
               'wheel_front_tire','wheel_rear_tire','front_end_fork_crown','front_end_handlebar_left',
-              'seating_saddle','drivetrain_crank_left','drivetrain_pedal_right','brakes_front_rotor','brakes_rear_rotor'}
+              'seating_saddle','drivetrain_crank_left','drivetrain_pedal_right','brakes_front_rotor','brakes_rear_rotor',
+              'brakes_front_caliper_ear_0','brakes_front_caliper_ear_1',
+              'brakes_rear_caliper_ear_0','brakes_rear_caliper_ear_1'}
     assert required <= bodies.keys()
     checks=json.loads((folder/'validation.json').read_text())
     for kind in ('native_roundtrip','step_roundtrip'):
-        assert len(checks[kind]['body_checks'])==81 and all(row['passed'] for row in checks[kind]['body_checks'])
+        assert len(checks[kind]['body_checks'])==85 and all(row['passed'] for row in checks[kind]['body_checks'])

@@ -45,7 +45,7 @@ async function exercise(page) {
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const saved=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
   assert.deepEqual(saved.brakes.front.caliper_envelope,doc.brakes.front.caliper_envelope);
-  const drive=page.locator('#panel-drivetrain');
+  const drive=page.locator('#panel-wheels');
   if (await drive.getAttribute('open')===null) await drive.locator(':scope > summary').press('Enter');
   const brakes=page.locator('#brake-panel');
   if (await brakes.getAttribute('open')===null) await brakes.locator(':scope > summary').press('Enter');
