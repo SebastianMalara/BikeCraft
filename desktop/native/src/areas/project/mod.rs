@@ -6,10 +6,13 @@
 //! Status against Studio: `desktop/PARITY.md`.
 
 mod archive;
+pub mod capabilities;
 mod diagnostics;
 mod export3d;
 mod files;
 mod imports;
+mod jobs;
+mod metadata;
 pub mod preferences;
 #[cfg(test)]
 mod test_support;
@@ -19,6 +22,7 @@ use crate::area::Area;
 
 pub fn areas() -> Vec<Box<dyn Area>> {
     vec![
+        Box::new(metadata::Metadata::default()),
         Box::new(preferences::Preferences::default()),
         Box::new(imports::Imports::default()),
         Box::new(wizard::Wizard::default()),
