@@ -243,9 +243,35 @@ impl Client {
 
     /// Export the document and write the result at `destination`.
     pub fn export(&self, kind: ExportKind, document: &Value, destination: &Path) -> Result<Exported, String> {
+        if kind == ExportKind::SolidCraft {
+            self.export_solidcraft_with_miters(document, &[], destination)
+        } else {
+            self.export_options(kind, document, destination, &[])
+        }
+    }
+
+    // Areas 1/5 — additive selected-miter export, retaining ordinary export callers.
+    pub fn export_solidcraft_with_miters(
+        &self,
+        document: &Value,
+        miter_joints: &[String],
+        destination: &Path,
+    ) -> Result<Exported, String> {
+        self.export_options(ExportKind::SolidCraft, document, destination, miter_joints)
+    }
+    fn export_options(
+        &self,
+        kind: ExportKind,
+        document: &Value,
+        destination: &Path,
+        miter_joints: &[String],
+    ) -> Result<Exported, String> {
         let session = self.json("GET", "/api/project", None, None, QUICK)?;
         let token = session["token"].as_str().ok_or("Sessione del motore locale non valida.")?;
-        let request = json!({ "document": document, "core": session["core"] });
+        let mut request = json!({ "document": document, "core": session["core"] });
+        if !miter_joints.is_empty() {
+            request["miter_joints"] = json!(miter_joints);
+        }
         match kind {
             ExportKind::StepDirect => {
                 let result = self.json("POST", "/api/step-build", Some(token), Some(&request), EXPORT)?;
@@ -504,12 +530,17 @@ mod tests {
         ]);
         let folder = folder("solidcraft");
         let destination = folder.join("telaio.solidcraft");
-        let exported = client(port).export(ExportKind::SolidCraft, &json!({}), &destination).unwrap();
+        let exported = client(port)
+            .export_solidcraft_with_miters(&json!({"snapshot":7}), &["top_head".into()], &destination)
+            .unwrap();
         assert_eq!(exported.files, vec![destination.clone(), folder.join("telaio.step")]);
         assert_eq!(std::fs::read(&destination).unwrap(), b"native");
         assert_eq!(std::fs::read(folder.join("telaio.step")).unwrap(), b"step");
         let requests: Vec<String> = seen.iter().take(5).collect();
         assert!(requests[1].starts_with("POST /api/build/start "));
+        let body: Value = serde_json::from_str(requests[1].split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        assert_eq!(body["document"], json!({"snapshot":7}));
+        assert_eq!(body["miter_joints"], json!(["top_head"]));
         assert!(requests[2].starts_with("GET /api/build/status?id=0123456789abcdef0123456789abcdef "));
         assert!(requests[2].contains("X-BikeCraft-Token: t"));
         std::fs::remove_dir_all(folder).unwrap();

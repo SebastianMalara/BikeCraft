@@ -170,6 +170,61 @@ impl Sheets {
             self.defaults = Some(next);
         }
     }
+    pub fn snapshot(&mut self, cx: &Cx) -> Result<Value, String> {
+        self.apply_defaults(cx);
+        let data = self.settings.payload().map_err(|key| cx.t(key))?;
+        Self::validated(&data).map(|_| data).map_err(|key| cx.t(key))
+    }
+    fn validated(data: &Value) -> Result<Settings, &'static str> {
+        let keys = ["paper", "orientation", "scale", "units", "title", "subtitle", "grid", "font", "language"];
+        if !data.as_object().is_some_and(|o| o.len() == keys.len() && keys.iter().all(|k| o.contains_key(*k))) {
+            return Err("sheet.invalidTemplate");
+        }
+        for (key, choices) in [
+            ("paper", &["a4", "a3", "letter"][..]),
+            ("orientation", &["landscape", "portrait"][..]),
+            ("units", &["mm", "in"][..]),
+            ("font", &["sans", "mono"][..]),
+            ("language", &["it", "en", "de", "es", "fr", "pt"][..]),
+        ] {
+            if !data[key].as_str().is_some_and(|v| choices.contains(&v)) {
+                return Err("sheet.invalidTemplate");
+            }
+        }
+        for key in ["title", "subtitle"] {
+            if !data[key].as_str().is_some_and(|v| v.chars().count() <= 72 && !v.chars().any(char::is_control)) {
+                return Err("sheet.invalidTemplate");
+            }
+        }
+        if !data["grid"].is_boolean()
+            || (!data["scale"].is_null()
+                && !data["scale"].as_f64().is_some_and(|v| v.fract() == 0. && (1. ..=200.).contains(&v)))
+        {
+            return Err("sheet.invalidTemplate");
+        }
+        Ok(Settings {
+            paper: data["paper"].as_str().unwrap().into(),
+            orientation: data["orientation"].as_str().unwrap().into(),
+            units: data["units"].as_str().unwrap().into(),
+            font: data["font"].as_str().unwrap().into(),
+            language: data["language"].as_str().unwrap().into(),
+            title: data["title"].as_str().unwrap().into(),
+            subtitle: data["subtitle"].as_str().unwrap().into(),
+            grid: data["grid"].as_bool().unwrap(),
+            scale: if data["scale"].is_null() {
+                String::new()
+            } else {
+                format!("{:.0}", data["scale"].as_f64().unwrap())
+            },
+        })
+    }
+    pub fn restore(&mut self, cx: &Cx, data: &Value) -> Result<(), String> {
+        let settings = Self::validated(data).map_err(|key| cx.t(key))?;
+        self.apply_defaults(cx);
+        self.settings = settings;
+        self.invalidate();
+        Ok(())
+    }
     pub fn show(&mut self, cx: &Cx) {
         self.apply_defaults(cx);
         self.open = true;

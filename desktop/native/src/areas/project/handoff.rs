@@ -124,7 +124,9 @@ pub struct ViewTemplate {
     pub data: Value,
 }
 pub fn view_settings(context: &egui::Context, kind: &str) -> Option<Value> {
-    context.data(|d| d.get_temp::<Value>(egui::Id::new(("bikecraft.project.view-settings", kind))))
+    context
+        .data(|d| d.get_temp::<Value>(egui::Id::new(("bikecraft.project.view-settings", kind))))
+        .filter(|v| !v.is_null())
 }
 pub fn publish_view_settings(context: &egui::Context, kind: &str, data: Value) {
     context.data_mut(|d| d.insert_temp(egui::Id::new(("bikecraft.project.view-settings", kind)), data));

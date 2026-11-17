@@ -179,7 +179,6 @@ impl Power {
             .ok()
             .and_then(|v| v["presets"].as_array().cloned())
             .unwrap_or_default();
-        self.presets.extend(super::handoff::component_presets(cx.egui));
         self.calculate(cx);
     }
     fn calculate(&mut self, cx: &mut Cx) {
@@ -253,7 +252,9 @@ impl Power {
         egui::CollapsingHeader::new(cx.t(&format!("{prefix}.title"))).show(ui, |ui| {
             ui.weak(cx.t(&format!("{prefix}.help")));
             let selected = if housing { &mut self.housing_choice } else { &mut self.battery_choice };
-            let presets = self.presets.iter().filter(|p| p["family"] == family).collect::<Vec<_>>();
+            let personal = super::handoff::component_presets(cx.egui);
+            let presets =
+                self.presets.iter().chain(personal.iter()).filter(|p| p["family"] == family).collect::<Vec<_>>();
             if presets.is_empty() {
                 ui.weak(cx.t("library.noMatches"));
                 return;

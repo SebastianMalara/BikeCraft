@@ -127,8 +127,14 @@ impl TestHooks {
         let open = folder.join("open.json");
         if let Ok(text) = std::fs::read_to_string(&open) {
             let _ = std::fs::remove_file(&open);
-            if let Ok(serde_json::Value::String(id)) = serde_json::from_str(&text) {
-                requests.push(Request::Open(id));
+            match serde_json::from_str::<Value>(&text) {
+                Ok(Value::String(id)) => requests.push(Request::Open(id)),
+                Ok(value) => {
+                    if let Some(id) = value["id"].as_str() {
+                        requests.push(Request::OpenWith { id: id.into(), payload: value["payload"].clone() });
+                    }
+                }
+                Err(_) => {}
             }
         }
         if folder.join("diagnostics").exists() {
@@ -145,6 +151,9 @@ impl TestHooks {
 
     fn capture(&mut self, ui: &egui::Ui, close_confirmed: &mut bool) {
         let Some(path) = self.screenshot.clone() else { return };
+        if self.folder.as_ref().is_some_and(|folder| folder.join("capture-hold").exists()) {
+            return;
+        }
         self.frames += 1;
         // A layout discard can drop a one-shot viewport command. Retry while
         // waiting for the framebuffer event; ordinary launches never enter here.
@@ -167,5 +176,14 @@ impl TestHooks {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         ui.ctx().request_repaint();
+    }
+}
+
+/// A fixture-driven asynchronous area reports readiness before the screenshot is released.
+pub fn proof_result(value: &Value) {
+    if std::env::var_os(SCREENSHOT_ENV).is_some() {
+        if let Some(folder) = std::env::var_os(SMOKE_DIR_ENV) {
+            write_atomically(&PathBuf::from(folder).join("proof-result.json"), value);
+        }
     }
 }

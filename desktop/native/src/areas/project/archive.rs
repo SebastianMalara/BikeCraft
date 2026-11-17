@@ -341,3 +341,31 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod return_tests {
+    use super::*;
+    #[test]
+    fn comparison_and_share_return_preserve_the_archives_search_and_page() {
+        let mut h = super::super::test_support::Harness::without_host();
+        let mut a = Archive {
+            query: "mixte".into(),
+            applied_query: "mixte".into(),
+            before: Some(21),
+            entries: vec![Entry {
+                revision: "a".repeat(64),
+                name: "Mixte".into(),
+                kind: "frame".into(),
+                archived_at: "2026-11-17".into(),
+            }],
+            ..Default::default()
+        };
+        h.cx(|cx| assert!(a.handle(&Request::Open("archive-return".into()), cx)));
+        assert!(a.open);
+        assert_eq!(a.query, "mixte");
+        assert_eq!(a.applied_query, "mixte");
+        assert_eq!(a.before, Some(21));
+        assert_eq!(a.entries[0].name, "Mixte");
+        assert!(!a.pending.busy());
+    }
+}

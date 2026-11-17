@@ -155,6 +155,7 @@ pub struct Parts {
     wheels: [bool; 2],
     has_defaults: bool,
     pub revision: u64,
+    pub open_requested: bool,
     status: Option<&'static str>,
 }
 
@@ -394,6 +395,9 @@ impl Parts {
             });
         });
         super::proof::menu(ui, &response.response, "parts");
+        if std::mem::take(&mut self.open_requested) {
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&response.response));
+        }
         if before != self.snapshot() {
             self.revision += 1;
             self.apply_wheels(cx);

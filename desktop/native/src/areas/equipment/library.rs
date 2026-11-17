@@ -566,6 +566,19 @@ impl Area for Library {
         self.snapshot = Value::Null;
     }
     fn poll(&mut self, cx: &mut Cx) {
+        // Publish validated personal revisions even when the library modal is closed.
+        if self.storage.is_none() && available(cx.project.document()) {
+            let result = self.load(cx);
+            self.action(cx, result);
+        }
+        crate::areas::project::handoff::publish_component_presets(
+            cx.egui,
+            self.personal
+                .iter()
+                .filter(|p| matches!(p["family"].as_str(), Some("battery" | "power_housing")))
+                .cloned()
+                .collect(),
+        );
         if !available(cx.project.document()) {
             self.open = false;
             self.review = None;
@@ -588,5 +601,43 @@ impl Area for Library {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    #[test]
+    fn personal_power_presets_are_published_without_opening_library_and_follow_saved_revisions() {
+        let mut h = crate::areas::project::test_support::Harness::without_host();
+        let dir = std::env::temp_dir().join(format!("area5-power-library-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::sync::Arc::get_mut(&mut h.host).unwrap().paths = Ok(crate::paths::AppPaths {
+            config_dir: dir.clone(),
+            data_dir: dir.join("data"),
+            log_dir: dir.join("logs"),
+        });
+        let catalog = h.project.query("component.library", json!({})).unwrap();
+        let mut personal: Vec<Value> = catalog["presets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| matches!(p["family"].as_str(), Some("battery" | "power_housing")))
+            .cloned()
+            .collect();
+        for p in &mut personal {
+            p["id"] = json!(format!("personal-{}", p["id"].as_str().unwrap()));
+            p["name"] = json!("Personal study part");
+        }
+        let file = dir.join("component-library-v1.json");
+        std::fs::write(&file, model::collection(&personal).to_string()).unwrap();
+        let mut library = Library::default();
+        h.cx(|cx| library.poll(cx));
+        assert!(!library.open);
+        assert_eq!(crate::areas::project::handoff::component_presets(&h.egui), personal);
+        library.save_collection(vec![]).unwrap();
+        h.cx(|cx| library.poll(cx));
+        assert!(crate::areas::project::handoff::component_presets(&h.egui).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

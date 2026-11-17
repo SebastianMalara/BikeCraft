@@ -156,6 +156,10 @@ impl Area for Documents {
     fn poll(&mut self, cx: &mut Cx) {
         fonts::install(cx.egui);
         crate::areas::project::handoff::comparison_ready(cx.egui, availability::ordinary(cx.project.document()));
+        self.canvas.parts.prepare(cx);
+        crate::areas::project::handoff::publish_view_settings(cx.egui, "visibility", self.canvas.parts.snapshot());
+        let sheet = self.sheets.snapshot(cx).unwrap_or(serde_json::Value::Null);
+        crate::areas::project::handoff::publish_view_settings(cx.egui, "sheet", sheet);
         let panel = proof::panel();
         if panel.is_some() {
             self.proof_frames = self.proof_frames.saturating_add(1);
@@ -228,6 +232,54 @@ impl Area for Documents {
     }
 
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if ["sheet", "drawing-parts"].contains(&id.as_str()) && availability::ordinary(cx.project.document()) {
+                crate::areas::project::handoff::offer_view_template(
+                    cx.egui,
+                    crate::areas::project::handoff::ViewTemplate {
+                        kind: if id == "sheet" { "sheet" } else { "visibility" }.into(),
+                        data: payload.clone(),
+                    },
+                );
+                return self.handle(&Request::Open(id.clone()), cx);
+            }
+            if ["steering-gif", "rider-gif"].contains(&id.as_str()) {
+                let outcome =
+                    self.animations.show_with(cx, if id == "rider-gif" { "rider" } else { "steering" }, payload);
+                cx.report(outcome, None);
+                return true;
+            }
+            if id == "family-drawing" {
+                let outcome = self.family.show_study(cx, payload);
+                cx.report(outcome, None);
+                return true;
+            }
+        }
+        if matches!(request,Request::Open(id) if id=="sheet" || id=="drawing-parts")
+            && availability::ordinary(cx.project.document())
+        {
+            let template = crate::areas::project::handoff::take_view_template(cx.egui);
+            if let Some(template) = template {
+                let result = if template.kind == "sheet" {
+                    self.sheets.restore(cx, &template.data)
+                } else if template.kind == "visibility" {
+                    self.canvas.parts.prepare(cx);
+                    self.canvas.parts.restore(template.data.clone()).map_err(|_| cx.t("drawingLayers.invalidProfile"))
+                } else {
+                    Err(cx.t("template.invalid"))
+                };
+                if let Err(error) = result {
+                    cx.request(Request::OpenWith {id:"project-templates".into(),payload:serde_json::json!({"template":{"template_version":1,"kind":template.kind,"data":template.data},"error":error})});
+                    return true;
+                }
+            }
+            if matches!(request,Request::Open(id) if id=="sheet") {
+                self.sheets.show(cx);
+            } else {
+                self.canvas.parts.open_requested = true;
+            }
+            return true;
+        }
         if matches!(request, Request::Open(id) if id == "comparison") {
             if availability::ordinary(cx.project.document()) {
                 if let Some(reference) = crate::areas::project::handoff::take_comparison(cx.egui) {
@@ -411,6 +463,54 @@ mod tests {
             assert!(svg.contains(&format!("data-plan-chainline=\"{id}\"")));
             assert!(!svg.contains(&format!("data-plan-chainline=\"{other}\"")));
             assert!(svg.contains("Chainring") || svg.contains("chainrings"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn sheet_and_visibility_templates_use_live_settings_validate_atomically_and_leave_history_alone() {
+        for language in ["it", "en", "de", "es", "fr", "pt"] {
+            testing::with_language(language, |cx| {
+                let before = (cx.project.document().clone(), cx.project.revision());
+                let mut d = Documents::default();
+                d.poll(cx);
+                let mut sheet = crate::areas::project::handoff::view_settings(cx.egui, "sheet").unwrap();
+                sheet["paper"] = json!("a3");
+                sheet["scale"] = json!(4);
+                sheet["title"] = json!("Study 73.25");
+                crate::areas::project::handoff::offer_view_template(
+                    cx.egui,
+                    crate::areas::project::handoff::ViewTemplate { kind: "sheet".into(), data: sheet.clone() },
+                );
+                assert!(d.handle(&Request::Open("sheet".into()), cx));
+                assert_eq!(d.sheets.snapshot(cx).unwrap(), sheet);
+                let mut bad = sheet.clone();
+                bad["extra"] = json!(true);
+                assert!(d.sheets.restore(cx, &bad).is_err());
+                assert_eq!(d.sheets.snapshot(cx).unwrap(), sheet);
+                bad = sheet.clone();
+                bad["title"] = json!("bad\nline");
+                assert!(d.sheets.restore(cx, &bad).is_err());
+                let mut visibility = d.canvas.parts.snapshot();
+                visibility["shared"]["hidden"] = json!(["handles"]);
+                crate::areas::project::handoff::offer_view_template(
+                    cx.egui,
+                    crate::areas::project::handoff::ViewTemplate {
+                        kind: "visibility".into(),
+                        data: visibility.clone(),
+                    },
+                );
+                assert!(d.handle(&Request::Open("drawing-parts".into()), cx));
+                assert_eq!(d.canvas.parts.snapshot(), visibility);
+                assert!(d.canvas.parts.open_requested);
+                d.poll(cx);
+                assert_eq!(crate::areas::project::handoff::view_settings(cx.egui, "visibility"), Some(visibility));
+                assert_eq!((cx.project.document().clone(), cx.project.revision()), before);
+            });
         }
     }
 }

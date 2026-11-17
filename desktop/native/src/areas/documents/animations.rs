@@ -47,6 +47,9 @@ pub struct Animations {
     boomerang: bool,
     phase: f64,
     configuration: Option<Value>,
+    document: Value,
+    source: Value,
+    generation: u64,
     job: BytesJob,
     status: String,
     ready: bool,
@@ -66,6 +69,9 @@ impl Default for Animations {
             boomerang: false,
             phase: 0.,
             configuration: None,
+            document: Value::Null,
+            source: Value::Null,
+            generation: 0,
             job: BytesJob::default(),
             status: String::new(),
             ready: true,
@@ -78,6 +84,10 @@ impl Animations {
         self.kind = kind.into();
         self.status.clear();
         self.ready = true;
+        self.document = cx.project.document().clone();
+        self.source = self.document.clone();
+        self.generation = cx.project.generation();
+        self.configuration = None;
         self.job.cancel();
         if kind == "rider" {
             self.frames = "36".into();
@@ -114,7 +124,75 @@ impl Animations {
             self.delay = "120".into();
         }
     }
+    pub fn show_with(&mut self, cx: &Cx, kind: &str, payload: &Value) -> Result<(), String> {
+        let document = payload.get("document").ok_or_else(|| cx.t("project.badJson"))?;
+        if !super::availability::ordinary(document) {
+            return Err(cx.t("special.catalog.active"));
+        }
+        // Validate the immutable incoming study before replacing a previous dialog.
+        let report = if kind == "rider" {
+            cx.project.query(
+                "project.rider",
+                json!({"document":document,"configuration":payload["configuration"],"phase_deg":payload["phase_deg"]}),
+            )?
+        } else {
+            cx.project.query(
+                "project.steering",
+                json!({"document":document,"analysis":payload["analysis"],"angle_deg":payload["from_deg"]}),
+            )?
+        };
+        self.show(cx, kind);
+        self.document = document.clone();
+        if kind == "rider" {
+            self.configuration = Some(report["configuration"].clone());
+            self.phase = report["phase_deg"].as_f64().unwrap_or_default();
+            self.ready = report["status"] == "ready";
+            self.status = if self.ready {
+                String::new()
+            } else {
+                cx.tr.f(
+                    "rider.missing",
+                    &[(
+                        "parts",
+                        &report["missing"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .map(|id| cx.t(&format!("rider.part.{id}")))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    )],
+                )
+            };
+        } else {
+            self.analysis = payload["analysis"].as_str().unwrap_or("front").into();
+            self.from = payload["from_deg"].as_f64().unwrap_or(-30.).to_string();
+            self.to = payload["to_deg"].as_f64().unwrap_or(30.).to_string();
+        }
+        if let Some(encoder) = payload.get("encoder") {
+            for (key, target) in
+                [("frames", &mut self.frames), ("width_px", &mut self.width), ("delay_ms", &mut self.delay)]
+            {
+                if let Some(v) = encoder[key].as_u64() {
+                    *target = v.to_string();
+                }
+            }
+            if let Some(v) = encoder["repeat"].as_bool() {
+                self.repeat = v;
+            }
+            if let Some(v) = encoder["boomerang"].as_bool() {
+                self.boomerang = v;
+            }
+        }
+        Ok(())
+    }
     pub fn poll(&mut self, cx: &mut Cx) {
+        if self.open && (self.generation != cx.project.generation() || self.source != *cx.project.document()) {
+            self.ready = false;
+            self.job.cancel();
+            self.status = cx.t("special.stale");
+        }
         self.job.poll(cx);
     }
     fn valid(&self) -> bool {
@@ -127,7 +205,7 @@ impl Animations {
                     && ui::number(&self.to).is_some_and(|v| (-70. ..=70.).contains(&v))))
     }
     fn start(&mut self, cx: &Cx, path: std::path::PathBuf) {
-        if !self.valid() {
+        if !self.valid() || self.generation != cx.project.generation() || self.source != *cx.project.document() {
             return;
         }
         let (
@@ -146,7 +224,7 @@ impl Animations {
             language,
         ) = (
             self.kind.clone(),
-            cx.project.document().clone(),
+            self.document.clone(),
             self.configuration.clone(),
             self.phase,
             ui::number(&self.from).unwrap_or(0.),
@@ -301,5 +379,67 @@ mod tests {
         assert!(!ui.valid());
         ui.delay = "120.0".into();
         assert!(ui.valid());
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    #[test]
+    fn routed_gifs_keep_unsaved_rider_configuration_phase_and_steering_range_without_edits() {
+        super::super::testing::with_cx(|cx| {
+            for op in ["assembly.front_end", "assembly.drivetrain", "assembly.seating"] {
+                cx.project.edit(op, json!({}), None).unwrap();
+            }
+            let document = cx.project.document().clone();
+            let report = cx.project.query("project.rider", json!({"document":document})).unwrap();
+            let mut configuration = report["configuration"].clone();
+            configuration["torso_deg"] = json!(31.25);
+            let payload = json!({"document":document,"configuration":configuration,"phase_deg":73.25,"encoder":{"frames":3,"width_px":160,"delay_ms":40,"repeat":false}});
+            let mut a = Animations::default();
+            a.show_with(cx, "rider", &payload).unwrap();
+            assert_eq!(a.configuration.as_ref().unwrap()["torso_deg"], 31.25);
+            assert_eq!(a.phase, 73.25);
+            assert!(a.status.is_empty());
+            assert_eq!(a.frames, "3");
+            assert!(a.valid());
+            let gif = encode(
+                "rider",
+                a.document.clone(),
+                a.configuration.clone(),
+                a.phase,
+                0.,
+                0.,
+                "front",
+                3,
+                160,
+                40,
+                false,
+                false,
+                "en",
+            )
+            .unwrap();
+            assert!(gif.starts_with(b"GIF89a"));
+            let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/area5-contracts/fixtures");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("rider-request.json"), json!({"id":"rider-gif","payload":payload}).to_string())
+                .unwrap();
+            std::fs::write(dir.join("rider-draft.gif"), gif).unwrap();
+            let steering = json!({"document":document,"analysis":"toe","from_deg":-17.5,"to_deg":22.25,"encoder":{"frames":3,"width_px":160,"delay_ms":40}});
+            a.show_with(cx, "steering", &steering).unwrap();
+            assert_eq!(a.analysis, "toe");
+            assert_eq!(a.from, "-17.5");
+            assert_eq!(a.to, "22.25");
+            std::fs::write(
+                dir.join("steering-request.json"),
+                json!({"id":"steering-gif","payload":steering}).to_string(),
+            )
+            .unwrap();
+            assert_eq!(cx.project.document(), &document);
+            cx.project.apply(json!({"reach":400.}), None).unwrap();
+            a.poll(cx);
+            assert!(!a.ready);
+            assert!(!a.valid());
+        });
     }
 }

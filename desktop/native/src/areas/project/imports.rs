@@ -5,6 +5,7 @@ use eframe::egui;
 use serde_json::{json, Value};
 
 use crate::area::{Area, Bar, Cx, Pending, Request};
+use crate::areas::frame::assumptions::format_quantity as quantity;
 use crate::drawing::Renderer;
 use crate::i18n::I18n;
 
@@ -77,6 +78,8 @@ pub struct Imports {
     error: String,
     texture: Option<egui::TextureHandle>,
     renderer: Renderer,
+    fixture_wait: bool,
+    fixture_review: bool,
 }
 
 impl Default for Imports {
@@ -93,6 +96,8 @@ impl Default for Imports {
             error: String::new(),
             texture: None,
             renderer: Renderer::new(),
+            fixture_wait: false,
+            fixture_review: false,
         }
     }
 }
@@ -124,6 +129,8 @@ impl Imports {
         }
         self.open = true;
         self.format = Format::Csv;
+        self.fixture_wait = false;
+        self.fixture_review = false;
         self.file = None;
         self.mapping = None;
         self.row = 1;
@@ -272,6 +279,7 @@ impl Imports {
         if !assumed.is_empty() {
             if candidate.format == Format::Bcad {
                 egui::CollapsingHeader::new(cx.tr.f("import.assumptions", &[("count", &assumed.len().to_string())]))
+                    .default_open(self.fixture_review)
                     .show(ui, |ui| {
                         for field in assumed.iter().filter_map(Value::as_str) {
                             ui.label(cx.tr.f(
@@ -329,15 +337,6 @@ impl Imports {
     }
 }
 
-fn quantity(value: &Value, language: &str) -> String {
-    if let Some(number) = value.as_f64() {
-        super::text::number(number, 8, language)
-    } else if let Some(text) = value.as_str().or_else(|| value["code"].as_str()) {
-        text.to_string()
-    } else {
-        "—".into()
-    }
-}
 fn is_angle(field: &str) -> bool {
     matches!(field, "head_angle" | "seat_angle" | "top_tube_angle" | "bb_to_hands_angle")
 }
@@ -352,6 +351,21 @@ impl Area for Imports {
         }
     }
     fn handle(&mut self, request: &Request, _cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == self.id() {
+                if self.pending.busy() {
+                    return true;
+                }
+                self.show();
+                self.format = if payload["format"] == "csv" { Format::Csv } else { Format::Bcad };
+                self.file = payload["file"].as_str().map(PathBuf::from);
+                self.mapping = payload["mapping"].as_str().map(PathBuf::from);
+                self.preset = payload["preset"].as_str().unwrap_or("road").into();
+                self.fixture_wait = true;
+                self.fixture_review = std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some();
+                return true;
+            }
+        }
         if matches!(request, Request::Open(id) if id == self.id()) {
             self.show();
             true
@@ -359,11 +373,23 @@ impl Area for Imports {
             false
         }
     }
-    fn poll(&mut self, _cx: &mut Cx) {
+    fn poll(&mut self, cx: &mut Cx) {
+        if self.fixture_wait && cx.host.client(cx.tr).is_ok() {
+            self.fixture_wait = false;
+            self.start(cx);
+        }
         if let Some(result) = self.pending.take() {
             match result {
-                Ok(candidate) => self.candidate = Some(candidate),
-                Err(error) => self.error = error,
+                Ok(candidate) => {
+                    if self.fixture_review {
+                        crate::smoke::proof_result(&json!({"ok":true,"report":candidate.result}));
+                    }
+                    self.candidate = Some(candidate);
+                }
+                Err(error) => {
+                    crate::smoke::proof_result(&json!({"ok":false,"error":error}));
+                    self.error = error;
+                }
             }
         }
     }
@@ -387,7 +413,17 @@ impl Area for Imports {
             .collapsible(false)
             .default_width(640.0)
             .show(&context, |ui| {
-                egui::ScrollArea::vertical().max_height(650.0).show(ui, |ui| {
+                let mut scroll = egui::ScrollArea::vertical().max_height(650.0);
+                if self.fixture_review && self.candidate.is_some() {
+                    let default = if self.format == Format::Csv { 0. } else { 380. };
+                    let offset = std::env::var("BIKECRAFT_NATIVE_IMPORT_SCROLL")
+                        .ok()
+                        .and_then(|s| s.parse::<f32>().ok())
+                        .filter(|v| v.is_finite() && *v >= 0.)
+                        .unwrap_or(default);
+                    scroll = scroll.vertical_scroll_offset(offset);
+                }
+                scroll.show(ui, |ui| {
                     ui.add_enabled_ui(!self.pending.busy(), |ui| {
                         let before = self.format;
                         ui.horizontal(|ui| {

@@ -1,6 +1,6 @@
 //! Controls for a persisted tandem/long-john project. Ordinary project tools stay gated.
 use super::{capabilities, jobs::Format};
-use crate::area::{Cx, Pending};
+use crate::area::{Cx, Pending, Request};
 use crate::drawing::Renderer;
 use eframe::egui;
 use serde_json::{json, Value};
@@ -43,7 +43,9 @@ impl Family {
         self.show_kind(cx, &family);
     }
     pub fn show_kind(&mut self, cx: &mut Cx, family: &str) {
-        if !matches!(family, "tandem" | "long_john") {
+        if !matches!(family, "tandem" | "long_john")
+            || cx.project.document()["special_frame"]["family"].as_str().is_some_and(|active| active != family)
+        {
             return;
         }
         super::handoff::clear_study(cx.egui, self.kind());
@@ -413,6 +415,10 @@ impl Family {
             ui.label(cx.t("special.stale"));
         }
         let supported = self.supported(cx) && !self.validation.busy();
+        if ui.add_enabled(self.fresh(cx) && !self.validation.busy(), egui::Button::new(cx.t("drawing.label"))).clicked()
+        {
+            cx.request(Request::OpenWith { id:"family-drawing".into(), payload:json!({"family":self.kind(),"document":self.snapshot,"configuration":self.configuration,"result":self.result,"handlebar_deg":self.handlebar_deg}) });
+        }
         super::connectivity::show(
             ui,
             cx,

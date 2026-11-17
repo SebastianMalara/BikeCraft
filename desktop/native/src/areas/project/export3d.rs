@@ -142,12 +142,6 @@ impl Export3d {
         } else {
             None
         };
-        let Some(client) = self.client(cx) else {
-            if self.auto_save.take().is_some() {
-                cx.emit(Event::Exported(Err(self.error.clone())));
-            }
-            return;
-        };
         let document = cx.project.document().clone();
         let joints = if let Some(source) = &source {
             source.record["miter_joints"].as_array().cloned().unwrap_or_default()
@@ -157,6 +151,15 @@ impl Export3d {
                 .filter(|joint| jobs::joint_available(cx.project.preview(), joint))
                 .map(|joint| json!(joint))
                 .collect()
+        };
+        self.start_job(document, joints, source, cx);
+    }
+    fn start_job(&mut self, document: Value, joints: Vec<Value>, source: Option<Job>, cx: &mut Cx) {
+        let Some(client) = self.client(cx) else {
+            if self.auto_save.take().is_some() {
+                cx.emit(Event::Exported(Err(self.error.clone())));
+            }
+            return;
         };
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let mut payload =
@@ -169,9 +172,9 @@ impl Export3d {
         }
         self.saved.current = Some(Job {
             id: None,
-            document,
+            document: document.clone(),
             origin: self.lineage.clone(),
-            name: cx.project.name().into(),
+            name: document.get("frame").unwrap_or(&document)["geometry"]["name"].as_str().unwrap_or("BikeCraft").into(),
             payload: payload.clone(),
             record: Value::Null,
             generation: Some(cx.project.generation()),
@@ -702,6 +705,28 @@ impl Area for Export3d {
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
         match request {
+            Request::BuildFrameWithMiters { document, miter_joints } => {
+                let preview = cx.project.engine().preview(document, "side", cx.project.drawing_language());
+                let valid = self.declared.cad
+                    && capabilities::ordinary_cad(document)
+                    && !self.busy()
+                    && !miter_joints.is_empty()
+                    && miter_joints.iter().collect::<std::collections::BTreeSet<_>>().len() == miter_joints.len()
+                    && !(miter_joints.iter().any(|j| j == "down_bb")
+                        && miter_joints.iter().any(|j| j == "down_bb_seat"))
+                    && preview.as_ref().is_ok_and(|p| {
+                        miter_joints.iter().all(|j| jobs::JOINTS.contains(&j.as_str()) && jobs::joint_available(p, j))
+                    });
+                self.open = true;
+                if valid {
+                    self.joints = miter_joints.clone();
+                    self.start_job(document.clone(), miter_joints.iter().map(|j| json!(j)).collect(), None, cx);
+                } else {
+                    self.error = cx.t("desktop.project.cadScope");
+                    cx.fail(&self.error);
+                }
+                true
+            }
             Request::Export { kind, path } => {
                 self.export((*kind).into(), path.clone(), cx);
                 true
@@ -856,18 +881,17 @@ mod tests {
         wait(&mut h, &mut area, 30);
         h.project.edit("assembly.mass_properties", json!({}), None).unwrap();
         area.saved = Saved::default();
+        let captured = h.project.document().clone();
+        h.project.apply(json!({"reach":386.}), None).unwrap();
         h.cx(|cx| {
-            super::super::handoff::offer_build(
-                cx.egui,
-                super::super::handoff::BuildRequest {
-                    document: cx.project.document().clone(),
-                    generation: cx.project.generation(),
-                    miter_joints: vec!["top_head".into()],
-                },
-            );
-            assert!(area.handle(&Request::Open("export3d".into()), cx));
-            assert!(super::super::handoff::take_build(cx.egui).is_none());
+            assert!(area.handle(
+                &Request::BuildFrameWithMiters { document: captured.clone(), miter_joints: vec!["top_head".into()] },
+                cx
+            ));
         });
+        assert_eq!(area.saved.current.as_ref().unwrap().document, captured);
+        assert_ne!(area.saved.current.as_ref().unwrap().document, *h.project.document());
+        assert_eq!(area.saved.current.as_ref().unwrap().payload["miter_joints"], json!(["top_head"]));
         // Receive the queued record, then cancel through the exact native action.
         let deadline = Instant::now() + Duration::from_secs(30);
         while area.control.busy() {

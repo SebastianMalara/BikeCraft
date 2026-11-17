@@ -34,6 +34,17 @@ fn reason<'a>(family: &'a Value, document: &Value) -> Option<&'a str> {
     None
 }
 
+fn controls_id(family: &str, document: &Value) -> Option<&'static str> {
+    if document["special_frame"]["family"].as_str().is_some_and(|active| active != family) {
+        return None;
+    }
+    match family {
+        "tandem" => Some("tandem"),
+        "long_john" => Some("bakfiets"),
+        _ => None,
+    }
+}
+
 fn message(error: &str, tr: &I18n) -> String {
     tr.t(match error {
         "Special frame replacement requires a frame document, not an assembly" => "special.catalog.assembly",
@@ -121,10 +132,11 @@ impl SpecialFrames {
                         }
                     }
                     if family["apply"] == true && id != "longtail" {
-                        // Area 5 owns these family configuration dialogs. Keep
-                        // this entry explicit until it registers their requests.
-                        ui.add_enabled(false, egui::Button::new(cx.t("special.catalog.edit")))
-                            .on_disabled_hover_text(cx.t("desktop.notYet"));
+                        let target = controls_id(id, cx.project.document());
+                        if ui.add_enabled(target.is_some(), egui::Button::new(cx.t("special.catalog.edit"))).clicked() {
+                            cx.request(Request::Open(target.unwrap().into()));
+                            self.open = false;
+                        }
                     }
                     if let Some(key) = blocked {
                         ui.weak(cx.t(key));
@@ -262,5 +274,34 @@ mod tests {
                 assert!(I18n::has(family[key].as_str().unwrap()));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    #[test]
+    fn catalogue_launchers_reach_standalone_and_persisted_family_handlers_without_applying_an_edit() {
+        let mut h = crate::areas::project::test_support::Harness::without_host();
+        for (family, kind) in [("tandem", "tandem"), ("long_john", "bakfiets")] {
+            let mut areas = crate::areas::project::areas();
+            let before = h.project.document().clone();
+            let id = controls_id(family, &before).unwrap();
+            assert!(h.cx(|cx| areas.iter_mut().any(|a| a.handle(&Request::Open(id.into()), cx))));
+            let draft = crate::areas::project::handoff::study(&h.egui, kind).unwrap();
+            assert_eq!(draft.document, before);
+            assert_eq!(h.project.document(), &before);
+            h.project.edit("project.special_frame.apply", json!({"family":family,"variant":"mixte"}), None).unwrap();
+            let active = h.project.document().clone();
+            assert!(h.cx(|cx| areas.iter_mut().any(|a| a.handle(&Request::Open(id.into()), cx))));
+            assert_eq!(
+                crate::areas::project::handoff::study(&h.egui, kind).unwrap().configuration,
+                active["special_frame"]["configuration"]
+            );
+            assert_eq!(controls_id(if family == "tandem" { "long_john" } else { "tandem" }, &active), None);
+            h.project.replace(before, None).unwrap();
+        }
+        assert!(controls_id("longtail", h.project.document()).is_none());
+        assert!(controls_id("beam", h.project.document()).is_none());
     }
 }

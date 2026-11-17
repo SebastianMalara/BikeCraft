@@ -79,6 +79,27 @@ impl Miter {
             Err(error) => self.query.error = error.into(),
         }
     }
+    fn can_build(&self, cx: &Cx) -> bool {
+        !self.head_override
+            && !self.selected.is_empty()
+            && !self.query.busy()
+            && self.query.report.as_ref().is_some_and(m::accepted)
+            && self.seen == Some((cx.project.generation(), cx.project.revision()))
+            && self
+                .selected
+                .iter()
+                .all(|id| m::joints(cx.project.preview(), false).iter().any(|j| j.id == id && j.buildable))
+            && crate::areas::project::capabilities::current(cx.egui).cad
+    }
+    fn build(&mut self, cx: &mut Cx) {
+        if self.can_build(cx) {
+            cx.request(Request::BuildFrameWithMiters {
+                document: cx.project.document().clone(),
+                miter_joints: self.selected.iter().cloned().collect(),
+            });
+            self.open = false;
+        }
+    }
     fn save_svg(&mut self, cx: &mut Cx) {
         let Some(svg) = self.query.report.as_ref().and_then(|r| r["template_svg"].as_str()) else { return };
         match study::save(&format!("sgolatura-{}.svg", self.joint), svg.as_bytes()) {
@@ -118,8 +139,16 @@ impl Area for Miter {
             }
         }
         if self.query.poll() {
+            if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("miter-build") {
+                crate::smoke::proof_result(
+                    &json!({"ok":self.query.report.as_ref().is_some_and(m::accepted),"error":self.query.error,"report":self.query.report}),
+                );
+            }
             if let Some(report) = &self.query.report {
                 if m::accepted(report) {
+                    if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("miter-build") {
+                        crate::smoke::proof_result(&json!({"ok":true,"joint":report["joint"]}));
+                    }
                     let selected = report["joint"].as_str().unwrap_or(&self.joint);
                     let lower = ["down_bb", "down_bb_seat"].contains(&selected);
                     if self.selected.is_empty()
@@ -158,9 +187,12 @@ impl Area for Miter {
                 }
             }
         }
-        if !self.screenshot_checked && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some() {
+        if !self.screenshot_checked
+            && cx.egui.cumulative_frame_nr() > 2
+            && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some()
+        {
             self.screenshot_checked = true;
-            if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("miter") {
+            if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").is_ok_and(|id| id == "miter" || id == "miter-build") {
                 self.open(cx);
                 self.calculate(cx);
             }
@@ -334,36 +366,45 @@ impl Area for Miter {
                     .as_ref()
                     .is_some_and(|r| r["target"]["diameter_basis"] == "explicit_analysis_input");
                 if !explicit && !current.is_some_and(|j| j.id.ends_with("_dropout") && !j.buildable) {
-                    egui::CollapsingHeader::new(tr.t("miter.build.options")).show(ui, |ui| {
-                        ui.weak(tr.t("miter.build.help"));
-                        ui.strong(tr.t("miter.build.selection"));
-                        for joint in &options {
-                            if !joint.buildable && (!joint.id.starts_with("top_") && !joint.id.starts_with("down_")) {
-                                continue;
+                    egui::CollapsingHeader::new(tr.t("miter.build.options"))
+                        .default_open(std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("miter-build"))
+                        .show(ui, |ui| {
+                            ui.weak(tr.t("miter.build.help"));
+                            ui.strong(tr.t("miter.build.selection"));
+                            for joint in &options {
+                                if !joint.buildable && (!joint.id.starts_with("top_") && !joint.id.starts_with("down_"))
+                                {
+                                    continue;
+                                }
+                                let mut on = self.selected.contains(joint.id);
+                                if ui
+                                    .add_enabled(
+                                        joint.buildable,
+                                        egui::Checkbox::new(
+                                            &mut on,
+                                            egui::RichText::new(tr.t(&format!("miter.joint.{}", joint.id))).monospace(),
+                                        ),
+                                    )
+                                    .changed()
+                                {
+                                    m::select_build(&mut self.selected, joint.id, on);
+                                }
                             }
-                            let mut on = self.selected.contains(joint.id);
+                            ui.weak(tr.t("miter.build.lowerHint"));
                             if ui
-                                .add_enabled(
-                                    joint.buildable,
-                                    egui::Checkbox::new(
-                                        &mut on,
-                                        egui::RichText::new(tr.t(&format!("miter.joint.{}", joint.id))).monospace(),
-                                    ),
-                                )
-                                .changed()
+                                .add_enabled(self.can_build(cx), egui::Button::new(tr.t("miter.build.start")))
+                                .clicked()
                             {
-                                m::select_build(&mut self.selected, joint.id, on);
+                                self.build(cx);
+                                close = true;
                             }
-                        }
-                        ui.weak(tr.t("miter.build.lowerHint"));
-                        // The CAD-options handoff is owned by area 5. It needs
-                        // an additive request carrying these selected joints.
-                        ui.add_enabled(false, egui::Button::new(tr.t("miter.build.start")))
-                            .on_disabled_hover_text(tr.t("desktop.notYet"));
-                    });
+                            if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("miter-build") {
+                                ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+                            }
+                        });
                 }
             });
-            close = ui.button(tr.t("common.close")).clicked();
+            close |= ui.button(tr.t("common.close")).clicked();
         });
         if changed {
             self.reset();
@@ -388,5 +429,35 @@ impl Area for Miter {
             self.open = false;
             self.reset();
         }
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    #[test]
+    fn selected_miters_emit_an_immutable_build_snapshot_and_refuse_analysis_stale_or_omitted_inputs() {
+        let mut h = crate::areas::project::test_support::Harness::without_host();
+        let mut area = Miter::default();
+        h.cx(|cx| area.open(cx));
+        area.query.report = Some(
+            h.project.query("frame.miter", m::payload(h.project.document(), "top_head", None, "en").unwrap()).unwrap(),
+        );
+        area.selected.insert("top_head".into());
+        let document = h.project.document().clone();
+        h.cx(|cx| area.build(cx));
+        assert_eq!(
+            h.requests.pop(),
+            Some(Request::BuildFrameWithMiters { document: document.clone(), miter_joints: vec!["top_head".into()] })
+        );
+        assert_eq!(h.project.document(), &document);
+        area.head_override = true;
+        assert!(!h.cx(|cx| area.can_build(cx)));
+        area.head_override = false;
+        h.project.apply(json!({"reach":390.}), None).unwrap();
+        assert!(!h.cx(|cx| area.can_build(cx)));
+        h.cx(|cx| area.open(cx));
+        area.selected.insert("seat_left_dropout".into());
+        assert!(!h.cx(|cx| area.can_build(cx)));
     }
 }

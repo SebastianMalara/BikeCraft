@@ -404,7 +404,7 @@ impl Comparison {
             self.photos.close();
             self.history.clear();
             if std::mem::take(&mut self.return_to_archive) {
-                cx.request(crate::area::Request::Open("archive".into()));
+                cx.request(crate::area::Request::Open("archive-return".into()));
             }
         }
     }
@@ -586,7 +586,7 @@ mod tests {
                 |_| comparison.window(cx),
             );
             assert!(!comparison.open);
-            assert!(cx.requests.contains(&crate::area::Request::Open("archive".into())));
+            assert!(cx.requests.contains(&crate::area::Request::Open("archive-return".into())));
             assert_eq!((cx.project.document().clone(), cx.project.revision(), cx.project.is_modified()), before);
         });
     }

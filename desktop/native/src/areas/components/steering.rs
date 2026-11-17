@@ -110,7 +110,7 @@ pub(super) struct Steering {
     due: Option<Instant>,
     sweep: bool,
     error: Option<String>,
-    gif: animation::Export,
+
     settings: Option<animation::Settings>,
     from: f64,
     to: f64,
@@ -131,7 +131,7 @@ impl Steering {
         }
         self.angle = 0.;
         self.report = None;
-        self.gif.discard();
+
         self.schedule(false);
         if std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some() {
             self.due = None;
@@ -198,14 +198,13 @@ impl Steering {
         }
     }
     fn content(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
-        let busy = self.gif.busy();
-        ui.add_enabled_ui(!busy,|ui|{
+        ui.scope(|ui|{
             let before=self.mode.clone();
 let options=[("toe",cx.t("steering.toe")),("front",cx.t("steering.front")),("mounted",cx.t("steering.mounted"))];ui.label(cx.t("steering.analysis"));egui::ComboBox::from_id_salt("components.steering.mode").selected_text(cx.t(&format!("steering.{}",self.mode))).show_ui(ui,|ui|{for(id,label)in options{let r=ui.add_enabled(!(id=="front"&&missing_down(&self.snapshot)),egui::Button::new(label).selected(self.mode==id));
 if r.clicked(){self.mode=id.into();ui.close();}}});
             if before!=self.mode{if self.angle.abs()>self.limit(){self.angle=0.;}
 if self.from.abs()>self.limit(){self.from= -30.;}
-if self.to.abs()>self.limit(){self.to=30.;}self.report=None;self.gif.discard();self.schedule(false);}
+if self.to.abs()>self.limit(){self.to=30.;}self.report=None;self.schedule(false);}
             if missing_down(&self.snapshot){ui.weak(cx.t("topology.requiresDown"));}ui.weak(cx.t(&format!("steering.{}Help",self.mode)));
             if self.mode=="mounted"{let mut changed=false;ui.collapsing(cx.t("steering.mountedInputs"),|ui|{ui.weak(cx.t("steering.mountedInputHelp"));ui.weak(cx.t("steering.leverHelp"));for(i,side)in["left","right"].into_iter().enumerate(){ui.push_id(side,|ui|{let v=&mut self.mounted[i];ui.strong(cx.t(&format!("steering.mounted.{side}")));changed|=s::input(ui,&cx.t("steering.handRadius"),&mut v.hand).changed();changed|=ui.checkbox(&mut v.lever,cx.t("steering.includeLever")).changed();
 if v.lever{changed|=s::input(ui,&cx.t("steering.leverRadius"),v.fields.entry("radius".into()).or_default()).changed();for prefix in["start","end"]{for axis in["X","Y","Z"]{let id=format!("{prefix}{axis}");changed|=s::input(ui,&cx.t(&format!("steering.{id}")),v.fields.entry(id).or_default()).changed();}}}});}});
@@ -233,18 +232,10 @@ if mounted&&!rows.as_object().into_iter().flat_map(|m|m.values()).any(|row|row["
 if self.error.is_some()&&ui.button(cx.t("analysis.retry")).clicked(){self.schedule(self.sweep);}
             if self.mode!="mounted"{ui.collapsing(cx.t("steering.gif"),|ui|{ui.weak(cx.t("steering.gifHelp"));a::number(ui,&cx.t("steering.gifFrom"),&mut self.from,-limit..=limit);a::number(ui,&cx.t("steering.gifTo"),&mut self.to,-limit..=limit);
 if let Some(settings)=self.settings.as_mut(){settings.controls(ui,cx,false);}
-if ui.button(cx.t("steering.download")).clicked(){self.query.discard();self.due=None;self.gif.start(cx,false,json!({"document":self.snapshot,"analysis":self.mode,"language":cx.project.drawing_language(),"from_deg":self.from,"to_deg":self.to}),self.settings.clone().unwrap());}});}
+if ui.button(cx.t("steering.download")).clicked(){self.query.discard();self.due=None;animation::request(cx,false,json!({"document":self.snapshot,"analysis":self.mode,"language":cx.project.drawing_language(),"from_deg":self.from,"to_deg":self.to}),self.settings.clone().unwrap());}});}
             ui.horizontal(|ui|{if ui.add_enabled(!self.query.busy(),egui::Button::new(cx.t("steering.sweep"))).clicked(){self.schedule(true);}
 if ui.button(cx.t("common.close")).clicked(){self.open=false;}});
         });
-        if busy {
-            ui.spinner();
-            ui.label(cx.t("steering.gifEncoding"));
-        }
-        s::error(ui, &self.gif.error);
-        if self.gif.ready {
-            ui.label(cx.t("steering.gifReady"));
-        }
     }
 }
 fn missing_down(doc: &Value) -> bool {
@@ -326,7 +317,6 @@ impl Area for Steering {
         if !self.open {
             self.query.discard();
             self.due = None;
-            self.gif.discard();
         }
     }
     fn poll(&mut self, cx: &mut Cx) {
@@ -337,9 +327,6 @@ impl Area for Steering {
             }
         }
         self.poll_query(cx);
-        if self.open {
-            self.gif.poll("sterzo-bikecraft.gif");
-        }
     }
     fn project_replaced(&mut self, _: &mut Cx) {
         *self = Self { capture: true, ..Self::default() };

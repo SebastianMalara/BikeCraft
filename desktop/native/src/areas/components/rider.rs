@@ -56,7 +56,6 @@ pub(super) struct Rider {
     bounds: Option<[f64; 4]>,
     error: Option<String>,
     status: Option<&'static str>,
-    gif: animation::Export,
     settings: animation::Settings,
     document_rider: Value,
     generation: Option<u64>,
@@ -88,7 +87,6 @@ impl Default for Rider {
             bounds: None,
             error: None,
             status: None,
-            gif: animation::Export::default(),
             settings: animation::Settings::rider(),
             document_rider: Value::Null,
             generation: None,
@@ -231,7 +229,6 @@ impl Rider {
         if self.error.is_some() && ui.button(cx.t("analysis.retry")).clicked() {
             self.refresh(cx);
         }
-        let exporting = self.gif.busy();
 
         let playing = self.playing.is_some();
         if let Some(r) = self.report.as_ref().filter(|r| r["status"] != "ready") {
@@ -247,7 +244,7 @@ impl Rider {
         }
         if !self.configuration.is_null() && self.has_components {
             let mut changed = false;
-            ui.add_enabled_ui(!exporting, |ui| {
+            ui.scope(|ui| {
                 changed |= ui.add(egui::Slider::new(&mut self.phase, 0. ..=360.).text(cx.t("rider.phase"))).changed();
                 let mut torso = self.configuration["torso_deg"].as_f64().unwrap_or(40.);
                 if ui.add(egui::Slider::new(&mut torso, 0. ..=100.).text(cx.t("rider.torso"))).changed() {
@@ -274,7 +271,7 @@ impl Rider {
                 ui.horizontal(|ui| {
                     if ui
                         .add_enabled(
-                            !exporting && !self.query.busy(),
+                            !self.query.busy(),
                             egui::Button::new(cx.t(if playing { "rider.pause" } else { "rider.play" })),
                         )
                         .clicked()
@@ -290,10 +287,7 @@ impl Rider {
                             self.query.start(cx.egui, "project.rider", self.payload(cx, true));
                         }
                     }
-                    if ui
-                        .add_enabled(!exporting && !self.query.busy(), egui::Button::new(cx.t("rider.cycleExport")))
-                        .clicked()
-                    {
+                    if ui.add_enabled(!self.query.busy(), egui::Button::new(cx.t("rider.cycleExport"))).clicked() {
                         let payload = self.payload(cx, true);
                         match cx.project.query("project.rider", payload) {
                             Ok(mut data) => {
@@ -379,21 +373,20 @@ impl Rider {
                 });
                 ui.collapsing(cx.t("rider.gif"), |ui| {
                     ui.weak(cx.t("rider.gifHelp"));
-                    ui.add_enabled_ui(!exporting && !self.query.busy(), |ui| {
+                    ui.add_enabled_ui(!self.query.busy(), |ui| {
                         self.settings.controls(ui, cx, true);
                         if ui.button(cx.t("rider.gifDownload")).clicked() {
                             self.playing = None;
                             let mut payload = self.payload(cx, false);
                             payload.as_object_mut().unwrap().remove("include_frames");
                             payload["language"] = json!(cx.project.drawing_language());
-                            self.gif.start(cx, true, payload, self.settings.clone());
+                            animation::request(cx, true, payload, self.settings.clone());
                         }
                     });
                 });
             }
             ui.horizontal(|ui| {
                 let usable = self.report.as_ref().is_some_and(|r| r["status"] == "ready")
-                    && !exporting
                     && !self.query.busy()
                     && self.playing.is_none();
                 if ui.add_enabled(usable, egui::Button::new(cx.t("rider.save"))).clicked() {
@@ -402,7 +395,7 @@ impl Rider {
                 if self.report.as_ref().is_some_and(|r| r["saved"] == true)
                     && ui
                         .add_enabled(
-                            !exporting && !self.query.busy() && self.playing.is_none(),
+                            !self.query.busy() && self.playing.is_none(),
                             egui::Button::new(cx.t("rider.remove")),
                         )
                         .clicked()
@@ -416,14 +409,6 @@ impl Rider {
         }
         if let Some(key) = self.status {
             ui.label(cx.t(key));
-        }
-        if exporting {
-            ui.spinner();
-            ui.label(cx.t("steering.gifEncoding"));
-        }
-        s::error(ui, &self.gif.error);
-        if self.gif.ready {
-            ui.label(cx.t("rider.gifReady"));
         }
     }
     fn content(&mut self, ui: &mut egui::Ui, cx: &mut Cx) {
@@ -622,7 +607,6 @@ impl Area for Rider {
         if self.due.is_some() {
             cx.egui.request_repaint_after(Duration::from_millis(100));
         }
-        self.gif.poll("pedalata-bikecraft.gif");
     }
     fn project_replaced(&mut self, _: &mut Cx) {
         *self = Self { capture: true, ..Self::default() };

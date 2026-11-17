@@ -90,11 +90,27 @@ pub enum Request {
     /// Apply a supported interface language without changing the project.
     SetUiLanguage(String),
     /// Replace the project, asking first if unsaved changes would be lost.
-    ReplaceProject { document: Value, message: Option<String> },
+    ReplaceProject {
+        document: Value,
+        message: Option<String>,
+    },
     /// Open an area's window by id (Studio tasks, smoke tests).
     Open(String),
+    // Areas 1/2/4/5 — immutable study/build routes; no project edit.
+    OpenWith {
+        id: String,
+        payload: Value,
+    },
+    BuildFrameWithMiters {
+        document: Value,
+        miter_joints: Vec<String>,
+    },
+    // End study/build routes.
     /// Export the current project (menu, smoke tests).
-    Export { kind: ExportKind, path: std::path::PathBuf },
+    Export {
+        kind: ExportKind,
+        path: std::path::PathBuf,
+    },
 }
 
 /// Results areas publish for the shell (status line, test hooks).

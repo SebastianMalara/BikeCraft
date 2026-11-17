@@ -26,7 +26,7 @@ mod share;
 pub mod study_plot;
 mod templates;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 mod text;
 mod wizard;
 

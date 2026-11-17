@@ -1,8 +1,5 @@
-//! Studio's presentation and GIF encoders, run away from the native window thread.
-use crate::{
-    area::{Cx, Pending},
-    core::Engine,
-};
+//! GIF controls and immutable study requests; area 4 owns encoding and cancellation.
+use crate::area::Cx;
 use eframe::egui;
 use serde_json::{json, Value};
 #[derive(Clone)]
@@ -47,15 +44,17 @@ impl Settings {
         json!({"width_px":self.width,"delay_ms":self.delay,"repeat":self.repeat,"boomerang":self.boomerang})
     }
 }
+#[cfg(test)]
 pub(super) struct Encoded {
     pub bytes: Vec<u8>,
     pub width: u16,
     pub height: u16,
     pub count: usize,
 }
+#[cfg(test)]
 pub(super) fn encode(rider: bool, mut payload: Value, settings: Settings) -> Result<Encoded, String> {
     payload["frame_count"] = json!(settings.frames);
-    let engine = Engine::new()?;
+    let engine = crate::core::Engine::new()?;
     let scene = engine.presentation(|resources| {
         if rider {
             bikecraft_presentation::rider_animation::from_payload(&payload, resources)
@@ -69,44 +68,11 @@ pub(super) fn encode(rider: bool, mut payload: Value, settings: Settings) -> Res
     let gif = bikecraft_sheet_pdf::animation::encode(&frames, options)?;
     Ok(Encoded { bytes: gif.bytes, width: gif.width, height: gif.height, count: gif.frame_count })
 }
-#[derive(Default)]
-pub(super) struct Export {
-    work: Pending<Result<Encoded, String>>,
-    pub error: Option<String>,
-    pub ready: bool,
-}
-impl Export {
-    pub fn busy(&self) -> bool {
-        self.work.busy()
-    }
-    pub fn start(&mut self, cx: &Cx, rider: bool, payload: Value, settings: Settings) {
-        self.error = None;
-        self.ready = false;
-        self.work.start(cx.egui, move || encode(rider, payload, settings));
-    }
-    pub fn discard(&mut self) {
-        self.work = Pending::default();
-        self.error = None;
-        self.ready = false;
-    }
-    pub fn poll(&mut self, name: &str) {
-        if let Some(result) = self.work.take() {
-            match result {
-                Ok(gif) => {
-                    let _dimensions = (gif.width, gif.height, gif.count);
-                    if let Some(path) =
-                        rfd::FileDialog::new().add_filter("GIF", &["gif"]).set_file_name(name).save_file()
-                    {
-                        match std::fs::write(path, gif.bytes) {
-                            Ok(()) => self.ready = true,
-                            Err(e) => self.error = Some(e.to_string()),
-                        }
-                    }
-                }
-                Err(e) => self.error = Some(e),
-            }
-        }
-    }
+/// Area 4 owns export work and cancellation; the study sends its exact unsaved snapshot.
+pub(super) fn request(cx: &mut Cx, rider: bool, mut payload: Value, settings: Settings) {
+    payload["encoder"] = settings.options();
+    payload["encoder"]["frames"] = json!(settings.frames);
+    cx.request(crate::area::Request::OpenWith { id: if rider { "rider-gif" } else { "steering-gif" }.into(), payload });
 }
 
 #[cfg(test)]

@@ -87,8 +87,8 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | done: paper/orientation/auto or explicit scale/units/title/subtitle/language/font/grid and preference defaults; SVG/PDF/raster, immutable ordered collection, shallow JSON folders, atomic imports/20-page limit and cancelled writes implemented/tested. Six-language modal tests and live settings/three-project collection (`build/documents-parity/screenshots/sheet-{settings,batch}.native.png`); Poppler verifies three PDF pages/text, ZIP CRC passes | presentation `sheet` + `bikecraft-sheet-pdf` (rlib) |
 | Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
-| Steering and rider animation GIFs | `steering.js`, `rider.js` | partial: native range/analysis/frame/width/delay/repeat/boomerang controls, mounted-rider readiness and cancellable file export implemented; real GIF encoder tests plus ffprobe decode pass for steering/rider (and comparison morph); live dialogs `build/documents-parity/screenshots/gif-{steering,rider}.native.png`. Current entry points use stored project configuration; unsaved study configuration/phase must be supplied by area 2 through the documented request contract | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
-| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: applied-family read-only side/long-john plan viewer and translated member/attachment report implemented; canonical graph/topology/finite-bounds/label tests pass; live `build/documents-parity/screenshots/family-{labels,plan}.native.png`. Area 5's separate unsaved family-study result/pose is not yet routed to this viewer; plan currently uses the applied neutral configuration | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
+| Steering and rider animation GIFs | `steering.js`, `rider.js` | done: area 2 sends its unsaved document/configuration/phase or steering analysis/range plus encoder settings through OpenWith; area 4 validates and freezes that snapshot, owns cancellable encoding and refuses source changes; real shared GIF tests and shell-launched rider/steering draft windows in build/area5-contracts/proof/ | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
+| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | done: applied and standalone unsaved family drawings use resolved graph strokes, including mixte rails, omitted tubes, seat bends, extra members and cargo booms; live StudyDraft results/actual steering pose refresh the read-only side/plan viewer and SVG export, with source/close invalidation; core/render tests and tandem/bakfiets-study-drawing.png native checks pass | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
 | Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | done for current entry points: native side-only view gates, help, parts/overlay and UCI/lean gates; all 12 applied family/variant combinations tested; tandem, long-john and ordinary longtail captured in the real window (`build/documents-parity/screenshots/{tandem-final,long-john-side,longtail-side}.native.png`). Sheet/annotation/comparison/GIF entries use the ordinary-project gate; the family drawing remains available | family study views/exports; material longtail keeps ordinary drawings/sheets |
 
 ### Frame and construction (area 1)
@@ -101,7 +101,7 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Drag head-tube top and rear axle in the side view | `studio.js` drag | done: Studio's `canDrag` and mode mapping (ETT, rear horizontal, axle-seat modes, rear x ≥ 0 refused); applied live as one undo step | — |
 | Derived results (wheelbase, trail, standover, …) | inspector | done: calculated dimensions per section, derived-change list, board metrics and ground dimensions | — |
 | Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | done: four canonical presets, current/default comparison, descriptions and ordered host/lock blockers; atomic core edits and Undo; regression tests and real-window apply/Undo check | core |
-| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | partial: core catalogue cards, all 12 family/variant applications, study-only cards, atomic assembly/lock refusals, name/view replacement and one Undo; six-language texts, save/reopen regressions and native capture; family-control launchers await area 5 dialogs | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
+| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | done: all 12 catalogue applications and study-only cards retained; tandem/bakfiets launchers reach standalone or matching persisted family controls without edits and block a different active family; core/route tests and native family-launchers.png in build/area5-contracts/proof/ | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
 | Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | done: ordinary reference fields, field/frame locks, modes, topology and tube editors gated by applied family; `special.catalog.active` help; longtail stays editable; family regression tests and real-window screenshots | persisted `special_frame`; material longtail keeps ordinary tools |
 | Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | done: retained invalid drafts, localized deck-position and tyre-clearance errors, focus/correction window and restore of last valid dimensions without history changes; regression tests for both guards and live invalid/blur/focus/restore check | `geometry.longtail`, `project.geometry` |
 | Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | done: omitted top/down tubes, up to eight extra members and eight XYZ/member-hosted joints, dependencies, missing/omitted/rear hosts, original fraction precision, validation, atomic Apply/Cancel; regression tests and live node/tube editing | core |
@@ -111,12 +111,12 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Tube section inspector | `cad-section.js` | done: core outer/inner section contours, per-tube station selection, dimensions, stock/offcuts, wall minima/bounds with Studio precision; actual tube picking/highlight; regression tests and real-window section/report check | — |
 | Seat sleeves (upper, lower) | `seat-sleeve.js` | done: independent upper/lower editors, length/wall/setback/radial gap, resolved bore/clearance summary, remove, Studio bounds/errors and Undo; core regressions and live edit/remove/save check | core |
 | Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | done: fixed/slider dropouts, independent references/hoods, four stays/flanges/XYZ offsets/bends, both bridges/oval/drill/nut/curvature, locked-frame slider, localized errors/reveal, part picking/highlight, nominal clearance intervals/witnesses and plan overlay; core round-trip/Undo tests and live edit/save/plan-pick plus native capture | core `project.rear_triangle` |
-| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | partial: all eligible joints, head study dimensions, results/pre-cut, SVG and physical PDF/DXF templates/papers/languages, build selections and lower-end exclusivity; core export regressions and native capture; selected-miter 3D dispatch awaits area 5/shared build-options contract | core `frame.miter`; host build options |
+| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | done: all joints, head/pre-cut and physical SVG/PDF/DXF controls retained; selected joints dispatch an immutable BuildFrameWithMiters snapshot to SolidCraft, preserving retry/update options; explicit analysis dimensions, stale/omitted/unavailable joints and undeclared dropout walls are refused; real host and native miter-build.png checks pass | core `frame.miter`; host build options |
 | Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | done: single/paired ends, native profile import, plot/program selection, drilling, G-code/JSON/example exports, localized validation and result invalidation; core regressions and live import/paired calculation; indexed-angle text checked in all six languages and native shell-launched single-end English/paired-end Italian captures | core `frame.miter_cnc` |
 | Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | done: fixture origin/tilt/extensions/reset/recalculate, point/settings tables, cut list/member stock/miters/finished spans, exact CSV exports and stale-result policy; core/setup/CSV tests and real-window captures of both tabs | core `frame.workshop` |
 | Frame appearance (colours, marks, logos) | `frame-appearance.js` | done: base/eight part colours, up to twelve text/vector marks, normalized JSON logo import, dimensions/position/rotation/colour, limits and atomic Apply/Cancel; assembly/save/reopen/Undo regressions and real-window capture | core `project.appearance` |
 | Frame evidence (sources of dimensions) | `frame-evidence.js` | done: Studio numeric-field selector and five provenance bases, per-field drafts, required source references, note, atomic source-only Save/Cancel, stale-project guard and one Undo; assembly/lock/geometry/save/reopen regressions and native valid/invalid-reference captures | core `project.evidence` |
-| BCAD/CSV assumptions review | `#bcad-assumptions` | partial: existing area-5 pre-adoption review audited; frame-owned persisted-default review, sorted full list with eight-digit localized values/code fallbacks and evidence link; real CSV/BCAD host reports match persisted keys through save/reopen, native captures checked; area-5 pre-import quantity formatter still needs the prepared locale fix described in area-1 notes | area 5 import |
+| BCAD/CSV assumptions review | `#bcad-assumptions` | done: pre-adoption and persisted-default reviews share area 1's eight-digit localized formatter with text/code fallbacks; real host reports/persisted keys/save/reopen tested; BCAD and CSV review windows checked in Italian and English through isolated native fixture runs (build/area5-contracts/proof/) | area 5 import |
 
 ### Mounted components and rider (area 2)
 
@@ -176,17 +176,17 @@ are covered by regression tests. No project JSON/core change is needed.
 | Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | done: persisted active configuration/apply/Undo, graph-based side/plan study plots (including paired mixte members and cargo steering pose), translated front connectivity, separate portable study import/save and guarded family CAD; core/host tests and real native windows in build/area5-m3/proof/ | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption; current-host test and native window captured in `build/area5/proof/`) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review; current-host test and native window captured in `build/area5/proof/`) | host |
-| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted-share launcher/return implemented and host-tested; documents now consumes the comparison handoff and captions the revision; comparison return still clears the search filter | host |
+| Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download and exact-revision encrypted sharing are implemented and host-tested; comparison consumes the revision and returns through archive-return, preserving query and pagination (regression tested); final archive sharing window audit remains in group 2 | host |
 | Shared archive (relay) and public archive (publish, manage, unpublish) | `/api/shared-archive/*`, `/api/public-archive/*` | missing | host; relay URL is a host start option (`--shared-archive-relay`), not passed by the desktop launcher yet |
 | Encrypted share export/import (AES-GCM) | `studio.js` `#encrypted-share-dialog` (WebCrypto) | done: interoperable bundled CLI AES-GCM export/import, separate key, authentication, size limits and explicit guarded adoption; tamper/wrong-key/archived-revision tests and real native window in build/area5-m3/proof/ | existing `private_share.py` via bundled CLI; no new dependency |
-| Templates: export from project, apply | `project-templates.js` | partial: all seven core template kinds import/export/apply through one undoable edit, validation and family scope tests; native window checked; sheet/visibility handoffs wait for documents-area settings consumers | core `project.template.*`; advertised view-settings provider |
+| Templates: export from project, apply | `project-templates.js` | partial: all seven core kinds and both live sheet/visibility consumers are wired and tested; view templates validate atomically, reopen invalid candidates with the owning error and never edit history; native sheet/visibility template captures pass; final whole-template workflow audit remains in group 2 | core `project.template.*`; advertised view-settings provider |
 | Generate 3D: SolidCraft with job status, cancel, retry, fresh build, update from a verified source, miter options | `#build-dialog`, `/api/build/*` | done: native job window, status/cancel/retry/fresh/update, canonical miter selection, persistent verified source references; real cancel/retry/miter/update/restore tests and live results screenshots | host |
 | FreeCAD FCStd and STEP | `/api/freecad-build` | done: FCStd and FreeCAD STEP, independent downloads and stale snapshots; real exports and native window verified | host |
 | Direct STEP (OCP) | `/api/step-build` | done | host |
 | 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | done: all ten Studio artifact links, source files, revision/staleness and update summary; real files downloaded, restored and displayed | host download links in job status |
 | 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
 | Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | partial: standalone tandem/bakfiets import/solve/plots/connectivity/CAD, independent longtail fields/plot/document/SVG, and explicit beam import/connectivity/SolidCraft/STEP implemented; all core/host tests pass and family/longtail windows checked; loaded beam window still needs interactive proof | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
-| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | partial: native Drivetrain study, housing/output/battery/mount fields, plots, clearance/placement summaries, portable documents and built-in library bindings implemented/tested and native window checked; personal preset provider from area 3 still needs integration | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
+| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | partial: native Drivetrain study, housing/output/battery/mount fields, plots, clearance/placement summaries, portable documents and built-in library bindings implemented/tested and native window checked; personal preset provider is now integrated and tested; final study workflow audit remains in group 2 | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
 | Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | done: applied tandem/long-john retain family controls/plots/CAD; generic builds and templates disabled with Studio explanation; archive/open/save retained; material longtail retains ordinary scope; tests and native family windows in build/area5-m3/proof/ | family-study build routes; material longtail retains frame CAD/workshop |
 | Diagnostics (desktop only): host, CAD programs, folders, MCP config | — | done | host probe |
 
@@ -446,57 +446,78 @@ Historical checkpoint verification before the main merge (2026-11-17, macOS arm6
 - Historical full Python suite before the module split: 2106 passed,
   329 skipped. The entire Python suite was not rerun for this integration.
 
-### Area 5 integration contracts (checkpoint 3)
+### Integrated contracts (group 1, current)
 
-These are area 5 contracts for the next integration; other owners do not need to
-edit area 5 files. Shared `Request` additions remain coordinator-owned.
+This supersedes the deferred contract proposals in the historical area notes.
+The user authorized a single writer across all native areas for this integration.
+Merge `a34926d` combines `ce752bd` and `4657ff3`; every area's inventory rows and
+handover notes were retained. It is the only commit created during this turn.
 
-- **Area 1, miter build:** offer a `handoff::BuildRequest` containing the exact
-  source `document`, canonical `miter_joints: Vec<String>` and its project
-  generation with `handoff::offer_build(ctx, request)`, then send
-  `Request::Open("export3d")`. Area 5 consumes it once, rejects a changed source
-  or unavailable joints, and starts a fresh SolidCraft build with that selection.
-  Ordinary generic builds remain unavailable for applied tandem/long-john projects.
-  A future typed shared `Request::Build3d { miter_joints }` may replace this
-  handoff without changing its validation or starting an HTTP edit.
-- **Area 1, family launchers:** `Request::Open("family-controls")` opens the
-  persisted active family; `"tandem"` and `"bakfiets"` open that family when
-  active and a separate study otherwise. `"long_john"` aliases `"bakfiets"`.
-  Dedicated separate studies use `"longtail"`, `"beam-study"`, `"power-unit"`.
-  The power-unit entry belongs under Drivetrain. Material longtail projects
-  retain ordinary frame, CAD and drawing tools.
-- **Area 4, study drafts:** `handoff::study(ctx, kind)` returns a clone of a
-  `StudyDraft` with `document`, exact solved `configuration`, `result`,
-  `handlebar_deg` / optional `bucket_wall_mm`, and source document/generation.
-  Only fresh, successfully calculated drafts are published. Draft edits, failed solves
-  and closing the dialog remove the draft; source changes invalidate it through `is_current`. Consumers must also call
-  `draft.is_current(document, generation)` immediately before drawing/export.
-  Kind IDs are `tandem`, `bakfiets`, `longtail`, `beam`, `power_unit`; a fresh cargo result may report an unsolved pose, which consumers must respect.
-  These are study drafts, never edits to the active project. Tandem/long-john
-  drawings and cargo GIFs must use the study result/pose, not the neutral
-  active-project SVG. Area 4 owns animation encoding and drawing export UI.
-- **Area 4, existing sheet/comparison:** consume
-  `preferences::current(ctx).sheet_defaults()` (DPI stays a separate raster
-  setting). Advertise `handoff::comparison_ready(ctx, true)` only once the
-  comparison handler exists, and consume `take_comparison(ctx)` on
-  `Request::Open("comparison")`; the full archived revision is preserved.
+- **Area 1 → 5, selected miters:** `Request::BuildFrameWithMiters { document,
+  miter_joints }` carries the immutable click-time snapshot. The receiver validates
+  that snapshot and canonical joint availability/exclusivity, starts the ordinary
+  tracked SolidCraft job and keeps those options for cancel/retry/update/download.
+  It never substitutes a later active document. The additive
+  `Client::export_solidcraft_with_miters` helper uses the existing session/core,
+  status and artifact paths; ordinary `Client::export` callers are unchanged.
+  The previous `handoff::BuildRequest` + Open("export3d") path remains compatible.
+- **Area 1 → 5, family controls:** Open("tandem") and Open("bakfiets") load the
+  matching persisted family configuration or a standalone ordinary-frame study;
+  a different active family blocks them. Open("family-controls") targets the
+  active family; "long_john" aliases "bakfiets". Separate study IDs remain
+  "longtail", "beam-study" and "power-unit" (under Drivetrain).
+- **Areas 2/5 → 4, unsaved studies:** `Request::OpenWith { id, payload }` routes
+  "rider-gif" with `{document, configuration, phase_deg}` and "steering-gif"
+  with `{document, analysis, from_deg, to_deg}`. An optional `encoder` carries
+  frames/width_px/delay_ms/repeat/boomerang. Area 4 validates, freezes and exports
+  that snapshot without an edit; source replacement/change cancels pending work.
+  Area 2's GIF controls now use this route rather than a second worker/file picker.
+- **Area 5 → 4, family drawings:** OpenWith("family-drawing") carries
+  `{family, document, configuration, result, handlebar_deg}`. The receiver validates
+  through the linked core and follows a matching live `handoff::StudyDraft`,
+  including the actual unsaved cargo steering pose; close/dirty/failed/stale
+  drafts disable the viewer/export. Standalone routed snapshots are also supported.
+  The graph-based `study_plot::svg` projection is shared, not a neutral project SVG.
+- **StudyDraft API:** `handoff::study(ctx, kind)` retains exact document,
+  configuration/result, handlebar_deg/optional bucket_wall_mm and source/generation.
+  Consumers check `is_current` before use. IDs are tandem, bakfiets, longtail,
+  beam and power_unit; consumers respect an unsolved cargo state.
+- **Area 4 settings/archive:** sheets consume applied `sheet_defaults()` with
+  separate raster DPI. Comparison consumes the one-shot archived revision and
+  returns through Open("archive-return"), preserving the archive query/page.
+  Documents publishes current validated "sheet"/"visibility" settings; template
+  application validates atomically through the owning reducer and leaves project
+  history untouched. Invalid templates reopen the candidate with its exact error.
+- **Area 3 → 5 personal power presets:** the library publishes validated battery
+  and power_housing revisions from its existing storage even while closed.
+  Power-study choices combine them with built-ins and update without reopening;
+  portable binding preflight stays on `/api/power-unit-document`. Manual parameter
+  changes still drop obsolete bindings. Applied-family library gates are retained.
+- **Proof hooks:** smoke `open.json` accepts the existing string ID or `{id,
+  payload}`. A `capture-hold` file delays capture while a fixture import runs;
+  the area writes `proof-result.json` and the runner releases it. All runs launch
+  the binary directly with isolated data/config/log directories and
+  BIKECRAFT_NATIVE_SCREENSHOT; no foreground tools, pickers or consent prompts.
+- **Remaining relay contract (group 2):** the desktop launcher does not pass
+  shared_archive_relay yet. Shared/public archive startup availability and UI
+  remain to be completed. No Studio assets or Python host/core were changed here.
 
-- **Area 4, view templates:** advertise `handoff::publish_view_settings(ctx,
-  "sheet" | "visibility", snapshot)` only when each settings UI exists.
-  Consume `take_view_template(ctx)` on `Request::Open("sheet")` or
-  `Request::Open("drawing-parts")`, validate with the owning settings reducer,
-  and apply without project history. Until advertised, these template kinds
-  are disabled; all seven core template kinds remain usable on ordinary projects.
-- **Area 3, power-study presets:** `handoff::publish_component_presets(ctx,
-  presets)` advertises validated personal battery/power-housing revisions. Area 5
-  combines them with `component.library` built-ins and preflights bindings via
-  `/api/power-unit-document`; a manual parameter edit drops an obsolete binding.
-- **Relay launcher contract:** the current desktop host never passes
-  `shared_archive_relay` to Studio. The coordinator must expose the configured
-  relay URL through the host startup/settings contract for shared/public archive
-  routes and their bootstrap availability flag; area 5 does not edit the host.
+Verification: 321 default tests and all 14 explicit host tests pass (335 total);
+strict all-target release clippy, fast release build and desktop smoke pass.
+ffprobe independently decodes the unsaved rider GIF as three frames. Native
+CSV proofs show 392,37512345 (it) / 392.37512345 (en); BCAD assumed defaults
+show 73,5° / 73.5° without adopting the candidate.
+The initial merged assumptions-test attempt needed BIKECRAFT_FRAME_FIXTURES;
+its isolated rerun passed. Native proofs, fixtures and logs are under
+`build/area5-contracts/`; tests use four Cargo jobs with LTO off.
 
-### Area 5 checkpoint 3 verification and outstanding work
+Newly completed rows: area 1 special catalogue/family launchers, selected-miter
+build, and BCAD/CSV assumptions; area 4 unsaved GIF context and family-study pose.
+Area 1 now has 22/22 done rows; area 4 has 17/17. Areas 2 and 3 retain all done
+rows. Area 5's remaining workflow audits and shared-shell work are the next groups.
+No dependency/message keys were added and no other agents were used.
+
+### Historical area 5 checkpoint 3 verification and outstanding work
 
 - Local isolated commands: `build/area5-m3/cargo.sh test --release` (135 passed,
   13 deliberately ignored); all 13 ignored host/CAD tests ran serially and passed.

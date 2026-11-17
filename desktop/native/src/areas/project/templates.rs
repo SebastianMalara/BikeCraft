@@ -179,6 +179,14 @@ impl Area for Templates {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == self.id() {
+                self.show(cx);
+                self.candidate = payload.get("template").cloned();
+                self.error = payload["error"].as_str().unwrap_or_default().into();
+                return true;
+            }
+        }
         if matches!(request,Request::Open(id)if id==self.id()) {
             self.show(cx);
             true

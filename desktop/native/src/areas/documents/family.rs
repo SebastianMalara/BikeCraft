@@ -106,6 +106,8 @@ pub struct FamilyDrawing {
     resolved: Value,
     document: Value,
     source_generation: u64,
+    study: Option<crate::areas::project::handoff::StudyDraft>,
+    follow_study: bool,
     preview: SvgPreview,
     error: String,
 }
@@ -116,6 +118,7 @@ impl FamilyDrawing {
     }
     pub fn show(&mut self, cx: &Cx) {
         self.open = true;
+        self.study = None;
         self.plan = false;
         self.document = cx.project.document().clone();
         self.source_generation = cx.project.generation();
@@ -127,35 +130,101 @@ impl FamilyDrawing {
             Err(error) => self.error = error,
         }
     }
+    pub fn show_study(&mut self, cx: &Cx, payload: &Value) -> Result<(), String> {
+        let kind = payload["family"]
+            .as_str()
+            .filter(|k| ["tandem", "bakfiets", "long_john"].contains(k))
+            .ok_or_else(|| cx.t("special.failure"))?;
+        let kind = if kind == "long_john" { "bakfiets" } else { kind };
+        let document = payload.get("document").ok_or_else(|| cx.t("project.badJson"))?.clone();
+        let configuration = payload.get("configuration").unwrap_or(&payload["result"]["configuration"]);
+        let mut input = json!({"document":document,"configuration":configuration});
+        if kind == "bakfiets" {
+            input["handlebar_deg"] = json!(payload["handlebar_deg"].as_f64().unwrap_or_default());
+        }
+        let result = cx.project.query(&format!("project.{kind}"), input)?;
+        let draft = crate::areas::project::handoff::StudyDraft {
+            kind: kind.into(),
+            document: document.clone(),
+            configuration: result["configuration"].clone(),
+            result,
+            source: cx.project.document().clone(),
+            generation: cx.project.generation(),
+            handlebar_deg: payload["handlebar_deg"].as_f64().unwrap_or_default(),
+            ..Default::default()
+        };
+        self.follow_study = crate::areas::project::handoff::study(cx.egui, kind).is_some_and(|d| {
+            d.document == draft.document
+                && d.result == draft.result
+                && d.is_current(cx.project.document(), cx.project.generation())
+        });
+        self.resolved = json!({"family":if kind=="bakfiets"{"long_john"}else{"tandem"},"geometry":draft.result});
+        self.document = document;
+        self.source_generation = cx.project.generation();
+        self.study = Some(draft);
+        self.plan = kind == "bakfiets";
+        self.error.clear();
+        self.open = true;
+        Ok(())
+    }
+    fn study_current(&mut self, cx: &Cx) -> bool {
+        let Some(study) = &self.study else { return true };
+        if !study.is_current(cx.project.document(), cx.project.generation()) {
+            return false;
+        }
+        if self.follow_study {
+            let Some(next) = crate::areas::project::handoff::study(cx.egui, &study.kind)
+                .filter(|d| d.is_current(cx.project.document(), cx.project.generation()))
+            else {
+                return false;
+            };
+            self.document = next.document.clone();
+            self.resolved["geometry"] = next.result.clone();
+            self.study = Some(next);
+        }
+        true
+    }
+    fn svg(&self, cx: &Cx) -> Result<String, String> {
+        if let Some(study) = &self.study {
+            crate::areas::project::study_plot::svg(&study.kind, &study.document, &study.result, self.plan)
+        } else if self.plan {
+            cargo_plan(&self.resolved)
+        } else {
+            cx.project
+                .engine()
+                .preview(&self.document, "side", cx.project.drawing_language())
+                .map(|v| v["svg"].as_str().unwrap_or_default().into())
+        }
+    }
     pub fn window(&mut self, cx: &mut Cx) {
         if !self.open {
             return;
         }
-        if super::availability::ordinary(cx.project.document()) {
+        if self.study.is_none() && super::availability::ordinary(cx.project.document()) {
             self.open = false;
             return;
         }
-        if cx.project.generation() != self.source_generation || cx.project.document() != &self.document {
+        if self.study.is_none()
+            && (cx.project.generation() != self.source_generation || cx.project.document() != &self.document)
+        {
             self.show(cx);
         }
+        let current = self.study_current(cx);
         let mut close = false;
         let modal = egui::Modal::new(egui::Id::new("documents-family-drawing")).show(cx.egui, |ui| {
             ui.set_width(800.);
-            ui.heading(cx.project.name());
+            ui.heading(
+                self.document.get("frame").unwrap_or(&self.document)["geometry"]["name"]
+                    .as_str()
+                    .unwrap_or("BikeCraft"),
+            );
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.plan, false, cx.t("common.side"));
                 if self.resolved["family"] == "long_john" {
                     ui.selectable_value(&mut self.plan, true, cx.t("special.bakfiets.top"));
                 }
             });
-            let svg = if self.plan {
-                cargo_plan(&self.resolved)
-            } else {
-                cx.project
-                    .engine()
-                    .preview(&self.document, "side", cx.project.drawing_language())
-                    .map(|result| result["svg"].as_str().unwrap_or_default().into())
-            };
+            let svg = if current { self.svg(cx) } else { Err(cx.t("special.stale")) };
             let mut scroll = egui::ScrollArea::vertical().max_height(570.);
             if super::proof::panel().as_deref() == Some("family-labels") {
                 scroll = scroll.vertical_scroll_offset(500.);
@@ -170,6 +239,14 @@ impl FamilyDrawing {
                     }
                 }
                 ui.label(&self.error);
+                if !current {
+                    return;
+                }
+                if ui.button(cx.t("drawing.export")).clicked() {
+                    if let (Ok(svg), Some(path)) = (self.svg(cx), ui::save_path("studio-bikecraft.svg", "svg")) {
+                        cx.report(std::fs::write(path, svg).map_err(|e| e.to_string()), None);
+                    }
+                }
                 egui::CollapsingHeader::new(cx.t("special.connectivity.title"))
                     .default_open(super::proof::panel().as_deref() == Some("family-labels"))
                     .show(ui, |ui| {
@@ -318,5 +395,59 @@ mod tests {
             }
             assert!(crate::drawing::Renderer::new().render(&svg, 800).is_ok());
         }
+    }
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    #[test]
+    fn standalone_family_drawings_use_the_unsaved_result_pose_and_live_draft_then_refuse_staleness() {
+        super::super::testing::with_cx(|cx| {
+            let active = cx.project.document().clone();
+            let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../build/area5-contracts/fixtures");
+            std::fs::create_dir_all(&dir).unwrap();
+            for (family, kind) in [("tandem", "tandem"), ("long_john", "bakfiets")] {
+                let document = cx
+                    .project
+                    .query("project.special_frame.apply", json!({"document":active,"family":family,"variant":"mixte"}))
+                    .unwrap()["document"]
+                    .take();
+                let mut input = json!({"document":document,"configuration":document["special_frame"]["configuration"]});
+                if kind == "bakfiets" {
+                    input["handlebar_deg"] = json!(17.5);
+                }
+                let result = cx.project.query(&format!("project.{kind}"), input).unwrap();
+                let payload = json!({"family":kind,"document":document,"configuration":result["configuration"],"result":result,"handlebar_deg":17.5});
+                let draft = crate::areas::project::handoff::StudyDraft {
+                    kind: kind.into(),
+                    document: document.clone(),
+                    configuration: result["configuration"].clone(),
+                    result: result.clone(),
+                    handlebar_deg: 17.5,
+                    source: active.clone(),
+                    generation: cx.project.generation(),
+                    ..Default::default()
+                };
+                crate::areas::project::handoff::publish_study(cx.egui, draft);
+                let mut a = FamilyDrawing::default();
+                a.show_study(cx, &payload).unwrap();
+                assert!(a.follow_study);
+                assert!(a.study_current(cx));
+                let svg = a.svg(cx).unwrap();
+                assert!(svg.contains("data-member="));
+                assert_eq!(a.study.as_ref().unwrap().result, result);
+                crate::drawing::Renderer::new().render(&svg, 600).unwrap();
+                std::fs::write(
+                    dir.join(format!("{kind}-drawing-request.json")),
+                    json!({"id":"family-drawing","payload":payload}).to_string(),
+                )
+                .unwrap();
+                std::fs::write(dir.join(format!("{kind}-study.svg")), svg).unwrap();
+                crate::areas::project::handoff::clear_study(cx.egui, kind);
+                assert!(!a.study_current(cx));
+                assert_eq!(cx.project.document(), &active);
+            }
+        });
     }
 }
