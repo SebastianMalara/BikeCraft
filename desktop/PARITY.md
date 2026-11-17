@@ -86,16 +86,16 @@ reduced, **missing** = absent.
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Geometry fields: position group (15 keys), rear group (13), seat (4), wheels (7), head (6), tubes (2) | `studio.js` `groups` | partial: 10 fields | core `project.geometry` |
-| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | missing | core `project.geometry` (`mode`, `values`, `constraints`) |
-| Locks: per-field locks, frame lock | `#lock-frame` | missing | core `constraints` |
-| Drag head-tube top and rear axle in the side view | `studio.js` drag | done | — |
-| Derived results (wheelbase, trail, standover, …) | inspector | partial: 9 values | — |
+| Geometry fields: position group (15 keys), rear group (13), seat (4), wheels (7), head (6), tubes (2) | `studio.js` `groups` | done: all 47 fields in Studio's homes (Geometria; Tubi: carro e forcellini, piantone, sterzo with taper, catalogue, BB shell; Cockpit: fork; Ruote: tyres, hidden with mounted wheels), Studio labels with unit and indicator, input validation, full-precision tooltip, Studio error texts | core `project.geometry` |
+| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | partial: three selectors with availability and help, rear-gap hint; edits send all active values with full precision. The "edit grip point" link sends `Request::Open("hand-contact")`, which nothing handles until area 2 adds the cockpit grip control | core `project.geometry` (`mode`, `values`, `constraints`) |
+| Locks: per-field locks, frame lock | `#lock-frame` | done (frame lock button sits at the top of the Geometry panel, not in an inspector header) | core `constraints` |
+| Drag head-tube top and rear axle in the side view | `studio.js` drag | done: Studio's `canDrag` and mode mapping (ETT, rear horizontal, axle-seat modes, rear x ≥ 0 refused); applied live as one undo step | — |
+| Derived results (wheelbase, trail, standover, …) | inspector | done: calculated dimensions per section, derived-change list, board metrics and ground dimensions | — |
 | Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | missing | core |
 | Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | missing | core |
 | Nominal connectivity report | `frame-connectivity.js` | missing | core `frame.connectivity` |
 | Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | missing | core `project.geometry` tube payloads |
-| Catalogue tube choice | inspector tubes group | missing | catalogue in `core.rs` resources |
+| Catalogue tube choice | inspector tubes group | done | catalogue in `core.rs` resources |
 | Tube section inspector | `cad-section.js` | missing | — |
 | Seat sleeves (upper, lower) | `seat-sleeve.js` | missing | core |
 | Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | missing | core `project.rear_triangle` |

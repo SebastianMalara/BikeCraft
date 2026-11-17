@@ -6,6 +6,7 @@
 //! Status against Studio: `desktop/PARITY.md`.
 
 mod geometry;
+mod model;
 
 use crate::area::Area;
 

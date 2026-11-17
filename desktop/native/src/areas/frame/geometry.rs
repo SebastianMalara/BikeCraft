@@ -1,80 +1,122 @@
-//! Frame geometry: Studio's "Geometria telaio" panel and the draggable points.
+//! Frame geometry: Studio's geometry fields in their inspector homes, the
+//! control modes and locks, the calculated dimensions with their changes,
+//! the catalogue tubes, and the draggable points of the side view.
 //!
+//! The rules live in [`super::model`]; this file only draws and dispatches.
 //! Status against Studio: see `desktop/PARITY.md` (area "Telaio e costruzione").
 
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Rect, Sense, Stroke, Vec2};
-use serde_json::json;
+use serde_json::{json, Value};
 
-use crate::area::{Area, CanvasView, Cx, Panel};
+use super::model::{
+    self, choice_field, delta_rows, derived_deltas, format_number, input_text, parse_input, section_of, Drag,
+    FieldState, Selector, Snapshot, GROUPS, TUBE_FIELDS, WHEEL_DRIVEN,
+};
+use crate::area::{Area, CanvasView, Cx, Panel, Request};
+use crate::i18n::I18n;
 use crate::project::View;
 
 const ACCENT: Color32 = Color32::from_rgb(40, 85, 217);
+const FIELD_WIDTH: f32 = 120.0;
+/// The [`Request::Open`] id of the cockpit grip point (Studio's `hand_offset_x_mm`
+/// or drop hand position control), owned by the components area.
+pub const HAND_CONTACT: &str = "hand-contact";
 
-/// Quantities edited in the panel: Studio's field key, unit, drag step.
-const FIELDS: [(&str, &str, f64); 10] = [
-    ("reach", " mm", 0.5),
-    ("stack", " mm", 0.5),
-    ("head_angle", "°", 0.05),
-    ("head_length", " mm", 0.5),
-    ("seat_angle", "°", 0.05),
-    ("seat_length", " mm", 0.5),
-    ("chainstay", " mm", 0.5),
-    ("bb_drop", " mm", 0.5),
-    ("fork_length", " mm", 0.5),
-    ("fork_offset", " mm", 0.5),
-];
+impl Drag {
+    pub const ALL: [Self; 2] = [Self::Head, Self::Rear];
 
-/// Derived quantities shown read-only: label key, section of the solution, key, unit.
-const RESULTS: [(&str, &str, &str, &str); 9] = [
-    ("metrics.wheelbase", "metrics", "wheelbase", "mm"),
-    ("metrics.frontCenter", "controls", "front_center", "mm"),
-    ("geometry.field.effective_top_tube", "controls", "effective_top_tube", "mm"),
-    ("geometry.field.top_tube_angle", "controls", "top_tube_angle", "°"),
-    ("metrics.bbHeight", "metrics", "bb_height_mm", "mm"),
-    ("metrics.standover", "metrics", "standover_mm", "mm"),
-    ("metrics.trail", "metrics", "trail_mm", "mm"),
-    ("geometry.field.rear_wheel_gap", "controls", "rear_wheel_gap", "mm"),
-    ("desktop.pitch", "metrics", "pitch", "°"),
-];
-
-/// A point of the frame the user can drag in the side view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Handle {
-    HeadTop,
-    RearAxle,
-}
-
-impl Handle {
-    pub const ALL: [Self; 2] = [Self::HeadTop, Self::RearAxle];
-
+    /// The drawing datum the handle sits on.
     pub fn datum(self) -> &'static str {
         match self {
-            Self::HeadTop => "head_top",
-            Self::RearAxle => "rear_axle",
+            Self::Head => "head_top",
+            Self::Rear => "rear_axle",
         }
     }
 
     fn label(self) -> &'static str {
         match self {
-            Self::HeadTop => "desktop.drag.headTop",
-            Self::RearAxle => "desktop.drag.rearAxle",
+            Self::Head => "desktop.drag.headTop",
+            Self::Rear => "desktop.drag.rearAxle",
+        }
+    }
+}
+
+/// What the user asked for while a panel was drawn.
+#[derive(Debug, Clone, PartialEq)]
+enum Action {
+    Number(&'static str, Option<f64>),
+    Choice(&'static str, String),
+    Mode(Selector, String),
+    Lock(&'static str),
+    FrameLock,
+    /// Studio's link to the cockpit grip point; the cockpit area opens it.
+    HandContact,
+    Invalid(&'static str),
+    EndGesture,
+}
+
+/// A mode selector as drawn: options (value, label, enabled), current value, help.
+type ModeChoices = (Selector, Vec<(&'static str, String, bool)>, String, String);
+
+/// Everything the panels show, read from the project once per panel.
+struct Sheet {
+    fields: Vec<FieldState>,
+    choices: Vec<ModeChoices>,
+    choice_values: Vec<(&'static str, Option<String>)>,
+    gap_hint: String,
+    deltas: [(&'static str, Vec<String>); 2],
+    frame_locked: bool,
+    wheels_mounted: bool,
+    hand_contact: bool,
+}
+
+impl Sheet {
+    fn read(cx: &Cx, deltas: &[(&'static str, f64)]) -> Self {
+        let tr = cx.tr;
+        let s = Snapshot::new(cx.project.preview(), cx.project.document());
+        let fields = GROUPS.iter().flat_map(|(_, keys)| keys.iter()).map(|key| s.field(key, tr)).collect();
+        let choices = Selector::ALL
+            .iter()
+            .map(|selector| {
+                let options =
+                    s.choices(*selector).into_iter().map(|(value, label, on)| (value, tr.t(&label), on)).collect();
+                (*selector, options, s.selected(*selector).to_string(), s.mode_help(*selector, tr))
+            })
+            .collect();
+        let choice_values =
+            ["top_tube", "down_tube", "chainstay_layout"].map(|key| (key, s.choice_value(key))).to_vec();
+        Self {
+            fields,
+            choices,
+            choice_values,
+            gap_hint: s.rear_gap_hint(tr),
+            deltas: ["position", "rear"].map(|group| (group, delta_rows(deltas, group, &s, tr))),
+            frame_locked: s.constraints.frame_locked,
+            hand_contact: s.hand_contact_visible(),
+            wheels_mounted: cx.project.document().get("wheels").is_some_and(|wheels| !wheels.is_null()),
         }
     }
 
-    /// The project quantities that place this point at (x, y) millimetres
-    /// from the bottom bracket, x forward and y up.
-    pub fn changes(self, x: f64, y: f64) -> serde_json::Value {
-        let round = |value: f64| (value * 10.0).round() / 10.0;
-        match self {
-            Self::HeadTop => json!({ "reach": round(x), "stack": round(y) }),
-            Self::RearAxle => json!({ "chainstay": round(x.hypot(y)), "bb_drop": round(y) }),
-        }
+    fn field(&self, key: &str) -> &FieldState {
+        self.fields.iter().find(|state| state.key == key).expect("every Studio field has a state")
+    }
+
+    fn choice(&self, key: &str) -> Option<String> {
+        self.choice_values.iter().find(|(name, _)| *name == key).and_then(|(_, value)| value.clone())
     }
 }
 
 #[derive(Default)]
 pub struct Geometry {
-    dragging: Option<Handle>,
+    /// The field being typed in and its text.
+    editing: Option<(&'static str, String)>,
+    /// The field whose value was refused before reaching the core.
+    invalid: Option<&'static str>,
+    /// The last changes of calculated dimensions, kept until the next ones, as in Studio.
+    deltas: Vec<(&'static str, f64)>,
+    /// Project generation and revision whose controls are in `controls`.
+    seen: Option<(u64, u64)>,
+    controls: Value,
 }
 
 impl Area for Geometry {
@@ -83,53 +125,35 @@ impl Area for Geometry {
     }
 
     fn panels(&self) -> &[Panel] {
-        &[Panel::Geometry]
+        &[Panel::Geometry, Panel::Tubes, Panel::Wheels, Panel::Cockpit]
     }
 
-    fn panel(&mut self, _panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
-        let mut edit = None;
-        let mut released = false;
-        egui::Grid::new("geometry").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-            for (key, unit, step) in FIELDS {
-                let Some(current) = cx.project.value(key) else { continue };
-                let mut value = current;
-                let name = ui.label(cx.t(&format!("geometry.field.{key}")));
-                let field = egui::DragValue::new(&mut value).speed(step).suffix(unit).max_decimals(1);
-                let response = ui.add(field).labelled_by(name.id);
-                if value != current {
-                    edit = Some((key, value));
+    fn poll(&mut self, cx: &mut Cx) {
+        self.observe(cx.project.generation(), cx.project.revision(), &cx.project.preview()["controls"]);
+    }
+
+    fn project_replaced(&mut self, _cx: &mut Cx) {
+        self.seen = None;
+    }
+
+    fn panel(&mut self, panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
+        let sheet = Sheet::read(cx, &self.deltas);
+        let mut actions = Vec::new();
+        match panel {
+            Panel::Geometry => self.geometry_panel(ui, cx, &sheet, &mut actions),
+            Panel::Tubes => self.tubes_panel(ui, cx, &sheet, &mut actions),
+            Panel::Wheels => self.wheels_panel(ui, cx.tr, &sheet, &mut actions),
+            Panel::Cockpit => {
+                ui.add_space(4.0);
+                ui.strong(cx.t("geometry.group.fork"));
+                for key in ["fork_length", "fork_offset", "lower_headset_stack"] {
+                    self.field_ui(ui, cx.tr, &sheet, key, &mut actions);
                 }
-                released |= response.drag_stopped() || response.lost_focus();
-                ui.end_row();
             }
-        });
-        if let Some((key, value)) = edit {
-            let outcome = cx.project.apply(json!({ key: value }), Some(key));
-            cx.report(outcome, None);
+            _ => {}
         }
-        if released {
-            cx.project.end_gesture();
-        }
-        ui.add_space(10.0);
-        ui.strong(cx.t("desktop.results"));
-        egui::Grid::new("results").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-            for (label, section, key, unit) in RESULTS {
-                if let Some(value) = cx.project.preview()[section][key].as_f64() {
-                    ui.label(cx.t(label));
-                    ui.monospace(format!("{value:.1} {unit}"));
-                    ui.end_row();
-                }
-            }
-        });
-        let findings = cx.project.preview()["project_review"]["findings"].as_array().cloned().unwrap_or_default();
-        if !findings.is_empty() {
-            ui.add_space(10.0);
-            ui.strong(cx.t("desktop.checks"));
-            for finding in findings {
-                if let Some(text) = finding["message"].as_str() {
-                    ui.label(text);
-                }
-            }
+        for action in actions {
+            self.run(action, cx);
         }
     }
 
@@ -138,34 +162,29 @@ impl Area for Geometry {
             return;
         }
         let painter = ui.painter_at(canvas.rect);
-        for handle in Handle::ALL {
+        for handle in Drag::ALL {
             let Some(centre) = cx.project.datum(handle.datum()).map(|point| canvas.to_screen(point)) else { continue };
-            let grip = ui.interact(
-                Rect::from_center_size(centre, Vec2::splat(22.0)),
-                ui.id().with(handle.datum()),
-                Sense::drag(),
-            );
-            if grip.drag_started() {
-                self.dragging = Some(handle);
-            }
+            let enabled = Snapshot::new(cx.project.preview(), cx.project.document()).can_drag(handle);
+            let sense = if enabled { Sense::drag() } else { Sense::hover() };
+            let grip =
+                ui.interact(Rect::from_center_size(centre, Vec2::splat(22.0)), ui.id().with(handle.datum()), sense);
             if grip.dragged() {
                 if let Some(pointer) = grip.interact_pointer_pos() {
                     let (x, y) = canvas.to_frame(pointer);
-                    let outcome = cx.project.apply(handle.changes(x, y), Some(handle.datum()));
-                    cx.report(outcome, None);
+                    self.drag_to(handle, x, y, cx);
                 }
             }
             if grip.drag_stopped() {
-                self.dragging = None;
                 cx.project.end_gesture();
             }
-            let active = grip.hovered() || grip.dragged();
+            let active = enabled && (grip.hovered() || grip.dragged());
             if active {
                 ui.ctx().set_cursor_icon(if grip.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
             }
             let dragged = grip.dragged();
             grip.on_hover_text(cx.t(handle.label()));
-            painter.circle(centre, if active { 8.0 } else { 6.0 }, Color32::WHITE, Stroke::new(2.5, ACCENT));
+            let colour = if enabled { ACCENT } else { Color32::GRAY };
+            painter.circle(centre, if active { 8.0 } else { 6.0 }, Color32::WHITE, Stroke::new(2.5, colour));
             if dragged {
                 if let Some((x, y)) = cx.project.datum(handle.datum()) {
                     let text = format!("{x:.1} · {y:.1} mm");
@@ -182,33 +201,509 @@ impl Area for Geometry {
     }
 }
 
+impl Geometry {
+    /// Follow the project: a new revision of the same project updates the
+    /// derived changes (only when some changed); a new project clears them.
+    fn observe(&mut self, generation: u64, revision: u64, controls: &Value) {
+        let now = (generation, revision);
+        if self.seen == Some(now) {
+            return;
+        }
+        match self.seen {
+            Some((seen, _)) if seen == generation => {
+                if let Some(deltas) = derived_deltas(&self.controls, controls) {
+                    self.deltas = deltas;
+                }
+            }
+            _ => {
+                self.deltas.clear();
+                self.editing = None;
+                self.invalid = None;
+            }
+        }
+        self.controls = controls.clone();
+        self.seen = Some(now);
+    }
+
+    /// Move a handle: the driving fields of the current modes change, as on release in Studio.
+    fn drag_to(&mut self, handle: Drag, x: f64, y: f64, cx: &mut Cx) {
+        let outcome = {
+            let s = Snapshot::new(cx.project.preview(), cx.project.document());
+            s.drag_edits(handle, x, y, cx.tr).map(|edits| s.edit_payload(&edits, cx.tr))
+        };
+        match outcome {
+            None => {}
+            Some(Err(error)) => cx.fail(error.message),
+            Some(Ok(payload)) => self.commit(payload, Some(handle.datum()), None, cx),
+        }
+    }
+
+    fn commit(&mut self, payload: Value, group: Option<&str>, done: Option<String>, cx: &mut Cx) {
+        match cx.project.edit("project.geometry", payload, group) {
+            Ok(()) => {
+                self.invalid = None;
+                let text = done.unwrap_or_else(|| cx.t("geometry.edited"));
+                cx.notify(text);
+            }
+            Err(message) => {
+                let text = {
+                    let s = Snapshot::new(cx.project.preview(), cx.project.document());
+                    model::error_message(&message, &s, cx.tr)
+                };
+                cx.fail(text);
+            }
+        }
+    }
+
+    fn run(&mut self, action: Action, cx: &mut Cx) {
+        let constraints = || Snapshot::new(cx.project.preview(), cx.project.document()).constraints;
+        match action {
+            Action::Number(key, value) => {
+                let payload =
+                    Snapshot::new(cx.project.preview(), cx.project.document()).edit_payload(&[(key, value)], cx.tr);
+                match payload {
+                    Ok(payload) => self.commit(payload, Some(key), None, cx),
+                    Err(error) => {
+                        self.invalid = Some(error.field);
+                        cx.fail(error.message);
+                    }
+                }
+            }
+            Action::Choice(key, value) => {
+                let payload =
+                    Snapshot::new(cx.project.preview(), cx.project.document()).choice_payload(key, &value, cx.tr);
+                match payload {
+                    Ok(payload) => self.commit(payload, None, None, cx),
+                    Err(error) => cx.fail(error.message),
+                }
+            }
+            Action::Mode(selector, value) => {
+                let payload = json!({ "constraints": { selector.key().0: value } });
+                self.commit(payload, None, Some(model::CONSTRAINTS_UPDATED.into()), cx);
+            }
+            Action::Lock(key) => {
+                let payload = constraints().toggle_lock(key);
+                self.commit(payload, None, Some(model::CONSTRAINTS_UPDATED.into()), cx);
+            }
+            Action::FrameLock => {
+                let payload = json!({ "constraints": { "frame_locked": !constraints().frame_locked } });
+                self.commit(payload, None, Some(model::CONSTRAINTS_UPDATED.into()), cx);
+            }
+            Action::Invalid(key) => {
+                self.invalid = Some(key);
+                cx.fail(cx.t("geometry.invalid"));
+            }
+            Action::HandContact => cx.request(Request::Open(HAND_CONTACT.into())),
+            Action::EndGesture => cx.project.end_gesture(),
+        }
+    }
+
+    fn geometry_panel(&mut self, ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, actions: &mut Vec<Action>) {
+        let tr = cx.tr;
+        let lock = if sheet.frame_locked { "inspector.unlock" } else { "inspector.lock" };
+        let text = format!("{} {}", if sheet.frame_locked { "🔒" } else { "🔓" }, tr.t(lock));
+        if ui.add(egui::Button::selectable(sheet.frame_locked, text)).on_hover_text(tr.t(lock)).clicked() {
+            actions.push(Action::FrameLock);
+        }
+        for (group, keys) in &GROUPS[..2] {
+            ui.add_space(8.0);
+            ui.strong(tr.t(&format!("geometry.group.{group}")));
+            // The other rear fields have their homes in the tubes and wheels panels.
+            let homed = |key: &&&str| *group == "position" || model::paired_field(key);
+            for key in keys.iter().filter(homed) {
+                if !sheet.field(key).calculated {
+                    self.field_ui(ui, tr, sheet, key, actions);
+                }
+            }
+            if *group == "position" && sheet.hand_contact && ui.link(tr.t("geometry.review.handContact")).clicked() {
+                actions.push(Action::HandContact);
+            }
+            egui::CollapsingHeader::new(tr.t("geometry.advanced")).id_salt(("geometry-advanced", *group)).show(
+                ui,
+                |ui| {
+                    for (selector, options, selected, help) in
+                        sheet.choices.iter().filter(|(selector, ..)| selector.group() == *group)
+                    {
+                        mode_selector(ui, tr, *selector, options, selected, help, actions);
+                    }
+                    for key in keys.iter().filter(|key| model::paired_field(key) && section_of(key) == *group) {
+                        if sheet.field(key).calculated {
+                            self.field_ui(ui, tr, sheet, key, actions);
+                        }
+                    }
+                    let rows = &sheet.deltas.iter().find(|(name, _)| name == group).expect("two sections").1;
+                    if !rows.is_empty() {
+                        ui.add_space(4.0);
+                        ui.weak(tr.t("geometry.changes"));
+                        for row in rows {
+                            ui.label(format!("• {row}"));
+                        }
+                    }
+                },
+            );
+        }
+        ui.add_space(10.0);
+        results(ui, cx);
+    }
+
+    fn tubes_panel(&mut self, ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, actions: &mut Vec<Action>) {
+        let tr = cx.tr;
+        // Studio puts the rear spacing and the stay layout in "Carro e forcellini".
+        ui.strong(tr.t("rear.panel"));
+        for key in ["rear_old", "chainstay_layout"] {
+            self.field_ui(ui, tr, sheet, key, actions);
+        }
+        for (group, keys) in GROUPS.iter().filter(|(group, _)| ["seat", "head", "tubes"].contains(group)) {
+            // A section whose tubes are all customized is hidden, as in Studio.
+            if keys.iter().all(|key| sheet.field(key).hidden) {
+                continue;
+            }
+            ui.add_space(8.0);
+            ui.strong(tr.t(&format!("geometry.group.{group}")));
+            for key in keys.iter().filter(|key| **key != "head_upper_od") {
+                if TUBE_FIELDS.contains(key) {
+                    tube_ui(ui, cx, sheet, key, actions);
+                } else {
+                    self.field_ui(ui, tr, sheet, key, actions);
+                }
+                if *key == "seat_joint_inset" && !sheet.field(key).hidden {
+                    ui.weak(tr.t("geometry.review.seatInsetHelp"));
+                }
+            }
+            if *group == "head" {
+                egui::CollapsingHeader::new(tr.t("geometry.review.headTaper")).id_salt("head-taper").show(ui, |ui| {
+                    self.field_ui(ui, tr, sheet, "head_upper_od", actions);
+                    ui.weak(tr.t("geometry.review.headTaperHelp"));
+                });
+            }
+        }
+        ui.add_space(8.0);
+        ui.strong(tr.t("geometry.review.bbShell"));
+        for key in ["bb_width", "bb_bore", "bb_od"] {
+            self.field_ui(ui, tr, sheet, key, actions);
+        }
+    }
+
+    fn wheels_panel(&mut self, ui: &mut egui::Ui, tr: &I18n, sheet: &Sheet, actions: &mut Vec<Action>) {
+        if sheet.wheels_mounted {
+            // Mounted wheels own their tyres; Studio hides these fields and shows the hint.
+            ui.label(tr.t("geometry.review.mountedWheelHint"));
+            return;
+        }
+        for key in WHEEL_DRIVEN {
+            self.field_ui(ui, tr, sheet, key, actions);
+        }
+    }
+
+    /// One Studio geometry field: label with unit and indicator, input, lock.
+    fn field_ui(&mut self, ui: &mut egui::Ui, tr: &I18n, sheet: &Sheet, key: &'static str, actions: &mut Vec<Action>) {
+        let state = sheet.field(key);
+        if state.hidden {
+            return;
+        }
+        if choice_field(key) {
+            layout_ui(ui, tr, sheet, state, actions);
+            return;
+        }
+        let name = ui.label(Snapshot::field_label(state, tr));
+        if key == model::REAR_GAP {
+            ui.weak(&sheet.gap_hint);
+        }
+        if state.disabled {
+            // Unavailable: Studio hides the input and keeps the label.
+            return;
+        }
+        ui.horizontal(|ui| {
+            let editing = self.editing.as_ref().filter(|(field, _)| *field == key).map(|(_, text)| text.clone());
+            let mut text = editing.unwrap_or_else(|| input_text(state.displayed));
+            let mut edit = egui::TextEdit::singleline(&mut text)
+                .id_salt(("geometry-field", key))
+                .desired_width(FIELD_WIDTH)
+                .interactive(!state.read_only);
+            if self.invalid == Some(key) {
+                edit = edit.text_color(ui.visuals().error_fg_color);
+            }
+            let mut response = ui.add(edit).labelled_by(name.id);
+            if let Some(value) = state.value.filter(|_| state.displayed != state.value) {
+                response = response.on_hover_text(format!("{}{value}", model::FULL_VALUE));
+            }
+            if response.has_focus() && !state.read_only {
+                // Arrow keys step by one, as Studio's number inputs do.
+                let step = ui.input(|input| {
+                    if input.key_pressed(egui::Key::ArrowUp) {
+                        1.0
+                    } else if input.key_pressed(egui::Key::ArrowDown) {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                });
+                if step != 0.0 {
+                    if let Ok(Some(value)) = parse_input(&text) {
+                        text = input_text(Some(value + step));
+                        response.mark_changed();
+                    }
+                }
+                self.editing = Some((key, text.clone()));
+            }
+            if response.changed() && !state.read_only {
+                actions.push(match parse_input(&text) {
+                    Ok(value) => Action::Number(key, value),
+                    Err(()) => Action::Invalid(key),
+                });
+            }
+            if response.lost_focus() {
+                if self.editing.as_ref().is_some_and(|(field, _)| *field == key) {
+                    self.editing = None;
+                }
+                actions.push(Action::EndGesture);
+            }
+            if state.lockable {
+                let message = if state.lock_pressed { "geometry.unlock" } else { "geometry.lock" };
+                let title = tr.f(message, &[("field", &state.label)]);
+                let icon = if state.lock_pressed { "🔒" } else { "🔓" };
+                let button = ui
+                    .add_enabled(!state.lock_disabled, egui::Button::selectable(state.lock_pressed, icon))
+                    .on_hover_text(&title)
+                    .on_disabled_hover_text(&title);
+                if button.clicked() {
+                    actions.push(Action::Lock(key));
+                }
+            }
+        });
+    }
+}
+
+/// A catalogue tube select: `code · family · Ø<od>`, as Studio lists them.
+fn tube_ui(ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, key: &'static str, actions: &mut Vec<Action>) {
+    let state = sheet.field(key);
+    if state.hidden {
+        return;
+    }
+    let current = sheet.choice(key);
+    let tubes = &cx.project.engine().resources().tubes;
+    let label = |code: &str| {
+        tubes
+            .iter()
+            .find(|tube| tube.code == code)
+            .map_or_else(|| code.to_string(), |tube| format!("{} · {} · Ø{}", tube.code, tube.family, tube.od))
+    };
+    ui.label(&state.label);
+    ui.add_enabled_ui(!state.disabled, |ui| {
+        egui::ComboBox::from_id_salt(("tube", key))
+            .width(ui.available_width().min(300.0))
+            .selected_text(current.as_deref().map(label).unwrap_or_default())
+            .show_ui(ui, |ui| {
+                for tube in tubes {
+                    let selected = current.as_deref() == Some(tube.code.as_str());
+                    if ui.selectable_label(selected, label(&tube.code)).clicked() && !selected {
+                        actions.push(Action::Choice(key, tube.code.clone()));
+                    }
+                }
+            });
+    });
+}
+
+/// The chainstay layout select.
+fn layout_ui(ui: &mut egui::Ui, tr: &I18n, sheet: &Sheet, state: &FieldState, actions: &mut Vec<Action>) {
+    let current = sheet.choice(state.key);
+    let options = [("tubular", "geometry.tubular"), ("legacy_yoke", "geometry.yoke")];
+    let shown = options.iter().find(|(value, _)| Some(*value) == current.as_deref()).map(|(_, label)| tr.t(label));
+    ui.label(&state.label);
+    ui.add_enabled_ui(!state.disabled, |ui| {
+        egui::ComboBox::from_id_salt(("choice", state.key)).selected_text(shown.unwrap_or_default()).show_ui(
+            ui,
+            |ui| {
+                for (value, label) in options {
+                    let selected = current.as_deref() == Some(value);
+                    if ui.selectable_label(selected, tr.t(label)).clicked() && !selected {
+                        actions.push(Action::Choice(state.key, value.into()));
+                    }
+                }
+            },
+        );
+    });
+}
+
+fn mode_selector(
+    ui: &mut egui::Ui,
+    tr: &I18n,
+    selector: Selector,
+    options: &[(&'static str, String, bool)],
+    selected: &str,
+    help: &str,
+    actions: &mut Vec<Action>,
+) {
+    ui.label(tr.t(selector.key().1));
+    let shown = options.iter().find(|(value, ..)| *value == selected).map(|(_, label, _)| label.clone());
+    egui::ComboBox::from_id_salt(("mode", selector.key().0))
+        .width(ui.available_width().min(300.0))
+        .selected_text(shown.unwrap_or_else(|| selected.to_string()))
+        .show_ui(ui, |ui| {
+            for (value, label, enabled) in options {
+                let chosen = *value == selected;
+                if ui.add_enabled(*enabled, egui::Button::selectable(chosen, label.as_str())).clicked() && !chosen {
+                    actions.push(Action::Mode(selector, value.to_string()));
+                }
+            }
+        });
+    ui.weak(help);
+    ui.add_space(4.0);
+}
+
+/// Studio's board metrics and ground dimensions (`syncBoardMetrics`), then project checks.
+fn results(ui: &mut egui::Ui, cx: &Cx) {
+    let tr = cx.tr;
+    let language = tr.language();
+    let preview = cx.project.preview();
+    let (metrics, controls, spec) = (&preview["metrics"], &preview["controls"], &preview["effective_geometry"]);
+    let value = |value: &Value| value.as_f64().filter(|value| value.is_finite());
+    let text = |number: Option<f64>, unit: &str| {
+        number.map_or("—".into(), |n| format!("{}{unit}", format_number(language, n, 1, 1, false)))
+    };
+    ui.strong(tr.t("desktop.results"));
+    let board = [
+        ("metrics.wheelbase", value(&metrics["wheelbase"])),
+        ("geometry.field.bb_drop", value(&spec["bb_drop"])),
+        ("metrics.chainstay", value(&spec["chainstay"])),
+        ("metrics.frontCenter", value(&metrics["front_center_frame_mm"]).or(value(&controls["front_center"]))),
+        ("metrics.rearHorizontal", value(&controls["rear_horizontal"])),
+        ("metrics.bbHeight", value(&metrics["bb_height_mm"]).or(value(&controls["bb_height"]))),
+    ];
+    egui::Grid::new("board-metrics").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+        for (label, number) in board {
+            ui.label(tr.t(label));
+            ui.monospace(text(number, " mm"));
+            ui.end_row();
+        }
+    });
+    egui::CollapsingHeader::new(tr.t("metrics.ground")).id_salt("ground-metrics").show(ui, |ui| {
+        let ground = [
+            ("metrics.trail", "trail_mm", " mm"),
+            ("metrics.standover", "standover_mm", " mm"),
+            ("metrics.headAngle", "effective_head_angle_deg", "°"),
+            ("metrics.groundFront", "front_center_ground_mm", " mm"),
+            ("metrics.groundRear", "rear_center_ground_mm", " mm"),
+        ];
+        egui::Grid::new("ground-metrics").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
+            for (label, key, unit) in ground {
+                ui.label(tr.t(label));
+                ui.monospace(text(value(&metrics[key]), unit));
+                ui.end_row();
+            }
+        });
+        ui.weak(tr.t("metrics.groundHelp"));
+        ui.weak(tr.t("metrics.groundDefinitions"));
+    });
+    let findings = preview["project_review"]["findings"].as_array().cloned().unwrap_or_default();
+    if !findings.is_empty() {
+        ui.add_space(10.0);
+        ui.strong(tr.t("desktop.checks"));
+        for finding in findings {
+            if let Some(text) = finding["message"].as_str() {
+                ui.label(text);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::i18n::I18n;
     use crate::project::road;
 
     #[test]
     fn every_label_exists_in_the_catalogue() {
-        for (key, _, _) in FIELDS {
-            assert!(I18n::has(&format!("geometry.field.{key}")), "{key}");
+        for key in [
+            "inspector.lock",
+            "inspector.unlock",
+            "geometry.advanced",
+            "geometry.changes",
+            "geometry.group.fork",
+            "geometry.review.bbShell",
+            "geometry.review.headTaper",
+            "geometry.review.headTaperHelp",
+            "geometry.review.seatInsetHelp",
+            "geometry.review.mountedWheelHint",
+            "geometry.review.handContact",
+            "geometry.tubular",
+            "geometry.yoke",
+            "geometry.edited",
+            "geometry.invalid",
+            "geometry.lock",
+            "geometry.unlock",
+            "rear.panel",
+            "metrics.wheelbase",
+            "metrics.chainstay",
+            "metrics.frontCenter",
+            "metrics.rearHorizontal",
+            "metrics.bbHeight",
+            "metrics.trail",
+            "metrics.standover",
+            "metrics.ground",
+            "metrics.groundHelp",
+            "metrics.groundDefinitions",
+            "metrics.headAngle",
+            "metrics.groundFront",
+            "metrics.groundRear",
+            "desktop.results",
+            "desktop.checks",
+        ] {
+            assert!(I18n::has(key), "{key}");
         }
-        for (label, ..) in RESULTS {
-            assert!(I18n::has(label), "{label}");
-        }
-        for handle in Handle::ALL {
+        for handle in Drag::ALL {
             assert!(I18n::has(handle.label()));
         }
     }
 
     #[test]
-    fn dragging_a_point_changes_the_quantities_that_place_it() {
+    fn every_field_has_exactly_one_home() {
+        // Geometry panel: position and the rear controls; tubes panel: rear
+        // stock, seat, head, catalogue tubes, BB shell; cockpit: fork; wheels: tyres.
+        let mut homes: Vec<&str> = GROUPS[0].1.to_vec();
+        homes.extend(GROUPS[1].1.iter().filter(|key| model::paired_field(key)));
+        homes.extend(["rear_old", "chainstay_layout"]);
+        homes.extend(GROUPS[2].1.iter().chain(GROUPS[4].1).chain(GROUPS[5].1));
+        homes.extend(["bb_width", "bb_bore", "bb_od"]);
+        homes.extend(["fork_length", "fork_offset", "lower_headset_stack"]);
+        homes.extend(WHEEL_DRIVEN);
+        let mut all: Vec<&str> = GROUPS.iter().flat_map(|(_, keys)| keys.iter().copied()).collect();
+        homes.sort_unstable();
+        all.sort_unstable();
+        assert_eq!(homes, all);
+    }
+
+    #[test]
+    fn derived_changes_follow_revisions_and_reset_with_a_new_project() {
+        let mut area = Geometry::default();
+        area.observe(0, 0, &json!({ "reach": 385.0, "effective_top_tube": 550.0 }));
+        assert!(area.deltas.is_empty());
+        area.observe(0, 1, &json!({ "reach": 395.0, "effective_top_tube": 560.0 }));
+        assert_eq!(area.deltas, [("reach", 10.0), ("effective_top_tube", 10.0)]);
+        // A redraw without changes (another view) keeps the last changes.
+        area.observe(0, 2, &json!({ "reach": 395.0, "effective_top_tube": 560.0 }));
+        assert_eq!(area.deltas.len(), 2);
+        area.editing = Some(("reach", "39".into()));
+        area.observe(1, 3, &json!({ "reach": 380.0, "effective_top_tube": 540.0 }));
+        assert!(area.deltas.is_empty() && area.editing.is_none());
+    }
+
+    #[test]
+    fn dragging_a_point_changes_the_driving_fields_and_is_one_step() {
         let mut project = road();
-        project.apply(Handle::HeadTop.changes(390.26, 560.04), Some("head_top")).unwrap();
-        project.apply(Handle::HeadTop.changes(400.0, 570.0), Some("head_top")).unwrap();
+        let tr = I18n::new("it");
+        let drag = |project: &mut crate::project::Project, handle: Drag, x: f64, y: f64| {
+            let payload = {
+                let s = Snapshot::new(project.preview(), project.document());
+                s.edit_payload(&s.drag_edits(handle, x, y, &tr).unwrap(), &tr).unwrap()
+            };
+            project.edit("project.geometry", payload, Some(handle.datum())).unwrap();
+        };
+        drag(&mut project, Drag::Head, 390.26, 560.04);
+        drag(&mut project, Drag::Head, 400.0, 570.0);
         assert_eq!(project.datum("head_top"), Some((400.0, 570.0)));
         project.end_gesture();
-        project.apply(Handle::RearAxle.changes(-420.0, 65.0), Some("rear_axle")).unwrap();
+        drag(&mut project, Drag::Rear, -420.0, 65.0);
         let (x, y) = project.datum("rear_axle").unwrap();
         assert!((x + 420.0).abs() < 0.1 && (y - 65.0).abs() < 0.1, "{x} {y}");
         assert_eq!(project.value("bb_drop"), Some(65.0));
