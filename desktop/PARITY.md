@@ -122,21 +122,34 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Wheels and brakes: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` `#panel-wheels` / `wheelsPanel` (renamed Wheels and brakes) | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `project.geometry` `wheel_changes` |
-| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.front_end`, `project.geometry` `front_end_changes` |
-| Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
-| Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
-| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.seating` |
-| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
-| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
-| Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
-| Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | partial: native editor implemented but still registered under Drivetrain, not Wheels and brakes; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.brakes` |
-| Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | partial: merged Rust core supplies automatic placement; native checkbox, resolved angle and help missing; brake editor still under Drivetrain | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
-| Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | partial: core refusals retained; native availability/help needs parity | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
-| Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
-| Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
-| UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
-| Lean study | `lean.js` | missing | core `project.lean` |
+| Wheels and brakes: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` `#panel-wheels` / `wheelsPanel` (renamed Wheels and brakes) | done: all mounted-wheel fields, front/rear selection, drawing visibility and ground readouts; no duplicate frame tyre controls/hint; native tests and real-window checks | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | done: all fork/headset/stem/flat/drop fields, suspension, hand contacts and hand-contact request; Studio validation texts, native tests and real-window checks | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | done: toe/front/mounted modes, per-side hand/lever validation, pose/sweep/worst controls, diagrams and native GIF encoder; core/UI tests and real mounted sweep/worst window checks | core `project.steering` |
+| Fork travel and fork-steering domain | `fork-travel.js` | done: configured compression, fixed travel, worst-sample jump/playback, full steering/compression domain with limits and stale-result invalidation; core/UI tests and real 45-pose domain window check | core `project.fork_travel`, `project.fork_steering_envelope` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | done: all saddle/post fields, remembered dropper settings, full-extension controls, reference offsets, independent fit datum/restore; native tests and real-window checks | core `assembly.seating` |
+| Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | done: fixed 8–100-tooth rulers, drag/add/move/remove, keyboard and focus, presets, clear/restore drafts and atomic history; native pointer tests plus real preset/drag/save/undo/redo | core `assembly.drivetrain` |
+| Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | done: all rear/front mounting, cage/pulley and pedal fields, independent platform/clipless shoes under Rider, toe/heel conversion and drawing picking; core/UI tests and real-window checks | core `assembly.drivetrain` |
+| Drive sizing, chainline, gear table | `drive-sizing.js` | done: chain/single-speed/belt settings and candidates, active/mean chainlines, envelopes/bolt heads and all gear metrics/combinations; native tests and real-window checks | core |
+| Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | done: disc/rim fields, mounts, envelopes and rear-bridge hardware; registered below wheels and reached by drawing picking; native tests and real-window checks | core `assembly.brakes` |
+| Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | done: automatic/null default, resolved angle read-only, manual toggle retains the resolved angle and Studio help; mount matrix tests plus live save/undo/redo JSON verification | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
+| Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | done for area 2: persisted-marker gates on its panels, toolbar, drawing picking and tool requests with Studio help; 12 family/variant tests and real tandem/long-john/ordinary-longtail windows | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
+| Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | done: independent profile/body/provenance/posture, explicit avatar drafts/save/remove, shoes, shared rider mass records, native view/cycle/GIF/JSON; core/UI tests plus real full-precision avatar/profile saves and window checks | core `project.rider`, `assembly.rider` |
+| Fit (scheme, formulas, origins, apply) | `fit.js` | done: bike/rider targets, measurements/estimates, custom scheme import/export/reset, origins and explicit undoable applications; native tests and real apply/save check | core `project.fit`, `project.fit.apply` |
+| UCI checks with missing-measure inputs | `uci.js` | done: both pinned 2026 profiles, grouped optional overrides, validation, missing checks, stale-report invalidation and JSON report; native tests and live October/11-spoke result | core `project.uci` |
+| Lean study | `lean.js` | done: side/phase, angle/slider, conservative plot, clearances, analytic first-contact jump, retry and drivetrain link; native tests and live contact check without edits | core `project.lean` |
+
+
+Area 2 → area 4 picking integration (proposed contract; no shared code changed):
+area 4 should publish the **final filtered SVG** as `Arc<str>` and an independent
+`u64` display revision through `CanvasView` (for example `source_svg` and
+`source_revision`). Its `Canvas` produces this pair after Visible parts, wheel
+visibility and other display filters; the shell passes the same source and camera
+to all `Area::canvas` overlays. Area 2's `Components` and `Drivetrain` then call
+`components::picking::hits(&canvas.source_svg)` and cache by `source_revision`,
+instead of reading the unfiltered `Project::preview()["svg"]` and project revision.
+A visibility-only change must advance that display revision without adding history.
+Area 4 does not call area 2 directly; the coordinator lands the shared contract,
+then area 2 adapts its two consumers and verifies hidden parts cannot be picked.
 
 ### Accessories, masses and library (area 3)
 
@@ -544,16 +557,15 @@ parity work, even when the implemented subset builds and passes tests:
   retains ownership of solve/stale validation, family apply/Undo, study save
   and family CAD. Applying a catalogue card remains area 1's atomic core edit.
 
-- **Area 2 — components/rider:** wheel/tyre/rim/hub controls and visibility,
-  fork/cockpit, seating and brakes editors, drawing picking and their tests
-  are implemented. Still missing: steering and fork-travel/envelope studies,
-  drivetrain grid/derailleurs/pedals/shoes/sizing/gears, rider/profile/avatar,
-  rider view, fit, UCI and lean. Ground-metrics UCI/lean requests therefore
-  remain unhandled. The catalogue scanner now reads complete escaped/raw string
-  literals; the six-language check and its new real-key regression both pass.
-  The scanner fix remains uncommitted for the coordinator. New Studio automatic
-  brake controls and the Wheels/brakes panel move still need native UI work.
-  No full interactive field-by-field parity audit yet.
+- **Area 2 — components/rider:** all 15 inventory rows are done, with core/UI
+  tests and real-window checks. Steering and rider use in-process core queries
+  and the shared Rust GIF encoder; body profiles, avatar studies and mass records
+  retain Studio's separate persistence. The native suite passes 145 tests
+  (57 area-2 tests), with four staged-runtime tests ignored; clippy and the fast
+  release build pass. Evidence: `build/desktop-components-round4/` (screenshots,
+  JSON fixtures, GIF decoder checks and logs). No shared code or dependency change.
+  The filtered-drawing picking contract proposed above still needs coordinator
+  integration with area 4; current picking continues to use the project preview.
 - **Area 3 — equipment:** rack, pump and fenders editors, core summaries,
   validation and undo tests are implemented; modal shortcut guard survives.
   Still missing: accessories/boss access, cables/routes/steering, cargo/bags/

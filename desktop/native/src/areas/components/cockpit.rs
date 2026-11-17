@@ -33,13 +33,21 @@ pub(super) const GROUPS: &[(&str, &[&str])] = &[
 ];
 pub(super) struct Cockpit {
     selected: &'static str,
+    hand_contact: bool,
 }
 impl Default for Cockpit {
     fn default() -> Self {
-        Self { selected: "stem" }
+        Self { selected: "stem", hand_contact: false }
     }
 }
 impl Cockpit {
+    pub(super) fn selection(&self) -> &'static str {
+        self.selected
+    }
+    pub(super) fn reveal_hand_contact(&mut self) {
+        self.selected = "handlebar";
+        self.hand_contact = true;
+    }
     pub(super) fn select(&mut self, part: &'static str) {
         self.selected = part;
     }
@@ -171,22 +179,30 @@ impl Area for Cockpit {
                     &format!("front.{}", if kind == "drop" { position } else { "gripDatum" }),
                     &resolved["datums"]["hand_left"],
                 );
-                ui.collapsing(cx.t("front.handContact"), |ui| {
-                    if kind == "drop" {
-                        edits.select(
-                            ui,
-                            cx.tr,
-                            &front,
-                            "drop_hand_position",
-                            "front.handPosition",
-                            &[("tops", "front.tops"), ("hoods", "front.hoods"), ("drops", "front.drops")],
-                        );
-                    }
-                    for key in ["hand_offset_x_mm", "hand_offset_z_mm"] {
-                        edits.bounded(ui, cx.tr, &front, key, &format!("front.{key}"), -150.0..=150.0);
-                    }
-                    ui.weak(cx.t("front.handHelp"));
-                });
+                let reveal = self.hand_contact;
+                egui::CollapsingHeader::new(cx.t("front.handContact"))
+                    .id_salt("hand-contact")
+                    .open(if reveal { Some(true) } else { None })
+                    .show(ui, |ui| {
+                        if reveal {
+                            edits.focus = Some(if kind == "drop" { "drop_hand_position" } else { "hand_offset_x_mm" });
+                        }
+                        if kind == "drop" {
+                            edits.select(
+                                ui,
+                                cx.tr,
+                                &front,
+                                "drop_hand_position",
+                                "front.handPosition",
+                                &[("tops", "front.tops"), ("hoods", "front.hoods"), ("drops", "front.drops")],
+                            );
+                        }
+                        for key in ["hand_offset_x_mm", "hand_offset_z_mm"] {
+                            edits.bounded(ui, cx.tr, &front, key, &format!("front.{key}"), -150.0..=150.0);
+                        }
+                        ui.weak(cx.t("front.handHelp"));
+                        self.hand_contact = false;
+                    });
             }
             _ => {}
         }
