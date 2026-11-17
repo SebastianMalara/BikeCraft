@@ -206,6 +206,28 @@ fn catalogue_family_matrix_gates_mounted_tools_but_leaves_material_longtail_ordi
 }
 
 #[test]
+fn final_studies_reject_special_projects_without_changing_document_or_history() {
+    let mut h = test_support::Harness::new();
+    for family in ["tandem", "long_john"] {
+        h.project = road();
+        h.project.edit("project.special_frame.apply", json!({"family":family,"variant":"mixte"}), None).unwrap();
+        let before = h.project.document().clone();
+        let mut areas: Vec<Box<dyn Area>> = vec![
+            Box::new(steering::Steering::default()),
+            Box::new(fork_travel::ForkTravel::default()),
+            Box::new(rider::Rider::default()),
+        ];
+        for (area, id) in areas.iter_mut().zip(["steering", "fork-travel", "rider-view"]) {
+            assert!(h.with(|cx| area.handle(&Request::Open(id.into()), cx)));
+            assert_eq!(h.notice.as_ref().unwrap().text, h.tr.t("special.catalog.active"));
+            assert_eq!(&before, h.project.document());
+        }
+        h.project.undo().unwrap();
+        assert!(ordinary_tools(h.project.document()));
+    }
+}
+
+#[test]
 fn native_mounted_sections_render_studios_texts_in_each_language() {
     let mut ui = TestUi::new();
     ui.project = mounted();

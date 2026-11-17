@@ -1,4 +1,6 @@
 //! Area 2: mounted components and rider, through the shared Rust core and Studio texts.
+mod analysis_ui;
+mod animation;
 mod brakes;
 mod cockpit;
 mod controls;
@@ -6,10 +8,15 @@ mod drive_model;
 mod drive_parts;
 mod drivetrain;
 mod fit;
+mod fork_travel;
 mod lean;
 mod picking;
+mod rider;
+mod rider_mass;
+mod rider_profile;
 mod seating;
 mod sizing;
+mod steering;
 mod study_ui;
 #[cfg(test)]
 mod test_support;
@@ -274,5 +281,8 @@ pub fn areas() -> Vec<Box<dyn Area>> {
         Box::new(lean::Lean::default()),
         Box::new(uci::Uci::default()),
         Box::new(fit::Fit::default()),
+        Box::new(steering::Steering::default()),
+        Box::new(fork_travel::ForkTravel::default()),
+        Box::new(rider::Rider::default()),
     ]
 }

@@ -291,6 +291,12 @@ mod tests {
                     "frontShift.",
                     "shoe.",
                     "sizing.",
+                    "steering.",
+                    "fork-travel.",
+                    "forkDomain.",
+                    "rider.",
+                    "riderProfile.",
+                    "mass.",
                 ]
                 .iter()
                 .any(|prefix| s.starts_with(prefix))
@@ -330,6 +336,12 @@ mod tests {
             include_str!("uci.rs"),
             include_str!("lean.rs"),
             include_str!("study_ui.rs"),
+            include_str!("steering.rs"),
+            include_str!("fork_travel.rs"),
+            include_str!("rider.rs"),
+            include_str!("rider_profile.rs"),
+            include_str!("rider_mass.rs"),
+            include_str!("animation.rs"),
         ] {
             for key in message_keys(source) {
                 assert!(I18n::has(&key), "Missing Studio key: {key}");

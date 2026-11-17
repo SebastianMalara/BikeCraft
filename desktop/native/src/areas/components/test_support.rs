@@ -138,3 +138,22 @@ fn all_new_entry_points_refuse_special_projects_and_keep_ordinary_longtail_tools
         }
     }
 }
+
+pub(super) fn complete() -> Harness {
+    let mut h = Harness::new();
+    for op in ["assembly.front_end", "assembly.seating", "assembly.drivetrain"] {
+        h.project.edit(op, serde_json::json!({}), None).unwrap();
+    }
+    h.project.edit("assembly.drivetrain",serde_json::json!({"changes":{"pedal_fit":{"left":{"mounting":"platform"},"right":{"mounting":"clipless"}}}}),None).unwrap();
+    h
+}
+pub(super) fn wait(query: &mut super::analysis_ui::Query) -> Result<Value, String> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        if let Some(result) = query.take() {
+            return result;
+        }
+        assert!(std::time::Instant::now() < deadline, "Study query timed out");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
