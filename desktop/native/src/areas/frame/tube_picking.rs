@@ -19,6 +19,10 @@ impl Outline {
 }
 
 pub fn outlines(svg: &str) -> Vec<Outline> {
+    outlines_for(svg, "data-tube", &super::profile::ROLES)
+}
+
+pub fn outlines_for(svg: &str, attribute: &str, roles: &[&str]) -> Vec<Outline> {
     let mut marked = String::new();
     let mut ids = Vec::new();
     for (index, part) in svg.split('<').enumerate() {
@@ -29,9 +33,7 @@ pub fn outlines(svg: &str) -> Vec<Outline> {
         marked.push('<');
         if let Some(tail) = part.strip_prefix("g ") {
             let tag = part.split('>').next().unwrap_or_default();
-            if let Some(role) =
-                super::profile::ROLES.iter().position(|role| tag.contains(&format!("data-tube=\"{role}\"")))
-            {
+            if let Some(role) = roles.iter().position(|role| tag.contains(&format!("{attribute}=\"{role}\""))) {
                 let id = format!("native-frame-tube-{}", ids.len());
                 marked.push_str(&format!("g id=\"{id}\" "));
                 marked.push_str(tail);

@@ -389,13 +389,36 @@ fn literal_and_dynamic_construction_messages_exist_in_all_languages() {
         include_str!("topology_model.rs"),
         include_str!("tubes.rs"),
         include_str!("profile.rs"),
+        include_str!("appearance.rs"),
+        include_str!("cnc.rs"),
+        include_str!("hand_contact.rs"),
+        include_str!("miter.rs"),
+        include_str!("miter_model.rs"),
+        include_str!("rear.rs"),
+        include_str!("rear_model.rs"),
+        include_str!("special_frames.rs"),
+        include_str!("workshop.rs"),
     ] {
-        for text in source.split('"').skip(1).step_by(2) {
-            if ["topology.", "tube.", "sleeve.", "connectivity.", "shop.", "rear.", "special.", "geometry."]
-                .iter()
-                .any(|prefix| text.starts_with(prefix))
+        for text in source.split("#[cfg(test)]").next().unwrap().split('"').skip(1).step_by(2) {
+            if [
+                "topology.",
+                "tube.",
+                "sleeve.",
+                "connectivity.",
+                "shop.",
+                "rear.",
+                "special.",
+                "geometry.",
+                "cnc.",
+                "miter.",
+                "appearance.",
+                "front.",
+            ]
+            .iter()
+            .any(|prefix| text.starts_with(prefix))
                 && !text.contains(['{', ' ', '\n'])
                 && !text.ends_with('.')
+                && !text.ends_with("Labels")
             {
                 assert!(I18n::has(text), "{text}");
                 for (language, _) in LANGUAGES {
