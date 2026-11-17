@@ -20,6 +20,22 @@ pub const REFERENCES: [&str; 5] = ["bb", "head_bottom", "head_top", "seat_top", 
 pub const PRESETS: [(&str, &str); 4] =
     [("diamond", "diamond"), ("step-through", "stepThrough"), ("mixte", "mixte"), ("branched", "branched")];
 
+pub fn extra_count(tr: &I18n, count: usize) -> String {
+    let singular = count == 1 || (tr.language() == "fr" && count == 0);
+    tr.f(if singular { "topology.extra.one" } else { "topology.extra.other" }, &[("count", &count.to_string())])
+}
+
+pub fn reference_label(id: &str, tr: &I18n) -> String {
+    tr.t(match id {
+        "bb" => "shop.pointLabels.bb_center",
+        "head_bottom" => "shop.pointLabels.head_lower",
+        "head_top" => "shop.pointLabels.head_upper",
+        "seat_top" => "shop.pointLabels.seat_top",
+        "rear_axle" => "shop.pointLabels.rear_axle",
+        _ => return id.into(),
+    })
+}
+
 pub fn preset(id: &str) -> Value {
     match id {
         "diamond" => Value::Null,
@@ -109,6 +125,7 @@ pub fn blockers(document: &Value, id: &str, tr: &I18n) -> Vec<String> {
 pub fn same(a: &Value, b: &Value) -> bool {
     fn canonical(value: &Value) -> Value {
         match value {
+            Value::Number(number) => number.as_f64().map_or_else(|| value.clone(), |number| json!(number)),
             Value::Object(object) => Value::Object(
                 object
                     .iter()
@@ -216,7 +233,7 @@ impl Draft {
         if (host == "top_tube" && self.omit_top) || (host == "down_tube" && self.omit_down) {
             return false;
         }
-        if let Some(rear) = host.strip_prefix("rear_").filter(|_| host != "rear_axle") {
+        if let Some(rear) = host.strip_prefix("rear_").filter(|_| host != "rear_axle" && HOSTS.contains(&host)) {
             return !spec["rear_triangle"]["stays"][rear].is_null();
         }
         HOSTS.contains(&host)

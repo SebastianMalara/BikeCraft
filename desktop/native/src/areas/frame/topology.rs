@@ -20,6 +20,7 @@ pub struct Topology {
     failure: bool,
     pending: Pending<Result<Value, String>>,
     seen: Option<(u64, u64)>,
+    screenshot_opened: bool,
 }
 
 impl Topology {
@@ -30,6 +31,9 @@ impl Topology {
     }
 
     fn open(&mut self, cx: &Cx) {
+        if !c::can_edit(cx, "topology") {
+            return;
+        }
         self.draft = Some(Draft::read(&cx.project.preview()["effective_geometry"]["topology"]));
         self.error.clear();
     }
@@ -45,7 +49,10 @@ impl Topology {
             let mut show = self.info[index];
             ui.horizontal(|ui| {
                 let button = ui
-                    .add_enabled(reasons.is_empty() && !same, egui::Button::selectable(same, &label))
+                    .add_enabled(
+                        c::can_edit(cx, "topology") && reasons.is_empty() && !same,
+                        egui::Button::selectable(same, &label),
+                    )
                     .on_hover_text(cx.t(&format!("topology.preset.{key}.apply")));
                 apply = button.clicked();
                 show |= button.hovered() || button.has_focus();
@@ -81,7 +88,13 @@ impl Topology {
             egui::CollapsingHeader::new(cx.t("connectivity.title")).id_salt("frame-connectivity").show(ui, |ui| {
                 ui.weak(cx.t("connectivity.scope"));
                 let run = if self.failure { "connectivity.retry" } else { "connectivity.run" };
-                if ui.add_enabled(!self.pending.busy(), egui::Button::new(cx.t(run))).clicked() {
+                if ui
+                    .add_enabled(
+                        !self.pending.busy() && cx.project.document().get("special_frame").is_none(),
+                        egui::Button::new(cx.t(run)),
+                    )
+                    .clicked()
+                {
                     let document = cx.project.document().clone();
                     self.report = None;
                     self.failure = false;
@@ -166,17 +179,20 @@ impl Area for Topology {
         if topology["omit_down_tube"] == true {
             state.push_str(&format!(" · {}", cx.t("topology.downOmitted")));
         }
-        let count = cx.tr.f(
-            if count == 1 { "topology.extra.one" } else { "topology.extra.other" },
-            &[("count", &count.to_string())],
-        );
+        let count = m::extra_count(cx.tr, count);
         ui.label(cx.tr.f("topology.summary", &[("state", &state), ("count", &count)]));
-        if ui.button(cx.t("topology.configure")).clicked() {
+        if ui.add_enabled(c::can_edit(cx, "topology"), egui::Button::new(cx.t("topology.configure"))).clicked() {
             self.open(cx);
         }
         self.connectivity(ui, cx);
     }
     fn poll(&mut self, cx: &mut Cx) {
+        if !self.screenshot_opened && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some() {
+            self.screenshot_opened = true;
+            if std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() == Ok("topology") {
+                self.open(cx);
+            }
+        }
         let now = (cx.project.generation(), cx.project.revision());
         if self.seen != Some(now) {
             self.reset_report();
@@ -228,8 +244,10 @@ impl Area for Topology {
                         ui.push_id((&joint.id, "joint"), |ui| {
                             ui.group(|ui| {
                                 ui.strong(tr.f("topology.jointChoice", &[("id", &joint.id)]));
-                                let mut refs: Vec<_> =
-                                    REFERENCES.iter().map(|id| (id.to_string(), member_label(id, tr), true)).collect();
+                                let mut refs: Vec<_> = REFERENCES
+                                    .iter()
+                                    .map(|id| (id.to_string(), m::reference_label(id, tr), true))
+                                    .collect();
                                 refs.extend(
                                     options
                                         .iter()
@@ -318,7 +336,8 @@ fn host_choices(draft: &Draft, spec: &Value, tr: &I18n) -> Vec<(String, String, 
                 host if host.starts_with("rear_") && host != "rear_axle" => {
                     tr.f("topology.rearStayHost", &[("member", &tr.t(&format!("rear.part.{}", &host[5..])))])
                 }
-                _ => member_label(host, tr),
+                "rear_axle" => tr.t("annotation.datum.rear_axle"),
+                _ => tr.t(&format!("tube.role.{host}")),
             };
             (host.to_string(), label, draft.host_available(host, spec))
         })

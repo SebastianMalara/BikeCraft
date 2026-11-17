@@ -7,6 +7,7 @@
 
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Rect, Sense, Stroke, Vec2};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 use super::model::{
     self, choice_field, delta_rows, derived_deltas, format_number, input_text, parse_input, section_of, Drag,
@@ -52,6 +53,8 @@ enum Action {
     /// Studio's link to the cockpit grip point; the cockpit area opens it.
     HandContact,
     Invalid(&'static str),
+    Correct,
+    Restore,
     EndGesture,
 }
 
@@ -68,6 +71,7 @@ struct Sheet {
     frame_locked: bool,
     wheels_mounted: bool,
     hand_contact: bool,
+    applied_special: bool,
 }
 
 impl Sheet {
@@ -93,6 +97,7 @@ impl Sheet {
             deltas: ["position", "rear"].map(|group| (group, delta_rows(deltas, group, &s, tr))),
             frame_locked: s.constraints.frame_locked,
             hand_contact: s.hand_contact_visible(),
+            applied_special: s.applied_special(),
             wheels_mounted: cx.project.document().get("wheels").is_some_and(|wheels| !wheels.is_null()),
         }
     }
@@ -117,6 +122,10 @@ pub struct Geometry {
     /// Project generation and revision whose controls are in `controls`.
     seen: Option<(u64, u64)>,
     controls: Value,
+    drafts: BTreeMap<&'static str, String>,
+    error: String,
+    correcting: Option<&'static str>,
+    focus_invalid: bool,
 }
 
 impl Area for Geometry {
@@ -134,6 +143,7 @@ impl Area for Geometry {
 
     fn project_replaced(&mut self, _cx: &mut Cx) {
         self.seen = None;
+        self.restore();
     }
 
     fn panel(&mut self, panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
@@ -151,6 +161,30 @@ impl Area for Geometry {
                 }
             }
             _ => {}
+        }
+        for action in actions {
+            self.run(action, cx);
+        }
+    }
+
+    fn windows(&mut self, cx: &mut Cx) {
+        let Some(key) = self.correcting else { return };
+        let mut open = true;
+        let sheet = Sheet::read(cx, &self.deltas);
+        let mut actions = Vec::new();
+        egui::Window::new(cx.t("tasks.correct"))
+            .id(egui::Id::new("frame-correct-invalid"))
+            .open(&mut open)
+            .default_width(420.0)
+            .show(cx.egui, |ui| {
+                ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                self.field_ui(ui, cx.tr, &sheet, key, &mut actions);
+                if ui.button(cx.t("inspector.restore")).clicked() {
+                    actions.push(Action::Restore);
+                }
+            });
+        if !open {
+            self.correcting = None;
         }
         for action in actions {
             self.run(action, cx);
@@ -202,6 +236,27 @@ impl Area for Geometry {
 }
 
 impl Geometry {
+    fn restore(&mut self) {
+        self.drafts.clear();
+        self.editing = None;
+        self.invalid = None;
+        self.error.clear();
+        self.correcting = None;
+        self.focus_invalid = false;
+    }
+
+    fn draft_payload(&self, cx: &Cx, key: &'static str, value: Option<f64>) -> Result<Value, model::EditError> {
+        let mut edits = Vec::new();
+        for (&field, text) in &self.drafts {
+            let value =
+                parse_input(text).map_err(|()| model::EditError { field, message: cx.t("geometry.invalid") })?;
+            edits.push((field, value));
+        }
+        edits.retain(|(field, _)| *field != key);
+        edits.push((key, value));
+        Snapshot::new(cx.project.preview(), cx.project.document()).edit_payload(&edits, cx.tr)
+    }
+
     /// Follow the project: a new revision of the same project updates the
     /// derived changes (only when some changed); a new project clears them.
     fn observe(&mut self, generation: u64, revision: u64, controls: &Value) {
@@ -211,14 +266,16 @@ impl Geometry {
         }
         match self.seen {
             Some((seen, _)) if seen == generation => {
+                if !self.error.is_empty() {
+                    self.restore();
+                }
                 if let Some(deltas) = derived_deltas(&self.controls, controls) {
                     self.deltas = deltas;
                 }
             }
             _ => {
                 self.deltas.clear();
-                self.editing = None;
-                self.invalid = None;
+                self.restore();
             }
         }
         self.controls = controls.clone();
@@ -242,6 +299,8 @@ impl Geometry {
         match cx.project.edit("project.geometry", payload, group) {
             Ok(()) => {
                 self.invalid = None;
+                self.error.clear();
+                self.drafts.clear();
                 let text = done.unwrap_or_else(|| cx.t("geometry.edited"));
                 cx.notify(text);
             }
@@ -250,6 +309,9 @@ impl Geometry {
                     let s = Snapshot::new(cx.project.preview(), cx.project.document());
                     model::error_message(&message, &s, cx.tr)
                 };
+                self.invalid = group
+                    .and_then(|group| GROUPS.iter().flat_map(|(_, keys)| *keys).copied().find(|key| *key == group));
+                self.error = text.clone();
                 cx.fail(text);
             }
         }
@@ -259,12 +321,12 @@ impl Geometry {
         let constraints = || Snapshot::new(cx.project.preview(), cx.project.document()).constraints;
         match action {
             Action::Number(key, value) => {
-                let payload =
-                    Snapshot::new(cx.project.preview(), cx.project.document()).edit_payload(&[(key, value)], cx.tr);
+                let payload = self.draft_payload(cx, key, value);
                 match payload {
                     Ok(payload) => self.commit(payload, Some(key), None, cx),
                     Err(error) => {
                         self.invalid = Some(error.field);
+                        self.error = error.message.clone();
                         cx.fail(error.message);
                     }
                 }
@@ -291,7 +353,21 @@ impl Geometry {
             }
             Action::Invalid(key) => {
                 self.invalid = Some(key);
-                cx.fail(cx.t("geometry.invalid"));
+                self.error = cx.t("geometry.invalid");
+                cx.fail(&self.error);
+            }
+            Action::Correct => {
+                self.correcting = self.invalid;
+                self.focus_invalid = true;
+            }
+            Action::Restore => {
+                let key = self.invalid;
+                self.restore();
+                self.correcting = key;
+                self.focus_invalid = true;
+                cx.project.end_gesture();
+                // Studio's own restore handler uses this literal.
+                cx.notify("Ultime quote valide ripristinate.");
             }
             Action::HandContact => cx.request(Request::Open(HAND_CONTACT.into())),
             Action::EndGesture => cx.project.end_gesture(),
@@ -300,9 +376,30 @@ impl Geometry {
 
     fn geometry_panel(&mut self, ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, actions: &mut Vec<Action>) {
         let tr = cx.tr;
+        if !self.error.is_empty() {
+            ui.group(|ui| {
+                ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                if self.invalid.is_some() && ui.button(tr.t("tasks.correct")).clicked() {
+                    actions.push(Action::Correct);
+                }
+                if ui.button(tr.t("inspector.restore")).clicked() {
+                    actions.push(Action::Restore);
+                }
+            });
+        }
+        if sheet.applied_special {
+            ui.label(tr.t("special.catalog.active"));
+        }
         let lock = if sheet.frame_locked { "inspector.unlock" } else { "inspector.lock" };
         let text = format!("{} {}", if sheet.frame_locked { "🔒" } else { "🔓" }, tr.t(lock));
-        if ui.add(egui::Button::selectable(sheet.frame_locked, text)).on_hover_text(tr.t(lock)).clicked() {
+        if ui
+            .add_enabled(
+                !sheet.applied_special && self.error.is_empty(),
+                egui::Button::selectable(sheet.frame_locked, text),
+            )
+            .on_hover_text(tr.t(lock))
+            .clicked()
+        {
             actions.push(Action::FrameLock);
         }
         for (group, keys) in &GROUPS[..2] {
@@ -324,7 +421,9 @@ impl Geometry {
                     for (selector, options, selected, help) in
                         sheet.choices.iter().filter(|(selector, ..)| selector.group() == *group)
                     {
-                        mode_selector(ui, tr, *selector, options, selected, help, actions);
+                        ui.add_enabled_ui(!sheet.applied_special && self.error.is_empty(), |ui| {
+                            mode_selector(ui, tr, *selector, options, selected, help, actions)
+                        });
                     }
                     for key in keys.iter().filter(|key| model::paired_field(key) && section_of(key) == *group) {
                         if sheet.field(key).calculated {
@@ -362,7 +461,7 @@ impl Geometry {
             ui.strong(tr.t(&format!("geometry.group.{group}")));
             for key in keys.iter().filter(|key| **key != "head_upper_od") {
                 if TUBE_FIELDS.contains(key) {
-                    tube_ui(ui, cx, sheet, key, actions);
+                    ui.add_enabled_ui(self.error.is_empty(), |ui| tube_ui(ui, cx, sheet, key, actions));
                 } else {
                     self.field_ui(ui, tr, sheet, key, actions);
                 }
@@ -402,7 +501,7 @@ impl Geometry {
             return;
         }
         if choice_field(key) {
-            layout_ui(ui, tr, sheet, state, actions);
+            ui.add_enabled_ui(self.error.is_empty(), |ui| layout_ui(ui, tr, sheet, state, actions));
             return;
         }
         let name = ui.label(Snapshot::field_label(state, tr));
@@ -414,16 +513,24 @@ impl Geometry {
             return;
         }
         ui.horizontal(|ui| {
-            let editing = self.editing.as_ref().filter(|(field, _)| *field == key).map(|(_, text)| text.clone());
+            let editing = self
+                .drafts
+                .get(key)
+                .cloned()
+                .or_else(|| self.editing.as_ref().filter(|(field, _)| *field == key).map(|(_, text)| text.clone()));
             let mut text = editing.unwrap_or_else(|| input_text(state.displayed));
             let mut edit = egui::TextEdit::singleline(&mut text)
                 .id_salt(("geometry-field", key))
                 .desired_width(FIELD_WIDTH)
                 .interactive(!state.read_only);
-            if self.invalid == Some(key) {
+            if !self.error.is_empty() && self.invalid == Some(key) {
                 edit = edit.text_color(ui.visuals().error_fg_color);
             }
             let mut response = ui.add(edit).labelled_by(name.id);
+            if self.focus_invalid && self.correcting == Some(key) && ui.layer_id().order == egui::Order::Middle {
+                response.request_focus();
+                self.focus_invalid = false;
+            }
             if let Some(value) = state.value.filter(|_| state.displayed != state.value) {
                 response = response.on_hover_text(format!("{}{value}", model::FULL_VALUE));
             }
@@ -447,6 +554,7 @@ impl Geometry {
                 self.editing = Some((key, text.clone()));
             }
             if response.changed() && !state.read_only {
+                self.drafts.insert(key, text.clone());
                 actions.push(match parse_input(&text) {
                     Ok(value) => Action::Number(key, value),
                     Err(()) => Action::Invalid(key),
@@ -463,7 +571,10 @@ impl Geometry {
                 let title = tr.f(message, &[("field", &state.label)]);
                 let icon = if state.lock_pressed { "🔒" } else { "🔓" };
                 let button = ui
-                    .add_enabled(!state.lock_disabled, egui::Button::selectable(state.lock_pressed, icon))
+                    .add_enabled(
+                        !state.lock_disabled && self.error.is_empty(),
+                        egui::Button::selectable(state.lock_pressed, icon),
+                    )
                     .on_hover_text(&title)
                     .on_disabled_hover_text(&title);
                 if button.clicked() {
@@ -611,6 +722,108 @@ fn results(ui: &mut egui::Ui, cx: &Cx) {
 mod tests {
     use super::*;
     use crate::project::road;
+
+    fn with_cx(project: &mut crate::project::Project, run: impl FnOnce(&mut Cx)) {
+        let tr = I18n::new("en");
+        let host = std::sync::Arc::new(crate::service::HostService::new(|| {}));
+        let context = egui::Context::default();
+        let (mut notice, mut requests, mut events) = (None, Vec::new(), Vec::new());
+        run(&mut Cx {
+            project,
+            tr: &tr,
+            host: &host,
+            egui: &context,
+            notice: &mut notice,
+            requests: &mut requests,
+            events: &mut events,
+        });
+    }
+
+    #[test]
+    fn longtail_rejected_draft_can_be_corrected_or_restored_without_history_loss() {
+        for recover_by_typing in [false, true] {
+            let mut project = road();
+            project.edit("project.special_frame.apply", json!({"family":"longtail"}), None).unwrap();
+            let before = project.document().clone();
+            let mut area = Geometry::default();
+            area.observe(project.generation(), project.revision(), &project.preview()["controls"]);
+            with_cx(&mut project, |cx| {
+                area.drafts.insert("chainstay", "500".into());
+                area.run(Action::Number("chainstay", Some(500.0)), cx);
+                assert_eq!(area.invalid, Some("chainstay"));
+                assert_eq!(area.error, cx.t("longtail.edit.position"));
+                assert_eq!(area.drafts["chainstay"], "500");
+                assert_eq!(cx.project.document(), &before);
+                let revision = cx.project.revision();
+                area.observe(cx.project.generation(), revision, &cx.project.preview()["controls"]);
+                assert!(!area.error.is_empty());
+                area.run(Action::Correct, cx);
+                assert_eq!(area.correcting, Some("chainstay"));
+                if recover_by_typing {
+                    area.drafts.insert("chainstay", "650".into());
+                    area.run(Action::Number("chainstay", Some(650.0)), cx);
+                } else {
+                    area.run(Action::Restore, cx);
+                }
+                assert!(area.error.is_empty() && area.invalid.is_none() && area.drafts.is_empty());
+                assert_eq!(cx.project.document(), &before);
+                assert_eq!(cx.project.revision(), revision);
+                cx.project.undo().unwrap();
+                assert!(!cx.project.document()["geometry"]["longtail"].is_object());
+            });
+        }
+    }
+
+    #[test]
+    fn longtail_tyre_clearance_recovery_keeps_last_valid_document() {
+        for (key, value) in [("rear_bsd", 700.0), ("rear_tire_height", 80.0)] {
+            let mut p = road();
+            p.edit("project.special_frame.apply", json!({"family":"longtail"}), None).unwrap();
+            let before = p.document().clone();
+            let mut area = Geometry::default();
+            area.observe(p.generation(), p.revision(), &p.preview()["controls"]);
+            with_cx(&mut p, |cx| {
+                area.drafts.insert(key, value.to_string());
+                area.run(Action::Number(key, Some(value)), cx);
+                assert_eq!(area.error, cx.t("longtail.edit.clearance"));
+                assert_eq!(cx.project.document(), &before);
+                assert_eq!(area.invalid, Some(key));
+                area.run(Action::Correct, cx);
+                assert_eq!(area.correcting, Some(key));
+                area.run(Action::Restore, cx);
+                assert!(area.error.is_empty());
+                assert_eq!(cx.project.document(), &before);
+            });
+        }
+    }
+
+    #[test]
+    fn rejected_drafts_participate_in_following_edits_and_reset_on_undo() {
+        let mut project = road();
+        let mut area = Geometry::default();
+        area.observe(project.generation(), project.revision(), &project.preview()["controls"]);
+        with_cx(&mut project, |cx| {
+            let before = cx.project.document().clone();
+            area.drafts.insert("reach", "bad".into());
+            area.run(Action::Invalid("reach"), cx);
+            area.drafts.insert("stack", "580".into());
+            area.run(Action::Number("stack", Some(580.0)), cx);
+            assert_eq!(cx.project.document(), &before);
+            assert_eq!(area.invalid, Some("reach"));
+            area.drafts.insert("reach", "390".into());
+            area.run(Action::Number("reach", Some(390.0)), cx);
+            assert_eq!(cx.project.value("reach"), Some(390.0));
+            assert_eq!(cx.project.value("stack"), Some(580.0));
+            assert!(area.drafts.is_empty() && area.error.is_empty());
+            area.observe(cx.project.generation(), cx.project.revision(), &cx.project.preview()["controls"]);
+            area.drafts.insert("reach", "bad".into());
+            area.run(Action::Invalid("reach"), cx);
+            cx.project.undo().unwrap();
+            area.observe(cx.project.generation(), cx.project.revision(), &cx.project.preview()["controls"]);
+            assert!(area.drafts.is_empty() && area.error.is_empty());
+            assert_eq!(cx.project.document(), &before);
+        });
+    }
 
     #[test]
     fn every_label_exists_in_the_catalogue() {

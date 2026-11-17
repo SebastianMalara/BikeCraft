@@ -320,6 +320,10 @@ fn round(value: f64, digits: i32) -> f64 {
 }
 
 impl<'a> Snapshot<'a> {
+    /// Applied family projects expose reference geometry, not ordinary frame controls.
+    pub fn applied_special(&self) -> bool {
+        self.document.get("special_frame").is_some_and(|value| !value.is_null() && value != &json!(false))
+    }
     /// `preview` is the core's preview result of `document`.
     pub fn new(preview: &'a Value, document: &'a Value) -> Self {
         let frame = document.get("frame").unwrap_or(document);
@@ -514,7 +518,8 @@ impl<'a> Snapshot<'a> {
             },
             |(_, driven)| *driven,
         );
-        let locked = c.frame_field_locked(driven)
+        let locked = self.applied_special()
+            || c.frame_field_locked(driven)
             || c.is_locked(driven)
             || ((BAR_DISTANCE_FIELDS.contains(&key) || HAND_FIELDS.contains(&key))
                 && ["reach", "stack"].iter().any(|field| c.is_locked(field)));
@@ -530,7 +535,7 @@ impl<'a> Snapshot<'a> {
         let label = tr.t(&format!("geometry.field.{key}"));
         let lockable = !choice_field(key) && !derived_field(key);
         let lock_pressed = c.is_locked(key);
-        let lock_disabled = c.frame_field_locked(key) || self.customized_tube(key);
+        let lock_disabled = self.applied_special() || c.frame_field_locked(key) || self.customized_tube(key);
         if choice_field(key) {
             return FieldState {
                 key,
@@ -746,7 +751,7 @@ impl<'a> Snapshot<'a> {
                 (keys, c.bb_mode == "bb_drop" && c.rear_mode != REAR_GAP)
             }
         };
-        supported && !keys.iter().any(|key| c.frame_field_locked(key) || c.is_locked(key))
+        !self.applied_special() && supported && !keys.iter().any(|key| c.frame_field_locked(key) || c.is_locked(key))
     }
 
     /// The fields a drag to (x, y) millimetres sets (x forward, y up from the
@@ -882,6 +887,9 @@ pub fn error_message(message: &str, snapshot: &Snapshot, tr: &I18n) -> String {
     let c = &snapshot.constraints;
     let axle_seat = axle_seat_mode(&c.rear_mode).is_some();
     let key = match message {
+        "Longtail deck does not provide the requested rear tyre clearance" => Some("longtail.edit.clearance"),
+        "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets"
+        | "The deck underside must stay above the frame origin" => Some("longtail.edit.position"),
         "Extra tube attachments contain a cycle" => Some("topology.cycle"),
         "An open frame requires a custom frame bag outline." => Some("topology.customBagRequired"),
         "Adjacent chainring bolt heads overlap or touch" => Some("geometry.error.boltHeads"),

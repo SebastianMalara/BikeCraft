@@ -5,12 +5,13 @@ use super::{
     profile::{self, Draft, Section, Sleeve, KINDS, ROLES},
 };
 use crate::{
-    area::{Area, Cx, Panel, Request},
+    area::{Area, CanvasView, Cx, Panel, Request},
     i18n::I18n,
 };
 use eframe::egui::{self, Color32, Stroke};
 use serde_json::{json, Value};
 
+#[derive(Default)]
 pub struct Tubes {
     role: usize,
     stations: [usize; 3],
@@ -20,34 +21,48 @@ pub struct Tubes {
     stock_open: bool,
     bends_open: bool,
     position_open: bool,
-}
-impl Default for Tubes {
-    fn default() -> Self {
-        Self {
-            role: 0,
-            stations: [0; 3],
-            profile: None,
-            sleeve: None,
-            error: String::new(),
-            stock_open: false,
-            bends_open: false,
-            position_open: false,
-        }
-    }
+    inspector_open: bool,
+    panel_visible: bool,
+    seen: Option<(u64, u64)>,
+    outlines: Vec<super::tube_picking::Outline>,
+    screenshot_opened: bool,
+    screenshot_section: bool,
 }
 
 fn amount(tr: &I18n, value: f64) -> String {
-    format_number(tr.language(), value, 0, 3, false)
+    format_number(tr.language(), value, 0, 2, false)
 }
 fn length(tr: &I18n, value: f64) -> String {
     format!("{} mm", amount(tr, value))
 }
+fn bound_length(tr: &I18n, value: f64) -> String {
+    format!("{} mm", format_number(tr.language(), value, 0, 3, false))
+}
 fn minimum(tr: &I18n, value: f64) -> String {
-    format!("{}{} mm", if value < 0.001 { "< " } else { "≈ " }, amount(tr, value.max(0.001)))
+    format!(
+        "{}{} mm",
+        if value < 0.001 { "< " } else { "≈ " },
+        format_number(tr.language(), value.max(0.001), 0, 3, false)
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn small_wall_bounds_preserve_micrometre_precision() {
+    let tr = I18n::new("en");
+    assert_eq!(bound_length(&tr, 0.001), "0.001 mm");
+    assert_eq!(bound_length(&tr, 0.873), "0.873 mm");
+    assert_eq!(length(&tr, 20.1234), "20.12 mm");
+    assert_eq!(minimum(&tr, 0.0009), "< 0.001 mm");
 }
 
 impl Tubes {
     fn open_profile(&mut self, cx: &Cx) {
+        if !c::can_edit(cx, "tube_overrides")
+            || Snapshot::new(cx.project.preview(), cx.project.document()).constraints.is_locked("tube_overrides")
+        {
+            return;
+        }
         let role = ROLES[self.role];
         let spec = &cx.project.preview()["effective_geometry"];
         let existing = spec["tube_overrides"][role].is_object();
@@ -63,6 +78,9 @@ impl Tubes {
         self.bends_open = false;
     }
     fn open_sleeve(&mut self, key: &'static str, cx: &Cx) {
+        if !c::can_edit(cx, key) {
+            return;
+        }
         let value = &cx.project.preview()["effective_geometry"][key];
         self.sleeve = Some((key, serde_json::from_value(value.clone()).unwrap_or_default(), value.is_object()));
         self.profile = None;
@@ -98,7 +116,7 @@ impl Tubes {
                     }
                 }
                 let label = cx.t(&format!("sleeve.{}{side}", if settings.is_object() { "edit" } else { "add" }));
-                if ui.add_enabled(!s.constraints.frame_field_locked(key), egui::Button::new(label)).clicked() {
+                if ui.add_enabled(c::can_edit(cx, key), egui::Button::new(label)).clicked() {
                     self.open_sleeve(key, cx);
                 }
             }
@@ -109,77 +127,83 @@ impl Tubes {
         let role = ROLES[self.role];
         let tube = &cx.project.preview()["tubing"][role];
         let Some(samples) = tube["stations"].as_array().filter(|samples| !samples.is_empty()) else { return };
-        egui::CollapsingHeader::new(cx.t("tube.section")).id_salt("tube-section-inspector").show(ui, |ui| {
-            self.stations[self.role] = self.stations[self.role].min(samples.len() - 1);
-            let index = &mut self.stations[self.role];
-            let label = |i: usize| {
-                tr.f(
-                    if i == 0 {
-                        "tube.stationStart"
-                    } else if i == samples.len() - 1 {
-                        "tube.stationEnd"
+        egui::CollapsingHeader::new(cx.t("tube.section"))
+            .id_salt("tube-section-inspector")
+            .default_open(self.screenshot_section)
+            .show(ui, |ui| {
+                self.stations[self.role] = self.stations[self.role].min(samples.len() - 1);
+                let index = &mut self.stations[self.role];
+                let label = |i: usize| {
+                    tr.f(
+                        if i == 0 {
+                            "tube.stationStart"
+                        } else if i == samples.len() - 1 {
+                            "tube.stationEnd"
+                        } else {
+                            "tube.stationOption"
+                        },
+                        &[("index", &(i + 1).to_string()), ("length", &length(tr, num(&samples[i], "s_mm", 0.0)))],
+                    )
+                };
+                ui.label(tr.t("tube.sectionPosition"));
+                egui::ComboBox::from_id_salt("tube-sample").selected_text(label(*index)).show_ui(ui, |ui| {
+                    for i in 0..samples.len() {
+                        ui.selectable_value(index, i, label(i));
+                    }
+                });
+                let sample = &samples[*index];
+                let section = &sample["section"];
+                section_plot(ui, section);
+                let dimensions = tr.f(
+                    if section["kind"] == "aero" { "tube.aeroDims" } else { "tube.sectionDims" },
+                    &[
+                        ("width", &length(tr, num(section, "width_mm", 0.0))),
+                        ("height", &length(tr, num(section, "height_mm", 0.0))),
+                    ],
+                );
+                ui.label(tr.f(
+                    "tube.sectionReport",
+                    &[
+                        ("dimensions", &dimensions),
+                        ("wall", &length(tr, num(section, "wall_mm", 0.0))),
+                        ("station", &length(tr, num(sample, "stock_s_mm", 0.0))),
+                    ],
+                ));
+                if let Some(value) = section["minimum_wall_exact_mm"]
+                    .as_f64()
+                    .filter(|_| !tube["minimum_section_wall_exact_mm"].is_number())
+                {
+                    ui.label(tr.f("tube.wallStation", &[("wall", &minimum(tr, value))]));
+                }
+                ui.label(tr.f(
+                    "tube.stockReport",
+                    &[
+                        ("start", &length(tr, num(tube, "trim_start_mm", 0.0))),
+                        ("end", &length(tr, num(tube, "trim_end_mm", 0.0).max(0.0))),
+                    ],
+                ));
+                let wall = tube["minimum_lateral_wall_mm"]
+                    .as_f64()
+                    .map(|v| ("tube.wallLateral", minimum(tr, v)))
+                    .or_else(|| {
+                        tube["minimum_section_wall_exact_mm"].as_f64().map(|v| ("tube.wallConstant", minimum(tr, v)))
+                    });
+                if let Some((key, value)) = wall {
+                    ui.label(tr.f(key, &[("wall", &value)]));
+                } else if let Some(bound) = tube["minimum_section_wall_bound_mm"].as_f64() {
+                    let value = if bound < 0.001 {
+                        format!("< {}", bound_length(tr, 0.001))
                     } else {
-                        "tube.stationOption"
-                    },
-                    &[("index", &(i + 1).to_string()), ("length", &length(tr, num(&samples[i], "s_mm", 0.0)))],
-                )
-            };
-            ui.label(tr.t("tube.sectionPosition"));
-            egui::ComboBox::from_id_salt("tube-sample").selected_text(label(*index)).show_ui(ui, |ui| {
-                for i in 0..samples.len() {
-                    ui.selectable_value(index, i, label(i));
+                        bound_length(tr, (bound * 1000.0).floor() / 1000.0)
+                    };
+                    ui.label(tr.f("tube.wallBound", &[("bound", &value)]));
+                }
+                if let Some(bound) = tube["minimum_lateral_wall_bound_mm"].as_f64() {
+                    let floor = (bound * 1000.0).floor();
+                    let value = if floor / 1000.0 > bound { (floor - 1.0) / 1000.0 } else { floor / 1000.0 };
+                    ui.label(tr.f("tube.wallLateralBound", &[("bound", &bound_length(tr, value))]));
                 }
             });
-            let sample = &samples[*index];
-            let section = &sample["section"];
-            section_plot(ui, section);
-            let dimensions = tr.f(
-                if section["kind"] == "aero" { "tube.aeroDims" } else { "tube.sectionDims" },
-                &[
-                    ("width", &length(tr, num(section, "width_mm", 0.0))),
-                    ("height", &length(tr, num(section, "height_mm", 0.0))),
-                ],
-            );
-            ui.label(tr.f(
-                "tube.sectionReport",
-                &[
-                    ("dimensions", &dimensions),
-                    ("wall", &length(tr, num(section, "wall_mm", 0.0))),
-                    ("station", &length(tr, num(sample, "stock_s_mm", 0.0))),
-                ],
-            ));
-            if let Some(value) =
-                section["minimum_wall_exact_mm"].as_f64().filter(|_| !tube["minimum_section_wall_exact_mm"].is_number())
-            {
-                ui.label(tr.f("tube.wallStation", &[("wall", &minimum(tr, value))]));
-            }
-            ui.label(tr.f(
-                "tube.stockReport",
-                &[
-                    ("start", &length(tr, num(tube, "trim_start_mm", 0.0))),
-                    ("end", &length(tr, num(tube, "trim_end_mm", 0.0).max(0.0))),
-                ],
-            ));
-            let wall =
-                tube["minimum_lateral_wall_mm"].as_f64().map(|v| ("tube.wallLateral", minimum(tr, v))).or_else(|| {
-                    tube["minimum_section_wall_exact_mm"].as_f64().map(|v| ("tube.wallConstant", minimum(tr, v)))
-                });
-            if let Some((key, value)) = wall {
-                ui.label(tr.f(key, &[("wall", &value)]));
-            } else if let Some(bound) = tube["minimum_section_wall_bound_mm"].as_f64() {
-                let value = if bound < 0.001 {
-                    format!("< {}", length(tr, 0.001))
-                } else {
-                    length(tr, (bound * 1000.0).floor() / 1000.0)
-                };
-                ui.label(tr.f("tube.wallBound", &[("bound", &value)]));
-            }
-            if let Some(bound) = tube["minimum_lateral_wall_bound_mm"].as_f64() {
-                let floor = (bound * 1000.0).floor();
-                let value = if floor / 1000.0 > bound { (floor - 1.0) / 1000.0 } else { floor / 1000.0 };
-                ui.label(tr.f("tube.wallLateralBound", &[("bound", &length(tr, value))]));
-            }
-        });
     }
     fn profile_dialog(&mut self, cx: &mut Cx) {
         let Some((role, draft, existing)) = &mut self.profile else { return };
@@ -397,6 +421,7 @@ impl Area for Tubes {
         &[Panel::Tubes]
     }
     fn panel(&mut self, _panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
+        self.panel_visible = true;
         let tr = cx.tr;
         ui.separator();
         ui.strong(tr.t("tube.profiles"));
@@ -454,8 +479,7 @@ impl Area for Tubes {
             }));
         }
         let s = Snapshot::new(cx.project.preview(), cx.project.document());
-        let can_edit =
-            !s.constraints.frame_field_locked("tube_overrides") && !s.constraints.is_locked("tube_overrides");
+        let can_edit = c::can_edit(cx, "tube_overrides") && !s.constraints.is_locked("tube_overrides");
         if ui.add_enabled(can_edit, egui::Button::new(tr.t("tube.edit"))).clicked() {
             self.open_profile(cx);
         }
@@ -465,8 +489,97 @@ impl Area for Tubes {
         self.inspector(ui, cx);
     }
     fn windows(&mut self, cx: &mut Cx) {
+        if self.inspector_open {
+            let mut open = true;
+            let context = cx.egui.clone();
+            egui::Window::new(cx.t("tube.profiles"))
+                .id(egui::Id::new("frame-tube-inspector-window"))
+                .open(&mut open)
+                .default_width(400.0)
+                .show(&context, |ui| {
+                    egui::ScrollArea::vertical().max_height(620.0).show(ui, |ui| self.panel(Panel::Tubes, ui, cx));
+                });
+            self.inspector_open = open;
+        }
         self.profile_dialog(cx);
         self.sleeve_dialog(cx);
+    }
+    fn poll(&mut self, cx: &mut Cx) {
+        // Area 1 screenshot setup only: the shared capture/quit hook is unchanged.
+        if !self.screenshot_opened && std::env::var_os("BIKECRAFT_NATIVE_SCREENSHOT").is_some() {
+            self.screenshot_opened = true;
+            match std::env::var("BIKECRAFT_NATIVE_FRAME_PANEL").as_deref() {
+                Ok("profile") => self.open_profile(cx),
+                Ok("profile+details") => {
+                    self.open_profile(cx);
+                    self.stock_open = true;
+                    self.bends_open = true;
+                }
+                Ok("sections") => {
+                    self.inspector_open = true;
+                    self.screenshot_section = true;
+                }
+                Ok("sleeve-upper") => {
+                    self.role = 2;
+                    self.open_sleeve("seat_sleeve", cx);
+                    self.position_open = true;
+                }
+                Ok("sleeve-lower") => {
+                    self.role = 2;
+                    self.open_sleeve("seat_sleeve_lower", cx);
+                    self.position_open = true;
+                }
+                _ => {}
+            }
+        }
+        self.panel_visible = false;
+        let now = (cx.project.generation(), cx.project.revision());
+        if self.seen != Some(now) {
+            self.outlines = super::tube_picking::outlines(cx.project.preview()["svg"].as_str().unwrap_or_default());
+            self.seen = Some(now);
+        }
+    }
+    fn canvas(&mut self, canvas: &CanvasView, ui: &mut egui::Ui, cx: &mut Cx) {
+        if canvas.view != crate::project::View::Side
+            || Snapshot::new(cx.project.preview(), cx.project.document()).applied_special()
+        {
+            return;
+        }
+        if let Some(pointer) = ui.input(|input| input.pointer.hover_pos()).filter(|p| {
+            canvas.rect.contains(*p)
+                && !["head_top", "rear_axle"].into_iter().filter_map(|name| cx.project.datum(name)).any(|point| {
+                    egui::Rect::from_center_size(canvas.to_screen(point), egui::Vec2::splat(22.0)).contains(*p)
+                })
+        }) {
+            let (x, y) = canvas.to_frame(pointer);
+            if let Some(outline) =
+                self.outlines.iter().rev().find(|outline| outline.contains(egui::pos2(x as f32, -y as f32)))
+            {
+                let grip = ui
+                    .interact(
+                        egui::Rect::from_center_size(pointer, egui::Vec2::splat(8.0)),
+                        ui.id().with("frame-tube-pick"),
+                        egui::Sense::click(),
+                    )
+                    .on_hover_text(cx.t(&format!("tube.role.{}", ROLES[outline.role])));
+                // The hit shape follows the pointer, so a press/release in one
+                // frame need not have a registered widget from the prior frame.
+                // Only accept the click on the canvas layer, never through a window.
+                if grip.clicked()
+                    || (ui.rect_contains_pointer(canvas.rect) && ui.input(|input| input.pointer.primary_clicked()))
+                {
+                    self.role = outline.role;
+                    self.inspector_open = true;
+                }
+            }
+        }
+        if self.panel_visible || self.inspector_open {
+            let painter = ui.painter_at(canvas.rect);
+            for outline in self.outlines.iter().filter(|outline| outline.role == self.role) {
+                let points = outline.points.iter().map(|p| canvas.to_screen((p.x as f64, -p.y as f64))).collect();
+                painter.add(egui::Shape::closed_line(points, Stroke::new(2.0, Color32::from_rgb(40, 85, 217))));
+            }
+        }
     }
     fn project_replaced(&mut self, _cx: &mut Cx) {
         *self = Self::default();

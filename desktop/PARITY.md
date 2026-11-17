@@ -96,27 +96,27 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
 | Geometry fields: position group (15 keys), rear group (13), seat (4), wheels (7), head (6), tubes (2) | `studio.js` `groups` | done: all 47 fields in Studio's homes (Geometria; Tubi: carro e forcellini, piantone, sterzo with taper, catalogue, BB shell; Cockpit: fork; Ruote: tyres, hidden with mounted wheels), Studio labels with unit and indicator, input validation, full-precision tooltip, Studio error texts | core `project.geometry` |
-| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | partial: three selectors with availability and help, rear-gap hint; edits send all active values with full precision. The "edit grip point" link sends `Request::Open("hand-contact")`, which nothing handles until area 2 adds the cockpit grip control | core `project.geometry` (`mode`, `values`, `constraints`) |
+| Control modes: reach/stack, ETT/stack, ETT/angle, front-centre/head-length, handlebar XY, bar distances, hand polar; rear mode; BB mode | `studio.js` `modeOptions` | done: all selectors, availability/help and full-precision active values; hand-mode link opens the native grip-point editor (drop positions and X/Z offsets), through core edits/Undo; regression tests and live link/edit/save check | core `project.geometry` (`mode`, `values`, `constraints`) |
 | Locks: per-field locks, frame lock | `#lock-frame` | done (frame lock button sits at the top of the Geometry panel, not in an inspector header) | core `constraints` |
 | Drag head-tube top and rear axle in the side view | `studio.js` drag | done: Studio's `canDrag` and mode mapping (ETT, rear horizontal, axle-seat modes, rear x ≥ 0 refused); applied live as one undo step | — |
 | Derived results (wheelbase, trail, standover, …) | inspector | done: calculated dimensions per section, derived-change list, board metrics and ground dimensions | — |
-| Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | missing | core |
-| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | missing native catalogue/apply UI; canonical core is merged | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
-| Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | partial: core rejects ordinary edits; native controls still need special-project gating and `special.catalog.active` help | persisted `special_frame`; material longtail keeps ordinary tools |
-| Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | partial: merged core validates edits; native error mapping/recovery still missing | `geometry.longtail`, `project.geometry` |
-| Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | missing | core |
-| Nominal connectivity report | `frame-connectivity.js` | missing | core `frame.connectivity` |
-| Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | missing | core `project.geometry` tube payloads |
+| Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | done: four canonical presets, current/default comparison, descriptions and ordered host/lock blockers; atomic core edits and Undo; regression tests and real-window apply/Undo check | core |
+| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | partial: core catalogue cards, all 12 family/variant applications, study-only cards, atomic assembly/lock refusals, name/view replacement and one Undo; six-language texts, save/reopen regressions and native capture; family-control launchers await area 5 dialogs | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
+| Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | done: ordinary reference fields, field/frame locks, modes, topology and tube editors gated by applied family; `special.catalog.active` help; longtail stays editable; family regression tests and real-window screenshots | persisted `special_frame`; material longtail keeps ordinary tools |
+| Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | done: retained invalid drafts, localized deck-position and tyre-clearance errors, focus/correction window and restore of last valid dimensions without history changes; regression tests for both guards and live invalid/blur/focus/restore check | `geometry.longtail`, `project.geometry` |
+| Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | done: omitted top/down tubes, up to eight extra members and eight XYZ/member-hosted joints, dependencies, missing/omitted/rear hosts, original fraction precision, validation, atomic Apply/Cancel; regression tests and live node/tube editing | core |
+| Nominal connectivity report | `frame-connectivity.js` | done: core report with nominal groups, proxy badges, abstract anchors and non-material envelopes; pending/retry and revision/generation/close invalidation; core regression tests and live report/reopen check | core `frame.connectivity` |
+| Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | done: all four kinds, stock/source, up to sixteen stations and three bends, trim/reverse/roll, catalogue reset, Studio validation/error texts and atomic Apply/Cancel; core regressions and live shape/apply/save check | core `project.geometry` tube payloads |
 | Catalogue tube choice | inspector tubes group | done | catalogue in `core.rs` resources |
-| Tube section inspector | `cad-section.js` | missing | — |
-| Seat sleeves (upper, lower) | `seat-sleeve.js` | missing | core |
-| Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | missing | core `project.rear_triangle` |
-| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | missing | core `frame.miter`; host build options |
-| Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | missing | core `frame.miter_cnc` |
-| Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | missing | core `frame.workshop` |
-| Frame appearance (colours, marks, logos) | `frame-appearance.js` | missing | core `project.appearance` |
-| Frame evidence (sources of dimensions) | `frame-evidence.js` | missing | core `project.evidence` |
-| BCAD/CSV assumptions review | `#bcad-assumptions` | missing | area 5 import |
+| Tube section inspector | `cad-section.js` | done: core outer/inner section contours, per-tube station selection, dimensions, stock/offcuts, wall minima/bounds with Studio precision; actual tube picking/highlight; regression tests and real-window section/report check | — |
+| Seat sleeves (upper, lower) | `seat-sleeve.js` | done: independent upper/lower editors, length/wall/setback/radial gap, resolved bore/clearance summary, remove, Studio bounds/errors and Undo; core regressions and live edit/remove/save check | core |
+| Rear triangle editor (dropouts, hood surfaces, stays, flange, offsets, bends, bridges) and study clearances | `rear-triangle.js`, `#rear-triangle-editor` | done: fixed/slider dropouts, independent references/hoods, four stays/flanges/XYZ offsets/bends, both bridges/oval/drill/nut/curvature, locked-frame slider, localized errors/reveal, part picking/highlight, nominal clearance intervals/witnesses and plan overlay; core round-trip/Undo tests and live edit/save/plan-pick plus native capture | core `project.rear_triangle` |
+| Miter study and 1:1 template (head options, pre-cut, apply miters to 3D) | `#miter-dialog`, `studio.js` | partial: all eligible joints, head study dimensions, results/pre-cut, SVG and physical PDF/DXF templates/papers/languages, build selections and lower-end exclusivity; core export regressions and native capture; selected-miter 3D dispatch awaits area 5/shared build-options contract | core `frame.miter`; host build options |
+| Miter CNC simulation (one/both ends, drill, G-code, JSON report) | `miter-cnc.js` | done: single/paired ends, native profile import, plot/program selection, drilling, G-code/JSON/example exports, localized validation and result invalidation; core regressions and live import/paired calculation; indexed-angle text checked in all six languages and native shell-launched single-end English/paired-end Italian captures | core `frame.miter_cnc` |
+| Workshop: fixture setup, cut list, per-tube stock and miters | `workshop.js` | done: fixture origin/tilt/extensions/reset/recalculate, point/settings tables, cut list/member stock/miters/finished spans, exact CSV exports and stale-result policy; core/setup/CSV tests and real-window captures of both tabs | core `frame.workshop` |
+| Frame appearance (colours, marks, logos) | `frame-appearance.js` | done: base/eight part colours, up to twelve text/vector marks, normalized JSON logo import, dimensions/position/rotation/colour, limits and atomic Apply/Cancel; assembly/save/reopen/Undo regressions and real-window capture | core `project.appearance` |
+| Frame evidence (sources of dimensions) | `frame-evidence.js` | done: Studio numeric-field selector and five provenance bases, per-field drafts, required source references, note, atomic source-only Save/Cancel, stale-project guard and one Undo; assembly/lock/geometry/save/reopen regressions and native valid/invalid-reference captures | core `project.evidence` |
+| BCAD/CSV assumptions review | `#bcad-assumptions` | partial: existing area-5 pre-adoption review audited; frame-owned persisted-default review, sorted full list with eight-digit localized values/code fallbacks and evidence link; real CSV/BCAD host reports match persisted keys through save/reopen, native captures checked; area-5 pre-import quantity formatter still needs the prepared locale fix described in area-1 notes | area 5 import |
 
 ### Mounted components and rider (area 2)
 
@@ -441,14 +441,109 @@ Not built, not run. There is no local route yet, and GitHub Actions is out.
 Merged checkpoint state (2026-11-17); inventory "partial" still means further
 parity work, even when the implemented subset builds and passes tests:
 
-- **Area 1 — frame:** all 47 geometry fields, control selectors, field/frame
-  locks, catalogue choices, derived metrics and drag/undo are implemented.
-  `construction.rs`, `topology_model.rs`, `topology.rs`, `profile.rs` and
-  `tubes.rs` remain unregistered checkpoint drafts. Still missing: topology
-  presets/editor/connectivity, profiles/bends/section inspector, seat sleeves,
-  rear-triangle editor, miter/templates/CNC, workshop, appearance and evidence.
-  The hand-contact request has no handler yet; BCAD assumptions review is in
-  area 5's import review, without completing frame evidence.
+- **Area 1 — frame (37fe7d1 checkpoint plus current work):** geometry,
+  modes/locks/drag, topology/connectivity, tubes/sections/sleeves, rear triangle,
+  workshop and appearance are registered and verified. The focused hand-contact
+  editor is owned here and handles `Request::Open("hand-contact")`. Evidence and
+  the CNC recheck are complete in the current checkpoint; imported-default
+  review is implemented but blocked on the small area-5 locale correction below.
+  Area 1 now has 19 done rows, 3 partial and no missing rows. The two feature
+  integrations below remain deliberately deferred; keep their inventory rows
+  partial until their receivers are merged and tested. Current verification:
+  158 tests passed (70 frame, all 5 runtime tests explicitly enabled), strict
+  release clippy, rustfmt and the release app build, using two Cargo jobs and
+  the no-LTO iteration profile. Logs, fixtures and native framebuffer captures
+  are in this worktree's `build/frame-m4/`.
+
+  **BCAD/CSV assumptions audit:** area 5 already renders the pre-adoption
+  `#bcad-assumptions` equivalent, CSV default-field names, mapped fields and
+  guarded adoption. Area 1 now provides the persisted assumed-field list and
+  evidence editor after adoption; real-host regressions compare its sorted keys
+  with both import reports and verify Save/reopen. A remaining area-5 formatting
+  defect prevents claiming full pre-adoption parity: `imports.rs::quantity`
+  hard-codes decimal points and does not take the UI locale. Studio uses
+  `number(value, 8)` for mapped and assumed dimensions in every language.
+  The compatible formatter is available without a shared-file edit:
+
+  ```rust
+  use crate::areas::frame::assumptions::format_quantity;
+  // Signature: fn(&serde_json::Value, &str) -> String
+  let display = format_quantity(value, cx.tr.language());
+  ```
+
+  During integration, area 5 should replace its local `quantity` formatter and
+  its two call sites with this helper, passing `cx.tr.language()`. It returns
+  a bare localized eight-digit number, a literal string/catalogue code, or `—`;
+  the caller still supplies the existing Studio unit texts. The frame-owned
+  full-list `quantity` additionally supplies degrees/mm for its read-only list.
+  An exact, unapplied patch is staged as an artifact, not in Git:
+  `build/frame-m4/area5-import-quantity.patch` (`git apply --check` passes).
+  Recheck the actual pre-import BCAD and CSV review in Italian and English after
+  the call sites are integrated; the assumptions row remains partial meanwhile.
+  No area-5 or shared Rust source was edited in this checkpoint.
+
+  **Area 1 → area 5: selected-miter SolidCraft build contract.** The coordinator
+  adds this variant to `area.rs::Request` (types below use existing imports):
+
+  ```rust
+  BuildFrameWithMiters {
+      document: serde_json::Value,
+      miter_joints: Vec<String>,
+  },
+  ```
+
+  Area 1's `frame::miter::Miter` emits it from `miter.build.start` and closes its
+  modal. `document` is the immutable active-document snapshot at the click;
+  `miter_joints` contains the selected raw joint IDs from
+  `frame/miter_model.rs::JOINTS`, with no duplicates and never both `down_bb`
+  and `down_bb_seat`. Empty selections, explicit analysis-only head diameters,
+  unavailable/omitted joints and dropout targets without a declared flange wall
+  do not enable this action. Selection is native study state, not a project edit.
+
+  Area 5's `project::export3d::Export3d::handle` owns this request, chooses the
+  SolidCraft destination and starts/follows the job using that supplied snapshot
+  and joint list (never a later `cx.project.document()`). Add an additive service
+  method, leaving `Client::export` and existing requests compatible:
+
+  ```rust
+  pub fn export_solidcraft_with_miters(
+      &self,
+      document: &serde_json::Value,
+      miter_joints: &[String],
+      destination: &std::path::Path,
+  ) -> Result<crate::service::Exported, String>;
+  ```
+
+  It obtains `core` and the session token through the existing client/session
+  path, then posts `/api/build/start` with `{document, core, miter_joints}`;
+  retains the options for retry/update; follows status and downloads the same
+  SolidCraft/STEP outputs as the ordinary SolidCraft export. It uses the normal
+  `Cx` notices and `Event::Exported` result; no callback to area 1 is needed.
+  The host already accepts `miter_joints`; no host/core edit is requested.
+
+  **Area 1 → area 5: family-control launcher contract.** Reuse the existing
+  `Request::Open(String)` type; no new shared enum or document state is needed:
+
+  ```rust
+  // Area 1 catalogue family "tandem":
+  Request::Open("tandem".to_owned())
+  // Area 1 catalogue family "long_john":
+  Request::Open("bakfiets".to_owned())
+  ```
+
+  Area 5 registers exactly these IDs on its tandem and long-john study areas.
+  The receiver reads `cx.project.document()` at dispatch: with matching
+  `special_frame.family`, it initializes the dialog from
+  `special_frame.configuration` and the persisted variant and enables the
+  separate explicit apply-to-active-project action; on an ordinary frame it
+  opens the standalone family study with its normal defaults. The request
+  itself neither applies a catalogue variant nor changes the document. A
+  different applied family blocks the launcher, as Studio's catalogue does.
+  Area 1 enables these two currently disabled buttons only after the handlers
+  are merged; it hides them for longtail, beam and power-unit cards. Area 5
+  retains ownership of solve/stale validation, family apply/Undo, study save
+  and family CAD. Applying a catalogue card remains area 1's atomic core edit.
+
 - **Area 2 — components/rider:** wheel/tyre/rim/hub controls and visibility,
   fork/cockpit, seating and brakes editors, drawing picking and their tests
   are implemented. Still missing: steering and fork-travel/envelope studies,
