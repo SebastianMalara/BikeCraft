@@ -138,6 +138,87 @@ mod tests {
         assert_eq!(super::number(&value, &I18n::new("de")), "12,3");
         assert_eq!(super::number(&serde_json::json!(12), &I18n::new("en")), "12");
     }
+    // Scan complete ordinary/raw literals. Splitting on every quote exposes
+    // SVG attribute values inside an escaped string as if they were UI keys.
+    fn string_literals(source: &str) -> Vec<String> {
+        let bytes = source.as_bytes();
+        let mut literals = Vec::new();
+        let mut cursor = 0;
+        while cursor < bytes.len() {
+            if bytes[cursor] == b'r' {
+                let mut quote = cursor + 1;
+                while bytes.get(quote) == Some(&b'#') {
+                    quote += 1;
+                }
+                if bytes.get(quote) == Some(&b'"') {
+                    let hashes = quote - cursor - 1;
+                    let start = quote + 1;
+                    cursor = start;
+                    while cursor < bytes.len() {
+                        if bytes[cursor] == b'"'
+                            && bytes.get(cursor + 1..cursor + 1 + hashes).is_some_and(|s| s.iter().all(|b| *b == b'#'))
+                        {
+                            literals.push(source[start..cursor].to_string());
+                            cursor += 1 + hashes;
+                            break;
+                        }
+                        cursor += 1;
+                    }
+                    continue;
+                }
+            }
+            if bytes[cursor] != b'"' {
+                cursor += 1;
+                continue;
+            }
+            let quote = cursor;
+            cursor += 1;
+            while cursor < bytes.len() {
+                if bytes[cursor] == b'\\' {
+                    cursor = (cursor + 2).min(bytes.len());
+                } else if bytes[cursor] == b'"' {
+                    literals.push(
+                        serde_json::from_str(&source[quote..=cursor])
+                            .unwrap_or_else(|_| source[quote + 1..cursor].to_string()),
+                    );
+                    cursor += 1;
+                    break;
+                } else {
+                    cursor += 1;
+                }
+            }
+        }
+        literals
+    }
+
+    fn message_keys(source: &str) -> Vec<String> {
+        string_literals(source)
+            .into_iter()
+            .filter(|s| {
+                ["equipment.", "panel.", "front.", "wheel.", "seat.", "brake.", "common."]
+                    .iter()
+                    .any(|prefix| s.starts_with(prefix))
+                    && !s.contains(['{', ' ', '\n'])
+            })
+            .collect()
+    }
+
+    #[test]
+    fn message_scanner_keeps_real_keys_and_skips_embedded_svg_attributes() {
+        let source = r####"
+            cx.t("wheel.front");
+            let svg = "<g data-wheel=\"wheel.front\" visibility=\"hidden\">";
+            let raw_svg = r##"<g data-wheel="wheel.rear">"##;
+            cx.t(r#"brake.panel"#);
+            cx.t("common.\u006fpen");
+            cx.t("wheel.missingTranslation");
+            cx.tr.f("seat.{field}", values);
+        "####;
+        let keys = message_keys(source);
+        assert_eq!(keys, ["wheel.front", "brake.panel", "common.open", "wheel.missingTranslation"]);
+        assert!(!I18n::has(keys.last().unwrap()), "unknown real keys must still reach the catalogue assertion");
+    }
+
     #[test]
     fn all_literal_studio_messages_exist_in_six_languages() {
         for source in [
@@ -147,15 +228,10 @@ mod tests {
             include_str!("seating.rs"),
             include_str!("brakes.rs"),
         ] {
-            for key in source.split('"').filter(|s| {
-                ["equipment.", "panel.", "front.", "wheel.", "seat.", "brake.", "common."]
-                    .iter()
-                    .any(|prefix| s.starts_with(prefix))
-                    && !s.contains(['{', ' ', '\n'])
-            }) {
-                assert!(I18n::has(key), "Missing Studio key: {key}");
+            for key in message_keys(source) {
+                assert!(I18n::has(&key), "Missing Studio key: {key}");
                 for (language, _) in LANGUAGES {
-                    assert_ne!(I18n::new(language).t(key), key, "{language}: {key}");
+                    assert_ne!(I18n::new(language).t(&key), key, "{language}: {key}");
                 }
             }
         }

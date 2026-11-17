@@ -45,11 +45,17 @@ reduced, **missing** = absent.
 
 ## 1. Inventory
 
+Updated against Studio at `origin/main` `0271a69` (PR #123 engine/UI fixes and
+online edition), merged by `8fb3759`. Area numbers on new rows identify the
+native owner; a merged core operation does not imply that its native UI exists.
+Tandem/long-john active projects and material longtail projects have different
+capabilities: only tandem/long john carry `special_frame` and lock ordinary tools.
+
 ### Shell, files, history, languages
 
 | Studio feature | Where in Studio | Native | Needs |
 | --- | --- | --- | --- |
-| New project from preset (blank, road, gravel, rigid MTB) with name | `#new-project` dialog, `project.new` | partial: preset only, no name field, no dialog | core |
+| New project from preset (blank, road, gravel, rigid MTB, minivelo 406/451, longtail) with name | `#new-project` dialog, `project.new` | partial: preset only, no name field, no dialog | core |
 | Open JSON, Save JSON | header buttons | done (native file dialogs; Save as too) | — |
 | Unsaved-changes guard | `project.discardConfirm` | done (modal on New, Open, replace, close) | — |
 | Undo/redo, 50 steps, gesture = one step | `#undo-edit`, `#redo-edit` | done | — |
@@ -58,9 +64,10 @@ reduced, **missing** = absent.
 | Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
 | Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
 | Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | partial: native picker, persistent validated Studio JSON, grid/text/start-view defaults; sheet defaults exposed, awaiting documents-area consumption | `I18n::set_language`, `Project::set_drawing_language` exist |
-| Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: 4,096 Studio keys bundled at build time | — |
+| Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: Studio keys bundled at build time, including new special-frame, minivelo and automatic-brake texts | — |
 | Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
-| Static-demo mode | `static_demo/` | n/a (online edition only) | — |
+| Online edition: local wizard/archive, CSV/BCAD imports and study documents on WASM | `static_demo/adapter.js`, `host-imports.js`, `host-studies.js` | n/a: browser edition; desktop uses the local host for the same flows | area 5 tracks host parity |
+| Edition capability model (area 5): hide CAD/build/download/3D entry points when unavailable; gate study-document controls with an explanation | `studio.js` `applyHostCapabilities`, `studio.css` `[data-host-cad]`, bootstrap `capabilities` | partial: native host exposes full local capabilities; no native edition/capability presentation layer | absent declarations mean complete self-hosted/desktop service; online declares `cad: false`, `study_documents: true` |
 
 ### Drawing and documents (area 4)
 
@@ -81,6 +88,8 @@ reduced, **missing** = absent.
 | Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | partial: native dialog, snapshots, whole/viewport size limits and encoders implemented; merged format tests pass; detailed dialog proof and close-during-export behaviour pending | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | missing | presentation `construction` |
 | Steering and rider animation GIFs | `steering.js`, `rider.js` | missing | presentation `steering_animation`, `rider_animation` + sheet-pdf `animation` |
+| Resolved special-family drawing (area 4): full tandem member graph (including paired mixte rails and translated attachment labels) and long-john topology, including omitted tubes, bent seat tube, extra members and cargo booms | `bikecraft-presentation/src/special.rs`, `bakfiets.js` `bakfietsFrameStrokes` | partial: native side canvas consumes the merged core SVG; family-study side/plan drawing UI remains missing | `project.special_frame.resolve`, resolved graph; graph-based strokes keep beams visible over the bucket |
+| Applied tandem/long-john drawing/export availability (area 4): side view/SVG remain available; ordinary other views, sheets, annotations, comparison and parts controls disabled | `studio.js` `viewForProject`, `syncControls` | partial: core restrictions merged; native view/export controls need family-aware availability | family study views/exports; material longtail keeps ordinary drawings/sheets |
 
 ### Frame and construction (area 1)
 
@@ -92,6 +101,9 @@ reduced, **missing** = absent.
 | Drag head-tube top and rear axle in the side view | `studio.js` drag | done: Studio's `canDrag` and mode mapping (ETT, rear horizontal, axle-seat modes, rear x ≥ 0 refused); applied live as one undo step | — |
 | Derived results (wheelbase, trail, standover, …) | inspector | done: calculated dimensions per section, derived-change list, board metrics and ground dimensions | — |
 | Topology presets (diamond, step-through, …) | `topology-presets.js`, `topology-preset-ui.js` | missing | core |
+| Shared special-frame catalogue from Topology (area 1): tandem, long john and longtail, each diamond/step-through/mixte/branched; beam/power-unit cards explicitly study-only | `special-frames.js`, `#special-frames`, `data/special_frames.json` | missing native catalogue/apply UI; canonical core is merged | `project.special_frame.catalog`, `project.special_frame.apply`; replace name/geometry, one Undo, atomic assembly/lock refusals; same operation as area 5 wizard |
+| Applied tandem/long-john frame controls (area 1): reference dimensions read-only, no drag/mode/topology/tube edits, explanatory text | `studio.js` `frameFieldLocked`, `syncControls`, `#applied-special-help` | partial: core rejects ordinary edits; native controls still need special-project gating and `special.catalog.active` help | persisted `special_frame`; material longtail keeps ordinary tools |
+| Longtail edit guards and localized recovery (area 1): rear tyre/deck clearance and allowed deck position | `studio.js` `geometryErrorMessage`, `longtail.edit.clearance`, `longtail.edit.position` | partial: merged core validates edits; native error mapping/recovery still missing | `geometry.longtail`, `project.geometry` |
 | Configure topology (extra tubes) | `frame-topology.js`, `#topology-dialog` | missing | core |
 | Nominal connectivity report | `frame-connectivity.js` | missing | core `frame.connectivity` |
 | Tube profiles and bends (round, oval, rectangular, aero; stock, stations, trim, reverse, roll) | `#tube-editor`, `studio.js` tube.* | missing | core `project.geometry` tube payloads |
@@ -110,15 +122,17 @@ reduced, **missing** = absent.
 
 | Studio feature | Studio module | Native | Needs |
 | --- | --- | --- | --- |
-| Wheels: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` wheel panel | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `project.geometry` `wheel_changes` |
-| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.front_end`, `project.geometry` `front_end_changes` |
+| Wheels and brakes: front/rear selection, tyre, rim, hub, visibility, ground info | `studio.js` `#panel-wheels` / `wheelsPanel` (renamed Wheels and brakes) | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `project.geometry` `wheel_changes` |
+| Fork and cockpit: add, fork type and suspension, headset, stem, flat/drop handlebar with hand positions | `studio.js` `frontEndGroups` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.front_end`, `project.geometry` `front_end_changes` |
 | Steering study (clearances, mounted inputs, GIF) | `steering.js`, `#steering-dialog` | missing | core `project.steering` |
 | Fork travel and fork-steering domain | `fork-travel.js` | missing | core `project.fork_travel`, `project.fork_steering_envelope` |
-| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.seating` |
+| Seating: add saddle and post (rigid/dropper), full-extension position, references, fit reference | `#seating-panel` | partial: native editor implemented; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.seating` |
 | Drivetrain grid (chainrings and cogs by drag) | `drivetrain-grid.js`, `drivetrain-grid-model.js` | missing | core `assembly.drivetrain` |
 | Rear derailleur, front derailleur, pedals, shoes left/right | `rear-derailleur.js`, `front-derailleur.js`, `pedal-fit.js` | missing | core `assembly.drivetrain` |
 | Drive sizing, chainline, gear table | `drive-sizing.js` | missing | core |
-| Brakes (rim, disc, mounts, rotors) | `brakes.js` | partial: native editor implemented; 14/15 area tests pass (catalogue-source scanner fails); merged shell captured; full field audit pending | core `assembly.brakes` |
+| Brakes (rim, disc, mounts, rotors), now below wheel editors; drawing click opens Wheels and brakes | `brakes.js`, `studio.js` `bindBrakes(wheelsPanel)` / brake picking | partial: native editor implemented but still registered under Drivetrain, not Wheels and brakes; all area tests pass after the uncommitted scanner fix; full field audit pending | core `assembly.brakes` |
+| Automatic disc-caliper placement (area 2): follow fork/stay mount by default, optional manual angle | `brakes.js` `#brake-{side}-automatic`; `brake.automaticPlacement`, `brake.automaticHelp` in six languages | partial: merged Rust core supplies automatic placement; native checkbox, resolved angle and help missing; brake editor still under Drivetrain | `assembly.brakes`, null/omitted `caliper_angle_deg`; front fork, rear flat on chainstay, post/IS on seatstay; generic pose, no claim of real fit |
+| Applied tandem/long-john mounted-tool availability (area 2): disable ordinary wheels/components, steering/travel, rider/fit/UCI/lean | `studio.js` `syncControls` | partial: core refusals retained; native availability/help needs parity | `special_frame`, family controls in area 5; material longtail is an ordinary frame |
 | Rider: profile, measurements, postures, avatar, shoes, rider mass | `rider.js`, `rider-profile.js` | missing | core `project.rider`, `assembly.rider` |
 | Fit (scheme, formulas, origins, apply) | `fit.js` | missing | core `project.fit`, `project.fit.apply` |
 | UCI checks with missing-measure inputs | `uci.js` | missing | core `project.uci` |
@@ -137,13 +151,18 @@ reduced, **missing** = absent.
 | Fenders | `fenders.js` | partial: full native editors and core summaries; tests/clippy green; merged shell captured; individual editor runtime audit pending | core `assembly.fenders` |
 | Mass analysis: items, editor, reconfirm, support tolerances, CoG and ground reactions, extra loads, CSV/JSON reports | `mass-support.js`, `#mass-panel`, `#mass-editor` | missing | core `assembly.mass_properties` |
 | Component library: presets, vendor references (read-only), filters, extract, save, apply, import/export library | `component-library.js`, `#component-library` | missing | core `component.*` |
+| Applied tandem/long-john equipment availability (area 3): accessories, boss access, cables, cargo, rack/pump/fenders, mass and library controls disabled | `studio.js` `syncControls`, `syncMassControls` | partial: core safeguards merged; native rack/pump/fender gates and future equipment tools must respect the same scope | `special_frame`; ordinary longtail keeps its mounted-tool workflows |
 
 ### Project, studies and 3D (area 5)
 
 | Studio feature | Studio module / host route | Native | Needs |
 | --- | --- | --- | --- |
 | Project wizard (preset, wheels, geometry, review, draft) | `project-wizard.js`, `/api/project-wizard` | done (portable host draft, all four steps, back/skip, JSON resume/export, guarded confirmation) | host |
-| Bike wizard (use, topology, rider, avatar, posture, review) | `bike-wizard.js` | missing | core + host wizard |
+| Bike wizard (use, topology, rider, avatar, posture, review), including special-family choices | `bike-wizard.js`, `/api/project-wizard` version 2 | missing native bike wizard (the existing native project wizard is the separate version 1 flow) | core + host wizard; shared catalogue supplies uses/variants |
+| Special-frame wizard application (area 5): same 3 families × 4 variants as Topology, apply the complete model on confirmation, persisted JSON/reopen and Undo | `bike-wizard.js`, `project_wizard.py` version 2, `special_frames.json` | missing native bike wizard/apply flow; core is merged | `project.special_frame.apply`; area 1 owns the Topology entry point |
+| Longtail wizard configuration (area 5): wheels/tyres, deck geometry, frame geometry and optional load envelope; validation focus, review member count/clearance, portable drafts | `longtail-wizard.js`, `#bike-wizard-longtail`, `bike-wizard.js` | missing native controls; merged core persists actual tail/deck/support members in `geometry.longtail` | shared longtail study field limits, `project.longtail.apply`, canonical family apply; no structural assessment |
+| Minivelo 406/451 defaults and review (area 5): wheel-specific geometry, BB height and analytic full-revolution crank/pedal ground clearance | `bike-wizard.js`, `#bike-wizard-minivelo`, `data/minivelo_presets.json`; New preset picker | partial: new presets automatically available from native core; bike-wizard summary/help missing | `project.crank_sweep`; 170 mm cranks, 90 × 90 × 18 mm pedals, required 50 mm clearance; actual components/lean require a new check |
+| Family configuration applied back to the active project (area 5): tandem/long-john dialogs load persisted configuration; explicit apply plus separate study save/CAD; unsupported/stale results block save/build | `tandem.js`, `bakfiets.js`, `#tandem-apply-project`, `#bakfiets-apply-project` | missing native family dialogs and active-project apply controls | `project.special_frame.apply`, family solve/connectivity and CAD preflight |
 | Import CSV with mapping preset and row choice | `#csv-dialog`, `/api/import-csv` | done (mapping JSON, one-based row selection, mapped/ignored/assumed review, guarded adoption) | host |
 | Import BCAD with preset | `/api/import-bcad` | done (preset, strict UTF-8 and size validation, frame preview, mapped/assumed review) | host |
 | Project archive: save, search, open revision | `project-archive.js`, `/api/archive/*` | partial: native save/search/pagination/open/download; comparison and encrypted-share launchers pending | host |
@@ -155,7 +174,9 @@ reduced, **missing** = absent.
 | Direct STEP (OCP) | `/api/step-build` | done | host |
 | 3D results: manifest, validation report, mass report, BOM CSV, update report, source files | `#downloads` | missing | host download links in job status |
 | 3D model preview with section plane and vertex measurement | `cad-preview.js`, `cad-section.js` | missing | host mesh download; native 3D rendering (egui + wgpu or a software renderer) |
-| Special studies: tandem, long-john/bakfiets, longtail, power unit, beam (each with document, solve, connectivity, FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `power-unit.js`, `beam-study.js` | missing | core `project.tandem`/`bakfiets`/`longtail`/`power_unit`; host `/api/*-document`, `/api/beam-build` |
+| Special studies: tandem, long-john/bakfiets, separate longtail study and beam (document, solve, connectivity and supported family CAD/FreeCAD) | `tandem.js`, `bakfiets.js`, `longtail.js`, `beam-study.js`; Topology study launchers | missing native study UIs; separate studies remain distinct from applied family projects; longtail study stays 2D without CAD | core `project.tandem`/`bakfiets`/`longtail`; host `/api/*-document`, `/api/beam-build` |
+| Power-unit study (area 5), now under Drivetrain instead of Fork/cockpit: housing, mounts, output, battery and study JSON | `power-unit.js`, `studio.js` `drivetrainInspector.append(powerUnitEntry)` | missing native study UI; move its future entry to Drivetrain | `project.power_unit`, `/api/power-unit-document`; study-only family, not a complete bicycle preset |
+| Applied tandem/long-john project/export scope (area 5): family controls/CAD remain, ordinary templates and generic 3D/STEP builds disabled; archive/open/save remain available | `studio.js` `syncControls`, `syncBuild`, `special.catalog.active` | partial: core rejects generic builds; native project/export availability and family CAD paths need parity | family-study build routes; material longtail retains frame CAD/workshop |
 | Diagnostics (desktop only): host, CAD programs, folders, MCP config | — | done | host probe |
 
 ## 2. Proposed split
@@ -312,7 +333,41 @@ Local CAD programs on this Mac: SolidCraft (`/opt/homebrew/bin/solidcraft-cli`,
 from `SolidCraft.app`) and FreeCAD 1.1.4 (`/Applications/FreeCAD.app`). Both
 were used by the `--cad` smoke run.
 
-Merged verification (2026-11-17, macOS arm64):
+Current main-merge verification (2026-11-17, macOS arm64):
+
+- Merge `8fb3759` has parents `6765e83` and `0271a69`. No textual conflicts;
+  `scripts/build_static_bundle.py` automatically keeps main's online metadata
+  and the split WASM adapter producer. All main Studio/core/brake/host source
+  changes survive. The scanner fix and this handover remain uncommitted.
+- Native release build and clippy (`--all-targets -- -D warnings`) pass.
+  Default suite: 104 passed, 4 ignored; all four ignored runtime tests were
+  explicitly run serially against the newly rebuilt runtime and passed.
+  Combined: 108 passed, no failures. By area: frame 20, components 16,
+  equipment 11, documents 7, project 13, shared 41. The original catalogue
+  test is green; the added regression covers escaped SVG, raw literals,
+  decoded key escapes and an unknown real key that must still be checked.
+- Root workspace Rust suite: 76 passed (62 core, 7 presentation, 3 PDF
+  encoder, 4 PDF adapter). Targeted Python regression groups: 495 passed /
+  29 skipped and 126 passed / 3 skipped; the latter explicitly enables the
+  Rust integration witnesses. Online bundle tests: 9 passed. Combined Python:
+  630 passed, 32 optional CAD integrations skipped; not the full Python suite.
+- The supplied `BIKECRAFT_WASM_BINDGEN` binary is 0.2.106; the web lockfile
+  retains =0.2.106. API signatures, 11 encoded-output cases and 10 error cases
+  match both unsplit `0271a69` and the earlier pre-split base. The local online
+  build passes the prescribed remapped-path scan and bundle tests. Its browser
+  smoke passes with only static GET requests; all 405 online host answers
+  match the self-hosted reference (including the special-family matrix).
+- A fresh platform-wheel runtime, Python 3.12.13, was built from `8fb3759`
+  with the two intentional uncommitted changes. Runtime verification and
+  desktop smoke pass: edited STEP export, host-session isolation, persistence,
+  normal exit and forced-exit cleanup. Working directories were checked with
+  `lsof -a -p <pid> -d cwd` before stopping the controlled processes.
+- Cargo used at most four jobs. Evidence is in `build/desktop-main-merge/`
+  (logs, `summary.json`, online browser screenshot, smoke output/STEP). No
+  push, deployment, installer build or signing. Linux/Windows, optional CAD
+  integrations and an exhaustive native UI parity audit remain unverified.
+
+Historical checkpoint verification before the main merge (2026-11-17, macOS arm64):
 
 - `CARGO_BUILD_JOBS=4 cargo build --release --locked` and native clippy with
   `--all-targets -- -D warnings`: pass. Area 5's redundant `&& true` was
@@ -399,10 +454,10 @@ parity work, even when the implemented subset builds and passes tests:
   are implemented. Still missing: steering and fork-travel/envelope studies,
   drivetrain grid/derailleurs/pedals/shoes/sizing/gears, rider/profile/avatar,
   rider view, fit, UCI and lean. Ground-metrics UCI/lean requests therefore
-  remain unhandled. All 15 checkpoint tests were run: 14 pass; the unchanged
-  `controls::tests::all_literal_studio_messages_exist_in_six_languages` fails
-  because its source scanner reads the escaped SVG attribute `wheel.front\`
-  as a translation key. This is checkpoint test debt, not a removed/skipped test.
+  remain unhandled. The catalogue scanner now reads complete escaped/raw string
+  literals; the six-language check and its new real-key regression both pass.
+  The scanner fix remains uncommitted for the coordinator. New Studio automatic
+  brake controls and the Wheels/brakes panel move still need native UI work.
   No full interactive field-by-field parity audit yet.
 - **Area 3 — equipment:** rack, pump and fenders editors, core summaries,
   validation and undo tests are implemented; modal shortcut guard survives.
