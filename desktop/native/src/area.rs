@@ -93,6 +93,8 @@ pub enum Request {
     ReplaceProject {
         document: Value,
         message: Option<String>,
+        /// Newly created/imported projects need a save; archive and share opens do not.
+        unsaved: bool,
     },
     /// Open an area's window by id (Studio tasks, smoke tests).
     Open(String),
@@ -124,6 +126,27 @@ pub struct Notice {
     pub text: String,
     pub error: bool,
 }
+
+// Group 4 — transient rejected editor drafts advertised to the status line.
+#[derive(Clone, Debug)]
+pub struct EditorRecovery {
+    pub field: Option<String>,
+    pub message: String,
+}
+pub fn editor_recovery(ctx: &egui::Context) -> Option<EditorRecovery> {
+    ctx.data(|d| d.get_temp(egui::Id::new("bikecraft.editor.recovery")))
+}
+pub fn publish_editor_recovery(ctx: &egui::Context, recovery: Option<EditorRecovery>) {
+    ctx.data_mut(|d| {
+        let id = egui::Id::new("bikecraft.editor.recovery");
+        if let Some(recovery) = recovery {
+            d.insert_temp(id, recovery);
+        } else {
+            d.remove::<EditorRecovery>(id);
+        }
+    });
+}
+// End group 4.
 
 pub struct Cx<'a> {
     pub project: &'a mut Project,

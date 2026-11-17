@@ -4,6 +4,13 @@
 //! layout, the unsaved-changes prompt) and hands everything else to the areas
 //! in `src/areas/`. Feature code does not belong here.
 
+mod checks;
+mod creation;
+mod palettes;
+#[cfg(test)]
+mod tests;
+mod workbench;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -21,9 +28,9 @@ use crate::smoke::TestHooks;
 /// Something that replaces or closes the project and may lose changes.
 #[derive(Clone, PartialEq)]
 enum Pending {
-    New,
+    New { document: serde_json::Value },
     Open,
-    Replace { document: serde_json::Value, message: Option<String> },
+    Replace { document: serde_json::Value, message: Option<String>, unsaved: bool },
     Close,
 }
 
@@ -34,7 +41,7 @@ pub struct Shell {
     documents: Documents,
     areas: Vec<Box<dyn Area>>,
     presets: Vec<(String, String)>,
-    preset: String,
+    workbench: workbench::Workbench,
     notice: Option<Notice>,
     pending: Option<Pending>,
     close_confirmed: bool,
@@ -62,10 +69,15 @@ impl Shell {
             generation: model.generation(),
             project: model,
             tr,
-            host,
+            host: host.clone(),
             documents: Documents::default(),
             areas: areas::all(),
-            preset: "road".into(),
+            workbench: workbench::Workbench {
+                palettes: palettes::Palettes::load(
+                    host.paths.as_ref().ok().map(|p| p.config_dir.join("palettes.json")),
+                ),
+                ..Default::default()
+            },
             notice,
             pending: None,
             close_confirmed: false,
@@ -100,6 +112,9 @@ impl Shell {
     }
 
     fn dispatch(&mut self, request: Request, context: &egui::Context) {
+        if self.shell_request(&request, context) {
+            return;
+        }
         match request {
             Request::SetUiLanguage(language) => {
                 if self.tr.set_language(&language) {
@@ -108,8 +123,8 @@ impl Shell {
                     }
                 }
             }
-            Request::ReplaceProject { document, message } => {
-                self.request(Pending::Replace { document, message }, context)
+            Request::ReplaceProject { document, message, unsaved } => {
+                self.request(Pending::Replace { document, message, unsaved }, context)
             }
             other => {
                 self.with_cx(context, |areas, cx| {
@@ -147,8 +162,11 @@ impl Shell {
 
     fn perform(&mut self, action: Pending, context: &egui::Context) {
         match action {
-            Pending::New => {
-                let outcome = self.project.new_project(&self.preset.clone());
+            Pending::New { document } => {
+                let outcome = self.project.replace(document, None);
+                if outcome.is_ok() {
+                    self.project.mark_unsaved();
+                }
                 self.notify(outcome, Some(self.tr.t("project.created")));
             }
             Pending::Open => {
@@ -158,8 +176,11 @@ impl Shell {
                     self.notify(outcome, Some(self.tr.t("project.opened")));
                 }
             }
-            Pending::Replace { document, message } => {
+            Pending::Replace { document, message, unsaved } => {
                 let outcome = self.project.replace(document, None);
+                if outcome.is_ok() && unsaved {
+                    self.project.mark_unsaved();
+                }
                 self.notify(outcome, message);
             }
             Pending::Close => {
@@ -226,12 +247,21 @@ impl Shell {
     fn shortcuts(&mut self, ui: &egui::Ui) {
         let pressed =
             |modifiers, key| ui.input_mut(|input| input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)));
-        if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
-            let outcome = self.project.redo();
-            self.notify(outcome, None);
-        } else if pressed(Modifiers::COMMAND, Key::Z) {
-            let outcome = self.project.undo();
-            self.notify(outcome, None);
+        if pressed(Modifiers::SHIFT, Key::F6) {
+            self.dispatch(Request::Open("resume-editor".into()), ui.ctx());
+        } else if pressed(Modifiers::NONE, Key::F6) {
+            self.dispatch(Request::Open("focus-drawing".into()), ui.ctx());
+        }
+        let text_input =
+            ui.ctx().memory(|m| m.focused()).is_some_and(|id| egui::TextEdit::load_state(ui.ctx(), id).is_some());
+        if !text_input {
+            if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
+                let outcome = self.project.redo();
+                self.notify(outcome, None);
+            } else if pressed(Modifiers::COMMAND, Key::Z) {
+                let outcome = self.project.undo();
+                self.notify(outcome, None);
+            }
         }
         if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::S) {
             self.save(true);
@@ -242,21 +272,15 @@ impl Shell {
             self.request(Pending::Open, ui.ctx());
         }
         if pressed(Modifiers::COMMAND, Key::N) {
-            self.request(Pending::New, ui.ctx());
+            self.open_new();
         }
     }
 
     fn project_bar(&mut self, ui: &mut egui::Ui) {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         ui.horizontal_wrapped(|ui| {
-            egui::ComboBox::from_id_salt("preset")
-                .selected_text(self.presets.iter().find(|(id, _)| *id == self.preset).map_or("—", |(_, name)| name))
-                .show_ui(ui, |ui| {
-                    for (id, name) in &self.presets {
-                        ui.selectable_value(&mut self.preset, id.clone(), name);
-                    }
-                });
             if ui.button(self.tr.t("project.new")).clicked() {
-                self.request(Pending::New, ui.ctx());
+                self.open_new();
             }
             if ui.button(self.tr.t("project.open")).clicked() {
                 self.request(Pending::Open, ui.ctx());
@@ -276,6 +300,9 @@ impl Shell {
                 let outcome = self.project.redo();
                 self.notify(outcome, None);
             }
+            if ui.button(self.tr.t("tasks.entry")).clicked() {
+                self.workbench.tasks = true;
+            }
             ui.separator();
             let context = ui.ctx().clone();
             self.with_cx(&context, |areas, cx| {
@@ -287,61 +314,13 @@ impl Shell {
     }
 
     fn drawing_bar(&mut self, ui: &mut egui::Ui) {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         let context = ui.ctx().clone();
         ui.horizontal_wrapped(|ui| {
             self.with_cx(&context, |areas, cx| {
                 for area in areas.iter() {
                     area.toolbar(Bar::Drawing, ui, cx);
                 }
-            });
-        });
-    }
-
-    fn inspector(&mut self, ui: &mut egui::Ui) {
-        ui.heading(self.tr.t("inspector.title"));
-        ui.add_space(4.0);
-        let context = ui.ctx().clone();
-        for panel in Panel::ALL {
-            let title = self.tr.t(panel.key());
-            let hint = self.tr.t(&format!("{}Hint", panel.key()));
-            egui::CollapsingHeader::new(egui::RichText::new(title).strong())
-                .id_salt(panel.key())
-                .default_open(panel.open_by_default())
-                .show(ui, |ui| {
-                    ui.weak(hint);
-                    ui.add_space(4.0);
-                    let claimed = self.with_cx(&context, |areas, cx| {
-                        let mut claimed = false;
-                        for area in areas.iter() {
-                            if area.panels().contains(&panel) {
-                                claimed = true;
-                                area.panel(panel, ui, cx);
-                            }
-                        }
-                        claimed
-                    });
-                    if !claimed {
-                        ui.weak(self.tr.t("desktop.notYet"));
-                    }
-                });
-        }
-    }
-
-    fn status(&self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            match &self.notice {
-                Some(notice) if notice.error => ui.colored_label(ui.visuals().error_fg_color, &notice.text),
-                Some(notice) => ui.label(&notice.text),
-                None => ui.label(self.tr.t("desktop.hint")),
-            };
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let host = match self.host.state() {
-                    HostState::Ready(_) => "desktop.cad.ready",
-                    HostState::Starting => "desktop.cad.starting",
-                    HostState::Failed { .. } => "desktop.cad.unavailable",
-                    HostState::Stopped => "desktop.cad.stopped",
-                };
-                ui.weak(format!("{} · {}", self.tr.t("desktop.engine.inProcess"), self.tr.t(host)));
             });
         });
     }
@@ -360,8 +339,8 @@ impl AreasMut<'_> {
     }
 }
 
-impl eframe::App for Shell {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+impl Shell {
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let context = ui.ctx().clone();
         if self.project.generation() != self.generation {
             self.generation = self.project.generation();
@@ -373,7 +352,12 @@ impl eframe::App for Shell {
             context.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending = Some(Pending::Close);
         }
-        if self.pending.is_none() && context.memory(|memory| memory.top_modal_layer().is_none()) {
+        if self.pending.is_none()
+            && !self.workbench.creation.open
+            && !self.workbench.tasks
+            && !self.workbench.review
+            && context.memory(|memory| memory.top_modal_layer().is_none())
+        {
             self.shortcuts(ui);
         }
         let modified = if self.project.is_modified() { " •" } else { "" };
@@ -384,10 +368,17 @@ impl eframe::App for Shell {
             self.project_bar(ui);
             ui.add_space(4.0);
         });
-        egui::Panel::bottom("status").show(ui, |ui| self.status(ui));
-        egui::Panel::left("inspector").default_size(320.0).show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| self.inspector(ui));
-        });
+        egui::Panel::bottom("status").show(ui, |ui| self.shell_status(ui));
+        let narrow = context.viewport_rect().width() <= 760.;
+        if narrow {
+            let dock =
+                egui::Panel::bottom("palette-dock").show(ui, |ui| self.workbench.palettes.dock(ui, &self.tr, true));
+            self.workbench.palettes.dock_top = dock.response.rect.top() - 8.;
+        } else {
+            egui::Panel::left("palette-dock")
+                .default_size(190.)
+                .show(ui, |ui| self.workbench.palettes.dock(ui, &self.tr, false));
+        }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
             egui::Panel::top("drawing-bar").show(ui, |ui| {
                 ui.add_space(2.0);
@@ -402,14 +393,20 @@ impl eframe::App for Shell {
                 });
             });
         });
+        self.palette_windows(&context);
         self.with_cx(&context, |areas, cx| areas.iter().for_each(|area| area.windows(cx)));
+        self.shell_windows(&context);
         self.confirm_pending(&context);
         let requests = self.hooks.frame(ui, &mut self.project, &self.host, &mut self.close_confirmed);
         for request in requests {
             self.dispatch(request, &context);
         }
     }
-
+}
+impl eframe::App for Shell {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.draw(ui);
+    }
     fn on_exit(&mut self) {
         for area in self.areas.iter_mut() {
             area.exit();
@@ -425,7 +422,7 @@ pub fn run(project: Option<PathBuf>) -> eframe::Result {
             .with_title("BikeCraft")
             .with_app_id(crate::paths::IDENTIFIER)
             .with_inner_size([1400.0, 880.0])
-            .with_min_inner_size([960.0, 620.0]),
+            .with_min_inner_size([560.0, 620.0]),
         ..Default::default()
     };
     eframe::run_native(

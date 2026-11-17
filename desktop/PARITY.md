@@ -55,17 +55,17 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 
 | Studio feature | Where in Studio | Native | Needs |
 | --- | --- | --- | --- |
-| New project from preset (blank, road, gravel, rigid MTB, minivelo 406/451, longtail) with name | `#new-project` dialog, `project.new` | partial: preset only, no name field, no dialog | core |
+| New project from preset (blank, road, gravel, rigid MTB, minivelo 406/451, longtail) with name | `#new-project` dialog, `project.new` | done: named New dialog, localized presets/help/default name, trim/nonempty/core validation, wizard launcher and guarded creation; all seven choices tested, including material longtail through the existing family apply; new/import/wizard projects remain unsaved; native Italian/English, invalid-name and longtail windows checked | core |
 | Open JSON, Save JSON | header buttons | done (native file dialogs; Save as too) | — |
 | Unsaved-changes guard | `project.discardConfirm` | done (modal on New, Open, replace, close) | — |
 | Undo/redo, 50 steps, gesture = one step | `#undo-edit`, `#redo-edit` | done | — |
 | Project name field | `#field-name` in Progetto panel | done: core edit, trim/nonempty validation, grouped undo, JSON round trip; live rename/undo captured in `build/area5/proof/` | — |
-| Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | partial: status line only; no "go to field to correct" or "restore valid values" | — |
-| Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | missing | `Request::Open` exists |
-| Floating palettes, panel launcher dock | `palettes.js` | missing (egui side panel with collapsing sections instead) | — |
+| Status line with core errors and recovery | `#status`, `#retry-core`, `#geometry-recovery` | done: rejected geometry drafts advertise their exact field/error to the shell; status correct/restore/retry routes preserve the last valid document/history, and linked-core restart redraws without edits; display-only redraws retain invalid drafts; real egui recovery/restore and Italian/English windows pass | — |
+| Studio tasks dialog ("Vai a un’attività") | `#studio-tasks-dialog` | done: four Studio tasks route to the owning geometry mode, bare/mounted wheels, steering and drawing export controls, with invalid-preview gates; F6/Shift-F6 drawing/editor focus navigation; real button/keyboard, six-language and native-window checks pass | `Request::Open` exists |
+| Floating palettes, panel launcher dock | `palettes.js` | done: ten independent palettes, dock open/bring-front/close, cascade, clamped positions, front/focus order, preserved scroll/state, header drag/grip reset, Alt+arrows/Shift/Home and Escape cancellation/close; session layout storage and <=760 px single-sheet switcher tested; real wide/narrow windows checked | — |
 | Preferences: UI language, sheet language, start view, sheet defaults, import/export/reset | `#preferences-dialog`, `preferences.js` | done: native persistent Studio preferences and canvas defaults; documents consumes applied preferences::current(ctx).sheet_defaults() without rereading files; raster DPI stays separate; live A3/portrait/inch proof and six-language/default-change tests pass | `I18n::set_language`, `Project::set_drawing_language` exist |
 | Six languages (it, en, de, es, fr, pt) | `messages*.js`, `i18n.js` | done for the catalogue: Studio keys bundled at build time, including new special-frame, minivelo and automatic-brake texts | — |
-| Project checks / review list | `#project-checks`, `#review-project-checks` | partial: findings listed in the Geometry panel | core `project_review` in preview |
+| Project checks / review list | `#project-checks`, `#review-project-checks` | done: translated count/scope and all nine finding kinds with supported subjects route to exact existing fork/fender/rack/cargo/cage/rear/gap controls; selected rear clearances scroll/focus into view, and the fork axle can be declared at the mounted nominal diameter; live resolution/Undo, six-language and native review windows pass | core `project_review` in preview |
 | Online edition: local wizard/archive, CSV/BCAD imports and study documents on WASM | `static_demo/adapter.js`, `host-imports.js`, `host-studies.js` | n/a: browser edition; desktop uses the local host for the same flows | area 5 tracks host parity |
 | Edition capability model (area 5): hide CAD/build/download/3D entry points when unavailable; gate study-document controls with an explanation | `studio.js` `applyHostCapabilities`, `studio.css` `[data-host-cad]`, bootstrap `capabilities` | done: explicit-false bootstrap declarations hide native CAD/build/download entry points, family study-save controls are gated with the Studio explanation; missing declarations retain local capabilities; unit tests and live family window checked in build/area5-next/proof/ | absent declarations mean complete self-hosted/desktop service; online declares `cad: false`, `study_documents: true` |
 
@@ -581,7 +581,7 @@ shared `service.rs` adds the relay-only Origin header. The desktop launcher and
 No dependencies, Cargo files, messages or other inventory rows changed. No other
 agents were used; no commit, push, PR or deployment was made in this group.
 
-### Area 5 native CAD preview (group 3, current)
+### Area 5 native CAD preview (group 3 checkpoint)
 
 The last area-5 row, 3D preview/section/measurement, is complete: **21/21 done**.
 The five shared-shell rows (three partial, two missing) remain group 4. Previous
@@ -644,6 +644,91 @@ files, messages, manifests, dependencies, Studio assets, Python host/core or
 workflows changed. No agents, commits, pushes, PRs or deployments were used.
 Linux/Windows, maximum-size interactive performance and GPU/WebGL pixel equality
 are not verified; this implementation uses the permitted native software renderer.
+
+### Shared shell completion (group 4, current)
+
+All five remaining shell rows are done. The current inventory has **no partial or
+missing native rows**; browser-only online deployment remains n/a. Area 5 remains
+21/21 done. Historical unfinished lists below are superseded by the current rows
+and group-1 through group-4 verification notes.
+
+- `shell/creation.rs` prepares immutable, named candidates through the linked
+  core, with Studio defaults, preset descriptions, blank-name/core errors, Cancel,
+  wizard launch and explicit discard text. All six core presets and material
+  longtail are supported. The latter uses `project.special_frame.apply` because
+  the shared core does not have a `project.new("longtail")` preset. Confirmation
+  uses the existing unsaved-project guard; no host/core change was required.
+- `Request::ReplaceProject` now carries explicit `unsaved: bool`. New/import/CSV/
+  BCAD/project-wizard/bike-wizard results need saving and retain the close guard;
+  local/public archive and encrypted-share opens retain Studio's saved state.
+  This corrects the earlier shell's clean-state interpretation of generated
+  replacements. Every native caller and the guarded shell receiver is updated.
+- `shell/workbench.rs` routes the four Studio tasks to existing owners without
+  document edits. Invalid geometry disables the steering/export task entries.
+  F6 focuses the drawing; Shift-F6 restores the last editor control or its palette.
+  Focused text edits retain their own Undo handling.
+- Geometry publishes a transient `EditorRecovery` through the shared context.
+  The status line exposes exact-field correction, restoration of the last valid
+  values, and retry of the rejected draft. Core restart reconstructs the linked
+  resources and redraws the same valid project without changing history/dirty
+  state (there is no browser worker to restart). Display-only revision changes
+  no longer discard an invalid geometry draft.
+- `shell/checks.rs` mirrors Studio's finding labels and destinations, including
+  per-cargo-part, per-mount and rear-member selection. The review list/count follows
+  every valid preview and Undo. The fork-axle destination opens and focuses the
+  existing optional field; declaring it starts at the mounted wheel's nominal
+  diameter, avoiding the previous rejected 1 mm default. Rear review reveals the
+  exact member's clearance header and scrolls/focuses it immediately.
+- `shell/palettes.rs` owns independent open/front order, six-slot cascade, user/
+  placed positions, scroll and the dock. Headers have keyboard focus/tooltip,
+  4 px drag threshold, grip double-click reset, 16/64 px Alt-arrow movement,
+  Alt-Home reset, drag cancellation on Escape/pointer loss, and focused-palette
+  Escape close. Modal editors keep their own Escape behavior. Open/placed/moved
+  state is stored atomically in isolated `config/palettes.json`; malformed storage
+  falls back to memory. Closing/reopening and resize preserve the other palettes.
+- At <=760 px only the front palette is displayed above the reachable bottom
+  dock, with an open-palette selector; switching back retains wide placement and
+  scroll. Native minimum width is 560 px. Shared toolbar text and the grouped GIF
+  menu wrap as whole controls instead of becoming clipped vertical text.
+
+Verification, entirely under this worktree's `build/area5-group4/`:
+
+- **356 regular tests + all 16 explicit host tests pass (372 total)**. Strict
+  release all-target clippy, fast release build, complete desktop smoke and
+  `git diff --check` pass. Four Cargo jobs, LTO off, opt-level 0, 256 codegen units.
+- New witnesses use the real egui frame and events: creation validation/button/
+  unsaved guard, all seven presets, task buttons, draft correction/retry/restore,
+  review routes and live fork-axle resolution/Undo, rear clearance reveal, palette
+  ordering/layout reload/malformed storage/narrow selection/scroll, header move/
+  reset/drag-cancel/Escape, F6 focus return and six-language narrow menu bounds.
+- Fifteen direct-binary native framebuffer captures in `proof/`:
+  `new-named-{it,en}.png`, `studio-tasks-{it,en}.png`,
+  `geometry-recovery-{it,en}.png`, `project-review-{it,en}.png`,
+  `new-invalid.png`, `new-longtail.png`, `geometry-restored.png`,
+  `palettes-wide.png`, `palettes-narrow.png`, `task-geometry.png`, `task-export.png`.
+  The last two reach the actual owner controls. The narrow proof is a real
+  650 × 900 window. Representative final captures across all five rows were inspected; no foreground automation,
+  file picker or macOS consent prompt was used. The initial narrow capture stalled
+  on toolbar wrapping; the corrected layout and final rerun pass.
+- Config/data/log/temp and relay credentials were isolated. The disposable local
+  relay exercised the full existing host suite and is stopped after verification.
+  No user archive/config, external relay, other worktree or CI workflow was changed.
+
+Shared files: `area.rs` adds recovery advertisement and replacement save state;
+`project.rs` adds explicit unsaved marking and linked-core retry; `shell.rs` wires
+creation/navigation/palettes/status, whole-control toolbar wrapping, input Undo
+and narrow window bounds. New shell implementation/tests live in
+`shell/{creation,checks,palettes,workbench,tests}.rs`.
+
+Other-area changes: `frame/geometry.rs` exposes recovery/task/field routes and
+retains invalid drafts across display redraws; `frame/rear.rs` reveals selected
+review clearances; `components/{mod,cockpit,controls}.rs` exposes/focuses the fork
+axle and supplies its valid nominal default; `documents/{mod,canvas}.rs` supplies
+drawing focus and grouped-menu wrapping. Area-5 files: `project/mod.rs` exposes
+existing file helpers crate-wide; imports/wizard/bike_wizard set unsaved=true;
+archive/remote/share set unsaved=false. No dependency, manifest, message,
+Studio asset, Python host/core or workflow change. No other agent was used, and
+no commit, push, PR or deployment was made. Linux and Windows remain unverified.
 
 ### Historical area 5 checkpoint 3 verification and outstanding work
 

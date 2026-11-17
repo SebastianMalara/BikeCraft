@@ -353,7 +353,11 @@ impl Area for Share {
                     if ui.button(cx.t("share.import")).clicked() {
                         self.replacement = Some(document.clone());
                         self.candidate = None;
-                        cx.request(Request::ReplaceProject { document, message: Some(cx.t("project.opened")) });
+                        cx.request(Request::ReplaceProject {
+                            unsaved: false,
+                            document,
+                            message: Some(cx.t("project.opened")),
+                        });
                     }
                 });
             });

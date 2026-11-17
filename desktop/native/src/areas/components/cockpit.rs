@@ -34,13 +34,18 @@ pub(super) const GROUPS: &[(&str, &[&str])] = &[
 pub(super) struct Cockpit {
     selected: &'static str,
     hand_contact: bool,
+    review_axle: bool,
 }
 impl Default for Cockpit {
     fn default() -> Self {
-        Self { selected: "stem", hand_contact: false }
+        Self { selected: "stem", hand_contact: false, review_axle: false }
     }
 }
 impl Cockpit {
+    pub(super) fn reveal_axle(&mut self) {
+        self.selected = "fork";
+        self.review_axle = true;
+    }
     pub(super) fn selection(&self) -> &'static str {
         self.selected
     }
@@ -120,10 +125,25 @@ impl Area for Cockpit {
                     }
                     _ => {}
                 }
-                ui.collapsing(cx.t("front.axleFit"), |ui| {
-                    edits.optional(ui, cx.tr, &front, "fork_axle_diameter_mm", "front.axleDiameter");
-                    ui.weak(cx.t("front.axleHelp"));
-                });
+                egui::CollapsingHeader::new(cx.t("front.axleFit"))
+                    .open(if self.review_axle { Some(true) } else { None })
+                    .show(ui, |ui| {
+                        if self.review_axle {
+                            edits.focus = Some("fork_axle_diameter_mm");
+                        }
+                        let diameter =
+                            cx.project.document()["wheels"]["front"]["axle_diameter_mm"].as_f64().unwrap_or(1.);
+                        edits.optional_with_default(
+                            ui,
+                            cx.tr,
+                            &front,
+                            "fork_axle_diameter_mm",
+                            "front.axleDiameter",
+                            diameter,
+                        );
+                        self.review_axle = false;
+                        ui.weak(cx.t("front.axleHelp"));
+                    });
                 ui.collapsing(cx.t("front.suspensionSummary"), |ui| {
                     let previous = if front["suspension"].is_object() { "suspension" } else { "rigid" };
                     let mut fork = Edits::default();

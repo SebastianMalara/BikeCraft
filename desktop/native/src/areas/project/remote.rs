@@ -216,9 +216,11 @@ impl PublicArchive {
                 }
                 Ok(PublicReply::Document(document)) => {
                     match cx.project.engine().preview(&document, "side", cx.project.drawing_language()) {
-                        Ok(_) => {
-                            cx.request(Request::ReplaceProject { document, message: Some(cx.t("project.opened")) })
-                        }
+                        Ok(_) => cx.request(Request::ReplaceProject {
+                            unsaved: false,
+                            document,
+                            message: Some(cx.t("project.opened")),
+                        }),
                         Err(_) => self.error = cx.t("publicArchive.openError"),
                     }
                 }

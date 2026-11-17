@@ -349,6 +349,28 @@ impl Project {
             .unwrap_or_default()
     }
 
+    // Group 4 — new unsaved documents and linked-core recovery, without changing history.
+    pub fn mark_unsaved(&mut self) {
+        self.saved_cursor = None;
+    }
+    pub fn retry_core(&mut self) -> Result<(), String> {
+        let engine = Engine::new()?;
+        engine.preview(self.document(), self.view.id(), &self.language)?;
+        let old = std::mem::replace(&mut self.engine, engine);
+        match self.draw(self.document(), self.view) {
+            Ok(preview) => {
+                self.preview = preview;
+                self.revision += 1;
+                Ok(())
+            }
+            Err(error) => {
+                self.engine = old;
+                Err(error)
+            }
+        }
+    }
+    // End group 4.
+
     pub fn new_project(&mut self, preset: &str) -> Result<(), String> {
         let document = self.engine.run("project.new", json!({ "preset": preset }))?["document"].take();
         self.replace(document, None)

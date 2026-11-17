@@ -161,6 +161,18 @@ impl Area for Components {
         }
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        // Group 4 — project-review fork axle destination.
+        if let Request::OpenWith { id, payload } = request {
+            if id == "component-focus" {
+                if ordinary_tools(cx.project.document()) && payload["field"] == "fork_axle_diameter_mm" {
+                    self.open = true;
+                    self.focus = Some(Section::Cockpit);
+                    self.cockpit.reveal_axle();
+                }
+                return true;
+            }
+        }
+
         let Request::Open(id) = request else { return false };
         if !ordinary_tools(cx.project.document()) && ordinary_request(id) {
             cx.fail(cx.t("special.catalog.active"));

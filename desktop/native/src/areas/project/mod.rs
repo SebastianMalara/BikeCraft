@@ -16,7 +16,7 @@ mod connectivity;
 mod diagnostics;
 mod export3d;
 mod family;
-mod files;
+pub(crate) mod files;
 #[allow(dead_code)]
 pub mod handoff;
 mod imports;

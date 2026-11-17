@@ -126,6 +126,8 @@ pub struct Geometry {
     error: String,
     correcting: Option<&'static str>,
     focus_invalid: bool,
+    task_focus: bool,
+    in_correction: bool,
 }
 
 impl Area for Geometry {
@@ -133,17 +135,77 @@ impl Area for Geometry {
         "geometry"
     }
 
+    // Group 4 — shell recovery and direct task/review navigation.
+    fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        if let Request::OpenWith { id, payload } = request {
+            if id == "geometry-focus" {
+                if let Some(field) = payload["field"]
+                    .as_str()
+                    .and_then(|field| GROUPS.iter().flat_map(|(_, keys)| *keys).copied().find(|key| *key == field))
+                {
+                    self.correcting = Some(field);
+                    self.focus_invalid = true;
+                }
+                return true;
+            }
+            if id == "geometry-draft" {
+                if let Some(field) = payload["field"]
+                    .as_str()
+                    .and_then(|field| GROUPS.iter().flat_map(|(_, keys)| *keys).copied().find(|key| *key == field))
+                {
+                    let text = payload["text"].as_str().unwrap_or_default().to_string();
+                    self.drafts.insert(field, text.clone());
+                    match parse_input(&text) {
+                        Ok(value) => self.run(Action::Number(field, value), cx),
+                        Err(()) => self.run(Action::Invalid(field), cx),
+                    }
+                    if payload["correct"] == true {
+                        self.run(Action::Correct, cx);
+                    }
+                    if payload["restore"] == true {
+                        self.run(Action::Restore, cx);
+                    }
+                    crate::smoke::proof_result(&json!({"ok":true,"invalid":!self.error.is_empty(),"field":field}));
+                }
+                return true;
+            }
+        }
+        if let Request::Open(id) = request {
+            match id.as_str() {
+                "geometry-task" => self.task_focus = true,
+                "geometry-correct" => self.run(Action::Correct, cx),
+                "geometry-restore" => self.run(Action::Restore, cx),
+                "geometry-retry" => {
+                    if let Some(field) = self.invalid {
+                        let text = self.drafts.get(field).cloned().unwrap_or_default();
+                        match parse_input(&text) {
+                            Ok(value) => self.run(Action::Number(field, value), cx),
+                            Err(()) => self.run(Action::Invalid(field), cx),
+                        }
+                    } else {
+                        let result = cx.project.retry_core();
+                        cx.report(result, None);
+                    }
+                }
+                _ => return false,
+            }
+            return true;
+        }
+        false
+    }
     fn panels(&self) -> &[Panel] {
         &[Panel::Geometry, Panel::Tubes, Panel::Wheels, Panel::Cockpit]
     }
 
     fn poll(&mut self, cx: &mut Cx) {
         self.observe(cx.project.generation(), cx.project.revision(), &cx.project.preview()["controls"]);
+        self.publish_recovery(cx);
     }
 
     fn project_replaced(&mut self, _cx: &mut Cx) {
         self.seen = None;
         self.restore();
+        crate::area::publish_editor_recovery(_cx.egui, None);
     }
 
     fn panel(&mut self, panel: Panel, ui: &mut egui::Ui, cx: &mut Cx) {
@@ -178,7 +240,9 @@ impl Area for Geometry {
             .default_width(420.0)
             .show(cx.egui, |ui| {
                 ui.colored_label(ui.visuals().error_fg_color, &self.error);
+                self.in_correction = true;
                 self.field_ui(ui, cx.tr, &sheet, key, &mut actions);
+                self.in_correction = false;
                 if ui.button(cx.t("inspector.restore")).clicked() {
                     actions.push(Action::Restore);
                 }
@@ -236,6 +300,19 @@ impl Area for Geometry {
 }
 
 impl Geometry {
+    fn publish_recovery(&self, cx: &Cx) {
+        crate::area::publish_editor_recovery(
+            cx.egui,
+            if self.error.is_empty() {
+                None
+            } else {
+                Some(crate::area::EditorRecovery {
+                    field: self.invalid.map(str::to_string),
+                    message: self.error.clone(),
+                })
+            },
+        );
+    }
     fn restore(&mut self) {
         self.drafts.clear();
         self.editing = None;
@@ -266,7 +343,7 @@ impl Geometry {
         }
         match self.seen {
             Some((seen, _)) if seen == generation => {
-                if !self.error.is_empty() {
+                if !self.error.is_empty() && self.controls != *controls {
                     self.restore();
                 }
                 if let Some(deltas) = derived_deltas(&self.controls, controls) {
@@ -372,6 +449,7 @@ impl Geometry {
             Action::HandContact => cx.request(Request::Open(HAND_CONTACT.into())),
             Action::EndGesture => cx.project.end_gesture(),
         }
+        self.publish_recovery(cx);
     }
 
     fn geometry_panel(&mut self, ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, actions: &mut Vec<Action>) {
@@ -415,14 +493,23 @@ impl Geometry {
             if *group == "position" && sheet.hand_contact && ui.link(tr.t("geometry.review.handContact")).clicked() {
                 actions.push(Action::HandContact);
             }
-            egui::CollapsingHeader::new(tr.t("geometry.advanced")).id_salt(("geometry-advanced", *group)).show(
-                ui,
-                |ui| {
+            egui::CollapsingHeader::new(tr.t("geometry.advanced"))
+                .id_salt(("geometry-advanced", *group))
+                .open(if self.task_focus && *group == "position" { Some(true) } else { None })
+                .show(ui, |ui| {
                     for (selector, options, selected, help) in
                         sheet.choices.iter().filter(|(selector, ..)| selector.group() == *group)
                     {
                         ui.add_enabled_ui(!sheet.applied_special && self.error.is_empty(), |ui| {
-                            mode_selector(ui, tr, *selector, options, selected, help, actions)
+                            let response = mode_selector(ui, tr, *selector, options, selected, help, actions);
+                            if self.task_focus && *selector == Selector::Front {
+                                response.request_focus();
+                                response.scroll_to_me_animation(
+                                    Some(egui::Align::Center),
+                                    egui::style::ScrollAnimation::none(),
+                                );
+                                self.task_focus = false;
+                            }
                         });
                     }
                     for key in keys.iter().filter(|key| model::paired_field(key) && section_of(key) == *group) {
@@ -438,8 +525,7 @@ impl Geometry {
                             ui.label(format!("• {row}"));
                         }
                     }
-                },
-            );
+                });
         }
         ui.add_space(10.0);
         results(ui, cx);
@@ -527,7 +613,7 @@ impl Geometry {
                 edit = edit.text_color(ui.visuals().error_fg_color);
             }
             let mut response = ui.add(edit).labelled_by(name.id);
-            if self.focus_invalid && self.correcting == Some(key) && ui.layer_id().order == egui::Order::Middle {
+            if self.focus_invalid && self.correcting == Some(key) && self.in_correction {
                 response.request_focus();
                 self.focus_invalid = false;
             }
@@ -644,10 +730,10 @@ fn mode_selector(
     selected: &str,
     help: &str,
     actions: &mut Vec<Action>,
-) {
+) -> egui::Response {
     ui.label(tr.t(selector.key().1));
     let shown = options.iter().find(|(value, ..)| *value == selected).map(|(_, label, _)| label.clone());
-    egui::ComboBox::from_id_salt(("mode", selector.key().0))
+    let response = egui::ComboBox::from_id_salt(("mode", selector.key().0))
         .width(ui.available_width().min(300.0))
         .selected_text(shown.unwrap_or_else(|| selected.to_string()))
         .show_ui(ui, |ui| {
@@ -660,6 +746,7 @@ fn mode_selector(
         });
     ui.weak(help);
     ui.add_space(4.0);
+    response.response
 }
 
 /// Studio's board metrics and ground dimensions (`syncBoardMetrics`), then project checks.
@@ -706,16 +793,6 @@ fn results(ui: &mut egui::Ui, cx: &Cx) {
         ui.weak(tr.t("metrics.groundHelp"));
         ui.weak(tr.t("metrics.groundDefinitions"));
     });
-    let findings = preview["project_review"]["findings"].as_array().cloned().unwrap_or_default();
-    if !findings.is_empty() {
-        ui.add_space(10.0);
-        ui.strong(tr.t("desktop.checks"));
-        for finding in findings {
-            if let Some(text) = finding["message"].as_str() {
-                ui.label(text);
-            }
-        }
-    }
 }
 
 #[cfg(test)]

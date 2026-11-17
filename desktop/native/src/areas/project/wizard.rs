@@ -295,6 +295,7 @@ impl Area for Wizard {
                                 return;
                             }
                             cx.request(Request::ReplaceProject {
+                                unsaved: true,
                                 document: result["document"].clone(),
                                 message: Some(cx.t("project.created")),
                             });

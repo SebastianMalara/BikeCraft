@@ -132,7 +132,7 @@ impl Rear {
             }
         }
     }
-    fn selection(&self, ui: &mut egui::Ui, cx: &Cx) {
+    fn selection(&mut self, ui: &mut egui::Ui, cx: &Cx) {
         let rear = &cx.project.preview()["rear_triangle"];
         let role = m::PARTS[self.selected];
         let bridge = &rear["bridges"][role];
@@ -197,39 +197,51 @@ impl Rear {
             let rows: Vec<_> =
                 report["rows"].as_array().into_iter().flatten().filter(|row| row["stay_id"] == role).collect();
             if !rows.is_empty() {
-                egui::CollapsingHeader::new(tr.t("rear.clearance.title")).id_salt("rear-clearances").show(ui, |ui| {
-                    ui.weak(tr.t("rear.clearance.help"));
-                    for row in rows {
-                        ui.strong(target(row, tr));
-                        let state = match row["status"].as_str() {
-                            Some("clear") => "rear.state.clear",
-                            Some("overlap") => "rear.state.overlap",
-                            Some("inconclusive") => "rear.state.inconclusive",
-                            _ => "rear.state.unknown",
-                        };
-                        let interval = if row["lower_mm"].is_number() && row["upper_mm"].is_number() {
-                            tr.f(
-                                "rear.clearance.interval",
-                                &[("lower", &mm(tr, &row["lower_mm"])), ("upper", &mm(tr, &row["upper_mm"]))],
-                            )
-                        } else {
-                            String::new()
-                        };
-                        ui.label(format!("{}{interval}", tr.t(state)));
-                        if let Some(point) = row["witness_center_mm"]
-                            .as_array()
-                            .filter(|p| p.len() == 3 && p.iter().all(Value::is_number))
-                        {
-                            let text = point
-                                .iter()
-                                .zip(["X", "Y", "Z"])
-                                .map(|(n, axis)| format!("{axis} {}", mm(tr, n)))
-                                .collect::<Vec<_>>()
-                                .join(" · ");
-                            ui.weak(tr.f("rear.clearance.witness", &[("point", &text)]));
+                let response = egui::CollapsingHeader::new(tr.t("rear.clearance.title"))
+                    .id_salt("rear-clearances")
+                    .open(if self.reveal.contains("rear-clearances") { Some(true) } else { None })
+                    .show(ui, |ui| {
+                        ui.weak(tr.t("rear.clearance.help"));
+                        for row in rows {
+                            ui.strong(target(row, tr));
+                            let state = match row["status"].as_str() {
+                                Some("clear") => "rear.state.clear",
+                                Some("overlap") => "rear.state.overlap",
+                                Some("inconclusive") => "rear.state.inconclusive",
+                                _ => "rear.state.unknown",
+                            };
+                            let interval = if row["lower_mm"].is_number() && row["upper_mm"].is_number() {
+                                tr.f(
+                                    "rear.clearance.interval",
+                                    &[("lower", &mm(tr, &row["lower_mm"])), ("upper", &mm(tr, &row["upper_mm"]))],
+                                )
+                            } else {
+                                String::new()
+                            };
+                            ui.label(format!("{}{interval}", tr.t(state)));
+                            if let Some(point) = row["witness_center_mm"]
+                                .as_array()
+                                .filter(|p| p.len() == 3 && p.iter().all(Value::is_number))
+                            {
+                                let text = point
+                                    .iter()
+                                    .zip(["X", "Y", "Z"])
+                                    .map(|(n, axis)| format!("{axis} {}", mm(tr, n)))
+                                    .collect::<Vec<_>>()
+                                    .join(" · ");
+                                ui.weak(tr.f("rear.clearance.witness", &[("point", &text)]));
+                            }
                         }
+                    });
+                if self.reveal.contains("rear-clearances") {
+                    response
+                        .header_response
+                        .scroll_to_me_animation(Some(egui::Align::Center), egui::style::ScrollAnimation::none());
+                    if ui.clip_rect().contains_rect(response.header_response.rect) {
+                        response.header_response.request_focus();
+                        self.reveal.remove("rear-clearances");
                     }
-                });
+                }
             }
         } else {
             ui.label(dimension(
@@ -681,6 +693,20 @@ impl Area for Rear {
         *self = Self::default();
     }
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        // Group 4 — reveal the exact review member and its nominal clearances.
+        if let Request::OpenWith { id, payload } = request {
+            if id == "rear-review" {
+                if let Some(index) = payload["part"].as_str().and_then(|p| m::PARTS.iter().position(|part| *part == p))
+                {
+                    self.selected = index;
+                    self.active = true;
+                    self.panel_visible = true;
+                    self.reveal.insert("rear-clearances");
+                }
+                return true;
+            }
+        }
+
         if matches!(request,Request::Open(id) if id=="rear-triangle") {
             self.edit(cx);
             true

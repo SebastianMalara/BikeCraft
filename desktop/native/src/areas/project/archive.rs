@@ -180,9 +180,11 @@ impl Area for Archive {
                     self.page(page, false, cx);
                     self.status = status;
                 }
-                Ok(Outcome::Document(document, Purpose::Open)) => {
-                    cx.request(Request::ReplaceProject { document, message: Some(cx.t("archive.opened")) })
-                }
+                Ok(Outcome::Document(document, Purpose::Open)) => cx.request(Request::ReplaceProject {
+                    unsaved: false,
+                    document,
+                    message: Some(cx.t("archive.opened")),
+                }),
                 Ok(Outcome::Document(document, Purpose::Share(revision))) => {
                     super::handoff::offer_share(cx.egui, super::handoff::ArchiveReference { document, revision });
                     self.open = false;

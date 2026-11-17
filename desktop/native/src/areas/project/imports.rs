@@ -326,6 +326,7 @@ impl Imports {
         }
         if ui.button(cx.t(if cx.project.is_modified() { "import.discardApply" } else { "import.apply" })).clicked() {
             cx.request(Request::ReplaceProject {
+                unsaved: true,
                 document: result["document"].clone(),
                 message: Some(cx.t(if candidate.format == Format::Bcad {
                     "project.bcadImported"

@@ -749,6 +749,7 @@ impl Area for BikeWizard {
                             }
                             self.replacement = Some(result["document"].clone());
                             cx.request(Request::ReplaceProject {
+                                unsaved: true,
                                 document: result["document"].clone(),
                                 message: Some(cx.t("project.created")),
                             });

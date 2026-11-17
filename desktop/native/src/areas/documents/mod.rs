@@ -102,6 +102,21 @@ impl Area for Documents {
             self.open_export(cx);
         }
         self.detached.entry(ui, cx);
+        // Group 4 — keep the enabled menu group together when the shared bar wraps.
+        let menu_width = ui
+            .painter()
+            .layout_no_wrap(
+                cx.t("steering.gif"),
+                egui::TextStyle::Button.resolve(ui.style()),
+                ui.visuals().text_color(),
+            )
+            .size()
+            .x
+            + ui.spacing().button_padding.x * 2.
+            + ui.spacing().icon_width;
+        if ui.available_size_before_wrap().x < menu_width {
+            ui.end_row();
+        }
         ui.add_enabled_ui(availability::ordinary(cx.project.document()), |ui| {
             ui.menu_button(cx.t("steering.gif"), |ui| {
                 if ui.button(cx.t("steering.gif")).clicked() {
@@ -232,6 +247,12 @@ impl Area for Documents {
     }
 
     fn handle(&mut self, request: &Request, cx: &mut Cx) -> bool {
+        // Group 4 — shell's accessible drawing navigation.
+        if matches!(request,Request::Open(id)if id=="focus-drawing-canvas") {
+            self.canvas.focus_requested = true;
+            return true;
+        }
+
         if let Request::OpenWith { id, payload } = request {
             if ["sheet", "drawing-parts"].contains(&id.as_str()) && availability::ordinary(cx.project.document()) {
                 crate::areas::project::handoff::offer_view_template(

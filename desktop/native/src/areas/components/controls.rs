@@ -44,13 +44,34 @@ impl Edits {
         });
     }
     pub fn optional(&mut self, ui: &mut egui::Ui, tr: &I18n, current: &Value, key: &str, label: &str) {
+        self.optional_with_default(ui, tr, current, key, label, 1.);
+    }
+    // Group 4 — a newly declared fork axle starts at the mounted wheel's nominal diameter.
+    pub fn optional_with_default(
+        &mut self,
+        ui: &mut egui::Ui,
+        tr: &I18n,
+        current: &Value,
+        key: &str,
+        label: &str,
+        default: f64,
+    ) {
         let mut known = current[key].is_number();
-        if ui.checkbox(&mut known, tr.t(label)).changed() {
-            self.changes.insert(key.into(), if known { json!(1.0) } else { Value::Null });
+        let response = ui.checkbox(&mut known, tr.t(label));
+        if self.focus == Some(key) {
+            response.request_focus();
+            response.scroll_to_me_animation(Some(egui::Align::Center), egui::style::ScrollAnimation::none());
+        }
+        if response.changed() {
+            self.changes.insert(key.into(), if known { json!(default) } else { Value::Null });
             self.ended = true;
         }
         if known {
-            self.number(ui, tr, current, key, label);
+            let mut candidate = current.clone();
+            if !candidate[key].is_number() {
+                candidate[key] = json!(default);
+            }
+            self.number(ui, tr, &candidate, key, label);
         } else {
             ui.weak(tr.t("common.absent"));
         }

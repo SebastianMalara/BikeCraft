@@ -7,6 +7,7 @@ use bikecraft_presentation::PlanChainline;
 use eframe::egui::{self, Color32, Key, Pos2, Rect, Sense, Vec2};
 
 pub struct Canvas {
+    pub(crate) focus_requested: bool,
     renderer: Renderer,
     texture: Option<(egui::TextureHandle, u64, u32)>,
     cameras: [Option<Camera>; 3],
@@ -25,6 +26,7 @@ pub struct Canvas {
 impl Default for Canvas {
     fn default() -> Self {
         Self {
+            focus_requested: false,
             renderer: Renderer::new(),
             texture: None,
             cameras: [None; 3],
@@ -254,8 +256,9 @@ impl Canvas {
             self.locked_scale = Some(camera.fit_scale(extent));
         }
         camera.lock_scale(extent, self.locked_scale);
-        if response.clicked() {
+        if response.clicked() || self.focus_requested {
             response.request_focus();
+            self.focus_requested = false;
         }
         if let Some(pointer) = response.hover_pos() {
             // One Studio step per actual wheel event, never per smoothing frame.
