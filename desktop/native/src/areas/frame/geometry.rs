@@ -68,6 +68,7 @@ struct Sheet {
     frame_locked: bool,
     wheels_mounted: bool,
     hand_contact: bool,
+    applied_special: bool,
 }
 
 impl Sheet {
@@ -93,6 +94,7 @@ impl Sheet {
             deltas: ["position", "rear"].map(|group| (group, delta_rows(deltas, group, &s, tr))),
             frame_locked: s.constraints.frame_locked,
             hand_contact: s.hand_contact_visible(),
+            applied_special: s.applied_special(),
             wheels_mounted: cx.project.document().get("wheels").is_some_and(|wheels| !wheels.is_null()),
         }
     }
@@ -300,9 +302,16 @@ impl Geometry {
 
     fn geometry_panel(&mut self, ui: &mut egui::Ui, cx: &Cx, sheet: &Sheet, actions: &mut Vec<Action>) {
         let tr = cx.tr;
+        if sheet.applied_special {
+            ui.label(tr.t("special.catalog.active"));
+        }
         let lock = if sheet.frame_locked { "inspector.unlock" } else { "inspector.lock" };
         let text = format!("{} {}", if sheet.frame_locked { "🔒" } else { "🔓" }, tr.t(lock));
-        if ui.add(egui::Button::selectable(sheet.frame_locked, text)).on_hover_text(tr.t(lock)).clicked() {
+        if ui
+            .add_enabled(!sheet.applied_special, egui::Button::selectable(sheet.frame_locked, text))
+            .on_hover_text(tr.t(lock))
+            .clicked()
+        {
             actions.push(Action::FrameLock);
         }
         for (group, keys) in &GROUPS[..2] {
@@ -324,7 +333,9 @@ impl Geometry {
                     for (selector, options, selected, help) in
                         sheet.choices.iter().filter(|(selector, ..)| selector.group() == *group)
                     {
-                        mode_selector(ui, tr, *selector, options, selected, help, actions);
+                        ui.add_enabled_ui(!sheet.applied_special, |ui| {
+                            mode_selector(ui, tr, *selector, options, selected, help, actions)
+                        });
                     }
                     for key in keys.iter().filter(|key| model::paired_field(key) && section_of(key) == *group) {
                         if sheet.field(key).calculated {

@@ -9,6 +9,11 @@ pub fn frame(document: &Value) -> &Value {
     document.get("frame").unwrap_or(document)
 }
 
+pub fn can_edit(cx: &Cx, field: &str) -> bool {
+    let snapshot = Snapshot::new(cx.project.preview(), cx.project.document());
+    !snapshot.applied_special() && !snapshot.constraints.frame_field_locked(field)
+}
+
 pub fn number(ui: &mut egui::Ui, tr: &I18n, key: &str, value: &mut f64) {
     ui.horizontal(|ui| {
         let label = ui.label(tr.t(key));
@@ -72,8 +77,6 @@ pub fn member_label(id: &str, tr: &I18n) -> String {
         "rear_dropout_left" => "rear.part.dropout_left",
         "rear_dropout_drive" => "rear.part.dropout_drive",
         "bb" => "shop.pointLabels.bb_center",
-        "head_bottom" => "shop.pointLabels.head_lower",
-        "head_top" => "shop.pointLabels.head_upper",
         "seat_top" => "shop.pointLabels.seat_top",
         "rear_axle" => "annotation.datum.rear_axle",
         "rear_dropout_reference_left" => "shop.pointLabels.dropout_left_reference",

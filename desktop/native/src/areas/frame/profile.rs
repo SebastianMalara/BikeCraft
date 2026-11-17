@@ -124,7 +124,11 @@ impl Draft {
         let Some((index, fraction)) = interval(&positions) else { return };
         self.bends.insert(
             index,
-            Bend { fraction, offset_mm: if self.bends.len() % 2 == 0 { 15.0 } else { -15.0 }, radius_mm: 40.0 },
+            Bend {
+                fraction,
+                offset_mm: if self.bends.len().is_multiple_of(2) { 15.0 } else { -15.0 },
+                radius_mm: 40.0,
+            },
         );
     }
     pub fn value(&self) -> Result<Value, &'static str> {
