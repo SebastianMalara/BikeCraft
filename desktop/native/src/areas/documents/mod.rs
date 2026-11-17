@@ -9,8 +9,10 @@ mod construction;
 mod detached;
 mod export;
 mod family;
+mod fonts;
 mod metrics;
 mod parts;
+mod photo;
 mod proof;
 mod sheets;
 #[cfg(test)]
@@ -152,6 +154,7 @@ impl Area for Documents {
     }
 
     fn poll(&mut self, cx: &mut Cx) {
+        fonts::install(cx.egui);
         let panel = proof::panel();
         if panel.is_some() {
             self.proof_frames = self.proof_frames.saturating_add(1);

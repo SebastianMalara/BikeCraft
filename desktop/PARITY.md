@@ -83,7 +83,7 @@ capabilities: only tandem/long john carry `special_frame` and lock ordinary tool
 | Ground metrics block | `#ground-metrics` | partial: all five readouts/help tested and captured (`build/documents-parity/screenshots/ground-final.native.png`); UCI/lean use `Request::Open("uci"/"lean")`, disabled for applied specials; destination handlers still missing in area 2 | area 2 UCI/lean handlers |
 | Detached drawing window | `detached-drawing.js` | done: one independent read-only native viewport follows framing, projection, language and visibility; show/close/reopen and safe SVG-copy logic tested; real child-window capture `build/documents-parity/screenshots/detached-child.detached.png` | egui deferred viewport |
 | Annotations (dimensions and notes, pick on drawing) | `annotations.js`, `#annotation-dialog` | done: six kinds, edit/remove, fixed/datum anchors, missing-datum labels, limits/errors, picker and click-to-edit through core `project.annotations`; undo/atomic-error/40-item/coordinate-rounding and real rendered-note click tests pass; live editor/picker `build/documents-parity/screenshots/annotations{,-picker}.native.png` | core `project.annotations` |
-| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | partial: capture/import revision, alignment, opacity, dimensions/CSV, evidence and actual morph GIF implemented/tested; real window `build/documents-parity/screenshots/comparison-differences.native.png`. Undo-history getter and archive/draft routing still need integration; local photo decode/calibration-template UI waits for approval of image/sha2 direct dependencies (proposal in `build/documents-parity/photo-dependencies-proposal.patch`) | presentation `comparison`, `calibrate_photo`, `morph` + sheet-pdf GIF; shared history getter |
+| Comparison: revisions, history, photo overlay with calibration, differences, evidence, morph GIF | `drawing-comparison.js`, `#comparison-dialog` | done: revision capture/JSON import, read-only session undo history, four alignment anchors, opacity, dimensions/CSV, translated evidence and morph GIF; local JPEG/PNG/WebP (including EXIF orientation), A/B picking, datum/manual X/Z calibration and SHA-256-matched templates with Studio limits/atomic failures implemented and tested. Six-language photo forms and live `build/documents-parity/screenshots/comparison-{history,photo,photo-picker,photo-fields,photo-template}.native.png`; archive comparison launcher remains area 5's separate integration task below | presentation `comparison`, `calibrate_photo`, `morph`; `Project::undo_documents`; sheet-pdf GIF |
 | Sheet to scale: paper, scale, title block, grid, PDF, image, multi-project PDF, ZIP batch | `drawing-sheet.js`, `#sheet-dialog` | done: paper/orientation/auto or explicit scale/units/title/subtitle/language/font/grid and preference defaults; SVG/PDF/raster, immutable ordered collection, shallow JSON folders, atomic imports/20-page limit and cancelled writes implemented/tested. Six-language modal tests and live settings/three-project collection (`build/documents-parity/screenshots/sheet-{settings,batch}.native.png`); Poppler verifies three PDF pages/text, ZIP CRC passes | presentation `sheet` + `bikecraft-sheet-pdf` (rlib) |
 | Drawing export: SVG, DXF, PNG/JPG/BMP | `drawing-export.js` | done: modal, immutable snapshots, whole/viewport limits, all encoders and six-language UI tested; close/reopen discards stale writes; real-window dialog and disabled over-limit export captured (`build/documents-parity/screenshots/export{,-limit}.native.png`) | presentation `dxf_source`, sheet-pdf `dxf`, `raster` |
 | Construction table CSV (choose columns, other projects) | `construction-export.js` | done: column groups/defaults/preferences, current/additional projects, shallow folders, English locale order, file/count/byte limits, translated file/field errors and cancelled-write protection tested; real window captured columns and a three-project CSV export, independently checked as header + three rows × ten columns (`build/documents-parity/screenshots/construction-{fields,files}.native.png`) | presentation `construction` |
@@ -464,32 +464,38 @@ parity work, even when the implemented subset builds and passes tests:
   Still missing: accessories/boss access, cables/routes/steering, cargo/bags/
   templates/rack loads, mass/CoG/support/load editors and reports, and the
   component library.
-- **Area 4 — documents:** views with mounted-cockpit gate, per-view camera,
-  zoom/pan/fit/scale controls, ground/chainline metrics and SVG/DXF/PNG/JPG/BMP
-  export path are implemented; the PDF encoder/browser-adapter split is kept.
-  Real-window proof in `build/documents-parity/screenshots/` covers cockpit,
-  cameras, active/mean chainlines, export/size limit, CSV, family gates and the
-  independent detached viewport. Direct shell-child launches work; do not use
-  copied app bundles/LaunchServices for these captures. Export close/reopen
-  discards stale writes. Local fast-release checks: 141 tests pass, 4 runtime
-  tests ignored, build/clippy pass. Visibility groups/profiles/defaults and wheel
-  details are implemented and captured, but remain partial: area 2 picking must
-  receive the filtered SVG and its local revision through a coordinated shared
-  display-projection contract. Hidden geometry handles do not suppress other
-  areas' picking. No shared Rust files or messages were changed in this round.
-  Annotations and sheets/PDF/raster/batch ZIP now have tests and live proof;
-  preferences for the sheet are consumed. Revision/delta/evidence/morph UI,
-  GIF controls/encoders and the applied-family side/cargo-plan viewer are also
-  implemented and captured, but remain partial pending the integration boundaries
-  below. Remaining area rows: visibility picking, rider view, UCI/lean destinations,
-  full comparison/photo/history, unsaved-study GIF context and family-study pose.
-  The photo part needs approval before adding direct image/sha2 dependencies;
-  manifests/locks remain untouched. Independent export evidence is under
+- **Area 4 — documents:** 12 of 17 rows are done. Views with mounted-cockpit
+  gate, per-view camera, zoom/pan/fit/scale, chainline dimensions, detached
+  viewport, annotations, drawing/CSV exports, sheets/PDF/raster/batch ZIP and
+  standalone revision/history/photo comparison have tests and real-window proof.
+  The PDF encoder/browser-adapter split is kept. Local fast-release checks:
+  151 tests pass, 4 runtime tests ignored, build/clippy pass. Evidence is under
+  `build/documents-parity/screenshots/`; direct shell-child launches with
+  `BIKECRAFT_NATIVE_SCREENSHOT` work (two initial automatic captures stalled,
+  Cua captured those windows; subsequent direct launches saved native PNGs and
+  exited normally). No copied app bundles or LaunchServices were used.
+  Export close/reopen discards stale writes; sheet defaults consume preferences.
+  Comparison now includes local JPEG/PNG/WebP decoding with original-byte
+  SHA-256 identity, EXIF orientation, two-point datum/manual calibration,
+  matching import/export templates and a bounded read-only undo-history snapshot.
+  Photo failures preserve the prior image/calibration/template/opacity; closing
+  during decode ignores the late result. English and five other languages are
+  tested. Photo proof uses a generated local raster fixture, not a real camera
+  photograph. `comparison-{photo,photo-picker,photo-fields,photo-template,history}.native.png`
+  show the real controls. The native arrow glyph issue is fixed by appending the
+  existing DejaVu font as a fallback, without replacing installed UI fonts;
+  `family-labels.native.png` shows both attachment arrows and connectivity arrows.
+  Shared changes in this round are only the approved marked image/sha2 manifest
+  block, five lockfile dependency lines (no package/version changes), and the
+  marked `Project::undo_documents` getter. No message catalogue changes.
+  Remaining partial rows: visibility picking, rider view, ground-metric UCI/lean
+  destinations, unsaved-study GIF context and family-study pose. The relevant
+  cross-area contracts are below; no additional independent panels remain.
+  Independent export evidence from the previous checkpoint is under
   `build/documents-parity/third-exports/` (Poppler PDF render/text, ZIP CRC and
-  ffprobe steering/rider/morph frame counts). No CI or staged-runtime tests ran.
-  The native connection labels also expose a shared-font issue: the arrow
-  separator appears as a missing glyph in egui captures, although translated
-  member/attachment labels and the SVG/PDF fonts render correctly.
+  ffprobe GIF frame counts). No CI, CAD-host smoke or staged-runtime tests ran
+  in this round; the native proof runs report `runtime_missing` and do not need
+  a host for these linked-core tools.
 
   Pending area-4/area-2 integration contract (not implemented in shared files):
   add `DrawingProjection { svg: std::sync::Arc<str>, revision: u64 }` in `area.rs`
@@ -512,11 +518,15 @@ parity work, even when the implemented subset builds and passes tests:
   coordinator owns the shared type/constructor migration; area 4 owns publishing
   the final projection; area 2 owns consuming it and the hidden-target regression.
 
+  Implemented shared history boundary:
+  `Project::undo_documents(&self) -> Vec<serde_json::Value>` returns cloned undo
+  states, newest first, excluding the current state and redo branch, capped at
+  the existing history limit. Area 4 calls it when opening comparison and uses
+  a selected document only as a read-only reference; tests cover gesture grouping,
+  rejected edits, undo/redo and the history bound.
+
   Other pending documents integration boundaries (no shared implementation here):
-  `Project::undo_documents(&self) -> Vec<serde_json::Value>` should return cloned
-  undo states, newest first, excluding the current state and redo branch, capped
-  at the existing history limit. Area 4 calls it when opening comparison and
-  uses a selected document only as a read-only reference. Area 2 handles IDs
+  Area 2 handles IDs
   `"rider"`, `"uci"`, `"lean"` through the existing `Request::Open(String)`;
   the area-4 callers already exist.
   For unsaved study exports, add one routed request
@@ -529,6 +539,14 @@ parity work, even when the implemented subset builds and passes tests:
   Area 4 owns the read-only drawing and refreshes it from that source, without
   adopting a special project. Until this route lands, GIFs use the stored project
   and the family viewer uses the applied project's resolved graph only.
+  Area 5's archive comparison launcher also needs the routed request:
+  `Request::OpenWith { id: "comparison".into(), payload: {reference: Value,
+  revision: String} }`. Area 5 fetches the chosen archived project and sends it;
+  area 4 validates it with the linked comparison core, forces revision mode and
+  shows `comparison.archiveReference` with its 12-character revision. Closing
+  must return to the existing archive window, without adopting the reference
+  project. This does not block the standalone comparison inventory row; the
+  archive launcher remains tracked by area 5's archive row.
 - **Area 5 — project:** preferences/languages/grid/start view,
   portable named project wizard/drafts, CSV/BCAD import/review and local archive
   save/search/open/download are implemented. Still missing: bike wizard,
