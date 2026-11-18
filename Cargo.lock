@@ -79,8 +79,17 @@ dependencies = [
  "serde_json",
  "ttf-parser",
  "usvg",
- "wasm-bindgen",
  "zip",
+]
+
+[[package]]
+name = "bikecraft-sheet-pdf-wasm"
+version = "0.1.0"
+dependencies = [
+ "bikecraft-sheet-pdf",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

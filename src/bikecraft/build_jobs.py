@@ -6,7 +6,6 @@ explicit retry. Input JSON and job identity remain immutable across attempts.
 """
 import asyncio
 from contextlib import contextmanager
-import fcntl
 import hashlib
 import json
 import math
@@ -21,7 +20,7 @@ import time
 import uuid
 
 from .solidcraft import output_root, _sha256, backend_identity, BuildValidationError
-from . import miters_cad, native_runtime
+from . import file_lock, miters_cad, native_runtime
 from .assembly import load_project
 from .specifications import SpecDocument
 from importlib.resources import files
@@ -86,9 +85,9 @@ class BuildJobs:
     @contextmanager
     def _lock(self):
         with (self.root / '.lock').open('a+') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            file_lock.acquire(lock)
             try: yield
-            finally: fcntl.flock(lock, fcntl.LOCK_UN)
+            finally: file_lock.release(lock)
 
     def _folder(self, job_id):
         if not isinstance(job_id, str) or not ID.fullmatch(job_id): raise JobNotFound('Job non trovato.')
@@ -217,11 +216,11 @@ class BuildJobs:
             # confusing an unrelated process with a reused PID for our worker.
             with (folder / 'worker.lock').open('a+') as worker_lock:
                 try:
-                    fcntl.flock(worker_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    file_lock.acquire(worker_lock, blocking=False)
                 except BlockingIOError:
                     alive = True
                 else:
-                    fcntl.flock(worker_lock, fcntl.LOCK_UN)
+                    file_lock.release(worker_lock)
                     # A freshly spawned worker needs time to acquire the lock.
                     alive = job['status'] in {'queued','cancelling'} and time.time()-job['updated_at'] < 20
                 if not alive:
@@ -496,5 +495,5 @@ if __name__ == '__main__' and len(sys.argv) == 4 and sys.argv[1] == '_worker':
     jobs = BuildJobs(sys.argv[2])
     folder = jobs._folder(sys.argv[3])
     with (folder/'worker.lock').open('a+') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        file_lock.acquire(lock)
         jobs.run_worker(sys.argv[3])

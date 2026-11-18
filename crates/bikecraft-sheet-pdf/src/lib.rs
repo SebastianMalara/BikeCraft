@@ -144,27 +144,6 @@ fn encode_bounded(sheets: &[Sheet], max_mm: f32) -> Result<Vec<u8>, String> {
         .map_err(|_| "Non è stato possibile completare il PDF.".into())
 }
 
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_pdf(sheets_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    let sheets: Vec<Sheet> = serde_json::from_str(sheets_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Elenco tavole PDF non valido."))?;
-    encode(&sheets).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_bag_pdf(sheet_json: &str, a4: bool) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    let sheet: Sheet = serde_json::from_str(sheet_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Sagoma non valida."))?;
-    let pdf = if a4 {
-        encode_bag_a4(&sheet).map(|(bytes, _)| bytes)
-    } else {
-        encode_bag_template(sheet)
-    };
-    pdf.map_err(|e| wasm_bindgen::JsValue::from_str(&e))
-}
-
 #[cfg(test)]
 mod bag_bounds_tests {
     use super::*;

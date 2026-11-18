@@ -6,7 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [dependencies]
 krilla = "=0.8.2"
@@ -21,6 +21,3 @@ roxmltree = "0.21"
 ttf-parser = "0.25"
 serde.workspace = true
 serde_json.workspace = true
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen = "=0.2.106"

@@ -193,19 +193,3 @@ fn bmp(pixmap: &Pixmap, ppm: u32) -> Vec<u8> {
     }
     bytes
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_raster(svg: &str, settings_json: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Settings {
-        format: Format,
-        size: Size,
-    }
-    let settings: Settings = serde_json::from_str(settings_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Impostazioni immagine non valide."))?;
-    encode(svg, settings.format, settings.size)
-        .map(|image| image.bytes)
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}

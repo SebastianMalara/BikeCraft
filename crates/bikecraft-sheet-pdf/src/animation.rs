@@ -86,18 +86,3 @@ pub fn encode(frames: &[String], options: Options) -> Result<Animation, String> 
         frame_count: order.len(),
     })
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_gif(
-    frames_json: &str,
-    settings_json: &str,
-) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    let frames: Vec<String> = serde_json::from_str(frames_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Fotogrammi GIF non validi."))?;
-    let options = serde_json::from_str(settings_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Impostazioni GIF non valide."))?;
-    encode(&frames, options)
-        .map(|gif| gif.bytes)
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}

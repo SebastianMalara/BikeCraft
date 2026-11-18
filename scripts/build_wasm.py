@@ -20,7 +20,7 @@ def build_wasm(output, *, target_dir=None, source_root=None):
     if version != f"wasm-bindgen {VERSION}":
         raise SystemExit(f"Expected wasm-bindgen {VERSION}, got {version}")
     command = ["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown",
-               "-p", "bikecraft-wasm", "-p", "bikecraft-sheet-pdf"]
+               "-p", "bikecraft-wasm", "-p", "bikecraft-sheet-pdf-wasm"]
     target = ROOT / (target_dir if target_dir is not None else Path(os.environ.get("CARGO_TARGET_DIR", "target")))
     if target_dir is not None:
         command.extend(["--target-dir", str(target)])

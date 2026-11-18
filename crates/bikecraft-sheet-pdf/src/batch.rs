@@ -111,18 +111,3 @@ pub fn encode(entries: Vec<Entry>, format: Format) -> Result<Archive, String> {
         manifest,
     })
 }
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn encode_batch(entries_json: &str, format: &str) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
-    let entries = serde_json::from_str(entries_json)
-        .map_err(|_| wasm_bindgen::JsValue::from_str("Elenco tavole dell’archivio non valido."))?;
-    let format = match format {
-        "svg" => Format::Svg,
-        "pdf" => Format::Pdf,
-        _ => return Err(wasm_bindgen::JsValue::from_str("Scegli SVG o PDF.")),
-    };
-    encode(entries, format)
-        .map(|archive| archive.bytes)
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}
