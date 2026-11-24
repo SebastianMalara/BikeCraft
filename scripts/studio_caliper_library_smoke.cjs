@@ -45,14 +45,12 @@ async function exercise(page) {
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const saved=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
   assert.deepEqual(saved.brakes.front.caliper_envelope,doc.brakes.front.caliper_envelope);
-  const drive=page.locator('#panel-wheels');
+  const drive=page.locator('#panel-brakes');
   if (await drive.getAttribute('open')===null) await drive.locator(':scope > summary').press('Enter');
-  const brakes=page.locator('#brake-panel');
-  if (await brakes.getAttribute('open')===null) await brakes.locator(':scope > summary').press('Enter');
   const front=page.locator('#brake-front');
   if (await front.getAttribute('open')===null) await front.locator(':scope > summary').press('Enter');
   await front.getByText('Quote disco e attacco',{exact:true}).press('Enter');
-  const envelope=front.getByText('Inviluppo pinza generico',{exact:true});
+  const envelope=front.locator('#brake-front-caliper > summary');
   await envelope.press('Enter');
   const radial=front.getByLabel('Estensione radiale',{exact:true});
   const editCount=await page.evaluate(() => window.__count);

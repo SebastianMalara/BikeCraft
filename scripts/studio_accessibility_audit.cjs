@@ -7,7 +7,7 @@ const fs = require('node:fs/promises');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const out = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const axePath = process.env.BIKECRAFT_AXE_PATH;
-const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json');
+const {cards, fixture} = require('./studio_mounted_panels_smoke.cjs');
 
 async function audit(page, surface, width, browser) {
   const report = await page.evaluate(() => axe.run(document, {
@@ -63,11 +63,13 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
-      await page.locator('#panel-cockpit > summary').press('Enter');
-      await page.locator('[data-select-front-end="handlebar"]').press('Enter');
-      await page.locator('[data-for="front-end-handlebar_width_mm"]:visible').focus();
-      await record('handlebar-dimensions');
-      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      for (const [id, field] of cards) {
+        await page.locator('#panel-' + id + ' > summary').press('Enter');
+        await page.locator(`[data-for="${field}"]:visible`).focus();
+        await record(id === 'cockpit' ? 'handlebar-dimensions' : 'mounted-' + id);
+        await page.keyboard.press('Escape');
+      }
       const review = page.locator('#review-project-checks');
       await review.waitFor();
       await review.press('Enter');

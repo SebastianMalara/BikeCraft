@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
+const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project', 'panel-brakes', 'panel-seatpost', 'panel-fork', 'panel-headset', 'panel-stem'];
 const selector = '.inspector-section';
 
 function waitUntilReady(page) {
@@ -122,7 +122,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote', 'Freni', 'Forcella', 'Serie sterzo', 'Attacco', 'Manubrio', 'Sella', 'Reggisella', 'Pedivelle e trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const wideLabels = page.viewportSize().width >= 950;
@@ -246,7 +246,6 @@ async function exerciseDimensionCards(page, label) {
   await page.waitForFunction(() => document.querySelector('#drawing').dataset.projection === 'cockpit');
   const afterView = await page.evaluate(() => window.__previewSequence);
   await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
   await assertDimensionAlphabet(selectedCard);
   const help = page.locator('#front-end-handlebar .component-notes');
   assert.equal(await help.isVisible(), false);
@@ -259,12 +258,12 @@ async function exerciseDimensionCards(page, label) {
   assert.match(await help.innerText(), /Componenti generici/);
   for (const [part, field] of [['stem','front-end-stem_length_mm'], ['headset','front-end-spacer_stack_mm'],
       ['fork','field-fork_offset']]) {
-    await page.locator(`[data-select-front-end="${part}"]`).press('Enter');
-    await assertDimensionAlphabet(selectedCard);
+    await openPanel(page, "panel-" + part, "Enter");
+    await assertDimensionAlphabet(page.locator("#panel-" + part));
     await active(field).press('Enter');
     assert.equal(await ownsFocus(page.locator('#'+field)), true);
   }
-  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  await openPanel(page, 'panel-cockpit', 'Enter');
   assert.equal(await page.evaluate(() => window.__previewSequence), afterView, 'Diagram navigation must not edit the project');
   await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
   await assertDimensionAlphabet(selectedCard);
@@ -603,7 +602,7 @@ async function assertNoHorizontalOverflow(page) {
 }
 
 async function exerciseForkSuspension(page, capture = false) {
-  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  await openPanel(page, 'panel-fork', 'Enter');
   const summary = page.getByText('Tipo e sospensione', {exact: true});
   await summary.press('Space');
   const type = page.getByLabel('Tipo di forcella');
@@ -637,8 +636,7 @@ async function exerciseForkSuspension(page, capture = false) {
     await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
       name: saved.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
     }));
-    await openPanel(page, 'panel-cockpit', 'Enter');
-    await page.locator('[data-select-front-end="fork"]').press('Enter');
+    await openPanel(page, 'panel-fork', 'Enter');
     if (!(await type.isVisible())) await summary.press('Space');
     assert.equal(await sag.inputValue(), '12');
   }
@@ -776,7 +774,7 @@ async function exerciseHandlebar(page) {
   const dropWidth = page.locator('#front-end-drop_width_mm');
   const dropFlare = page.locator('#front-end-drop_flare_deg');
   const drawing = page.locator('#drawing svg');
-  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  await openPanel(page, 'panel-cockpit', 'Enter');
   assert.equal(await type.inputValue(), 'flat');
   assert.equal(await flatWidth.isEditable(), true);
   assert.equal(await dropWidth.isVisible(), false);
@@ -831,20 +829,19 @@ async function exerciseHandlebar(page) {
   const dropShoulder = page.locator('[data-front-end="handlebar_left_00"] polyline');
   await clickDrawingStroke(page, dropShoulder, 'line');
   await assertOpenPanel(page, 'panel-cockpit');
-  assert.equal(await page.locator('[data-select-front-end="handlebar"]').getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('#front-end-handlebar_width_mm, #front-end-drop_width_mm').filter({visible:true}).count());
 }
 
 async function exerciseSeating(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Space'));
   await openPanel(page, 'panel-seating', 'Enter');
   const attached = await editAndReadPreview(page, () => page.getByRole('button', { name: 'Aggiungi sella e reggisella' }).press('Enter'));
-  const post = page.getByRole('button', { name: 'Reggisella', exact: true });
-  const saddle = page.getByRole('button', { name: 'Sella', exact: true });
   const kind = page.getByLabel('Tipo di reggisella');
   const compression = page.getByLabel('Compressione (mm)', { exact: true });
   const sideSaddle = page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]');
   assert.equal(attached.document.seating.post_kind, 'rigid');
-  assert.equal(await post.evaluate((button) => document.activeElement === button), true);
+  assert.equal(await page.locator('#seating-saddle_fore_aft_mm').evaluate(el => el === document.activeElement), true);
+  await openPanel(page, 'panel-seatpost', 'Enter');
   assert.equal(await compression.isVisible(), false);
   assert.match(await page.locator('#seating-insertion-status').innerText(), /sconosciuta/);
   assert.equal(await page.locator('#panel-seating details[open]').count(), 0);
@@ -857,14 +854,14 @@ async function exerciseSeating(page) {
   await openPanel(page, 'panel-project');
   await sideSaddle.click();
   await assertOpenPanel(page, 'panel-seating');
-  assert.equal(await saddle.getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('#seating-saddle_tilt_deg').isVisible());
   assert.equal(await sideSaddle.locator('..').evaluate((element) => element.classList.contains('selected-seating')), true);
   const originalSaddle = await sideSaddle.getAttribute('d');
   const tilted = await editAndReadPreview(page, () => page.getByLabel('Inclinazione (°)', { exact: true }).fill('-8'));
   assert.equal(tilted.document.seating.saddle_tilt_deg, -8);
   assert.notEqual(await sideSaddle.getAttribute('d'), originalSaddle);
 
-  await post.press('Space');
+  await openPanel(page, 'panel-seatpost', 'Space');
   const extended = await editAndReadPreview(page, () => kind.selectOption('dropper'));
   assert.equal(extended.document.seating.dropper_travel_mm, 100);
   assert.equal(await compression.isVisible(), true);
@@ -884,7 +881,7 @@ async function exerciseSeating(page) {
     await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
   }
   await page.locator('#seating-insertion_mm[aria-invalid="true"]').waitFor();
-  await assertOpenPanel(page, 'panel-seating');
+  await assertOpenPanel(page, 'panel-seatpost');
   assert.equal(await page.locator('#save').isDisabled(), true);
   assert.equal(await page.locator('#build').isDisabled(), true);
   assert.equal(await page.locator('#seating-error').isVisible(), true);
@@ -923,7 +920,7 @@ async function exerciseSeating(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name: rigidDownload.suggestedFilename(), mimeType: 'application/json', buffer: rigidBytes,
   }));
-  await openPanel(page, 'panel-seating', 'Enter');
+  await openPanel(page, 'panel-seatpost', 'Enter');
   assert.equal(await kind.inputValue(), 'rigid');
   const freshDropper = await editAndReadPreview(page, () => kind.selectOption('dropper'));
   assert.equal(freshDropper.document.seating.dropper_travel_mm, 100);
@@ -1343,7 +1340,7 @@ async function exerciseAnalysisEnglish(page) {
   await lean.getByRole('img',{name:'Front view of tyres, pedals and ground plane'}).waitFor();
   await lean.getByRole('button',{name:'Close',exact:true}).press('Enter');
 
-  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  await openPanel(page, 'panel-fork', 'Enter');
   const forkType = page.getByLabel('Fork type');
   if (!(await forkType.isVisible())) await page.getByText('Type and suspension',{exact:true}).press('Space');
   const fork = await editAndReadPreview(page,() => forkType.selectOption('suspension'));
@@ -3727,11 +3724,11 @@ async function exerciseEquipmentEnglish(page) {
 
   await openPanel(page,'panel-cockpit','Enter');
   await editAndReadPreview(page, () => page.getByRole('button',{name:'Add fork and cockpit',exact:true}).press('Enter'));
-  await page.getByRole('button',{name:'Stem',exact:true}).press('Enter');
+  await openPanel(page,'panel-stem','Enter');
   const stemLength = page.getByRole('spinbutton',{name:'Centre-to-centre length (mm)'});
   const stem = await editAndReadPreview(page, () => stemLength.fill('106'));
   assert.equal(stem.document.front_end.stem_length_mm,106);
-  await page.getByRole('button',{name:'Fork',exact:true}).press('Enter');
+  await openPanel(page,'panel-fork','Enter');
   await page.getByText('Type and suspension',{exact:true}).press('Enter');
   await editAndReadPreview(page, () => page.getByRole('combobox',{name:/^Fork type/}).selectOption('suspension'));
   await page.getByText(/Axle to crown .* Extended/).waitFor();
@@ -3739,11 +3736,12 @@ async function exerciseEquipmentEnglish(page) {
   await openPanel(page,'panel-wheels','Enter');
   await page.getByRole('button',{name:'Front wheel',exact:true}).press('Enter');
   await page.getByRole('spinbutton',{name:'Tyre height',exact:true}).waitFor();
+  await page.locator('[data-wheel-details="front"] details > summary').press('Enter');
   await page.getByText(/BB height above ground.*Fork compression/).waitFor();
 
   await openPanel(page,'panel-seating','Enter');
   await editAndReadPreview(page, () => page.getByRole('button',{name:'Add saddle and seatpost',exact:true}).press('Enter'));
-  await page.getByRole('button',{name:'Seatpost',exact:true}).press('Enter');
+  await openPanel(page,'panel-seatpost','Enter');
   const mounted = await editAndReadPreview(page, () => page.getByRole('combobox',{name:/^Seatpost type/}).selectOption('dropper'));
   await page.getByRole('spinbutton',{name:'Compression (mm)',exact:true}).waitFor();
   await page.getByText('Available insertion depth unknown.',{exact:true}).waitFor();
@@ -3754,7 +3752,7 @@ async function exerciseEquipmentEnglish(page) {
   await page.locator('#preferences-ui-language').selectOption('it');
   await page.locator('#preferences-save').press('Enter');
   await page.locator('#preferences-dialog').waitFor({state:'hidden'});
-  assert.equal(await page.locator('#panel-seating').getAttribute('open'),'');
+  assert.equal(await page.locator('#panel-seatpost').getAttribute('open'),'');
   await page.getByRole('spinbutton',{name:'Compressione (mm)',exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),mounted.document);
 }
@@ -3787,10 +3785,9 @@ async function exerciseDriveEnglish(page) {
   await page.getByText('Chain and belt',{exact:true}).press('Enter');
   await page.getByText(/links · minimum/).waitFor();
 
-  await openPanel(page,'panel-wheels','Enter');
+  await openPanel(page,'panel-brakes','Enter');
   const brakes = page.locator('#brake-panel');
-  await brakes.locator(':scope > summary').press('Enter');
-  await brakes.getByText('Front',{exact:true}).press('Enter');
+  if (!await brakes.locator('#brake-front').evaluate(el => el.open)) await brakes.getByText('Front',{exact:true}).press('Enter');
   await editAndReadPreview(page, () => brakes.getByRole('button',{name:'Add front brake',exact:true}).press('Enter'));
   const front = brakes.locator('#brake-front');
   const changed = await editAndReadPreview(page, () => front.getByRole('spinbutton',{name:'Rotor diameter (mm)'}).fill('180'));
@@ -5735,10 +5732,9 @@ async function exerciseFrontDerailleur(page) {
 }
 
 async function exerciseDiscBrakes(page) {
-  await openPanel(page, 'panel-wheels', 'Enter');
+  await openPanel(page, 'panel-brakes', 'Enter');
   const panel = page.locator('#brake-panel');
-  await panel.locator(':scope > summary').press('Enter');
-  await page.locator('#brake-front > summary').press('Enter');
+  if (!await page.locator('#brake-front').evaluate(el => el.open)) await page.locator('#brake-front > summary').press('Enter');
   const front = page.locator('#brake-toggle-front');
   const added = await editAndReadPreview(page, () => front.press('Enter'));
   assert.equal(added.brakes.sides.front.bolt_spacing_mm, 70);
@@ -5764,7 +5760,7 @@ async function exerciseDiscBrakes(page) {
   await openPanel(page, 'panel-project', 'Enter');
   const rotorOutline = page.locator('[data-brake-part="front_rotor"] circle').first();
   await clickDrawingStroke(page, rotorOutline, 'circle');
-  await assertOpenPanel(page, 'panel-wheels');
+  await assertOpenPanel(page, 'panel-brakes');
   assert.equal(await rotor.inputValue(), '180');
   await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-disc-brakes-mobile.png')});
   const download = page.waitForEvent('download');
@@ -5776,8 +5772,7 @@ async function exerciseDiscBrakes(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.document.brakes, both.document.brakes);
-  await openPanel(page, 'panel-wheels', 'Enter');
-  await panel.locator(':scope > summary').press('Enter');
+  await openPanel(page, 'panel-brakes', 'Enter');
   if (await page.locator('#brake-front').getAttribute('open') === null) {
     await page.locator('#brake-front > summary').press('Enter');
   }
@@ -5787,10 +5782,9 @@ async function exerciseDiscBrakes(page) {
 }
 
 async function exerciseRimBrakes(page) {
-  await openPanel(page, 'panel-wheels', 'Enter');
+  await openPanel(page, 'panel-brakes', 'Enter');
   const panel = page.locator('#brake-panel');
-  assert.equal(await panel.getAttribute('open'), null);
-  await panel.locator(':scope > summary').press('Space');
+  assert.equal(await page.locator('#brake-rear').getAttribute('open'), null);
   const rear = page.locator('#brake-rear');
   await rear.locator(':scope > summary').press('Enter');
   const kind = rear.getByLabel('Tipo freno', {exact: true});
@@ -5822,7 +5816,7 @@ async function exerciseRimBrakes(page) {
   assert.equal(aligned.brakes.sides.rear.pad_rim_alignment, 'within_envelope');
   await openPanel(page, 'panel-project', 'Enter');
   await page.locator('#drawing [data-brake-part="rear_rim_pad_left"] polygon').dispatchEvent('click');
-  await assertOpenPanel(page, 'panel-wheels');
+  await assertOpenPanel(page, 'panel-brakes');
   assert.equal(await spacing.inputValue(), '76');
   await assertNoHorizontalOverflow(page);
   await rear.screenshot({path: path.join(artifacts, 'bikecraft-ux-rim-brakes-mobile.png')});
@@ -5836,8 +5830,7 @@ async function exerciseRimBrakes(page) {
     name: file.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
   assert.deepEqual(reopened.brakes, aligned.brakes);
-  await openPanel(page, 'panel-wheels', 'Enter');
-  await panel.locator(':scope > summary').press('Space');
+  await openPanel(page, 'panel-brakes', 'Enter');
   if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
   const disc = await editAndReadPreview(page, () => kind.selectOption('disc'));
   assert.equal(disc.brakes.sides.rear.bolt_spacing_mm, 34);
@@ -5856,8 +5849,7 @@ async function exerciseRimBrakes(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'freno-ponticello.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(withBridge)),
   }));
-  await openPanel(page,'panel-wheels','Enter');
-  await panel.locator(':scope > summary').press('Space');
+  await openPanel(page,'panel-brakes','Enter');
   if (await rear.getAttribute('open') === null) await rear.locator(':scope > summary').press('Enter');
   const bridge = rear.getByText('Montaggio sul ponticello',{exact:true});
   const bridgePanel = bridge.locator('xpath=..');
@@ -5874,7 +5866,7 @@ async function exerciseRimBrakes(page) {
   await editAndReadPreview(page, () => face.selectOption('negative'));
   await bridgePanel.getByText(/dado e il freno sono sulla stessa faccia/).waitFor();
   await editAndReadPreview(page, () => face.selectOption('positive'));
-  await bridgePanel.getByText('Quote misurate di perno e dado',{exact:true}).press('Enter');
+  await bridgePanel.locator('#brake-hardware > summary').press('Enter');
   const apply = bridgePanel.getByRole('button',{name:'Applica quote perno e dado'});
   await apply.press('Enter');
   await bridgePanel.getByRole('alert').filter({hasText:'Completa tutte le quote'}).waitFor();
@@ -5887,7 +5879,7 @@ async function exerciseRimBrakes(page) {
   ]) {
     await bridgePanel.getByLabel(label,{exact:true}).fill(value);
   }
-  const nutShape = bridgePanel.getByText('Forma 3D del dado',{exact:true});
+  const nutShape = bridgePanel.locator('#brake-nut-shape > summary');
   assert.equal(await nutShape.locator('xpath=..').evaluate(node => node.open),false);
   await nutShape.press('Enter');
   const boreKind = bridgePanel.getByLabel('Tipo di foro nel dado',{exact:true});
@@ -5943,8 +5935,7 @@ async function exerciseHandlebarPosition(page) {
   await assertNoHorizontalOverflow(page);
   await x.locator('xpath=ancestor::section[1]').screenshot({path: path.join(artifacts, 'bikecraft-ux-handlebar-mobile.png')});
 
-  await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.locator('[data-select-front-end="stem"]').press('Enter');
+  await openPanel(page, 'panel-stem', 'Enter');
   const stem = page.locator('#front-end-stem_length_mm');
   const lengthened = await editAndReadPreview(page, () => stem.fill(String(mounted.document.front_end.stem_length_mm + 10)));
   assert.ok(Math.abs(lengthened.controls.handlebar_x - target) < 1e-8);
@@ -5994,8 +5985,7 @@ async function exerciseHandlebarPosition(page) {
   await bb.locator('xpath=ancestor::section[1]').screenshot({path: path.join(artifacts, 'bikecraft-ux-bar-distances-mobile.png')});
   await assertNoHorizontalOverflow(page);
 
-  await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.locator('[data-select-front-end="stem"]').press('Enter');
+  await openPanel(page, 'panel-stem', 'Enter');
   const refitted = await editAndReadPreview(page, () => stem.fill(String(mounted.document.front_end.stem_length_mm + 15)));
   assert.ok(Math.abs(refitted.controls.bb_to_handlebar - directTarget) < 1e-8);
   assert.ok(Math.abs(refitted.controls.saddle_to_handlebar - fitted.controls.saddle_to_handlebar) < 1e-8);
@@ -7542,6 +7532,7 @@ async function exerciseDrawingParts(page) {
   const inspectorRear = page.locator('[data-wheel-details="rear"]').getByRole('checkbox',{name:'Mostra nel disegno'});
   await rear.press('Space');
   assert.equal(await inspectorRear.isChecked(),false);
+  if (!await inspectorRear.isVisible()) await page.locator('[data-wheel-details="rear"] details > summary').press('Enter');
   await inspectorRear.press('Space');
   assert.equal(await rear.isChecked(),true);
   assert.equal(await rearWheel.getAttribute('visibility'),'visible');
@@ -9678,7 +9669,7 @@ async function exerciseOptionalDownTube(page) {
   assert.equal(await entry.evaluate(el => document.activeElement === el), true);
   await openPanel(page,'panel-cockpit','Enter');
   await editAndReadPreview(page, () => page.locator('#attach-front-end').press('Enter'));
-  await page.locator('[data-select-front-end="fork"]').press('Enter');
+  await openPanel(page, 'panel-fork', 'Enter');
   await page.getByText('Tipo e sospensione', {exact:true}).press('Space');
   await editAndReadPreview(page, () => page.getByLabel('Tipo di forcella').selectOption('suspension'));
   assert.equal(await page.locator('#open-fork-travel').isDisabled(), true);
@@ -9869,7 +9860,9 @@ async function exerciseIndependentSeatFit(page) {
   const detail=page.locator('#seating-independent-details');
   assert.equal(await detail.evaluate(el=>el.open),false);
   assert.equal(await page.locator('#seating-fit-x').isDisabled(),true);
+  await openPanel(page,'panel-seatpost','Enter');
   assert.match(await page.locator('#seating-insertion-status').innerText(),/non disponibili/);
+  await openPanel(page,'panel-seating','Enter');
   assert.equal(await page.locator('#seating-position-mode').isDisabled(),true);
   assert.equal(initial.seating.metrics.available_insertion,'unavailable');
   assert.equal(initial.seating.metrics.nominal_seat_bore_mm,null);
@@ -12286,7 +12279,7 @@ async function run() {
     const mounted = await editAndReadPreview(page, () => page.locator('#attach-front-end').click());
     await assertOpenPanel(page, 'panel-cockpit');
     assert.equal(await cockpitView.isEnabled(), true);
-    await page.locator('[data-select-front-end="fork"]').press('Enter');
+    await openPanel(page, 'panel-fork', 'Enter');
     assert.equal(await page.locator('#front-hub-fit').isVisible(), false);
     await page.getByText('Accoppiamento asse e mozzo', {exact: true}).press('Space');
     assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
@@ -12302,7 +12295,7 @@ async function run() {
     await editAndReadPreview(page, () => axle.fill(''));
     assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
     await exerciseForkSuspension(page, true);
-    await page.locator('[data-select-front-end="stem"]').press('Enter');
+    await openPanel(page, 'panel-stem', 'Enter');
     const changedStem = await editAndReadPreview(page, () => page.locator('#front-end-stem_length_mm').fill('95'));
     assert.equal(changedStem.document.front_end.stem_length_mm, 95);
     assertExactPosition(changedStem, pilot);
@@ -12313,8 +12306,8 @@ async function run() {
     assert.equal(await page.locator('[data-select-wheel="front"]').getAttribute('aria-pressed'), 'true');
     const stem = page.locator('[data-front-end="stem_extension"] polyline');
     await clickDrawingStroke(page, stem, 'line');
-    await assertOpenPanel(page, 'panel-cockpit');
-    assert.equal(await page.locator('[data-select-front-end="stem"]').getAttribute('aria-pressed'), 'true');
+    await assertOpenPanel(page, 'panel-stem');
+    assert.equal(await page.locator('#front-end-stem_length_mm').isVisible(), true);
     assert.equal(await page.locator('#front-end-stem_length_mm').inputValue(), '95');
 
     // Delay the worker reply until the user closes the field's section.
@@ -12329,7 +12322,7 @@ async function run() {
       await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
     }
     await page.locator('#front-end-stem_length_mm[aria-invalid="true"]').waitFor();
-    await assertOpenPanel(page, 'panel-cockpit');
+    await assertOpenPanel(page, 'panel-stem');
     assert.equal(await page.locator('#save').isDisabled(), true);
     assert.equal((await page.locator('#drawing svg').evaluate((svg) => svg.outerHTML)).replace(/ aria-disabled="[^"]*"/g, ''), previousDrawing.replace(/ aria-disabled="[^"]*"/g, ''));
     assert.equal(await page.locator('#drawing [data-drag][aria-disabled="false"]').count(), 0);
@@ -12388,13 +12381,12 @@ async function run() {
     await openPanel(page, 'panel-mass', 'Enter');
     await page.getByLabel('Elemento della distinta').selectOption('inventory:rear_wheel');
     assert.match(await page.locator('#mass-item-status').innerText(), /Calcolata/);
-    await openPanel(page, 'panel-seating', 'Enter');
+    await openPanel(page, 'panel-seatpost', 'Enter');
     assert.equal(await page.getByLabel('Tipo di reggisella').inputValue(), 'dropper');
     assert.equal(await page.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
-    await page.getByRole('button', { name: 'Sella', exact: true }).press('Space');
+    await openPanel(page, 'panel-seating', 'Space');
     assert.equal(await page.getByLabel('Inclinazione (°)', { exact: true }).inputValue(), '-8');
-    await openPanel(page, 'panel-cockpit');
-    await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+    await openPanel(page, 'panel-cockpit', 'Enter');
     assert.equal(await page.locator('#front-end-handlebar_kind').inputValue(), 'drop');
     assert.equal(await page.locator('#front-end-drop_flare_deg').inputValue(), '16');
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -12420,13 +12412,12 @@ async function run() {
     await mobile.locator('#file').setInputFiles(upload);
     await waitUntilReady(mobile);
     await assertNoOpenPanels(mobile);
-    await openPanel(mobile, 'panel-seating', 'Enter');
+    await openPanel(mobile, 'panel-seatpost', 'Space');
     const mobilePostKind = mobile.getByLabel('Tipo di reggisella');
-    const mobilePost = mobile.getByRole('button', { name: 'Reggisella', exact: true });
-    await mobilePost.press('Space');
-    await mobile.keyboard.press('Tab');
-    assert.equal(await mobile.getByRole('button', { name: 'Sella', exact: true }).evaluate((button) => button === document.activeElement), true);
-    await mobile.keyboard.press('Tab');
+    const exposureMark = mobile.locator('[data-for="seating-exposed_length_mm"]:visible');
+    await exposureMark.press('Space');
+    assert.equal(await mobile.locator('#seating-exposed_length_mm').evaluate(el => el === document.activeElement), true);
+    await mobile.keyboard.press('Shift+Tab');
     assert.equal(await mobilePostKind.evaluate((select) => select === document.activeElement), true);
     assert.equal(await mobile.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
     await assertNoHorizontalOverflow(mobile);
@@ -12445,7 +12436,6 @@ async function run() {
     await mobile.getByRole('dialog').getByRole('button', { name: 'Annulla' }).press('Space');
     await editAndReadPreview(mobile, () => mobile.locator('[data-view="cockpit"]').press('Space'));
     await openPanel(mobile, 'panel-cockpit', 'Enter');
-    await mobile.locator('[data-select-front-end="handlebar"]').press('Enter');
     await assertNoHorizontalOverflow(mobile);
     await mobile.locator('#front-end-handlebar_kind').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mobile.png') });
