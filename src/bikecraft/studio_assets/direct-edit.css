@@ -6,6 +6,8 @@
   font: .78125rem/1.2 system-ui,sans-serif; pointer-events: none;
 }
 #drawing-tube-card.pinned { pointer-events: auto; }
+#drawing-tube-card .tube-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+#drawing-tube-card .tube-heading strong { margin-inline-end: auto; overflow-wrap: anywhere; }
 #drawing-tube-card dl { display: flex; flex-wrap: wrap; gap: 1px 8px; margin: 1px 0; }
 #drawing-tube-card dl > div { max-width: 100%; overflow-wrap: anywhere; }
 #drawing-tube-card :is(dt,dd) { display: inline; margin: 0; font: inherit; }
@@ -13,7 +15,6 @@
 #drawing-tube-card dd { margin-inline-start: .3em; font-weight: 600; }
 #drawing-tube-card .tube-missing { margin: 1px 0 0; }
 #drawing-tube-card .tube-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
-#drawing-tube-card.pinned .tube-actions { margin-top: 2px; }
 #drawing-tube-card .drawing-bend-actions { display: contents; }
 #drawing-tube-card button { min-height: 24px; padding: 2px 4px; font: inherit; }
 #drawing-tube-card .drawing-bend-actions small { flex-basis: 100%; }

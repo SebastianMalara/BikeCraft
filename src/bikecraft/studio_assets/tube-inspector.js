@@ -64,6 +64,8 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   const title = document.createElement("strong");
   title.id = "drawing-tube-name";
   card.setAttribute("aria-labelledby",title.id);
+  const header = document.createElement("div");
+  header.className = "tube-heading";
   const list = document.createElement("dl");
   const missing = document.createElement("p");
   missing.className = "tube-missing";
@@ -74,7 +76,8 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   const progress = document.createElement("small");
   progress.setAttribute("role","status");
   actions.append(button);
-  card.append(title,progress,list,missing,actions);
+  header.append(title,actions);
+  card.append(header,progress,list,missing);
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
@@ -135,7 +138,9 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     title.textContent = name;
     progress.hidden = !state;
     progress.textContent = state && text(state);
-    button.textContent = directText("edit");
+    button.textContent = directText("editShort");
+    button.title = directText("edit");
+    button.setAttribute("aria-label",button.title);
     button.hidden = !pinned;
     card.classList.toggle("pinned",Boolean(pinned));
     const undefinedFields = [];

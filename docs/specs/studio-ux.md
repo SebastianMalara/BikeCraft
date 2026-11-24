@@ -1466,8 +1466,8 @@ verificare. [Contratto](cargo-envelopes.md#sagoma-salvata-in-scala-11)
 ### Lettura e modifica diretta del telaio
 
 Sul disegno, il passaggio del puntatore su un tubo rivela la scheda di lettura.
-Clic, tocco, Invio o Spazio la fissano. «Modifica nella scheda…» porta al
-componente. Centro-centro, sviluppo e ingombro finito campionato hanno righe
+Clic, tocco, Invio o Spazio la fissano. Nella testata «Modifica» porta alla
+scheda del componente. Centro-centro, sviluppo e ingombro finito campionato hanno righe
 distinte. Le inclinazioni sono quelle delle tangenti orientate dall'inizio alla
 fine del membro rispetto al piano XY del telaio. La scheda mostra i valori disponibili e raccoglie i nomi dei dati mancanti
 in una sola riga «Non definiti», leggibile anche con un lettore di schermo.

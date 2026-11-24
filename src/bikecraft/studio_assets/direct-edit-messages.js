@@ -21,6 +21,7 @@ const copy = {
   inclinations: ["Inclinazioni","Inclinations","Neigungen","Inclinaciones","Inclinaisons","Inclinações"],
   mass: ["Massa","Mass","Masse","Masa","Masse","Massa"],
   angles: ["Inclinazioni iniziale / finale","Start / end inclination","Neigung Anfang / Ende","Inclinación inicial / final","Inclinaison début / fin","Inclinação inicial / final"],
+  editShort: ["Modifica","Edit","Bearbeiten","Editar","Modifier","Editar"],
   edit: ["Modifica nella scheda…","Edit in panel…","Im Bedienfeld bearbeiten…","Editar en el panel…","Modifier dans le panneau…","Editar no painel…"],
   cuts: ["Sgolature","Miters","Gehrungen","Ingletes","Grugeages","Bocas de lobo"],
   wall: ["Spessore e rinforzi","Wall and butting","Wandstärke und Konifizierung","Espesor y conificado","Épaisseur et renforts","Espessura e reforços"],
