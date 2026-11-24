@@ -50,6 +50,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -300,12 +301,18 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--no-deploy", action="store_true", help="all local checks, no publication or live requests")
     mode.add_argument("--live-only", action="store_true", help="only check the live address")
+    parser.add_argument("--privacy-release-date", nargs="?", type=date.fromisoformat,
+                        const=datetime.now(timezone.utc).date(), metavar="YYYY-MM-DD",
+                        help="use the privacy proposal with both policy dates set to this day (default: today UTC)")
     parser.add_argument("--expect-commit", help="refuse unless HEAD starts with this commit")
     parser.add_argument("--token-file", help="file holding the Cloudflare API token")
     parser.add_argument("--account-id", default=os.environ.get("CLOUDFLARE_ACCOUNT_ID"))
     parser.add_argument("--url", default=DEFAULT_URL, help="live address of the Worker")
     parser.add_argument("--python", default=sys.executable, help="Python that can import bikecraft")
     args = parser.parse_args()
+
+    if args.live_only and args.privacy_release_date is not None:
+        parser.error("--privacy-release-date selects a build input and cannot be used with --live-only")
 
     # Bind Python, imports and the native reference to this checkout.
     python = shutil.which(args.python)
@@ -340,16 +347,34 @@ def main() -> int:
                 raise ReleaseError("No Cloudflare account: set CLOUDFLARE_ACCOUNT_ID or pass --account-id.")
 
         step("2. Build from the committed tree")
-        run([args.python, "scripts/build_static_bundle.py", "--build-core", "--build-wasm",
-             "--expect-commit", head], env=python_env)
-        check_clean_tree(head)
-        manifest = publication_check(head)
-        fingerprint = bundle_fingerprint()
-        python_env.update(BIKECRAFT_STATIC_BUNDLE=str(BUNDLE), BIKECRAFT_EXPECT_COMMIT=head)
+        build_command = [args.python, "scripts/build_static_bundle.py", "--build-core", "--build-wasm",
+                         "--expect-commit", head]
+        with tempfile.TemporaryDirectory(prefix="bikecraft-release-privacy-") as directory:
+            if args.privacy_release_date is not None:
+                proposal = ROOT / "docs" / "deploy" / "privacy-config.proposta.json"
+                privacy = json.loads(proposal.read_text(encoding="utf-8"))
+                day = args.privacy_release_date.isoformat()
+                privacy["policy"].update(updated_at=day, effective_at=day)
+                config_path = Path(directory) / "privacy-config.json"
+                config_path.write_text(json.dumps(privacy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                build_command.extend(["--privacy-config", str(config_path)])
+                python_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
+                print(f"Privacy proposal {privacy['policy']['version']} ({privacy['policy']['status']}), "
+                      f"updated and effective {day}", flush=True)
 
-        step("3. Bundle tests")
-        run([args.python, "-m", "pytest", "tests/test_static_bundle.py", "tests/test_privacy_bundle.py",
-             "tests/test_guide_bundle.py", "tests/test_release_online.py", "-q", "-p", "no:cacheprovider"], env=python_env)
+            run(build_command, env=python_env)
+            check_clean_tree(head)
+            manifest = publication_check(head)
+            fingerprint = bundle_fingerprint()
+            bundled_privacy = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
+            logs_enabled = bundled_privacy["hosting"]["logs_enabled"]
+            declared = "null (unconfirmed)" if logs_enabled is None else json.dumps(logs_enabled)
+            print(f"Bundled privacy notice declares hosting.logs_enabled = {declared}", flush=True)
+
+            python_env.update(BIKECRAFT_STATIC_BUNDLE=str(BUNDLE), BIKECRAFT_EXPECT_COMMIT=head)
+            step("3. Bundle tests")
+            run([args.python, "-m", "pytest", "tests/test_static_bundle.py", "tests/test_privacy_bundle.py",
+                 "tests/test_guide_bundle.py", "tests/test_release_online.py", "-q", "-p", "no:cacheprovider"], env=python_env)
 
         step("4. Browser proofs on the bundled static host")
         for script in ("static_bundle_smoke.cjs", "static_language_smoke.cjs",

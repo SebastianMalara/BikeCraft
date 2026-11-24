@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = Path(__import__("os").environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
+BUNDLE = Path(os.environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
 SOURCE_CONFIG = ROOT / "static_demo" / "privacy-config.json"
 
 
@@ -149,8 +150,8 @@ def test_private_bundle_contains_privacy_page_and_draft_notice():
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
     config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
     assert config["policy"]["status"] == "draft"
-    assert config["controller"]["name"] is None
-    assert config["hosting"]["provider"] is None
+    expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
+    assert config == json.loads(expected.read_text(encoding="utf-8"))
     manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["privacy"]["page"] == "privacy.html"
     assert manifest["privacy"]["complete"] is False

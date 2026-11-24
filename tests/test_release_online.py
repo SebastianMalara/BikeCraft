@@ -29,6 +29,7 @@ def make_bundle(release, monkeypatch):
     build = 'b' * 20
     (bundle / 'version.json').write_text(json.dumps({'build_id': build, 'commit': 'a' * 40}))
     (bundle / 'static-demo-config.json').write_text(json.dumps({'build_id': build}))
+    (bundle / 'privacy-config.json').write_text(json.dumps({'hosting': {'logs_enabled': None}}))
     (bundle / 'index.html').write_text(f'<meta name="bikecraft-build" content="{build}">')
     manifest = {'source': {'commit': 'a' * 40, 'tracked_worktree_clean': True},
                 'build_id': build, 'privacy': {'complete': True}, 'files': []}
@@ -119,6 +120,31 @@ def test_rollback_uses_latest_active_deployment(release, monkeypatch):
         release.previous_version('secret', 'account')
 
 
+def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsys):
+    head = 'a' * 40
+    monkeypatch.setattr(release, 'check_clean_tree', lambda expected: head)
+    proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
+    proposal.parent.mkdir(parents=True)
+    original = {'policy': {'status': 'draft', 'version': '1.0', 'updated_at': None, 'effective_at': None},
+                'hosting': {'logs_enabled': None}}
+    proposal.write_text(json.dumps(original))
+
+    def check_build(command, **kwargs):
+        assert command[1] == 'scripts/build_static_bundle.py'
+        path = Path(command[command.index('--privacy-config') + 1])
+        assert kwargs['env']['BIKECRAFT_EXPECT_PRIVACY_CONFIG'] == str(path)
+        config = json.loads(path.read_text())
+        assert config == {**original, 'policy': {**original['policy'], 'updated_at': '2027-01-02',
+                                                 'effective_at': '2027-01-02'}}
+        raise release.ReleaseError('stop after checking build input')
+
+    monkeypatch.setattr(release, 'run', check_build)
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', '--privacy-release-date', '2027-01-02'])
+    assert release.main() == 1
+    assert 'stop after checking build input' in capsys.readouterr().err
+    assert json.loads(proposal.read_text()) == original
+
+
 @pytest.mark.parametrize('mode', ['no-deploy', 'live-fails', 'dry-run-mutates'])
 def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
     make_bundle(release, monkeypatch)
@@ -154,6 +180,7 @@ def test_release_flow_and_recovery(release, monkeypatch, capsys, mode):
     assert '--build-core' in commands[0][0] and '--build-wasm' in commands[0][0]
     assert any('scripts/online_host_parity.cjs' in command for command, _ in commands)
     captured = capsys.readouterr()
+    assert 'hosting.logs_enabled = null (unconfirmed)' in captured.out
     if mode == 'live-fails':
         assert f'Published Worker version {current}' in captured.out
         assert f'rollback {previous}' in captured.out
