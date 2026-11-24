@@ -30,7 +30,7 @@ def test_registry_presets_validate_across_channels():
     reference = execute({'contract_version': 1, 'operation': 'component.library', 'payload': {}})
     assert reference['ok'] and reference['result'] == registry
     families = {family['family'] for family in registry['families']}
-    assert len(families) == 40
+    assert len(families) == 41
     assert {preset['family'] for preset in registry['presets']} == families
     for preset in registry['presets']:
         assert server.component_preset_validate(preset)['preset'] == preset
@@ -50,6 +50,9 @@ def test_registry_presets_validate_across_channels():
             project = server.assembly_drivetrain(project,{})['document']
         if preset['family'] in ('disc_caliper','disc_rotor'):
             project = server.assembly_brakes(project,{'front':{}})['document']
+        if preset['family'] == 'cable_clip':
+            slot = 'cable_clip:clip-a'
+            project = server.assembly_cables(project,{'guides':[{'id':'clip-a','kind':'clip','opening_mm':2}]})['document']
         if preset['family'] == 'cable_stop':
             project = server.assembly_cables(project,{'guides':[{'id':'stop-a','kind':'stop'}]})['document']
         if preset['family'] == 'cable_port':

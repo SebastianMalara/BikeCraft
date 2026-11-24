@@ -316,18 +316,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if not cables:
             return []
         extent = mechanical_projection(cables, 'cable-guide')
-        for guide in cables['guides']:
-            if guide['kind'] != 'port':
-                continue
-            x, y = project(guide['surface_mm'])
-            extent.append((x, y))
-            markup.append(f'<circle data-cable-guide="{guide["id"]}" cx="{x:.3f}" cy="{y:.3f}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>')
-        for route in cables['routes']:
-            points = [project(p) for p in route['points_mm']]
-            extent.extend(points)
-            coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in points)
-            color, dash = ('#765288', '') if route['status'] == 'feasible' else ('#a44228', ' stroke-dasharray="7 4"')
-            markup.append(f'<polyline data-cable-route="{route["id"]}" points="{coords}" fill="none" stroke="{color}" stroke-width="{max(2, route["diameter_mm"]):.3f}"{dash}/>')
+        from .cable_drawing import lines
+        lines(markup, cables, project, extent)
         return extent
 
     def mechanical_projection(assembly_part, family):
@@ -600,6 +590,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             label_base = max(spec.rear_old / 2 + 24, spec.bb_width / 2 + 44)
             half = max(half, _plan_chainline(markup, metrics, rear[0], label_base))
         bounds = (x0, -half, x1-x0, 2*half)
+    if cables:
+        from .cable_drawing import schedule
+        bounds = schedule(markup, cables, bounds)
     box = " ".join(f"{n:.3f}" for n in bounds)
     title = "Profilo del telaio" if view == "side" else "Carro in pianta"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'

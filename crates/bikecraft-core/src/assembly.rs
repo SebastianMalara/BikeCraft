@@ -615,7 +615,13 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             crate::rack::resolve(rack, &geometry, &wheels["rear"], &result["fenders"])?;
     }
     if let Some(cables) = &assembly.cables {
-        result["cables"] = cables.resolve(&geometry, &spec)?;
+        let solved = cables.resolve(&geometry, &spec)?;
+        crate::cables::annotate_inventory(
+            &mut result["mass_properties"]["inventory"],
+            &json!(assembly.component_presets),
+            &solved,
+        );
+        result["cables"] = solved;
     }
     if !accessories.is_null() {
         result["accessories"] = accessories;
@@ -743,6 +749,7 @@ pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> C
             slot.strip_prefix("cable_guide:")
                 .or_else(|| slot.strip_prefix("cable_port:"))
                 .or_else(|| slot.strip_prefix("cable_stop:"))
+                .or_else(|| slot.strip_prefix("cable_clip:"))
                 .is_none_or(|id| ids.contains(id))
         });
     }

@@ -1,6 +1,17 @@
 # Guide, asole e percorsi cavi
 
-## Indagine issue #122 — 16 novembre 2026, nessuna nuova funzione implementata
+## Contratto 1.0 e uso in Studio
+
+In **Borracce e accessori → Passaggio cavi e tubi**, aggiungere una guida o una linea. La stessa voce in **Tubi e costruzione**, **Freni** e **Pedivelle e trasmissione** apre il dettaglio in **Borracce e accessori** e porta il focus al titolo. La posa e la funzione (incluso motore) si scelgono nel dettaglio della linea. Le modifiche di un dettaglio si confermano insieme. Il riepilogo elenca i raccordi e segnala i percorsi irrisolti.
+
+- `routing` ammette `unspecified`, `external`, `internal` e `mixed`. L’assenza del campo equivale a `unspecified`; il salvataggio conserva la forma precedente.
+- Per `mixed`, `internal_spans` è un elenco ordinato di coppie come `{"entry":"asola-a","exit":"asola-b"}`. Ciascuna estremità deve essere un waypoint che riferisce un’asola una sola volta nella linea. Fra intervalli deve restare un tratto esterno. Le associazioni seguono gli ID anche inserendo altri waypoint. Rimozioni, duplicati o inversioni di una transizione rendono la modifica non valida.
+- Una `clip` ha diametro utile `width_mm` e luce all’imbocco `opening_mm` positiva e inferiore al diametro. L’ingombro generico è un profilo a C sfaccettato con basetta. La funzione e la posa non generano automaticamente asole o raccordi. Il materiale della linea resta indeterminato.
+- I disegni laterali, in pianta e le relative tavole riportano gli ID, i tratti interni a punto e tratto blu e i percorsi irrisolti a tratteggio rosso. La tabella forature riporta le asole esplicitamente dichiarate, incluse quelle ancora senza linea. Il taglio previsto è soggetto alle verifiche CAD esistenti di sovrapposizione e topologia.
+- Le chiavi di distinta sono `cable_guide:<id>`, `cable_stop:<id>`, `cable_clip:<id>` e `cable_route:<id>`. Un raccordo ha quantità uno anche con più linee. La famiglia di libreria `cable_clip` permette di applicare ed estrarre lunghezza, diametro utile e apertura preservando la posa. I preset montati conservano ID e revisione. La lunghezza nominale di una linea irrisolta è nulla. Una massa misurata diventa obsoleta al cambiamento del componente o delle guide referenziate.
+- CLI `bikecraft cables progetto.json --changes …`, MCP `assembly_cables` e WASM `assembly.cables` condividono il contratto. `assembly.solve` restituisce `cables.drillings` e la distinta in `mass_properties.inventory`.
+
+## Indagine iniziale dell’issue #122 (16 novembre 2026)
 
 La funzione non è stata rimossa: è nel percorso **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, con due dettagli inizialmente chiusi. **Aggiungi guida → Tipo** offre già guida esterna, fermaguaina e asola interna; **Aggiungi percorso → Funzione** distingue freno anteriore/posteriore, cambio anteriore/posteriore, dropper e altro. È un editor geometrico manuale, non una scelta immediata di installazione per linea. Non c’è un tipo motore, una clip distinta dalla guida generica o una proprietà interno/esterno del percorso.
 
@@ -18,7 +29,7 @@ Storia verificata con `git log --all` e lettura GitHub via `gh`:
 - [Issue #11, chiusa](https://github.com/SebastianMalara/BikeCraft/issues/11) e [PR #76, integrata](https://github.com/SebastianMalara/BikeCraft/pull/76) descrivono esplicitamente guide esterne, fermaguaina, asole, percorsi e tagli limitati. Il commit iniziale è `16e475a` (7 novembre); `44a1d43` localizza l’editor (8 novembre).
 - `7973533`, `f1ae407`, `1d75b26` (9 novembre) aggiungono preset riutilizzabili di guide, asole e fermaguaina. `8f3b12b` aggiunge i solidi delle guaine; `6077e9c`, `8dfa684`, `8bad110`, `767ec47` sviluppano lo studio di sterzata e le prove CAD. Nel log consultato non emerge una precedente modalità per linea poi eliminata.
 
-### Proposta minima, da approvare prima dell’implementazione
+### Proposta approvata (testo storico)
 
 Riutilizzare `cables`, senza un secondo sistema di percorsi. Aggiungere `motor` a `purpose` e una proprietà opzionale `routing` a ogni percorso: `unspecified` (compatibilità con tutti i progetti precedenti), `external`, `internal`, `mixed`. Per i percorsi misti, dichiarare intervalli fra waypoint di ingresso/uscita con modalità interna; i riferimenti ai `port` già esistenti identificano le transizioni. Una scelta di modalità non deve creare fori nascosti o inventare waypoint. La rimozione/il riordino di un punto invalida esplicitamente gli intervalli che lo usano oppure li aggiorna nella stessa transazione.
 
@@ -30,11 +41,11 @@ Nei disegni e nelle tavole: distinguere graficamente i tratti interni con una le
 
 Nella distinta: una riga per raccordo fisico unico (nessun doppio conteggio se condiviso), con ID/preset/revisione/quantità; una riga per guaina/tubo con lunghezza nominale del percorso risolto e stato, senza chiamarla lunghezza di taglio. Asole e relative lavorazioni nella tabella forature; gommini, liner, clip e viti entrano come hardware solo se dichiarati. Masse e lunghezze sconosciute restano tali; riusare snapshot/versioni per segnalare record di massa obsoleti.
 
-Stima progettuale, non impegno: **4–7 giornate** per modello retrocompatibile Python/Rust, modalità e media, UI essenziale in sei lingue, disegni/tabelle/BOM, prove di parità e flussi tastiera/390 px/200%/salvataggio. Una sola miglioria di accesso al pannello esistente richiede circa **mezza giornata–una giornata**, ma non soddisfa classificazione per linea, forature e distinta. Fori su tubi curvi/sagomati, clip commerciali e verifica fisica sono lotti separati, da stimare sulle famiglie richieste. Nessuna di queste estensioni è implementata in questo intervento.
+Stima progettuale, non impegno: **4–7 giornate** per modello retrocompatibile Python/Rust, modalità e media, UI essenziale in sei lingue, disegni/tabelle/BOM, prove di parità e flussi tastiera/390 px/200%/salvataggio. Una sola miglioria di accesso al pannello esistente richiede circa **mezza giornata–una giornata**, ma non soddisfa classificazione per linea, forature e distinta. Fori su tubi curvi/sagomati, clip commerciali e verifica fisica sono lotti separati, da stimare sulle famiglie richieste. L’implementazione successiva è descritta nel contratto 1.0 in apertura.
 
-## Funzione esistente
+## Editor geometrico
 
-Aprire **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**. Aggiungere guide esterne, fermaguaina o asole interne. Ogni guida si può selezionare dall’elenco o dal disegno. Le quattro quote principali scelgono tipo, tubo, riferimento e distanza. Nel dettaglio si regolano orientamento, dimensioni e, per le guide esterne, i canali e la distanza dal tubo.
+Aprire **Borracce e accessori → Passaggio cavi e tubi**. Aggiungere guide esterne, fermaguaina, clip o asole interne. Ogni guida si può selezionare dall’elenco o dal disegno. Le quattro quote principali scelgono tipo, tubo, riferimento e distanza. Nel dettaglio si regolano orientamento, dimensioni e, per le guide esterne, i canali e la distanza dal tubo.
 
 La distanza segue la lunghezza sviluppata dall’estremità selezionata. Obliquo, piantone e sterzo iniziano dal basso. L’orizzontale inizia dalla giunzione sella e i foderi dal lato telaio. Il clock 0° punta verso la trasmissione, 90° verso l’alto e 180° sul lato opposto. Le guide hanno da uno a quattro canali numerati, con supporto e aperture nominali. Il fermaguaina ha una battuta sul lato verso la fine del tubo. Il montaggio della battuta, la bulloneria e il contatto con il profilo richiedono verifica sul componente reale.
 
@@ -67,11 +78,11 @@ bikecraft core-run examples/cable-steering-study.json
 bikecraft cable-steering progetto.json --configuration sterzata-cavi.json
 ```
 
-Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Guide e percorsi cavi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.
+Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Passaggio cavi e tubi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.
 
 ## Borracce fisse nelle pose campionate
 
-In Studio, sotto **Guide e percorsi cavi → Studia sterzata guaine**,
+In Studio, sotto **Passaggio cavi e tubi → Studia sterzata guaine**,
 apri **Controllo borracce** e attiva la verifica. Il riepilogo di ciascuna
 guaina conta le coppie posa–borraccia sovrapposte e indeterminate. Apri
 la guaina per leggere identificatore, esito e intervallo di luce della

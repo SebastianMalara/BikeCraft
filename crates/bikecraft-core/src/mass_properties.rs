@@ -297,7 +297,7 @@ impl MassProperties {
 fn parse<T: serde::de::DeserializeOwned>(v: Value) -> CoreResult<T> {
     serde_json::from_value(v).map_err(|e| CoreError::validation(e.to_string()))
 }
-pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
+pub(crate) fn modeled_ids(doc: &Value) -> Vec<String> {
     let mut ids = vec!["frame", "front_wheel", "rear_wheel"];
     if !doc["front_end"].is_null() {
         ids.extend(["fork", "headset"]);
@@ -344,7 +344,10 @@ pub(crate) fn modeled_ids(doc: &Value) -> Vec<&'static str> {
     if !doc["rack"].is_null() {
         ids.push("rear_rack");
     }
-    ids
+    ids.into_iter()
+        .map(String::from)
+        .chain(crate::cables::inventory_parts(doc).map(|(id, _)| id))
+        .collect()
 }
 fn component_label(id: &str) -> &str {
     if id == "accessory_mounts" {
@@ -445,6 +448,10 @@ fn snapshot(doc: &Value, id: &str) -> Value {
         result["rack"] = doc["rack"].clone();
         result["generator_revisions"]["rack"] = json!("0.1.0");
     }
+    if let Some(part) = crate::cables::mass_snapshot(doc, id) {
+        result["cable"] = part;
+        result["generator_revisions"]["cables"] = json!("0.1.0");
+    }
     result
 }
 pub(crate) fn apply_changes(doc: &Value, changes: &Value) -> CoreResult<MassProperties> {
@@ -477,7 +484,7 @@ pub(crate) fn apply_changes(doc: &Value, changes: &Value) -> CoreResult<MassProp
         .transpose()?;
     if let Some(patch) = patch {
         for (id, value) in patch {
-            if !valid.contains(&id.as_str()) {
+            if !valid.contains(id) {
                 return Err(CoreError::geometry(
                     "Only currently modeled components can be edited",
                 ));
@@ -528,7 +535,7 @@ pub(crate) fn apply_changes(doc: &Value, changes: &Value) -> CoreResult<MassProp
             let id = item
                 .as_str()
                 .ok_or_else(|| CoreError::geometry("Invalid reconfirm list"))?;
-            if !seen.insert(id) || !valid.contains(&id) {
+            if !seen.insert(id) || !valid.iter().any(|key| key == id) {
                 return Err(CoreError::geometry(
                     "Reconfirm requires an existing modeled component record",
                 ));
@@ -703,7 +710,7 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
     let ids = modeled_ids(doc);
     if properties.loads.iter().any(|load| {
         ["accessory_mounts", "fender_set", "frame_pump", "rear_rack"].contains(&load.id.as_str())
-            && ids.contains(&load.id.as_str())
+            && ids.contains(&load.id)
     }) {
         return Err(CoreError::geometry(
             "Load ids must be unique and distinct from component ids",
@@ -711,7 +718,7 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
     }
     let mut inventory = Vec::new();
     for id in &ids {
-        let record = properties.components.get(*id);
+        let record = properties.components.get(id);
         let status = if let Some(r) = record {
             if r.component_snapshot
                 .as_ref()
@@ -730,7 +737,7 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
     let orphans: Vec<Row> = properties
         .components
         .iter()
-        .filter(|(key, _)| !ids.contains(&key.as_str()))
+        .filter(|(key, _)| !ids.contains(key))
         .map(|(id, r)| row(id, component_label(id), "bike", Some(r), "orphan"))
         .collect();
     let loads: Vec<Row> = properties

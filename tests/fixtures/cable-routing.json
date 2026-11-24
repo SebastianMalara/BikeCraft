@@ -1,0 +1,104 @@
+{
+  "guides": [
+    {
+      "id": "port-a",
+      "kind": "port",
+      "distance_mm": 130
+    },
+    {
+      "id": "port-b",
+      "kind": "port",
+      "distance_mm": 290
+    },
+    {
+      "id": "support",
+      "kind": "clip",
+      "distance_mm": 70,
+      "opening_mm": 2
+    }
+  ],
+  "routes": [
+    {
+      "id": "power",
+      "purpose": "motor",
+      "routing": "mixed",
+      "internal_spans": [
+        {
+          "entry": "port-a",
+          "exit": "port-b"
+        }
+      ],
+      "waypoints": [
+        [
+          33.74180727962562,
+          -19.0,
+          36.89837993062304
+        ],
+        {
+          "guide": "port-a",
+          "channel": 1
+        },
+        {
+          "guide": "port-b",
+          "channel": 1
+        },
+        [
+          249.68937386922948,
+          -19.0,
+          273.04801148661045
+        ]
+      ]
+    },
+    {
+      "id": "brake",
+      "purpose": "rear_brake",
+      "routing": "internal",
+      "waypoints": [
+        {
+          "guide": "port-a",
+          "channel": 1
+        },
+        {
+          "guide": "port-b",
+          "channel": 1
+        }
+      ]
+    },
+    {
+      "id": "line-a",
+      "purpose": "other",
+      "routing": "external",
+      "waypoints": [
+        {
+          "guide": "support",
+          "channel": 1
+        },
+        [
+          0.0,
+          30.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "line-b",
+      "purpose": "other",
+      "waypoints": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        {
+          "guide": "support",
+          "channel": 1
+        },
+        [
+          0.0,
+          40.0,
+          10.0
+        ]
+      ]
+    }
+  ]
+}

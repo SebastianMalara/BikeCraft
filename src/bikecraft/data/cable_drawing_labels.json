@@ -1,0 +1,258 @@
+{
+  "down_tube": [
+    "Obliquo",
+    "Down tube",
+    "Unterrohr",
+    "Tubo diagonal",
+    "Tube diagonal",
+    "Tubo diagonal"
+  ],
+  "top_tube": [
+    "Orizzontale",
+    "Top tube",
+    "Oberrohr",
+    "Tubo superior",
+    "Tube supérieur",
+    "Tubo superior"
+  ],
+  "seat_tube": [
+    "Piantone",
+    "Seat tube",
+    "Sitzrohr",
+    "Tubo del sillín",
+    "Tube de selle",
+    "Tubo do selim"
+  ],
+  "head_tube": [
+    "Sterzo",
+    "Head tube",
+    "Steuerrohr",
+    "Tubo de dirección",
+    "Douille de direction",
+    "Tubo da direção"
+  ],
+  "chain_left": [
+    "Fodero basso sinistro",
+    "Left chainstay",
+    "Linke Kettenstrebe",
+    "Vaina izquierda",
+    "Base gauche",
+    "Escora inferior esquerda"
+  ],
+  "chain_drive": [
+    "Fodero basso destro",
+    "Right chainstay",
+    "Rechte Kettenstrebe",
+    "Vaina derecha",
+    "Base droite",
+    "Escora inferior direita"
+  ],
+  "seat_left": [
+    "Fodero alto sinistro",
+    "Left seatstay",
+    "Linke Sitzstrebe",
+    "Tirante izquierdo",
+    "Hauban gauche",
+    "Escora superior esquerda"
+  ],
+  "seat_drive": [
+    "Fodero alto destro",
+    "Right seatstay",
+    "Rechte Sitzstrebe",
+    "Tirante derecho",
+    "Hauban droit",
+    "Escora superior direita"
+  ],
+  "other": [
+    "Altro",
+    "Other",
+    "Sonstiges",
+    "Otro",
+    "Autre",
+    "Outro"
+  ],
+  "front_shift": [
+    "Cambio anteriore",
+    "Front derailleur",
+    "Umwerfer",
+    "Desviador delantero",
+    "Dérailleur avant",
+    "Desviador dianteiro"
+  ],
+  "rear_shift": [
+    "Cambio posteriore",
+    "Rear derailleur",
+    "Schaltwerk",
+    "Cambio trasero",
+    "Dérailleur arrière",
+    "Desviador traseiro"
+  ],
+  "dropper": [
+    "Reggisella telescopico",
+    "Dropper post",
+    "Vario-Sattelstütze",
+    "Tija telescópica",
+    "Tige de selle télescopique",
+    "Espigão de selim telescópico"
+  ],
+  "rear_brake": [
+    "Freno posteriore",
+    "Rear brake",
+    "Hinterradbremse",
+    "Freno trasero",
+    "Frein arrière",
+    "Travão traseiro"
+  ],
+  "front_brake": [
+    "Freno anteriore",
+    "Front brake",
+    "Vorderradbremse",
+    "Freno delantero",
+    "Frein avant",
+    "Travão dianteiro"
+  ],
+  "unspecified": [
+    "Non specificata",
+    "Unspecified",
+    "Nicht angegeben",
+    "Sin especificar",
+    "Non précisé",
+    "Não especificado"
+  ],
+  "external": [
+    "Esterna",
+    "External",
+    "Extern",
+    "Externo",
+    "Externe",
+    "Externo"
+  ],
+  "internal": [
+    "Interna",
+    "Internal",
+    "Intern",
+    "Interno",
+    "Interne",
+    "Interno"
+  ],
+  "mixed": [
+    "Mista",
+    "Mixed",
+    "Gemischt",
+    "Mixto",
+    "Mixte",
+    "Misto"
+  ],
+  "motor": [
+    "Motore",
+    "Motor",
+    "Motor",
+    "Motor",
+    "Moteur",
+    "Motor"
+  ],
+  "legend": [
+    "Tratto interno",
+    "Internal section",
+    "Innenliegender Abschnitt",
+    "Tramo interno",
+    "Tronçon interne",
+    "Troço interno"
+  ],
+  "error": [
+    "Percorso non risolto",
+    "Unresolved path",
+    "Ungelöster Verlauf",
+    "Recorrido sin resolver",
+    "Tracé non résolu",
+    "Percurso não resolvido"
+  ],
+  "port": [
+    "Asola",
+    "Port",
+    "Öffnung",
+    "Orificio",
+    "Orifice",
+    "Orifício"
+  ],
+  "line": [
+    "Linea",
+    "Line",
+    "Leitung",
+    "Línea",
+    "Ligne",
+    "Linha"
+  ],
+  "purpose": [
+    "Funzione",
+    "Purpose",
+    "Funktion",
+    "Función",
+    "Fonction",
+    "Função"
+  ],
+  "mode": [
+    "Posa",
+    "Routing",
+    "Verlegung",
+    "Tendido",
+    "Cheminement",
+    "Encaminhamento"
+  ],
+  "tube": [
+    "Tubo",
+    "Tube",
+    "Rohr",
+    "Tubo",
+    "Tube",
+    "Tubo"
+  ],
+  "station": [
+    "Stazione (mm)",
+    "Station (mm)",
+    "Position (mm)",
+    "Posición (mm)",
+    "Position (mm)",
+    "Posição (mm)"
+  ],
+  "clock": [
+    "Angolo (°)",
+    "Clock (°)",
+    "Winkel (°)",
+    "Ángulo (°)",
+    "Angle (°)",
+    "Ângulo (°)"
+  ],
+  "size": [
+    "Asola (mm)",
+    "Slot (mm)",
+    "Öffnung (mm)",
+    "Ranura (mm)",
+    "Lumière (mm)",
+    "Rasgo (mm)"
+  ],
+  "status": [
+    "Lavorazione",
+    "Operation",
+    "Bearbeitung",
+    "Mecanizado",
+    "Usinage",
+    "Maquinagem"
+  ],
+  "straight_round_host": [
+    "Taglio CAD previsto",
+    "Planned CAD cut",
+    "CAD-Schnitt vorgesehen",
+    "Corte CAD previsto",
+    "Découpe CAO prévue",
+    "Corte CAD previsto"
+  ],
+  "marker_only": [
+    "Marcatore",
+    "Marker",
+    "Markierung",
+    "Marcador",
+    "Repère",
+    "Marcador"
+  ]
+}

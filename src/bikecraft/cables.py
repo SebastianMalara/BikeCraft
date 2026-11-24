@@ -22,14 +22,18 @@ class CableGuide(StrictModel):
     reference: Literal['start', 'end'] = 'start'
     distance_mm: float = Field(default=130, ge=0, le=2000, strict=True)
     clock_deg: float = Field(default=0, ge=-180, le=180, strict=True)
-    kind: Literal['guide', 'stop', 'port'] = 'guide'
+    kind: Literal['guide', 'stop', 'port', 'clip'] = 'guide'
     length_mm: float = Field(default=12, ge=3, le=60, strict=True)
     width_mm: float = Field(default=5, ge=2, le=15, strict=True)
+    opening_mm: float | None = Field(default=None, gt=0, strict=True, exclude_if=lambda v: v is None)
     channels: StrictInt = Field(default=1, ge=1, le=4)
     stand_off_mm: float = Field(default=1, ge=0, le=20, strict=True)
 
     @model_validator(mode='after')
     def validate_port(self):
+        if ((self.kind == 'clip') != (self.opening_mm is not None)
+                or self.opening_mm is not None and self.opening_mm >= self.width_mm):
+            raise ValueError('A clip needs an opening smaller than its bore; only clips have openings.')
         if self.kind == 'port' and (self.channels != 1 or self.length_mm < self.width_mm):
             raise ValueError('A cable port needs one channel and a length at least its width.')
         return self
@@ -40,9 +44,17 @@ class GuidePoint(StrictModel):
     channel: StrictInt = Field(default=1, ge=1, le=4)
 
 
+class InternalSpan(StrictModel):
+    entry: Identifier
+    exit: Identifier
+
+
 class CableRoute(StrictModel):
     id: Identifier
-    purpose: Literal['front_shift', 'rear_shift', 'dropper', 'rear_brake', 'front_brake', 'other'] = 'other'
+    purpose: Literal['front_shift', 'rear_shift', 'dropper', 'rear_brake', 'front_brake', 'motor', 'other'] = 'other'
+    routing: Literal['unspecified', 'external', 'internal', 'mixed'] = Field(
+        default='unspecified', exclude_if=lambda v: v == 'unspecified')
+    internal_spans: list[InternalSpan] = Field(default_factory=list, max_length=15, exclude_if=lambda v: not v)
     diameter_mm: float = Field(default=4, ge=1, le=12, strict=True)
     bend_radius_mm: float = Field(default=30, ge=5, le=200, strict=True)
     waypoints: list[GuidePoint | tuple[Coordinate, Coordinate, Coordinate]] = Field(min_length=2, max_length=32)
@@ -57,7 +69,46 @@ class CableLayout(StrictModel):
         for items in (self.guides, self.routes):
             if len({item.id for item in items}) != len(items):
                 raise ValueError('Cable guides and routes require unique IDs within each list.')
+        ports = {g.id for g in self.guides if g.kind == 'port'}
+        for route in self.routes:
+            if route.routing == 'mixed' or route.internal_spans:
+                span_indices(route, ports)
         return self
+
+
+def span_indices(route, ports):
+    """Bindings use port IDs so inserting a free waypoint preserves the transition."""
+    if route.routing != 'mixed' or not route.internal_spans:
+        raise ValueError('Only mixed routing requires internal spans.')
+    refs = [w.guide if isinstance(w, GuidePoint) else None for w in route.waypoints]
+    spans = []
+    for span in route.internal_spans:
+        if any(port not in ports or refs.count(port) != 1 for port in (span.entry, span.exit)):
+            raise ValueError('Each transition must reference one unique port waypoint.')
+        start, end = refs.index(span.entry), refs.index(span.exit)
+        if start >= end or spans and start <= spans[-1][1]:
+            raise ValueError('Internal spans must be ordered, separate and nonempty.')
+        spans.append((start, end))
+    if spans == [(0, len(refs) - 1)]:
+        raise ValueError('Mixed routing needs an external section.')
+    return spans
+
+
+def clip_outline(guide, center, tangent, outward):
+    # Faceted nominal C profile. Its two inner tips have the specified clear opening.
+    bore = guide.width_mm / 2
+    half_gap = math.asin(guide.opening_mm / guide.width_mm)
+    angles = [half_gap + (math.tau - 2 * half_gap) * i / 48 for i in range(49)]
+    def vertex(radius, angle):
+        return [radius * math.cos(angle), radius * math.sin(angle)]
+    # Tangent flats leave the entire declared bore clear, including between vertices.
+    corner = bore / math.cos((angles[1] - angles[0]) / 2)
+    outline = [vertex(bore + 1, a) for a in angles] + [vertex(bore, angles[-1])]
+    outline.extend(vertex(corner, (a + b) / 2) for a, b in reversed(list(zip(angles, angles[1:]))))
+    outline.append(vertex(bore, angles[0]))
+    return {'kind': 'extruded_outline', 'outline_mm': outline, 'height_mm': guide.length_mm,
+            'origin_mm': sub(center, scale(tangent, guide.length_mm / 2)),
+            'x_axis': outward, 'y_axis': cross(tangent, outward), 'z_axis': tangent}
 
 
 def guide_path(geometry, spec, guide):
@@ -98,7 +149,10 @@ def resolve_guide(guide, geometry, spec):
             add(surface, scale(outward, bore + 1 + guide.stand_off_mm)), scale(across, shift))
         channel = i + 1
         channels.append({'channel': channel, 'center_mm': center, 'axis': axis, 'width_mm': guide.width_mm})
-        if guide.kind != 'port':
+        if guide.kind == 'clip':
+            primitives.append({'id': f'{guide.id}_{channel}_clip', 'guide_id': guide.id,
+                               **clip_outline(guide, center, tangent, outward)})
+        elif guide.kind != 'port':
             primitives.append({'id': f'{guide.id}_{channel}_sleeve', 'guide_id': guide.id,
                                'kind': 'annulus', 'center_mm': center, 'axis': axis, 'inner_radius_mm': bore,
                                'outer_radius_mm': bore + 1, 'thickness_mm': guide.length_mm})
@@ -123,6 +177,27 @@ def resolve_guide(guide, geometry, spec):
 
 
 def resolve_route(route, guides):
+    result = route_geometry(route, guides)
+    if route.routing == 'unspecified':
+        return result
+    result['routing'] = route.routing
+    if route.routing == 'mixed' and result['status'] == 'feasible':
+        ports = {key for key, guide in guides.items() if guide['kind'] == 'port'}
+        sections, cursor = [], 0
+        def section(start, end, mode):
+            if end > start:
+                part = route.model_copy(update={'waypoints': route.waypoints[start:end + 1]})
+                sections.append({'routing': mode, 'points_mm': route_geometry(part, guides)['points_mm']})
+        for start, end in span_indices(route, ports):
+            section(cursor, start, 'external')
+            section(start, end, 'internal')
+            cursor = end
+        section(cursor, len(route.waypoints) - 1, 'external')
+        result['sections'] = sections
+    return result
+
+
+def route_geometry(route, guides):
     points = []
     references = []
     for index, waypoint in enumerate(route.waypoints):
@@ -201,7 +276,15 @@ def resolve_route(route, guides):
 
 def resolve_cables(layout, geometry, spec):
     guides = {guide.id: resolve_guide(guide, geometry, spec) for guide in layout.guides}
-    return {'guides': list(guides.values()), 'routes': [resolve_route(route, guides) for route in layout.routes],
+    drillings = []
+    for port in layout.guides:
+        if port.kind == 'port':
+            refs = [{'id': r.id, 'purpose': r.purpose, 'routing': r.routing} for r in layout.routes
+                    if any(isinstance(w, GuidePoint) and w.guide == port.id for w in r.waypoints)]
+            g = guides[port.id]
+            drillings.append({**{k: g[k] for k in ('id', 'tube', 'station_mm', 'width_mm', 'length_mm', 'port_status')},
+                              'clock_deg': port.clock_deg, 'routes': refs})
+    return {'drillings': drillings, 'guides': list(guides.values()), 'routes': [resolve_route(route, guides) for route in layout.routes],
             'primitives': [p for guide in guides.values() for p in guide['primitives']]}
 
 
@@ -358,3 +441,37 @@ def housing_bounds(result, route):
     axes = tuple(zip(*result['points_mm']))
     return {'min':[min(axis) - padding for axis in axes],
             'max':[max(axis) + padding for axis in axes]}
+
+
+def cable_parts(layout):
+    """One inventory key per mounted fitting or line, independent of waypoint use."""
+    if layout:
+        for guide in layout['guides']:
+            if guide['kind'] != 'port':
+                yield 'cable_' + guide['kind'] + ':' + guide['id'], guide
+        for route in layout['routes']:
+            yield 'cable_route:' + route['id'], route
+
+
+def cable_snapshot(data, identifier):
+    part = dict(cable_parts(data['cables'])).get(identifier)
+    if part is None:
+        return None
+    hosts = {w['guide'] for w in part.get('waypoints', []) if isinstance(w, dict)}
+    return {'part': part, 'guides': [g for g in data['cables']['guides'] if g['id'] in hosts],
+            'preset': data.get('component_presets', {}).get(identifier)}
+
+
+def cable_inventory(inventory, document, cables):
+    routes = {r['id']: r for r in cables['routes']}
+    for row in inventory:
+        family, sep, key = row['id'].partition(':')
+        if sep and family.startswith('cable_'):
+            preset = document.component_presets.get(row['id']) or {}
+            row.update(preset_id=preset.get('id'), preset_revision=preset.get('revision'))
+            if isinstance(row['preset_id'], str) and type(row['preset_revision']) is int and row['preset_revision'] >= 0:
+                row['label'] += f" · {preset['id']} r{preset['revision']}"
+            if family == 'cable_route':
+                length = routes[key]['length_mm']
+                row['label'] += ' · ' + (f'{length:.1f} mm' if length is not None else '—') + ' · ' + routes[key]['status']
+                row.update(nominal_length_mm=routes[key]['length_mm'], route_status=routes[key]['status'])

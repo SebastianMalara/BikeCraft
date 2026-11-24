@@ -583,7 +583,12 @@ def main():
             add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
             continue
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'hub_rear' if preset['id'] == 'generic-hub-rear' else slots[preset['family']]
-        if preset['family'] == 'cable_stop':
+        if preset['family'] == 'cable_clip':
+            slot = 'cable_clip:clip-a'
+            target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{
+                'guides':[{'id':'clip-a','kind':'clip','opening_mm':2}]}}})['result']['document']
+            add('library-clip-extract','component.extract',{'document':target,'slot':slot,'id':'clip-copy','name':'Clip copy'})
+        elif preset['family'] == 'cable_stop':
             target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'stop-a','kind':'stop','width_mm':8}], 'routes':[{'id':'housing','diameter_mm':4,'waypoints':[{'guide':'stop-a','channel':1},[400,-100,400]]}]}}})['result']['document']
             add('library-stop-extract','component.extract',{'document':target,'slot':slot,'id':'stop-copy','name':'Stop copy'})
             add('library-stop-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})
@@ -1045,6 +1050,9 @@ def main():
     seat_control_step('cables-invalid-bend', 'assembly.cables', {'document': cables, 'changes': {
         'routes': [{'id': 'rear-brake', 'bend_radius_mm': 55,
                     'waypoints': [[0,0,0], [100,0,0], [100,25,0]]}]}})
+    routing = json.loads((ROOT / 'tests/fixtures/cable-routing.json').read_text())
+    routed = seat_control_step('cables-routing-mixed-clip', 'assembly.cables', {'document': road, 'changes': routing})
+    add('cables-routing-sections-drillings-inventory', 'assembly.solve', {'document': routed})
     cable_sweep = json.loads((ROOT / 'examples/cable-steering-study.json').read_text())['payload']
     add('cable-steering-five-housings', 'project.cable_steering', cable_sweep)
     sweep_bottle_document = seat_control_step('cable-steering-mounted-bottle', 'assembly.accessories', {

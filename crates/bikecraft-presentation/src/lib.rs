@@ -1,6 +1,7 @@
 //! SVG presentation of the shared, in-memory geometry engine.
 mod annotations;
 mod appearance;
+mod cable_drawing;
 pub mod comparison;
 pub mod construction;
 pub mod morph;
@@ -863,36 +864,7 @@ fn cable_projection(
         return Ok(vec![]);
     };
     let mut extent = mechanical_projection(m, Some(cables), side, "cable-guide")?;
-    for guide in cables["guides"].as_array().unwrap() {
-        if guide["kind"] == "port" {
-            let (x, y) = project(p(&guide["surface_mm"]), side);
-            extent.push((x, y));
-            let id = esc(guide["id"].as_str().unwrap());
-            write!(m,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
-        }
-    }
-    for route in cables["routes"].as_array().unwrap() {
-        let points: Vec<_> = route["points_mm"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|v| project(p(v), side))
-            .collect();
-        let coords = points
-            .iter()
-            .map(|(x, y)| format!("{x:.3},{y:.3}"))
-            .collect::<Vec<_>>()
-            .join(" ");
-        extent.extend(points);
-        let (color, dash) = if route["status"] == "feasible" {
-            ("#765288", "")
-        } else {
-            ("#a44228", r#" stroke-dasharray="7 4""#)
-        };
-        let width = n(&route["diameter_mm"]).max(2.);
-        let id = esc(route["id"].as_str().unwrap());
-        write!(m,r#"<polyline data-cable-route="{id}" points="{coords}" fill="none" stroke="{color}" stroke-width="{width:.3}"{dash}/>"#).unwrap();
-    }
+    cable_drawing::lines(m, cables, side, &mut extent);
     Ok(extent)
 }
 
@@ -1647,7 +1619,10 @@ fn render(
         }
         [x0, -half, x1 - x0, 2. * half]
     };
-    let bounds = layer.extend_viewbox(bounds);
+    let mut bounds = layer.extend_viewbox(bounds);
+    if let Some(layout) = cables.filter(|_| !style.overlay) {
+        cable_drawing::schedule(&mut m, layout, style, &mut bounds);
+    }
     m.push_str(&layer.svg);
     let labels = if side {
         [

@@ -337,6 +337,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-tubes` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | P | — | — |
 | `panel-tubes` | `tool_radius_mm` | Raggio utensile (mm) | A | — | — |
 | `panel-tubes` | `approach_length_mm` | Lunghezza di approccio (mm) | A | — | — |
 | `panel-tubes` | `include_frame_tubes` | Includi orizzontale, obliquo e sterzo | A | — | — |
@@ -649,6 +650,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-brakes` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | P | — | — |
 | `panel-wheels` | `brake.panel` | Freni | A | — | — |
 | `panel-wheels` | `brake.front` | Anteriore | A | — | — |
 | `panel-wheels` | `brake-front-kind` | Tipo freno | P | — | — |
@@ -776,6 +778,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-drivetrain` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="pedals"]` | Pedali | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="rear-derailleur"]` | Cambio posteriore | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="front-derailleur"]` | Cambio anteriore | P | — | — |
@@ -875,7 +878,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-tubes` | `boss-access-tool-y` | Y | A | — | — |
 | `panel-tubes` | `boss-access-tool-z` | Z | A | — | — |
 | `panel-tubes` | `boss-access-run` | Calcola accesso | A | — | — |
-| `panel-tubes` | `cables.heading` | Guide e percorsi cavi | A | — | — |
+| `panel-accessories` | `cable-routing-heading` | Passaggio cavi e tubi | A | — | — |
 | `panel-tubes` | `cable-guide-new` | Aggiungi guida | P | — | — |
 | `panel-tubes` | `cable-route-new` | Aggiungi percorso | P | — | — |
 | `panel-tubes` | `cable-steering-open` | Studia sterzata guaine | A | — | — |
@@ -962,6 +965,10 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `cable-guide-dialog` | `[data-cable-remove=""]` | Rimuovi guida | A | — | — |
 | `cable-guide-dialog` | `[data-cable-close=""]` | Annulla | A | — | — |
 | `cable-guide-dialog` | `cables.guide.save` | Salva guida | A | — | — |
+| `cable-guide-dialog` | `opening_mm` | Apertura della clip (mm) | A | — | — |
+| `cable-route-dialog` | `routing` | Posa della linea | A | — | — |
+| `cable-route-dialog` | `entry`, `exit` | Asole di ingresso e uscita di ciascun tratto interno | A | — | — |
+| `cable-route-dialog` | `cables.routing.addSpan`, `cables.routing.removeSpan` | Aggiungi o rimuovi un tratto interno | A | — | — |
 | `cable-route-dialog` | `purpose` | Funzione | A | — | — |
 | `cable-route-dialog` | `cables.route.dimensions` | Diametro e raggio di curva | A | — | — |
 | `cable-route-dialog` | `diameter_mm` | Diametro (mm) | A | A | Sì |

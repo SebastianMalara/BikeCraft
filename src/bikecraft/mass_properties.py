@@ -145,6 +145,9 @@ def modeled_ids(document):
     if document.fenders and (document.fenders.front or document.fenders.rear): ids.append('fender_set')
     if document.pump: ids.append('frame_pump')
     if document.rack: ids.append('rear_rack')
+    if document.cables:
+        from .cables import cable_parts
+        ids.extend(key for key, _ in cable_parts(document.cables.model_dump()))
     return ids
 
 
@@ -191,6 +194,10 @@ def snapshot(document, identifier):
     if identifier == 'rear_rack':
         result['rack'] = data['rack']
         result['generator_revisions']['rack'] = '0.1.0'
+    if identifier.startswith('cable_'):
+        from .cables import cable_snapshot
+        result['cable'] = cable_snapshot(data, identifier)
+        result['generator_revisions']['cables'] = '0.1.0'
     return result
 
 
@@ -347,7 +354,7 @@ def resolve_mass_properties(document, geometry):
     for identifier in ids:
         record=properties.components.get(identifier)
         status='missing' if record is None else 'current' if record.component_snapshot==snapshot(document,identifier) else 'stale'
-        inventory.append(_row(identifier,LABELS[identifier],'bike',record,status))
+        inventory.append(_row(identifier,LABELS.get(identifier,identifier),'bike',record,status))
     orphans=[_row(key,LABELS.get(key,key),'bike',record,'orphan') for key,record in sorted(properties.components.items()) if key not in ids]
     loads=[_row(load.id,load.label,load.category,load.record,'current') for load in properties.loads]
     bike=inventory+[row for row in loads if row['category']=='extra_component']

@@ -3068,6 +3068,13 @@ function selectRearPart(role) {
   rearTriangle.select(role);
   panelControllers.get(id)?.select(role);
 }
+for (const id of ["panel-tubes", "panel-brakes", "panel-drivetrain"]) {
+  const link = document.createElement("button");
+  link.type = "button";
+  bindMessage(link, "cables.routing.title");
+  link.addEventListener("click", () => revealControl($("#cable-routing-heading"), true));
+  inspectorPanels.get(id).content.append(link);
+}
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
 mountEditorDiagrams(panels.flatMap(panel => panel.editorDiagrams ?? []), revealControl, drawing);
 for (const side of ["front", "rear"]) {

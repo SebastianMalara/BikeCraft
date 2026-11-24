@@ -1,0 +1,69 @@
+"""Cable lines and drilling schedule for the Italian reference drawings."""
+import json
+from functools import lru_cache
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+
+@lru_cache
+def _labels():
+    return json.loads((Path(__file__).parent / 'data' / 'cable_drawing_labels.json').read_text())
+
+
+def lines(markup, cables, project, extent):
+    def tag(point, identifier, dy):
+        x, y = project(point)
+        markup.append(f'<text x="{x+6:.3f}" y="{y+dy-4:.3f}" font-size="10" fill="#303832">{escape(identifier)}</text>')
+        extent.extend([(x, y+dy-15), (x+6+7*len(identifier), y+dy)])
+
+    for g in cables['guides']:
+        x, y = project(g['surface_mm'])
+        if g['kind'] == 'port':
+            markup.append(f'<circle data-cable-guide="{g["id"]}" cx="{x:.3f}" cy="{y:.3f}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>')
+        tag(g['surface_mm'], g['id'], 0)
+    for r in cables['routes']:
+        for section in r.get('sections', [r]):
+            mode = section.get('routing', 'unspecified')
+            points = [project(p) for p in section['points_mm']]
+            extent.extend(points)
+            coords = ' '.join(f'{x:.3f},{y:.3f}' for x, y in points)
+            color, dash = '#765288', ''
+            if r['status'] != 'feasible':
+                color, dash = '#a44228', ' stroke-dasharray="7 4"'
+            elif mode == 'internal':
+                color, dash = '#15556d', ' stroke-dasharray="12 3 2 3"'
+            markup.append(f'<polyline data-cable-route="{r["id"]}" data-routing="{mode}" points="{coords}" fill="none" stroke="{color}" stroke-width="{max(2,r["diameter_mm"]):.3f}"{dash}/>')
+        tag(r['points_mm'][0], r['id'], 16)
+
+
+def schedule(markup, cables, bounds):
+    x, top, width, height = bounds
+    y = top + height + 15
+    def label(key):
+        return _labels().get(key, [key])[0]
+    internal = any(r.get('routing') in ('mixed', 'internal') for r in cables['routes'])
+    failed = any(r['status'] != 'feasible' for r in cables['routes'])
+    holes = cables.get('drillings', [])
+    if not (internal or failed or holes):
+        return bounds
+    markup.append('<g data-cable-schedule="true" font-family="system-ui" font-size="11" fill="#24342d">')
+    for present, key, color, dash in [(internal,'legend','#15556d','12 3 2 3'), (failed,'error','#a44228','7 4')]:
+        if present:
+            markup.append(f'<path d="M{x+12} {y-4}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/><text x="{x+62}" y="{y}">{label(key)}</text>')
+            y += 18
+    if holes:
+        rows = [[label(k) for k in ('port','line','purpose','mode','tube','station','clock','size','status')]]
+        for h in holes:
+            for r in h['routes'] or [{}]:
+                rows.append([h['id'], r.get('id','—'), label(r.get('purpose','—')), label(r.get('routing','—')),
+                             label(h['tube']), f"{h['station_mm']:.1f}", f"{h['clock_deg']:.1f}",
+                             f"{h['length_mm']:g} × {h['width_mm']:g}", label(h['port_status'])])
+        left = x + 12
+        for column in zip(*rows):
+            for index, value in enumerate(column):
+                markup.append(f'<text x="{left:.2f}" y="{y+16*index:.2f}">{escape(value)}</text>')
+            left += max(map(len, column))*7.5 + 12
+        width = max(width, left-x)
+        y += len(rows)*16
+    markup.append('</g>')
+    return x, top, width, y-top

@@ -1,8 +1,8 @@
-import {bindMessage, number, text} from "./i18n.js";
+import {bindAriaLabel, bindMessage, localizedOption, number, text} from "./i18n.js";
 import {isTubeOmitted} from "./frame-topology.js";
 
 const tubes = ["down_tube", "top_tube", "seat_tube", "head_tube", "chain_left", "chain_drive", "seat_left", "seat_drive"];
-const purposes = ["other", "front_shift", "rear_shift", "dropper", "rear_brake", "front_brake"];
+const purposes = ["other", "front_shift", "rear_shift", "dropper", "rear_brake", "front_brake", "motor"];
 const guideDefaults = {kind: "guide", tube: "down_tube", reference: "start", distance_mm: 130,
   clock_deg: 0, length_mm: 12, width_mm: 5, channels: 1, stand_off_mm: 1};
 const routeDefaults = {purpose: "other", diameter_mm: 4, bend_radius_mm: 30};
@@ -13,6 +13,11 @@ const errors = new Map([
   ["Invalid cable route parameters.", "cables.error.routeParameters"],
   ["A cable port needs one channel and a length at least its width.", "cables.error.portLength"],
 ]);
+for (const message of ["Only mixed routing requires internal spans.", "Each transition must reference one unique port waypoint.",
+  "Internal spans must be ordered, separate and nonempty.", "Mixed routing needs an external section."]) {
+  errors.set(message, "cables.routing.spanError");
+}
+errors.set("A clip needs an opening smaller than its bore; only clips have openings.", "cables.clip.error");
 const itemErrors = [
   [/^Cable guide (\S+) exceeds the usable tube length\.$/, "cables.error.guideTubeLength"],
   [/^Cable guide (\S+) requires a modeled rear triangle\.$/, "cables.error.guideRear"],
@@ -57,6 +62,68 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
   let draftChannels;
   let items = new Map();
 
+  function field(key, control) {
+    const label = document.createElement("label");
+    bindMessage(label, key);
+    label.append(control);
+    return label;
+  }
+
+  const heading = panel.querySelector("summary");
+  heading.id = "cable-routing-heading";
+  bindMessage(heading, "cables.routing.title");
+  const guideForm = guideDialog.querySelector("form");
+  guideForm.elements.kind.append(localizedOption("cables.kind.clip", "clip"));
+  const opening = document.createElement("input");
+  Object.assign(opening, {type:"number", name:"opening_mm", step:"any", required:true});
+  const openingField = field("cables.clip.opening", opening);
+  guideForm.elements.width_mm.closest("label").after(openingField);
+  const preview = document.createElement("p");
+  preview.setAttribute("aria-live", "polite");
+  const svgNS = "http://www.w3.org/2000/svg";
+  const fitting = document.createElementNS(svgNS, "svg");
+  fitting.setAttribute("role", "img");
+  fitting.setAttribute("width", "100%");
+  fitting.setAttribute("height", "72");
+  const profile = document.createElementNS(svgNS, "path");
+  profile.setAttribute("fill", "#526667");
+  profile.setAttribute("fill-rule", "evenodd");
+  fitting.append(profile);
+  guideForm.querySelector('[role="alert"]').before(fitting, preview);
+  let shaped = {};
+  const routeForm = routeDialog.querySelector("form");
+  const routing = document.createElement("select");
+  routing.name = "routing";
+  for (const mode of ["unspecified", "external", "internal", "mixed"]) {
+    routing.append(localizedOption("cables.routing." + mode, mode));
+  }
+  const intervals = document.createElement("div");
+  const pairs = document.createElement("div");
+  function addSpan(span) {
+    const row = document.createElement("div");
+    row.className = "input-grid";
+    for (const end of ["entry", "exit"]) {
+      const select = document.createElement("select");
+      select.name = end;
+      select.required = true;
+      select.add(new Option("—", ""));
+      for (const port of layout.guides.filter(g => g.kind === "port")) select.add(new Option(port.id, port.id));
+      select.value = span?.[end] ?? "";
+      row.append(field("cables.routing." + end, select));
+    }
+    row.append(addButton("cables.routing.removeSpan", () => { row.remove(); spanButton.focus(); }));
+    pairs.append(row);
+    return row;
+  }
+  const spanButton = addButton("cables.routing.addSpan", () => addSpan().querySelector("select").focus());
+  intervals.append(pairs, spanButton);
+  routeForm.elements.purpose.closest("label").after(field("cables.routing.label", routing), intervals);
+  function showIntervals() {
+    intervals.hidden = routing.value !== "mixed";
+    for (const select of pairs.querySelectorAll("select")) select.disabled = intervals.hidden;
+  }
+  routing.addEventListener("change", showIntervals);
+
   function updateButtons() {
     for (const button of [...Object.values(entries), ...items.values()]) button.disabled = !ready;
     for (const dialog of Object.values(dialogs)) {
@@ -92,6 +159,44 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
   function updateGuideType() {
     const form = guideDialog.querySelector("form");
     const port = form.elements.kind.value === "port";
+    const clip = form.elements.kind.value === "clip";
+    openingField.hidden = opening.disabled = !clip;
+    const widthControl = form.elements.width_mm;
+    const widthLabel = clip ? "cables.clip.bore" : "cables.guide.width";
+    bindAriaLabel(widthControl, widthLabel);
+    const label = widthControl.closest("label");
+    if (label.querySelector(".measure-unit")) {
+      bindMessage(label, "diagram.label", () => ({label:text(widthLabel).replace(/\s*\(mm\)$/, "")}));
+    } else bindMessage(label, widthLabel);
+    const width = widthControl.valueAsNumber;
+    const length = form.elements.length_mm.valueAsNumber;
+    const r = width / 2;
+    const R = r + 1;
+    const gap = opening.valueAsNumber / 2;
+    const valid = r > 0 && length > 0 && (!clip || (gap > 0 && gap < r));
+    fitting.style.display = valid ? "" : "none";
+    if (valid) {
+      bindAriaLabel(fitting, "cables.kind." + form.elements.kind.value);
+      const half = port ? Math.max(r, length / 2) : R;
+      fitting.setAttribute("viewBox", [-half-2,-R-2,2*half+4,2*R+4].join(" "));
+      let d;
+      if (port) {
+        const a = half-r;
+        d = `M ${-a} ${-r} H ${a} A ${r} ${r} 0 0 1 ${a} ${r} H ${-a} A ${r} ${r} 0 0 1 ${-a} ${-r} Z`;
+      } else if (clip) {
+        const y = -Math.sqrt(r*r-gap*gap);
+        const ratio = R/r;
+        d = `M ${gap*ratio} ${y*ratio} A ${R} ${R} 0 1 1 ${-gap*ratio} ${y*ratio}
+          L ${-gap} ${y} A ${r} ${r} 0 1 0 ${gap} ${y} Z`;
+      } else {
+        const hole = form.elements.kind.value === "stop" ? 0.8 : r;
+        d = [R,hole].map(rad => `M ${rad} 0 A ${rad} ${rad} 0 1 1 ${-rad} 0 A ${rad} ${rad} 0 1 1 ${rad} 0 Z`).join(" ");
+      }
+      profile.setAttribute("d", d);
+    }
+    const tube = form.elements.tube.value;
+    const cut = ["top_tube", "down_tube"].includes(tube) && !shaped[tube];
+    bindMessage(preview, port ? (cut ? "cables.port.cut" : "cables.port.marker") : null);
     for (const key of ["channels", "stand_off_mm"]) {
       const control = form.elements[key];
       control.disabled = port;
@@ -192,11 +297,18 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
       draftChannels = new Map(layout.guides.map(g => [g.id, {
         label:text("cables.item", {kind:text("cables.kind." + g.kind), id:g.id}), count:g.channels,
       }]));
+      routing.value = item?.routing ?? "unspecified";
+      pairs.replaceChildren();
+      for (const span of item?.internal_spans ?? []) addSpan(span);
+      showIntervals();
       rows.replaceChildren();
       for (const point of item?.waypoints ?? [[0, 0, 0], [100, 0, 0]]) appendPoint(point);
     }
     for (const [key, fallback] of Object.entries(defaults)) form.elements[key].value = item?.[key] ?? fallback;
-    if (kind === "guides") updateGuideType();
+    if (kind === "guides") {
+      opening.value = item?.opening_mm ?? 2;
+      updateGuideType();
+    }
     showError(dialog);
     dialog.showModal();
   }
@@ -239,9 +351,22 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
       event.preventDefault();
       const data = readFields(dialog, kind === "guides" ? guideDefaults : routeDefaults);
       if (kind === "routes") {
+        if (routing.value !== "unspecified") data.routing = routing.value;
+        if (routing.value === "mixed") {
+          data.internal_spans = [...pairs.children].map(pair => ({
+            entry:pair.querySelector('[name="entry"]').value, exit:pair.querySelector('[name="exit"]').value,
+          }));
+        }
         data.waypoints = [...rows.children].map(row => row.readPoint());
         if (data.waypoints.length < 2) {
           showError(dialog, {key:"cables.error.needPoints"});
+          return;
+        }
+      } else if (data.kind === "clip") {
+        data.opening_mm = opening.valueAsNumber;
+        if (!(data.opening_mm > 0 && data.opening_mm < data.width_mm)) {
+          dialog.querySelector("details").open = true;
+          showError(dialog, {key:"cables.clip.error"});
           return;
         }
       } else if (data.kind === "port") {
@@ -261,6 +386,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     });
   }
   guideDialog.querySelector('[name="kind"]').addEventListener("change", updateGuideType);
+  guideForm.addEventListener("input", updateGuideType);
   addPoint.addEventListener("click", () => appendPoint([0, 0, 0]).focus());
 
   function nextId(kind) {
@@ -280,6 +406,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     bindMessage(detail, description, values);
     row.append(detail);
     list.append(row);
+    return row;
   }
 
   return {
@@ -289,6 +416,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
       updateButtons();
     },
     sync(project, report) {
+      shaped = project.frame?.geometry?.tube_overrides ?? {};
       layout = project.cables ?? {guides: [], routes: []};
       const rear = Boolean(project.frame?.geometry?.rear_triangle);
       availableTubes = tubes.filter(name => (rear || name.endsWith("_tube")) && !isTubeOmitted(project, name));
@@ -310,10 +438,25 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
           sharp_waypoint:"cables.route.sharp",
           insufficient_length:"cables.route.availableRadius",
         }[status];
-        renderRow("routes", route, "cables.purpose." + route.purpose, description, () => ({
-          length:number(solved.length_mm, 1), radius:number(solved.available_radius_mm, 1),
-          points:solved.sharp_waypoints?.join(", "),
+        const row = renderRow("routes", route, "cables.purpose." + route.purpose, description, () => ({
+          length:number(solved?.length_mm, 1), radius:number(solved?.available_radius_mm, 1),
+          points:solved?.sharp_waypoints?.join(", "),
         }));
+        const summary = document.createElement("p");
+        const mode = document.createElement("span");
+        bindMessage(mode, "cables.routing." + (route.routing ?? "unspecified"));
+        const supports = document.createElement("span");
+        bindMessage(supports, "cables.routing.supports");
+        const fittings = new Set(route.waypoints.map(w => w.guide).filter(Boolean));
+        summary.append(mode, " · ", supports, " ");
+        if (!fittings.size) summary.append("—");
+        for (const id of fittings) {
+          const g = layout.guides.find(guide => guide.id === id);
+          const label = document.createElement("span");
+          bindMessage(label, "cables.item", () => ({kind:text("cables.kind." + g.kind), id}));
+          summary.append(label, " ");
+        }
+        row.querySelector("button").after(summary);
       }
       updateButtons();
     },

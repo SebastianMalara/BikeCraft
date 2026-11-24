@@ -30,6 +30,8 @@ struct Guide {
     kind: String,
     length_mm: f64,
     width_mm: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    opening_mm: Option<f64>,
     channels: u8,
     stand_off_mm: f64,
 }
@@ -45,6 +47,7 @@ impl Default for Guide {
             kind: "guide".into(),
             length_mm: 12.,
             width_mm: 5.,
+            opening_mm: None,
             channels: 1,
             stand_off_mm: 1.,
         }
@@ -57,11 +60,70 @@ struct Route {
     id: String,
     #[serde(default = "other")]
     purpose: String,
+    #[serde(default = "unspecified", skip_serializing_if = "is_unspecified")]
+    routing: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    internal_spans: Vec<InternalSpan>,
     #[serde(default = "default_diameter")]
     diameter_mm: f64,
     #[serde(default = "default_radius")]
     bend_radius_mm: f64,
     waypoints: Vec<Waypoint>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct InternalSpan {
+    entry: String,
+    exit: String,
+}
+
+fn unspecified() -> String {
+    "unspecified".into()
+}
+fn is_unspecified(mode: &str) -> bool {
+    mode == "unspecified"
+}
+
+fn span_indices(route: &Route, ports: &HashSet<&str>) -> CoreResult<Vec<(usize, usize)>> {
+    if route.routing != "mixed"
+        || route.internal_spans.is_empty()
+        || route.internal_spans.len() > 15
+    {
+        return Err(CoreError::validation(
+            "Only mixed routing requires internal spans.",
+        ));
+    }
+    let index = |id: &str| {
+        let mut indices = route
+            .waypoints
+            .iter()
+            .enumerate()
+            .filter_map(|(i, w)| matches!(w, Waypoint::Guide(g) if g.guide == id).then_some(i));
+        let first = indices.next();
+        first
+            .filter(|_| ports.contains(id) && indices.next().is_none())
+            .ok_or_else(|| {
+                CoreError::validation("Each transition must reference one unique port waypoint.")
+            })
+    };
+    let mut result = Vec::new();
+    for span in &route.internal_spans {
+        let start = index(&span.entry)?;
+        let end = index(&span.exit)?;
+        if start >= end || result.last().is_some_and(|&(_, prior)| start <= prior) {
+            return Err(CoreError::validation(
+                "Internal spans must be ordered, separate and nonempty.",
+            ));
+        }
+        result.push((start, end));
+    }
+    if result == [(0, route.waypoints.len() - 1)] {
+        return Err(CoreError::validation(
+            "Mixed routing needs an external section.",
+        ));
+    }
+    Ok(result)
 }
 
 fn other() -> String {
@@ -151,7 +213,7 @@ impl CableLayout {
                         | "seat_drive"
                 )
                 || !matches!(g.reference.as_str(), "start" | "end")
-                || !matches!(g.kind.as_str(), "guide" | "stop" | "port")
+                || !matches!(g.kind.as_str(), "guide" | "stop" | "port" | "clip")
                 || !(1..=4).contains(&g.channels)
                 || !within(&[
                     (g.distance_mm, 0., 2000.),
@@ -163,12 +225,25 @@ impl CableLayout {
             {
                 return Err(CoreError::validation("Invalid cable guide parameters."));
             }
+            if (g.kind == "clip") != g.opening_mm.is_some()
+                || g.opening_mm.is_some_and(|v| !(v > 0. && v < g.width_mm))
+            {
+                return Err(CoreError::validation(
+                    "A clip needs an opening smaller than its bore; only clips have openings.",
+                ));
+            }
             if g.kind == "port" && (g.channels != 1 || g.length_mm < g.width_mm) {
                 return Err(CoreError::validation(
                     "A cable port needs one channel and a length at least its width.",
                 ));
             }
         }
+        let ports = self
+            .guides
+            .iter()
+            .filter(|g| g.kind == "port")
+            .map(|g| g.id.as_str())
+            .collect();
         for r in &self.routes {
             if !valid_id(&r.id)
                 || !matches!(
@@ -178,7 +253,12 @@ impl CableLayout {
                         | "dropper"
                         | "rear_brake"
                         | "front_brake"
+                        | "motor"
                         | "other"
+                )
+                || !matches!(
+                    r.routing.as_str(),
+                    "unspecified" | "external" | "internal" | "mixed"
                 )
                 || !within(&[(r.diameter_mm, 1., 12.), (r.bend_radius_mm, 5., 200.)])
                 || !(2..=32).contains(&r.waypoints.len())
@@ -192,6 +272,9 @@ impl CableLayout {
                 })
             {
                 return Err(CoreError::validation("Invalid cable route parameters."));
+            }
+            if r.routing == "mixed" || !r.internal_spans.is_empty() {
+                span_indices(r, &ports)?;
             }
         }
         Ok(())
@@ -212,7 +295,15 @@ impl CableLayout {
             .iter()
             .flat_map(|g| g["primitives"].as_array().unwrap())
             .collect();
-        Ok(json!({"guides":guides, "routes":routes, "primitives":primitives}))
+        let drillings: Vec<_> = self.guides.iter().zip(&guides).filter(|(g, _)| g.kind == "port").map(|(port, g)| {
+            let routes: Vec<_> = self.routes.iter().filter(|r| r.waypoints.iter().any(|w| matches!(w, Waypoint::Guide(p) if p.guide == port.id)))
+                .map(|r| json!({"id":r.id, "purpose":r.purpose, "routing":r.routing})).collect();
+            json!({"id":port.id, "tube":port.tube, "station_mm":g["station_mm"], "width_mm":port.width_mm,
+                "length_mm":port.length_mm, "port_status":g["port_status"], "clock_deg":port.clock_deg, "routes":routes})
+        }).collect();
+        Ok(
+            json!({"drillings":drillings, "guides":guides, "routes":routes, "primitives":primitives}),
+        )
     }
 }
 
@@ -681,7 +772,26 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
         let channel = i + 1;
         channels
             .push(json!({"channel":channel,"center_mm":center,"axis":axis,"width_mm":g.width_mm}));
-        if g.kind != "port" {
+        if g.kind == "clip" {
+            let gap = (g.opening_mm.unwrap() / g.width_mm).asin();
+            let angles: Vec<_> = (0..=48)
+                .map(|i| gap + (2. * PI - 2. * gap) * f64::from(i) / 48.)
+                .collect();
+            let vertex = |r: f64, a: f64| [r * a.cos(), r * a.sin()];
+            let corner = bore / ((angles[1] - angles[0]) / 2.).cos();
+            let mut outline: Vec<_> = angles.iter().map(|&a| vertex(bore + 1., a)).collect();
+            outline.push(vertex(bore, *angles.last().unwrap()));
+            outline.extend(
+                angles
+                    .windows(2)
+                    .rev()
+                    .map(|w| vertex(corner, (w[0] + w[1]) / 2.)),
+            );
+            outline.push(vertex(bore, angles[0]));
+            primitives.push(json!({"id":format!("{}_{channel}_clip",g.id), "guide_id":g.id, "kind":"extruded_outline",
+                "outline_mm":outline, "height_mm":g.length_mm, "origin_mm":sub(center,scale(axis,g.length_mm/2.)),
+                "x_axis":outward,"y_axis":cross(axis,outward),"z_axis":axis}));
+        } else if g.kind != "port" {
             primitives.push(json!({"id":format!("{}_{channel}_sleeve",g.id),"guide_id":g.id,"kind":"annulus",
                 "center_mm":center,"axis":axis,"inner_radius_mm":bore,"outer_radius_mm":bore+1.,"thickness_mm":g.length_mm}));
             if g.kind == "stop" {
@@ -716,6 +826,40 @@ fn resolve_guide(g: &Guide, geometry: &Value, spec: &FrameSpec) -> CoreResult<Va
 }
 
 fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
+    let mut result = route_geometry(r, guides)?;
+    if r.routing != "unspecified" {
+        result["routing"] = json!(r.routing);
+    }
+    if r.routing == "mixed" && result["status"] == "feasible" {
+        let ports = guides
+            .iter()
+            .filter(|g| g["kind"] == "port")
+            .filter_map(|g| g["id"].as_str())
+            .collect();
+        let mut sections = Vec::new();
+        let mut section = |start, end, mode| -> CoreResult<()> {
+            if start < end {
+                let mut part = r.clone();
+                part.waypoints = r.waypoints[start..=end].to_vec();
+                sections.push(
+                    json!({"routing":mode,"points_mm":route_geometry(&part,guides)?["points_mm"]}),
+                );
+            }
+            Ok(())
+        };
+        let mut cursor = 0;
+        for (start, end) in span_indices(r, &ports)? {
+            section(cursor, start, "external")?;
+            section(start, end, "internal")?;
+            cursor = end;
+        }
+        section(cursor, r.waypoints.len() - 1, "external")?;
+        result["sections"] = json!(sections);
+    }
+    Ok(result)
+}
+
+fn route_geometry(r: &Route, guides: &[Value]) -> CoreResult<Value> {
     let mut points = Vec::new();
     for (i, waypoint) in r.waypoints.iter().enumerate() {
         let point = match waypoint {
@@ -844,4 +988,111 @@ fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
         "requested_radius_mm":radius,"available_radius_mm":capacity,"sharp_waypoints":blocked,
         "length_mm":feasible.then_some(length),"segments":segments,"points_mm":if feasible {samples} else {points}}),
     )
+}
+
+pub(crate) fn inventory_parts(doc: &Value) -> impl Iterator<Item = (String, &Value)> {
+    let guides = doc["cables"]["guides"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|g| g["kind"] != "port")
+        .map(|g| {
+            (
+                format!(
+                    "cable_{}:{}",
+                    g["kind"].as_str().unwrap(),
+                    g["id"].as_str().unwrap()
+                ),
+                g,
+            )
+        });
+    let routes = doc["cables"]["routes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| (format!("cable_route:{}", r["id"].as_str().unwrap()), r));
+    guides.chain(routes)
+}
+
+pub(crate) fn mass_snapshot(doc: &Value, id: &str) -> Option<Value> {
+    let (_, part) = inventory_parts(doc).find(|(key, _)| key == id)?;
+    let refs: HashSet<_> = part["waypoints"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w.get("guide")?.as_str())
+        .collect();
+    let guides: Vec<_> = doc["cables"]["guides"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|g| refs.contains(g["id"].as_str().unwrap()))
+        .collect();
+    Some(json!({"part":part,"guides":guides,"preset":doc["component_presets"][id]}))
+}
+
+pub(crate) fn annotate_inventory(rows: &mut Value, presets: &Value, cables: &Value) {
+    for row in rows.as_array_mut().unwrap() {
+        let Some((family, key)) = row["id"].as_str().unwrap().split_once(':') else {
+            continue;
+        };
+        let preset = &presets[row["id"].as_str().unwrap()];
+        let mut label = row["label"].as_str().unwrap().to_owned();
+        if let (Some(id), Some(revision)) = (preset["id"].as_str(), preset["revision"].as_u64()) {
+            label.push_str(&format!(" · {id} r{revision}"));
+        }
+        if family == "cable_route" {
+            let route = cables["routes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["id"] == key)
+                .unwrap();
+            let length = route["length_mm"]
+                .as_f64()
+                .map(|v| format!("{v:.1} mm"))
+                .unwrap_or_else(|| "—".into());
+            label.push_str(&format!(
+                " · {length} · {}",
+                route["status"].as_str().unwrap()
+            ));
+            row["nominal_length_mm"] = route["length_mm"].clone();
+            row["route_status"] = route["status"].clone();
+        }
+        row["label"] = json!(label);
+        row["preset_id"] = preset["id"].clone();
+        row["preset_revision"] = preset["revision"].clone();
+    }
+}
+
+#[cfg(test)]
+mod routing_tests {
+    use super::*;
+
+    #[test]
+    fn transitions_follow_unique_ports_in_waypoint_order() {
+        let mut input = json!({"guides":[{"id":"in","kind":"port"},{"id":"out","kind":"port"}],
+            "routes":[{"id":"wire","purpose":"motor","routing":"mixed","internal_spans":[{"entry":"in","exit":"out"}],
+            "waypoints":[[0,0,0],{"guide":"in"},{"guide":"out"}]}]});
+        let layout: CableLayout = serde_json::from_value(input.clone()).unwrap();
+        layout.validate().unwrap();
+        input["routes"][0]["waypoints"] = json!([[0,0,0],{"guide":"out"},{"guide":"in"}]);
+        let reordered: CableLayout = serde_json::from_value(input).unwrap();
+        assert!(reordered.validate().is_err());
+    }
+
+    #[test]
+    fn legacy_defaults_and_open_clip() {
+        let old: CableLayout =
+            serde_json::from_value(json!({"routes":[{"id":"hose","waypoints":[[0,0,0],[1,0,0]]}]}))
+                .unwrap();
+        assert!(json!(old)["routes"][0].get("routing").is_none());
+        for (width, accepted) in [(2., true), (0., false), (5., false)] {
+            let clip: CableLayout = serde_json::from_value(
+                json!({"guides":[{"id":"clip","kind":"clip","opening_mm":width}]}),
+            )
+            .unwrap();
+            assert_eq!(clip.validate().is_ok(), accepted);
+        }
+    }
 }
