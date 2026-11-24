@@ -1462,3 +1462,7 @@ controllare il segmento da 100 mm dopo la stampa. Verificati tastiera,
 download e contenuto, desktop, 390/720 px e Chrome al 200%. La prova
 misura il file SVG; la stampa fisica e lo screen reader restano da
 verificare. [Contratto](cargo-envelopes.md#sagoma-salvata-in-scala-11)
+
+### Apertura dei risultati in SolidCraft web
+
+In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)

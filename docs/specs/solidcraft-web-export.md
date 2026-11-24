@@ -44,7 +44,7 @@ Il porting di un piano comandi può quindi riutilizzare il risolutore e il catal
 | Scaricare uno STEP generato nel browser | L'import del formato è già documentato. Richiede un backend B-rep/WASM in BikeCraft con rivoluzioni, sweep, loft, fori e booleane per il perimetro dichiarato, scrittore STEP e verifica corpo per corpo. Conserva i solidi come feature importate; la storia di costruzione resta in BikeCraft. |
 | Esportare una mesh o un disegno | Una mesh multi-corpo richiede un nuovo generatore e una tolleranza di tassellazione. I disegni 2D già disponibili costano solo l'apertura manuale, ma non permettono di misurare i corpi richiesti. |
 
-**Raccomandazione per la 1.0.** Usare il download nativo seguito da File → Open nella Self-hosted. Per l'Online, chiedere a SolidCraft se intende supportare il caricamento locale del proprio formato comandi. Se l'obiettivo è avere solidi indipendentemente da questa funzione, la strada consigliata è sviluppare il backend STEP nel browser, caricandolo solo su richiesta. L'import STEP esiste già in SolidCraft; il lavoro è in BikeCraft. In entrambi i casi il download locale consente di mantenere privato il progetto e lascia all'utente la scelta di aprirlo nell'altra applicazione.
+**Raccomandazione iniziale.** Usare il download nativo seguito da File → Open nella Self-hosted. Per l'Online, chiedere a SolidCraft se intende supportare il caricamento locale del proprio formato comandi. Se l'obiettivo è avere solidi indipendentemente da questa funzione, la strada consigliata è sviluppare il backend STEP nel browser, caricandolo solo su richiesta. L'import STEP esiste già in SolidCraft; il lavoro è in BikeCraft. In entrambi i casi il download locale consente di mantenere privato il progetto e lascia all'utente la scelta di aprirlo nell'altra applicazione.
 
 ## Prove di fattibilità sulla baseline 8d9d6bd
 
@@ -67,7 +67,23 @@ solidcraft-cli run commands.json --save frame-native.json --json-out misure.json
 
 - **File della build verificata.** Trascinato il `frame.solidcraft` della Self-hosted 0.24.1, tramite Chromium, nella web app pubblica 0.47.0. Dopo il caricamento `inspect` riporta gli stessi nove corpi chiusi, con identici nomi. Confronto con `native-measurements.json` della build 0.24.1: massimo scarto sugli estremi **0,000772 mm**, sul volume di un corpo **0,018%**. Ripetuto con il comando Apri da tastiera e lo stesso file restituito automaticamente dal selettore Chromium: misure identiche al trascinamento.
 
-**Decisione di implementazione.** Il prerequisito era un ingresso 3D documentato per un risultato producibile da BikeCraft Online. Il controllo positivo richiede oggi la compilazione Python; quello sul disegno WASM porta zero corpi. Questa verifica consegna quindi il rapporto. Il comando di export, le traduzioni, la privacy e i test di rete/parità del nuovo flusso dipendono dalla scelta del produttore 3D o dell'interfaccia di importazione.
+## Percorso consegnato nella 1.0
+
+La generazione resta nella Self-hosted. Da BikeCraft Online si salva il JSON e lo si apre nella Self-hosted. Dopo **Genera 3D → Genera con SolidCraft**, in **Risultati 3D** il comando **Apri in SolidCraft web** è accanto a **File SolidCraft**. Disponibile anche accanto al nativo dello studio beam. Scarica il nativo verificato della revisione e apre l'editor pubblico in una nuova scheda. L'utente sceglie **File → Open from computer** e seleziona il file. BikeCraft non invia il progetto a SolidCraft. [Guida Online](../../static_demo/guide.html#limiti-web) · [Guida di SolidCraft](https://docs.solidcraft.io/guide/getting-started.html)
+
+Il browser richiede solo la pagina iniziale dell'editor, senza referrer, parametri o collegamento alla scheda di origine. Il parametro `?open=` richiederebbe che l'editor possa recuperare il progetto da un URL ospitato. La scheda Self-hosted ricorda la richiesta di download per URL di artefatto, anche dopo un ricaricamento. Se il download è stato annullato o il file è stato cancellato, **File SolidCraft** consente di scaricarlo di nuovo. [Modulo Studio](../../src/bikecraft/studio_assets/solidcraft-web.js)
+
+Lo smoke genera Albarda Custom M attraverso Studio, confronta lo SHA-256 del file scaricato con il manifest e riapre quel file con la CLI SolidCraft. Controlla nove corpi chiusi per nome, i testi nelle sei lingue, l'attivazione da tastiera e i due ordini di download. Il test intercetta la sola navigazione verso l'editor per verificare destinazione, metodo, assenza di corpo e referrer senza dipendere dal sito esterno. Per ripeterlo, avviare Studio con SolidCraft disponibile e indicare il suo URL:
+
+```sh
+BIKECRAFT_STUDIO_URL=http://127.0.0.1:8773 node scripts/studio_solidcraft_web_smoke.cjs
+node scripts/static_bundle_smoke.cjs
+node scripts/online_host_parity.cjs
+```
+
+La prova dal vivo ha aperto la pagina iniziale dell’editor pubblico 0.47.0 e vi ha trascinato il file effettivamente scaricato dalla Self-hosted 0.48.1. Tutti e nove i corpi riaperti sono chiusi e hanno gli stessi nomi; scarto massimo sugli estremi rispetto alle misure della generazione locale pari a 5,7 × 10⁻¹⁴ mm.
+
+Il modulo viene richiesto solo dall'host con capacità CAD. La nota Online e la guida descrivono il percorso in testo semplice. Sul bundle statico la prova browser ha contato 88 GET a risorse locali, zero chiamate a `/api/` e zero richieste esterne. La prova di parità ha confrontato 405 risposte con la Self-hosted. [Smoke Self-hosted](../../scripts/studio_solidcraft_web_smoke.cjs) · [Smoke Online](../../scripts/static_bundle_smoke.cjs) · [Parità](../../scripts/online_host_parity.cjs)
 
 ## Compatibilità STEP della Self-hosted
 
