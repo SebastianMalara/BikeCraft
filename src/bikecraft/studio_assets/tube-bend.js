@@ -3,7 +3,7 @@ import {directText} from "./direct-edit-messages.js";
 export function bindTubeBend({card,current,edit,ready}) {
   const actions=document.createElement("div");
   actions.className="drawing-bend-actions";
-  card.append(actions);
+  card.querySelector(".tube-actions").append(actions);
   let pending=false;
   function render(id) {
     actions.replaceChildren();

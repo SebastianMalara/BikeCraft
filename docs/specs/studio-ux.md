@@ -1469,8 +1469,9 @@ Sul disegno, il passaggio del puntatore su un tubo rivela la scheda di lettura.
 Clic, tocco, Invio o Spazio la fissano. «Modifica nella scheda…» porta al
 componente. Centro-centro, sviluppo e ingombro finito campionato hanno righe
 distinte. Le inclinazioni sono quelle delle tangenti orientate dall'inizio alla
-fine del membro rispetto al piano XY del telaio. Una misura assente appare
-come «Non definito». Il materiale e la massa richiedono dati attribuiti al tubo.
+fine del membro rispetto al piano XY del telaio. La scheda mostra i valori disponibili e raccoglie i nomi dei dati mancanti
+in una sola riga «Non definiti», leggibile anche con un lettore di schermo.
+Si apre accanto al tubo lasciando libere le maniglie dove lo spazio lo consente. Il materiale e la massa richiedono dati attribuiti al tubo.
 
 Le maniglie seguono la proiezione corrente. Dal movimento centrale si modifica
 la posizione relativa all'asse posteriore. Un attacco su un membro può scorrere
