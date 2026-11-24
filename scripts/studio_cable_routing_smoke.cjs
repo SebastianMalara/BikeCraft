@@ -64,6 +64,12 @@ async function exercise(browser, width, height) {
     await press(route+" button[data-l10n='cables.routing.addSpan']","span");
     await select(route+" [name=entry]","entry");
     await select(route+" [name=exit]","exit");
+    await select(route+" [name=exit]","entry");
+    await press(route+" [type=submit]","invalid-span");
+    await el(route+' [role="alert"]:visible').waitFor();
+    await shot("span-error");
+    assert.deepEqual(await page.evaluate(()=>window.cableProject.cables),withClip);
+    await select(route+" [name=exit]","exit");
     await audit(route);
     await press(route+" [type=submit]","save-route");
     await page.waitForFunction(()=>window.cableProject.cables.routes[0].routing==="mixed");
@@ -74,6 +80,20 @@ async function exercise(browser, width, height) {
     assert.deepEqual(await page.evaluate(()=>window.cableProject.cables),withClip);
     await press("#redo-edit","redo");
     await page.waitForFunction(()=>window.cableProject.cables.routes[0].routing==="mixed");
+    if (width === 1650) {
+      await press("#panel-project > summary","project");
+      await press("#open-component-library","library");
+      await el("#library-fields:enabled").waitFor();
+      await select("#library-family","cable_clip");
+      await select("#library-slot","cable_clip:guida-1");
+      await select("#library-preset",JSON.stringify(["generic-cable-clip",1]));
+      await press("#library-preview","preset-preview");
+      await el("#library-confirm:enabled").waitFor();
+      await press("#library-confirm","preset-apply");
+      await page.waitForFunction(()=>window.cableProject.component_presets?.["cable_clip:guida-1"]?.revision===1);
+      await press("#close-component-library","library-close");
+      updated.guides.at(-1).opening_mm = 2;
+    }
     const [download] = await Promise.all([page.waitForEvent("download"),press("#save","download")]);
     const saved = JSON.parse(await fs.readFile(await download.path(),"utf8"));
     assert.deepEqual(saved.cables,updated);
@@ -87,6 +107,12 @@ async function exercise(browser, width, height) {
       await select("#preferences-ui-language",lang);
       await press("#preferences-save","language-"+lang);
       assert.equal(await el("#cable-routing-heading").textContent(),name);
+      const translated = await page.evaluate(async () => {
+        const {text} = await import("./i18n.js");
+        return ["cables.kind.clip","cables.routing.mixed","cables.purpose.motor"].map(key=>text(key));
+      });
+      const summary = await el("#cable-list").textContent();
+      for (const term of translated) assert.ok(summary.includes(term),lang+" "+term);
     }
     assert.deepEqual(errors,[]);
     console.log("PASS cable routing",width,height);
