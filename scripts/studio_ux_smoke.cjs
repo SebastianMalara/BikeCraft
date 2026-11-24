@@ -12287,8 +12287,9 @@ async function run() {
     await assertOpenPanel(page, 'panel-cockpit');
     assert.equal(await cockpitView.isEnabled(), true);
     await page.locator('[data-select-front-end="fork"]').press('Enter');
-    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
+    assert.equal(await page.locator('#front-hub-fit').isVisible(), false);
     await page.getByText('Accoppiamento asse e mozzo', {exact: true}).press('Space');
+    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
     const axle = page.getByLabel('Ø asse forcella (mm)', { exact: true });
     const axleDiameter = mounted.document.wheels.front.axle_diameter_mm;
     await editAndReadPreview(page, () => axle.fill(String(axleDiameter)));
