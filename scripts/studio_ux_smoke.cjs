@@ -1805,7 +1805,8 @@ async function exerciseCableSteering(page) {
     name:'cables.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
   }));
   await openPanel(page, 'panel-accessories', 'Enter');
-  await page.locator('#cable-panel > summary').press('Enter');
+  const cableSection = page.locator('#cable-panel');
+  if (!await cableSection.evaluate(section => section.open)) await cableSection.locator(':scope > summary').press('Enter');
   const entry = page.locator('#cable-steering-open');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog', {name:'Studia la sterzata delle guaine'});
