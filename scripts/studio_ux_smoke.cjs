@@ -1958,7 +1958,7 @@ async function exerciseCablesEnglish(page, capture = "") {
   await language('en');
   await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cable-panel');
-  await section.getByText('Cable guides and routes', {exact:true}).press('Enter');
+  await section.getByText('Cable and hose routing', {exact:true}).press('Enter');
   const guideDialog = page.getByRole('dialog', {name:'Cable guide or port'});
   const guideEntry = section.getByRole('button', {name:'Add guide', exact:true});
   await guideEntry.press('Enter');

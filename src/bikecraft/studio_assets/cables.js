@@ -69,9 +69,6 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     return label;
   }
 
-  const heading = panel.querySelector("summary");
-  heading.id = "cable-routing-heading";
-  bindMessage(heading, "cables.routing.title");
   const guideForm = guideDialog.querySelector("form");
   guideForm.elements.kind.append(localizedOption("cables.kind.clip", "clip"));
   const opening = document.createElement("input");

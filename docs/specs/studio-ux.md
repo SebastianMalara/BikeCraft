@@ -524,9 +524,9 @@ In **Tubi e costruzione → Attacchi e accessori**, **Configura portapacchi** ap
 
 Prove a 390 px per correzione di un campo, selezione nel disegno, avvisi indipendenti, rimozione, annullamento e riapertura JSON. A zoom reale 200% in Chrome, modifica e salvataggio da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/rack-mobile.png) · [Zoom 200%](../images/rack-zoom200.png).
 
-## Guide e percorsi cavi
+## Passaggio cavi e tubi
 
-In **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, Studio separa la posa di una guida dalla definizione del percorso. Tipo, tubo, distanza e riferimento sono visibili subito. Angolo, dimensioni e canali si aprono a richiesta. Nel percorso, ogni punto usa un canale oppure coordinate libere. I campi cambiano con il riferimento e i punti si possono riordinare. L’ispettore indica lunghezza, spigolo irrisolto o raggio disponibile. Il disegno distingue i tracciati irrisolti con un tratteggio.
+Il comando **Passaggio cavi e tubi** nelle schede **Tubi e costruzione**, **Freni** e **Pedivelle e trasmissione** apre **Borracce e accessori**, espande il dettaglio e porta il focus al titolo. Qui Studio separa la posa di una guida dalla definizione del percorso. Tipo, tubo, distanza e riferimento sono visibili subito. Angolo, dimensioni e canali si aprono a richiesta. Nel percorso, ogni punto usa un canale oppure coordinate libere. I campi cambiano con il riferimento e i punti si possono riordinare. L’ispettore indica lunghezza, spigolo irrisolto o raggio disponibile. Il disegno distingue i tracciati irrisolti con un tratteggio.
 
 A 390 px, verificate la correzione di un campo avanzato, l’apertura dal disegno, la scelta del canale, l’avviso per una guida referenziata, l’annullamento e la riapertura JSON. A zoom reale 200% in Chrome, verificati campi e salvataggio della guida da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Percorso su mobile](../images/cables-mobile.png) · [Guida al 200%](../images/cables-zoom200.png) · [Contratto](cable-routing.md)
 
@@ -1034,7 +1034,7 @@ In **Progetto → Fonti delle quote**, il dialogo mostra solo quote numeriche pr
 
 ### Sterzata delle guaine
 
-In **Guide e percorsi cavi**, **Studia sterzata guaine** apre uno studio temporaneo. I punti liberi da ruotare si scelgono per percorso; le guide sono indicate come fisse. Intervallo e passo sono modificabili. I risultati distinguono pose fattibili e non fattibili e mostrano limiti solo per le pose fattibili campionate. Modifica dei dati e cambio progetto invalidano il rapporto; la chiusura restituisce il focus. Non sono verificati pose intermedie, lunghezza costante, gioco, attrito o collisioni. Verificati tastiera, errori e recupero, risultato obsoleto, cinque guaine, pose tutte non fattibili, progetto invariato, 390 px e reflow a 720 px. Lo stesso flusso è passato con zoom reale al 200% in Chrome (720 px CSS, DPR 2). Screen reader da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
+In **Passaggio cavi e tubi**, **Studia sterzata guaine** apre uno studio temporaneo. I punti liberi da ruotare si scelgono per percorso; le guide sono indicate come fisse. Intervallo e passo sono modificabili. I risultati distinguono pose fattibili e non fattibili e mostrano limiti solo per le pose fattibili campionate. Modifica dei dati e cambio progetto invalidano il rapporto; la chiusura restituisce il focus. Non sono verificati pose intermedie, lunghezza costante, gioco, attrito o collisioni. Verificati tastiera, errori e recupero, risultato obsoleto, cinque guaine, pose tutte non fattibili, progetto invariato, 390 px e reflow a 720 px. Lo stesso flusso è passato con zoom reale al 200% in Chrome (720 px CSS, DPR 2). Screen reader da verificare. [Contratto](cable-routing.md#studio-di-sterzata-campionata)
 
 ### Controlli da rivedere
 
