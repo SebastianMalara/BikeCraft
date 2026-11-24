@@ -75,6 +75,11 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
             ("down_head_joint", "down_joint_inset"),
             ("top_seat_joint", "seat_joint_inset"),
         ] {
+            if (key.starts_with("top_") && !spec.has_top_tube())
+                || (key == "down_head_joint" && !spec.has_down_tube())
+            {
+                continue;
+            }
             let pt = if key == "top_seat_joint" {
                 g["tubes"]["top_tube"].get("start").or(pts.get(key))
             } else {
@@ -194,6 +199,123 @@ fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
+// A lock on a derived coordinate can couple both drivers (e.g. fixed reach
+// under effective-top-tube + stack). Measuring the admissible target first
+// lets the solver change the two drivers together in one locked transaction.
+fn coupled_lock_target(
+    input: &Value,
+    base: &super::SolvedDrawing,
+    res: &Resources,
+) -> CoreResult<Option<Value>> {
+    let id = input["node"].as_str().unwrap_or("");
+    let is_head = id == "head";
+    if !is_head && !["bb", "rear"].contains(&id) {
+        return Ok(None);
+    }
+    let c = &frame(&base.doc)["constraints"];
+    let fields = if is_head {
+        ["reach", "stack"]
+    } else {
+        ["chainstay", "bb_drop"]
+    };
+    let locks = c["locked_fields"].as_array().unwrap();
+    let locked = fields.map(|k| locks.iter().any(|v| v == k));
+    if !locked.contains(&true) {
+        return Ok(None);
+    }
+    let locked_error = || {
+        CoreError::geometry(format!(
+            "Locked geometry fields cannot change: {}",
+            fields
+                .iter()
+                .zip(locked)
+                .filter_map(|(k, l)| l.then_some(*k))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    };
+    let original = &frame(&base.doc)["geometry"];
+    let x = input["target"][0].as_f64().unwrap();
+    let z = -input["target"][1].as_f64().unwrap();
+    let rear_pt = p(&base.geometry["points"]["rear_axle"]);
+    let (x, z) = if id == "bb" {
+        (rear_pt[0] - x, rear_pt[2] - z)
+    } else {
+        (x, z)
+    };
+    if !is_head && x >= 0. {
+        return Err(CoreError::geometry(
+            "Rear axle must remain behind the bottom bracket",
+        ));
+    }
+    let mut desired = if is_head {
+        [x, z]
+    } else if locked[0] && !locked[1] {
+        let length = base.spec.chainstay;
+        [length, z * length / x.hypot(z)]
+    } else {
+        [x.hypot(if locked[1] { base.spec.bb_drop } else { z }), z]
+    };
+    let mut candidate = base.doc.clone();
+    let g = if candidate.get("frame").is_some() {
+        &mut candidate["frame"]["geometry"]
+    } else {
+        &mut candidate["geometry"]
+    };
+    for (i, k) in fields.iter().enumerate() {
+        if locked[i] {
+            continue;
+        }
+        if input["snap"] == true {
+            desired[i] = desired[i].round();
+        }
+        g[*k] = json!(desired[i]);
+    }
+    if fields
+        .iter()
+        .all(|k| (g[*k].as_f64().unwrap() - original[*k].as_f64().unwrap()).abs() < 1e-8)
+    {
+        return Err(locked_error());
+    }
+    let view = input["view"].as_str().unwrap_or("side");
+    let measured = super::preview(&candidate, view, res)?;
+    let mut values = input["values"].clone();
+    let drivers = if is_head {
+        front(c)
+    } else {
+        [rear(c), c["bb_mode"].as_str().unwrap()]
+    };
+    for key in drivers {
+        values[key] = measured["controls"][key].clone();
+    }
+    let doc = assembly::apply_geometry(&base.doc, &json!({"mode":c["mode"],"values":values}), res)?;
+    let mut result = super::preview_switchable(&doc, view, res)?;
+    let mut changed = json!({});
+    for key in drivers {
+        if let (Some(a), Some(b)) = (
+            result["controls"][key].as_f64(),
+            input["values"][key].as_f64(),
+        ) {
+            if (a - b).abs() > 1e-8 {
+                changed[key] = json!(a);
+            }
+        }
+    }
+    let new = &result["drawing_nodes"][if id == "bb" { "rear" } else { id }]["xy"];
+    let xy: [f64; 2] =
+        serde_json::from_value(new.clone()).map_err(|_| CoreError::geometry("Missing node"))?;
+    if changed.as_object().unwrap().is_empty() {
+        return Err(locked_error());
+    }
+    result["handle_position"] = if id == "bb" {
+        json!([rear_pt[0] - xy[0], -rear_pt[2] - xy[1]])
+    } else {
+        json!(xy)
+    };
+    result["handle_values"] = changed;
+    Ok(Some(result))
+}
+
 pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
     let view = input["view"].as_str().unwrap_or("side");
@@ -206,6 +328,9 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         return Err(CoreError::geometry(
             "Locked geometry fields cannot change: frame",
         ));
+    }
+    if let Some(result) = coupled_lock_target(input, &base, resources)? {
+        return Ok(result);
     }
     let all = nodes(&base.doc, &base.spec, &base.geometry, view)?;
     let entry = &all[id];
@@ -412,6 +537,19 @@ mod tests {
             .message
             .contains("reach"));
         assert!(move_by(&doc, "head_bottom", [0., -1000.], &r).is_err());
+        locked["constraints"]["mode"] = json!("effective_top_tube_stack");
+        let coupled = move_by(&locked, "head", [2., -3.], &r).unwrap();
+        assert_eq!(
+            coupled["document"]["geometry"]["reach"],
+            locked["geometry"]["reach"]
+        );
+        assert!(
+            (coupled["controls"]["stack"].as_f64().unwrap()
+                - locked["geometry"]["stack"].as_f64().unwrap()
+                - 3.)
+                .abs()
+                < 1e-7
+        );
         locked["constraints"]["frame_locked"] = json!(true);
         assert!(move_by(&locked, "bb", [1., 0.], &r).is_err());
     }

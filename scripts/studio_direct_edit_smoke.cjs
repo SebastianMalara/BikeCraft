@@ -143,11 +143,13 @@ async function run(browser,width,height) {
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-add]").click());
       await drag("bend:"+id+":0",dx,dy);
+      if (id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-remove]").first().click());
     };
     await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,1);
     await open(baseline);
+    if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
     await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);
     await tube.press("Enter");
     await card.getByRole("button",{name:"Modifica nella scheda…"}).click();

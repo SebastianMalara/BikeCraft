@@ -8,6 +8,8 @@ const copy = {
   noBend: ["Il modello di questo componente non prevede punti di curvatura.","This component model has no bend points.","Dieses Bauteilmodell hat keine Biegepunkte.","Este modelo de componente no admite puntos de curvatura.","Ce modèle de composant ne prévoit aucun point de cintrage.","Este modelo de componente não admite pontos de curvatura."],
   limit: ["Numero massimo di pieghe per questo profilo.","Maximum bends for this profile.","Maximale Anzahl an Biegungen für dieses Profil.","Máximo de curvas para este perfil.","Nombre maximal de cintrages pour ce profil.","Máximo de curvas para este perfil."],
   locked: ["Geometria bloccata.","Geometry locked.","Geometrie gesperrt.","Geometría bloqueada.","Géométrie verrouillée.","Geometria bloqueada."],
+  station: ["Stazione lungo il tubo","Station along tube","Position am Rohr","Posición en el tubo","Position sur le tube","Posição no tubo"],
+  rise: ["Freccia","Rise","Stichhöhe","Flecha","Flèche","Flecha"],
   missing: ["Non definito","Not defined","Nicht definiert","No definido","Non défini","Não definido"],
   angles: ["Inclinazioni iniziale / finale","Start / end inclination","Neigung Anfang / Ende","Inclinación inicial / final","Inclinaison début / fin","Inclinação inicial / final"],
   edit: ["Modifica nella scheda…","Edit in panel…","Im Bedienfeld bearbeiten…","Editar en el panel…","Modifier dans le panneau…","Editar no painel…"],
