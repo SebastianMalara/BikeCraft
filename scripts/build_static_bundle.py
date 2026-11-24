@@ -221,8 +221,9 @@ def load_privacy_config(source: Path, path: str | None = None) -> tuple[dict, di
     status = policy.get("status")
     if status not in ("draft", "final"):
         raise BuildError("Privacy policy.status must be draft or final")
-    if hosting.get("logs_enabled") not in (None, True, False):
-        raise BuildError("Privacy hosting.logs_enabled must be true, false or null")
+    for field in ("logs_enabled", "dpa"):
+        if hosting.get(field) is not None and not isinstance(hosting[field], bool):
+            raise BuildError(f"Privacy hosting.{field} must be true, false or null")
     missing = [label for path_name, label in PRIVACY_REQUIRED if not _defined(_at(config, path_name))]
     if _defined(hosting.get("logs_enabled")) and hosting.get("logs_enabled") is True:
         if not _defined(hosting.get("logs_fields")):
