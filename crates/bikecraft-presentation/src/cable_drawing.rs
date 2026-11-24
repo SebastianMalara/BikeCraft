@@ -91,11 +91,11 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     if holes.is_empty() && !internal && !failed {
         return;
     }
+    let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
+    let line_height = font * 1.5;
     let x = bounds[0] + 12.;
-    let mut y = bounds[1] + bounds[3] + 15.;
-    svg.push_str(
-        r##"<g data-cable-schedule="true" font-family="system-ui" font-size="11" fill="#24342d">"##,
-    );
+    let mut y = bounds[1] + bounds[3] + line_height;
+    write!(svg,r##"<g data-cable-schedule="true" font-family="system-ui" font-size="{font}" fill="#24342d">"##).unwrap();
     for (present, key, color, dash) in [
         (internal, "legend", "#15556d", "12 3 2 3"),
         (failed, "error", "#a44228", "7 4"),
@@ -103,7 +103,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
         if present {
             write!(svg,r#"<path d="M{x} {}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/>"#,y-4.).unwrap();
             cell(svg, x + 50., y, style, &label(key));
-            y += 18.;
+            y += line_height;
         }
     }
     if !holes.is_empty() {
@@ -136,13 +136,13 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
         for i in 0..9 {
             let mut width = 0;
             for (j, row) in rows.iter().enumerate() {
-                cell(svg, left, y + j as f64 * 16., style, &row[i]);
+                cell(svg, left, y + j as f64 * line_height, style, &row[i]);
                 width = width.max(row[i].iter().map(|s| s.chars().count()).max().unwrap());
             }
-            left += width as f64 * 7.5 + 12.;
+            left += (width as f64 * 0.68 + 1.) * font;
         }
         bounds[2] = bounds[2].max(left - bounds[0]);
-        y += rows.len() as f64 * 16.;
+        y += rows.len() as f64 * line_height;
     }
     bounds[3] = y - bounds[1];
     svg.push_str("</g>");

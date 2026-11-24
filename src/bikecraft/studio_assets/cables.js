@@ -173,8 +173,9 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     const r = width / 2;
     const R = r + 1;
     const gap = opening.valueAsNumber / 2;
-    fitting.hidden = !(r > 0 && length > 0) || (clip && !(gap > 0 && gap < r));
-    if (!fitting.hidden) {
+    const valid = r > 0 && length > 0 && (!clip || (gap > 0 && gap < r));
+    fitting.style.display = valid ? "" : "none";
+    if (valid) {
       bindAriaLabel(fitting, "cables.kind." + form.elements.kind.value);
       const half = port ? Math.max(r, length / 2) : R;
       fitting.setAttribute("viewBox", [-half-2,-R-2,2*half+4,2*R+4].join(" "));

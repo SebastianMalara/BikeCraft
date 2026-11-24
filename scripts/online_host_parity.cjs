@@ -491,6 +491,12 @@ async function main() {
       assert.ok(expected.result.frame_connectivity, `${label} must have validated connectivity`);
     };
 
+    const routeFixture = JSON.parse(text("tests", "fixtures", "cable-routing.json"));
+    const cableDoc = {...JSON.parse(text("tests", "fixtures", "core_contract", "v1", "assembly_flat.json")), cables:routeFixture};
+    const cablePreview = await compare("classified cable routes, clip and drilling schedule", "/api/preview", {document:cableDoc, view:"side"});
+    assert.equal(cablePreview.status, 200);
+    assert.ok(cablePreview.body.svg.includes('data-cable-schedule'));
+    assert.ok(cablePreview.body.mass_properties.inventory.some(row => row.id === 'cable_clip:support'));
     // The bootstrap: same catalog, presets, first document and engine identity.
     const onlineBootstrap = await page.evaluate(async () => (await fetch("/api/project")).json());
     for (const key of ["tubes", "catalog_references", "presets", "document", "core", "core_resources_json",

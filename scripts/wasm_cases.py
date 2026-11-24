@@ -1045,6 +1045,9 @@ def main():
     seat_control_step('cables-invalid-bend', 'assembly.cables', {'document': cables, 'changes': {
         'routes': [{'id': 'rear-brake', 'bend_radius_mm': 55,
                     'waypoints': [[0,0,0], [100,0,0], [100,25,0]]}]}})
+    routing = json.loads((ROOT / 'tests/fixtures/cable-routing.json').read_text())
+    routed = seat_control_step('cables-routing-mixed-clip', 'assembly.cables', {'document': road, 'changes': routing})
+    add('cables-routing-sections-drillings-inventory', 'assembly.solve', {'document': routed})
     cable_sweep = json.loads((ROOT / 'examples/cable-steering-study.json').read_text())['payload']
     add('cable-steering-five-housings', 'project.cable_steering', cable_sweep)
     sweep_bottle_document = seat_control_step('cable-steering-mounted-bottle', 'assembly.accessories', {
