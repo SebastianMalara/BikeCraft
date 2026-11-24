@@ -1,0 +1,149 @@
+//! Cable paths and the port schedule are shared by Studio previews and printable sheets.
+use super::{drawing_copy, esc, n, p, project, Style};
+use serde_json::Value;
+use std::{fmt::Write, sync::OnceLock};
+
+pub(super) fn lines(svg: &mut String, layout: &Value, side: bool, extent: &mut Vec<(f64, f64)>) {
+    for g in layout["guides"].as_array().unwrap() {
+        let (x, y) = project(p(&g["surface_mm"]), side);
+        let id = esc(g["id"].as_str().unwrap());
+        if g["kind"] == "port" {
+            write!(svg,r##"<circle data-cable-guide="{id}" cx="{x:.3}" cy="{y:.3}" r="5" fill="#fff" stroke="#79517b" stroke-width="2"/>"##).unwrap();
+        }
+        tag(svg, x, y, &id, extent);
+    }
+    for r in layout["routes"].as_array().unwrap() {
+        let id = esc(r["id"].as_str().unwrap());
+        let width = n(&r["diameter_mm"]).max(2.);
+        let all = std::slice::from_ref(r);
+        for section in r["sections"].as_array().map(Vec::as_slice).unwrap_or(all) {
+            let points: Vec<_> = section["points_mm"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| project(p(v), side))
+                .collect();
+            let coords = points
+                .iter()
+                .map(|(x, y)| format!("{x:.3},{y:.3}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            extent.extend(points);
+            let mode = section["routing"].as_str().unwrap_or("unspecified");
+            let (color, dash) = if r["status"] != "feasible" {
+                ("#a44228", r#" stroke-dasharray="7 4""#)
+            } else if mode == "internal" {
+                ("#15556d", r#" stroke-dasharray="12 3 2 3""#)
+            } else {
+                ("#765288", "")
+            };
+            write!(svg,r#"<polyline data-cable-route="{id}" data-routing="{mode}" points="{coords}" fill="none" stroke="{color}" stroke-width="{width:.3}"{dash}/>"#).unwrap();
+        }
+        let (x, y) = project(p(&r["points_mm"][0]), side);
+        tag(svg, x, y + 16., &id, extent);
+    }
+}
+
+fn tag(svg: &mut String, x: f64, y: f64, id: &str, extent: &mut Vec<(f64, f64)>) {
+    write!(
+        svg,
+        r##"<text x="{}" y="{}" font-size="10" fill="#303832">{id}</text>"##,
+        x + 6.,
+        y - 4.
+    )
+    .unwrap();
+    extent.extend([(x, y - 15.), (x + 7. * id.len() as f64 + 6., y)]);
+}
+
+type Cell = [String; 6];
+fn raw(s: &str) -> Cell {
+    std::array::from_fn(|_| s.to_owned())
+}
+fn label(key: &str) -> Cell {
+    static WORDS: OnceLock<std::collections::HashMap<String, Cell>> = OnceLock::new();
+    WORDS
+        .get_or_init(|| {
+            serde_json::from_str(include_str!(
+                "../../../src/bikecraft/data/cable_drawing_labels.json"
+            ))
+            .unwrap()
+        })
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| raw(key))
+}
+fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) {
+    let (visible, attrs) = drawing_copy(style, value.each_ref().map(String::as_str), "text");
+    write!(
+        svg,
+        r#"<text x="{x:.2}" y="{y:.2}"{attrs}>{visible}</text>"#
+    )
+    .unwrap();
+}
+
+pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &mut [f64; 4]) {
+    let holes = layout["drillings"].as_array().unwrap();
+    let routes = layout["routes"].as_array().unwrap();
+    let internal = routes
+        .iter()
+        .any(|r| r["routing"] == "internal" || r["routing"] == "mixed");
+    let failed = routes.iter().any(|r| r["status"] != "feasible");
+    if holes.is_empty() && !internal && !failed {
+        return;
+    }
+    let x = bounds[0] + 12.;
+    let mut y = bounds[1] + bounds[3] + 15.;
+    svg.push_str(
+        r##"<g data-cable-schedule="true" font-family="system-ui" font-size="11" fill="#24342d">"##,
+    );
+    for (present, key, color, dash) in [
+        (internal, "legend", "#15556d", "12 3 2 3"),
+        (failed, "error", "#a44228", "7 4"),
+    ] {
+        if present {
+            write!(svg,r#"<path d="M{x} {}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/>"#,y-4.).unwrap();
+            cell(svg, x + 50., y, style, &label(key));
+            y += 18.;
+        }
+    }
+    if !holes.is_empty() {
+        let mut rows = vec![[
+            "port", "line", "purpose", "mode", "tube", "station", "clock", "size", "status",
+        ]
+        .map(label)];
+        for h in holes {
+            let refs = h["routes"].as_array().unwrap();
+            let empty = [Value::Null];
+            for r in if refs.is_empty() {
+                &empty[..]
+            } else {
+                refs.as_slice()
+            } {
+                rows.push([
+                    raw(h["id"].as_str().unwrap()),
+                    raw(r["id"].as_str().unwrap_or("—")),
+                    label(r["purpose"].as_str().unwrap_or("—")),
+                    label(r["routing"].as_str().unwrap_or("—")),
+                    label(h["tube"].as_str().unwrap()),
+                    raw(&format!("{:.1}", n(&h["station_mm"]))),
+                    raw(&format!("{:.1}", n(&h["clock_deg"]))),
+                    raw(&format!("{} × {}", n(&h["length_mm"]), n(&h["width_mm"]))),
+                    label(h["port_status"].as_str().unwrap()),
+                ]);
+            }
+        }
+        let mut left = x;
+        for i in 0..9 {
+            let mut width = 0;
+            for (j, row) in rows.iter().enumerate() {
+                cell(svg, left, y + j as f64 * 16., style, &row[i]);
+                width = width.max(row[i].iter().map(|s| s.chars().count()).max().unwrap());
+            }
+            left += width as f64 * 7.5 + 12.;
+        }
+        bounds[2] = bounds[2].max(left - bounds[0]);
+        y += rows.len() as f64 * 16.;
+    }
+    bounds[3] = y - bounds[1];
+    svg.push_str("</g>");
+}

@@ -49,7 +49,9 @@ def _safe_csv_cell(value):
 def mass_bom_csv(properties):
     """Export the returned inventory and loads, retaining records and unknowns."""
     stream=io.StringIO(newline=''); writer=csv.writer(stream,quoting=csv.QUOTE_ALL,lineterminator='\n')
-    writer.writerow(MASS_CSV_COLUMNS)
+    cable_columns = ('preset_id', 'preset_revision', 'nominal_length_mm', 'route_status') if any(
+        'preset_id' in row for row in properties['inventory']) else ()
+    writer.writerow((*MASS_CSV_COLUMNS, *cable_columns))
     for key,row_type in (('inventory','inventory'),('orphan_components','orphan'),('loads','load')):
         for row in properties[key]:
             interval=row.get('mass_interval_g') or [None,None]
@@ -57,6 +59,7 @@ def mass_bom_csv(properties):
             record=row.get('record')
             cells=[row_type,*(row.get(k) for k in ('id','label','category','variant','quantity','status',
                     'unit_mass_g','known_mass_g')), *interval, *center,record]
+            cells.extend(row.get(k) for k in cable_columns)
             writer.writerow([_safe_csv_cell(cell) for cell in cells])
     return stream.getvalue()
 

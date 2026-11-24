@@ -516,7 +516,7 @@ def _main():
     p=sub.add_parser('frame-bag-template',help='Export the saved nominal frame bag outline at 1:1')
     p.add_argument('spec',type=Path)
     p.add_argument('--format',choices=['svg','pdf','pdf-a4'],default='svg')
-    p=sub.add_parser('cables',help='Edit cable fittings and centerlines')
+    p=sub.add_parser('cables',help='Edit cable fittings and centerlines', description='Replace guides or routes. Clip guides require opening_mm < width_mm. Routes accept motor purpose and unspecified, external, internal or mixed routing. For mixed routing, internal_spans contains ordered entry/exit port ID pairs.')
     p.add_argument('spec',type=Path); p.add_argument('--changes',type=json.loads,default={})
     p=sub.add_parser('rack',help='Edit or remove a rear rack')
     p.add_argument('spec',type=Path)

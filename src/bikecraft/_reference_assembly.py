@@ -9,7 +9,7 @@ from .seating import resolve_seating
 from .drivetrain import resolve_drivetrain
 from .accessories import resolve_accessories
 from .brakes import resolve_brakes
-from .cables import resolve_cables
+from .cables import cable_inventory, resolve_cables
 from .cargo import resolve_cargo
 from .mass_properties import resolve_mass_properties
 from .pump import resolve_pump
@@ -50,10 +50,14 @@ def resolve_assembly(document, *, geometry=None):
     fenders = resolve_fenders(document.fenders, wheels) if document.fenders else None
     accessories = resolve_accessories(document.accessories, geometry, spec, front_end) if document.accessories else None
     rack = resolve_rack(document.rack, geometry, wheels["rear"], fenders) if document.rack else None
+    cables = resolve_cables(document.cables, geometry, spec) if document.cables else None
+    mass = resolve_mass_properties(document, geometry)
+    if cables:
+        cable_inventory(mass['inventory'], document, cables)
     return {
         **({"cargo": resolve_cargo(document.cargo, geometry, spec, accessories, rack, wheels["rear"], fenders, drivetrain)}
            if document.cargo else {}),
-        **({"cables": resolve_cables(document.cables, geometry, spec)} if document.cables else {}),
+        **({"cables": cables} if cables else {}),
         **({"rack": rack} if rack is not None else {}),
         **({"pump": resolve_pump(document.pump, geometry, spec)} if document.pump else {}),
         **({"fenders": fenders} if fenders is not None else {}),
@@ -62,7 +66,7 @@ def resolve_assembly(document, *, geometry=None):
         "seating": resolve_seating(document.seating, geometry, spec) if document.seating is not None else None,
         "drivetrain": drivetrain,
         "brakes": resolve_brakes(document.brakes, geometry, document.wheels, front_end),
-        "mass_properties": resolve_mass_properties(document, geometry),
+        "mass_properties": mass,
         "geometry": geometry,
         "wheels": wheels,
         "ground": {

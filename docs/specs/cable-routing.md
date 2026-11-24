@@ -1,5 +1,16 @@
 # Guide, asole e percorsi cavi
 
+## Contratto 1.0 e uso in Studio
+
+In **Borracce e accessori → Passaggio cavi e tubi**, aggiungere una guida o una linea. La posa e la funzione (incluso motore) si scelgono nel dettaglio della linea. Le modifiche di un dettaglio si confermano insieme. Il riepilogo elenca i raccordi e segnala i percorsi irrisolti.
+
+- `routing` ammette `unspecified`, `external`, `internal` e `mixed`. L’assenza del campo equivale a `unspecified`; il salvataggio conserva la forma precedente.
+- Per `mixed`, `internal_spans` è un elenco ordinato di coppie come `{"entry":"asola-a","exit":"asola-b"}`. Ciascuna estremità deve essere un waypoint che riferisce un’asola una sola volta nella linea. Fra intervalli deve restare un tratto esterno. Le associazioni seguono gli ID anche inserendo altri waypoint. Rimozioni, duplicati o inversioni di una transizione rendono la modifica non valida.
+- Una `clip` ha diametro utile `width_mm` e luce all’imbocco `opening_mm` positiva e inferiore al diametro. L’ingombro generico è un profilo a C sfaccettato con basetta. La funzione e la posa non generano automaticamente asole o raccordi. Il materiale della linea resta indeterminato.
+- I disegni laterali, in pianta e le relative tavole riportano gli ID, i tratti interni a punto e tratto blu e i percorsi irrisolti a tratteggio rosso. La tabella forature riporta le asole esplicitamente dichiarate, incluse quelle ancora senza linea. Il taglio previsto è soggetto alle verifiche CAD esistenti di sovrapposizione e topologia.
+- Le chiavi di distinta sono `cable_guide:<id>`, `cable_stop:<id>`, `cable_clip:<id>` e `cable_route:<id>`. Un raccordo ha quantità uno anche con più linee. I preset montati conservano ID e revisione. La lunghezza nominale di una linea irrisolta è nulla. Una massa misurata diventa obsoleta al cambiamento del componente o delle guide referenziate.
+- CLI `bikecraft cables progetto.json --changes …`, MCP `assembly_cables` e WASM `assembly.cables` condividono il contratto. `assembly.solve` restituisce `cables.drillings` e la distinta in `mass_properties.inventory`.
+
 ## Indagine issue #122 — 16 novembre 2026, nessuna nuova funzione implementata
 
 La funzione non è stata rimossa: è nel percorso **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, con due dettagli inizialmente chiusi. **Aggiungi guida → Tipo** offre già guida esterna, fermaguaina e asola interna; **Aggiungi percorso → Funzione** distingue freno anteriore/posteriore, cambio anteriore/posteriore, dropper e altro. È un editor geometrico manuale, non una scelta immediata di installazione per linea. Non c’è un tipo motore, una clip distinta dalla guida generica o una proprietà interno/esterno del percorso.
@@ -18,7 +29,7 @@ Storia verificata con `git log --all` e lettura GitHub via `gh`:
 - [Issue #11, chiusa](https://github.com/SebastianMalara/BikeCraft/issues/11) e [PR #76, integrata](https://github.com/SebastianMalara/BikeCraft/pull/76) descrivono esplicitamente guide esterne, fermaguaina, asole, percorsi e tagli limitati. Il commit iniziale è `16e475a` (7 novembre); `44a1d43` localizza l’editor (8 novembre).
 - `7973533`, `f1ae407`, `1d75b26` (9 novembre) aggiungono preset riutilizzabili di guide, asole e fermaguaina. `8f3b12b` aggiunge i solidi delle guaine; `6077e9c`, `8dfa684`, `8bad110`, `767ec47` sviluppano lo studio di sterzata e le prove CAD. Nel log consultato non emerge una precedente modalità per linea poi eliminata.
 
-### Proposta minima, da approvare prima dell’implementazione
+### Proposta approvata (testo storico)
 
 Riutilizzare `cables`, senza un secondo sistema di percorsi. Aggiungere `motor` a `purpose` e una proprietà opzionale `routing` a ogni percorso: `unspecified` (compatibilità con tutti i progetti precedenti), `external`, `internal`, `mixed`. Per i percorsi misti, dichiarare intervalli fra waypoint di ingresso/uscita con modalità interna; i riferimenti ai `port` già esistenti identificano le transizioni. Una scelta di modalità non deve creare fori nascosti o inventare waypoint. La rimozione/il riordino di un punto invalida esplicitamente gli intervalli che lo usano oppure li aggiorna nella stessa transazione.
 

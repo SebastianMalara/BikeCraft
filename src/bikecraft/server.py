@@ -394,10 +394,14 @@ def assembly_cables(document: dict, changes: dict | None) -> dict:
     """Edit cable fittings and resolved centerline paths.
 
     Replace guides and/or routes. A guide needs an id, and supports tube,
-    reference (start/end), distance_mm, clock_deg, kind (guide/stop/port),
+    reference (start/end), distance_mm, clock_deg, kind (guide/stop/port/clip),
     length_mm, width_mm, channels and stand_off_mm. Clock 0 is drive side
     and 90 is upper side. A route has an id, ordered waypoints, optional
-    purpose, diameter_mm and bend_radius_mm. A waypoint is [x,y,z] in
+    purpose (including motor), diameter_mm and bend_radius_mm. A clip requires
+    opening_mm smaller than its usable diameter width_mm. Route routing is
+    unspecified (default), external, internal or mixed. Mixed routes require
+    internal_spans with entry/exit port IDs occurring once in waypoint order.
+    A waypoint is [x,y,z] in
     frame mm or {"guide":"id","channel":1}. Null clears the layout.
     Reports bend feasibility and nominal channel dimensions.
     """
