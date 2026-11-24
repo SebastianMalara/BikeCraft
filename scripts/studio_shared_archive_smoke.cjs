@@ -18,6 +18,7 @@ async function exercise(page) {
   await page.waitForFunction(() => window.__preview && !document.querySelector('#save').disabled);
   const panel = page.locator('#panel-project');
   if (await panel.getAttribute('open') === null) await panel.locator(':scope > summary').press('Enter');
+  if (!await page.locator('#open-encrypted-share').isVisible()) await page.locator('#panel-project details:has(#open-encrypted-share) > summary').press('Enter');
   await page.locator('#open-encrypted-share').press('Enter');
   const dialog = page.locator('#encrypted-share-dialog');
   await dialog.locator('#shared-archive > summary').press('Enter');
@@ -53,6 +54,7 @@ async function exercise(page) {
   await page.waitForFunction(() => ['shared-archive-token', 'shared-archive-key'].every(id =>
     document.getElementById(id).value === ''));
   if (await panel.getAttribute('open') === null) await panel.locator(':scope > summary').press('Enter');
+  if (!await page.locator('#open-encrypted-share').isVisible()) await page.locator('#panel-project details:has(#open-encrypted-share) > summary').press('Enter');
   await page.locator('#open-encrypted-share').press('Enter');
   await dialog.locator('#shared-archive > summary').press('Enter');
   assert.ok(await token.evaluate(input => input.value === ''));

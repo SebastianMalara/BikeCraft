@@ -26,7 +26,7 @@ async function exercise(page) {
     await page.locator('#save:enabled').waitFor();
   }
   await load(project());
-  const panel=page.locator('#panel-tubes');
+  const panel=page.locator('#panel-accessories');
   if (await panel.getAttribute('open')===null) await panel.locator(':scope > summary').press('Enter');
   const accessories=page.locator('#accessories-panel');
   if (await accessories.getAttribute('open')===null) await accessories.locator(':scope > summary').press('Enter');

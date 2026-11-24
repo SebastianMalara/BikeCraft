@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
+const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project', 'panel-accessories'];
 const selector = '.inspector-section';
 
 function waitUntilReady(page) {
@@ -122,7 +122,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto e libreria', 'Borracce e accessori']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const wideLabels = page.viewportSize().width >= 950;
@@ -1488,7 +1488,7 @@ async function exerciseCargoEnglish(page, capture = "") {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await language('en');
-  if (!await page.locator('#panel-tubes[open]').count()) await openPanel(page, 'panel-tubes', 'Enter');
+  if (!await page.locator('#panel-accessories[open]').count()) await openPanel(page, 'panel-accessories', 'Enter');
   if (!await page.locator('#accessories-panel[open]').count()) await page.locator('#accessories-panel > summary').press('Enter');
   const section = page.locator('#cargo-panel');
   if (!await section.evaluate(el => el.open)) await section.getByText('Bags and loads', {exact:true}).press('Enter');
@@ -1586,8 +1586,7 @@ async function exerciseCargoEnglish(page, capture = "") {
 }
 
 async function exercisePanniers(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#cargo-panel > summary').press('Enter');
   const section = page.locator('#panniers-panel');
   await section.locator(':scope > summary').press('Enter');
@@ -1657,8 +1656,7 @@ async function exercisePanniers(page) {
 }
 
 async function exerciseCargo(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cargo-panel');
   await section.locator(':scope > summary').press('Enter');
   const bagEntry = page.locator('#frame-bag-open');
@@ -1776,8 +1774,7 @@ async function exerciseCableSteering(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cables.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
   }));
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#cable-panel > summary').press('Enter');
   const entry = page.locator('#cable-steering-open');
   await entry.press('Enter');
@@ -1840,7 +1837,7 @@ async function exerciseCableSteering(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cable-failed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(allFailed)),
   }));
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   if (await page.locator('#accessories-panel').getAttribute('open') === null) await page.locator('#accessories-panel > summary').press('Enter');
   if (await page.locator('#cable-panel').getAttribute('open') === null) await page.locator('#cable-panel > summary').press('Enter');
   await entry.press('Enter');
@@ -1863,8 +1860,7 @@ async function exerciseCableBottleClearance(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cable-bottles.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
   }));
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
   await page.locator('#cable-panel > summary').press('Enter');
   await page.locator('#cable-steering-open').press('Enter');
   const dialog = page.locator('#cable-steering-dialog');
@@ -1926,8 +1922,7 @@ async function exerciseCablesEnglish(page, capture = "") {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await language('en');
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cable-panel');
   await section.getByText('Cable guides and routes', {exact:true}).press('Enter');
   const guideDialog = page.getByRole('dialog', {name:'Cable guide or port'});
@@ -2003,8 +1998,7 @@ async function exerciseCablesEnglish(page, capture = "") {
 }
 
 async function exerciseCables(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cable-panel');
   await section.locator(':scope > summary').press('Enter');
   const guideDialog = page.locator('#cable-guide-dialog');
@@ -2068,9 +2062,8 @@ async function exerciseCables(page) {
 }
 
 async function exerciseRack(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const fender = page.locator('#fender-dialog');
   await section.getByRole('button', {name: 'Parafango posteriore', exact: true}).press('Enter');
   await editAndReadPreview(page, () => fender.getByRole('button', {name: 'Salva parafango'}).press('Enter'));
@@ -2132,9 +2125,8 @@ async function exerciseRack(page) {
 }
 
 async function exercisePump(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const entry = page.locator('#pump-open');
   await entry.press('Enter');
   const editor = page.locator('#pump-dialog');
@@ -2185,9 +2177,8 @@ async function exercisePump(page) {
 }
 
 async function exerciseFenders(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const front = section.getByRole('button', {name: 'Parafango anteriore', exact: true});
   await front.press('Enter');
   const editor = page.locator('#fender-dialog');
@@ -2253,9 +2244,8 @@ async function exerciseAccessoriesEnglish(page) {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await changeLanguage('en');
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-accessories','Enter');
   const section = page.locator('#accessories-panel');
-  await section.getByText('Mounts and accessories',{exact:true}).press('Enter');
   await section.getByRole('button',{name:'Add mount',exact:true}).press('Enter');
   const mount = page.getByRole('dialog',{name:'Add tube mount'});
   const position = mount.getByLabel('Distance to first boss (mm)');
@@ -2320,9 +2310,8 @@ async function exerciseAccessoriesEnglish(page) {
 }
 
 async function exerciseBossAccess(page, label = 'mobile') {
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-accessories','Enter');
   const attachments = page.locator('#accessories-panel');
-  await attachments.locator(':scope > summary').press('Enter');
   const study = page.locator('#boss-access');
   const disclosure = study.getByText('Accesso ai boss',{exact:true});
   const run = study.getByRole('button',{name:'Calcola accesso'});
@@ -2342,7 +2331,7 @@ async function exerciseBossAccess(page, label = 'mobile') {
     name:'boss-access.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
   }));
   const revealStudy = async () => {
-    if (await page.locator('#panel-tubes').getAttribute('open') === null) await openPanel(page,'panel-tubes','Enter');
+    if (await page.locator('#panel-accessories').getAttribute('open') === null) await openPanel(page,'panel-accessories','Enter');
     if (await attachments.getAttribute('open') === null) await attachments.locator(':scope > summary').press('Enter');
     if (await study.getAttribute('open') === null) await disclosure.press('Enter');
   };
@@ -2515,9 +2504,8 @@ async function exerciseBossAccess(page, label = 'mobile') {
 }
 
 async function exerciseAccessories(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const add = section.getByRole('button', {name: 'Aggiungi attacco'});
   await add.press('Enter');
   const editor = page.locator('#accessory-dialog');
@@ -4199,6 +4187,7 @@ async function exerciseProjectTemplates(page) {
     if (await page.locator('#panel-project').getAttribute('open') === null) {
       await openPanel(page,'panel-project','Enter');
     }
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
   };
   await open();
@@ -4266,6 +4255,7 @@ async function exerciseRiderTemplate(page) {
   const kind = dialog.getByLabel('Che cosa vuoi salvare?');
   const openDialog = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4329,6 +4319,7 @@ async function exerciseSheetTemplate(page) {
   const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
   const openTemplates = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4415,6 +4406,7 @@ async function exerciseVisibilityTemplate(page) {
   const apply = dialog.getByRole('button',{name:'Applica template'});
   const openTemplates = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4497,6 +4489,7 @@ async function exerciseVisibilityTemplate(page) {
 async function exerciseAppearance(page) {
   await openPanel(page,'panel-project','Enter');
   const entry = page.locator('#open-frame-appearance');
+  if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-frame-appearance) > summary').press('Enter');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Colori e decal'});
   assert.equal(await dialog.locator(':focus').getAttribute('id'),'appearance-base-on');
@@ -9599,8 +9592,7 @@ async function exerciseBbShellTopology(page) {
 async function exerciseOptionalDownTube(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
   await page.locator('#cargo-panel > summary').press('Enter');
   const bag = page.locator('#frame-bag-dialog');
   const saveBag = bag.getByRole('button',{name:'Salva borsa'});
@@ -9629,7 +9621,7 @@ async function exerciseOptionalDownTube(page) {
   await dialog.getByRole('alert').filter({hasText:'salva una sagoma personalizzata in Posizione e sagoma'}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),withBag.document);
   await page.keyboard.press('Escape');
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#frame-bag-open').click();
   await bag.locator('summary').press('Enter');
   await bag.getByLabel('Usa una sagoma personalizzata').check();
@@ -10182,8 +10174,7 @@ async function exerciseAvailableTubeHosts(page) {
   }));
   assert.equal(loaded.effective_geometry.topology.omit_down_tube,true);
   assert.equal(loaded.effective_geometry.topology.omit_top_tube,true);
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
 
   await page.locator('#accessory-new').press('Enter');
   const accessory = page.locator('#accessory-dialog');
