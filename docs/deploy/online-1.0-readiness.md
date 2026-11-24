@@ -97,5 +97,5 @@ Le modifiche agli asset e al routing sono nel commit `547a104`.
 
 ## Promesse dell’interfaccia
 
-- **P1, testo da correggere nel lavoro sulle schede.** Nella finestra Sgolature, `#miter-help` e la traduzione `miter.help` promettono «Per i ponticelli curvi puoi applicare la sgolatura al modello 3D». Il comando `#miter-build-options` è nascosto quando `data-host-cad="unavailable"`. Mostrare in Online solo l’invito a studiare i contorni di taglio, in tutte le lingue. La nota `rear.bridge.help` parla dei tubi del modello 3D come informazione costruttiva, senza offrire un export.
+- **P1, corretto in sei lingue.** Il dialogo Sgolature in Online invita a scegliere una giunzione per studiare i contorni di taglio. In Self-hosted la seconda frase spiega come applicare la sgolatura al modello 3D. La sua visibilità segue la stessa capacità CAD del comando.
 - **Verificati guida, bootstrap e smoke.** Guida e nota di edizione indicano calcolo 2D nel browser e salvataggio JSON. Il bootstrap dichiara CAD indisponibile e studi disponibili. Lo smoke esercita import BCAD e CSV, archivio locale e studi. CAD/STEP, MCP e archivi su relay richiedono un host con le relative capacità. Nel flusso provato i controlli CAD restano nascosti.

@@ -938,7 +938,7 @@ dialog p { color: var(--muted); }
 /* Host capabilities (bootstrap.capabilities, set by studio.js). A host without a CAD toolchain has
    no generation, export or 3D preview: their entry points are not rendered. The studies themselves
    stay; only their CAD commands go. */
-[data-host-cad="unavailable"] :is(#build, #build-feedback, #downloads, #open-cad-preview, #miter-build-options,
+[data-host-cad="unavailable"] :is(#build, #build-feedback, #downloads, #open-cad-preview, #miter-build-options, #miter-help-cad,
   #tandem-build, #tandem-freecad, #tandem-build-frame-only,
   #bakfiets-build, #bakfiets-freecad, #bakfiets-build-frame-only,
   #beam-study-build, #beam-study-build + p, #beam-study-downloads) { display: none !important; }
