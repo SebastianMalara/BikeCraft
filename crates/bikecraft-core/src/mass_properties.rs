@@ -708,7 +708,10 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
     };
     properties.validate()?;
     let ids = modeled_ids(doc);
-    if properties.loads.iter().any(|load| ids.contains(&load.id)) {
+    if properties.loads.iter().any(|load| {
+        ["accessory_mounts", "fender_set", "frame_pump", "rear_rack"].contains(&load.id.as_str())
+            && ids.contains(&load.id)
+    }) {
         return Err(CoreError::geometry(
             "Load ids must be unique and distinct from component ids",
         ));

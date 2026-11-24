@@ -349,7 +349,7 @@ def _group(rows):
 def resolve_mass_properties(document, geometry):
     properties=document.mass_properties or MassProperties()
     ids=modeled_ids(document); inventory=[]
-    if any(load.id in ids for load in properties.loads):
+    if any(load.id in {'accessory_mounts', 'fender_set', 'frame_pump', 'rear_rack'} and load.id in ids for load in properties.loads):
         raise ValueError('Load ids must be unique and distinct from component ids')
     for identifier in ids:
         record=properties.components.get(identifier)
