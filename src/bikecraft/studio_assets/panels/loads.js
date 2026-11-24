@@ -14,6 +14,7 @@ export const loads = {
       const value = document.createElement("output");
       value.id = "load-" + key.split(".").at(-1);
       value.tabIndex = -1;
+      value.setAttribute("aria-live", "off");
       label.htmlFor = value.id;
       bindMessage(label, key);
       term.append(label);
@@ -41,6 +42,25 @@ export const loads = {
       ["load-combined", "M145 34 V60 M142 55 l3 6 l3 -6", 145, 28],
       ["load-frontReaction", "M254 134 V112 M250 118 l4 -7 l4 7", 276, 137],
       ["load-rearReaction", "M49 134 V112 M45 118 l4 -7 l4 7", 29, 137],
+    ],
+  }, {
+    mount: "#mass-center-fields", scope: "#mass-editor", description: "mass.center",
+    // Side elevation and rear view. Both use the bottom bracket as their origin.
+    parts: [
+      "M68 45 L76 42 L102 107 L94 111 Z", "M94 103 L163 51 L168 58 L102 113 Z",
+      "M106 110 a8 8 0 1 1 -16 0 a8 8 0 1 1 16 0 Z M101 110 a3 3 0 1 0 -6 0 a3 3 0 1 0 6 0 Z",
+      "M126 67 a5 5 0 1 1 -10 0 a5 5 0 1 1 10 0 Z",
+      "M223 51 H231 V105 H223 Z", "M214 104 H241 V113 H214 Z",
+      "M252 67 a5 5 0 1 1 -10 0 a5 5 0 1 1 10 0 Z",
+    ],
+    guides: "M98 111 V135 M121 67 V135 M56 67 H122 M56 110 H98 M227 107 V129 M247 67 V129 M121 54 V80 M108 67 H134 M235 67 H261",
+    fields: [
+      ["mass-center-x", "M98 131 H121 M98 127 v8 M121 127 v8", 110, 131],
+      ["mass-center-y", "M227 129 H247 M227 125 v8 M247 125 v8", 237, 130],
+      ["mass-center-z", "M55 67 V110 M51 67 h8 M51 110 h8", 55, 88],
+      ["mass-center-uncertainty-x", "M121 49 H134 M121 45 v8 M134 45 v8", 143, 43],
+      ["mass-center-uncertainty-y", "M247 48 H261 M247 44 v8 M261 44 v8", 269, 40],
+      ["mass-center-uncertainty-z", "M144 54 V67 M140 54 h8 M140 67 h8", 157, 65],
     ],
   }],
 };

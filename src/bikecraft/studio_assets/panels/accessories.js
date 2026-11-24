@@ -75,7 +75,36 @@ const luggage = editorDiagram("rack-load", "cargo.load.title", [
   ["height_mm", "M276 66 V108 M272 66 h8 M272 108 h8", 276, 87],
 ]);
 
-const editors = [bottle, rack, pump, fender, guide, bag, luggage];
+const route = editorDiagram("cable-route", "cables.route.dimensions", [
+  "M44 108 H106 A64 64 0 0 0 170 44 V26 H182 V44 A76 76 0 0 1 106 120 H44 Z",
+], "M106 44 V114 M106 44 H176 M44 108 H27 M44 120 H27", [
+  ["diameter_mm", "M29 108 V120 M25 108 h8 M25 120 h8", 29, 96],
+  ["bend_radius_mm", "M106 44 L156 94 M102 48 l8 -8 M152 98 l8 -8", 133, 71],
+]);
+
+const boss = editorDiagram("accessory", "attachment.details", [
+  "M115 90 A36 36 0 1 1 43 90 A36 36 0 1 1 115 90 Z M104 90 A25 25 0 1 0 54 90 A25 25 0 1 0 104 90 Z",
+  "M72 55 V43 H86 V55 Z", "M177 95 H247 V106 H177 Z", "M200 95 V77 H219 V95 Z",
+], "M79 90 H142 M79 90 V43 M200 77 V59 M219 77 V59", [
+  ["clock_deg", "M110 90 A31 31 0 0 0 79 59", 114, 63],
+  ["boss_diameter_mm", "M200 59 H219 M200 55 v8 M219 55 v8", 209, 46],
+  ["boss_height_mm", "M235 77 V95 M231 77 h8 M231 95 h8", 251, 83],
+]);
+boss.mount += " > details";
+
+const panniers = ["left", "right"].map(side => editorDiagram("pannier-" + side, "cargo.pannier." + side, [
+  "M48 53 H159 L152 108 Q151 116 142 116 H71 Q64 116 62 108 Z",
+  "M52 48 H155 V53 H52 Z", "M186 49 H221 V55 H186 Z", "M229 58 H258 L255 113 H231 Z",
+], "M48 54 V32 M159 54 V32 M186 49 H274 M258 58 H274 M221 55 V139 M229 58 V139", [
+  ["length_mm", "M48 32 H159 M48 28 v8 M159 28 v8", 103, 32],
+  ["width_mm", "M229 123 H258 M229 119 v8 M258 119 v8", 245, 123],
+  ["height_mm", "M33 53 V116 M29 53 h8 M29 116 h8", 33, 84],
+  ["offset_mm", "M87 130 H105 M87 126 v8 M105 126 v8", 95, 135],
+  ["drop_mm", "M278 49 V58 M274 49 h8 M274 58 h8", 286, 65],
+  ["rail_gap_mm", "M221 137 H229 M221 133 v8 M229 133 v8", 215, 140],
+]));
+
+const editors = [bottle, boss, rack, pump, fender, guide, route, bag, luggage, ...panniers];
 export const accessories = {
   id: "panel-accessories", copy: "equipmentPanel.accessories", icon: "bottle",
   prepare() {
@@ -84,11 +113,12 @@ export const accessories = {
     section.append(controls);
     controls.open = true;
     for (const spec of editors) {
-      const form = document.querySelector(spec.mount);
+      const form = document.querySelector(spec.scope + " form");
       const prefix = form.closest("dialog").id.replace(/-dialog$/, "") + "-";
       for (const [id] of spec.fields) form.elements.namedItem(id.slice(prefix.length)).id = id;
     }
   },
+  layout: [{mount: "#accessories-panel", rows: {advanced: ["#accessories-panel > [data-l10n='attachment.panelHelp']"]}}],
   diagrams: [
     {...bottle, mount: "#panel-accessories > .section-content", opener: "#accessory-new"},
     ...editors,
