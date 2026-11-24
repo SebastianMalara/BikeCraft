@@ -71,6 +71,7 @@ CONTENT_SECURITY_POLICY = "; ".join((
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
+    "form-action 'self'",
 ))
 # One rule for every path. no-cache means "revalidate": after a deploy a page
 # never mixes modules, WASM and config from two builds.
@@ -220,8 +221,9 @@ def load_privacy_config(source: Path, path: str | None = None) -> tuple[dict, di
     status = policy.get("status")
     if status not in ("draft", "final"):
         raise BuildError("Privacy policy.status must be draft or final")
-    if hosting.get("logs_enabled") not in (None, True, False):
-        raise BuildError("Privacy hosting.logs_enabled must be true, false or null")
+    for field in ("logs_enabled", "dpa"):
+        if hosting.get(field) is not None and not isinstance(hosting[field], bool):
+            raise BuildError(f"Privacy hosting.{field} must be true, false or null")
     missing = [label for path_name, label in PRIVACY_REQUIRED if not _defined(_at(config, path_name))]
     if _defined(hosting.get("logs_enabled")) and hosting.get("logs_enabled") is True:
         if not _defined(hosting.get("logs_fields")):
@@ -343,7 +345,7 @@ def rewrite_index(source_index: str, build: str = "unstamped") -> str:
         ),
         ('href="/miter-cnc-example.json"', 'href="miter-cnc-example.json"'),
         ('href="/miter-cnc-drill-example.json"', 'href="miter-cnc-drill-example.json"'),
-        ("<title>BikeCraft Studio</title>", "<title>BikeCraft Studio · online</title>"),
+        ("<title>BikeCraft Studio</title>", "<title>BikeCraft Studio Online · Progettazione bici 2D</title>"),
         # Same attributes studio.js sets from the bootstrap capabilities: set
         # here too so controls of missing capabilities never flash at load.
         ('<html lang="it">', '<html lang="it"' + "".join(
@@ -361,7 +363,9 @@ def rewrite_index(source_index: str, build: str = "unstamped") -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f'  <meta name="bikecraft-edition" content="{EDITION}">\n'
         f'  <meta name="bikecraft-build" content="{build}">\n'
-        '  <link rel="icon" href="data:,">',
+        '  <meta name="description" content="Progetta il telaio in 2D nel browser con BikeCraft Studio. '
+        'Importa quote, modifica la geometria e salva il progetto in JSON.">\n'
+        '  <link rel="icon" type="image/svg+xml" href="favicon.svg">',
         1,
     )
     if result.index("static-demo-adapter.js") > result.index("studio.js"):
@@ -605,7 +609,7 @@ def build(args: argparse.Namespace) -> Path:
         shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
         for name in PRIVACY_FILES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
-        for name in GUIDE_FILES:
+        for name in (*GUIDE_FILES, "404.html", "favicon.svg"):
             shutil.copyfile(source / "static_demo" / name, temp / name)
         if args.privacy_config:
             shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")

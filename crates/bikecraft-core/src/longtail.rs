@@ -379,14 +379,14 @@ fn resolved(
     });
 
     let mut polylines = Vec::new();
-    if let Some(line) = tube_line(&frame, "top_tube", "top_tube", theta, ground_z) {
+    if let Some(line) = tube_line(frame, "top_tube", "top_tube", theta, ground_z) {
         polylines.push(line);
     }
-    if let Some(line) = tube_line(&frame, "down_tube", "down_tube", theta, ground_z) {
+    if let Some(line) = tube_line(frame, "down_tube", "down_tube", theta, ground_z) {
         polylines.push(line);
     }
     if let Some(line) = frame_line(
-        &frame,
+        frame,
         "head_tube",
         "head_bottom",
         "head_top",
@@ -395,7 +395,7 @@ fn resolved(
     ) {
         polylines.push(line);
     }
-    if let Some(line) = frame_line(&frame, "fork", "fork_crown", "front_axle", theta, ground_z) {
+    if let Some(line) = frame_line(frame, "fork", "fork_crown", "front_axle", theta, ground_z) {
         polylines.push(line);
     }
     if let Some(line) = path_line("seat_tube", &frame["seat_path"], theta, ground_z) {

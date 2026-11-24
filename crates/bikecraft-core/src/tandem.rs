@@ -30,8 +30,7 @@ fn fraction_on(axis: [Vector; 2], point: Vector) -> f64 {
 fn check_end(
     axes: &Axes,
     checks: &mut Vec<Value>,
-    member: &str,
-    endpoint: usize,
+    (member, endpoint): (&str, usize),
     host: &str,
     fraction: f64,
     offset: Vector,
@@ -520,8 +519,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         spatially_connected &= check_end(
             &axes,
             &mut checks,
-            member,
-            endpoint,
+            (member, endpoint),
             host,
             fraction,
             [0.; 3],
@@ -545,8 +543,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 spatially_connected &= check_end(
                     &axes,
                     &mut checks,
-                    role,
-                    endpoint,
+                    (role, endpoint),
                     host,
                     fraction,
                     [0.; 3],
@@ -559,8 +556,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         spatially_connected &= check_end(
             &axes,
             &mut checks,
-            &member,
-            endpoint,
+            (&member, endpoint),
             &host,
             fraction,
             offset,
@@ -583,8 +579,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 spatially_connected &= check_end(
                     &axes,
                     &mut checks,
-                    member,
-                    endpoint,
+                    (member, endpoint),
                     &host,
                     fraction,
                     [0.; 3],
@@ -608,8 +603,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                     spatially_connected &= check_end(
                         &axes,
                         &mut checks,
-                        member,
-                        endpoint,
+                        (member, endpoint),
                         &host,
                         fraction,
                         [0.; 3],
@@ -754,8 +748,7 @@ mod mechanical_checks {
         assert!(check_end(
             &axes,
             &mut checks,
-            "rail",
-            0,
+            ("rail", 0),
             "host",
             0.5,
             [0., 14.3, 0.],
@@ -765,8 +758,7 @@ mod mechanical_checks {
         assert!(!check_end(
             &axes,
             &mut checks,
-            "rail",
-            0,
+            ("rail", 0),
             "host",
             0.5,
             [0., 14.3, 0.],
@@ -777,8 +769,7 @@ mod mechanical_checks {
         assert!(!check_end(
             &axes,
             &mut checks,
-            "rail",
-            0,
+            ("rail", 0),
             "host",
             0.5,
             [0., 0., 14.3],
@@ -787,8 +778,7 @@ mod mechanical_checks {
         assert!(!check_end(
             &axes,
             &mut checks,
-            "rail",
-            0,
+            ("rail", 0),
             "missing",
             0.5,
             [0.; 3],

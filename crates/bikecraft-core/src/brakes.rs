@@ -451,8 +451,7 @@ fn disc_mount_host(
     let blade = front_end["primitives"]
         .as_array()
         .and_then(|parts| parts.iter().find(|p| p["id"] == "fork_blade_left"));
-    let (center, direction) = if side == "front" && blade.is_some() {
-        let blade = blade.unwrap();
+    let (center, direction) = if let ("front", Some(blade)) = (side, blade) {
         let base = vector(&blade["end_mm"])?;
         let direction = unit(sub(vector(&blade["start_mm"])?, base))?;
         let delta = sub(axle, base);

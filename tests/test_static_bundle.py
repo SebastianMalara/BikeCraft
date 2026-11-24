@@ -150,6 +150,11 @@ def test_bundle_is_self_contained_and_private():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     index = (BUNDLE / "index.html").read_text(encoding="utf-8")
     assert index.index("static-demo-adapter.js") < index.index("studio.js")
+    assert "<title>BikeCraft Studio Online · Progettazione bici 2D</title>" in index
+    for name in ("index.html", "guide.html", "privacy.html", "404.html"):
+        html = (BUNDLE / name).read_text(encoding="utf-8")
+        assert '<meta name="description" content="' in html
+        assert re.search(r'<link rel="icon" type="image/svg\+xml" href="/?favicon.svg">', html)
     assert "static-demo.css" in index
     assert 'src="/studio.js"' not in index
     assert 'href="/studio.css"' not in index
@@ -246,7 +251,7 @@ def test_bundle_headers_file_matches_manifest_and_host(tmp_path):
     assert dict(line.strip().split(": ", 1) for line in rules[1:]) == declared
     policy = declared["Content-Security-Policy"]
     for directive in ("default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'",
-                      "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'"):
+                      "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "form-action 'self'"):
         assert directive in policy
     assert "unsafe-eval'" not in policy.replace("'wasm-unsafe-eval'", "")
     assert declared["Cache-Control"] == "no-cache"
@@ -260,13 +265,20 @@ def test_bundle_headers_file_matches_manifest_and_host(tmp_path):
     try:
         _wait_for(f"http://127.0.0.1:{port}/version.json")
         for path, media in (("/", "text/html; charset=utf-8"), ("/wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
-                            ("/host-imports.js", "text/javascript; charset=utf-8")):
+                            ("/host-imports.js", "text/javascript; charset=utf-8"), ("/favicon.svg", "image/svg+xml")):
             status, headers, _ = _request(port, "GET", path)
             assert status == 200 and headers["content-type"] == media
             for name, value in declared.items():
                 assert headers[name.lower()] == value, (path, name)
         assert _request(port, "GET", "/_headers")[0] == 404
-        assert _request(port, "GET", "/api/project")[0] == 404
+        error_page = (BUNDLE / "404.html").read_bytes()
+        for path in ("/api/project", "/missing/nested/page"):
+            status, headers, body = _request(port, "GET", path)
+            assert status == 404 and body == error_page
+            assert headers["content-type"] == "text/html; charset=utf-8"
+            status, headers, body = _request(port, "HEAD", path)
+            assert status == 404 and not body
+            assert int(headers["content-length"]) == len(error_page)
         assert _request(port, "POST", "/api/preview")[0] == 405
     finally:
         process.terminate()
@@ -302,6 +314,7 @@ def test_cloudflare_configuration_publishes_the_bundle_only():
     text = (ROOT / "wrangler.jsonc").read_text(encoding="utf-8")
     config = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
     assert config["assets"]["directory"] == "./dist/bikecraft-static"
+    assert config["assets"]["not_found_handling"] == "404-page"
     assert "main" not in config, "the online edition has no server code"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", config["compatibility_date"])
     for forbidden in ("account_id", "api_token", "vars", "kv_namespaces", "d1_databases", "r2_buckets", "services"):
