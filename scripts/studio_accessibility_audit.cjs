@@ -28,6 +28,7 @@ async function main() {
   await fs.mkdir(out,{recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   const reports = [];
+  const fixtureName = JSON.parse(await fs.readFile(fixture,"utf8")).frame.geometry.name;
   try {
     for (const [width,height] of [[390,844],[1366,768]]) {
       // The local audit injects axe only into this disposable browser context.
@@ -75,6 +76,8 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
+      await page.waitForFunction(name=>document.querySelector('#field-name').value===name
+        && !document.querySelector('#save').disabled,fixtureName);
       await page.locator('#panel-cockpit > summary').press('Enter');
       await page.locator('[data-select-front-end="handlebar"]').press('Enter');
       await page.locator('[data-for="front-end-handlebar_width_mm"]:visible').focus();
