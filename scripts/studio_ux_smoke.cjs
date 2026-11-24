@@ -4166,6 +4166,7 @@ async function exerciseProjectEnglish(page) {
   assert.equal(await archiveEntry.evaluate(element => element === document.activeElement),true);
 
   const templates = page.getByRole('dialog',{name:'Reusable templates'});
+  await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
   await page.getByRole('button',{name:'Reusable templates'}).press('Enter');
   const importTemplate = buffer => templates.getByLabel('Open a JSON template').setInputFiles({
     name:'shape.template.json',mimeType:'application/json',buffer:Buffer.from(buffer),
