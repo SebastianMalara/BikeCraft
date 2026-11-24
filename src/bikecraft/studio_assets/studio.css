@@ -1086,8 +1086,8 @@ dialog p { color: var(--muted); }
 @media(min-width: 1366px) {
   .launcher-group .inspector-section:not([open]) > summary,
   .launcher-group .launcher-slot:has(> .inspector-section[open]) > .slot-label {
-    height: 100%; min-height: 45px; grid-template-columns: minmax(0,1fr);
-    grid-template-rows: 18px auto; gap: 2px; text-align: center;
+    height: 45px; grid-template-columns: auto; grid-template-rows: 18px 24px;
+    gap: 1px; text-align: center;
     font-size: 11px; line-height: 12px;
   }
   .inspector-section:not([open]) > summary > .strip-caption { display: block; order: 1; }
@@ -1121,13 +1121,16 @@ dialog p { color: var(--muted); }
   .inspector > .actions button { padding: 4px 6px; min-height: 28px; font-size: 12px; }
 }
 @media(min-width:1366px) {
-  .launcher-group { grid-template-rows: auto 1fr; }
-  .launcher-group .launcher-slot { min-width: 0; }
-  .launcher-group .inspector-section:not([open]) { height: 100%; }
-  .launcher-group :is(summary,.slot-label) > span { min-width: 0; overflow-wrap: anywhere; }
-  .inspector > #geometry { flex-basis: 100%; }
-  .inspector > .actions, .inspector > .actions > .actions { display: flex; border: 0; padding: 0; }
-
+  /* Size each caption against all 18 columns, including the current component. */
+  .launcher-grid { display: grid; grid-template-columns: repeat(18, auto); gap: 0; }
+  .launcher-group {
+    grid-column: span var(--members); grid-template-columns: subgrid; grid-template-rows: 13px 45px;
+  }
+  .launcher-group .launcher-slot { width: auto; min-width: min-content; }
+  .launcher-group .launcher-slot:has(> .inspector-section[open]) { display: block; }
+  .launcher-group :is(summary,.slot-label) > span {
+    min-width: min-content; overflow-wrap: normal; line-height: 12px;
+  }
 }
 #rider-profile-fields .body-field {
   grid-template-columns: minmax(0, 1fr) 67px 24px;

@@ -31,6 +31,24 @@ async function visit(browser, {locale, languages}) {
 const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
   label: document.querySelector('#new').textContent.trim(), stored: localStorage.getItem('bikecraft:preferences:v1')}));
 
+// A label's box can fit while its centered text spills into the neighbouring slot.
+async function checkCaptions(page, code) {
+  const clipped = await page.locator('.launcher-slot').evaluateAll(slots => slots.flatMap(slot => {
+    const panel = slot.querySelector('details');
+    const tile = panel.open ? slot.querySelector('.slot-label') : panel.querySelector('summary');
+    const caption = tile.querySelector('.strip-caption') ?? tile.querySelector('span');
+    const box = slot.getBoundingClientRect();
+    const icon = tile.querySelector('svg').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(caption);
+    const text = range.getBoundingClientRect();
+    const fits = text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+      text.top >= icon.bottom - 1 && text.bottom <= box.bottom + 1;
+    return fits ? [] : [panel.id];
+  }));
+  assert.deepEqual(clipped, [], code + ' component captions fit');
+}
+
 (async () => {
   await fs.mkdir(artifacts, {recursive: true});
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
@@ -49,12 +67,14 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
       assert.equal(await page.locator('#panel-seat-stays > summary').getAttribute('aria-label'), names[code]);
       const dock = await page.locator('.inspector').boundingBox();
       assert.ok(dock.height <= 70, code + ' fits the original desktop dock');
-      assert.equal(await page.locator('.launcher-slot > details > summary').evaluateAll(nodes => nodes.every(node => {
-        const span = node.querySelector('.strip-caption') ?? node.querySelector('span');
-        const box = node.getBoundingClientRect(), label = span.getBoundingClientRect();
-        const icon = node.querySelector('svg').getBoundingClientRect();
-        return label.top >= icon.bottom - 1 && label.bottom <= box.bottom + 1 && label.right <= box.right + 1;
-      })), true, code + ' captions fit below their icons');
+      await checkCaptions(page, code);
+      for (const tile of await page.locator('.launcher-slot > details > summary').all()) {
+        await tile.press('Enter');
+        await page.locator('.palette-front[open]').waitFor();
+        await checkCaptions(page, code);
+        await tile.press('Escape');
+        await page.locator('.palette-front[open]').waitFor({state:'detached'});
+      }
       await page.setViewportSize({width:1180,height:768});
       assert.equal(await page.locator('.inspector').evaluate(el => {
         const actions = el.querySelector(':scope > .actions').getBoundingClientRect();

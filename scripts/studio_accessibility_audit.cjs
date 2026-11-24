@@ -4,6 +4,7 @@ const {chromium} = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 
+const online = process.argv.includes('--online');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const out = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const axePath = process.env.BIKECRAFT_AXE_PATH;
@@ -114,6 +115,7 @@ async function main() {
         next_before:null,
       }}));
       await open('#open-project-archive','#project-archive-dialog');
+      if (online) await page.locator('#archive-save').press('Enter');
       await page.locator('#archive-list .archive-row').waitFor();
       await record('archive');
       await close('#project-archive-dialog');
@@ -122,6 +124,16 @@ async function main() {
       await page.locator('#workshop-fixture-results').waitFor();
       await record('workshop');
       await close('#workshop-dialog');
+
+      if (online) {
+        if (await page.locator('#build').isVisible() || await page.locator('#native-solidcraft-web').isVisible()) {
+          throw Error('Online must hand off CAD generation to Self-hosted');
+        }
+        await page.locator('#static-demo-banner').waitFor();
+        await record('online-edition-note');
+        await page.close();
+        continue;
+      }
 
       // Exercise the actual viewer using a deterministic preview response.
       await page.route('**/api/build/start', route => route.fulfill({json:{
