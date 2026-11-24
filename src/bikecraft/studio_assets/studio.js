@@ -40,6 +40,8 @@ import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
+import {directText} from "./direct-edit-messages.js";
+import {bindTubeBend} from "./tube-bend.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
@@ -3508,6 +3510,10 @@ function syncControls() {
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
   bindMessage($("#caption"), coreState === "ready" ? caption : lastResult ? "drawing.lastValid" : "drawing.waiting");
+  if (caption === "drawing.sideDrag" && coreState === "ready") {
+    bindMessage($("#caption"));
+    $("#caption").textContent = directText("help");
+  }
 }
 
 async function api(path, payload) {
@@ -3596,7 +3602,6 @@ function syncGeometry(spec, wheels) {
     gapAvailable && geometryControls[rearGapKey] < 0 ? text("geometry.clearance.overlap") : null,
     !gapAvailable ? text(gapReason) : null,
     gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? text("geometry.clearance.coupled") : null,
-    gapDrives && gapAvailable ? text("geometry.clearance.drag") : null,
     gapDrives && !gapAvailable ? text("geometry.clearance.edit") : null,
   ].filter(Boolean).join(" ")}));
   for (const [key, input] of inputs) {
@@ -5354,6 +5359,11 @@ const tubeCard = bindTubeInspector({
   },
 });
 
+bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#save").disabled,
+  edit: (member,remove) => commitProjectEdit("studio.tube_bend",{member,...(remove!==undefined && {remove}),
+    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},{id:"geometry.edited"}),
+});
+
 const drawingHandles = bindDrawingHandles({
   drawing, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
@@ -5365,12 +5375,18 @@ const drawingHandles = bindDrawingHandles({
       if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(3));
     }
   },
-  paint(result) {
+  paint(result, mount) {
     drawing.innerHTML = result.svg;
+    mount(result);
     translateDrawing(drawing.querySelector("svg"));
     drawingParts.render(view,false);
   },
-  commit(result) { recordEdit(result.document); render(result,false); syncControls(); status({id:"geometry.edited"}); },
+  commit(result,anchor) {
+    recordEdit(result.document);
+    render(result,false);
+    if (anchor) drawingView.placeOriginAt(anchor);
+    syncControls(); status({id:"geometry.edited"});
+  },
   restore(result) { render(result,false); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
   status, label:fieldLabel,
