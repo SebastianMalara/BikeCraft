@@ -47,8 +47,8 @@ def main():
             shutil.copy2(ROOT / 'deploy/selfhost' / filename, package / filename)
         for filename in ('LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE'):
             shutil.copy2(ROOT / filename, package / filename)
-        shutil.copy2(ROOT / 'docs/deploy/THIRD-PARTY-NOTICES.txt', package)
-        shutil.copy2(ROOT / 'docs/deploy/licenses.md', package / 'licenses.md')
+        for filename in ('THIRD-PARTY-NOTICES.txt', 'licenses.md', 'selfhost-sources.tsv'):
+            shutil.copy2(ROOT / 'docs/deploy' / filename, package)
         (package / 'start.sh').chmod(0o755)
         shutil.copy2(ROOT / 'docs/deploy/self-hosting.md', package / 'LEGGIMI.md')
         (package / 'PYTHON_VERSION').write_text(version + '\n')

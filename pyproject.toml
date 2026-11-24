@@ -27,6 +27,7 @@ pattern = '(?ms)^\[workspace\.package\][^\[]*?^version = "(?P<version>[^"]+)"'
 
 [tool.hatch.build.targets.wheel.force-include]
 "docs/deploy/THIRD-PARTY-NOTICES.txt" = "bikecraft/THIRD-PARTY-NOTICES.txt"
+"docs/deploy/selfhost-sources.tsv" = "bikecraft/selfhost-sources.tsv"
 "docs/deploy/licenses.md" = "bikecraft/licenses.md"
 
 [tool.hatch.build.targets.wheel]

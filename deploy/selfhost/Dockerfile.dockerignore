@@ -33,3 +33,4 @@ src/bikecraft/studio_assets/wasm/
 !scripts/install_local_wheel.py
 !docs/deploy/THIRD-PARTY-NOTICES.txt
 !deploy/selfhost/requirements.lock
+!docs/deploy/selfhost-sources.tsv

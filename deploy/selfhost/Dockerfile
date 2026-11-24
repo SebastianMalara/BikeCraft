@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir hatchling==1.27.0 \
     && tar -xzf /tmp/tool.tgz -C /usr/local/bin --strip-components=1 "$tool/wasm-bindgen"
 WORKDIR /source
 COPY LICENSE-MIT LICENSE-APACHE NOTICE Cargo.toml Cargo.lock pyproject.toml hatch_build.py ./
-COPY docs/deploy/licenses.md docs/deploy/THIRD-PARTY-NOTICES.txt docs/deploy/
+COPY docs/deploy/selfhost-sources.tsv docs/deploy/licenses.md docs/deploy/THIRD-PARTY-NOTICES.txt docs/deploy/
 COPY deploy/selfhost/requirements.lock deploy/selfhost/requirements.lock
 COPY examples/longtail-559-406-frame.json examples/longtail-559-406-study.json examples/
 COPY crates/ crates/
@@ -40,12 +40,12 @@ RUN python scripts/package_selfhost.py --wheel /wheels/bikecraft-*.whl --wheelho
 FROM scratch AS archive
 COPY --from=archive-builder /archives/ /
 
-FROM python:3.11-slim-bookworm AS runtime
+FROM python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglu1-mesa libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 bikecraft && useradd --uid 10001 --gid bikecraft --create-home bikecraft \
     && mkdir /data && chown bikecraft:bikecraft /data
-COPY LICENSE-MIT LICENSE-APACHE NOTICE docs/deploy/licenses.md docs/deploy/THIRD-PARTY-NOTICES.txt /usr/share/doc/bikecraft/
+COPY LICENSE-MIT LICENSE-APACHE NOTICE docs/deploy/selfhost-sources.tsv docs/deploy/licenses.md docs/deploy/THIRD-PARTY-NOTICES.txt /usr/share/doc/bikecraft/
 RUN --mount=from=builder,source=/dependencies,target=/dependencies \
     wheel=$(ls /dependencies/bikecraft-*.whl) \
     && pip install --no-cache-dir --no-index --find-links=/dependencies "${wheel}[step-ocp]" \
