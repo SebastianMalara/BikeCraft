@@ -3826,7 +3826,7 @@ async function exerciseStudioVisualIdentity(page) {
   assert.equal(await front.getAttribute('aria-pressed'),'true');
   assert.equal(await front.evaluate(element => getComputedStyle(element,'::before').borderLeftWidth),'2px');
   assert.equal(await page.locator('#drawing .selected-wheel').getAttribute('data-wheel'),'wheel.front');
-  const changed = await editAndReadPreview(page,() => page.locator('[data-wheel-details="front"]').getByLabel('Altezza gomma').fill('43'));
+  const changed = await editAndReadPreview(page,() => page.locator('[data-wheel-details="front"]').getByLabel('Altezza gomma', {exact:true}).fill('43'));
   assert.equal(changed.document.wheels.front.tire_height_mm,43);
   await openPanel(page,'panel-cockpit','Enter');
   await page.locator('#open-steering').press('Enter');
@@ -3919,7 +3919,7 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
     await activate(page.getByRole('button',{name:'Ruota anteriore',exact:true}));
   }
   const front = page.locator('[data-wheel-details="front"]');
-  const height = front.getByLabel('Altezza gomma');
+  const height = front.getByLabel('Altezza gomma', {exact:true});
   const newHeight = Number(await height.inputValue()) + 1;
   const wheelChanged = await editAndReadPreview(page,() => height.fill(String(newHeight)));
   assert.equal(wheelChanged.document.wheels.front.tire_height_mm,newHeight);
@@ -5861,7 +5861,7 @@ async function exerciseRimBrakes(page) {
   const attached = await editAndReadPreview(page, () => reference.selectOption('seat_bridge'));
   assert.deepEqual(attached.brakes.sides.rear.mount_center_mm,
     attached.rear_triangle.bridges.seat_bridge.brake_hole.end_face_mm);
-  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)').isVisible(),false);
+  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)', {exact:true}).isVisible(),false);
   const face = bridgePanel.getByLabel('Faccia del freno',{exact:true});
   await editAndReadPreview(page, () => face.selectOption('negative'));
   await bridgePanel.getByText(/dado e il freno sono sulla stessa faccia/).waitFor();
@@ -5884,8 +5884,8 @@ async function exerciseRimBrakes(page) {
   await nutShape.press('Enter');
   const boreKind = bridgePanel.getByLabel('Tipo di foro nel dado',{exact:true});
   await boreKind.selectOption('blind');
-  await bridgePanel.getByLabel('Altezza testa (mm)').fill('6.5');
-  const boreDiameter = bridgePanel.getByLabel('Diametro interno del dado (mm)');
+  await bridgePanel.getByLabel('Altezza testa (mm)', {exact:true}).fill('6.5');
+  const boreDiameter = bridgePanel.getByLabel('Diametro interno del dado (mm)', {exact:true});
   await boreDiameter.fill('5.8');
   await apply.press('Enter');
   await bridgePanel.getByRole('alert').filter({hasText:'Controlla che il foro stia nel corpo del dado'}).waitFor();
@@ -5898,14 +5898,14 @@ async function exerciseRimBrakes(page) {
   await assertNoHorizontalOverflow(page);
   await bridgePanel.screenshot({path:path.join(artifacts,'bikecraft-ux-caliper-bridge.png')});
   await boreKind.selectOption('through');
-  assert.equal(await bridgePanel.getByLabel('Profondità fino al fondo cieco (mm, se noto)').isVisible(),false);
+  assert.equal(await bridgePanel.getByLabel('Profondità fino al fondo cieco (mm, se noto)', {exact:true}).isVisible(),false);
   const openNut = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(openNut.document.brakes.rear.bridge_mount.hardware.nut_bore_depth_mm,undefined);
   const nut = openNut.brakes.primitives.find(part => part.id === 'rear_rim_recessed_nut');
   assert.equal(nut.bore_length_mm,10.5);
   const free = await editAndReadPreview(page, () => reference.selectOption(''));
   assert.equal(free.brakes.sides.rear.bridge_mount,undefined);
-  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)').isVisible(),true);
+  assert.equal(await rear.getByLabel('Distanza radiale asse–attacco (mm)', {exact:true}).isVisible(),true);
 }
 
 async function exerciseHandlebarPosition(page) {
@@ -6277,7 +6277,7 @@ async function exerciseMass(page) {
 
   await openPanel(page, 'panel-wheels', 'Enter');
   await page.locator('[data-select-wheel="front"]').press('Space');
-  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma');
+  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma', {exact:true});
   const editedWidth = Number(await width.inputValue()) + 1;
   const changed = await editAndReadPreview(page, () => width.fill(String(editedWidth)));
   assert.equal(changed.mass_properties.inventory.find(({id}) => id === 'front_wheel').status, 'stale');
@@ -11177,7 +11177,7 @@ async function exerciseComponentLibrary(page) {
 
   await openPanel(page, 'panel-wheels', 'Enter');
   await page.locator('[data-select-wheel="front"]').press('Space');
-  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma');
+  const width = page.locator('[data-wheel-details="front"]').getByLabel('Larghezza gomma', {exact:true});
   const newWidth = Number(await width.inputValue()) + 1;
   await editAndReadPreview(page, () => width.fill(String(newWidth)));
   await openLibrary();
@@ -11699,16 +11699,18 @@ async function exerciseSeatingPosition(page) {
   assert.equal(await exposure.isEditable(), true);
   await details.locator(':scope > summary').press('Space');
   await page.locator('#seating-reference-details > summary').press('Enter');
-  const offset = await edit(() => page.getByLabel('Offset X locale (mm)').fill('12.5'));
+  const offset = await edit(() => page.getByLabel('Offset X locale (mm)', {exact:true}).fill('12.5'));
   assert.equal(offset.document.seating.saddle_reference_offset_x_mm, 12.5);
   assert.notDeepEqual(offset.seating.datums.saddle_reference, offset.seating.datums.saddle_top);
   await page.locator('#seating-reference-details > summary').press('Enter');
 
+  await openPanel(page, 'panel-seatpost', 'Enter');
   await edit(() => page.getByLabel('Tipo di reggisella').selectOption('dropper'));
   const compressed = await edit(() => compression.fill('40'));
   const initialHeight = Math.hypot(...compressed.seating.datums.extended_saddle_reference);
   assert.ok(compressed.seating.metrics.saddle_height_mm < initialHeight);
 
+  await openPanel(page, 'panel-seating', 'Enter');
   const radial = await edit(() => mode.selectOption('height'));
   closeEnough(radial.document.seating.position_control.height_mm, initialHeight);
   samePose(compressed, radial);
@@ -11730,11 +11732,13 @@ async function exerciseSeatingPosition(page) {
   await restore.press('Enter');
   await waitUntilReady(page);
 
+  await openPanel(page, 'panel-seatpost', 'Enter');
   const lowered = await edit(() => compression.fill('60'));
   assert.deepEqual(lowered.document.seating.position_control, higher.document.seating.position_control);
   closeEnough(Math.hypot(...lowered.seating.datums.extended_saddle_reference), target);
   assert.ok(lowered.seating.metrics.saddle_height_mm < higher.seating.metrics.saddle_height_mm);
 
+  await openPanel(page, 'panel-seating', 'Enter');
   await details.locator(':scope > summary').press('Enter');
   const saddleXY = await edit(() => mode.selectOption('saddle_xy'));
   samePose(lowered, saddleXY);
