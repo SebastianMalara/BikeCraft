@@ -217,6 +217,7 @@ async function revisionAndInterruption(browser) {
     await page.mouse.down();
     assert.equal(await reach.isDisabled(), true);
     await page.mouse.move(x + 10, y);
+    await page.locator('#drawing-handle-values:not([hidden])').waitFor();
     assert.notEqual(await drawing(page), afterRetry);
     await page.evaluate(() => window.__studioWorkerProbe.failIdleWorker());
     await page.mouse.up();

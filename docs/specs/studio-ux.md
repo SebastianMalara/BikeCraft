@@ -1491,3 +1491,10 @@ corrisponde ancora a quella copia, rimuovere l'ultima piega ripristina il
 catalogo. I foderi dichiarati usano posizione e offset in pianta e laterale.
 Il ponticello usa la freccia a metà corda. I limiti di ciascuna catena CAD
 restano quelli descritti in advanced-tubing.md, rear-triangle.md e step-ocp.md.
+
+La prova `node scripts/studio_direct_edit_smoke.cjs` usa l’origine indicata da
+`BIKECRAFT_STUDIO_URL`. Eseguirla sia sul server Python sia sul server statico
+del bundle compilato. Copre il mouse a 1366 × 768, il tocco a 390 × 844, la
+tastiera, i blocchi e il salvataggio con riapertura. Per ogni destinazione di
+«Modifica nella scheda…» controlla scheda, focus e documento. Nei campi quotati
+di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.

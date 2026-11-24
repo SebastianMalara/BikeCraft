@@ -174,6 +174,11 @@ async function run(browser,width,height) {
       const focused = owner.locator("#" + field);
       assert.ok(await focused.evaluate(el => el === document.activeElement), field);
       if (side) assert.equal(await focused.inputValue(), side);
+      if (field.startsWith("field-")) {
+        const measure = owner.locator('[data-for="' + field + '"].measure-active:visible');
+        await measure.press("Enter");
+        assert.ok(await focused.evaluate(el => el === document.activeElement));
+      }
       assert.deepEqual((await snapshot(page)).document, before.document);
       await shot("scheda-" + panel + "-" + field);
       await focused.press("Escape");
