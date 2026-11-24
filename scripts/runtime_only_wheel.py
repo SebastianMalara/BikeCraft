@@ -88,7 +88,7 @@ def build_runtime_only(root, output, native_target, check_native, *, native_env=
         snapshot.mkdir()
         staging.mkdir()
         revision = source_snapshot(root, snapshot)
-        version = tomllib.loads((snapshot / 'pyproject.toml').read_text())['project']['version']
+        version = tomllib.loads((snapshot / 'Cargo.toml').read_text())['workspace']['package']['version']
         package = snapshot / 'src/bikecraft'
         reference_hashes = {}
         for name in ORACLE_FILES:

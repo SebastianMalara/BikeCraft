@@ -1,0 +1,10 @@
+BikeCraft
+Copyright (c) 2026 BikeCraft contributors.
+BikeCraft code is licensed under the MIT License or the Apache License,
+Version 2.0, at your option (LICENSE-MIT and LICENSE-APACHE).
+
+Third-party software, data and fonts retain their respective licenses.
+OpenFrame DL0009: Copyright (c) 2025 openframe-cc, MIT.
+DejaVu Sans and DejaVu Sans Mono include Bitstream Vera and Arev glyphs.
+See docs/deploy/licenses.md in the source or licenses.md in the distribution,
+THIRD-PARTY-NOTICES.txt, and the notices supplied with the corresponding components.

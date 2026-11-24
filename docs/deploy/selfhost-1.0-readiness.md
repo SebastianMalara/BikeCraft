@@ -1,0 +1,94 @@
+# Verifica dell’edizione Self-hosted per BikeCraft 1.0
+
+24 novembre 2026. Candidata locale **0.1.0**, commit `ee5bb08ebae9b54168afcc7552383924b0ad7650`, da `release/1.0` a `8d9d6bd`. La tabella riporta gli artefatti ottenuti da un singolo gate su albero pulito. L’installazione da archivio, la sessione Studio e il ripristino dei dati sono stati provati prima dell’integrazione della nuova UI. Il titolare deve ancora sciogliere i punti sui diritti prima della distribuzione pubblica. [Procedura di installazione e pubblicazione](self-hosting.md) · [Inventario delle licenze](licenses.md)
+
+## Artefatti consegnati
+
+Directory relativa al worktree: `dist/selfhost-0.1.0-ee5bb08ebae9/`. Le dimensioni sono byte. Per l’immagine si riporta `docker image inspect` (dimensione locale dichiarata dal daemon). Il download da GHCR non è stato misurato.
+
+| Archivio o immagine | Byte | SHA-256 dell’archivio o ID immagine |
+| --- | --- | --- |
+| bikecraft-selfhost-0.1.0-darwin-arm64-py3.12.tar.gz | 83.439.813 | `6acaa106aed4d5bf77f92f367d8ca6ae384f6fe5645b6991b23fa6fc7abe6cd9` |
+| bikecraft-selfhost-0.1.0-linux-aarch64-py3.11.tar.gz | 82.160.194 | `9376ec4be1528d1191f25dace7e4f04ffa4bcaf389768d2228f0d2614e0132cc` |
+| bikecraft-selfhost-0.1.0-linux-x86_64-py3.11.tar.gz | 87.844.195 | `6e8a36f83554878a6e6131985c33c4a6bea8ac59eb143768527e6407c955af7b` |
+| Immagine linux/arm64 | 717.432.492 | `sha256:c1efa12b39e1ef98a99859c1e15c4195b5eb9491e435e71d3146405f063dd317` |
+| Immagine linux/amd64 | 828.476.387 | `sha256:458e53a852aa448f1de0c9c3af363df8c2439d9b02a6dc65e76f123f8089f304` |
+
+`shasum -a 256 -c SHA256SUMS` nella directory di rilascio: 10 voci OK, inclusi i tre archivi offline, i checksum individuali, il manifest, il Compose autonomo e gli avvisi dei pacchetti Debian delle due immagini. `manifest.json` registra i nomi e le versioni di tutti i wheel inclusi, gli ID delle immagini e la toolchain. I tag locali sono `bikecraft-selfhost:0.1.0-ee5bb08ebae9-arm64` e `bikecraft-selfhost:0.1.0-ee5bb08ebae9-amd64`.
+
+Su arm64 è stato provato anche il trasporto offline. `docker save TAG | gzip -1 > ee5-arm-image.tar.gz`: 229.843.540 byte in 55,47 s. `gzip -t ee5-arm-image.tar.gz` e `gzip -dc ee5-arm-image.tar.gz | docker load`: codice 0, tag ricaricato in 70,05 s e identico ID restituito da `docker image inspect`.
+
+## Ambiente e comando di rilascio
+
+`sw_vers -productVersion`, `uname -mr` e `sysctl -n machdep.cpu.brand_string hw.memsize`: macOS 26.6.2, Darwin 25.6.0 arm64, Apple M1 Pro, 16 GiB. `docker version` e `docker compose version`: Docker 29.8.2 e Compose 5.5.0. Il daemon era inizialmente fermo; `orb start` lo ha reso disponibile. `orb config get rosetta` ha restituito `true`, `docker run --rm --platform linux/amd64 debian:13-slim uname -m` ha restituito `x86_64`. Le immagini BikeCraft usano Debian Bookworm, CPython 3.11.18. La prova Linux amd64 gira in traduzione sulla VM arm64, senza hardware Intel o AMD dedicato.
+
+`rustc --version`, `wasm-bindgen --version` e `python --version`: Rust 1.93.0, wasm-bindgen 0.2.106, CPython Mac 3.12.13. `node -p '[process.version,require("playwright/package.json").version]'`: Node 26.3.0 e Playwright 1.61.1. Il gate [Online di base](online-1.0-readiness.md) usa lo stesso tipo di Mac ma una diversa combinazione Node/Playwright. I tempi sono di parete con altre compilazioni in corso e cache Rust riusate.
+
+Dalla radice del worktree, con il venv di build, Chromium e wasm-bindgen preparati come nella guida:
+
+```sh
+source build/release-qa/env.sh
+export BIKECRAFT_RELEASE_TARGET_DIR="$PWD/build/release-qa/online/target"
+/usr/bin/time -p build/package-env/bin/python -u scripts/release_selfhost.py \
+  --no-publish --expect-commit ee5bb08ebae9b54168afcc7552383924b0ad7650 \
+  --evidence "$HOME/.local/share/ghostex/i/bikecraft-selfhost-ee5bb08"
+```
+
+Esito: codice 0 in 810,62 s. Il gate ha compilato da `git archive`, controllato nuovamente HEAD e albero pulito, infine spostato gli artefatti in `dist/`. Sul clone di prova con un file aggiunto, lo stesso entry point con `--no-publish` si è fermato prima della build con `The tree has uncommitted or untracked files`. Nessuna credenziale di pubblicazione richiesta.
+
+| Operazione (secondi) | Mac arm64 | Linux arm64 | Linux amd64 |
+| --- | --- | --- | --- |
+| Build wheel nativo / Compose build | 158,35 | 131,81 | 127,18 |
+| Creazione archivio offline | 4,73 | 8,77 | 24,43 |
+| Primo HTTP 200 / Compose healthy | 66,69 | 23,27 | 9,27 |
+| Smoke Playwright fino al download STEP | 3,66 | 24,06 | 25,48 |
+| CLI --help | 0,72 | 1,69 | 2,44 |
+| Seconda installazione Mac / installazione archivio Linux senza rete | 27,04 | 35,77 | 30,79 |
+| Riavvio dello stesso volume | — | 16,32 | 6,33 |
+| Avvio dal volume ripristinato | — | 7,94 | 5,94 |
+
+I tempi del gate includono la cache BuildKit/Cargo. In una preparazione con cache Cargo vuota, `docker buildx build --platform linux/arm64 --target builder -f deploy/selfhost/Dockerfile .` ha impiegato 14 min 39 s per il core nativo e 13 min 11 s per WASM. In traduzione amd64 i corrispondenti tempi Cargo sono 31 min 29 s e 10 min 12 s. Una misura `docker compose build` arm64 con cache Cargo già popolata ha richiesto 220,06 s. La build Compose della candidata amd64, avviata in parallelo sulla cache Cargo popolata, ha impiegato 271,82 s (`build/release-qa/ee5-prebuild-amd64.log`). BuildKit ha condiviso il lavoro con il comando Compose del gate. Il costo di compilazione riguarda chi produce gli artefatti.
+
+## Prove funzionali eseguite
+
+| Comando o azione nel gate | Criterio osservato |
+| --- | --- |
+| `tar -xzf ARCHIVIO -C DIRECTORY_VUOTA`, poi `./start.sh --port PORTA` su Mac | Creazione di un venv separato con installazione dal wheelhouse. HTTP 200, Studio aperto da Chromium. Sul pacchetto già installato, anche il comando esatto `./start.sh` senza opzioni ha servito `http://127.0.0.1:8769/` in 1,05 s. |
+| `docker compose -p PROGETTO -f deploy/selfhost/compose.yaml build`, poi `up --no-build --wait` su arm64 e amd64 | Immagine con architettura attesa e servizio healthy. Richieste anonime a `/`, `/api/project` e al WASM: HTTP 401. `exec -T studio cat /data/studio.password` ha fornito la password in un file locale privato. L’accesso Basic come `bikecraft` è riuscito su entrambi. |
+| `BIKECRAFT_STUDIO_URL=URL BIKECRAFT_UX_ARTIFACTS=DIR node scripts/selfhost_smoke.cjs` per ciascuna delle tre sessioni, con `BIKECRAFT_SMOKE_PASSWORD_FILE` per Compose | Importato `road.json`, cambiato reach 385→390 mm, salvato JSON, cambiato a 395, riaperto il JSON e confermato l’abbandono della modifica. Confronto dell’intero documento superato, reach tornato a 390. Scaricati SVG e STEP con nove BREP. Nessun errore JavaScript in pagina. |
+| `bikecraft --help` e sessione MCP stdio con `bikecraft-mcp`; in Compose tramite `docker compose exec -T studio …` | Help con codice 0 per tutti. Client MCP Python: `initialize` e `tools/list` hanno restituito il server BikeCraft e 161 strumenti in ciascun ambiente. |
+| `python -m pytest -q tests/test_selfhost.py` con il core estratto dal wheel | 17 passed in 2.20s. |
+| `sh build/release-qa/clean-linux/run.sh ARCH ARCHIVIO` su basi Debian private senza BikeCraft e con le sole librerie di sistema documentate | `docker run --rm --network none --platform linux/ARCH`: import assente prima dell’installazione. Estrazione, `./start.sh --install-only`, `bikecraft --help`, `bikecraft-step-ocp /road.json /tmp/clean.step`, poi `./start.sh --port 28769`. HTTP 200 con motore 0.1.0 e STEP con nove solidi. Installazioni e prove in 50,86 s (arm64) e 56,63 s (amd64). |
+| `python -I build/release-qa/read_step.py native/model.step arm64/model.step amd64/model.step` con il Python dell’archivio installato e i tre download reali | `STEPControl_Reader.ReadFile`, `TransferRoots` e un’enumerazione `TopAbs_SOLID` hanno aperto e contato nove solidi per ogni file. Dimensioni: macOS 148.942 byte, arm64 148.947 byte, amd64 148.806 byte. |
+
+### Arresto, backup, ripristino e aggiornamento
+
+**Archivio.** A partire dal JSON salvato dal browser, `bikecraft archive save edited.json` ha creato la revisione `9cc1ce25bc3772cd3320490a4c2333cec09b046b2ea44be216374524ef245c3c`. Con Studio fermo, `tar -czf data.tar.gz data`, nuova estrazione del pacchetto, `tar -xzf data.tar.gz` e `./start.sh --install-only` hanno creato una seconda installazione. Con `BIKECRAFT_OUTPUT_DIR` impostato su quella nuova, `bikecraft archive get REVISIONE` ha restituito il documento salvato. Il confronto SHA-256 dello STEP presente nel backup e del download era identico.
+
+**Compose.** Per entrambe le CPU il gate ha salvato la revisione dal container, eseguito `docker compose down` e `docker compose run --rm -T --no-deps studio tar -C /data -cf - . > data.tar`. Dopo `up --no-build --wait` sullo stesso progetto, `bikecraft archive get REVISIONE` ha riaperto il documento. La seconda prova ha eseguito `tar -C /data -xf - < data.tar` in un volume vuoto con un altro nome di progetto, poi `up --wait`. Confronti del JSON completo, dello SHA-256 dello STEP e della password tutti superati in entrambi i cicli. Le password non compaiono nel rapporto. I volumi generati dal gate sono stati eliminati solo dopo le verifiche.
+
+**Aggiornamento reale da una build precedente.** Archivio Mac e immagine arm64 già costruiti per `9bc271c`, prima della nuova procedura di rilascio. Con i vecchi binari: `bikecraft archive save old-project.json`, poi `archive get REVISIONE`. Il progetto “Upgrade novembre”, reach 386 mm, aveva revisione `fb9c9d3773999187bded27cc072ed2e9a3bd2a9036cae345e472ea117adde6d8`. Backup a servizi fermi. Sul Mac: estrazione della candidata in una nuova cartella, `tar -xzf mac-backup.tar.gz`, `./start.sh --install-only`, `archive get`, `cmp` dei due JSON e `bikecraft normalize`: installazione 63,55 s, confronto identico, nome e reach conservati. Nel progetto Compose della vecchia immagine: `BIKECRAFT_IMAGE=TAG_CANDIDATA docker compose up --no-build --pull never -d --wait`, `exec -T studio bikecraft archive get REVISIONE`, confronto del JSON e di `sha256sum /data/studio.password`, poi `down`. Stessi confronti dopo avere ripristinato il backup originale in un altro progetto. Codice 0 in 17,52 s per i due cicli. Il test di migrazione fra build diverse riguarda macOS e Linux arm64. Per amd64 il ripristino è tra due istanze della candidata.
+
+## Versioni, avvisi e bundle Online
+
+- `python -m pytest -q tests/test_selfhost.py tests/test_wheel_build_isolation.py tests/test_release_online.py`: 44 superati in 10,72 s. Il test Studio che confronta la versione del motore con quella del pacchetto è passato anche isolatamente (1,41 s).
+- In una copia temporanea è stata modificata soltanto `[workspace.package].version` a `0.1.17`. `cargo metadata --no-deps --format-version 1`, build del wheel Hatch e `PYTHONPATH=src python -c 'import bikecraft; print(bikecraft.__version__)'` hanno restituito 0.1.17 per le sei crate del workspace, il wheel e Python. Nel ramo di consegna resta **0.1.0**.
+- Per ciascuno dei tre archivi, `verify_archive` nel comando di rilascio ha confrontato la versione del pacchetto, i METADATA del wheel e l’espressione `MIT OR Apache-2.0`. `LICENSE-MIT`, `LICENSE-APACHE` e `NOTICE` risultano identici byte per byte alla radice sia nel tar che in `*.dist-info/licenses/`. La verifica indipendente `python3.12 build/release-qa/verify-archives.py` ha controllato tutti i 41 hash interni per archivio e confrontato anche il testo integrale dell’inventario e degli avvisi aggregati, sia nel tar che nel wheel. Controllata anche l’assenza dei prefissi di percorso privati del builder nei binari nativi e nei due WASM.
+- `scripts/build_static_bundle.py --source build/release-qa/online --build-core --build-wasm` ha compilato i runtime al commit `719c718`. Dopo il solo aggiornamento degli avvisi, `scripts/build_static_bundle.py --source build/release-qa/online --out dist/bikecraft-static` li ha riusati a `ee5bb08`. Bundle Online locale con 103 file, 16.039.445 byte, build ID `216e27f7a2db96ab3225`. `jq` su `version.json` e manifest ha restituito prodotto e motore 0.1.0. `pytest -q tests/test_static_bundle.py`: 9 superati in 1,82 s.
+- `sh build/release-qa/verify-images.sh dist/selfhost-0.1.0-ee5bb08ebae9`: per ogni immagine, `sha256sum` su entrambi i testi di licenza, NOTICE, inventario e avvisi aggregati. Confrontati con i file del bundle Online e i tre originali alla radice: identici. `importlib.metadata.distributions()` ha elencato anche i quattro pacchetti Python della base ufficiale. I file `debian-*.txt` allegati sono generati dal contenuto reale di ciascuna immagine.
+
+## Scostamenti corretti e limiti
+
+- La vecchia documentazione indicava la build locale come sola strada. La nuova descrive esattamente cosa deve consegnare il distributore privato, come verificare il checksum e come usare il Compose autonomo con le immagini locali. I comandi GitHub Releases e GHCR sono documentati per il titolare. Nessun push, tag, download pubblico o cambio di visibilità è stato eseguito.
+- Il pacchetto ora indica versione, architettura e minor CPython nel nome. Su Linux servono le librerie GL, GLU e OpenMP indicate nella guida. I due JSON longtail richiesti da Rust con `include_str!` mancavano nel contesto del builder Docker. Il Dockerfile ora li copia e le due immagini completano la build.
+- `./start.sh` attende richieste sulla porta scelta; aprire l’URL nel browser è un passo esplicito. In Studio, Salva scarica il progetto sul dispositivo del browser. Revisioni archiviate, password del server e STEP sono dati separati. La guida distingue cosa salvare, quando fermare i processi e come mantenere lo stesso volume Compose.
+- Nella prima prova Playwright si fermava dopo 60 s: la seconda modifica rendeva necessario confermare la sostituzione del documento. Lo smoke ora accetta quel dialogo e confronta l’intero progetto. Una prima ispezione del wheel macOS aveva inoltre rilevato percorsi assoluti locali. La build usa ora il remapping Rust e il gate ispeziona il risultato. Una candidata intermedia è stata fermata intenzionalmente dopo le prove Mac e arm64 per incorporare l’inventario aggiuntivo dell’immagine di base.
+- Restano da provare hardware Linux x86_64 nativo, download GitHub e pull GHCR da una macchina esterna dopo l’apertura. La procedura è stata provata sul commit indicato, con il relativo Studio. Ripetere il gate integrale sul commit che integra la nuova interfaccia prima di promuoverlo.
+
+## Diritti da chiudere prima della pubblicazione
+
+Il modello letto in `/Applications/SolidCraft.app/Contents/Resources/Licenses/` usa MIT OR Apache-2.0 per il codice e tratta a parte il marchio. Per BikeCraft restano da confermare il titolare «BikeCraft contributors» e la scelta su nome, logo e interfaccia. Nell’inventario rimangono visibili le condizioni dei componenti binari di terze parti: i binding OCP sono Apache-2.0, il kernel OCCT è LGPL-2.1 con eccezione. Servono avvisi e accesso ai sorgenti corrispondenti alle copie effettivamente distribuite, in particolare anche per FreeImage/LibRaw; restano da verificare i diritti sulle selezioni dei cataloghi. La candidata conserva questi materiali. [Inventario e fonti](licenses.md)
+
+## Evidenze locali
+
+Dal worktree: `build/release-qa/ee5.log` contiene comandi, tempi ed esiti del gate, `build/release-qa/postflight.log`, `clean-linux/ee5-*.log` e `upgrade/ee5-*.log` sotto la stessa directory contengono le prove indipendenti. In `~/.local/share/ghostex/i/bikecraft-selfhost-ee5bb08/` si trovano l’indice HTML delle schermate a 1650×1000 e, separati per piattaforma, `result.json`, il progetto, l’SVG e lo STEP. Questi file restano locali.

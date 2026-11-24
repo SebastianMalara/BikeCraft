@@ -19,8 +19,16 @@ async function main() {
   }
   const browser = await chromium.launch({executablePath: process.env.BIKECRAFT_BROWSER_EXECUTABLE || undefined});
   try {
-    const context = await browser.newContext({httpCredentials, acceptDownloads: true, viewport: {width: 1440, height: 1000}});
+    const context = await browser.newContext({httpCredentials, acceptDownloads: true, viewport: {width: 1650, height: 1000}});
     const page = await context.newPage();
+    const shot = name => page.screenshot({path: path.join(output, name + '.png')});
+    const preview = async action => {
+      const previous = await page.evaluate(() => window.__previewCount || 0);
+      await action();
+      await page.waitForFunction(n => window.__previewCount > n, previous, {timeout: 60000});
+      await page.locator('#save:enabled').waitFor();
+      return page.evaluate(() => window.__packagePreview.document);
+    };
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => document.addEventListener('bikecraft:preview', event => {
@@ -29,28 +37,47 @@ async function main() {
     }));
     await page.goto(base);
     await page.locator('#save:enabled').waitFor({timeout: 60000});
+    await shot('01-studio');
     const road = fs.readFileSync(path.join(__dirname, '../tests/fixtures/core_contract/v1/road.json'));
-    const count = await page.evaluate(() => window.__previewCount);
-    await page.locator('#file').setInputFiles({name: 'road.json', mimeType: 'application/json', buffer: road});
-    await page.waitForFunction(old => window.__previewCount > old, count);
+    await preview(() => page.locator('#file').setInputFiles({name: 'road.json', mimeType: 'application/json', buffer: road}));
+    await shot('02-imported-road');
     const reach = page.locator('#field-reach');
     if (!(await reach.isVisible())) await page.locator('#panel-geometry > summary').click();
+    await shot('03-geometry');
     const before = Number(await reach.inputValue());
-    await reach.fill(String(before + 5));
-    await reach.press('Tab');
-    await page.locator('#save:enabled').waitFor();
+    async function changeReach(value) {
+      await preview(async () => {
+        await reach.fill(String(value));
+        await reach.press('Enter');
+      });
+    }
+    await changeReach(before + 5);
+    await shot('04-reach-edited');
     const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
     const document = JSON.parse(fs.readFileSync(await saved.path(), 'utf8'));
     assert.equal(document.geometry.reach, before + 5);
     await saved.saveAs(path.join(output, 'edited.json'));
     await page.screenshot({path: path.join(output, 'studio-package.png')});
+    await changeReach(before + 10);
+    await shot('06-second-edit');
+    // Reopening replaces the second unsaved edit. Confirm that specific prompt.
+    page.once('dialog', dialog => dialog.accept());
+    const reopened = await preview(() => page.locator('#file').setInputFiles(path.join(output, 'edited.json')));
+    assert.deepEqual(reopened, document);
+    assert.equal(await reach.inputValue(), String(before + 5));
+    await shot('07-reopened');
     await page.locator('#open-drawing-export').click();
+    await shot('08-drawing-export');
     const [svg] = await Promise.all([page.waitForEvent('download'), page.locator('#export-svg').click()]);
     assert.match(fs.readFileSync(await svg.path(), 'utf8'), /<svg/);
     await svg.saveAs(path.join(output, 'drawing.svg'));
+    await shot('09-svg');
     await page.locator('#drawing-export-close').click();
+    await shot('10-close-export');
     await page.locator('#build').click();
+    await shot('11-build');
     await page.locator('#build-step').click();
+    await shot('12-building-step');
     await page.locator('#freecad-download:visible').waitFor({timeout: 180000});
     const [step] = await Promise.all([page.waitForEvent('download'), page.locator('#freecad-download').click()]);
     const data = fs.readFileSync(await step.path(), 'utf8');
@@ -60,7 +87,7 @@ async function main() {
     await page.screenshot({path: path.join(output, 'studio-step-package.png')});
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({base, reachBefore: before, reachAfter: before + 5,
-      svg: true, stepSolids: 9, browserErrors: errors, authenticated: !!httpCredentials}, null, 2));
+      reopened: true, svg: true, stepSolids: 9, browserErrors: errors, authenticated: !!httpCredentials}, null, 2));
     await context.close();
   } finally {
     await browser.close();
