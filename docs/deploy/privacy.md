@@ -51,9 +51,9 @@ offre la cancellazione esplicita per chiave o totale. Il
 pulsante di cancellazione totale elimina solo le chiavi BikeCraft elencate; non
 tocca dati di altre applicazioni sullo stesso origin.
 
-Il progetto in memoria, le misure del ciclista e i file JSON scaricati non sono
-inviati a un server. Non esiste un'API di salvataggio nell'edizione online. L'archivio
-locale è l'unica copia persistente gestita dall'app, oltre alle preferenze.
+Il progetto e il profilo del ciclista restano nel browser. Se l’utente esporta un JSON
+o una copia cifrata, il file viene salvato sul suo dispositivo. BikeCraft Online
+conserva le revisioni nell’archivio locale del browser.
 
 ## Richieste e log dell'hosting
 
@@ -65,23 +65,24 @@ locale è l'unica copia persistente gestita dall'app, oltre alle preferenze.
 - Un hosting esterno può registrare IP, data/ora, URL, user-agent e codice di
   risposta secondo la propria configurazione. Questi log sono distinti dai dati
   locali del browser e vanno descritti dal fornitore.
-- L'edizione online non esegue lookup geo-IP né usa l'IP per profilazione. L'hosting vede
-  comunque l'IP nella normale richiesta HTTP.
+- L’edizione online non esegue lookup geo-IP né usa l’IP per profilazione.
+  Il fornitore di hosting tratta l’indirizzo IP per servire i file del sito.
 
 ## Configurazione di titolare e provider
 
-Il file `privacy-config.json` è incluso con tutti i valori a `null` e
-`policy.status: "draft"`. La pagina mostra "Da definire" e uno stato
-provvisorio; non inventa nomi, email, sedi o durate. I campi sono:
+Il modello incluso ha lo stato `draft`. La pagina indica «Da definire» per
+i dati obbligatori mancanti. La proposta per questa installazione si trova in
+[privacy-config.proposta.json](privacy-config.proposta.json).
 
-- `controller.name`, `controller.address`, `controller.email` (obbligatori),
-  `controller.pec`, `controller.privacy_contact`;
-- `hosting.provider`, `hosting.role`, `hosting.server_location`,
-  `hosting.logs_enabled`, `hosting.privacy_url`, `hosting.dpa`;
-- se `logs_enabled` è `true`, anche `hosting.logs_fields` e
-  `hosting.logs_retention`;
-- `policy.version`, `policy.updated_at`, `policy.effective_at`, e
-  `policy.status: "final"`.
+- `controller.name` e `controller.email` sono i due dati obbligatori del titolare.
+- `controller.address`, `controller.pec` e `controller.privacy_contact` sono facoltativi.
+  Se omessi, nulli o vuoti, le loro righe restano nascoste in tutte le lingue.
+- Per l’hosting servono `hosting.provider`, `hosting.role`, `hosting.server_location`,
+  `hosting.logs_enabled`, `hosting.privacy_url` e `hosting.dpa`.
+- Se `hosting.logs_enabled` è `true`, la pagina mostra anche `hosting.logs_fields`
+  e `hosting.logs_retention`, entrambi obbligatori.
+- Per la versione definitiva servono `policy.version`, `policy.updated_at`,
+  `policy.effective_at` e `policy.status: "final"`.
 
 La build accetta una configurazione esterna:
 

@@ -30,7 +30,7 @@
 
     <div id="policy-state" class="notice notice-draft" role="status">
       <strong data-i18n="draftTitle">Informativa provvisoria</strong>
-      <p data-i18n="draftBody">I dati del titolare del trattamento e del fornitore di hosting non sono ancora configurati. Questa pagina descrive il funzionamento tecnico di BikeCraft online, ma non è una privacy policy completa.</p>
+      <p data-i18n="draftBody">Il titolare sta completando questa informativa. I dati disponibili compaiono nelle sezioni seguenti.</p>
       <p id="missing-intro" class="missing-intro" data-i18n="missingIntro">Campi da definire prima di considerare completa l'informativa:</p>
       <ul id="missing-fields" class="missing-fields"></ul>
     </div>
@@ -40,7 +40,7 @@
       <ul class="summary-grid">
         <li data-i18n="summaryNoTracking">Nessun tracker, analytics, pixel pubblicitario, profilazione o fingerprinting.</li>
         <li data-i18n="summaryNoCookies">Nessun cookie impostato da BikeCraft online; nessun banner di consenso perché non c'è tracciamento.</li>
-        <li data-i18n="summaryLocal">Progetti, misure e preferenze restano nel browser o nei file JSON che scarichi.</li>
+        <li data-i18n="summaryLocal">I progetti e il profilo del ciclista restano nel tuo browser. Se esporti una copia, il file viene salvato sul tuo dispositivo.</li>
         <li data-i18n="summaryNoUpload">Nessun upload di progetti o misure: le richieste di rete sono solo file statici in GET.</li>
         <li data-i18n="summaryNoGeo">Nessuna geolocalizzazione e nessuna lookup geo-IP.</li>
       </ul>
@@ -151,7 +151,7 @@
           <h3 data-i18n="requestsServerTitle">Richieste e log del server</h3>
           <p data-i18n="requestsServerBody">Le uniche richieste di rete sono GET di file statici (HTML, JavaScript, CSS, JSON di configurazione e WASM). Non ci sono POST, upload o chiamate API.</p>
           <p data-i18n="requestsIncludedServer">Il server statico incluso non registra le richieste. Un hosting esterno può registrare IP, data e ora, URL, user-agent e codice di risposta secondo la propria configurazione.</p>
-          <p data-i18n="requestsNoGeo">BikeCraft online non fa lookup geo-IP e non usa l'IP per profilazione. L'hosting può comunque vedere l'IP nella normale richiesta HTTP.</p>
+          <p data-i18n="requestsNoGeo">Il fornitore di hosting tratta il tuo indirizzo IP per rispondere alle richieste dei file del sito. BikeCraft online non usa l’IP per geolocalizzarti o creare un profilo.</p>
         </div>
       </div>
       <p class="muted" data-i18n="requestsThirdParty">Questa pagina non carica risorse da terze parti. I link alle fonti si aprono solo se li clicchi.</p>
@@ -162,10 +162,10 @@
       <p data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.</p>
       <dl class="details">
         <dt data-i18n="controllerName">Titolare</dt><dd><span data-config="controller.name">Da definire</span></dd>
-        <dt data-i18n="controllerAddress">Indirizzo</dt><dd><span data-config="controller.address">Da definire</span></dd>
+        <dt hidden data-i18n="controllerAddress">Indirizzo</dt><dd hidden data-optional><span data-config="controller.address"></span></dd>
         <dt data-i18n="controllerEmail">Email privacy</dt><dd><a data-config-link="controller.email" data-config="controller.email">Da definire</a></dd>
-        <dt data-i18n="controllerPec">PEC</dt><dd><span data-config="controller.pec">Da definire</span></dd>
-        <dt data-i18n="controllerContact">Contatto privacy</dt><dd><span data-config="controller.privacy_contact">Da definire</span></dd>
+        <dt hidden data-i18n="controllerPec">PEC</dt><dd hidden data-optional><span data-config="controller.pec"></span></dd>
+        <dt hidden data-i18n="controllerContact">Contatto privacy</dt><dd hidden data-optional><span data-config="controller.privacy_contact"></span></dd>
       </dl>
     </section>
 
@@ -177,8 +177,8 @@
         <dt data-i18n="hostingRole">Ruolo</dt><dd><span data-config="hosting.role">Da definire</span></dd>
         <dt data-i18n="hostingLocation">Sede o regione del server</dt><dd><span data-config="hosting.server_location">Da definire</span></dd>
         <dt data-i18n="hostingLogs">Log delle richieste</dt><dd><span data-config="hosting.logs_enabled">Da definire</span></dd>
-        <dt data-i18n="hostingLogFields">Campi registrati</dt><dd><span data-config="hosting.logs_fields">Da definire</span></dd>
-        <dt data-i18n="hostingRetention">Conservazione dei log</dt><dd><span data-config="hosting.logs_retention">Da definire</span></dd>
+        <dt hidden data-i18n="hostingLogFields">Campi registrati</dt><dd hidden data-when-logs><span data-config="hosting.logs_fields"></span></dd>
+        <dt hidden data-i18n="hostingRetention">Conservazione dei log</dt><dd hidden data-when-logs><span data-config="hosting.logs_retention"></span></dd>
         <dt data-i18n="hostingPrivacy">Informativa del fornitore</dt><dd><a data-config-link="hosting.privacy_url" data-config="hosting.privacy_url">Da definire</a></dd>
         <dt data-i18n="hostingDpa">Accordo sul trattamento</dt><dd><span data-config="hosting.dpa">Da definire</span></dd>
       </dl>

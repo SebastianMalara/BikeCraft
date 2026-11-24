@@ -57,7 +57,7 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
         module.load_privacy_config(ROOT, str(path))
 
     config["controller"] = {
-        "name": "Test controller", "address": "Test address", "email": "privacy@test.invalid",
+        "name": "Test controller", "email": "privacy@test.invalid",
         "pec": None, "privacy_contact": None,
     }
     config["hosting"] = {
@@ -71,6 +71,12 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
     path.write_text(json.dumps(config), encoding="utf-8")
     _config, meta = module.load_privacy_config(ROOT, str(path))
     assert meta["complete"] is True
+
+    for field, label in (("name", "nome del titolare"), ("email", "email o contatto privacy")):
+        incomplete = {**config, "controller": {**config["controller"], field: None}}
+        path.write_text(json.dumps(incomplete), encoding="utf-8")
+        with pytest.raises(module.BuildError, match=label):
+            module.load_privacy_config(ROOT, str(path))
 
     for field, value in (("logs_enabled", 1), ("logs_enabled", 0), ("dpa", "true")):
         invalid = {**config, "hosting": {**config["hosting"], field: value}}

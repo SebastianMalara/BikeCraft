@@ -12,9 +12,10 @@
  */
 "use strict";
 
+const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { createServer } = require("node:net");
-const { existsSync, mkdirSync } = require("node:fs");
+const { existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 
 const root = resolve(__dirname, "..");
@@ -232,7 +233,10 @@ async function main() {
     const apiRequests = requests.filter((item) => new URL(item.url).pathname.startsWith("/api/"));
     if (apiRequests.length) throw new Error(`API requests escaped the adapter: ${JSON.stringify(apiRequests)}`);
     if (requests.some((item) => item.postData)) throw new Error("A network request carried a body");
-    const leaked = requests.filter((item) => /421|422|423|601|Privacy%20smoke|Privacy smoke bike/.test(`${item.url} ${item.postData || ""}`));
+    const leaked = requests.filter(({url}) => {
+      const {pathname, search} = new URL(url);
+      return /1765|Privacy smoke bike/i.test(decodeURIComponent(pathname + search).replaceAll("+", " "));
+    });
     if (leaked.length) throw new Error(`Project or rider measurements appeared in a request: ${JSON.stringify(leaked)}`);
     const cookies = await context.cookies();
     if (cookies.length) throw new Error(`Cookies present: ${JSON.stringify(cookies)}`);
@@ -258,13 +262,17 @@ async function main() {
     if (!page.url().endsWith("/privacy.html")) throw new Error(`Privacy link went to ${page.url()}`);
     const draftClass = await page.locator("#policy-state").getAttribute("class");
     if (!draftClass.includes("notice-draft")) throw new Error("Privacy notice is not marked provisional");
-    if ((await page.locator("#missing-fields li").count()) === 0) throw new Error("Missing privacy fields not listed");
-    if (!(await page.locator("#controller").innerText()).includes("Da definire")) throw new Error("Controller should be undefined");
+    await page.locator("#missing-fields li").first().waitFor();
+    const config = JSON.parse(readFileSync(join(bundle, "privacy-config.json"), "utf8"));
+    for (const field of ["name", "email"]) {
+      const displayed = await page.locator(`[data-config="controller.${field}"]`).innerText();
+      assert.equal(displayed, config.controller[field] || "Da definire");
+    }
     if (!(await page.locator("#hosting").innerText()).includes("Da definire")) throw new Error("Hosting should be undefined");
     const actualText = await page.locator("#actual-list").innerText();
     if (!actualText.includes("bikecraft-static-demo-archive-v1")) throw new Error(`Actual archive key not listed: ${actualText}`);
     if (actualText.includes("Privacy smoke bike")) throw new Error("Privacy page displayed project content");
-    if (actualText.includes("421")) throw new Error("Privacy page displayed rider measurements");
+    if (actualText.includes("1765")) throw new Error("Privacy page displayed rider measurements");
     const otherText = await page.locator("#other-storage").innerText();
     if (!otherText.toLowerCase().includes("nessun cookie")) throw new Error(`Cookie inventory unexpected: ${otherText}`);
 
@@ -314,21 +322,49 @@ async function main() {
     const completeContext = await browser.newContext({ locale: "it-IT" });
     const completePage = await completeContext.newPage();
     let logsEnabled = false;
+    const controller = { name: "Test controller", email: "privacy@test.invalid", pec: null, privacy_contact: "  " };
     await completePage.route("**/privacy-config.json", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         format: "bikecraft-privacy-config-v1",
         policy: { status: "final", version: "test-1", updated_at: "2026-01-01", effective_at: "2026-01-01" },
-        controller: { name: "Test controller", address: "Test address", email: "privacy@test.invalid", pec: null, privacy_contact: null },
+        controller,
         hosting: { provider: "Test hosting", role: "Processor", server_location: "Test region", logs_enabled: logsEnabled, logs_fields: null, logs_retention: null, privacy_url: "https://hosting.test.invalid/privacy", dpa: true },
         notes: null,
       }),
     }));
-    await completePage.goto(`${base}privacy.html`, { waitUntil: "domcontentloaded" });
-    await completePage.waitForFunction(() => document.querySelector("#policy-state")?.classList.contains("notice-complete"));
-    if (await completePage.locator("#missing-fields li").count()) throw new Error("Complete config still lists missing fields");
-    if (!(await completePage.locator("#controller").innerText()).includes("Test controller")) throw new Error("Configured controller not shown");
+    for (const lang of ["it", "en", "de", "es", "fr", "pt"]) {
+      await completePage.goto(`${base}privacy.html?lang=${lang}`);
+      await completePage.locator("#policy-state.notice-complete").waitFor();
+      assert.equal(await completePage.locator("#missing-fields li").count(), 0);
+      assert.equal(await completePage.locator("html").getAttribute("lang"), lang === "pt" ? "pt-PT" : lang);
+      assert.deepEqual(await completePage.locator("#controller dd:visible").allInnerTexts(), [controller.name, controller.email]);
+      assert.equal(await completePage.locator("#controller dt:visible").count(), 2);
+      assert.equal(await completePage.locator('#controller a').getAttribute('href'), "mailto:" + controller.email);
+      assert.equal(await completePage.locator("#hosting dd:visible").count(), 6);
+      assert.equal(await completePage.locator("#hosting dt:visible").count(), 6);
+    }
+
+    Object.assign(controller, { address: "Test address", pec: "pec@test.invalid", privacy_contact: "Test contact" });
+    await completePage.reload();
+    await completePage.locator("#policy-state.notice-complete").waitFor();
+    assert.deepEqual(await completePage.locator("#controller dd:visible").allInnerTexts(),
+      [controller.name, controller.address, controller.email, controller.pec, controller.privacy_contact]);
+    assert.equal(await completePage.locator("#controller dt:visible").count(), 5);
+
+    for (const field of ["name", "email"]) {
+      const previous = controller[field];
+      controller[field] = "";
+      await completePage.reload();
+      await completePage.locator("#missing-fields li:only-child").waitFor();
+      assert.equal(await completePage.locator("#policy-state.notice-complete").count(), 0);
+      controller[field] = previous;
+    }
+    logsEnabled = true;
+    await completePage.reload();
+    await completePage.locator("#missing-fields li:nth-child(2)").waitFor();
+    assert.equal(await completePage.locator("#hosting dd:visible").count(), 8);
     logsEnabled = 1;
     await completePage.reload();
     await completePage.waitForFunction(() => document.querySelectorAll("#missing-fields li").length === 1);
