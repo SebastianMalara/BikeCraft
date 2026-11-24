@@ -40,6 +40,7 @@ import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
+import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindPreferences} from "./preferences.js";
@@ -5339,6 +5340,25 @@ $("#retry-build").addEventListener("click", () => {
   } else {
     runBuildCommand("/api/build/retry", {job_id: buildJob.record.job_id});
   }
+});
+
+const tubeCard = bindTubeInspector({
+  drawing, current: () => lastResult, resources: () => coreResources,
+  edit(id) {
+    if (id.startsWith("extra_tube_")) return frameTopology.open(id.slice(11));
+    if (["top_tube","down_tube","seat_tube"].includes(id)) {
+      tubeMember.value = id;
+      rearContext = false;
+      syncTubeInspector();
+      return revealControl(tubeEditButton, true);
+    }
+    if (id === "head_tube" || id === "bb_shell") return revealControl(inputs.get(id === "head_tube" ? "head_length" : "bb_width"), true);
+    if (lastResult.rear_triangle) {
+      rearTriangle.select(id.replace("stay_", "_"));
+      return revealControl($("#rear-member"), true);
+    }
+    revealControl(inputs.get("chainstay_layout"), true);
+  },
 });
 
 function position(event) {
