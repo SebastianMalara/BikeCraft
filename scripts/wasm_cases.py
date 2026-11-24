@@ -1977,9 +1977,15 @@ def main():
             # solver does not support a tapered seat tube in the full preview.
             # The mixte's two lateral tubes use the production SVG projection.
             native = name in ('seat_sleeve_taper', 'mixte_study')
-            expected = native_preview(document, view) if native else preview(model, view)
+            production = native_preview(document, view)
+            expected = production if native else preview(model, view)
+            if not native:
+                # Direct-edit metadata and the review report are produced by the Rust presenter.
+                # Keep the independent Python reference for geometry and SVG.
+                for key in ('drawing_nodes', 'tube_details', 'project_review'):
+                    expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
-                             'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference'})
+                             'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     for label,document in special_documents.items():
         previews.append({'label':label+'-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'),'reference_engine':'rust-native'})

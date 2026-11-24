@@ -161,6 +161,8 @@ async function exercise(browser, width, height) {
     await press('#open-component-library');
     await item('#component-library[open]').waitFor();
     await press('#close-component-library');
+    await item('#component-library').waitFor({state:'hidden'});
+    await item('#save:enabled').waitFor();
     const expected = await page.evaluate(() => window.equipmentDocument);
     const [file] = await Promise.all([page.waitForEvent('download'), press('#save')]);
     const bytes = await fs.readFile(await file.path());

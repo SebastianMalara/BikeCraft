@@ -580,8 +580,10 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             rear_extents = rear_projection()
         else:
             markup.append('<g data-view-part="chain_stays">')
-            for stay in geometry["chainstay_paths"].values():
+            for side, stay in geometry["chainstay_paths"].items():
+                markup.append(f'<g data-proxy-stay="chainstay_{side.lower()}">')
                 polyline(stay["samples"], "#54735e", 19)
+                markup.append("</g>")
             markup.append('</g><g data-view-part="dimensions">')
             dimension([rear[0], -spec.rear_old/2, 0], [rear[0], spec.rear_old/2, 0], "")
             markup.append(f'<text x="{rear[0]+10:.3f}" y="{-(spec.rear_old/2+15):.3f}" '
