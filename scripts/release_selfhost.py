@@ -2,7 +2,9 @@
 """Build and exercise the self-hosted distribution locally. Publication is manual."""
 import argparse
 import asyncio
+from email import message_from_bytes
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,9 @@ import time
 import tomllib
 from urllib.request import urlopen
 from uuid import uuid4
+from zipfile import ZipFile
+
+from build_static_bundle import rust_remap_flags
 
 from release_online import ROOT, check_clean_tree
 
@@ -70,8 +75,9 @@ def browser(source, evidence, url, env):
 
 def native_archive(source, work, artifacts, evidence, env):
     wheels = work / 'wheels'
+    build_env = {**env, 'RUSTFLAGS': ' '.join(filter(None, (env.get('RUSTFLAGS'), rust_remap_flags())))}
     command(sys.executable, source / 'scripts/build_selfhost_wheel.py', '--out-dir', wheels,
-            '--target-dir', env.get('BIKECRAFT_RELEASE_TARGET_DIR', work / 'target'), env=env)
+            '--target-dir', env.get('BIKECRAFT_RELEASE_TARGET_DIR', work / 'target'), env=build_env)
     wheel, = wheels.glob('*.whl')
     command(sys.executable, source / 'scripts/package_selfhost.py', '--wheel', wheel, '--out-dir', artifacts)
     archive, = artifacts.glob('*.tar.gz')
@@ -127,6 +133,7 @@ def native_archive(source, work, artifacts, evidence, env):
     restored, = (replacement / 'data').rglob('model.step')
     if sha256(restored) != sha256(evidence / 'native/model.step'):
         raise ValueError('Restored STEP differs from the download')
+    print('Restored project revision and STEP match the original installation.')
     return result
 
 
@@ -181,7 +188,8 @@ def linux_release(arch, source, work, artifacts, evidence, version, head, base_e
         result = browser(source, evidence / arch, url, {**env, 'BIKECRAFT_SMOKE_PASSWORD_FILE': str(password)})
         installed_tools(run, env)
         edited = evidence / arch / 'edited.json'
-        command(*compose, 'cp', edited, 'studio:/tmp/edited.json', env=env)
+        with edited.open('rb') as stream:
+            command(*run, 'sh', '-ec', 'cat > /tmp/edited.json', stdin=stream, env=env)
         revision = json.loads(output(*run, 'bikecraft', 'archive', 'save', '/tmp/edited.json', env=env))['entry']['revision']
         with (artifacts / f'debian-{arch}.txt').open('wb') as inventory:
             command(*run, 'python', '-', input=DEBIAN_INVENTORY.encode(), stdout=inventory, env=env)
@@ -211,7 +219,34 @@ def linux_release(arch, source, work, artifacts, evidence, version, head, base_e
         # Only the two disposable, randomly named verification projects.
         for name in (project, project + '-restore'):
             command('docker', 'compose', '-p', name, '-f', compose[-1], 'down', '--volumes', env=env)
+    print(f'{target}: restored password, STEP and project revision verified.')
     return {'platform': target, 'image': image, 'id': info['Id'], 'bytes': info['Size'], 'smoke': result}
+
+
+def verify_archive(archive, source, version):
+    root = archive.name.removesuffix('.tar.gz')
+    with tarfile.open(archive) as tar:
+        package = json.load(tar.extractfile(f'{root}/package.json'))
+        wheel_data = tar.extractfile(f'{root}/{package["wheel"]}').read()
+        with ZipFile(io.BytesIO(wheel_data)) as wheel:
+            dist_info, = (name.removesuffix('/METADATA') for name in wheel.namelist()
+                          if name.endswith('.dist-info/METADATA'))
+            metadata = message_from_bytes(wheel.read(dist_info + '/METADATA'))
+            if (package['version'] != version or metadata['Version'] != version
+                    or metadata['License-Expression'] != 'MIT OR Apache-2.0'):
+                raise ValueError(f'Inconsistent version or license in {archive.name}')
+            for name in ('LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE'):
+                original = (source / name).read_bytes()
+                if (tar.extractfile(f'{root}/{name}').read() != original
+                        or wheel.read(f'{dist_info}/licenses/{name}') != original):
+                    raise ValueError(f'Incorrect {name} in {archive.name}')
+            for name in ('bikecraft/_native/bikecraft-core-cli',
+                         'bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm',
+                         'bikecraft/studio_assets/wasm/bikecraft_sheet_pdf_bg.wasm'):
+                binary = wheel.read(name)
+                if any(prefix in binary for prefix in (b'/Users/', b'/Volumes/', b'/private/tmp/')):
+                    raise ValueError(f'Local builder path in {archive.name}: {name}')
+    return package
 
 
 def main():
@@ -257,10 +292,7 @@ def main():
             (artifacts / 'compose.yaml').write_text(json.dumps(config, indent=2) + '\n')
         archives = {}
         for archive in sorted(artifacts.glob('*.tar.gz')):
-            with tarfile.open(archive) as tar:
-                package = json.load(tar.extractfile(f'{archive.name[:-7]}/package.json'))
-            if package['version'] != version:
-                raise ValueError(f'Package version mismatch: {archive}')
+            package = verify_archive(archive, source, version)
             archives[archive.name] = {'host': package['host'], 'bytes': archive.stat().st_size,
                                       'wheel': package['wheel'], 'sha256': sha256(archive),
                                       'dependencies': sorted(Path(p).name for p in package['sha256'] if p.endswith('.whl'))}

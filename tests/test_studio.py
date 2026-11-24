@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from bikecraft import __version__
 from bikecraft.models import FrameSpec
 from bikecraft.specifications import from_geometry
 from bikecraft.studio import make_server
@@ -62,7 +63,7 @@ def test_new_projects_and_failed_creation_preserve_current_project(studio):
     status, initial = request(studio, 'GET', '/api/project')
     assert status == 200
     assert initial['core']['contract_version'] == 1
-    assert initial['core']['engine_version'] == '0.1.0'
+    assert initial['core']['engine_version'] == __version__
     assert json.loads(initial['core_resources_json'])['tubes'] == initial['tubes']
     assert hashlib.sha256(initial['core_resources_json'].encode()).hexdigest() == initial['core_resources_sha256']
     from bikecraft.catalog import load_catalog
