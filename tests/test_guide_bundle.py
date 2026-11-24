@@ -100,7 +100,7 @@ def test_guide_is_italian_indexed_and_semantically_structured():
     assert '<html lang="it">' in text
     assert re.search(r"<title>[^<]*Guida utente[^<]*</title>", text)
     assert 'class="skip-link" href="#contenuto"' in text
-    assert '<link rel="icon" href="data:,">' in text
+    assert '<link rel="icon" type="image/svg+xml" href="favicon.svg">' in text
     assert '<main id="contenuto" tabindex="-1">' in text
     assert 'id="indice"' in text
     assert 'aria-labelledby="toc-title"' in text

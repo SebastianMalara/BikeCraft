@@ -1086,7 +1086,11 @@
     if (get("hosting.logs_enabled") === true) {
       fields.push(["hosting.logs_fields", "missingHostingLogFields"], ["hosting.logs_retention", "missingHostingRetention"]);
     }
-    return fields.filter(([path]) => !hasValue(get(path)));
+    return fields.filter(([path]) => {
+      const value = get(path);
+      if (path === "hosting.logs_enabled" || path === "hosting.dpa") return typeof value !== "boolean";
+      return !hasValue(value);
+    });
   }
 
   function evaluateCompleteness() {

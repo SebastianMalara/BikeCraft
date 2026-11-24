@@ -72,6 +72,17 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
     _config, meta = module.load_privacy_config(ROOT, str(path))
     assert meta["complete"] is True
 
+    for field, value in (("logs_enabled", 1), ("logs_enabled", 0), ("dpa", "true")):
+        invalid = {**config, "hosting": {**config["hosting"], field: value}}
+        path.write_text(json.dumps(invalid), encoding="utf-8")
+        with pytest.raises(module.BuildError, match=f"hosting.{field}"):
+            module.load_privacy_config(ROOT, str(path))
+
+    config["hosting"]["logs_enabled"] = True
+    path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(module.BuildError, match="campi dei log, conservazione dei log"):
+        module.load_privacy_config(ROOT, str(path))
+
 
 def test_privacy_sources_cover_real_storage_keys():
     privacy = (ROOT / "static_demo" / "privacy.js").read_text(encoding="utf-8")
