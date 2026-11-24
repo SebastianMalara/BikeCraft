@@ -2169,6 +2169,7 @@ async function exerciseFenders(page) {
   const both = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(both.document.fenders.rear.fixed_inner_radius_mm, 320);
   await section.getByText(/Parafango posteriore · Gomma e parafango si sovrappongono/).waitFor();
+  await closeOpenPanels(page);
   const shape = page.locator('[data-fender-part="rear_shell"] polygon');
   await shape.scrollIntoViewIfNeeded();
   const target = await shape.evaluate((node) => {
@@ -2177,7 +2178,6 @@ async function exerciseFenders(page) {
     const point = new DOMPoint((a.x + b.x) / 2, (a.y + b.y) / 2).matrixTransform(node.getScreenCTM());
     return {x: point.x, y: point.y};
   });
-  await closeOpenPanels(page);
   await page.mouse.click(target.x, target.y);
   await editor.getByRole('heading', {name: 'Parafango posteriore'}).waitFor();
   await assertNoHorizontalOverflow(page);
@@ -12402,6 +12402,7 @@ async function run() {
     updatePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(updatePage);
     await exerciseBuildUpdates(updatePage);
+    await updatePage.close();
     const cadPreviewPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     cadPreviewPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(cadPreviewPage);
@@ -12870,6 +12871,7 @@ async function run() {
     await conePage.goto(studioUrl.href);
     await waitUntilReady(conePage);
     await exerciseConicalMiter(conePage);
+    await conePage.close();
     const rearMiterPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     rearMiterPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(rearMiterPage);
@@ -13062,6 +13064,7 @@ async function run() {
     await gapPage.goto(studioUrl.href);
     await waitUntilReady(gapPage);
     await exerciseRearWheelGap(gapPage);
+    await gapPage.close();
 
     const axleSeatPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     axleSeatPage.on('pageerror',error => pageErrors.push(error.message));
@@ -13077,6 +13080,7 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+    await seatingPositionPage.close();
 
     const independentSeatFitPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     independentSeatFitPage.on('pageerror', error => pageErrors.push(error.message));
@@ -13092,6 +13096,7 @@ async function run() {
     await pedalFitPage.goto(studioUrl.href);
     await waitUntilReady(pedalFitPage);
     await exercisePedalFit(pedalFitPage);
+    await pedalFitPage.close();
 
     const steeringPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     steeringPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13139,6 +13144,7 @@ async function run() {
     await pannierPage.goto(studioUrl.href);
     await waitUntilReady(pannierPage);
     await exercisePanniers(pannierPage);
+    await pannierPage.close();
 
     const massSupportPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     massSupportPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13161,6 +13167,7 @@ async function run() {
     await cargoPage.goto(studioUrl.href);
     await waitUntilReady(cargoPage);
     await exerciseCargo(cargoPage);
+    await cargoPage.close();
     const cargoEnglish = await browser.newPage({locale: 'it-IT', viewport:{width:720,height:500}});
     cargoEnglish.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cargoEnglish);
@@ -13176,6 +13183,7 @@ async function run() {
     await waitUntilReady(cablePage);
     await exerciseCables(cablePage);
     await exerciseCableSteering(cablePage);
+    await cablePage.close();
     const cableBottlePage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     cableBottlePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cableBottlePage);
@@ -13197,6 +13205,7 @@ async function run() {
     await rackPage.goto(studioUrl.href);
     await waitUntilReady(rackPage);
     await exerciseRack(rackPage);
+    await rackPage.close();
 
     const pumpPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     pumpPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13204,6 +13213,7 @@ async function run() {
     await pumpPage.goto(studioUrl.href);
     await waitUntilReady(pumpPage);
     await exercisePump(pumpPage);
+    await pumpPage.close();
 
     const fendersPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     fendersPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13211,6 +13221,7 @@ async function run() {
     await fendersPage.goto(studioUrl.href);
     await waitUntilReady(fendersPage);
     await exerciseFenders(fendersPage);
+    await fendersPage.close();
 
     const accessoriesPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     accessoriesPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13218,6 +13229,7 @@ async function run() {
     await accessoriesPage.goto(studioUrl.href);
     await waitUntilReady(accessoriesPage);
     await exerciseAccessories(accessoriesPage);
+    await accessoriesPage.close();
     const bossAccessPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     bossAccessPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(bossAccessPage);
@@ -13239,6 +13251,7 @@ async function run() {
     await leanPage.goto(studioUrl.href);
     await waitUntilReady(leanPage);
     await exerciseLean(leanPage);
+    await leanPage.close();
 
     const sizingPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     sizingPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13246,6 +13259,7 @@ async function run() {
     await sizingPage.goto(studioUrl.href);
     await waitUntilReady(sizingPage);
     await exerciseDriveSizing(sizingPage);
+    await sizingPage.close();
 
     const derailleurPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     derailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13253,6 +13267,7 @@ async function run() {
     await derailleurPage.goto(studioUrl.href);
     await waitUntilReady(derailleurPage);
     await exerciseRearDerailleur(derailleurPage);
+    await derailleurPage.close();
 
     const frontDerailleurPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     frontDerailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13260,6 +13275,7 @@ async function run() {
     await frontDerailleurPage.goto(studioUrl.href);
     await waitUntilReady(frontDerailleurPage);
     await exerciseFrontDerailleur(frontDerailleurPage);
+    await frontDerailleurPage.close();
 
     const brakePage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     brakePage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13267,6 +13283,7 @@ async function run() {
     await brakePage.goto(studioUrl.href);
     await waitUntilReady(brakePage);
     await exerciseDiscBrakes(brakePage);
+    await brakePage.close();
 
     const rimBrakePage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     rimBrakePage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13274,6 +13291,7 @@ async function run() {
     await rimBrakePage.goto(studioUrl.href);
     await waitUntilReady(rimBrakePage);
     await exerciseRimBrakes(rimBrakePage);
+    await rimBrakePage.close();
 
     const barPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     barPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13281,6 +13299,7 @@ async function run() {
     await barPage.goto(studioUrl.href);
     await waitUntilReady(barPage);
     await exerciseHandlebarPosition(barPage);
+    await barPage.close();
 
     for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['zoom200', 720, 500]]) {
       const launcherPage = await browser.newPage({locale: 'it-IT', viewport: {width, height}});
