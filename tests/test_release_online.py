@@ -120,7 +120,13 @@ def test_rollback_uses_latest_active_deployment(release, monkeypatch):
         release.previous_version('secret', 'account')
 
 
-def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsys):
+@pytest.mark.parametrize(('options', 'status', 'day'), [
+    (['--privacy-release-date', '2027-01-02'], 'draft', '2027-01-02'),
+    (['--privacy-final', '--privacy-release-date', '2027-01-02'], 'final', '2027-01-02'),
+    (['--privacy-final'], 'final', None),
+])
+def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsys, options, status, day):
+    day = day or release.datetime.now(release.timezone.utc).date().isoformat()
     head = 'a' * 40
     monkeypatch.setattr(release, 'check_clean_tree', lambda expected: head)
     proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
@@ -134,12 +140,12 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
         path = Path(command[command.index('--privacy-config') + 1])
         assert kwargs['env']['BIKECRAFT_EXPECT_PRIVACY_CONFIG'] == str(path)
         config = json.loads(path.read_text())
-        assert config == {**original, 'policy': {**original['policy'], 'updated_at': '2027-01-02',
-                                                 'effective_at': '2027-01-02'}}
+        assert config == {**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
+                                                 'effective_at': day}}
         raise release.ReleaseError('stop after checking build input')
 
     monkeypatch.setattr(release, 'run', check_build)
-    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', '--privacy-release-date', '2027-01-02'])
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
     assert release.main() == 1
     assert 'stop after checking build input' in capsys.readouterr().err
     assert json.loads(proposal.read_text()) == original

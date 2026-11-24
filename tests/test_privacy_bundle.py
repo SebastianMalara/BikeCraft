@@ -137,7 +137,7 @@ def test_bundle_has_no_tracker_or_geolocation_api():
             assert marker not in text, f"{path.relative_to(BUNDLE)} contains {marker}"
 
 
-def test_private_bundle_contains_privacy_page_and_draft_notice():
+def test_bundle_contains_privacy_page_and_selected_notice():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     for name in ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json"):
@@ -149,11 +149,9 @@ def test_private_bundle_contains_privacy_page_and_draft_notice():
     assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
     config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
-    assert config["policy"]["status"] == "draft"
     expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
-    assert config == json.loads(expected.read_text(encoding="utf-8"))
+    expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
+    assert config == expected_config
     manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["privacy"]["page"] == "privacy.html"
-    assert manifest["privacy"]["complete"] is False
-    assert manifest["privacy"]["missing_fields"] > 0
+    assert manifest["privacy"] == expected_meta
     assert "setItem" not in (BUNDLE / "privacy.js").read_text(encoding="utf-8")

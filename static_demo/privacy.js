@@ -96,7 +96,7 @@
       controllerPec: "PEC",
       controllerContact: "Contatto privacy",
       hostingTitle: "Fornitore di hosting",
-      hostingIntro: "Il fornitore che serve questa cartella statica può trattare i log delle richieste. Compila i campi in privacy-config.json prima di pubblicare una policy completa.",
+      hostingIntro: "I dati qui sotto descrivono chi serve i file del sito e se il titolare riceve log delle richieste.",
       hostingProvider: "Fornitore",
       hostingRole: "Ruolo",
       hostingLocation: "Sede o regione del server",
@@ -228,7 +228,7 @@
       controllerPec: "Certified email (PEC)",
       controllerContact: "Privacy contact",
       hostingTitle: "Hosting provider",
-      hostingIntro: "The provider serving this static folder may process request logs. Fill in privacy-config.json before publishing a complete policy.",
+      hostingIntro: "The details below identify who serves the site files and whether the controller receives request logs.",
       hostingProvider: "Provider",
       hostingRole: "Role",
       hostingLocation: "Server location or region",
@@ -360,7 +360,7 @@
       controllerPec: "E-mail certifiée (PEC)",
       controllerContact: "Contact confidentialité",
       hostingTitle: "Hébergeur",
-      hostingIntro: "L'hébergeur qui sert ce dossier statique peut traiter les journaux de requêtes. Renseignez privacy-config.json avant de publier une politique complète.",
+      hostingIntro: "Les informations ci-dessous indiquent qui sert les fichiers du site et si le responsable du traitement reçoit des journaux de requêtes.",
       hostingProvider: "Hébergeur",
       hostingRole: "Rôle",
       hostingLocation: "Emplacement ou région du serveur",
@@ -492,7 +492,7 @@
       controllerPec: "Zertifizierte E-Mail (PEC)",
       controllerContact: "Datenschutzkontakt",
       hostingTitle: "Hosting-Anbieter",
-      hostingIntro: "Der Anbieter, der diesen statischen Ordner bereitstellt, kann Anfrage-Logs verarbeiten. Füllen Sie privacy-config.json aus, bevor Sie eine vollständige Erklärung veröffentlichen.",
+      hostingIntro: "Hier erfahren Sie, wer die Dateien der Website ausliefert und ob der Verantwortliche Anfrageprotokolle erhält.",
       hostingProvider: "Anbieter",
       hostingRole: "Rolle",
       hostingLocation: "Standort oder Region des Servers",
@@ -624,7 +624,7 @@
       controllerPec: "Email certificada (PEC)",
       controllerContact: "Contacto de privacidad",
       hostingTitle: "Proveedor de alojamiento",
-      hostingIntro: "El proveedor que sirve esta carpeta estática puede tratar los registros de solicitudes. Complete privacy-config.json antes de publicar una política completa.",
+      hostingIntro: "Estos datos indican quién sirve los archivos del sitio y si el responsable del tratamiento recibe registros de solicitudes.",
       hostingProvider: "Proveedor",
       hostingRole: "Rol",
       hostingLocation: "Ubicación o región del servidor",
@@ -756,7 +756,7 @@
       controllerPec: "Email certificado (PEC)",
       controllerContact: "Contacto de privacidade",
       hostingTitle: "Fornecedor de alojamento",
-      hostingIntro: "O fornecedor que serve esta pasta estática pode tratar os registos de pedidos. Preencha privacy-config.json antes de publicar uma política completa.",
+      hostingIntro: "Estes dados indicam quem fornece os ficheiros do site e se o responsável pelo tratamento recebe registos dos pedidos.",
       hostingProvider: "Fornecedor",
       hostingRole: "Função",
       hostingLocation: "Localização ou região do servidor",
@@ -1024,6 +1024,9 @@
     for (const node of document.querySelectorAll("[data-config]")) {
       const path = node.dataset.config;
       let value = get(path);
+      if (hasValue(value) && (path === "hosting.role" || path === "hosting.server_location")) {
+        value = get(`translations.${state.language}.${path}`) || value;
+      }
       const cell = node.parentElement;
       if (cell.hasAttribute("data-optional") || cell.hasAttribute("data-when-logs")) {
         const hidden = cell.hasAttribute("data-when-logs") ? get("hosting.logs_enabled") !== true : !hasValue(value);

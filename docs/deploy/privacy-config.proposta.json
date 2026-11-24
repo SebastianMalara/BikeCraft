@@ -14,13 +14,21 @@
   },
   "hosting": {
     "provider": "Cloudflare, Inc.",
-    "role": "Responsabile del trattamento per i dati trattati per conto del titolare nella fornitura del servizio, inclusi gli eventuali log messi a disposizione del cliente. Cloudflare agisce come titolare autonomo per i trattamenti svolti per finalità proprie descritti nella sua informativa.",
+    "role": "Responsabile del trattamento per i dati trattati per conto del titolare. Cloudflare riceve l’indirizzo IP per servire i file. Per finalità proprie, come la gestione e la sicurezza della rete, tratta dati di rete come titolare autonomo secondo la sua informativa.",
     "server_location": "Rete globale di Cloudflare. I file statici sono distribuiti e serviti dai centri dati vicini ai visitatori. Il trattamento può avvenire anche fuori dallo Spazio economico europeo.",
-    "logs_enabled": null,
+    "logs_enabled": false,
     "logs_fields": null,
     "logs_retention": null,
     "privacy_url": "https://www.cloudflare.com/privacypolicy/",
     "dpa": true
   },
-  "notes": null
+  "notes": null,
+  "translations": {
+    "en": {
+      "hosting": {
+        "role": "Cloudflare acts as a processor for personal data processed on behalf of the controller. It receives your IP address to serve the files. For its own purposes, such as operating and securing its network, it processes network data as an independent controller under its privacy policy.",
+        "server_location": "Cloudflare’s global network. Static files are distributed and served from data centres close to visitors. Processing may take place outside the European Economic Area."
+      }
+    }
+  }
 }

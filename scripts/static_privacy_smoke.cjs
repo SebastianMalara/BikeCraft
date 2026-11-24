@@ -260,15 +260,23 @@ async function main() {
     await page.click("a.static-demo-privacy-link");
     await page.waitForLoadState("domcontentloaded");
     if (!page.url().endsWith("/privacy.html")) throw new Error(`Privacy link went to ${page.url()}`);
-    const draftClass = await page.locator("#policy-state").getAttribute("class");
-    if (!draftClass.includes("notice-draft")) throw new Error("Privacy notice is not marked provisional");
-    await page.locator("#missing-fields li").first().waitFor();
     const config = JSON.parse(readFileSync(join(bundle, "privacy-config.json"), "utf8"));
+    const finalNotice = config.policy.status === "final";
+    if (finalNotice) {
+      await page.locator("#policy-state.notice-complete").waitFor();
+      assert.equal(await page.locator("#missing-fields li").count(), 0);
+      assert.equal(await page.locator("#policy-version").innerText(), config.policy.version);
+    } else {
+      await page.locator("#missing-fields li").first().waitFor();
+      assert.equal(await page.locator("#policy-state.notice-draft").count(), 1);
+    }
     for (const field of ["name", "email"]) {
       const displayed = await page.locator(`[data-config="controller.${field}"]`).innerText();
       assert.equal(displayed, config.controller[field] || "Da definire");
     }
-    if (!(await page.locator("#hosting").innerText()).includes("Da definire")) throw new Error("Hosting should be undefined");
+    const logs = config.hosting.logs_enabled;
+    assert.equal(await page.locator('[data-config="hosting.logs_enabled"]').innerText(),
+      logs == null ? "Da definire" : logs ? "Sì" : "No");
     const actualText = await page.locator("#actual-list").innerText();
     if (!actualText.includes("bikecraft-static-demo-archive-v1")) throw new Error(`Actual archive key not listed: ${actualText}`);
     if (actualText.includes("Privacy smoke bike")) throw new Error("Privacy page displayed project content");
@@ -304,6 +312,14 @@ async function main() {
       const title = await localPage.title();
       if (lang !== language || !title.includes(titlePart)) {
         throw new Error(`Locale ${locale} rendered ${lang}/${title}`);
+      }
+      const translatedHosting = config.translations?.[language]?.hosting;
+      if (translatedHosting) {
+        for (const field of ["role", "server_location"]) {
+          await localPage.waitForFunction(([field, value]) =>
+            document.querySelector(`[data-config="hosting.${field}"]`).textContent === value,
+          [field, translatedHosting[field] || config.hosting[field]]);
+        }
       }
       await localContext.close();
     }

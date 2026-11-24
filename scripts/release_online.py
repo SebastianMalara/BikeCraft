@@ -301,8 +301,11 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--no-deploy", action="store_true", help="all local checks, no publication or live requests")
     mode.add_argument("--live-only", action="store_true", help="only check the live address")
+    today_utc = datetime.now(timezone.utc).date()
+    parser.add_argument("--privacy-final", action="store_true",
+                        help="build the final 1.0 notice from the proposal (release day defaults to today UTC)")
     parser.add_argument("--privacy-release-date", nargs="?", type=date.fromisoformat,
-                        const=datetime.now(timezone.utc).date(), metavar="YYYY-MM-DD",
+                        const=today_utc, metavar="YYYY-MM-DD",
                         help="use the privacy proposal with both policy dates set to this day (default: today UTC)")
     parser.add_argument("--expect-commit", help="refuse unless HEAD starts with this commit")
     parser.add_argument("--token-file", help="file holding the Cloudflare API token")
@@ -311,8 +314,10 @@ def main() -> int:
     parser.add_argument("--python", default=sys.executable, help="Python that can import bikecraft")
     args = parser.parse_args()
 
+    if args.privacy_final and args.privacy_release_date is None:
+        args.privacy_release_date = today_utc
     if args.live_only and args.privacy_release_date is not None:
-        parser.error("--privacy-release-date selects a build input and cannot be used with --live-only")
+        parser.error("privacy build options cannot be used with --live-only")
 
     # Bind Python, imports and the native reference to this checkout.
     python = shutil.which(args.python)
@@ -353,6 +358,8 @@ def main() -> int:
             if args.privacy_release_date is not None:
                 proposal = ROOT / "docs" / "deploy" / "privacy-config.proposta.json"
                 privacy = json.loads(proposal.read_text(encoding="utf-8"))
+                if args.privacy_final:
+                    privacy["policy"]["status"] = "final"
                 day = args.privacy_release_date.isoformat()
                 privacy["policy"].update(updated_at=day, effective_at=day)
                 config_path = Path(directory) / "privacy-config.json"
