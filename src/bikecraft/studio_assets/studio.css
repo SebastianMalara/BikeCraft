@@ -955,3 +955,89 @@ dialog p { color: var(--muted); }
 .longtail-plot .longtail-dimension { stroke: #64748b; stroke-width: 3; stroke-dasharray: 10 10; }
 .longtail-plot .longtail-label { fill: #334155; font: 30px system-ui, sans-serif; }
 #longtail-metric-clearance[data-state="overlap"], #longtail-metric-clearance[data-state="tight"] { color: var(--danger, #a3261b); font-weight: 700; }
+
+/* Component strip and the shared dimensioned card. */
+.workspace { grid-template-columns: minmax(0,1fr); }
+.workspace > .inspector {
+  order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px;
+  min-width: 0; padding: 5px 10px; overflow: visible;
+}
+.inspector > h2, .inspector > p, .inspector-section:not([open]) > summary > span {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+}
+.inspector > #geometry { order: -1; min-width: 0; }
+.inspector > .actions { margin: 0 0 0 auto; }
+#geometry-recovery { flex-basis: 100%; }
+.launcher-grid { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }
+.launcher-slot { width: 36px; min-height: 36px; }
+.inspector-section:not([open]) > summary,
+.launcher-slot:has(> .inspector-section[open]) > .slot-label {
+  display: grid; place-content: center; min-height: 36px; width: 36px; padding: 0; border: 0;
+}
+.launcher-slot > .slot-label > .icon { width: var(--inspector-icon-size); height: var(--inspector-icon-size); }
+.inspector-section[open] { width: min(390px,calc(100vw - 16px)); }
+@media(min-width:761px) {
+  .inspector-section[open] { right: max(12px,calc((100vw - 1450px)/2)); top: var(--panel-top); }
+  .workspace:has(.inspector-section[open]) #drawing {
+    height: clamp(280px,48dvh,550px); padding-right: min(408px,43%);
+  }
+}
+@media(max-width:760px) {
+  .inspector-section[open] { right: 8px; left: auto; }
+  .workspace > .inspector { padding: 5px; }
+  .inspector > .actions { margin: 0; }
+  .launcher-slot, .inspector-section:not([open]) > summary,
+  .launcher-slot:has(> .inspector-section[open]) > .slot-label { width: 32px; min-height: 34px; }
+}
+.component-diagram {
+  display: block; width: 100%; height: 150px; border-radius: 5px;
+  background: var(--canvas); color: var(--accent-strong);
+}
+.component-diagram[hidden], .diagram-measure[hidden] { display: none; }
+.diagram-outline, .diagram-guides, .diagram-measure path { fill: none; }
+.diagram-outline { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.diagram-guides { stroke: var(--field-border); stroke-width: .9; stroke-dasharray: 3 3; }
+.diagram-measure { cursor: pointer; }
+.diagram-measure path, .diagram-measure circle { stroke: currentColor; stroke-width: 1.3; }
+.diagram-measure circle { fill: var(--surface); }
+.diagram-measure text { fill: currentColor; font: 650 11px system-ui; }
+.diagram-measure:is(.measure-active,:focus-visible) path { stroke-width: 3; }
+.diagram-measure:is(.measure-active,:focus-visible) circle { fill: var(--accent-strong); stroke-width: 2; }
+.diagram-measure:is(.measure-active,:focus-visible) text { fill: var(--surface); }
+#drawing .panel-measure-active :is(line,path,polyline) { stroke: var(--accent); stroke-width: 4px; }
+#drawing :is(text.panel-measure-active,.panel-measure-active text) { fill: var(--accent-strong); text-decoration: underline; }
+.measure-letter {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 5px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-strong); font: 650 11px system-ui;
+}
+.measure-active .measure-letter { background: var(--accent-strong); color: var(--surface); }
+.measure-unit { color: var(--muted); font-size: 12px; align-self: center; }
+:is(#panel-geometry,#panel-cockpit)[open] > summary small { display: none; }
+:is(#panel-geometry,#panel-cockpit) > .section-content { padding: 10px 12px 12px; }
+:is(#panel-geometry,#fork-dimensions) .input-grid { grid-template-columns: minmax(0,1fr); gap: 2px; }
+:is(#panel-geometry,#fork-dimensions) .geometry-field {
+  display: grid; grid-template-columns: minmax(0,1fr) 67px 22px 28px; gap: 4px; align-items: center;
+}
+:is(#panel-geometry,#fork-dimensions) .geometry-field > label { display: block; line-height: 1.2; }
+:is(#panel-geometry,#fork-dimensions) .dimension-control { display: contents; }
+:is(#panel-geometry,#fork-dimensions) .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }
+:is(#panel-geometry,#fork-dimensions) .geometry-field > p { grid-column: 1/-1; }
+#panel-cockpit .input-grid:has(.measure-letter) { grid-template-columns: minmax(0,1fr); gap: 3px; }
+#panel-cockpit label:has(> .measure-letter) { display: grid; grid-template-columns: 18px minmax(0,1fr) 67px 23px; align-items: center; }
+:is(#panel-geometry,#panel-cockpit) .input-grid input[type=number] { min-height: 28px; padding: 4px; }
+#front-end-components { margin-bottom: 6px; }
+#front-end-components > button { padding: 5px 8px; }
+:is(#panel-geometry,#panel-cockpit) .group { margin-top: 8px; }
+@media(max-height:700px),(max-width:760px) { .component-diagram { height: 120px; } }
+
+#fork-suspension-measures .component-diagram { grid-column: 1/-1; }
+.inspector > .actions { margin-left: 0; }
+@media(min-width:761px) {
+  .workspace:has(.inspector-section[open]) .board-header { padding-right: min(408px,43%); }
+}
+.diagram-selector { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.diagram-selector select { width: auto; flex: 1; min-width: 0; margin-bottom: 4px; font-size: inherit; }
+
+@media(max-width:760px) {
+  .workspace:has(.inspector-section[open]) #drawing { min-height: 0; height: min(32dvh,300px); }
+}

@@ -1,0 +1,161 @@
+import {bindAriaLabel, bindMessage, localizedOption, text} from "../i18n.js";
+
+const svgNode = (tag, attributes = {}) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+};
+
+// Move whole labelled rows so model bindings, validation and any lock buttons travel together.
+function arrangeFields(panel) {
+  for (const group of panel.layout ?? []) {
+    const host = document.querySelector(group.mount ?? `#${panel.id} > .section-content`);
+    for (const [tier, selectors] of Object.entries(group.rows)) {
+      const grid = document.createElement("div");
+      grid.className = "input-grid";
+      for (const selector of selectors) grid.append(document.querySelector(selector));
+      if (tier === "advanced") {
+        const details = document.createElement("details");
+        details.className = "advanced-controls";
+        const summary = document.createElement("summary");
+        bindMessage(summary, "diagram.advanced");
+        details.append(summary, grid);
+        host.append(details);
+      } else host.append(grid);
+    }
+  }
+}
+
+// Bind the original controls in place. Updates, locks, recovery and undo keep their native events.
+export function mountDiagrams(panels, revealControl, drawing) {
+  let focused, hovered;
+  const entries = new Map();
+  const diagrams = [];
+  const selectors = new Map();
+  function selectDiagram(select, svg) {
+    for (const item of selectors.get(select)) item.toggleAttribute("hidden", item !== svg);
+    select.value = svg.id;
+  }
+  function highlight() {
+    const active = hovered ?? focused;
+    drawing.querySelectorAll(".panel-measure-active").forEach(node => node.classList.remove("panel-measure-active"));
+    for (const [control, entry] of entries) {
+      const selected = active === control;
+      for (const mark of entry.marks) mark.classList.toggle("measure-active", selected);
+      entry.row.classList.toggle("measure-active", selected);
+      if (selected && entry.main) {
+        document.querySelectorAll(entry.main).forEach(node => node.classList.add("panel-measure-active"));
+      }
+    }
+  }
+  function track(node, control) {
+    for (const [event, channel, enter] of [
+      ["focusin", "focus", true], ["focusout", "focus", false],
+      ["pointerenter", "pointer", true], ["pointerleave", "pointer", false],
+    ]) node.addEventListener(event, e => {
+      if (!enter && node.contains(e.relatedTarget)) return;
+      if (enter) {
+        const mark = entries.get(control).marks[0];
+        const svg = mark.ownerSVGElement;
+        const select = svg.parentElement.querySelector(":scope > .diagram-selector select");
+        if (select) selectDiagram(select, svg);
+      }
+      if (channel === "focus") {
+        focused = enter ? control : undefined;
+        if (enter) hovered = undefined;
+      }
+      else hovered = enter ? control : undefined;
+      highlight();
+    });
+  }
+  function decorate(control, letter, main) {
+    const label = control.labels[0];
+    const row = control.closest(".geometry-field") ?? label;
+    const badge = document.createElement("span");
+    badge.className = "measure-letter";
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = letter;
+    label.prepend(badge);
+    const unit = document.createElement("span");
+    unit.className = "measure-unit";
+    unit.textContent = /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
+    control.after(unit);
+    if (row === label) {
+      const key = label.dataset.l10n;
+      bindAriaLabel(control, key);
+      bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
+    }
+    track(row, control);
+    const entry = {row, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    entries.set(control, entry);
+    return entry;
+  }
+
+  for (const panel of panels) {
+    arrangeFields(panel);
+    const select = panel.diagramSelector ? document.createElement("select") : null;
+    if (select) selectors.set(select, []);
+    for (const [index, spec] of (panel.diagrams ?? []).entries()) {
+      const id = panel.id + "-diagram-" + index;
+      const svg = svgNode("svg", {id, viewBox: "0 0 306 152", role: "group",
+        class: "component-diagram", "aria-labelledby": id + "-title", "aria-describedby": id + "-desc"});
+      const title = svgNode("title", {id: id + "-title"});
+      bindMessage(title, spec.description);
+      const desc = svgNode("desc", {id: id + "-desc"});
+      bindMessage(desc, "diagram.help");
+      svg.append(title, desc);
+      if (spec.guides) svg.append(svgNode("path", {class: "diagram-guides", d: spec.guides}));
+      svg.append(svgNode("path", {class: "diagram-outline", d: spec.outline}));
+      for (const [fieldId, letter, path, x, y, main] of spec.fields) {
+        const control = document.getElementById(fieldId);
+        const entry = entries.get(control) ?? decorate(control, letter, main);
+        const mark = svgNode("g", {class: "diagram-measure", role: "button", tabindex: "0", "data-for": fieldId});
+        bindAriaLabel(mark, "diagram.measure", () => ({
+          letter, label: text(entry.name),
+        }));
+        const label = svgNode("text", {x, y, "text-anchor": "middle", dy: ".34em"});
+        label.textContent = letter;
+        mark.append(svgNode("path", {d: path}), svgNode("circle", {cx: x, cy: y, r: 9}), label);
+        track(mark, control);
+        mark.addEventListener("click", () => revealControl(control, true));
+        mark.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            revealControl(control, true);
+          }
+        });
+        svg.append(mark);
+        entry.marks.push(mark);
+      }
+      const parent = document.querySelector(spec.mount);
+      if (parent.matches("details")) parent.querySelector(":scope > summary").after(svg);
+      else parent.prepend(svg);
+      if (select) {
+        selectors.get(select).push(svg);
+        select.append(localizedOption(spec.description, svg.id));
+      }
+      diagrams.push({svg, spec});
+    }
+    if (select) {
+      const figures = selectors.get(select);
+      const label = document.createElement("label");
+      label.className = "diagram-selector";
+      bindMessage(label, "diagram.selector");
+      label.append(select);
+      figures[0].parentElement.prepend(label);
+      select.addEventListener("input", event => event.stopPropagation());
+      select.addEventListener("change", () => selectDiagram(select, document.getElementById(select.value)));
+      selectDiagram(select, figures[0]);
+    }
+  }
+  return function syncDiagrams(kind) {
+    for (const {svg, spec} of diagrams) {
+      if (spec.variant) svg.toggleAttribute("hidden", spec.variant !== kind);
+      for (const mark of svg.querySelectorAll("[data-for]")) {
+        const control = document.getElementById(mark.dataset.for);
+        mark.toggleAttribute("hidden", Boolean(control.disabled || control.hidden || control.closest(".geometry-field")?.hidden));
+      }
+    }
+    highlight();
+  };
+}

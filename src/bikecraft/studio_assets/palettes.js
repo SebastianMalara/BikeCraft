@@ -101,7 +101,9 @@ export function bindPalettes({dock}) {
     clearPlacement(panel);
     const box = panel.getBoundingClientRect();
     const others = openPanels().filter(other => other !== panel).length % cascadeSlots;
-    return {x: box.left - others * cascadeStep, y: box.top + others * cascadeStep};
+    const belowDock = dock.getBoundingClientRect().bottom + margin;
+    const top = Math.max(box.top, Math.min(belowDock, window.innerHeight * .36));
+    return {x: box.left - others * cascadeStep, y: top + others * cascadeStep};
   }
 
   function layout() {
@@ -236,6 +238,12 @@ export function bindPalettes({dock}) {
     summary.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
     summary.setAttribute("aria-describedby", "palette-tip");
     palettes.set(panel.id, panel);
+    summary.addEventListener("click", () => {
+      if (panel.open || wide.matches) return;
+      requestAnimationFrame(() => {
+        if (panel.open) document.getElementById("drawing").scrollIntoView({block: "start"});
+      });
+    });
 
     // A name in the dock marks an open palette; pressing it brings the palette forward (it may be buried).
     const slot = panel.parentElement;
@@ -243,7 +251,12 @@ export function bindPalettes({dock}) {
     slotButton.type = "button";
     slotButton.className = "slot-label";
     slotButton.dataset.copy = copy;
-    bindMessage(slotButton, copy);
+    const slotName = document.createElement("span");
+    slotName.className = "visually-hidden";
+    bindMessage(slotName, copy);
+    slotButton.append(summary.querySelector(".icon").cloneNode(true), slotName);
+    slotButton.dataset.l10nTitle = copy;
+    slotButton.title = text(copy);
     // The visible text is the category name; the accessible name says what pressing it does.
     bindAriaLabel(slotButton, "panel.bringFrontNamed", () => ({name: text(copy)}));
     slotButton.addEventListener("click", () => {
