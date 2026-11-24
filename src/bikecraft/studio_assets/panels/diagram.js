@@ -71,6 +71,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
   }
   function decorate(control, main) {
     const label = control.labels[0];
+    const caption = label.querySelector(":scope > span[data-l10n]");
     const row = control.closest(".geometry-field, .body-field") ?? label;
     const badge = document.createElement("span");
     badge.className = "measure-letter";
@@ -79,15 +80,15 @@ export function mountDiagrams(panels, revealControl, drawing) {
     const unit = document.createElement("span");
     unit.className = "measure-unit";
     unit.textContent = /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
-    if (control.tagName !== "OUTPUT") control.after(unit);
-    if (row === label && control.tagName !== "OUTPUT" || row.classList.contains("body-field")) {
+    if (control.tagName !== "OUTPUT" && !caption) control.after(unit);
+    if (!caption && control.tagName !== "OUTPUT" && (row === label || row.classList.contains("body-field"))) {
       const key = label.dataset.l10n;
       bindAriaLabel(control, key);
       bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
     }
     track(row, control);
     if (!row.contains(control)) track(control, control);
-    const entry = {row, badge, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    const entry = {row, badge, marks: [], main, name: () => caption?.dataset.l10n ?? control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
     entries.set(control, entry);
     return entry;
   }
@@ -162,6 +163,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
   }
   function syncDiagrams(kind) {
     for (const {svg, spec} of diagrams) {
+      spec.update?.(svg);
       if (spec.variant) svg.toggleAttribute("hidden", spec.variant !== kind);
       for (const mark of svg.querySelectorAll("[data-for]")) {
         const control = document.getElementById(mark.dataset.for);
@@ -174,31 +176,31 @@ export function mountDiagrams(panels, revealControl, drawing) {
     highlight();
   }
   function syncScope(scope) {
-      let index = 0;
-      for (const control of scope.querySelectorAll("input, output")) {
-        const entry = entries.get(control);
-        if (!entry) continue;
-        const unavailable = Boolean(control.closest("[hidden]") || control.matches(":disabled"));
-        if (scope.tagName === "DIALOG" || control.tagName === "OUTPUT") {
-          for (const mark of entry.marks) {
-            if (mark.hasAttribute("hidden") !== unavailable) mark.toggleAttribute("hidden", unavailable);
-          }
-        }
-        if (control.closest("[hidden]") || scope.tagName === "DIALOG" && unavailable) {
-          if (entry.badge.textContent) entry.badge.textContent = "";
-          continue;
-        }
-        let letter = "";
-        for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
-          letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
-        }
-        if (entry.badge.textContent === letter) continue;
-        entry.badge.textContent = letter;
+    let index = 0;
+    for (const control of scope.querySelectorAll("input, output")) {
+      const entry = entries.get(control);
+      if (!entry) continue;
+      const unavailable = Boolean(control.closest("[hidden]") || scope.open && control.matches(":disabled"));
+      if (scope.tagName === "DIALOG" || control.tagName === "OUTPUT") {
         for (const mark of entry.marks) {
-          mark.querySelector("text").textContent = letter;
-          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.name)}));
+          if (mark.hasAttribute("hidden") !== unavailable) mark.toggleAttribute("hidden", unavailable);
         }
       }
+      if (control.closest("[hidden]") || scope.tagName === "DIALOG" && unavailable) {
+        if (entry.badge.textContent) entry.badge.textContent = "";
+        continue;
+      }
+      let letter = "";
+      for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
+        letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
+      }
+      if (entry.badge.textContent === letter) continue;
+      entry.badge.textContent = letter;
+      for (const mark of entry.marks) {
+        mark.querySelector("text").textContent = letter;
+        bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.name())}));
+      }
+    }
   }
   return syncDiagrams;
 }

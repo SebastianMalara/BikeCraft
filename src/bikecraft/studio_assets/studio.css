@@ -1068,3 +1068,10 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   display: grid; grid-template-columns: 18px minmax(0, 1fr) 66px 23px; align-items: center; gap: 4px;
   grid-column: 1/-1;
 }
+
+#panel-accessories details > summary { min-height: 24px; }
+/* Only the modeled attachment is shown while choosing hardware in the editor. */
+#accessory-dialog:has([name="equipment"] option[value="bosses"]:checked) form > svg .diagram-part:nth-of-type(n+4),
+#accessory-dialog:has([name="equipment"] option[value="cage"]:checked) form > svg .diagram-part:nth-of-type(4),
+#accessory-dialog:has([name="equipment"] option[value="cage"]:checked) form > svg .diagram-part:nth-of-type(5) { display: none; }
+#mass-center-fields > .component-diagram { grid-column: 1/-1; }

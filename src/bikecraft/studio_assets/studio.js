@@ -3525,6 +3525,7 @@ function syncControls() {
     top: topCaption,
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
+  syncDiagrams(handlebarType.value);
   bindMessage($("#caption"), coreState === "ready" ? caption : lastResult ? "drawing.lastValid" : "drawing.waiting");
 }
 

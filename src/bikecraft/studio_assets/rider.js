@@ -358,8 +358,15 @@ export function bindRider({
     get("gif-status").textContent = "";
     // show() would move focus to the first button; keep it where the user (or another control) put it.
     const previous = document.activeElement;
+    const content = panel.querySelector(":scope > .section-content");
+    const scroll = content.scrollTop;
+    const panelScroll = panel.scrollTop;
     dialog.show();
-    if (previous instanceof HTMLElement && previous !== document.body && !dialog.contains(previous)) previous.focus({preventScroll: true});
+    if (!dialog.contains(previous)) {
+      if (previous instanceof HTMLElement && previous !== document.body) previous.focus({preventScroll: true});
+      panel.scrollTop = panelScroll;
+      content.scrollTop = scroll;
+    }
     if (!ready) {
       loading = false;
       get("status").textContent = text("core.loading");
