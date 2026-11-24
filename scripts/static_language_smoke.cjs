@@ -61,6 +61,25 @@ async function htmlLanguage(page) {
   return page.getAttribute("html", "lang");
 }
 
+async function checkPanelOverNotice(page) {
+  await page.setViewportSize({width:390,height:844});
+  const panel = page.locator("#panel-geometry");
+  await panel.locator(":scope > summary").click();
+  await page.locator("#panel-geometry.palette-front[open]").waitFor();
+  const accessible = await panel.evaluate(card => {
+    const banner = document.querySelector("#static-demo-banner");
+    banner.scrollIntoView({block:"end"});
+    const a = card.getBoundingClientRect();
+    const b = banner.getBoundingClientRect();
+    const x = (Math.max(a.left,b.left) + Math.min(a.right,b.right)) / 2;
+    const y = (Math.max(a.top,b.top) + Math.min(a.bottom,b.bottom)) / 2;
+    return y >= a.top && y <= a.bottom && y >= b.top && y <= b.bottom
+      && card.contains(document.elementFromPoint(x,y));
+  });
+  if (!accessible) throw new Error("The edition notice covers the open component panel");
+  await page.keyboard.press("Escape");
+}
+
 async function main() {
   if (!existsSync(bundle)) throw new Error(`Bundle not found: ${bundle}`);
   const port = await freePort();
@@ -93,6 +112,7 @@ async function main() {
       if (!note.endsWith(cadNote)) throw new Error(`${locale}: unexpected CAD edition note: ${note}`);
       const saved = await page.evaluate(() => localStorage.getItem("bikecraft:preferences:v1"));
       if (saved !== null) throw new Error(`${locale}: first visit wrote preferences without a manual save`);
+      if (locale === "it-IT") await checkPanelOverNotice(page);
       await page.locator(".static-demo-help-link").click();
       const guideLang = expected.split("-")[0];
       if (await htmlLanguage(page) !== guideLang || !(await page.locator("main").innerText()).includes("SolidCraft web")) {

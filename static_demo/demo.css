@@ -5,7 +5,7 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 10000;
+  z-index: 1;
   max-width: 30rem;
   padding: 0.7rem 0.9rem;
   border: 1px solid #8a6d3b;
@@ -27,6 +27,7 @@
 @media (max-width: 640px) {
   .static-demo-banner {
     position: static;
+    z-index: auto;
     margin: 6px;
     box-shadow: none;
     max-width: none;
