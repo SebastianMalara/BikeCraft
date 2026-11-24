@@ -79,12 +79,12 @@ export function mountDiagrams(panels, revealControl, drawing) {
     label.prepend(badge);
     const unit = document.createElement("span");
     unit.className = "measure-unit";
-    unit.textContent = /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
+    unit.textContent = control.id.endsWith("_fraction") ? "%" : /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
     if (control.tagName !== "OUTPUT" && !caption) control.after(unit);
     if (!caption && control.tagName !== "OUTPUT" && (row === label || row.classList.contains("body-field"))) {
       const key = label.dataset.l10n;
       bindAriaLabel(control, key);
-      bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
+      bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°|%)\)\s*$/, "")}));
     }
     track(row, control);
     if (!row.contains(control)) track(control, control);
