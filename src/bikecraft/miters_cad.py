@@ -194,7 +194,8 @@ async def topology_for_cuts(call, body, cuts, *, include_cylinders=False):
     topology = {}
     if include_cylinders or any('cutter_end_radius_mm' not in cut and 'cutter_arc' not in cut for cut in cutters):
         topology.update(await call('body_topology', {'body':body, 'faces':'cylinders'}))
-    if any('cutter_end_radius_mm' in cut or 'cutter_arc' in cut for cut in cutters):
+    collapsed = any(lo == hi for lo, hi in (face['extent'] for face in topology.get('cylinders', ())))
+    if collapsed or any('cutter_end_radius_mm' in cut or 'cutter_arc' in cut for cut in cutters):
         topology.update(await call('body_topology', {'body':body, 'faces':'all'}))
     return topology
 
@@ -223,11 +224,48 @@ def has_cut_faces(cuts, topology):
             lo, hi = sorted(along + t * alignment for t in face['extent'])
             if -.02 <= lo < hi <= length + .02:
                 break
+            if -.02 <= lo == hi <= length + .02 and has_trimmed_cylinder_face(cut, topology, face):
+                break
             if cut.get('cutter_seam') and has_blend_cylinder_witness(cut, topology, face, lo, hi):
                 break
         else:
             return False
     return True
+
+
+def boundary_edges(topology, face_name):
+    # SolidCraft labels an edge by its adjoining faces, with ~n when a
+    # pair shares multiple edges.
+    return [edge for edge in topology.get('edges', ())
+            if face_name in edge['name'].split('~')[0].split('|')]
+
+
+def has_trimmed_cylinder_face(cut, topology, cylinder):
+    # A trimmed cylinder can report only its surface point in extent.
+    # Recover an axial span from the trim of the identified analytic face.
+    origin, axis, radius = (cut[key] for key in ('cutter_origin_mm', 'cutter_axis', 'cutter_radius_mm'))
+    length = cut['cutter_length_mm']
+
+    def coordinates(point):
+        relative = sub(point, origin)
+        station = dot(relative, axis)
+        return station, norm(sub(relative, scale(axis, station)))
+
+    for face in topology.get('faces', ()):
+        if face['name'] not in cylinder['names'] or not face.get('cylinder') or face['area'] <= 0:
+            continue
+        station, radial = coordinates(face['point'])
+        if not (-.02 <= station <= length + .02 and abs(radial - radius) <= .015):
+            continue
+        samples = [[coordinates(edge[key]) for key in ('start', 'mid', 'end')]
+                   for edge in boundary_edges(topology, face['name'])]
+        if not all(-.02 <= s <= length + .02 for edge in samples for s, _ in edge):
+            continue
+        for edge in samples:
+            stations = [s for s, _ in edge]
+            if max(stations) - min(stations) > .02 and all(abs(r - radius) <= .015 for _, r in edge):
+                return True
+    return False
 
 
 def has_blend_cylinder_witness(cut, topology, cylinder, lo, hi):
@@ -258,20 +296,26 @@ def has_arc_face(topology, arc, radius):
     tangent_start = unit(cross(normal, sub(start, center)))
     tangent_end = unit(cross(normal, sub(end, center)))
 
-    def on_cutter(point):
+    def on_cutter(point, inset):
         q = sub(point, center)
         z = dot(q, normal)
         radial = norm(sub(q, scale(normal, z)))
         return (abs(math.hypot(radial-major, z) - radius) <= .015
-                and dot(sub(point, start), tangent_start) > .02
-                and dot(sub(point, end), tangent_end) < -.02)
+                and dot(sub(point, start), tangent_start) >= inset
+                and dot(sub(point, end), tangent_end) <= -inset)
 
     # The STEP kernel can report a swept surface as a spline. Check an
     # interior face point plus a boundary edge on the same analytical torus.
-    return (any(face.get('point') and not face.get('plane_normal') and not face.get('cylinder')
-                and on_cutter(face['point']) for face in topology.get('faces', ()))
-            and any(edge['length'] > .05 and all(on_cutter(edge[key]) for key in ('start','mid','end'))
-                    for edge in topology.get('edges', ())))
+    for face in topology.get('faces', ()):
+        if not face.get('point') or face.get('plane_normal') or face.get('cylinder') or not on_cutter(face['point'], .02):
+            continue
+        # A trim can terminate exactly on the arc/line seam. Its middle
+        # and the sampled face point must still lie inside the finite arc.
+        if any(edge['length'] > .05 and on_cutter(edge['mid'], .02)
+               and all(on_cutter(edge[key], -.02) for key in ('start', 'end'))
+               for edge in boundary_edges(topology, face['name'])):
+            return True
+    return False
 
 
 def has_cone_face(topology, origin, axis, length, start_radius, end_radius):

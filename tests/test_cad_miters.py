@@ -24,6 +24,28 @@ def fixture(name):
     return json.loads((FIXTURES / f'{name}.json').read_text())
 
 
+def test_collapsed_cylinder_extent_requires_a_finite_trim_on_the_same_face():
+    cut = {'cutter_origin_mm':[0,0,0], 'cutter_axis':[0,0,1], 'cutter_radius_mm':2, 'cutter_length_mm':10}
+    cylinder = {'origin':[0,0,0], 'axis':[0,0,1], 'radius':2, 'names':['F1'], 'extent':[5,5]}
+    face = {'name':'F1', 'point':[2,0,5], 'area':3, 'cylinder':cylinder}
+    edge = {'name':'F2|F1~2', 'start':[2,0,3], 'mid':[0,2,5], 'end':[-2,0,7]}
+    topology = {'faces':[face], 'cylinders':[cylinder], 'edges':[edge]}
+    assert miters_cad.has_cut_faces([cut], topology)
+    for invalid in (dict(edge, name='F2|F10'), dict(edge, mid=[0,3,5]), dict(edge, end=[2,0,11])):
+        assert not miters_cad.has_cut_faces([cut], dict(topology, edges=[invalid]))
+    assert not miters_cad.has_cut_faces([cut], dict(topology, edges=[]))
+
+
+def test_arc_trim_can_end_on_seam_but_must_enter_the_finite_arc():
+    arc = {'start_mm':[10,0,0], 'end_mm':[0,10,0], 'center_mm':[0,0,0], 'normal':[0,0,1], 'radius_mm':10}
+    inside = [12 / 2**.5, 12 / 2**.5, 0]
+    face = {'name':'F1', 'point':inside}
+    edge = {'name':'F1|F2', 'length':18, 'start':[12,0,0], 'mid':inside, 'end':[0,12,0]}
+    assert miters_cad.has_arc_face({'faces':[face], 'edges':[edge]}, arc, 2)
+    for invalid in (dict(edge, name='F2'), dict(edge, mid=[12,0,0]), dict(edge, end=[-12,0,0])):
+        assert not miters_cad.has_arc_face({'faces':[face], 'edges':[invalid]}, arc, 2)
+
+
 def test_miter_plan_tracks_real_body_and_independent_overlap_witnesses():
     document = load_document(fixture('road'))
     normal = compile_frame(document.geometry, document=document)
