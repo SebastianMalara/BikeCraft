@@ -91,7 +91,8 @@ async function exercise(browser, width, height) {
       await el("#library-confirm:enabled").waitFor();
       await press("#library-confirm","preset-apply");
       await page.waitForFunction(()=>window.cableProject.component_presets?.["cable_clip:guida-1"]?.revision===1);
-      await press("#close-component-library","library-close");
+      await el("#component-library").waitFor({state:"hidden"});
+      await shot("library-closed");
       updated.guides.at(-1).opening_mm = 2;
     }
     const [download] = await Promise.all([page.waitForEvent("download"),press("#save","download")]);

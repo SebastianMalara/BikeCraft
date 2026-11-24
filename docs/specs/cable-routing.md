@@ -11,7 +11,7 @@ In **Borracce e accessori → Passaggio cavi e tubi**, aggiungere una guida o un
 - Le chiavi di distinta sono `cable_guide:<id>`, `cable_stop:<id>`, `cable_clip:<id>` e `cable_route:<id>`. Un raccordo ha quantità uno anche con più linee. La famiglia di libreria `cable_clip` permette di applicare ed estrarre lunghezza, diametro utile e apertura preservando la posa. I preset montati conservano ID e revisione. La lunghezza nominale di una linea irrisolta è nulla. Una massa misurata diventa obsoleta al cambiamento del componente o delle guide referenziate.
 - CLI `bikecraft cables progetto.json --changes …`, MCP `assembly_cables` e WASM `assembly.cables` condividono il contratto. `assembly.solve` restituisce `cables.drillings` e la distinta in `mass_properties.inventory`.
 
-## Indagine issue #122 — 16 novembre 2026, nessuna nuova funzione implementata
+## Indagine iniziale dell’issue #122 (16 novembre 2026)
 
 La funzione non è stata rimossa: è nel percorso **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, con due dettagli inizialmente chiusi. **Aggiungi guida → Tipo** offre già guida esterna, fermaguaina e asola interna; **Aggiungi percorso → Funzione** distingue freno anteriore/posteriore, cambio anteriore/posteriore, dropper e altro. È un editor geometrico manuale, non una scelta immediata di installazione per linea. Non c’è un tipo motore, una clip distinta dalla guida generica o una proprietà interno/esterno del percorso.
 
@@ -41,11 +41,11 @@ Nei disegni e nelle tavole: distinguere graficamente i tratti interni con una le
 
 Nella distinta: una riga per raccordo fisico unico (nessun doppio conteggio se condiviso), con ID/preset/revisione/quantità; una riga per guaina/tubo con lunghezza nominale del percorso risolto e stato, senza chiamarla lunghezza di taglio. Asole e relative lavorazioni nella tabella forature; gommini, liner, clip e viti entrano come hardware solo se dichiarati. Masse e lunghezze sconosciute restano tali; riusare snapshot/versioni per segnalare record di massa obsoleti.
 
-Stima progettuale, non impegno: **4–7 giornate** per modello retrocompatibile Python/Rust, modalità e media, UI essenziale in sei lingue, disegni/tabelle/BOM, prove di parità e flussi tastiera/390 px/200%/salvataggio. Una sola miglioria di accesso al pannello esistente richiede circa **mezza giornata–una giornata**, ma non soddisfa classificazione per linea, forature e distinta. Fori su tubi curvi/sagomati, clip commerciali e verifica fisica sono lotti separati, da stimare sulle famiglie richieste. Nessuna di queste estensioni è implementata in questo intervento.
+Stima progettuale, non impegno: **4–7 giornate** per modello retrocompatibile Python/Rust, modalità e media, UI essenziale in sei lingue, disegni/tabelle/BOM, prove di parità e flussi tastiera/390 px/200%/salvataggio. Una sola miglioria di accesso al pannello esistente richiede circa **mezza giornata–una giornata**, ma non soddisfa classificazione per linea, forature e distinta. Fori su tubi curvi/sagomati, clip commerciali e verifica fisica sono lotti separati, da stimare sulle famiglie richieste. L’implementazione successiva è descritta nel contratto 1.0 in apertura.
 
-## Funzione esistente
+## Editor geometrico
 
-Aprire **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**. Aggiungere guide esterne, fermaguaina o asole interne. Ogni guida si può selezionare dall’elenco o dal disegno. Le quattro quote principali scelgono tipo, tubo, riferimento e distanza. Nel dettaglio si regolano orientamento, dimensioni e, per le guide esterne, i canali e la distanza dal tubo.
+Aprire **Borracce e accessori → Passaggio cavi e tubi**. Aggiungere guide esterne, fermaguaina, clip o asole interne. Ogni guida si può selezionare dall’elenco o dal disegno. Le quattro quote principali scelgono tipo, tubo, riferimento e distanza. Nel dettaglio si regolano orientamento, dimensioni e, per le guide esterne, i canali e la distanza dal tubo.
 
 La distanza segue la lunghezza sviluppata dall’estremità selezionata. Obliquo, piantone e sterzo iniziano dal basso. L’orizzontale inizia dalla giunzione sella e i foderi dal lato telaio. Il clock 0° punta verso la trasmissione, 90° verso l’alto e 180° sul lato opposto. Le guide hanno da uno a quattro canali numerati, con supporto e aperture nominali. Il fermaguaina ha una battuta sul lato verso la fine del tubo. Il montaggio della battuta, la bulloneria e il contatto con il profilo richiedono verifica sul componente reale.
 
@@ -78,11 +78,11 @@ bikecraft core-run examples/cable-steering-study.json
 bikecraft cable-steering progetto.json --configuration sterzata-cavi.json
 ```
 
-Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Guide e percorsi cavi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.
+Su MCP, `project_cable_steering` accetta `document` e `configuration`. In Studio, **Passaggio cavi e tubi → Studia sterzata guaine** seleziona temporaneamente i punti liberi che ruotano, quindi analizza l’intervallo senza modificare il progetto. Le guide restano fisse; i percorsi senza punti selezionati sono esclusi. Ogni guaina riporta conteggi, pose e limiti campionati; un inviluppo assente indica che nessuna posa campionata era fattibile. Cambiare impostazioni o progetto invalida il rapporto.
 
 ## Borracce fisse nelle pose campionate
 
-In Studio, sotto **Guide e percorsi cavi → Studia sterzata guaine**,
+In Studio, sotto **Passaggio cavi e tubi → Studia sterzata guaine**,
 apri **Controllo borracce** e attiva la verifica. Il riepilogo di ciascuna
 guaina conta le coppie posa–borraccia sovrapposte e indeterminate. Apri
 la guaina per leggere identificatore, esito e intervallo di luce della
