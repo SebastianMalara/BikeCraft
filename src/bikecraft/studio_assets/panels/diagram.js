@@ -176,11 +176,13 @@ export function mountDiagrams(panels, revealControl, drawing) {
         for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
           letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
         }
-        if (entry.badge.textContent === letter && !entry.caption) continue;
+        const name = control.dataset.measureLabel ?? entry.caption?.dataset.l10n ?? entry.name;
+        if (entry.badge.textContent === letter && entry.currentName === name) continue;
+        entry.currentName = name;
         entry.badge.textContent = letter;
         for (const mark of entry.marks) {
           mark.querySelector("text").textContent = letter;
-          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.caption?.dataset.l10n ?? entry.name)}));
+          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(name)}));
         }
       }
     }

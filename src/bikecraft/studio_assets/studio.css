@@ -1028,6 +1028,8 @@ dialog p { color: var(--muted); }
 .dimension-card .input-grid input[type=number] { min-height: 28px; padding: 4px; }
 #front-end-components { margin-bottom: 6px; }
 #front-end-components > button { padding: 5px 8px; }
+.tube-edit-grid.dimension-card { grid-template-columns: minmax(0, 1fr); }
+.tube-edit-grid.dimension-card > label { display: grid; grid-template-columns: 18px minmax(0, 1fr) 67px 23px; align-items: center; }
 .dimension-card input:read-only::-webkit-inner-spin-button { appearance: none; }
 .dimension-card .group { margin-top: 8px; }
 @media(max-height:700px),(max-width:760px) { .component-diagram { height: 148px; } }

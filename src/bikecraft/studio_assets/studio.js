@@ -2976,6 +2976,7 @@ for (const panel of panels) {
   const controller = panel.prepare?.({
     content: inspectorPanels.get(panel.id).content, rearTriangle,
     refreshDiagrams: () => syncDiagrams(handlebarType.value),
+    mountDraftDiagram: (id, spec) => mountDiagrams([{id, diagrams:[spec]}], revealControl, drawing),
     applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
       {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
   });
@@ -3207,6 +3208,9 @@ function syncTubeDraft() {
     if (key === "height_mm") bindMessage(input.parentElement, kind === "aero" ? "tube.chord" : "tube.height");
     input.parentElement.hidden = hidden;
     input.disabled = hidden || (uniform && stationRows.contains(input));
+  }
+  for (const grid of tubeEditor.querySelectorAll(".input-grid:has([data-tube-value=width_mm])")) {
+    panelControllers.get("panel-tubes")?.syncProfile(grid, kind);
   }
   for (const [rows, title] of [[stationRows, "tube.station"], [bendRows, "tube.bend"]]) {
     [...rows.children].forEach((row, index) => {
