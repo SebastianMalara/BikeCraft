@@ -2,8 +2,10 @@
 
 Due modi per installare l’edizione completa: Studio web, host Python, core Rust,
 WASM, CLI, MCP e STEP diretto OCP. Nessun account o GitHub Actions richiesto.
-Le immagini e gli archivi dell’edizione self-hosted si costruiscono
-localmente; non esiste ancora un download ufficiale pubblicato.
+La candidata si prepara localmente. Finché il titolare mantiene privato il
+repository, il distributore deve consegnare l’archivio della propria piattaforma
+e il relativo checksum, oppure immagine Docker e Compose. Dopo la pubblicazione
+gli stessi file saranno allegati alla release GitHub.
 
 | Scelta | Requisiti e piattaforme |
 | --- | --- |
@@ -18,70 +20,162 @@ su Debian/Ubuntu `sudo apt-get install libgl1 libglu1-mesa libgomp1`.
 
 ## Computer personale
 
-Estrarre l’archivio in una cartella scrivibile ed eseguire:
+Controllare `manifest.json`: `darwin-arm64` identifica Apple Silicon,
+`linux-aarch64` e `linux-x86_64` le due architetture Linux. Il suffisso
+`pyX.Y` indica la versione minore **CPython** richiesta (anche `venv` e
+`ensurepip`; su Debian installare `python3-venv`). Conservare l’archivio e il
+suo file `.tar.gz.sha256` nella stessa directory. Verificare il checksum
+ricevuto dal distributore e scegliere una directory di estrazione vuota:
+
+```sh
+shasum -a 256 -c bikecraft-selfhost-*.tar.gz.sha256  # Linux: sha256sum -c …
+mkdir bikecraft-install
+tar -xzf bikecraft-selfhost-*.tar.gz -C bikecraft-install
+cd bikecraft-install/bikecraft-selfhost-*
+```
+
+Da qui avviare Studio:
 
 ```sh
 ./start.sh
 ```
 
 Aprire **http://127.0.0.1:8769**. Il primo avvio verifica gli hash e installa in
-`.runtime/` le dipendenze incluse, **senza download né Rust**. Ctrl-C arresta Studio.
+`.runtime/` le dipendenze incluse, **senza download né Rust**. Aprire l’indirizzo manualmente nel browser. Ctrl-C arresta Studio.
 Se la porta è occupata: `./start.sh --port 8879`. Per scegliere Python:
 `BIKECRAFT_PYTHON=/percorso/python3.12 ./start.sh`.
 
 Studio resta su loopback e mantiene il token di sessione. Non esporre questo
 comando con un proxy: per la rete usare la modalità autenticata sotto.
 `data/` contiene archivio e artefatti CAD; conservare anche i JSON scaricati dal
-browser. Fare backup a programma fermo. Aggiornare estraendo il nuovo pacchetto
-in un’altra cartella, copiando `data/` e conservando il vecchio per rollback.
-Non spostare `.runtime/` dopo l’installazione.
-
-`./start.sh --install-only` stampa il Python installato. CLI e MCP:
+browser. Il pulsante Salva scarica un JSON sul computer del browser. L’archivio delle
+revisioni e gli STEP generati dall’host sono invece in `data/`.
 
 ```sh
-.runtime/<id>/bin/python -I -m bikecraft.cli --help
-.runtime/<id>/bin/python -I -m bikecraft.server
+./start.sh --install-only
+export BIKECRAFT_OUTPUT_DIR="$PWD/data"
+.runtime/*/bin/bikecraft --help
+.runtime/*/bin/bikecraft-mcp
 ```
 
-MCP usa **stdio**, senza porte aperte. Configurare il client con quel Python,
-argomenti `-I -m bikecraft.server` e `BIKECRAFT_OUTPUT_DIR` uguale al percorso
-assoluto di `data/` per condividere l’archivio con Studio.
+MCP usa **stdio**. Avviato a mano attende messaggi JSON-RPC e resta silenzioso.
+Nel client usare il percorso assoluto del comando restituito da
+`./start.sh --install-only` (il Python del venv), argomenti
+`-I -m bikecraft.server` e `BIKECRAFT_OUTPUT_DIR` assoluto per condividere
+l’archivio con Studio.
+
+### Backup, ripristino e aggiornamento dell’archivio
+
+Fermare Studio e gli altri processi CLI/MCP che scrivono nella stessa cartella.
+Dalla directory del vecchio pacchetto:
+
+```sh
+tar -czf ../bikecraft-data.tar.gz data
+```
+
+Salvare separatamente i JSON scaricati dal browser. In una directory nuova,
+verificare ed estrarre l’archivio della versione desiderata come sopra.
+Dall’interno del nuovo pacchetto:
+
+```sh
+tar -xzf /percorso/bikecraft-data.tar.gz
+./start.sh --install-only
+BIKECRAFT_OUTPUT_DIR="$PWD/data" .runtime/*/bin/bikecraft archive list
+./start.sh
+```
+
+Riaprire una revisione e controllare gli STEP in `data/step-studio/`.
+Conservare vecchio pacchetto e backup per il rollback. Ogni directory deve
+creare il proprio venv. La prova della candidata reinstalla la stessa versione
+in una seconda directory e confronta il progetto riaperto e l’hash dello STEP.
 
 ## Docker sul server
 
-Dalla radice di una copia aggiornata del repository:
+Dopo la pubblicazione, scaricare `compose.yaml` dalla stessa release.
+Nella directory che lo contiene:
 
 ```sh
-docker compose -f deploy/selfhost/compose.yaml up --build -d
-docker compose -f deploy/selfhost/compose.yaml exec studio cat /data/studio.password
+docker compose -p bikecraft pull
+docker compose -p bikecraft up -d --wait
+docker compose -p bikecraft exec studio cat /data/studio.password
 ```
 
-Aprire **http://127.0.0.1:8769**, utente **bikecraft**, password del secondo comando.
-Viene generata al primo avvio, conservata nel volume e mai stampata nei log.
-La prima compilazione scarica toolchain e dipendenze; l’immagine finale contiene
-solo il runtime. Nessun registry o CI necessario.
-La compilazione usa al massimo due job Cargo. Su macchine con poca memoria,
-eseguire prima `docker compose -f deploy/selfhost/compose.yaml build
---build-arg CARGO_BUILD_JOBS=1`, poi avviare con `up --no-build -d`.
+Prima della pubblicazione si può usare l’immagine locale verificata dal
+distributore. Per trasferirla offline, sul builder eseguire
+`docker save "$BIKECRAFT_IMAGE" | gzip > bikecraft-image.tar.gz` con il tag
+per la CPU del server indicato nel manifest. Sul server:
+
+```sh
+gzip -dc bikecraft-image.tar.gz | docker load
+# Impostare il tag esatto mostrato da docker load, anche per i comandi successivi
+export BIKECRAFT_IMAGE='TAG_LOCALE_DAL_MANIFEST'
+docker compose -p bikecraft up --no-build --pull never -d --wait
+docker compose -p bikecraft exec studio cat /data/studio.password
+```
+
+Per compilare dai sorgenti, dalla radice del checkout:
+
+```sh
+export COMPOSE_FILE=deploy/selfhost/compose.yaml
+docker compose -p bikecraft build
+docker compose -p bikecraft up --no-build -d --wait
+docker compose -p bikecraft exec studio cat /data/studio.password
+```
+
+Aprire **http://127.0.0.1:8769**, utente **bikecraft**, password letta da
+`/data/studio.password`. Viene generata al primo avvio e conservata in
+`/data/studio.password`; i log del servizio non la mostrano. Il build scarica
+toolchain e dipendenze. Su macchine con poca memoria usare
+`docker compose -p bikecraft build --build-arg CARGO_BUILD_JOBS=1`.
 
 La porta pubblicata è **solo 127.0.0.1**. Il bind interno `0.0.0.0` del Compose è
 protetto da password su tutte le risorse, incluso il rilascio del token; il token
-continua a essere richiesto per le operazioni Studio. Il container gira senza
-root, con filesystem di base in sola lettura e `/data` e `/tmp` scrivibili.
+continua a essere richiesto per le operazioni Studio. Il container gira come
+UID/GID 10001, con filesystem di base in sola lettura e `/data` e `/tmp` scrivibili.
 
 ```sh
-docker compose -f deploy/selfhost/compose.yaml ps
-docker compose -f deploy/selfhost/compose.yaml logs --tail=30
-docker compose -f deploy/selfhost/compose.yaml down
+docker compose -p bikecraft ps
+docker compose -p bikecraft logs --tail=30
+docker compose -p bikecraft exec studio bikecraft --help
+docker compose -p bikecraft down
+docker compose -p bikecraft up --no-build -d --wait
 ```
 
-`down` conserva il volume; **`down -v` elimina i dati**. Per backup fermare Studio
-e copiare tutto `/data`; ripristinare con UID/GID 10001. Per aggiornare: backup,
-nuovo sorgente e `up --build -d`. Eliminare solo `/data/studio.password` e
-riavviare per generare una nuova password.
-CLI: `docker compose -f deploy/selfhost/compose.yaml exec studio bikecraft --help`.
-MCP: configurare il client con `docker compose -f /percorso/compose.yaml exec -T
-studio bikecraft-mcp`, con container avviato.
+Conservare il nome di progetto `-p bikecraft` per ritrovare lo stesso volume.
+Per MCP configurare il client con `docker compose -p bikecraft -f
+/percorso/compose.yaml exec -T studio bikecraft-mcp`, con container avviato.
+
+### Backup, ripristino e aggiornamento Docker
+
+I seguenti comandi usano la configurazione Compose scelta sopra e una directory
+privata del server. Il backup contiene anche la password. Chiudere i client MCP
+e fermare Studio prima della copia.
+
+```sh
+umask 077
+docker compose -p bikecraft down
+docker compose -p bikecraft run --rm -T --no-deps studio tar -C /data -cf - . > bikecraft-data.tar
+```
+
+Per aggiornare, conservare vecchia configurazione, riferimento immagine e
+backup. Scaricare il Compose della nuova versione, eseguire `pull` (o caricare
+la nuova immagine offline e impostare `BIKECRAFT_IMAGE`), quindi
+`docker compose -p bikecraft up --no-build -d --wait`. Dal checkout, usare
+la nuova revisione, `build` e lo stesso `up`. Riaprire le revisioni salvate.
+Per provare il ripristino senza sovrascrivere il volume originale, usare un
+nome di progetto nuovo, con Studio fermo oppure su un’altra porta:
+
+```sh
+docker compose -p bikecraft-ripristino run --rm -T --no-deps studio tar -C /data -xf - < bikecraft-data.tar
+docker compose -p bikecraft-ripristino up --no-build -d --wait
+docker compose -p bikecraft-ripristino exec studio bikecraft archive list
+```
+
+Usare la password originale. Il processo estrae come UID/GID 10001 e conserva
+il modo 0600 del file. `down` conserva il volume. **`down -v` cancella i dati.**
+Per il rollback usare il backup precedente all’aggiornamento con la sua
+immagine. Per ruotare la password, a servizio fermo rimuovere soltanto il
+file `studio.password` dal volume, poi riavviare.
 
 ## Accesso da un altro computer: opt-in
 
@@ -143,28 +237,63 @@ i limiti dei profili supportati e non sostituisce tutte le funzioni degli altri 
 
 ## Preparare i pacchetti da distribuire
 
-Usare un checkout dedicato, senza modificarlo durante la compilazione, sulla
-piattaforma destinataria. Requisiti: Python 3.11+, Rust 1.93+, wasm-bindgen 0.2.106.
+La matrice completa parte da macOS arm64 con CPython 3.12, Rust 1.93 o più
+recente, target wasm32, wasm-bindgen 0.2.106, Docker con Buildx/Compose e
+supporto a linux/arm64 e linux/amd64, Node 20.3+ con Playwright e Chromium.
+Usare un checkout pulito. Esempio di preparazione del builder:
 
 ```sh
 python3.12 -m venv build/package-env
-build/package-env/bin/pip install hatchling==1.27.0
+build/package-env/bin/pip install hatchling==1.27.0 -r requirements-dev.lock
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.106 --locked
-build/package-env/bin/python scripts/build_selfhost_wheel.py --out-dir build/selfhost/wheels
-build/package-env/bin/python scripts/package_selfhost.py \
-  --wheel build/selfhost/wheels/bikecraft-0.1.0-py3-none-macosx_11_0_arm64.whl \
-  --out-dir dist/selfhost
+npm install --prefix build/browser playwright
+export NODE_PATH="$PWD/build/browser/node_modules"
+build/browser/node_modules/.bin/playwright install chromium
+build/package-env/bin/python scripts/release_selfhost.py --no-publish
 ```
 
-Su Linux sostituire il nome del wheel. Si possono riusare i wheel completi dei
-builder esistenti `build_macos_wheel.py` / `build_linux_arm64_wheel.py` e un
-wasm-bindgen già disponibile tramite `BIKECRAFT_WASM_BINDGEN`.
-Il raccoglitore include OCP e tutte le dipendenze binarie per il Python usato.
-Distribuire `.tar.gz` e `.sha256` tramite un canale fidato; il checksum rileva
-corruzione, non sostituisce una firma.
+In alternativa usare un binario già installato con `BIKECRAFT_WASM_BINDGEN`.
+Tutti i sorgenti di build provengono da `git archive HEAD`. Il comando verifica
+il tree, produce wheel completi e archivi offline, prova l’installazione nativa
+e le immagini per le architetture richieste, poi completa atomicamente
+`dist/selfhost-<versione>-<commit>/`. Il manifest include commit, versioni, nomi
+dei wheel, ID e dimensioni delle immagini locali. `SHA256SUMS` copre archivi,
+checksum individuali, manifest, inventari Debian e Compose autonomo.
+`--linux arm64` limita Linux ad arm64, `--linux` da solo produce soltanto il
+pacchetto Mac. `--evidence DIR` conserva schermate, JSON, SVG e STEP.
+Il comando non effettua pubblicazioni.
 
-Per distribuire Docker senza registry: `docker save bikecraft-selfhost:local |
-gzip > bikecraft-selfhost.tar.gz`; sul server `gunzip -c bikecraft-selfhost.tar.gz |
-docker load`, poi `docker compose -f deploy/selfhost/compose.yaml up --no-build -d`.
-L’immagine vale per l’architettura del builder. Tutto funziona con comandi locali.
+La versione di prodotto si cambia in `[workspace.package].version` del solo
+`Cargo.toml` radice. Aggiornare il lock Cargo conseguente prima di committare.
+Le revisioni dei generatori geometrici, del protocollo e del pilot sperimentale
+hanno cicli propri. I vincoli Python del runtime si aggiornano insieme
+all’inventario delle licenze in `docs/deploy/licenses.md`.
+
+### Pubblicazione manuale dopo l’apertura del repository
+
+Riservata al titolare, dopo la conferma dei diritti e della visibilità di
+repository **e package GHCR**. Verificare SHA256SUMS nel percorso di release
+con `shasum -a 256 -c SHA256SUMS`. Il tag Git approvato deve puntare al
+commit integrale del manifest. Pubblicare le **immagini già provate**, senza
+ricompilare. Esempio dalla cartella di release, con `jq`, Docker autenticato
+a GHCR e GitHub CLI con accesso al repository:
+
+```sh
+set -eu
+version=$(jq -r .version manifest.json)
+registry=ghcr.io/sebastianmalara/bikecraft
+for arch in arm64 amd64; do
+  image=$(jq -er --arg p "linux/$arch" '.images[] | select(.platform==$p) | .id' manifest.json)
+  docker tag "$image" "$registry:$version-$arch"
+  docker push "$registry:$version-$arch"
+done
+docker buildx imagetools create -t "$registry:$version" "$registry:$version-arm64" "$registry:$version-amd64"
+docker buildx imagetools inspect "$registry:$version"
+gh release create "v$version" --repo SebastianMalara/BikeCraft --verify-tag \
+  --title "BikeCraft $version" --generate-notes ./*.tar.gz ./*.sha256 SHA256SUMS manifest.json compose.yaml debian-*.txt
+```
+
+Per una matrice più piccola pubblicare solo le architetture presenti nel
+manifest e nominare la limitazione nelle note. Provare infine download con hash
+e `docker compose pull` da un host esterno senza credenziali. [GitHub Releases](https://cli.github.com/manual/gh_release_create) · [GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
