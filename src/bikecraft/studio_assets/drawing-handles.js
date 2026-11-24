@@ -24,6 +24,22 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (["0","1","2"].includes(last)) return ["X","Y","Z"][Number(last)];
     return text("tube.offset");
   }
+  function constraintMessage(err, node) {
+    const message = error(err);
+    const prefix = "Locked geometry fields cannot change: ";
+    if (typeof message !== "string") return message;
+    if (message.startsWith(prefix)) {
+      const locked = message.slice(prefix.length).split(", ").map(key => label(key) || key);
+      return directText("lockedDimensions")+" · "+locked.join(", ");
+    }
+    const reason = {
+      "Node is fixed in this projection by its attachment":"fixedProjection",
+      "Motion is perpendicular to the active driving dimension":"perpendicular",
+      "Rear axle must remain behind the bottom bracket":"rearBehind",
+    }[message];
+    return reason ? nodeName(node)+" · "+directText(reason) : message;
+  }
+
   function nodeName(id) {
     if (names[id]) return text("shop.pointLabels."+names[id]);
     if (id==="down_head_joint") return label("down_joint_inset");
@@ -112,7 +128,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
         if (!g.next && !g.ended) preview(g,result);
       } catch (err) {
         if (gesture!==g) return;
-        g.failure=error(err);
+        g.failure=constraintMessage(err,g.node);
         if (gesture!==g) return;
         status(g.failure,true);
       }
