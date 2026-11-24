@@ -35,6 +35,7 @@ ASSETS = {
     "/panels/diagram.js": ("panels/diagram.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),
     "/panels/handlebar.js": ("panels/handlebar.js", "text/javascript; charset=utf-8"),
+    "/solidcraft-web.js": ("solidcraft-web.js", "text/javascript; charset=utf-8"),
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
     "/frame-evidence.js": ("frame-evidence.js", "text/javascript; charset=utf-8"),
     "/messages.js": ("messages.js", "text/javascript; charset=utf-8"),
