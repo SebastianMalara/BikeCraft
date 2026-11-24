@@ -9,7 +9,7 @@ import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
-import {panels, primary, handlebar} from "./panels/index.js";
+import {panels, primary} from "./panels/index.js";
 import {mountDiagrams} from "./panels/diagram.js";
 import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
@@ -814,8 +814,8 @@ function revealControl(control, focus = false) {
   if (palette) palettes.front(palette);
   const component = control.closest("[data-front-end-details]");
   if (component) selectComponent(component.dataset.frontEndDetails);
-  const wheel = control.closest("[data-wheel-details]");
-  if (wheel) { selectedWheel = wheel.dataset.wheelDetails; applyWheelView(); }
+  const wheel = control.closest("[data-wheel-details], [data-frame-wheel]");
+  if (wheel) { selectedWheel = wheel.dataset.wheelDetails ?? wheel.dataset.frameWheel; applyWheelView(); }
   const seating = control.closest("[data-seating-details]");
   if (seating) selectSeatingComponent(seating.dataset.seatingDetails);
   const part = control.closest("[data-drivetrain-part]");
@@ -828,6 +828,13 @@ function openInspector(id) {
 
 const studioTasks = $("#studio-tasks-dialog");
 const openStudioTasks = $("#open-studio-tasks");
+for (const panel of panels.filter(panel => panel.copy.startsWith("mounted.") && panel.id !== "panel-wheels")) {
+  const entry = document.createElement("button");
+  entry.type = "button";
+  entry.dataset.studioTask = panel.id;
+  bindMessage(entry, panel.copy);
+  studioTasks.querySelector(".studio-task-list").append(entry);
+}
 const taskButtons = [...studioTasks.querySelectorAll("[data-studio-task]")];
 let lastEditorControl;
 let invalidGeometryControl;
@@ -860,15 +867,18 @@ for (const button of taskButtons) {
   button.addEventListener("click", () => {
     studioTasks.close();
     switch (button.dataset.studioTask) {
+      default: {
+        const target = inspectorPanels.get(button.dataset.studioTask);
+        if (target) { openInspector(target.panel.id); target.summary.focus(); }
+        break;
+      }
       case "geometry": {
         const mode = modeSelectors.get("mode").select;
         revealControl(mode.disabled ? inspectorPanels.get("panel-geometry").summary : mode, true);
         break;
       }
       case "wheels": {
-        const control = documentState.wheels
-          ? wheelPanel.querySelector(`[data-select-wheel="${selectedWheel}"]`)
-          : inputs.get("rear_tire_height");
+        const control = wheelPanel.querySelector(`[data-select-wheel="${selectedWheel}"]`);
         revealControl(control, true);
         break;
       }
@@ -989,7 +999,7 @@ const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
 // The power unit is the drive unit: it belongs with the transmission, not with the cockpit.
 drivetrainInspector.append(powerUnitEntry);
-const brakes = bindBrakes(wheelsPanel, (side, changes) => {
+const brakes = bindBrakes(inspectorPanels.get("panel-brakes").content, (side, changes) => {
   brakes.setError();
   commitProjectEdit("assembly.brakes", {changes: {[side]: changes}},
     {id:changes === null ? "brake.removed" : Object.hasOwn(changes, "bridge_mount") ? "brake.mountUpdated" : "brake.added"},
@@ -1443,10 +1453,11 @@ const handlebarKinds = new Map([
   ["drop_flare_deg", "drop"], ["drop_tail_mm", "drop"],
 ]);
 let selectedComponent = "handlebar";
-const frontEndGroups = handlebar.components;
+const frontEndPanels = new Map(panels.flatMap(panel =>
+  (panel.components ?? []).map(([part]) => [part, inspectorPanels.get(panel.id)])));
+const frontEndGroups = panels.flatMap(panel => panel.components ?? []);
 const wheelPanel = document.createElement("section");
 wheelPanel.className = "group wheel-panel";
-wheelPanel.hidden = true;
 const wheelInputs = {};
 const wheelVisibility = {};
 const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), visibility => {
@@ -1458,14 +1469,6 @@ const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), visibility =
 let selectedWheel = "rear";
 
 for (const [component, entries] of frontEndGroups) {
-  const select = document.createElement("button");
-  select.type = "button";
-  select.dataset.selectFrontEnd = component;
-  select.setAttribute("aria-controls", "front-end-" + component);
-  bindMessage(select, "front." + component);
-  select.addEventListener("click", () => selectComponent(component));
-  $("#front-end-components").append(select);
-
   const details = document.createElement("div");
   details.id = "front-end-" + component;
   details.dataset.frontEndDetails = component;
@@ -1598,17 +1601,15 @@ for (const [component, entries] of frontEndGroups) {
     contact.append(summary, contactGrid, help);
     details.append(contact);
   }
-  frontEndDetails.append(details);
+  const host = frontEndPanels.get(component);
+  (component === "handlebar" ? frontEndDetails : host.content).append(details);
+  host.panel.addEventListener("toggle", event => {
+    if (event.target === host.panel && host.panel.open) selectComponent(component);
+  });
 }
 
 function selectComponent(component) {
   selectedComponent = component;
-  for (const button of frontEndDetails.querySelectorAll("[data-select-front-end]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.selectFrontEnd === component));
-  }
-  for (const details of frontEndDetails.querySelectorAll("[data-front-end-details]")) {
-    details.hidden = details.dataset.frontEndDetails !== component;
-  }
   for (const element of drawing.querySelectorAll("[data-component]")) {
     element.classList.toggle("selected-component", element.dataset.component === component);
   }
@@ -1637,6 +1638,7 @@ function syncFrontEnd(resolved, hubFit) {
   const frontEnd = documentState.front_end;
   attachFrontEnd.hidden = Boolean(frontEnd);
   frontEndDetails.hidden = !frontEnd;
+  for (const [part] of frontEndGroups) $("#front-end-" + part).hidden = !frontEnd;
   for (const [key, input] of frontEndInputs) {
     input.disabled = !frontEnd;
     const value = frontEnd?.[key] ?? (key === "handlebar_kind" ? "flat" : handDefaults[key]);
@@ -1666,7 +1668,7 @@ function syncFrontEnd(resolved, hubFit) {
       ? "front." + (frontEnd.drop_hand_position ?? handDefaults.drop_hand_position) : "front.gripDatum",
     resolved?.datums.hand_left],
   };
-  for (const output of frontEndDetails.querySelectorAll("[data-front-end-datum]")) {
+  for (const output of fields.querySelectorAll("[data-front-end-datum]")) {
     const [label, point] = datums[output.dataset.frontEndDatum] ?? [];
     output.hidden = !point;
     bindMessage(output, point && "front.xyz", () => ({
@@ -1678,9 +1680,6 @@ function syncFrontEnd(resolved, hubFit) {
     matched_old_and_axle: "front.hubAndAxle",
   }[hubFit]);
   setFrontEndError();
-  const forkDimensions = $("#fork-dimensions");
-  const forkHost = frontEnd ? $("#front-end-fork") : cockpitPanel;
-  if (forkDimensions.parentElement !== forkHost) forkHost.prepend(forkDimensions);
   selectComponent(selectedComponent);
 }
 
@@ -1707,10 +1706,10 @@ const seatingGroups = [
     component: "post",
     fields: [
       "post_kind", "exposed_length_mm",
-      "post_setback_mm", "dropper_compression_mm",
+      "post_setback_mm", "dropper_compression_mm", "post_diameter_mm",
     ],
     advanced: [
-      "post_diameter_mm", "dropper_travel_mm",
+      "dropper_travel_mm",
       "insertion_mm", "minimum_insertion_mm",
       "free_insertion_depth_mm",
     ],
@@ -1788,26 +1787,28 @@ for (const {component, fields: entries, advanced: extra} of seatingGroups) {
     const kindHelp = document.createElement("p");
     kindHelp.id = "seating-kind-help";
     bindMessage(kindHelp, "seat.kindHelp");
-    section.append(kindHelp);
+    note.dataset.postHelp = "";
+    advanced.append(note, kindHelp);
   }
   section.append(advanced);
-  seatingDetails.insertBefore(section, seatingPosition);
+  if (component === "post") {
+    section.append($("#seating-insertion-status"));
+    inspectorPanels.get("panel-seatpost").content.append(section);
+  }
+  else seatingDetails.prepend(section);
 }
 
 function selectSeatingComponent(component) {
   selectedSeating = component;
-  for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.selectSeating === component));
-  }
-  for (const section of seatingDetails.querySelectorAll("[data-seating-details]")) {
-    section.hidden = section.dataset.seatingDetails !== component;
-  }
   for (const element of drawing.querySelectorAll("[data-seating]")) {
     element.classList.toggle("selected-seating", element.dataset.seating === component);
   }
 }
-for (const button of seatingDetails.querySelectorAll("[data-select-seating]")) {
-  button.addEventListener("click", () => selectSeatingComponent(button.dataset.selectSeating));
+for (const [part, id] of [["post", "panel-seatpost"], ["saddle", "panel-seating"]]) {
+  const card = inspectorPanels.get(id).panel;
+  card.addEventListener("toggle", event => {
+    if (event.target === card && card.open) selectSeatingComponent(part);
+  });
 }
 
 const seatingPositionErrors = new Map([
@@ -1854,8 +1855,6 @@ function seatingTargetValue(value) {
 
 function syncSeatingPosition(seating) {
   const control = seating?.position_control;
-  const before = control ? $("#seating-post") : null;
-  if (seatingPosition.nextElementSibling !== before) seatingDetails.insertBefore(seatingPosition, before);
   seatingPositionMode.value = control?.mode ?? "manual";
   $("#seating-position-target").hidden = !control;
   for (const [key, input] of Object.entries(seatingPositionTargets)) {
@@ -1872,7 +1871,9 @@ function syncSeatingPosition(seating) {
   }[control?.mode]);
   const exposure = seatingInputs.get("exposed_length_mm");
   exposure.readOnly = Boolean(control);
-  bindMessage(exposure.parentElement, control ? "seat.exposureDerived" : "seat.exposed_length_mm");
+  const exposureCopy = control ? "seat.exposureDerived" : "seat.exposed_length_mm";
+  bindAriaLabel(exposure, exposureCopy);
+  bindMessage(exposure.parentElement, "diagram.label", () => ({label:text(exposureCopy).replace(/\s*\(mm\)$/, "")}));
 }
 
 seatingPositionMode.addEventListener("change", () => {
@@ -1892,9 +1893,10 @@ function syncSeating(resolved, resetInputs) {
   const seating = documentState.seating;
   attachSeating.hidden = Boolean(seating);
   seatingDetails.hidden = !seating;
+  $("#seating-saddle").hidden = $("#seating-post").hidden = !seating;
   if (resetInputs || !seating) lastDropperSettings = undefined;
   if (resetInputs) {
-    for (const advanced of seatingDetails.querySelectorAll("details")) advanced.open = false;
+    for (const advanced of fields.querySelectorAll("#seating-details details, #seating-post details")) advanced.open = false;
   }
   if (seating?.post_kind === "dropper") {
     lastDropperSettings = {travel: seating.dropper_travel_mm, compression: seating.dropper_compression_mm};
@@ -1911,8 +1913,7 @@ function syncSeating(resolved, resetInputs) {
   syncSeatingKind(Boolean(seating));
   syncSeatingPosition(seating);
   const detached = Boolean(seating?.independent_fit_datum);
-  bindMessage(seatingDetails.querySelector('[data-select-seating="post"]'), detached ? "seat.independentParameters" : "equipment.post");
-  bindMessage($("#seating-post > p"), detached ? "seat.independentPostHelp" : "seat.postHelp");
+  bindMessage($("#seating-post [data-post-help]"), detached ? "seat.independentPostHelp" : "seat.postHelp");
   bindMessage($("#seating-post > details > summary"), detached ? "seat.independentAdvanced" : "seat.postAdvanced");
   for (const key of ["insertion_mm", "minimum_insertion_mm", "free_insertion_depth_mm"]) {
     if (detached) seatingInputs.get(key).disabled = true;
@@ -1938,6 +1939,7 @@ const independentInputs = ["x", "y", "z", "ax", "az"].map(id => $("#seating-fit-
 independentInputs.forEach(input => input.addEventListener("input", () => input.setCustomValidity("")));
 independentDetails.addEventListener("toggle", () => {
   independentInputs.forEach(input => { input.disabled = !independentDetails.open || !documentState?.seating; });
+  syncDiagrams(handlebarType.value);
   if (!independentDetails.open || !documentState?.seating || !lastResult?.seating) return;
   const saved = documentState.seating.independent_fit_datum;
   const origin = saved?.origin_mm ?? lastResult.seating.datums.seat_axis_origin;
@@ -1979,10 +1981,9 @@ function drivetrainField(key, copy, input) {
 for (const [container, entries] of [
   ["primary", [
     "crank_length_mm", "q_factor_mm",
-    "cadence_rpm",
+    "cadence_rpm", "crank_phase_deg",
   ]],
   ["dimensions", [
-    "crank_phase_deg",
     "crank_arm_width_mm", "crank_arm_thickness_mm",
     "spindle_diameter_mm", "chain_pitch_mm",
   ]],
@@ -2193,6 +2194,10 @@ function syncDrivetrain(resolved, resetInputs) {
   for (const [key, part] of Object.entries(drivetrainParts)) {
     const items = drivetrain?.[key] ?? [];
     syncDrivetrainRows(key, items);
+    const line = chainlineControls.get(key);
+    line.disabled = !drivetrain;
+    const value = items[drivetrain?.[part.selection]]?.chainline_mm ?? "";
+    if (line.valueAsNumber !== value || line.validity.badInput) line.value = value;
   }
   for (const [key, input] of drivetrainInputs) {
     input.disabled = !drivetrain;
@@ -2581,6 +2586,7 @@ for (const position of ["front", "rear"]) {
     control.type = "number";
     control.step = "any";
     control.required = true;
+    control.id = `wheel-${position}-${key}`;
     wheelInputs[position][key] = control;
     label.append(control);
     grid.append(label);
@@ -2598,11 +2604,8 @@ for (const position of ["front", "rear"]) {
   wheelPanel.append(details);
 }
 const groundInfo = document.createElement("p");
-wheelPanel.append(groundInfo);
-wheelsPanel.append(wheelPanel);
-// Brakes attach to the wheels and their mounts; keep them after the wheel editors in the same group.
-wheelsPanel.append(brakes.panel);
 
+wheelsPanel.append(wheelPanel);
 function syncMountedWheelTitles(wheels) {
   for (const button of wheelPanel.querySelectorAll("[data-select-wheel]")) {
     const wheel = wheels?.[button.dataset.selectWheel];
@@ -2616,8 +2619,11 @@ function applyWheelView() {
     button.setAttribute("aria-pressed", String(button.dataset.selectWheel === selectedWheel));
   }
   for (const details of wheelPanel.querySelectorAll("[data-wheel-details]")) {
-    details.hidden = details.dataset.wheelDetails !== selectedWheel;
+    details.hidden = !documentState?.wheels || details.dataset.wheelDetails !== selectedWheel;
+    if (!details.hidden) details.querySelector("details").append(groundInfo);
   }
+  for (const group of frameWheels.children) group.hidden = group.dataset.frameWheel !== selectedWheel;
+  syncDiagrams(handlebarType.value);
   for (const element of drawing.querySelectorAll("[data-wheel]")) {
     const position = element.dataset.wheel.split(".")[1];
     element.setAttribute("visibility", wheelVisibility[position].checked ? "visible" : "hidden");
@@ -2926,7 +2932,7 @@ for (const [group, entries] of groups) {
   } else if (group === "wheels") {
     section.id = "fork-dimensions";
     bindMessage(heading, "geometry.group.fork");
-    cockpitPanel.append(section);
+    inspectorPanels.get("panel-fork").content.prepend(section);
   } else tubesPanel.append(section);
 }
 for (const [group, {advanced}] of geometrySections) {
@@ -2948,14 +2954,73 @@ $("#rear-stock-controls").prepend(inputs.get("rear_old").closest(".geometry-fiel
 $("#rear-stock-controls").append(inputs.get("chainstay_layout").closest(".geometry-field"));
 tubesPanel.append(construction);
 const frameWheels = document.createElement("div");
-frameWheels.className = "input-grid";
-for (const key of wheelDriven) frameWheels.append(inputs.get(key).closest(".geometry-field"));
-wheelsPanel.prepend(frameWheels);
-const mountedWheelHint = document.createElement("p");
-bindMessage(mountedWheelHint, "geometry.review.mountedWheelHint");
-wheelsPanel.prepend(mountedWheelHint);
+frameWheels.className = "frame-wheels";
+for (const side of ["front", "rear"]) {
+  const group = document.createElement("div");
+  group.id = "frame-wheel-" + side;
+  group.dataset.frameWheel = side;
+  const grid = document.createElement("div");
+  grid.className = "input-grid";
+  for (const key of wheelDriven) {
+    if (key.startsWith(side + "_")) grid.append(inputs.get(key).closest(".geometry-field"));
+  }
+  group.append(grid);
+  frameWheels.append(group);
+}
+wheelPanel.querySelector("[data-wheel-details]").before(frameWheels);
+const chainlineControls = new Map();
+for (const key of Object.keys(drivetrainParts)) {
+  const control = document.createElement("input");
+  control.type = "number";
+  control.step = "any";
+  control.required = true;
+  chainlineControls.set(key, control);
+  $("#mounted-chainlines").append(drivetrainField("line-" + key, "mounted." + key, control));
+  $("#drivetrain-" + key).addEventListener("input", event => {
+    const part = drivetrainParts[key];
+    const active = part.rows[documentState.drivetrain[part.selection]];
+    if (event.target === active.controls.chainline_mm) control.value = event.target.value;
+  });
+  control.addEventListener("input", () => {
+    const part = drivetrainParts[key];
+    const row = part.rows[documentState.drivetrain[part.selection]];
+    row.controls.chainline_mm.value = control.value;
+  });
+}
+const lowerStack = inputs.get("lower_headset_stack").closest(".geometry-field");
+const headsetRows = document.createElement("div");
+headsetRows.className = "input-grid";
+headsetRows.append(lowerStack);
+inspectorPanels.get("panel-headset").content.append(headsetRows);
 
+const attachLinks = [];
+for (const [ids, canonical] of [[["panel-fork", "panel-stem", "panel-headset"], attachFrontEnd],
+                                [["panel-seatpost"], attachSeating]]) {
+  for (const id of ids) {
+    const link = document.createElement("button");
+    link.type = "button";
+    bindMessage(link, canonical.dataset.l10n);
+    link.addEventListener("click", () => mountParts(canonical, inspectorPanels.get(id)));
+    inspectorPanels.get(id).content.append(link);
+    attachLinks.push({link, canonical});
+  }
+}
+$("#drivetrain-advanced").append($("#drivetrain-details > p[data-l10n='drive.intro']"));
+const gridEntry = document.createElement("button");
+gridEntry.type = "button";
+bindMessage(gridEntry, "mounted.driveGrid");
+gridEntry.addEventListener("click", () => {
+  palettes.close(inspectorPanels.get("panel-drivetrain").panel);
+  if (documentState.drivetrain) driveGrid.focusBar("chainrings");
+  else driveGrid.focusAttach();
+});
+drivetrainPanel.prepend(gridEntry);
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
+for (const side of ["front", "rear"]) {
+  const hint = document.createElement("p");
+  bindMessage(hint, "geometry.review.mountedWheelHint");
+  wheelPanel.querySelector(`[data-wheel-details="${side}"] details`).append(hint);
+}
 
 function tubeOverride(role) {
   return lastResult?.effective_geometry.tube_overrides?.[role];
@@ -3402,6 +3467,10 @@ function syncControls() {
   $("#seating-fit-apply").disabled = !ready || !documentState.seating;
   $("#seating-fit-restore").disabled = !ready || !documentState.seating;
   seatingPositionMode.disabled = !ready || !documentState.seating || Boolean(documentState.seating.independent_fit_datum);
+  for (const {link, canonical} of attachLinks) {
+    link.hidden = canonical.hidden;
+    link.disabled = canonical.disabled;
+  }
   attachDrivetrain.disabled = !ready || appliedSpecial;
   driveGrid.setReady(ready && !appliedSpecial);
   brakes.setReady(ready && !appliedSpecial);
@@ -3784,9 +3853,8 @@ function render(result, resetInputs) {
   drawing.dataset.projection = renderedView;
   const spec = result.effective_geometry;
   const wheels = documentState.wheels;
-  wheelPanel.hidden = !wheels;
   frameWheels.hidden = Boolean(wheels);
-  mountedWheelHint.hidden = !wheels;
+  applyWheelView();
   if (resetInputs) nameInput.value = spec.name;
   for (const [position, controls] of Object.entries(wheelInputs)) {
     for (const [key, input] of Object.entries(controls)) {
@@ -4036,6 +4104,8 @@ document.addEventListener("keydown", (event) => {
 
 function editPanelOf(control) {
   const panel = control?.closest("#front-end-panel, #seating-panel, #drivetrain-panel, #brake-panel, #drive-grid");
+  if (control?.closest("[data-front-end-details]")) return frontEndPanel;
+  if (control?.closest("[data-seating-details]")) return seatingPanel;
   return panel?.id === "drive-grid" ? drivetrainPanel : panel;
 }
 
@@ -4051,8 +4121,14 @@ function invalidPreview(error, editPanel, control) {
   const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
   $("#geometry-recovery-message").textContent = message;
   status(message, true);
-  if (panel === frontEndPanel) setFrontEndError(message);
-  if (panel === seatingPanel) setSeatingError(message);
+  if (panel === frontEndPanel) {
+    control?.closest(".section-content")?.append(frontEndError);
+    setFrontEndError(message);
+  }
+  if (panel === seatingPanel) {
+    control?.closest(".section-content")?.append($("#seating-error"));
+    setSeatingError(message);
+  }
   if (panel === drivetrainPanel) setDrivetrainError(message);
   if (panel === brakes.panel) brakes.setError(message);
 }
@@ -4181,20 +4257,20 @@ function editConstraints(changes) {
   return commitProjectEdit("project.geometry", {constraints: changes}, "Vincoli geometrici aggiornati.");
 }
 
-attachFrontEnd.addEventListener("click", () => {
-  setFrontEndError();
-  commitProjectEdit("assembly.front_end", {}, {id: "equipment.addedFront"}, () => {
-    openInspector("panel-cockpit");
-    $("[data-select-front-end='stem']").focus();
-  });
-});
-attachSeating.addEventListener("click", () => {
-  setSeatingError();
-  commitProjectEdit("assembly.seating", {}, {id: "equipment.addedSaddle"}, () => {
-    openInspector("panel-seating");
-    $("[data-select-seating='post']").focus();
-  });
-});
+function mountParts(button, destination) {
+  const isFront = button === attachFrontEnd;
+  if (isFront) setFrontEndError();
+  else setSeatingError();
+  commitProjectEdit(isFront ? "assembly.front_end" : "assembly.seating", {},
+    {id: isFront ? "equipment.addedFront" : "equipment.addedSaddle"}, () => {
+      openInspector(destination.panel.id);
+      const first = [...destination.content.querySelectorAll("input, select")].find(control =>
+        !control.disabled && control.checkVisibility());
+      (first ?? destination.summary).focus();
+    });
+}
+attachFrontEnd.addEventListener("click", () => mountParts(attachFrontEnd, inspectorPanels.get("panel-cockpit")));
+attachSeating.addEventListener("click", () => mountParts(attachSeating, inspectorPanels.get("panel-seating")));
 attachDrivetrain.addEventListener("click", () => {
   setDrivetrainError();
   commitProjectEdit("assembly.drivetrain", {}, {id:"drive.added"}, () => driveGrid.focusBar("chainrings"));
@@ -4380,7 +4456,7 @@ drawing.addEventListener("click", event => {
   }
   const brake = event.target.closest("[data-brake]");
   if (brake) {
-    openInspector("panel-wheels");
+    openInspector("panel-brakes");
     brakes.select(brake.dataset.brake);
     return;
   }
@@ -4398,13 +4474,13 @@ drawing.addEventListener("click", event => {
   const seating = event.target.closest("[data-seating]");
   if (seating) {
     selectSeatingComponent(seating.dataset.seating);
-    openInspector("panel-seating");
+    openInspector(seating.dataset.seating === "post" ? "panel-seatpost" : "panel-seating");
     return;
   }
   const component = event.target.closest("[data-component]");
   if (component) {
     selectComponent(component.dataset.component);
-    openInspector("panel-cockpit");
+    openInspector(frontEndPanels.get(component.dataset.component).panel.id);
     return;
   }
   const wheel = event.target.closest("[data-wheel]");

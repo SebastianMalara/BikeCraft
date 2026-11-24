@@ -1057,3 +1057,4 @@ dialog p { color: var(--muted); }
     white-space: normal; line-height: 1.15;
   }
 }
+#frame-wheel-front > .input-grid, #frame-wheel-rear > .input-grid { margin-top: 6px; }

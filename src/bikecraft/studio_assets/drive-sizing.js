@@ -37,6 +37,8 @@ export function bindDriveSizing(parent, anchor) {
   pitch.type = "number";
   pitch.step = "any";
   pitch.required = true;
+  const beltDiagram = document.createElement("div");
+  beltDiagram.id = "belt-pitch-diagram";
   const counts = field("teeth", "sizing.counts", document.createElement("input"));
   counts.setAttribute("data-l10n-placeholder", "sizing.countsHint");
   counts.placeholder = text("sizing.countsHint");
@@ -50,7 +52,7 @@ export function bindDriveSizing(parent, anchor) {
   fits.id = "drive-sizing-candidates";
   const help = document.createElement("p");
   bindMessage(help, "sizing.help");
-  panel.append(summary, grid, output, travel, fits, help);
+  panel.append(summary, beltDiagram, grid, output, travel, fits, help);
   parent.insertBefore(panel, anchor);
 
   function readCounts() {
@@ -75,6 +77,7 @@ export function bindDriveSizing(parent, anchor) {
   function availability() {
     const belt = mode.value === "belt";
     mode.disabled = !mounted;
+    beltDiagram.hidden = !mounted || !belt;
     for (const input of [extra, pitch, counts]) {
       const active = mounted && (input === extra ? !belt : belt);
       input.parentElement.hidden = !active;

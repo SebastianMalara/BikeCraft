@@ -80,9 +80,11 @@ export function mountDiagrams(panels, revealControl, drawing) {
     unit.textContent = /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
     control.after(unit);
     if (row === label) {
-      const key = label.dataset.l10n;
+      const caption = label.querySelector(":scope > [data-l10n]") ?? label;
+      const key = caption.dataset.l10n;
+      control.removeAttribute("aria-labelledby");
       bindAriaLabel(control, key);
-      bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
+      bindMessage(caption, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
     }
     track(row, control);
     const entry = {row, badge, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
@@ -144,21 +146,25 @@ export function mountDiagrams(panels, revealControl, drawing) {
       selectDiagram(select, figures[0]);
     }
   }
+  const letterGroups = panels.filter(panel => panel.diagrams).flatMap(panel =>
+    (panel.letterGroups ?? ["#" + panel.id]).map(selector => document.querySelector(selector)));
   return function syncDiagrams(kind) {
     for (const {svg, spec} of diagrams) {
       if (spec.variant) svg.toggleAttribute("hidden", spec.variant !== kind);
       for (const mark of svg.querySelectorAll("[data-for]")) {
         const control = document.getElementById(mark.dataset.for);
-        mark.toggleAttribute("hidden", Boolean(control.disabled || control.hidden || control.closest(".geometry-field")?.hidden));
+        mark.toggleAttribute("hidden", Boolean(control.disabled || control.closest("[hidden]")));
       }
     }
     // Number the available fields in reading order, including collapsed disclosures.
     // Hidden variants do not spend letters. Opening a disclosure never changes a reference.
-    for (const panel of panels.filter(panel => panel.diagrams)) {
+    for (const root of letterGroups) {
       let index = 0;
-      for (const control of document.getElementById(panel.id).querySelectorAll("input")) {
+      for (const control of root.querySelectorAll("input")) {
         const entry = entries.get(control);
         if (!entry || control.closest("[hidden]")) continue;
+        entry.badge.hidden = control.disabled;
+        if (control.disabled) continue;
         let letter = "";
         for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
           letter = String.fromCharCode(65 + (n - 1) % 26) + letter;

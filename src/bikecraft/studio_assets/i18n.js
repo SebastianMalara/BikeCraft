@@ -1,3 +1,4 @@
+import {mountedMessages} from "./panels/mounted-messages.js";
 import {messages} from "./messages.js";
 import {german} from "./messages-de.js";
 import {spanish} from "./messages-es.js";
@@ -19,7 +20,7 @@ const attributes = [
 ];
 
 export function text(id, values = {}) {
-  const pattern = additionalCatalogs[language]?.[id] ?? messages[id]?.[language];
+  const pattern = additionalCatalogs[language]?.[id] ?? messages[id]?.[language] ?? mountedMessages[id]?.[language];
   if (pattern === undefined) throw new Error("Unknown Studio message: " + id);
   return pattern.replace(/\{([a-zA-Z]+)\}/g, (_, name) => String(values[name] ?? ""));
 }

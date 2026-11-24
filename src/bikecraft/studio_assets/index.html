@@ -58,6 +58,11 @@
       <ellipse cx="17" cy="7" rx="4" ry="4"/>
       <path d="m14 4-9 9a4 4 0 0 0 6 6l9-9"/>
     </symbol>
+    <symbol id="icon-fork" viewBox="0 0 24 24"><path d="M12 2v6m-6 13 1-9q0-3 5-4 5 1 5 4l1 9"/></symbol>
+    <symbol id="icon-headset" viewBox="0 0 24 24"><path d="M9 2h6v5H9zM6 8h12v3H6zM8 12h8v6H8zM6 19h12v3H6z"/></symbol>
+    <symbol id="icon-stem" viewBox="0 0 24 24"><path d="m3 10 3-1 3 9-3 1zm4 1 10-6m-9 11 12-6"/><circle cx="18.5" cy="7" r="3"/></symbol>
+    <symbol id="icon-seatpost" viewBox="0 0 24 24"><path d="M3 4h11v3H3zm6 3 7 14 3-2-6-12"/></symbol>
+    <symbol id="icon-brakes" viewBox="0 0 24 24"><circle cx="10" cy="14" r="8"/><circle cx="10" cy="14" r="2"/><path d="m12 4 4-2 6 7-3 3-4-5z"/></symbol>
     <symbol id="icon-wheel" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9"/>
       <circle cx="12" cy="12" r="2"/>
@@ -258,11 +263,9 @@
                 <dl id="rear-clearance-rows"></dl>
               </details>
             </section>
-            <section class="group front-end-panel" id="front-end-panel" aria-labelledby="front-end-title">
-              <h3 id="front-end-title" data-l10n="equipment.mounted">Componenti montati</h3>
+            <section class="group front-end-panel" id="front-end-panel" data-l10n-aria-label="front.handlebar">
               <button id="attach-front-end" type="button" disabled data-l10n="equipment.attachFront">Aggiungi forcella e cockpit</button>
               <div id="front-end-details" hidden>
-                <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno" data-l10n-aria-label="equipment.frontParts"></div>
               </div>
               <p id="front-end-error" class="dialog-error" hidden></p>
             </section>
@@ -270,10 +273,6 @@
               <button id="attach-seating" type="button" disabled data-l10n="equipment.attachSeating">Aggiungi sella e reggisella</button>
               <div id="seating-details" hidden>
                 <p data-l10n="equipment.seatingIntro">Componenti generici per lo studio della posizione in sella.</p>
-                <div class="actions" role="group" aria-label="Componenti della seduta" data-l10n-aria-label="equipment.seatingParts">
-                  <button type="button" data-select-seating="post" aria-controls="seating-post" data-l10n="equipment.post">Reggisella</button>
-                  <button type="button" data-select-seating="saddle" aria-controls="seating-saddle" data-l10n="panel.seating">Sella</button>
-                </div>
                 <p id="seating-fit-reference" data-l10n="equipment.currentSaddle">Posa corrente. Quote dal movimento centrale (BB) al riferimento sulla sella.</p>
                 <dl class="seating-metrics" aria-describedby="seating-fit-reference">
                   <dt data-l10n="equipment.saddleRadial">Altezza radiale</dt><dd id="seating-height">—</dd>
@@ -289,10 +288,10 @@
                       <label class="wide" id="seating-position-height-row" data-l10n="equipment.saddleHeight">Altezza radiale da BB (mm)
                         <input id="seating-position-height" type="number" step="any" aria-describedby="seating-position-help" required disabled>
                       </label>
-                      <label id="seating-position-x-row">X (mm)
+                      <label id="seating-position-x-row" data-l10n="mounted.positionX">X (mm)
                         <input id="seating-position-x" type="number" step="any" aria-describedby="seating-position-help" required disabled>
                       </label>
-                      <label id="seating-position-z-row">Z (mm)
+                      <label id="seating-position-z-row" data-l10n="mounted.positionZ">Z (mm)
                         <input id="seating-position-z" type="number" step="any" aria-describedby="seating-position-help" required disabled>
                       </label>
                     </div>
@@ -466,6 +465,7 @@
                 <details id="drivetrain-advanced" class="advanced-controls">
                   <summary data-l10n="drive.advanced">Dimensioni e linea catena</summary>
                   <div class="input-grid" id="drivetrain-dimensions"></div>
+                  <div id="mounted-chainline-view"><div class="input-grid" id="mounted-chainlines"></div></div>
                   <p data-l10n="drive.chainlineHelp">Linea catena positiva verso il lato trasmissione, a destra del telaio. Lo scarto è la linea anteriore meno la posteriore.</p>
                   <p id="drivetrain-chainline-mean"></p>
                   <p id="drivetrain-loop"></p>
