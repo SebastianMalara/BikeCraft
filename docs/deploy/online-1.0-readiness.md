@@ -33,6 +33,18 @@ Per la decisione di rilascio il gate generale resta rosso. Gli esiti diagnostici
 
 Per ripetere la misura usare lo stesso ordine delle prove, con `BIKECRAFT_PY311`, `BIKECRAFT_PY312`, `BIKECRAFT_WASM_BINDGEN` e `NODE_PATH` della toolchain verificata. Registrare se la cache degli artefatti Cargo è fredda e se ci sono altri compilatori in esecuzione. I log di questa verifica sono nel worktree sotto `build/local-verification/8e2760f5b664.b5CiEd/`, `build/local-verification/25f212e5bbf3.OLZk7Y/` e `build/readiness/` (tracce CDP, misure per navigazione e log dei retry). Il gate CAD SolidCraft opt-in è separato dalla verifica standard. [Procedura del gate](../planning/LOCAL-VERIFICATION.md)
 
+## Ripetizione locale sulla barra a 18 schede
+
+Sul ramo integrato fino a `8ff1ba8`, i tre runner segnalati sopra hanno superato le verifiche con le asserzioni di geometria, persistenza e isolamento attive.
+
+| Runner | Percorso verificato |
+| --- | --- |
+| `studio_ux_smoke.cjs` | Suite completa su desktop, mobile 390 px e reflow 720 px. I percorsi di costruzione aprono la scheda Tubi o Foderi e i dettagli richiesti. Il runner chiude le pagine al termine del relativo scenario. |
+| `studio_detached_drawing_smoke.cjs` | Due progetti nello stesso contesto browser. Ogni azione da tastiera porta davanti la finestra interessata. Sono passati aggiornamento della vista, isolamento dei progetti, navigazione, blocco del popup e riapertura, anche su mobile. |
+| `studio_worker_recovery.cjs` | Otto scenari, inclusi avvio con risorsa mancante, interruzione durante la modifica e ripresa offline. Lo smoke usa le schede Dimensioni primarie e Reggisella. Passata anche la prova separata a zoom reale 200%. |
+
+I tre smoke delle schede sono passati su entrambe le edizioni a 1366, 390 e 1650 px. Il confronto tra Online e Self-hosted ha restituito 405 risposte identiche. L’audit automatico ha rilevato zero violazioni in 58 stati. Questa ripetizione copre Studio e il bundle locale. L’esito storico di `verify-local.sh` e le verifiche sul sito pubblico restano riferiti alle build indicate nelle rispettive sezioni.
+
 ## Sito pubblicato — integro e arretrato
 
 Il 24 novembre il sito serviva il commit `515c229b915adf15078690bfd555a5e7c3adae9b`, creato il 16 novembre alle 16:53:42 UTC, build `9dd8d991585e6cff420d`. È un antenato della base, con 62 commit di differenza (`git rev-list --count 515c229..8e2760f`). [Versione pubblica](https://bikecraft-online.jebysblog.workers.dev/version.json)
