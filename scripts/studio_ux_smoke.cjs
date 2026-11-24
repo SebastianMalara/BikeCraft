@@ -122,7 +122,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const drawingBox = await page.locator('#drawing').boundingBox();
@@ -134,6 +134,7 @@ async function exerciseLaunchers(page, label) {
   const box = await page.locator('#panel-geometry').boundingBox();
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 0.5 && box.y + box.height <= viewport.height + 0.5,
     `${label}: the panel stays inside the viewport ${JSON.stringify(box)}`);
+  assert.ok(box.width <= 420);
   assert.equal(await page.locator('#panel-geometry').evaluate((panel) => getComputedStyle(panel).position), 'fixed');
   await assertNoHorizontalOverflow(page);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-launchers-${label}.png`)});
@@ -180,6 +181,51 @@ async function startSolidCraft(page) {
 
 // Every category panel keeps header and last control inside the viewport, even when the header wraps.
 // Real clicks open and close the panels; nothing is toggled through the DOM.
+async function exerciseDimensionCards(page, label) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json')));
+  const active = field => page.locator(`[data-for="${field}"]:visible`);
+  const ownsFocus = control => control.evaluate(el => el === document.activeElement);
+  await openPanel(page, 'panel-geometry', 'Enter');
+  assert.ok((await page.locator('#panel-geometry').boundingBox()).width <= 420);
+  const caption = page.locator('#panel-geometry .diagram-selector select');
+  await caption.selectOption({label:'Posizione'});
+  await active('field-effective_top_tube').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#field-effective_top_tube')), true);
+  assert.equal(await page.locator('#dimensions-position-advanced').evaluate(el => el.open), true);
+  await page.locator('#field-bb_drop').hover();
+  assert.equal(await active('field-bb_drop').evaluate(el => el.classList.contains('measure-active')), true);
+  assert.equal(await page.locator('#drawing .panel-measure-active').count(), 1);
+  await active('field-bb_drop').click();
+  assert.equal(await ownsFocus(page.locator('#field-bb_drop')), true);
+  await assertNoHorizontalOverflow(page);
+  await closeOpenPanels(page);
+  await page.locator('[data-view="cockpit"]').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#drawing').dataset.projection === 'cockpit');
+  const afterView = await page.evaluate(() => window.__previewSequence);
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  await active('front-end-handlebar_width_mm').press('Space');
+  assert.equal(await ownsFocus(page.locator('#front-end-handlebar_width_mm')), true);
+  assert.equal(await page.locator('#drawing text.panel-measure-active').count(), 1);
+  await active('front-end-handlebar_clamp_diameter_mm').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#front-end-handlebar_clamp_diameter_mm')), true);
+  for (const [part, field] of [['stem','front-end-stem_length_mm'], ['headset','front-end-spacer_stack_mm'],
+      ['fork','field-fork_offset']]) {
+    await page.locator(`[data-select-front-end="${part}"]`).press('Enter');
+    await active(field).press('Enter');
+    assert.equal(await ownsFocus(page.locator('#'+field)), true);
+  }
+  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  assert.equal(await page.evaluate(() => window.__previewSequence), afterView, 'Diagram navigation must not edit the project');
+  await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
+  assert.equal(await active('front-end-handlebar_width_mm').count(), 0);
+  await active('front-end-drop_width_mm').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#front-end-drop_width_mm')), true);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,`bikecraft-panel-drop-${label}.png`)});
+}
+
 async function exercisePanelBounds(page, label) {
   const viewport = page.viewportSize();
   for (const id of panelIds) {
@@ -3525,7 +3571,7 @@ async function exerciseStudioEnglish(page) {
   assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
   await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
   await page.getByRole('spinbutton',{name:'Reach (mm)',exact:true}).waitFor();
-  const modes = page.locator('#panel-geometry').getByText('Modes and calculated dimensions',{exact:true}).first();
+  const modes = page.locator('#panel-geometry').getByText('Advanced',{exact:true}).first();
   await modes.press('Enter');
   const driving = page.getByRole('combobox',{name:'Front driving dimensions',exact:true});
   await driving.waitFor();
@@ -8608,7 +8654,11 @@ async function exerciseRearMiters(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-curved-bridge-miter.png')});
   await buildOptions.locator('summary').press('Enter');
   await buildOptions.locator('input[value="seat_bridge_drive"]').press('Space');
-  await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
+  // Closing the dialog can precede the intercepted POST. Observe this build before checking its joints.
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/build/start'),
+    dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter'),
+  ]);
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual(request.miter_joints, ['seat_bridge_drive','seat_bridge_left']);
   assert.equal(request.document.geometry.rear_triangle.bridges.seat_bridge.rise_mm,8);
@@ -11961,7 +12011,8 @@ async function exerciseRearWheelGap(page) {
 
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
-  const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
+  const zoomStudy = process.argv.includes('--component-panels-zoom') ? exerciseDimensionCards
+    : process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-placement-zoom') ? exercisePowerUnit
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
@@ -12039,7 +12090,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
+    const focusedStudy = process.argv.includes('--component-panels-only') ? exerciseDimensionCards
+      : process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--dropout-link-only') ? exerciseDropoutLink
@@ -12094,6 +12146,11 @@ async function run() {
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-inspector-desktop.png') });
     await openPanel(page, 'panel-geometry', 'Space');
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-controls-desktop.png') });
+    const bbMark = page.locator('#panel-geometry [data-for="field-bb_drop"]');
+    await bbMark.press('Enter');
+    assert.equal(await page.locator('#field-bb_drop').evaluate(e => e === document.activeElement), true);
+    assert.equal(await bbMark.evaluate(e => e.classList.contains('measure-active')), true);
+    assert.equal(await page.locator('#drawing [data-view-part="dimensions"].panel-measure-active').count(), 1);
     await page.locator('#panel-geometry > summary').press('Space');
     await assertNoOpenPanels(page);
     await openPanel(page, 'panel-geometry', 'Space');
