@@ -239,6 +239,7 @@ async function main() {
     // No dead controls: with every palette open, nothing that needs a CAD
     // toolchain is rendered, while its neighbours are.
     await page.evaluate(() => { for (const panel of document.querySelectorAll(".inspector-section")) panel.open = true; });
+    await page.locator("#frame-topology-advanced > summary").press("Enter");
     for (const selector of CAD_ONLY) {
       if (await page.locator(selector).count() !== 1) throw new Error(`${selector} is not in the page`);
       const display = await page.locator(selector).evaluate((element) => getComputedStyle(element).display);
@@ -419,7 +420,9 @@ async function main() {
     // Tandem study on the open frame: solved by the core, saved as a study
     // document and reopened, all without a host service.
     await page.locator("#panel-topology > summary").click();
-  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
+    if (!await page.locator("#frame-topology-advanced").evaluate(el => el.open)) {
+      await page.locator("#frame-topology-advanced > summary").press("Enter");
+    }
     await page.waitForSelector("#topology-study-tandem:not([disabled])", { timeout: 30000 });
     if (await page.locator("#topology-study-tandem-local").isVisible()) throw new Error("Tandem must not be marked unavailable");
     await page.click("#topology-study-tandem");
