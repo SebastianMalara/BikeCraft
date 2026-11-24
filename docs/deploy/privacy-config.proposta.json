@@ -2,7 +2,7 @@
   "format": "bikecraft-privacy-config-v1",
   "policy": {
     "status": "draft",
-    "version": null,
+    "version": "1.0",
     "updated_at": null,
     "effective_at": null
   },

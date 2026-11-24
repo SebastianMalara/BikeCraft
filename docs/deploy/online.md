@@ -247,6 +247,16 @@ NODE_PATH=… BIKECRAFT_WASM_BINDGEN=… python3 scripts/release_online.py \
 NODE_PATH=… python3 scripts/release_online.py --live-only
 ```
 
+Per usare la [proposta privacy 1.0](privacy-config.proposta.json), aggiungere
+`--privacy-release-date` allo stesso comando. Per esempio,
+`python3 scripts/release_online.py --no-deploy --privacy-release-date`
+prepara una copia della proposta con `updated_at` ed `effective_at` pari al
+giorno UTC di avvio. Per riprodurre la candidata su un’altra macchina,
+passare lo stesso giorno con `--privacy-release-date YYYY-MM-DD`. Le date
+entrano nel bundle prima del calcolo delle impronte. La proposta conserva lo
+stato `draft` e il comando mostra il valore di `hosting.logs_enabled` letto
+dal bundle. Senza il parametro viene usata la configurazione ordinaria.
+
 Il comando ricostruisce sempre il bundle; non offre un'opzione per riusare una
 build precedente. Ricontrolla `HEAD` e albero prima della pubblicazione, e
 confronta l'impronta del bundle dopo le prove e dopo il dry run di wrangler.
