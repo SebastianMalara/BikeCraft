@@ -31,7 +31,7 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 **P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Più lettere separate da una barra indicano varianti diverse. Per la piega si leggono nell’ordine piatta / da corsa. Per i componenti montati sono riportate le lettere osservate a telaio nudo e su assiemi equipaggiati. «Variabile» indica una quota dipendente dalla configurazione selezionata (per esempio la minuteria del freno a pattino). La numerazione dei freni riparte da A per ciascun lato. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità segue il percorso di apertura della scheda o del dialogo.
 
-Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carro configurato. In Topologia l’interasse del telaio speciale sostituisce reach e stack e prende A. Negli editor ogni sezione riparte da A. Il profilo del tubo, la presenza di una stazione e il tipo di attacco del ponticello determinano le quote disponibili e la loro lettera.
+Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carro configurato. Per i foderi orizzontali il limite della corona compare quando il calcolo lo restituisce e segue quello della gomma, se presente. In Topologia l’interasse del telaio speciale sostituisce reach e stack e prende A. Negli editor ogni sezione riparte da A. Il profilo del tubo, la presenza di una stazione e il tipo di attacco del ponticello determinano le quote disponibili e la loro lettera.
 
 ### Dimensioni primarie
 
@@ -483,6 +483,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-seat-stays` | `seat-stay-drop` | BB drop | P | F | Sì |
 | `panel-seat-stays` | `seat-stay-spacing` | Battuta mozzo (OLD) | P | G | Sì |
 | `panel-seat-stays` | `seat-stay-side` | Fodero e lato attivo | P | — | — |
+| `panel-seat-stays` | `seat-stay-edit` | Configura carro posteriore | P | — | — |
 | `panel-seat-stays` | `seat-stay-bridge` | Modifica il ponticello | P | — | — |
 | `panel-seat-stays` | `frame.sectionEdit` | Applica la sezione | P | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear.stay.details` | Foderi e percorso | A | — | — |
@@ -527,8 +528,9 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-chain-stays` | `chain-stay-wall` | Parete (mm) | P | F | Sì |
 | `panel-chain-stays` | `chain-stay-drop` | BB drop | P | G | Sì |
 | `panel-chain-stays` | `chain-stay-tire` | Passaggio gomma · limite inferiore | A | H | Sì |
-| `panel-chain-stays` | `chain-stay-ring` | Passaggio corone al diametro esterno · limite inferiore | A | A | Sì |
+| `panel-chain-stays` | `chain-stay-ring` | Passaggio corone al diametro esterno · limite inferiore | A | H / I | Sì |
 | `panel-chain-stays` | `chain-stay-side` | Fodero e lato attivo | P | — | — |
+| `panel-chain-stays` | `chain-stay-edit` | Configura carro posteriore | P | — | — |
 | `panel-chain-stays` | `chain-stay-bridge` | Modifica il ponticello | P | — | — |
 | `panel-chain-stays` | `frame.sectionEdit` | Applica la sezione | P | — | — |
 | `panel-tubes` | `field-rear_old` | Battuta mozzo (OLD) (mm) | P | A | Sì |

@@ -30,6 +30,7 @@ async function loadProject(page, project) {
 }
 
 async function openView(page) {
+  await page.bringToFront();
   const [child] = await Promise.all([
     page.waitForEvent('popup'), page.locator('#open-detached-drawing').press('Enter'),
   ]);
@@ -41,6 +42,7 @@ async function openView(page) {
 }
 
 async function closeView(child) {
+  await child.bringToFront();
   await child.locator('#detached-close').focus();
   await Promise.all([child.waitForEvent('close'), child.keyboard.press('Enter').catch(() => {})]);
 }
@@ -76,6 +78,7 @@ async function checkSvgSanitization(page) {
 }
 
 async function checkLiveIsolation(first, a, b) {
+  await first.bringToFront();
   assert.equal(await a.locator('#detached-heading').textContent(), 'Vista disegno separata');
   assert.equal(await a.locator('#drawing [data-drag]').count(), 0);
   assert.ok(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -152,6 +155,7 @@ async function main() {
     await loadProject(second, fixture('gravel.json'));
     const a = await openView(first);
     const b = await openView(second);
+    await first.bringToFront();
     await checkSvgSanitization(first);
     await checkLiveIsolation(first, a, b);
     await closeView(a);

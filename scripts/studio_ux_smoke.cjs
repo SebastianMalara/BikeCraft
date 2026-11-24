@@ -7375,6 +7375,7 @@ async function exerciseGeometryReviewEnglish(page) {
 
   await selectView('side');
   await openPanel(page,'panel-tubes','Enter');
+  await expand(page, '#frame-tubes-advanced');
   await page.getByText('Head tube taper',{exact:true}).press('Enter');
   assert.match(await page.locator('#head-taper-help').innerText(),/cylindrical head tube/);
   assert.equal(await page.getByRole('heading',{name:'Bottom bracket',exact:true}).isVisible(),true);
@@ -8854,13 +8855,13 @@ async function exerciseDropoutMiter(page) {
 async function exerciseDropoutFlange(page) {
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
-  await openRearConstruction(page);
   const edit = page.locator('#configure-rear-triangle');
   const editor = page.getByRole('dialog',{name:'Configurazione del carro'});
   const stayDetails = editor.locator('#rear-stay-details');
   const flange = editor.locator('#rear-stay-flange');
   const apply = editor.locator('#rear-apply:enabled');
   const openFlange = async () => {
+    await openRearConstruction(page);
     await edit.press('Enter');
     await apply.waitFor();
     if (!await stayDetails.evaluate(node => node.open)) await stayDetails.locator(':scope > summary').press('Enter');
@@ -8904,6 +8905,7 @@ async function exerciseDropoutFlange(page) {
     await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
     await page.waitForFunction(() => window.__flangeStudyClosed && document.activeElement?.id === 'open-miter');
   };
+  await openPanel(page,'panel-tubes','Enter');
   await entry.press('Enter');
   await dialog.getByLabel('Giunzione').selectOption('chain_left_dropout');
   await compute.press('Enter');
@@ -8919,6 +8921,7 @@ async function exerciseDropoutFlange(page) {
   await editAndReadPreview(page, () => apply.press('Enter'));
   await editor.waitFor({state:'hidden'});
   await page.waitForFunction(() => document.activeElement?.id === 'configure-rear-triangle');
+  await openPanel(page,'panel-tubes','Enter');
   await entry.press('Enter');
   await dialog.getByLabel('Giunzione').selectOption('chain_left_dropout');
   await compute.press('Enter');
