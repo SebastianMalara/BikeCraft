@@ -129,7 +129,7 @@ async function exerciseLaunchers(page, label) {
     'Telaio': ['Topologia del telaio','Dimensioni primarie','Tubi e costruzione','Foderi verticali','Foderi orizzontali'],
     'Guida e seduta': ['Forcella','Serie sterzo','Attacco','Manubrio','Sella','Reggisella'],
     'Ruote e trasmissione': ['Ruote','Trasmissione','Freni'],
-    'Equipaggiamento e progetto': ['Borracce e accessori','Masse e carichi','Ciclista','Progetto'],
+    'Equipaggiamento e progetto': ['Borracce e accessori','Masse e carichi','Ciclista','Progetto e libreria'],
   };
   for (const [name, members] of Object.entries(families)) {
     const group = dock.getByRole('group', {name, exact:true});
@@ -1518,7 +1518,7 @@ async function exerciseCargoEnglish(page, capture = "") {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await language('en');
-  if (!await page.locator('#panel-tubes[open]').count()) await openPanel(page, 'panel-tubes', 'Enter');
+  if (!await page.locator('#panel-accessories[open]').count()) await openPanel(page, 'panel-accessories', 'Enter');
   if (!await page.locator('#accessories-panel[open]').count()) await page.locator('#accessories-panel > summary').press('Enter');
   const section = page.locator('#cargo-panel');
   if (!await section.evaluate(el => el.open)) await section.getByText('Bags and loads', {exact:true}).press('Enter');
@@ -1527,7 +1527,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   await section.getByRole('button', {name:'Configure bag'}).press('Enter');
   const bag = page.getByRole('dialog', {name:'Frame bag'});
   const bagSave = bag.getByRole('button', {name:'Save bag', exact:true});
-  assert.equal(await bag.getByLabel('Width (mm)').evaluate(el => el === document.activeElement), true);
+  assert.equal(await bag.getByLabel('Width (mm)',{exact:true}).evaluate(el => el === document.activeElement), true);
   const generated = await editAndReadPreview(page, () => bagSave.press('Enter'));
   await bag.waitFor({state:'hidden'});
   await section.getByText(/Down tube · At least .* mm of clearance/).waitFor();
@@ -1538,11 +1538,11 @@ async function exerciseCargoEnglish(page, capture = "") {
   const vertices = bag.locator('#bag-points > li');
   assert.equal(await vertices.nth(0).locator('strong').textContent(), 'Vertex 1');
   const vertex = vertices.nth(0);
-  const x = vertex.getByLabel('X forward (mm)');
-  const z = vertex.getByLabel('Z up (mm)');
+  const x = vertex.getByLabel('X forward (mm)',{exact:true});
+  const z = vertex.getByLabel('Z up (mm)',{exact:true});
   const original = [await x.inputValue(), await z.inputValue()];
-  await x.fill(await vertices.nth(1).getByLabel('X forward (mm)').inputValue());
-  await z.fill(await vertices.nth(1).getByLabel('Z up (mm)').inputValue());
+  await x.fill(await vertices.nth(1).getByLabel('X forward (mm)',{exact:true}).inputValue());
+  await z.fill(await vertices.nth(1).getByLabel('Z up (mm)',{exact:true}).inputValue());
   await bagDetails.press('Enter');
   await bagSave.press('Enter');
   const error = bag.getByRole('alert');
@@ -1564,9 +1564,9 @@ async function exerciseCargoEnglish(page, capture = "") {
   await rack.waitFor({state:'hidden'});
   await section.getByRole('button', {name:'Configure load', exact:true}).press('Enter');
   const load = page.getByRole('dialog', {name:'Rack load'});
-  await load.getByLabel('Length (mm)').fill('360');
+  await load.getByLabel('Length (mm)',{exact:true}).fill('360');
   await load.getByText('Offset on the rack deck', {exact:true}).press('Enter');
-  await load.getByLabel('Left offset (mm)').fill('2.5');
+  await load.getByLabel('Left offset (mm)',{exact:true}).fill('2.5');
   const loaded = await editAndReadPreview(page, () => load.getByRole('button', {name:'Save load'}).press('Enter'));
   await load.waitFor({state:'hidden'});
   assert.equal(loaded.document.cargo.rack_load.lateral_mm, 2.5);
@@ -1581,7 +1581,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   const right = page.getByRole('dialog', {name:'Right pannier'});
   const rightDetails = right.getByText('Position relative to the rack deck', {exact:true});
   await rightDetails.press('Enter');
-  const gap = right.getByLabel('Gap from deck edge (mm)');
+  const gap = right.getByLabel('Gap from deck edge (mm)',{exact:true});
   await gap.fill('121');
   await rightDetails.press('Enter');
   const rightSave = right.getByRole('button', {name:'Save pannier'});
@@ -1589,7 +1589,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   assert.equal(await gap.isVisible(), true);
   assert.equal(await gap.inputValue(), '121');
   await gap.fill('12');
-  await right.getByLabel('Forward offset (mm)').fill('65.5');
+  await right.getByLabel('Forward offset (mm)',{exact:true}).fill('65.5');
   await editAndReadPreview(page, () => rightSave.press('Enter'));
   await right.waitFor({state:'hidden'});
   await panniers.getByText(/Shoe clearance not evaluated/).waitFor();
@@ -1597,7 +1597,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   const left = page.getByRole('dialog', {name:'Left pannier'});
   await left.getByRole('button', {name:'Copy dimensions from the other side'}).press('Enter');
   await left.getByText('Position relative to the rack deck', {exact:true}).press('Enter');
-  assert.equal(await left.getByLabel('Forward offset (mm)').inputValue(), '65.5');
+  assert.equal(await left.getByLabel('Forward offset (mm)',{exact:true}).inputValue(), '65.5');
   await assertNoHorizontalOverflow(page);
   assert.equal(await left.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
   const paired = await editAndReadPreview(page, () => left.getByRole('button', {name:'Save pannier'}).press('Enter'));
@@ -1616,8 +1616,7 @@ async function exerciseCargoEnglish(page, capture = "") {
 }
 
 async function exercisePanniers(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#cargo-panel > summary').press('Enter');
   const section = page.locator('#panniers-panel');
   await section.locator(':scope > summary').press('Enter');
@@ -1631,17 +1630,17 @@ async function exercisePanniers(page) {
   await rightEntry.press('Enter');
   const right = page.locator('#pannier-right-dialog');
   const save = right.getByRole('button', {name:'Salva borsa laterale'});
-  assert.equal(await right.getByLabel('Lunghezza (mm)').evaluate(el => el === document.activeElement), true);
+  assert.equal(await right.getByLabel('Lunghezza (mm)',{exact:true}).evaluate(el => el === document.activeElement), true);
   const advanced = right.locator('summary');
   await advanced.press('Enter');
-  const gap = right.getByLabel('Distanza dal bordo (mm)');
+  const gap = right.getByLabel('Distanza dal bordo (mm)',{exact:true});
   await gap.fill('121');
   await advanced.press('Enter');
   await save.press('Enter');
   assert.equal(await gap.isVisible(), true);
   assert.equal(await gap.inputValue(), '121');
   await gap.fill('12');
-  await right.getByLabel('Spostamento avanti (mm)').fill('65');
+  await right.getByLabel('Spostamento avanti (mm)',{exact:true}).fill('65');
   await editAndReadPreview(page, () => save.press('Enter'));
   await right.waitFor({state:'hidden'});
   await section.getByText(/Scarpa non valutata/).waitFor();
@@ -1650,7 +1649,7 @@ async function exercisePanniers(page) {
   const left = page.locator('#pannier-left-dialog');
   await left.getByRole('button', {name:'Copia misure dall’altro lato'}).press('Enter');
   await left.locator('summary').press('Enter');
-  assert.equal(await left.getByLabel('Spostamento avanti (mm)').inputValue(), '65');
+  assert.equal(await left.getByLabel('Spostamento avanti (mm)',{exact:true}).inputValue(), '65');
   await assertNoHorizontalOverflow(page);
   await left.screenshot({path:path.join(artifacts, 'bikecraft-ux-pannier-mobile.png')});
   const pair = await editAndReadPreview(page, () => left.getByRole('button',{name:'Salva borsa laterale'}).press('Enter'));
@@ -1687,8 +1686,7 @@ async function exercisePanniers(page) {
 }
 
 async function exerciseCargo(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cargo-panel');
   await section.locator(':scope > summary').press('Enter');
   const bagEntry = page.locator('#frame-bag-open');
@@ -1700,7 +1698,7 @@ async function exerciseCargo(page) {
   await bagEntry.press('Enter');
   const bag = page.locator('#frame-bag-dialog');
   const save = bag.getByRole('button', {name:'Salva borsa'});
-  assert.equal(await bag.getByLabel('Larghezza (mm)').evaluate(el => el === document.activeElement), true);
+  assert.equal(await bag.getByLabel('Larghezza (mm)',{exact:true}).evaluate(el => el === document.activeElement), true);
   const initial = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(initial.document.cargo.frame_bag.width_mm, 64);
   await bag.waitFor({state:'hidden'});
@@ -1732,7 +1730,7 @@ async function exerciseCargo(page) {
   await bag.locator('summary').press('Enter');
   assert.equal(await area.inputValue(),'75');
   await area.fill('');
-  const lower = bag.getByLabel('Spostamento in alto (mm)');
+  const lower = bag.getByLabel('Spostamento in alto (mm)',{exact:true});
   await lower.fill('-24');
   const shifted = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(shifted.document.cargo.frame_bag.offset_z_mm, -24);
@@ -1759,11 +1757,11 @@ async function exerciseCargo(page) {
   await assertNoHorizontalOverflow(page);
   await bag.screenshot({path:path.join(artifacts, 'bikecraft-ux-cargo-mobile.png')});
   const points = bag.locator('#bag-points li');
-  const x1 = points.nth(0).getByLabel('X avanti (mm)');
-  const z1 = points.nth(0).getByLabel('Z in alto (mm)');
+  const x1 = points.nth(0).getByLabel('X avanti (mm)',{exact:true});
+  const z1 = points.nth(0).getByLabel('Z in alto (mm)',{exact:true});
   const original = [await x1.inputValue(), await z1.inputValue()];
-  await x1.fill(await points.nth(1).getByLabel('X avanti (mm)').inputValue());
-  await z1.fill(await points.nth(1).getByLabel('Z in alto (mm)').inputValue());
+  await x1.fill(await points.nth(1).getByLabel('X avanti (mm)',{exact:true}).inputValue());
+  await z1.fill(await points.nth(1).getByLabel('Z in alto (mm)',{exact:true}).inputValue());
   await save.press('Enter');
   await bag.getByRole('alert').getByText(/contorno convesso/).waitFor();
   await x1.fill(original[0]);
@@ -1778,7 +1776,7 @@ async function exerciseCargo(page) {
   await rack.waitFor({state:'hidden'});
   await loadEntry.press('Enter');
   const load = page.locator('#rack-load-dialog');
-  await load.getByLabel('Lunghezza (mm)').fill('360');
+  await load.getByLabel('Lunghezza (mm)',{exact:true}).fill('360');
   const loaded = await editAndReadPreview(page, () => load.getByRole('button',{name:'Salva carico'}).press('Enter'));
   assert.equal(loaded.document.cargo.rack_load.length_mm, 360);
   await load.waitFor({state:'hidden'});
@@ -1806,8 +1804,7 @@ async function exerciseCableSteering(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cables.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
   }));
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#cable-panel > summary').press('Enter');
   const entry = page.locator('#cable-steering-open');
   await entry.press('Enter');
@@ -1870,7 +1867,7 @@ async function exerciseCableSteering(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cable-failed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(allFailed)),
   }));
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   if (await page.locator('#accessories-panel').getAttribute('open') === null) await page.locator('#accessories-panel > summary').press('Enter');
   if (await page.locator('#cable-panel').getAttribute('open') === null) await page.locator('#cable-panel > summary').press('Enter');
   await entry.press('Enter');
@@ -1893,8 +1890,7 @@ async function exerciseCableBottleClearance(page) {
   const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'cable-bottles.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(fixture.document)),
   }));
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
   await page.locator('#cable-panel > summary').press('Enter');
   await page.locator('#cable-steering-open').press('Enter');
   const dialog = page.locator('#cable-steering-dialog');
@@ -1956,8 +1952,7 @@ async function exerciseCablesEnglish(page, capture = "") {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await language('en');
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cable-panel');
   await section.getByText('Cable guides and routes', {exact:true}).press('Enter');
   const guideDialog = page.getByRole('dialog', {name:'Cable guide or port'});
@@ -1966,7 +1961,7 @@ async function exerciseCablesEnglish(page, capture = "") {
   const kind = guideDialog.getByLabel('Type');
   assert.equal(await kind.evaluate(el => el === document.activeElement), true);
   assert.equal(await guideDialog.getByLabel('Tube', {exact:true}).locator('option:checked').textContent(), 'Down tube');
-  await guideDialog.getByLabel('Distance along tube (mm)').fill('132.5');
+  await guideDialog.getByLabel('Distance along tube (mm)',{exact:true}).fill('132.5');
   const guideDetails = guideDialog.getByText('Orientation and dimensions', {exact:true});
   await guideDetails.press('Space');
   const channels = guideDialog.getByLabel('Channels', {exact:true});
@@ -1991,9 +1986,9 @@ async function exerciseCablesEnglish(page, capture = "") {
   await points.nth(0).getByLabel('Reference').selectOption({label:'Guide channel'});
   assert.equal(await points.nth(0).getByLabel('Guide', {exact:true}).locator('option:checked').textContent(), 'External guide · guida-1');
   await points.nth(0).getByLabel('Channel', {exact:true}).selectOption('2');
-  await points.nth(1).getByLabel('X forward (mm)').fill('210');
-  await points.nth(1).getByLabel('Y left (mm)').fill('-80.5');
-  await points.nth(1).getByLabel('Z up (mm)').fill('185');
+  await points.nth(1).getByLabel('X forward (mm)',{exact:true}).fill('210');
+  await points.nth(1).getByLabel('Y left (mm)',{exact:true}).fill('-80.5');
+  await points.nth(1).getByLabel('Z up (mm)',{exact:true}).fill('185');
   const routeDetails = routeDialog.getByText('Diameter and bend radius', {exact:true});
   await routeDetails.press('Enter');
   const diameter = routeDialog.getByLabel('Diameter (mm)', {exact:true});
@@ -2033,8 +2028,7 @@ async function exerciseCablesEnglish(page, capture = "") {
 }
 
 async function exerciseCables(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#cable-panel');
   await section.locator(':scope > summary').press('Enter');
   const guideDialog = page.locator('#cable-guide-dialog');
@@ -2071,9 +2065,9 @@ async function exerciseCables(page) {
   const points = routeDialog.locator('#cable-waypoints > li');
   await points.nth(0).getByLabel('Riferimento').selectOption('guide');
   await points.nth(0).getByLabel('Canale', {exact:true}).selectOption('4');
-  await points.nth(1).getByLabel('X avanti (mm)').fill('200');
-  await points.nth(1).getByLabel('Y a sinistra (mm)').fill('-80');
-  await points.nth(1).getByLabel('Z in alto (mm)').fill('180');
+  await points.nth(1).getByLabel('X avanti (mm)',{exact:true}).fill('200');
+  await points.nth(1).getByLabel('Y a sinistra (mm)',{exact:true}).fill('-80');
+  await points.nth(1).getByLabel('Z in alto (mm)',{exact:true}).fill('180');
   await assertNoHorizontalOverflow(page);
   await routeDialog.screenshot({path: path.join(artifacts,'bikecraft-ux-cables-mobile.png')});
   const route = await editAndReadPreview(page, () => routeDialog.getByRole('button', {name:'Salva percorso'}).press('Enter'));
@@ -2098,9 +2092,8 @@ async function exerciseCables(page) {
 }
 
 async function exerciseRack(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const fender = page.locator('#fender-dialog');
   await section.getByRole('button', {name: 'Parafango posteriore', exact: true}).press('Enter');
   await editAndReadPreview(page, () => fender.getByRole('button', {name: 'Salva parafango'}).press('Enter'));
@@ -2109,11 +2102,11 @@ async function exerciseRack(page) {
   await entry.press('Enter');
   const editor = page.locator('#rack-dialog');
   const save = editor.getByRole('button', {name: 'Salva portapacchi'});
-  const height = editor.getByLabel('Altezza dall’asse (mm)');
+  const height = editor.getByLabel('Altezza dall’asse (mm)',{exact:true});
   assert.equal(await height.evaluate((el) => el === document.activeElement), true);
   const advanced = editor.locator('summary');
   await advanced.press('Enter');
-  const rods = editor.getByLabel('Diametro aste (mm)');
+  const rods = editor.getByLabel('Diametro aste (mm)',{exact:true});
   await rods.fill('4');
   await advanced.press('Enter');
   await save.press('Enter');
@@ -2162,14 +2155,13 @@ async function exerciseRack(page) {
 }
 
 async function exercisePump(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const entry = page.locator('#pump-open');
   await entry.press('Enter');
   const editor = page.locator('#pump-dialog');
   const save = editor.getByRole('button', {name: 'Salva pompa'});
-  const compression = editor.getByLabel('Compressione montata (mm)');
+  const compression = editor.getByLabel('Compressione montata (mm)',{exact:true});
   await compression.fill('40');
   await save.press('Enter');
   await editor.getByText(/La compressione deve rientrare/).waitFor();
@@ -2185,10 +2177,10 @@ async function exercisePump(page) {
   await page.locator('[data-pump-part="barrel"] polygon').click();
   await editor.waitFor();
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel('Corsa disponibile (mm)').fill('80');
+  await editor.getByLabel('Corsa disponibile (mm)',{exact:true}).fill('80');
   await compression.fill('80');
-  await editor.getByLabel('Offset dalla superficie (mm)').fill('25');
-  await editor.getByLabel('Inclinazione rispetto al tubo (°)').fill('-4');
+  await editor.getByLabel('Offset dalla superficie (mm)',{exact:true}).fill('25');
+  await editor.getByLabel('Inclinazione rispetto al tubo (°)',{exact:true}).fill('-4');
   const edited = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(edited.document.pump.travel_mm, 80);
   await section.getByText(/Montata · Almeno/).waitFor();
@@ -2215,22 +2207,21 @@ async function exercisePump(page) {
 }
 
 async function exerciseFenders(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const front = section.getByRole('button', {name: 'Parafango anteriore', exact: true});
   await front.press('Enter');
   const editor = page.locator('#fender-dialog');
   const save = editor.getByRole('button', {name: 'Salva parafango'});
-  const gap = editor.getByLabel('Luce sopra il battistrada (mm)');
-  const arc = editor.getByLabel('Ampiezza arco (°)');
+  const gap = editor.getByLabel('Luce sopra il battistrada (mm)',{exact:true});
+  const arc = editor.getByLabel('Ampiezza arco (°)',{exact:true});
   assert.equal(await gap.evaluate((el) => el === document.activeElement), true);
   await editor.locator('summary').press('Enter');
   await editor.getByRole('checkbox', {name: 'Aggiungi due aste di studio'}).press('Space');
   await arc.fill('50');
   await save.press('Enter');
   await editor.getByText(/L’asta deve incontrare il parafango/).waitFor();
-  const anchor = editor.getByLabel('Angolo di contatto (°)');
+  const anchor = editor.getByLabel('Angolo di contatto (°)',{exact:true});
   assert.equal(await anchor.evaluate((el) => el === document.activeElement), true);
   await anchor.fill('65');
   const saved = await editAndReadPreview(page, () => save.press('Enter'));
@@ -2242,7 +2233,7 @@ async function exerciseFenders(page) {
   const rear = section.getByRole('button', {name: 'Parafango posteriore', exact: true});
   await rear.press('Enter');
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel(/Raggio interno fisso/).fill('320');
+  await editor.getByRole('spinbutton',{name:/Raggio interno fisso/}).fill('320');
   assert.equal(await gap.isDisabled(), true);
   await editor.getByText(/Il raggio fisso sostituisce la luce/).waitFor();
   const both = await editAndReadPreview(page, () => save.press('Enter'));
@@ -2283,12 +2274,11 @@ async function exerciseAccessoriesEnglish(page) {
     await page.locator('#preferences-dialog').waitFor({state:'hidden'});
   };
   await changeLanguage('en');
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-accessories','Enter');
   const section = page.locator('#accessories-panel');
-  await section.getByText('Mounts and accessories',{exact:true}).press('Enter');
   await section.getByRole('button',{name:'Add mount',exact:true}).press('Enter');
   const mount = page.getByRole('dialog',{name:'Add tube mount'});
-  const position = mount.getByLabel('Distance to first boss (mm)');
+  const position = mount.getByLabel('Distance to first boss (mm)',{exact:true});
   const saveMount = mount.getByRole('button',{name:'Save mount'});
   await position.fill('2000');
   await saveMount.press('Enter');
@@ -2310,7 +2300,7 @@ async function exerciseAccessoriesEnglish(page) {
 
   await section.getByRole('button',{name:'Configure pump'}).press('Enter');
   const pump = page.getByRole('dialog',{name:'Frame pump'});
-  const compression = pump.getByLabel('Installed compression (mm)');
+  const compression = pump.getByLabel('Installed compression (mm)',{exact:true});
   const savePump = pump.getByRole('button',{name:'Save pump'});
   await compression.fill('40');
   await savePump.press('Enter');
@@ -2327,7 +2317,7 @@ async function exerciseAccessoriesEnglish(page) {
   const details = rack.getByText('Mounts, stays and tilt',{exact:true});
   const saveRack = rack.getByRole('button',{name:'Save rack'});
   await details.press('Enter');
-  const rods = rack.getByLabel('Stay diameter (mm)');
+  const rods = rack.getByLabel('Stay diameter (mm)',{exact:true});
   await rods.fill('4');
   await details.press('Enter');
   await saveRack.press('Enter');
@@ -2350,9 +2340,8 @@ async function exerciseAccessoriesEnglish(page) {
 }
 
 async function exerciseBossAccess(page, label = 'mobile') {
-  await openPanel(page,'panel-tubes','Enter');
+  await openPanel(page,'panel-accessories','Enter');
   const attachments = page.locator('#accessories-panel');
-  await attachments.locator(':scope > summary').press('Enter');
   const study = page.locator('#boss-access');
   const disclosure = study.getByText('Accesso ai boss',{exact:true});
   const run = study.getByRole('button',{name:'Calcola accesso'});
@@ -2372,7 +2361,7 @@ async function exerciseBossAccess(page, label = 'mobile') {
     name:'boss-access.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
   }));
   const revealStudy = async () => {
-    if (await page.locator('#panel-tubes').getAttribute('open') === null) await openPanel(page,'panel-tubes','Enter');
+    if (await page.locator('#panel-accessories').getAttribute('open') === null) await openPanel(page,'panel-accessories','Enter');
     if (await attachments.getAttribute('open') === null) await attachments.locator(':scope > summary').press('Enter');
     if (await study.getAttribute('open') === null) await disclosure.press('Enter');
   };
@@ -2545,13 +2534,12 @@ async function exerciseBossAccess(page, label = 'mobile') {
 }
 
 async function exerciseAccessories(page) {
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   const section = page.locator('#accessories-panel');
-  await section.locator(':scope > summary').press('Enter');
   const add = section.getByRole('button', {name: 'Aggiungi attacco'});
   await add.press('Enter');
   const editor = page.locator('#accessory-dialog');
-  const position = editor.getByLabel('Distanza al primo boss (mm)');
+  const position = editor.getByLabel('Distanza al primo boss (mm)',{exact:true});
   const save = editor.getByRole('button', {name: 'Salva attacco'});
   await position.fill('2000');
   await save.press('Enter');
@@ -2568,7 +2556,7 @@ async function exerciseAccessories(page) {
   await page.locator('[data-accessory-part="attacco-1_bottle"] polygon').click();
   await editor.getByRole('heading', {name: /Modifica attacco/}).waitFor();
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel('Diametro borraccia (mm)').fill('82');
+  await editor.getByLabel('Diametro borraccia (mm)',{exact:true}).fill('82');
   const revised = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(revised.document.accessories[0].bottle_diameter_mm, 82);
 
@@ -4020,7 +4008,7 @@ async function exerciseProjectChecks(page) {
   await fender.press('Enter');
   const editor = page.locator('#fender-dialog');
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel(/Raggio interno fisso/).fill('');
+  await editor.getByRole('spinbutton',{name:/Raggio interno fisso/}).fill('');
   const corrected = await editAndReadPreview(page, () => editor.getByRole('button', {name:'Salva parafango'}).press('Enter'));
   await openPanel(page, 'panel-project', 'Enter');
   assert.equal(await summary.innerText(), 'Controlli da rivedere (1)');
@@ -4229,6 +4217,7 @@ async function exerciseProjectTemplates(page) {
     if (await page.locator('#panel-project').getAttribute('open') === null) {
       await openPanel(page,'panel-project','Enter');
     }
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
   };
   await open();
@@ -4296,6 +4285,7 @@ async function exerciseRiderTemplate(page) {
   const kind = dialog.getByLabel('Che cosa vuoi salvare?');
   const openDialog = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4359,6 +4349,7 @@ async function exerciseSheetTemplate(page) {
   const dialog = page.getByRole('dialog',{name:'Template riutilizzabili'});
   const openTemplates = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4445,6 +4436,7 @@ async function exerciseVisibilityTemplate(page) {
   const apply = dialog.getByRole('button',{name:'Applica template'});
   const openTemplates = async () => {
     if (!await page.locator('#panel-project[open]').count()) await openPanel(page,'panel-project','Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-project-templates) > summary').press('Enter');
     await entry.press('Enter');
     await dialog.waitFor();
   };
@@ -4527,6 +4519,7 @@ async function exerciseVisibilityTemplate(page) {
 async function exerciseAppearance(page) {
   await openPanel(page,'panel-project','Enter');
   const entry = page.locator('#open-frame-appearance');
+  if (!await entry.isVisible()) await page.locator('#panel-project .advanced-controls:has(#open-frame-appearance) > summary').press('Enter');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Colori e decal'});
   assert.equal(await dialog.locator(':focus').getAttribute('id'),'appearance-base-on');
@@ -6129,14 +6122,14 @@ async function exerciseMassSupport(page) {
   assert.equal(await entry.evaluate(node => node === document.activeElement),true);
   assert.equal(bounded.mass_properties.ground_support.status,'bounded');
   assert.equal(bounded.mass_properties.ground_loads.front_load_N,initial.mass_properties.ground_loads.front_load_N);
-  assert.match(await analysis.getByRole('status').textContent(),/Interasse a terra da .*Quote del banco/);
+  assert.match(await analysis.locator('#mass-support-status[role=status]').textContent(),/Interasse a terra da .*Quote del banco/);
 
   await entry.press('Enter');
   await dialog.locator('[name=front_radius]').fill('500');
   const invalid = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(invalid.mass_properties.ground_loads.front_load_interval_N,null);
   assert.equal(invalid.mass_properties.ground_support.status,'indeterminate');
-  assert.match(await analysis.getByRole('status').textContent(),/raggio a zero/);
+  assert.match(await analysis.locator('#mass-support-status[role=status]').textContent(),/raggio a zero/);
   await entry.press('Enter');
   const cleared = await editAndReadPreview(page,
     () => dialog.getByRole('button',{name:'Rimuovi tolleranze'}).press('Enter'));
@@ -6176,7 +6169,7 @@ async function exerciseMassEnglish(page) {
   assert.equal(edited.document.mass_properties.components.frame.mass_g,2200.5);
   assert.equal(await item.inputValue(),'inventory:frame');
   await page.getByText('Centre of mass and ground reactions',{exact:true}).press('Enter');
-  await page.getByText('Front reaction',{exact:true}).waitFor();
+  await page.getByRole('status',{name:'Front reaction',exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);
   await page.getByText('Parts list reports',{exact:true}).press('Enter');
   const [report] = await Promise.all([page.waitForEvent('download'),
@@ -9629,8 +9622,7 @@ async function exerciseBbShellTopology(page) {
 async function exerciseOptionalDownTube(page) {
   const road = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
   await page.locator('#cargo-panel > summary').press('Enter');
   const bag = page.locator('#frame-bag-dialog');
   const saveBag = bag.getByRole('button',{name:'Salva borsa'});
@@ -9659,7 +9651,7 @@ async function exerciseOptionalDownTube(page) {
   await dialog.getByRole('alert').filter({hasText:'salva una sagoma personalizzata in Posizione e sagoma'}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),withBag.document);
   await page.keyboard.press('Escape');
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openPanel(page, 'panel-accessories', 'Enter');
   await page.locator('#frame-bag-open').click();
   await bag.locator('summary').press('Enter');
   await bag.getByLabel('Usa una sagoma personalizzata').check();
@@ -10212,8 +10204,7 @@ async function exerciseAvailableTubeHosts(page) {
   }));
   assert.equal(loaded.effective_geometry.topology.omit_down_tube,true);
   assert.equal(loaded.effective_geometry.topology.omit_top_tube,true);
-  await openPanel(page,'panel-tubes','Enter');
-  await page.locator('#accessories-panel > summary').press('Enter');
+  await openPanel(page,'panel-accessories','Enter');
 
   await page.locator('#accessory-new').press('Enter');
   const accessory = page.locator('#accessory-dialog');

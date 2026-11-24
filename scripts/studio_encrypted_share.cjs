@@ -29,6 +29,7 @@ async function exercise(page, context) {
   await page.goto(base); await page.waitForFunction(()=>!document.querySelector('#save').disabled && window.__sharePreview);
   await context.setOffline(true);
   const summary=page.locator('#panel-project > summary');await summary.press('Enter');
+  if (!await page.locator('#open-encrypted-share').isVisible()) await page.locator('#panel-project details:has(#open-encrypted-share) > summary').press('Enter');
   await page.locator('#open-encrypted-share').press('Enter');
   const dialog=page.getByRole('dialog',{name:'Condivisione cifrata'});
   await dialog.waitFor();

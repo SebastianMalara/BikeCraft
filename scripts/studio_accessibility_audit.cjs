@@ -50,6 +50,13 @@ async function main() {
         await close(dialog);
       };
       await record('editor');
+      for (const name of ['accessories','mass','rider','project']) {
+        const summary = page.locator('#panel-' + name + ' > summary');
+        await summary.press('Enter');
+        await page.locator('#panel-' + name + '.palette-front[open]').waitFor();
+        await record(name + '-card');
+        await summary.press('Enter');
+      }
       await page.locator('#panel-geometry > summary').press('Enter');
       await page.locator('[data-for="field-reach"]').focus();
       await record('primary-dimensions');

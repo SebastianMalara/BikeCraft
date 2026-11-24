@@ -2,7 +2,7 @@
 
 La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. **Dimensioni primarie** e **Manubrio** hanno lo schema quotato. Manubrio riunisce per ora piega, attacco, serie sterzo e forcella. A telaio nudo espone le quote della forcella e il comando per montare l’avantreno. In un assieme mostra i campi della parte selezionata e del tipo di piega effettivo.
 
-Otto voci conservano i controlli e i dialoghi precedenti. Gli otto ingressi temporanei (due foderi, forcella, serie sterzo, attacco, reggisella, freni e accessori) contengono un pulsante che porta ai controlli nella scheda attuale. L’inventario sotto assegna loro una destinazione per il lavoro successivo. Topologia e telai speciali, Masse e carichi e Tubi e costruzione conservano compiti distinti, tra cui gli studi su documenti separati e le lavorazioni.
+Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. I sette ingressi temporanei (due foderi, forcella, serie sterzo, attacco, reggisella e freni) contengono un pulsante che porta ai controlli nella scheda attuale. L’inventario sotto assegna loro una destinazione per il lavoro successivo. Topologia e telai speciali, Masse e carichi e Tubi e costruzione conservano compiti distinti, tra cui gli studi su documenti separati e le lavorazioni.
 
 ## Come aggiungere una scheda
 
@@ -29,7 +29,7 @@ Otto voci conservano i controlli e i dialoghi precedenti. Gli otto ingressi temp
 
 Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica la palette o il dialogo di partenza, la seconda usa ID, nome del campo o chiave del controllo. I controlli ripetuti per ruota, lato o istanza condividono il modello di riga. Le opzioni di uno stesso selettore sono un solo controllo. I dialoghi aperti dalle schede conservano applicazione, annullamento e convalida locali.
 
-**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Due lettere separate da una barra indicano variante piatta e da corsa. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
+**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Due lettere separate da una barra indicano variante piatta e da corsa. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
 
 ### Dimensioni primarie
 
@@ -852,53 +852,53 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-tubes` | `fender-rear` | Parafango posteriore | P | — | — |
 | `panel-tubes` | `pump-open` | Configura pompa | P | — | — |
 | `panel-tubes` | `rack-open` | Configura portapacchi | P | — | — |
-| `rack-dialog` | `deck_height_mm` | Altezza dall’asse (mm) | A | — | — |
-| `rack-dialog` | `deck_offset_mm` | Posizione avanti dall’asse (mm) | A | — | — |
-| `rack-dialog` | `deck_length_mm` | Lunghezza piattaforma (mm) | A | — | — |
-| `rack-dialog` | `deck_width_mm` | Larghezza piattaforma (mm) | A | — | — |
+| `rack-dialog` | `deck_height_mm` | Altezza dall’asse (mm) | A | A | Sì |
+| `rack-dialog` | `deck_offset_mm` | Posizione avanti dall’asse (mm) | A | B | Sì |
+| `rack-dialog` | `deck_length_mm` | Lunghezza piattaforma (mm) | A | C | Sì |
+| `rack-dialog` | `deck_width_mm` | Larghezza piattaforma (mm) | A | D | Sì |
 | `rack-dialog` | `rack.details` | Attacchi, aste e inclinazione | A | — | — |
 | `rack-dialog` | `lower_reference` | Riferimento attacchi inferiori | A | — | — |
-| `rack-dialog` | `lower_radius_mm` | Raggio attacco inferiore (mm) | A | — | — |
-| `rack-dialog` | `lower_angle_deg` | Angolo attacco inferiore (°) | A | — | — |
-| `rack-dialog` | `lower_outboard_mm` | Offset esterno inferiore (mm) | A | — | — |
-| `rack-dialog` | `upper_fraction` | Posizione attacchi sui foderi (%) | A | — | — |
-| `rack-dialog` | `upper_outboard_mm` | Offset esterno superiore (mm) | A | — | — |
-| `rack-dialog` | `rod_diameter_mm` | Diametro aste (mm) | A | — | — |
-| `rack-dialog` | `deck_thickness_mm` | Spessore piattaforma (mm) | A | — | — |
-| `rack-dialog` | `deck_pitch_deg` | Inclinazione dal suolo (°) | A | — | — |
+| `rack-dialog` | `lower_radius_mm` | Raggio attacco inferiore (mm) | A | E | Sì |
+| `rack-dialog` | `lower_angle_deg` | Angolo attacco inferiore (°) | A | F | Sì |
+| `rack-dialog` | `lower_outboard_mm` | Offset esterno inferiore (mm) | A | G | Sì |
+| `rack-dialog` | `upper_fraction` | Posizione attacchi sui foderi (%) | A | H | Sì |
+| `rack-dialog` | `upper_outboard_mm` | Offset esterno superiore (mm) | A | I | Sì |
+| `rack-dialog` | `rod_diameter_mm` | Diametro aste (mm) | A | J | Sì |
+| `rack-dialog` | `deck_thickness_mm` | Spessore piattaforma (mm) | A | K | Sì |
+| `rack-dialog` | `deck_pitch_deg` | Inclinazione dal suolo (°) | A | L | Sì |
 | `rack-dialog` | `rack-remove` | Rimuovi portapacchi | A | — | — |
 | `rack-dialog` | `rack-close` | Annulla | A | — | — |
 | `rack-dialog` | `rack-save` | Salva portapacchi | A | — | — |
 | `pump-dialog` | `tube` | Tubo | A | — | — |
 | `pump-dialog` | `reference` | Misura da | A | — | — |
-| `pump-dialog` | `distance_mm` | Distanza dall’estremità (mm) | A | — | — |
-| `pump-dialog` | `offset_mm` | Offset dalla superficie (mm) | A | — | — |
-| `pump-dialog` | `extended_length_mm` | Lunghezza estesa (mm) | A | — | — |
-| `pump-dialog` | `compression_mm` | Compressione montata (mm) | A | — | — |
+| `pump-dialog` | `distance_mm` | Distanza dall’estremità (mm) | A | A | Sì |
+| `pump-dialog` | `offset_mm` | Offset dalla superficie (mm) | A | B | Sì |
+| `pump-dialog` | `extended_length_mm` | Lunghezza estesa (mm) | A | C | Sì |
+| `pump-dialog` | `compression_mm` | Compressione montata (mm) | A | D | Sì |
 | `pump-dialog` | `pump.details` | Corsa, diametro e orientamento | A | — | — |
-| `pump-dialog` | `travel_mm` | Corsa disponibile (mm) | A | — | — |
-| `pump-dialog` | `barrel_diameter_mm` | Diametro corpo (mm) | A | — | — |
-| `pump-dialog` | `clock_deg` | Rotazione attorno al tubo (°) | A | — | — |
-| `pump-dialog` | `tilt_deg` | Inclinazione rispetto al tubo (°) | A | — | — |
-| `pump-dialog` | `head_roll_deg` | Rotazione della testa (°) | A | — | — |
+| `pump-dialog` | `travel_mm` | Corsa disponibile (mm) | A | E | Sì |
+| `pump-dialog` | `barrel_diameter_mm` | Diametro corpo (mm) | A | F | Sì |
+| `pump-dialog` | `clock_deg` | Rotazione attorno al tubo (°) | A | G | Sì |
+| `pump-dialog` | `tilt_deg` | Inclinazione rispetto al tubo (°) | A | H | Sì |
+| `pump-dialog` | `head_roll_deg` | Rotazione della testa (°) | A | I | Sì |
 | `pump-dialog` | `head_at_anchor` | Testa all’estremità di riferimento | A | — | — |
 | `pump-dialog` | `pump-remove` | Rimuovi pompa | A | — | — |
 | `pump-dialog` | `pump-close` | Annulla | A | — | — |
 | `pump-dialog` | `pump-save` | Salva pompa | A | — | — |
-| `fender-dialog` | `gap_mm` | Luce sopra il battistrada (mm) | A | — | — |
-| `fender-dialog` | `inner_width_mm` | Larghezza interna (mm) | A | — | — |
-| `fender-dialog` | `start_deg` | Inizio arco (°) | A | — | — |
-| `fender-dialog` | `sweep_deg` | Ampiezza arco (°) | A | — | — |
+| `fender-dialog` | `gap_mm` | Luce sopra il battistrada (mm) | A | A | Sì |
+| `fender-dialog` | `inner_width_mm` | Larghezza interna (mm) | A | B | Sì |
+| `fender-dialog` | `start_deg` | Inizio arco (°) | A | C | Sì |
+| `fender-dialog` | `sweep_deg` | Ampiezza arco (°) | A | D | Sì |
 | `fender-dialog` | `fender.details` | Profilo e aste | A | — | — |
-| `fender-dialog` | `lip_depth_mm` | Profondità bordi (mm) | A | — | — |
-| `fender-dialog` | `fixed_inner_radius_mm` | Raggio interno fisso (mm, facoltativo) | A | — | — |
-| `fender-dialog` | `thickness_mm` | Spessore (mm) | A | — | — |
+| `fender-dialog` | `lip_depth_mm` | Profondità bordi (mm) | A | E | Sì |
+| `fender-dialog` | `fixed_inner_radius_mm` | Raggio interno fisso (mm, facoltativo) | A | F | Sì |
+| `fender-dialog` | `thickness_mm` | Spessore (mm) | A | G | Sì |
 | `fender-dialog` | `with_stays` | Aggiungi due aste di studio | A | — | — |
-| `fender-dialog` | `angle_deg` | Angolo di contatto (°) | A | — | — |
-| `fender-dialog` | `diameter_mm` | Diametro asta (mm) | A | — | — |
-| `fender-dialog` | `eyelet_x_mm` | Occhiello avanti dall’asse (mm) | A | — | — |
-| `fender-dialog` | `eyelet_z_mm` | Occhiello sopra l’asse (mm) | A | — | — |
-| `fender-dialog` | `eyelet_outboard_mm` | Occhiello oltre il mozzo (mm) | A | — | — |
+| `fender-dialog` | `angle_deg` | Angolo di contatto (°) | A | H | Sì |
+| `fender-dialog` | `diameter_mm` | Diametro asta (mm) | A | I | Sì |
+| `fender-dialog` | `eyelet_x_mm` | Occhiello avanti dall’asse (mm) | A | J | Sì |
+| `fender-dialog` | `eyelet_z_mm` | Occhiello sopra l’asse (mm) | A | K | Sì |
+| `fender-dialog` | `eyelet_outboard_mm` | Occhiello oltre il mozzo (mm) | A | L | Sì |
 | `fender-dialog` | `fender-remove` | Rimuovi parafango | A | — | — |
 | `fender-dialog` | `fender-close` | Annulla | A | — | — |
 | `fender-dialog` | `fender-save` | Salva parafango | A | — | — |
@@ -906,35 +906,35 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `accessory-dialog` | `equipment` | Equipaggiamento | A | — | — |
 | `accessory-dialog` | `count` | Boss | A | — | — |
 | `accessory-dialog` | `reference` | Misura da | A | — | — |
-| `accessory-dialog` | `distance_mm` | Distanza al primo boss (mm) | A | — | — |
-| `accessory-dialog` | `clock_deg` | Rotazione sul tubo (°) | A | — | — |
+| `accessory-dialog` | `distance_mm` | Distanza al primo boss (mm) | A | A | Sì |
+| `accessory-dialog` | `clock_deg` | Rotazione sul tubo (°) | A | B | Sì |
 | `accessory-dialog` | `attachment.details` | Interasse, boss e dimensioni della gabbia | A | — | — |
-| `accessory-dialog` | `spacing_mm` | Interasse fra boss (mm) | A | — | — |
-| `accessory-dialog` | `boss_diameter_mm` | Diametro esterno boss (mm) | A | — | — |
-| `accessory-dialog` | `boss_height_mm` | Altezza boss (mm) | A | — | — |
-| `accessory-dialog` | `bottle_diameter_mm` | Diametro borraccia (mm) | A | — | — |
-| `accessory-dialog` | `bottle_height_mm` | Altezza borraccia (mm) | A | — | — |
-| `accessory-dialog` | `bottle_offset_mm` | Base dal primo boss (mm) | A | — | — |
+| `accessory-dialog` | `spacing_mm` | Interasse fra boss (mm) | A | C | Sì |
+| `accessory-dialog` | `boss_diameter_mm` | Diametro esterno boss (mm) | A | D | Sì |
+| `accessory-dialog` | `boss_height_mm` | Altezza boss (mm) | A | E | Sì |
+| `accessory-dialog` | `bottle_diameter_mm` | Diametro borraccia (mm) | A | F | Sì |
+| `accessory-dialog` | `bottle_height_mm` | Altezza borraccia (mm) | A | G | Sì |
+| `accessory-dialog` | `bottle_offset_mm` | Base dal primo boss (mm) | A | H | Sì |
 | `accessory-dialog` | `accessory-remove` | Rimuovi attacco | A | — | — |
 | `accessory-dialog` | `accessory-close` | Annulla | A | — | — |
 | `accessory-dialog` | `accessory-save` | Salva attacco | A | — | — |
 | `cable-guide-dialog` | `kind` | Tipo | A | — | — |
 | `cable-guide-dialog` | `tube` | Tubo | A | — | — |
-| `cable-guide-dialog` | `distance_mm` | Distanza lungo il tubo (mm) | A | — | — |
+| `cable-guide-dialog` | `distance_mm` | Distanza lungo il tubo (mm) | A | A | Sì |
 | `cable-guide-dialog` | `reference` | Misura da | A | — | — |
 | `cable-guide-dialog` | `cables.guide.dimensions` | Orientamento e dimensioni | A | — | — |
-| `cable-guide-dialog` | `clock_deg` | Angolo sul tubo (°) | A | — | — |
-| `cable-guide-dialog` | `length_mm` | Lunghezza (mm) | A | — | — |
-| `cable-guide-dialog` | `width_mm` | Larghezza utile (mm) | A | — | — |
+| `cable-guide-dialog` | `clock_deg` | Angolo sul tubo (°) | A | B | Sì |
+| `cable-guide-dialog` | `length_mm` | Lunghezza (mm) | A | C | Sì |
+| `cable-guide-dialog` | `width_mm` | Larghezza utile (mm) | A | D | Sì |
 | `cable-guide-dialog` | `channels` | Canali | A | — | — |
-| `cable-guide-dialog` | `stand_off_mm` | Distanza dal tubo (mm) | A | — | — |
+| `cable-guide-dialog` | `stand_off_mm` | Distanza dal tubo (mm) | A | E | Sì |
 | `cable-guide-dialog` | `[data-cable-remove=""]` | Rimuovi guida | A | — | — |
 | `cable-guide-dialog` | `[data-cable-close=""]` | Annulla | A | — | — |
 | `cable-guide-dialog` | `cables.guide.save` | Salva guida | A | — | — |
 | `cable-route-dialog` | `purpose` | Funzione | A | — | — |
 | `cable-route-dialog` | `cables.route.dimensions` | Diametro e raggio di curva | A | — | — |
-| `cable-route-dialog` | `diameter_mm` | Diametro (mm) | A | — | — |
-| `cable-route-dialog` | `bend_radius_mm` | Raggio richiesto (mm) | A | — | — |
+| `cable-route-dialog` | `diameter_mm` | Diametro (mm) | A | A | Sì |
+| `cable-route-dialog` | `bend_radius_mm` | Raggio richiesto (mm) | A | B | Sì |
 | `cable-route-dialog` | `cable-point-add` | Aggiungi punto | A | — | — |
 | `cable-route-dialog` | `[data-cable-remove=""]` | Rimuovi percorso | A | — | — |
 | `cable-route-dialog` | `[data-cable-close=""]` | Annulla | A | — | — |
@@ -955,11 +955,6 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `cable-route-dialog` | `[data-move-up=""]` | Sposta su | A | — | — |
 | `cable-route-dialog` | `[data-move-down=""]` | Sposta giù | A | — | — |
 | `cable-route-dialog` | `cables.point.remove` | Rimuovi punto | A | — | — |
-
-### Masse e carichi
-
-| Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
-|---|---|---|:---:|:---:|:---:|
 | `panel-tubes` | `cargo.heading` | Borse e carichi | A | — | — |
 | `panel-tubes` | `frame-bag-open` | Configura borsa | P | — | — |
 | `panel-tubes` | `rack-load-open` | Configura carico | P | — | — |
@@ -969,60 +964,68 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-tubes` | `cargo.pannier.heading` | Borse laterali | A | — | — |
 | `panel-tubes` | `pannier-left-open` | Borsa sinistra | A | — | — |
 | `panel-tubes` | `pannier-right-open` | Borsa destra | A | — | — |
-| `panel-mass` | `attach-mass` | Attiva analisi masse | P | — | — |
-| `panel-mass` | `mass-item` | Elemento della distinta | P | — | — |
-| `panel-mass` | `edit-mass` | Modifica dati | P | — | — |
-| `panel-mass` | `reconfirm-mass` | Riconferma per questa revisione | A | — | — |
-| `panel-mass` | `remove-mass-item` | Rimuovi elemento | A | — | — |
-| `panel-mass` | `mass.ground` | Baricentro e reazioni a terra | A | — | — |
-| `panel-mass` | `open-mass-support` | Tolleranze degli appoggi | P | — | — |
-| `panel-mass` | `mass.extra` | Componenti extra e carichi | A | — | — |
-| `panel-mass` | `add-mass-item` | Aggiungi elemento | P | — | — |
-| `panel-mass` | `mass.reports` | Rapporti della distinta | A | — | — |
-| `panel-mass` | `mass-report-csv` | Scarica CSV | A | — | — |
-| `panel-mass` | `mass-report-json` | Scarica rapporto JSON | A | — | — |
-| `frame-bag-dialog` | `width_mm` | Larghezza (mm) | A | — | — |
-| `frame-bag-dialog` | `gap_mm` | Margine dalla sagoma del telaio (mm) | A | — | — |
+| `frame-bag-dialog` | `width_mm` | Larghezza (mm) | A | A | Sì |
+| `frame-bag-dialog` | `gap_mm` | Margine dalla sagoma del telaio (mm) | A | B | Sì |
 | `frame-bag-dialog` | `cargo.bag.position` | Posizione e sagoma | A | — | — |
-| `frame-bag-dialog` | `offset_x_mm` | Spostamento avanti (mm) | A | — | — |
-| `frame-bag-dialog` | `offset_z_mm` | Spostamento in alto (mm) | A | — | — |
+| `frame-bag-dialog` | `offset_x_mm` | Spostamento avanti (mm) | A | C | Sì |
+| `frame-bag-dialog` | `offset_z_mm` | Spostamento in alto (mm) | A | D | Sì |
 | `frame-bag-dialog` | `area_percent` | Area della sagoma utile (%) | A | — | — |
 | `frame-bag-dialog` | `bag-custom` | Usa una sagoma personalizzata | A | — | — |
 | `frame-bag-dialog` | `bag-add-point` | Aggiungi vertice | A | — | — |
 | `frame-bag-dialog` | `[data-cargo-remove=""]` | Rimuovi borsa | A | — | — |
 | `frame-bag-dialog` | `[data-cargo-close=""]` | Annulla | A | — | — |
 | `frame-bag-dialog` | `cargo.bag.save` | Salva borsa | A | — | — |
-| `rack-load-dialog` | `length_mm` | Lunghezza (mm) | A | — | — |
-| `rack-load-dialog` | `width_mm` | Larghezza (mm) | A | — | — |
-| `rack-load-dialog` | `height_mm` | Altezza (mm) | A | — | — |
+| `rack-load-dialog` | `length_mm` | Lunghezza (mm) | A | A | Sì |
+| `rack-load-dialog` | `width_mm` | Larghezza (mm) | A | B | Sì |
+| `rack-load-dialog` | `height_mm` | Altezza (mm) | A | C | Sì |
 | `rack-load-dialog` | `cargo.load.position` | Spostamento sulla piattaforma | A | — | — |
-| `rack-load-dialog` | `offset_mm` | Spostamento avanti (mm) | A | — | — |
-| `rack-load-dialog` | `lateral_mm` | Spostamento a sinistra (mm) | A | — | — |
+| `rack-load-dialog` | `offset_mm` | Spostamento avanti (mm) | A | D | Sì |
+| `rack-load-dialog` | `lateral_mm` | Spostamento a sinistra (mm) | A | E | Sì |
 | `rack-load-dialog` | `[data-cargo-remove=""]` | Rimuovi carico | A | — | — |
 | `rack-load-dialog` | `[data-cargo-close=""]` | Annulla | A | — | — |
 | `rack-load-dialog` | `cargo.load.save` | Salva carico | A | — | — |
-| `pannier-left-dialog` | `length_mm` | Lunghezza (mm) | A | — | — |
-| `pannier-left-dialog` | `width_mm` | Profondità laterale (mm) | A | — | — |
-| `pannier-left-dialog` | `height_mm` | Altezza (mm) | A | — | — |
+| `pannier-left-dialog` | `length_mm` | Lunghezza (mm) | A | A | Sì |
+| `pannier-left-dialog` | `width_mm` | Profondità laterale (mm) | A | B | Sì |
+| `pannier-left-dialog` | `height_mm` | Altezza (mm) | A | C | Sì |
 | `pannier-left-dialog` | `cargo.pannier.position` | Posizione rispetto alla piattaforma | A | — | — |
-| `pannier-left-dialog` | `offset_mm` | Spostamento avanti (mm) | A | — | — |
-| `pannier-left-dialog` | `drop_mm` | Abbassamento dal piano (mm) | A | — | — |
-| `pannier-left-dialog` | `rail_gap_mm` | Distanza dal bordo (mm) | A | — | — |
+| `pannier-left-dialog` | `offset_mm` | Spostamento avanti (mm) | A | D | Sì |
+| `pannier-left-dialog` | `drop_mm` | Abbassamento dal piano (mm) | A | E | Sì |
+| `pannier-left-dialog` | `rail_gap_mm` | Distanza dal bordo (mm) | A | F | Sì |
 | `pannier-left-dialog` | `[data-cargo-copy=""]` | Copia misure dall’altro lato | A | — | — |
 | `pannier-left-dialog` | `[data-cargo-remove=""]` | Rimuovi borsa laterale | A | — | — |
 | `pannier-left-dialog` | `[data-cargo-close=""]` | Annulla | A | — | — |
 | `pannier-left-dialog` | `cargo.pannier.save` | Salva borsa laterale | A | — | — |
-| `pannier-right-dialog` | `length_mm` | Lunghezza (mm) | A | — | — |
-| `pannier-right-dialog` | `width_mm` | Profondità laterale (mm) | A | — | — |
-| `pannier-right-dialog` | `height_mm` | Altezza (mm) | A | — | — |
+| `pannier-right-dialog` | `length_mm` | Lunghezza (mm) | A | A | Sì |
+| `pannier-right-dialog` | `width_mm` | Profondità laterale (mm) | A | B | Sì |
+| `pannier-right-dialog` | `height_mm` | Altezza (mm) | A | C | Sì |
 | `pannier-right-dialog` | `cargo.pannier.position` | Posizione rispetto alla piattaforma | A | — | — |
-| `pannier-right-dialog` | `offset_mm` | Spostamento avanti (mm) | A | — | — |
-| `pannier-right-dialog` | `drop_mm` | Abbassamento dal piano (mm) | A | — | — |
-| `pannier-right-dialog` | `rail_gap_mm` | Distanza dal bordo (mm) | A | — | — |
+| `pannier-right-dialog` | `offset_mm` | Spostamento avanti (mm) | A | D | Sì |
+| `pannier-right-dialog` | `drop_mm` | Abbassamento dal piano (mm) | A | E | Sì |
+| `pannier-right-dialog` | `rail_gap_mm` | Distanza dal bordo (mm) | A | F | Sì |
 | `pannier-right-dialog` | `[data-cargo-copy=""]` | Copia misure dall’altro lato | A | — | — |
 | `pannier-right-dialog` | `[data-cargo-remove=""]` | Rimuovi borsa laterale | A | — | — |
 | `pannier-right-dialog` | `[data-cargo-close=""]` | Annulla | A | — | — |
 | `pannier-right-dialog` | `cargo.pannier.save` | Salva borsa laterale | A | — | — |
+
+### Masse e carichi
+
+| Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
+|---|---|---|:---:|:---:|:---:|
+| `panel-mass` | `attach-mass` | Attiva analisi masse | P | — | — |
+| `panel-mass` | `mass-item` | Elemento della distinta | P | — | — |
+| `panel-mass` | `edit-mass` | Modifica dati | P | — | — |
+| `panel-mass` | `reconfirm-mass` | Riconferma per questa revisione | A | — | — |
+| `panel-mass` | `remove-mass-item` | Rimuovi elemento | A | — | — |
+| `panel-mass` | `mass.ground` | Baricentro e reazioni a terra | A | — | — |
+| `panel-mass` | `load-combined` | Insieme (risultato) | P | A | Sì |
+| `panel-mass` | `load-frontReaction` | Reazione anteriore (risultato) | P | B | Sì |
+| `panel-mass` | `load-rearReaction` | Reazione posteriore (risultato) | P | C | Sì |
+| `panel-mass` | `open-mass-support` | Tolleranze degli appoggi | P | — | — |
+| `panel-mass` | `mass.extra` | Componenti extra e carichi | A | — | — |
+| `panel-mass` | `add-mass-item` | Aggiungi elemento | P | — | — |
+| `panel-mass` | `mass.reports` | Rapporti della distinta | A | — | — |
+| `panel-mass` | `mass-report-csv` | Scarica CSV | A | — | — |
+| `panel-mass` | `mass-report-json` | Scarica rapporto JSON | A | — | — |
 | `mass-support-editor` | `front_x` | Asse anteriore X (mm) | A | — | — |
 | `mass-support-editor` | `front_z` | Asse anteriore Z (mm) | A | — | — |
 | `mass-support-editor` | `rear_x` | Asse posteriore X (mm) | A | — | — |
@@ -1044,12 +1047,12 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `mass-editor` | `mass-uncertainty` | Incertezza della massa unitaria (g) | A | — | — |
 | `mass-editor` | `mass.center` | Baricentro dell’elemento | A | — | — |
 | `mass-editor` | `mass-center-basis` | Base del baricentro | A | — | — |
-| `mass-editor` | `mass-center-x` | X baricentro (mm) | A | — | — |
-| `mass-editor` | `mass-center-y` | Y baricentro (mm) | A | — | — |
-| `mass-editor` | `mass-center-z` | Z baricentro (mm) | A | — | — |
-| `mass-editor` | `mass-center-uncertainty-x` | Incertezza X (mm) | A | — | — |
-| `mass-editor` | `mass-center-uncertainty-y` | Incertezza Y (mm) | A | — | — |
-| `mass-editor` | `mass-center-uncertainty-z` | Incertezza Z (mm) | A | — | — |
+| `mass-editor` | `mass-center-x` | X baricentro (mm) | A | A | Sì |
+| `mass-editor` | `mass-center-y` | Y baricentro (mm) | A | B | Sì |
+| `mass-editor` | `mass-center-z` | Z baricentro (mm) | A | C | Sì |
+| `mass-editor` | `mass-center-uncertainty-x` | Incertezza X (mm) | A | D | Sì |
+| `mass-editor` | `mass-center-uncertainty-y` | Incertezza Y (mm) | A | E | Sì |
+| `mass-editor` | `mass-center-uncertainty-z` | Incertezza Z (mm) | A | F | Sì |
 | `mass-editor` | `mass-center-source` | Fonte del baricentro | A | — | — |
 | `mass-editor` | `mass.materialDetails` | Materiale e volume fisico | A | — | — |
 | `mass-editor` | `mass-material` | Materiale | A | — | — |
@@ -1067,11 +1070,11 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-rider` | `rider-profile-height_mm` | Altezza | A | — | — |
-| `panel-rider` | `rider-profile-inseam_mm` | Cavallo | A | — | — |
-| `panel-rider` | `rider-profile-torso_mm` | Tronco | A | — | — |
-| `panel-rider` | `rider-profile-arm_mm` | Braccio | A | — | — |
-| `panel-rider` | `rider-profile-foot_mm` | Piede | A | — | — |
+| `panel-rider` | `rider-profile-height_mm` | Altezza | P | A | Sì |
+| `panel-rider` | `rider-profile-inseam_mm` | Cavallo | P | B | Sì |
+| `panel-rider` | `rider-profile-torso_mm` | Tronco | P | C | Sì |
+| `panel-rider` | `rider-profile-arm_mm` | Braccio | P | D | Sì |
+| `panel-rider` | `rider-profile-foot_mm` | Piede | P | E | Sì |
 | `panel-rider` | `rider-profile-provenance` | Chi ha preso le misure | A | — | — |
 | `panel-rider` | `rider-profile-posture` | Preferenza di postura dichiarata | A | — | — |
 | `panel-rider` | `rider-profile-revert` | Annulla modifiche | A | — | — |
@@ -1080,31 +1083,31 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-rider` | `open-fit` | Fit assistito | P | — | — |
 | `panel-rider` | `drive.leftFoot` | Piede sinistro | A | — | — |
 | `panel-rider` | `shoe-left-mounting` | Contatto scarpa sinistra | A | — | — |
-| `panel-rider` | `shoe-left-length_mm` | Lunghezza scarpa (mm) | A | — | — |
-| `panel-rider` | `shoe-left-width_mm` | Larghezza scarpa (mm) | A | — | — |
+| `panel-rider` | `shoe-left-length_mm` | Lunghezza scarpa (mm) | A | F | Sì |
+| `panel-rider` | `shoe-left-width_mm` | Larghezza scarpa (mm) | A | G | Sì |
 | `panel-rider` | `shoe-left-reference` | Riferimento misura | A | — | — |
-| `panel-rider` | `shoe-left-fore_aft_mm` | Distanza asse–punta (mm) | A | — | — |
+| `panel-rider` | `shoe-left-fore_aft_mm` | Distanza asse–punta (mm) | A | H | Sì |
 | `panel-rider` | `drive.shoeEnvelope` | Posa e ingombro | A | — | — |
-| `panel-rider` | `shoe-left-height_mm` | Altezza ingombro scarpa (mm) | A | — | — |
-| `panel-rider` | `shoe-left-lateral_offset_mm` | Offset verso l’esterno (mm) | A | — | — |
-| `panel-rider` | `shoe-left-pitch_deg` | Inclinazione punta verso l’alto (°) | A | — | — |
-| `panel-rider` | `shoe-left-yaw_deg` | Rotazione punta verso l’esterno (°) | A | — | — |
-| `panel-rider` | `shoe-left-cleat_length_mm` | Lunghezza tacchetta (mm) | A | — | — |
-| `panel-rider` | `shoe-left-cleat_width_mm` | Larghezza tacchetta (mm) | A | — | — |
-| `panel-rider` | `shoe-left-cleat_stack_mm` | Spessore tacchetta (mm) | A | — | — |
+| `panel-rider` | `shoe-left-height_mm` | Altezza ingombro scarpa (mm) | A | I | Sì |
+| `panel-rider` | `shoe-left-lateral_offset_mm` | Offset verso l’esterno (mm) | A | J | Sì |
+| `panel-rider` | `shoe-left-pitch_deg` | Inclinazione punta verso l’alto (°) | A | K | Sì |
+| `panel-rider` | `shoe-left-yaw_deg` | Rotazione punta verso l’esterno (°) | A | L | Sì |
+| `panel-rider` | `shoe-left-cleat_length_mm` | Lunghezza tacchetta (mm) | A | M | Sì |
+| `panel-rider` | `shoe-left-cleat_width_mm` | Larghezza tacchetta (mm) | A | N | Sì |
+| `panel-rider` | `shoe-left-cleat_stack_mm` | Spessore tacchetta (mm) | A | O | Sì |
 | `panel-rider` | `drive.rightFoot` | Piede destro | A | — | — |
 | `panel-rider` | `shoe-right-mounting` | Contatto scarpa destra | A | — | — |
-| `panel-rider` | `shoe-right-length_mm` | Lunghezza scarpa (mm) | A | — | — |
-| `panel-rider` | `shoe-right-width_mm` | Larghezza scarpa (mm) | A | — | — |
+| `panel-rider` | `shoe-right-length_mm` | Lunghezza scarpa (mm) | A | P | Sì |
+| `panel-rider` | `shoe-right-width_mm` | Larghezza scarpa (mm) | A | Q | Sì |
 | `panel-rider` | `shoe-right-reference` | Riferimento misura | A | — | — |
-| `panel-rider` | `shoe-right-fore_aft_mm` | Distanza asse–punta (mm) | A | — | — |
-| `panel-rider` | `shoe-right-height_mm` | Altezza ingombro scarpa (mm) | A | — | — |
-| `panel-rider` | `shoe-right-lateral_offset_mm` | Offset verso l’esterno (mm) | A | — | — |
-| `panel-rider` | `shoe-right-pitch_deg` | Inclinazione punta verso l’alto (°) | A | — | — |
-| `panel-rider` | `shoe-right-yaw_deg` | Rotazione punta verso l’esterno (°) | A | — | — |
-| `panel-rider` | `shoe-right-cleat_length_mm` | Lunghezza tacchetta (mm) | A | — | — |
-| `panel-rider` | `shoe-right-cleat_width_mm` | Larghezza tacchetta (mm) | A | — | — |
-| `panel-rider` | `shoe-right-cleat_stack_mm` | Spessore tacchetta (mm) | A | — | — |
+| `panel-rider` | `shoe-right-fore_aft_mm` | Distanza asse–punta (mm) | A | R | Sì |
+| `panel-rider` | `shoe-right-height_mm` | Altezza ingombro scarpa (mm) | A | S | Sì |
+| `panel-rider` | `shoe-right-lateral_offset_mm` | Offset verso l’esterno (mm) | A | T | Sì |
+| `panel-rider` | `shoe-right-pitch_deg` | Inclinazione punta verso l’alto (°) | A | U | Sì |
+| `panel-rider` | `shoe-right-yaw_deg` | Rotazione punta verso l’esterno (°) | A | V | Sì |
+| `panel-rider` | `shoe-right-cleat_length_mm` | Lunghezza tacchetta (mm) | A | W | Sì |
+| `panel-rider` | `shoe-right-cleat_width_mm` | Larghezza tacchetta (mm) | A | X | Sì |
+| `panel-rider` | `shoe-right-cleat_stack_mm` | Spessore tacchetta (mm) | A | Y | Sì |
 | `panel-rider` | `rider-mass-enable` | Attiva analisi masse | A | — | — |
 | `panel-rider` | `rider-mass-item` | Voce del ciclista | A | — | — |
 | `panel-rider` | `rider-mass-add` | Aggiungi massa del ciclista | A | — | — |

@@ -113,6 +113,7 @@ async function main() {
     await page.waitForFunction(n => window.__archiveShareCount > n, count);
     await page.locator('#save:enabled').waitFor();
     assert.deepEqual(await page.evaluate(() => window.__archiveSharePreview.document), current);
+    if (!await page.locator('#open-encrypted-share').isVisible()) await page.locator('#panel-project details:has(#open-encrypted-share) > summary').press('Enter');
     await page.locator('#open-encrypted-share').press('Enter');
     await dialog.waitFor();
     assert.equal(await dialog.locator('#share-archive-source').isHidden(), true);

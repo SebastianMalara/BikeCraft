@@ -63,6 +63,8 @@ async function openRider(page) {
   await closeAll(page);
   await page.locator('#panel-rider > summary').click();
   await page.locator('#rider-profile').waitFor({state: 'visible'});
+  const notes = page.locator('#rider-profile .advanced-controls');
+  if (!await notes.evaluate(el => el.open)) await notes.locator('summary').press('Enter');
 }
 const field = (page, key) => page.locator('#rider-profile-' + key);
 async function noOverflow(page, label) {

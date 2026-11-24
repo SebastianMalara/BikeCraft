@@ -899,6 +899,12 @@ $("#close-studio-tasks").addEventListener("click", () => studioTasks.close());
 for (const button of taskButtons) {
   button.addEventListener("click", () => {
     studioTasks.close();
+    if (inspectorPanels.has(button.dataset.studioTask)) {
+      const id = button.dataset.studioTask;
+      openInspector(id);
+      inspectorPanels.get(id).summary.focus();
+      return;
+    }
     switch (button.dataset.studioTask) {
       case "geometry": {
         const mode = modeSelectors.get("mode").select;
@@ -2321,6 +2327,11 @@ function kg(grams) {
 }
 
 function massDefinitionList(container, rows) {
+  const outputs = container.querySelectorAll("output");
+  if (outputs.length) {
+    rows.forEach(([, value], index) => { outputs[index].value = value; });
+    return;
+  }
   container.replaceChildren();
   for (const [title, text] of rows) {
     const term = document.createElement("dt");
@@ -3554,6 +3565,7 @@ function syncControls() {
     top: topCaption,
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
+  syncDiagrams(handlebarType.value);
   bindMessage($("#caption"), coreState === "ready" ? caption : lastResult ? "drawing.lastValid" : "drawing.waiting");
 }
 
@@ -4365,36 +4377,36 @@ driveDimensions.addEventListener("input", onFieldInput);
 drawing.addEventListener("click", event => {
   const load = event.target.closest("[data-cargo]");
   if (load) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     cargo.open(load.dataset.cargo);
     return;
   }
   const cable = event.target.closest("[data-cable-guide], [data-cable-route]");
   if (cable) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     const {cableGuide, cableRoute} = cable.dataset;
     cables.open(cableGuide ? "guides" : "routes", cableGuide || cableRoute);
     return;
   }
   if (event.target.closest("[data-rack]")) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     rack.open();
     return;
   }
   if (event.target.closest("[data-pump]")) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     pump.open();
     return;
   }
   const fender = event.target.closest("[data-fender]");
   if (fender) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     fenders.open(fender.dataset.fender);
     return;
   }
   const mount = event.target.closest("[data-accessory]");
   if (mount) {
-    openInspector("panel-tubes");
+    revealControl(accessoryPanel.querySelector("summary"));
     accessories.open(mount.dataset.accessory);
     return;
   }

@@ -1,3 +1,7 @@
+import {accessories} from "./accessories.js";
+import {loads} from "./loads.js";
+import {rider} from "./rider.js";
+import {project} from "./project.js";
 import {primary} from "./primary.js";
 import {handlebar} from "./handlebar.js";
 
@@ -8,6 +12,10 @@ export {primary, handlebar};
 const definitions = new Map([
   primary,
   handlebar,
+  accessories,
+  loads,
+  rider,
+  project,
 ].map(panel => [panel.id, panel]));
 
 function slot(name, icon, options = {}) {
@@ -37,8 +45,8 @@ export const panelGroups = [
     slot("brakes", "brakes", {copy: "brake.panel", hint: null, owner: "panel-wheels", route: "#brake-panel > summary"}),
   ]},
   {copy: "strip.equipmentProject", panels: [
-    slot("accessories", "bottle", {copy: "strip.accessories", caption: "drawingLayers.group.accessories", hint: null, owner: "panel-tubes", route: "#accessories-panel > summary"}),
-    slot("mass", "mass", {caption: "strip.loads"}), slot("rider", "rider"), slot("project", "file"),
+    slot("accessories", "bottle", {caption: "drawingLayers.group.accessories"}),
+    slot("mass", "mass", {caption: "strip.loads"}), slot("rider", "rider"), slot("project", "file", {caption: "panel.project"}),
   ]},
 ];
 export const panels = panelGroups.flatMap(group => group.panels);
