@@ -53,6 +53,7 @@ esac
         (commands / name).symlink_to(fake)
     env = {**os.environ, 'PATH': f'{commands}:{os.environ["PATH"]}',
            'BIKECRAFT_PY311': str(commands/'py311'), 'BIKECRAFT_PY312': str(commands/'py312'),
+           'BIKECRAFT_SOLIDCRAFT_CLI': str(fake),
            'BIKECRAFT_NODE': str(commands/'node'), 'TRACE': str(tmp_path/'trace'),
            'CHANGE': str(tmp_path/'change')}
     def run(extra=None):
@@ -68,6 +69,8 @@ esac
     python_steps = ['py311', 'py312']
     browser_steps = [
         'scripts/studio_ux_smoke.cjs',
+        'scripts/studio_direct_edit_smoke.cjs',
+        'scripts/studio_solidcraft_web_smoke.cjs',
         'scripts/studio_drivetrain_grid_smoke.cjs',
         'scripts/studio_tandem_front_frame_smoke.cjs',
         'scripts/studio_freecad_smoke.cjs',

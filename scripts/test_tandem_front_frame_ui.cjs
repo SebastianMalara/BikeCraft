@@ -15,6 +15,7 @@ class Node_ {
   set textContent(v) { this.childNodes = []; if (v) this.append(String(v)); }
   get textContent() { return this.childNodes.map(c => c.nodeType === 3 ? c.data : c.textContent).join(''); }
   set className(v) { this.attrs.class = v; }
+  get classList() { return {contains: name => (this.attrs.class || '').split(/\s+/).includes(name)}; }
   walk(visit) { visit(this); this.childNodes.forEach(c => c.walk && c.walk(visit)); }
 }
 globalThis.Node = {TEXT_NODE: 3};
