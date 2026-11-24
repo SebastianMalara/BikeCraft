@@ -1,0 +1,403 @@
+//! Invert drawing motion in the active driving dimensions. Each probe is an
+//! ordinary geometry transaction on the original document, including its locks.
+use super::{p, project, solve_drawing, FrameSpec};
+use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+fn front(c: &Value) -> [&'static str; 2] {
+    match c["mode"].as_str() {
+        Some("effective_top_tube_stack") => ["effective_top_tube", "stack"],
+        Some("effective_top_tube_angle") => ["effective_top_tube", "top_tube_angle"],
+        Some("front_center_head_length") => ["front_center", "head_length"],
+        Some("handlebar_xy") => ["handlebar_x", "handlebar_z"],
+        Some("hand_polar") => ["bb_to_hands", "bb_to_hands_angle"],
+        Some("handlebar_distances") => ["bb_to_handlebar", "saddle_to_handlebar"],
+        _ => ["reach", "stack"],
+    }
+}
+fn rear(c: &Value) -> &str {
+    match c["rear_mode"].as_str().unwrap_or("chainstay") {
+        "rear_axle_seat_direct" => "chainstay",
+        "rear_axle_seat_horizontal" => "rear_horizontal",
+        mode => mode,
+    }
+}
+fn frame(d: &Value) -> &Value {
+    d.get("frame").unwrap_or(d)
+}
+
+pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> CoreResult<Value> {
+    if view == "cockpit" {
+        return Ok(json!({}));
+    }
+    let side = view == "side";
+    let dim = if side { 2 } else { 1 };
+    let mut nodes = json!({});
+    let c = &frame(doc)["constraints"];
+    let front = front(c).map(|k| format!("v/{k}")).to_vec();
+    let rear = vec![
+        format!("v/{}", rear(c)),
+        format!("v/{}", c["bb_mode"].as_str().unwrap_or("bb_drop")),
+    ];
+    let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
+        nodes[id] = json!({"xy":project(point,side),"drivers":drivers});
+    };
+    let pts = &g["points"];
+    if side {
+        for (id, key, drivers) in [
+            ("head", "head_top", front),
+            (
+                "head_bottom",
+                "head_bottom",
+                vec![
+                    "head_angle".into(),
+                    if c["mode"] == "front_center_head_length" {
+                        "v/head_length"
+                    } else {
+                        "head_length"
+                    }
+                    .into(),
+                ],
+            ),
+            (
+                "seat_top",
+                "seat_top",
+                vec!["seat_angle".into(), "seat_length".into()],
+            ),
+            ("bb", "bb", rear.clone()),
+            ("rear", "rear_axle", rear.clone()),
+        ] {
+            add(id.into(), p(&pts[key]), drivers);
+        }
+        for (key, driver) in [
+            ("top_head_joint", "top_joint_inset"),
+            ("down_head_joint", "down_joint_inset"),
+            ("top_seat_joint", "seat_joint_inset"),
+        ] {
+            let pt = if key == "top_seat_joint" {
+                g["tubes"]["top_tube"].get("start").or(pts.get(key))
+            } else {
+                pts.get(key)
+            };
+            if let Some(pt) = pt {
+                add(key.into(), p(pt), vec![driver.into()]);
+            }
+        }
+    } else {
+        for (name, sign) in [("left", 1.), ("drive", -1.)] {
+            add(
+                format!("axle:{name}"),
+                [p(&pts["rear_axle"])[0], sign * spec.rear_old / 2., 0.],
+                vec![rear[0].clone(), "rear_old".into()],
+            );
+            add(
+                format!("bb:{name}"),
+                [0., sign * spec.bb_width / 2., 0.],
+                vec!["bb_width".into()],
+            );
+        }
+    }
+    let geometry = &frame(doc)["geometry"];
+    if let Some(topology) = &spec.topology {
+        let joints = topology.drawing_joints(g, spec)?;
+        for (i, joint) in geometry["topology"]["joints"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            let id = joint["id"].as_str().unwrap();
+            let path = format!("topology/joints/{i}");
+            let drivers = if joint["host"].is_object() {
+                vec![format!("{path}/host/fraction")]
+            } else {
+                vec![
+                    format!("{path}/position_mm/0"),
+                    format!("{path}/position_mm/{dim}"),
+                ]
+            };
+            add(format!("joint:{id}"), joints[id], drivers);
+        }
+        for (i, tube) in g["extra_tubes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            for end in ["start", "end"] {
+                let host = &geometry["topology"]["extra_tubes"][i][end];
+                if host["tube"].as_str().unwrap().starts_with("joint:") {
+                    continue;
+                }
+                add(
+                    format!("extra:{}:{end}", tube["id"].as_str().unwrap()),
+                    p(&tube[end]),
+                    vec![format!("topology/extra_tubes/{i}/{end}/fraction")],
+                );
+            }
+        }
+    }
+    for (id, stay) in g["rear_triangle"]["stays"]
+        .as_object()
+        .into_iter()
+        .flatten()
+    {
+        for end in ["start", "end"] {
+            let base = format!("rear_triangle/stays/{id}");
+            let drivers = if end == "start"
+                && geometry["rear_triangle"]["stays"][id]["start_host"].is_object()
+            {
+                vec![format!("{base}/start_host/fraction")]
+            } else {
+                vec![
+                    format!("{base}/{end}_offset_mm/0"),
+                    format!("{base}/{end}_offset_mm/{dim}"),
+                ]
+            };
+            add(
+                format!("stay:{id}:{end}"),
+                p(&stay[format!("{end}_mm")]),
+                drivers,
+            );
+        }
+    }
+    Ok(nodes)
+}
+
+fn geometry_value(g: &Value, path: &str) -> f64 {
+    g.pointer(&format!("/{path}"))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.)
+}
+fn put(g: &mut Value, path: &str, value: f64) -> CoreResult<()> {
+    let (parent, key) = path.rsplit_once('/').unwrap_or(("", path));
+    let object = g
+        .pointer_mut(&if parent.is_empty() {
+            String::new()
+        } else {
+            format!("/{parent}")
+        })
+        .ok_or_else(|| CoreError::validation("Missing node dimension"))?;
+    if object.is_array() {
+        let index = key
+            .parse::<usize>()
+            .map_err(|_| CoreError::validation("Invalid node dimension"))?;
+        object[index] = json!(value);
+    } else {
+        object[key] = json!(value);
+    }
+    Ok(())
+}
+fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
+    let doc = &input["document"];
+    let view = input["view"].as_str().unwrap_or("side");
+    let id = input["node"].as_str().unwrap_or("");
+    let target: [f64; 2] = serde_json::from_value(input["target"].clone())
+        .map_err(|_| CoreError::validation("Invalid node position"))?;
+    let base = solve_drawing(doc, resources)?;
+    let c = &frame(&base.doc)["constraints"];
+    if c["frame_locked"] == true {
+        return Err(CoreError::geometry(
+            "Locked geometry fields cannot change: frame",
+        ));
+    }
+    let all = nodes(&base.doc, &base.spec, &base.geometry, view)?;
+    let entry = &all[id];
+    let drivers: Vec<String> = serde_json::from_value(entry["drivers"].clone())
+        .map_err(|_| CoreError::validation("Unknown drawing node"))?;
+    let g = &frame(&base.doc)["geometry"];
+    let active = &input["values"];
+    let mut q: Vec<_> = drivers
+        .iter()
+        .map(|d| {
+            d.strip_prefix("v/")
+                .and_then(|k| active[k].as_f64())
+                .unwrap_or_else(|| geometry_value(g, d))
+        })
+        .collect();
+    let original = q.clone();
+    let xy = |nodes: &Value| -> CoreResult<[f64; 2]> {
+        let key = if id == "bb" { "rear" } else { id };
+        let mut value: [f64; 2] = serde_json::from_value(nodes[key]["xy"].clone())
+            .map_err(|_| CoreError::geometry("Node no longer exists"))?;
+        if id == "bb" {
+            for (i, v) in value.iter_mut().enumerate() {
+                *v = all["rear"]["xy"][i].as_f64().unwrap() - *v;
+            }
+        }
+        Ok(value)
+    };
+    let trial = |q: &[f64]| -> CoreResult<(Value, [f64; 2])> {
+        let mut changes = json!({});
+        let mut values = active.clone();
+        for (key, &value) in drivers.iter().zip(q) {
+            if let Some(k) = key.strip_prefix("v/") {
+                values[k] = json!(value);
+            } else {
+                if let Some((root, _)) = key.split_once('/') {
+                    if changes.get(root).is_none() {
+                        changes[root] = g[root].clone();
+                    }
+                }
+                put(&mut changes, key, value)?;
+            }
+        }
+        let payload = json!({"changes":changes,"mode":c["mode"],"values":values});
+        let updated = assembly::apply_geometry(&base.doc, &payload, resources)?;
+        let resolved = solve_drawing(&updated, resources)?;
+        let pos = nodes(&resolved.doc, &resolved.spec, &resolved.geometry, view)?;
+        Ok((updated, xy(&pos)?))
+    };
+    let mut pos = xy(&all)?;
+    let mut updated = base.doc.clone();
+    for _ in 0..6 {
+        let r = [target[0] - pos[0], target[1] - pos[1]];
+        if dot(r, r) < 0.0004 {
+            break;
+        }
+        let mut cols = [[0.; 2]; 2];
+        let mut error = None;
+        for (i, d) in drivers.iter().enumerate() {
+            let h = if d.ends_with("fraction") {
+                0.0001
+            } else {
+                0.01
+            };
+            for step in [h, -h] {
+                let mut probe = q.clone();
+                probe[i] += step;
+                match trial(&probe) {
+                    Ok((_, point)) => {
+                        cols[i] = [(point[0] - pos[0]) / step, (point[1] - pos[1]) / step];
+                        break;
+                    }
+                    Err(e) => error = Some(e),
+                }
+            }
+        }
+        let [a, b] = cols;
+        let det = a[0] * b[1] - a[1] * b[0];
+        let mut delta = [0.; 2];
+        if det.abs() > 1e-5 * a[0].hypot(a[1]) * b[0].hypot(b[1]) && det.abs() > 1e-9 {
+            delta = [
+                (r[0] * b[1] - r[1] * b[0]) / det,
+                (a[0] * r[1] - a[1] * r[0]) / det,
+            ];
+        } else {
+            let i = usize::from(dot(b, b) > dot(a, a));
+            let col = cols[i];
+            if dot(col, col) < 1e-12 {
+                return Err(error.unwrap_or_else(|| {
+                    CoreError::geometry("Node is fixed in this projection by its attachment")
+                }));
+            }
+            delta[i] = dot(r, col) / dot(col, col);
+            if delta[i].abs() < 1e-6 {
+                if q == original {
+                    return Err(error.unwrap_or_else(|| {
+                        CoreError::geometry(
+                            "Motion is perpendicular to the active driving dimension",
+                        )
+                    }));
+                }
+                break;
+            }
+        }
+        for (i, value) in q.iter_mut().enumerate() {
+            *value += delta[i];
+        }
+        (updated, pos) = trial(&q)?;
+    }
+    if input["snap"] == true {
+        for (d, v) in drivers.iter().zip(&mut q) {
+            if d.ends_with("fraction") {
+                continue;
+            }
+            let step = if d.contains("angle") { 0.5 } else { 1. };
+            *v = (*v / step).round() * step;
+        }
+        (updated, pos) = trial(&q)?;
+    }
+    let mut result = super::preview_switchable(&updated, view, resources)?;
+    result["handle_position"] = json!(pos);
+    result["handle_values"] = json!(drivers
+        .iter()
+        .zip(q)
+        .filter(|(d, v)| {
+            let old = d
+                .strip_prefix("v/")
+                .and_then(|k| active[k].as_f64())
+                .unwrap_or_else(|| geometry_value(g, d));
+            (*v - old).abs() > 1e-7
+        })
+        .collect::<BTreeMap<_, _>>());
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    fn resources() -> Resources {
+        Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+    fn move_by(
+        doc: &Value,
+        node: &str,
+        delta: [f64; 2],
+        resources: &Resources,
+    ) -> CoreResult<Value> {
+        let base = super::super::preview(doc, "side", resources)?;
+        let c = &base["constraints"];
+        let keys = front(c);
+        let mut values = json!({});
+        for key in [keys[0], keys[1], rear(c), c["bb_mode"].as_str().unwrap()] {
+            values[key] = base["controls"][key].clone();
+        }
+        let xy = &base["drawing_nodes"][node]["xy"];
+        let target = [
+            xy[0].as_f64().unwrap() + delta[0],
+            xy[1].as_f64().unwrap() + delta[1],
+        ];
+        preview(
+            &json!({"document":doc,"node":node,"view":"side","values":values,"target":target}),
+            resources,
+        )
+    }
+    #[test]
+    fn primary_nodes_obey_drivers_and_keep_document_valid() {
+        let r = resources();
+        let doc = bikecraft_core::documents::load_document(&json!({})).unwrap();
+        for id in ["head", "head_bottom", "seat_top", "bb", "rear"] {
+            let next = move_by(&doc, id, [2., -1.], &r).unwrap();
+            assert_ne!(next["document"]["geometry"], doc["geometry"], "{id}");
+            assert_eq!(next["document"]["constraints"], doc["constraints"]);
+            assert!(next["handle_values"]
+                .as_object()
+                .is_some_and(|m| !m.is_empty()));
+        }
+        let mut locked = doc.clone();
+        locked["constraints"]["locked_fields"] = json!(["reach"]);
+        let next = move_by(&locked, "head", [2., -1.], &r).unwrap();
+        assert_eq!(
+            next["document"]["geometry"]["reach"],
+            locked["geometry"]["reach"]
+        );
+        assert!(move_by(&locked, "head", [2., 0.], &r)
+            .unwrap_err()
+            .message
+            .contains("reach"));
+        assert!(move_by(&doc, "head_bottom", [0., -1000.], &r).is_err());
+        locked["constraints"]["frame_locked"] = json!(true);
+        assert!(move_by(&locked, "bb", [1., 0.], &r).is_err());
+    }
+}

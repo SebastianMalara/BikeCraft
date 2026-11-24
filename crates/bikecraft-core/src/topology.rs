@@ -425,3 +425,40 @@ mod tests {
         assert!(topology.validate().is_err());
     }
 }
+
+impl FrameTopology {
+    /// Resolved nominal datums, including joints which have no attached member yet.
+    pub fn drawing_joints(
+        &self,
+        frame: &Value,
+        spec: &FrameSpec,
+    ) -> CoreResult<BTreeMap<String, [f64; 3]>> {
+        let axes = frame["extra_tubes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| {
+                Ok((
+                    t["id"].as_str().unwrap().to_owned(),
+                    (
+                        crate::interfaces::vector(&t["start"])?,
+                        crate::interfaces::vector(&t["end"])?,
+                    ),
+                ))
+            })
+            .collect::<CoreResult<Axes>>()?;
+        self.joints
+            .iter()
+            .map(|joint| {
+                let point = match &joint.host {
+                    Some(host) => host_point(&host.tube, host.fraction, frame, spec, &axes)?,
+                    None => geometry::add(
+                        crate::interfaces::vector(&frame["points"][joint.reference.point_name()])?,
+                        joint.position_mm.unwrap(),
+                    ),
+                };
+                Ok((joint.id.clone(), point))
+            })
+            .collect()
+    }
+}

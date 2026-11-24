@@ -50,6 +50,12 @@ impl Engine {
             });
         presentation_response(outcome)
     }
+    pub fn move_node(&self, input: &str) -> String {
+        let outcome = serde_json::from_str(input)
+            .map_err(|e| CoreError::validation(e.to_string()))
+            .and_then(|v| bikecraft_presentation::direct_edit::preview(&v, &self.resources));
+        presentation_response(outcome)
+    }
     pub fn dxf_source(&self, payload_json: &str) -> String {
         let outcome = serde_json::from_str(payload_json)
             .map_err(|e| CoreError::new("invalid_request", "/payload", e.to_string()))

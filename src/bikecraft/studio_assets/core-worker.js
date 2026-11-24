@@ -108,6 +108,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
   if (operation === "studio.compare") return unwrap(engine.compare(JSON.stringify(payload)));
   if (operation === "studio.calibrate_photo") return unwrap(engine.calibrate_photo(JSON.stringify(payload)));
   let {document} = payload;
+  if (operation === "studio.move_node") return unwrap(engine.move_node(JSON.stringify({...payload, view})));
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
     const requestId = String(id);

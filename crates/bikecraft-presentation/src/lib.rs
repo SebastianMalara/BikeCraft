@@ -9,6 +9,7 @@ pub mod sheet;
 mod special;
 pub mod steering_animation;
 mod tube_details;
+pub mod direct_edit;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,
@@ -2174,6 +2175,7 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["drawing_nodes"] = direct_edit::nodes(&doc, &spec, &geometry, view)?;
     result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)
