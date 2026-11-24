@@ -419,6 +419,7 @@ async function main() {
     // Tandem study on the open frame: solved by the core, saved as a study
     // document and reopened, all without a host service.
     await page.locator("#panel-topology > summary").click();
+  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
     await page.waitForSelector("#topology-study-tandem:not([disabled])", { timeout: 30000 });
     if (await page.locator("#topology-study-tandem-local").isVisible()) throw new Error("Tandem must not be marked unavailable");
     await page.click("#topology-study-tandem");

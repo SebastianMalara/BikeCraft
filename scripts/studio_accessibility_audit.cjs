@@ -50,6 +50,13 @@ async function main() {
         await close(dialog);
       };
       await record('editor');
+      for (const name of ['topology','tubes','seat-stays','chain-stays']) {
+        const header = page.locator('#panel-' + name + ' > summary');
+        await header.press('Enter');
+        await page.locator('#panel-' + name + ' .component-diagram:visible').first().waitFor();
+        await record(name);
+        await header.press('Escape');
+      }
       await page.locator('#panel-geometry > summary').press('Enter');
       await page.locator('[data-for="field-reach"]').focus();
       await record('primary-dimensions');
@@ -63,6 +70,7 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
+      await page.waitForFunction(() => !document.querySelector('#front-end-details').hidden && !document.querySelector('#save').disabled);
       await page.locator('#panel-cockpit > summary').press('Enter');
       await page.locator('[data-select-front-end="handlebar"]').press('Enter');
       await page.locator('[data-for="front-end-handlebar_width_mm"]:visible').focus();

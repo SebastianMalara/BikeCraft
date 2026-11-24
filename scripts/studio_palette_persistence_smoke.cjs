@@ -60,6 +60,7 @@ async function exercise(page,label){
   await open('panel-topology');
   // Pin all four explanations through their real information controls to exercise a long scroll body.
   for(const id of ['diamond','step-through','mixte','branched'])await page.locator(`[data-topology-info="${id}"]`).click();
+  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
   await page.locator('#connectivity-details > summary').click();
   await page.locator('#connectivity-run').click();
   await page.locator('#connectivity-result').waitFor({state:'visible'});

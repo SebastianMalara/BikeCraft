@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
+const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-seat-stays', 'panel-chain-stays', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
 const selector = '.inspector-section';
 
 function waitUntilReady(page) {
@@ -104,6 +104,16 @@ async function openPanel(page, panel, key) {
   await assertOpenPanel(page, panel);
 }
 
+async function expand(page, id) {
+  const detail = page.locator(id);
+  if (!await detail.evaluate(node => node.open)) await detail.locator(':scope > summary').press('Enter');
+}
+
+async function openRearConstruction(page) {
+  await openPanel(page, 'panel-chain-stays', 'Enter');
+  await expand(page, '#frame-chain-advanced');
+}
+
 // The palette is open and in front (the only one in view on narrow screens).
 async function assertOpenPanel(page, panel) {
   await page.waitForFunction((id) => document.getElementById(id)?.open && document.getElementById(id).classList.contains('palette-front'), panel);
@@ -122,7 +132,7 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Foderi verticali', 'Foderi orizzontali', 'Topologia e telai speciali', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
   const wideLabels = page.viewportSize().width >= 950;
@@ -485,7 +495,7 @@ async function exercisePalettes(page, label) {
   for (const control of ['#open-topology', '#open-beam-study', '#connectivity-run']) {
     assert.equal(await page.locator(`#panel-topology ${control}`).count(), 1, `${label}: Topologia holds ${control}`);
   }
-  assert.equal(await page.locator('#panel-topology > summary').filter({hasText: 'Topologia del telaio'}).count(), 1);
+  assert.equal(await page.locator('#panel-topology > summary').filter({hasText: 'Topologia e telai speciali'}).count(), 1);
 
   if (narrow) {
     // One palette in view, the others kept open; the selector lists them and brings one back.
@@ -4875,6 +4885,7 @@ async function exerciseBeamRearSupport(page) {
   await openPanel(page,'panel-tubes','Enter');
   const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  await expand(page, '#frame-topology-advanced');
   await page.locator('#open-beam-study').press('Enter');
   const dialog=page.locator('#beam-study-dialog'),input=dialog.locator('#beam-study-file');
   const invalid=structuredClone(fixture);invalid.rear_support.axle_diameter_mm=12;
@@ -4933,6 +4944,7 @@ async function exerciseBeamStudyDocument(page) {
   await openPanel(page,'panel-tubes','Enter');
   const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  await expand(page, '#frame-topology-advanced');
   await page.locator('#open-beam-study').press('Enter');
   const dialog=page.locator('#beam-study-dialog'), input=dialog.locator('#beam-study-file');
   assert.equal(await input.evaluate(el=>document.activeElement===el),true);
@@ -8540,6 +8552,7 @@ async function exerciseSavedHeadTaper(page) {
   const before = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/oval_miter.json')));
   await openPanel(page,'panel-tubes','Enter');
+  await expand(page, '#frame-tubes-advanced');
   const summary = page.getByText('Conicità dello sterzo',{exact:true});
   const upper = page.getByRole('spinbutton',{name:'Ø esterno in sommità (mm)'});
   assert.equal(await upper.isVisible(),false);
@@ -8757,7 +8770,7 @@ async function exerciseRearMiters(page) {
 async function exerciseDropoutMiter(page) {
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   const edit = page.locator('#configure-rear-triangle');
   const editor = page.getByRole('dialog',{name:'Configurazione del carro'});
   const apply = editor.locator('#rear-apply:enabled');
@@ -8825,7 +8838,7 @@ async function exerciseDropoutMiter(page) {
 async function exerciseDropoutFlange(page) {
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/dropout_miters.json');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   const edit = page.locator('#configure-rear-triangle');
   const editor = page.getByRole('dialog',{name:'Configurazione del carro'});
   const stayDetails = editor.locator('#rear-stay-details');
@@ -9470,7 +9483,7 @@ async function exerciseTubingEnglish(page) {
   await sleeve.getByText('Seat tube sleeves',{exact:true}).press('Enter');
   await sleeve.getByRole('button',{name:'Add upper sleeve'}).press('Enter');
   const sleeveEditor = page.getByRole('dialog',{name:'Upper seat tube sleeve'});
-  await sleeveEditor.getByLabel('Sleeve length (mm)').fill('58.5');
+  await sleeveEditor.getByRole('spinbutton', {name:'Sleeve length (mm)', exact:true}).fill('58.5');
   const sleeved = await editAndReadPreview(page,() => sleeveEditor.getByRole('button',{name:'Apply sleeve'}).press('Enter'));
   assert.equal(sleeved.document.geometry.seat_sleeve.length_mm,58.5);
   await sleeve.getByText(/Length 58\.5 mm/).waitFor();
@@ -9489,6 +9502,7 @@ async function exerciseTubingEnglish(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   const reinforced = await editAndReadPreview(page,() => apply.press('Enter'));
   assert.equal(reinforced.document.geometry.topology.extra_tubes[0].id,'aggiuntivo-1');
+  await expand(page, '#frame-topology-advanced');
   await topology.getByText(/1 extra tube/).waitFor();
 
   const round = JSON.parse(await fs.readFile(file,'utf8'));
@@ -9696,6 +9710,7 @@ async function exerciseFrameConnectivity(page) {
   await openPanel(page, 'panel-tubes', 'Enter');
   const topology = page.locator('#panel-topology');
   if (!await topology.evaluate(el => el.open)) await topology.locator(':scope > summary').press('Enter');
+  await expand(page, '#frame-topology-advanced');
   const details = page.locator('#connectivity-details');
   assert.equal(await details.evaluate(el => el.open), false);
   await details.locator(':scope > summary').press('Enter');
@@ -9799,6 +9814,7 @@ async function exerciseOpenBranchedFixture(page) {
   await openPanel(page,'panel-tubes','Enter');
   const topology=page.locator('#panel-topology');
   if (!await topology.evaluate(el=>el.open)) await topology.locator(':scope > summary').press('Enter');
+  await expand(page, '#frame-topology-advanced');
   const details=page.locator('#connectivity-details');
   if (!await details.evaluate(el=>el.open)) await details.locator(':scope > summary').press('Enter');
   await page.locator('#connectivity-run').press('Enter');
@@ -10046,7 +10062,7 @@ async function exerciseDropoutLink(page) {
   };
   async function openEditor() {
     await waitUntilReady(page);
-    if (!await page.locator('#panel-tubes').evaluate(el => el.open)) await openPanel(page,'panel-tubes','Enter');
+    await openRearConstruction(page);
     await entry.waitFor();
     await entry.press('Enter');
     await apply.waitFor();
@@ -10278,6 +10294,7 @@ async function exerciseSeatSleeve(page, capture = false) {
     await page.locator('#create-project').press('Enter');
   });
   await openPanel(page, 'panel-tubes', 'Enter');
+  await expand(page, '#frame-tubes-advanced');
   const bent = await editAndReadPreview(page, () => page.locator('#field-seat_bend_offset').fill('15'));
   assert.equal(bent.document.geometry.seat_bend_offset, 15);
   const role = page.locator('#tube-member');
@@ -10289,10 +10306,10 @@ async function exerciseSeatSleeve(page, capture = false) {
   await edit.press('Enter');
   const dialog = page.locator('#seat-sleeve-dialog');
   assert.match(await dialog.locator('h2').innerText(), /superiore/);
-  const length = dialog.getByLabel('Lunghezza del manicotto (mm)');
+  const length = dialog.getByRole('spinbutton', {name:'Lunghezza del manicotto (mm)', exact:true});
   const apply = dialog.getByRole('button', {name: 'Applica manicotto'});
   await dialog.getByText('Posizione e gioco', {exact: true}).press('Enter');
-  const setback = dialog.getByLabel('Distanza dalla sommità (mm)');
+  const setback = dialog.getByRole('spinbutton', {name:'Distanza dalla sommità (mm)', exact:true});
   await length.fill('300');
   await setback.fill('300');
   await apply.press('Enter');
@@ -10312,7 +10329,7 @@ async function exerciseSeatSleeve(page, capture = false) {
   assert.match(await dialog.locator('h2').innerText(), /inferiore/);
   assert.equal(await dialog.getByText('Posizione e gioco', {exact: true}).evaluate(el => el.parentElement.open), false);
   await dialog.getByText('Posizione e gioco', {exact: true}).press('Enter');
-  const lowerSetback = dialog.getByLabel('Distanza dal centro del movimento centrale (mm)');
+  const lowerSetback = dialog.getByRole('spinbutton', {name:'Distanza dal centro del movimento centrale (mm)', exact:true});
   await lowerSetback.fill('15');
   await length.fill('300');
   await apply.press('Enter');
@@ -10381,7 +10398,7 @@ async function exerciseTubeProfiles(page) {
   await initial.getByLabel('Parete (mm)').fill('1.2');
   await dialog.screenshot({ path: path.join(artifacts, 'bikecraft-ux-tubing-editor-mobile.png') });
   await dialog.locator('#tube-stock-details summary').press('Enter');
-  await dialog.getByLabel('Taglio dal lato di partenza (mm)').fill('20');
+  await dialog.getByRole('spinbutton', {name:'Taglio dal lato di partenza (mm)', exact:true}).fill('20');
   await dialog.getByLabel('Rotazione della sezione (°)').fill('30');
   await dialog.getByLabel('Inverti il grezzo').check();
   await dialog.getByLabel('Sezione e parete costanti').uncheck();
@@ -11261,7 +11278,7 @@ async function exerciseRearEnvelope(page) {
   const solved = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'carro.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(document)),
   }));
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   const member = page.locator('#rear-member');
   const status = page.locator('#rear-envelope-status');
   await member.selectOption('chain_left');
@@ -11295,7 +11312,7 @@ async function exerciseRearEnvelope(page) {
   const uncertain = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'carro-incerto.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(thin)),
   }));
-  if (await page.locator('#panel-tubes').getAttribute('open') === null) await openPanel(page,'panel-tubes','Enter');
+  if (await page.locator('#panel-chain-stays').getAttribute('open') === null) await openRearConstruction(page);
   await member.selectOption('chain_left');
   assert.equal(uncertain.rear_triangle.stays.chain_left.self_intersection_status,'not_certified');
   assert.match(await status.textContent(),/inconcludente/);
@@ -11308,8 +11325,8 @@ async function exerciseRearEnvelope(page) {
     name:'carro-trasmissione.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(driven)),
   }));
   assert.equal(assembly.rear_triangle.clearance.rows.filter(row => row.target_kind === 'crank_sweep').length, 4);
-  if (await page.locator('#panel-tubes').getAttribute('open') === null) {
-    await openPanel(page,'panel-tubes','Enter');
+  if (await page.locator('#panel-chain-stays').getAttribute('open') === null) {
+    await openRearConstruction(page);
   }
   await member.selectOption('chain_drive');
   const clearance = page.locator('#rear-clearance-details');
@@ -11336,7 +11353,7 @@ async function exerciseRearEnvelope(page) {
   assert.equal(withEnvelope.document.drivetrain.chainrings[0].outer_diameter_mm,180);
   assert.deepEqual(withEnvelope.drivetrain.metrics,assembly.drivetrain.metrics);
   await assertNoHorizontalOverflow(page);
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   if (await clearance.getAttribute('open') === null) await clearance.locator('summary').press('Enter');
   assert.equal(await rows.filter({hasText:'Corona 1 · diametro esterno'}).count(),1);
   await clearance.screenshot({path:path.join(artifacts,'bikecraft-ux-sprocket-clearance.png')});
@@ -11358,7 +11375,7 @@ async function exerciseRearEnvelope(page) {
   await editAndReadPreview(page, () => bcd.fill('74'));
   await assertNoHorizontalOverflow(page);
   await bolts.screenshot({path:path.join(artifacts,'bikecraft-ux-chainring-bolts.png')});
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   if (await clearance.getAttribute('open') === null) await clearance.locator('summary').press('Enter');
   assert.equal(await rows.filter({hasText:'Corona 1 · teste dei bulloni, giro completo'}).count(),1);
   await openPanel(page,'panel-drivetrain','Enter');
@@ -11370,7 +11387,7 @@ async function exerciseRearEnvelope(page) {
 async function exerciseRearTriangleEnglish(page, capture = "") {
   const fixture = path.resolve(__dirname, '../tests/fixtures/core_contract/v1/bridge_miters.json');
   const setup = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(fixture));
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openRearConstruction(page);
   const panel = page.locator('#rear-triangle-panel');
   await panel.getByRole('heading', {name:'Carro e forcellini'}).waitFor();
   const member = panel.locator('#rear-member');
@@ -11396,7 +11413,7 @@ async function exerciseRearTriangleEnglish(page, capture = "") {
   const bridge = dialog.locator('#rear-editor-seat_bridge');
   assert.equal(await bridge.getByLabel('Distance reference').inputValue(), 'axle_to_hole_face_xz_mm');
   await bridge.getByText('Oval section', {exact:true}).press('Enter');
-  assert.equal(await bridge.getByLabel('Perpendicular diameter (mm)').inputValue(), '10');
+  assert.equal(await bridge.getByRole('spinbutton', {name:'Perpendicular diameter (mm)', exact:true}).inputValue(), '10');
   await dialog.getByRole('button', {name:'Cancel'}).press('Enter');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await edit.evaluate(button => button === document.activeElement), true);
@@ -11440,7 +11457,7 @@ async function exerciseRearTriangleEnglish(page, capture = "") {
   const savedPath = await saved.path();
   const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(savedPath));
   assert.deepEqual(reopened.document, updated.document);
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openRearConstruction(page);
   await panel.getByRole('heading', {name:'Rear triangle and dropouts'}).waitFor();
 }
 
@@ -11466,7 +11483,7 @@ async function exerciseRearTriangle(page) {
     await page.locator('#new-name').fill('Carro di prova');
     await page.locator('#create-project').press('Enter');
   });
-  await openPanel(page, 'panel-tubes', 'Enter');
+  await openRearConstruction(page);
   assert.equal(await page.locator('#field-chainstay_layout').isVisible(), true);
   const initialSequence = await page.evaluate(() => window.__previewSequence);
   await openEditor();
@@ -11479,8 +11496,8 @@ async function exerciseRearTriangle(page) {
   await openEditor();
   await dialog.locator('#rear-dropout-mode').selectOption('slider');
   await openDetails('rear-dropout-details');
-  await dialog.getByLabel('Riferimento sinistro Y (mm)').fill('67.5');
-  await dialog.getByLabel('Riferimento trasmissione Y (mm)').fill('-67.5');
+  await dialog.getByRole('spinbutton', {name:'Riferimento sinistro Y (mm)', exact:true}).fill('67.5');
+  await dialog.getByRole('spinbutton', {name:'Riferimento trasmissione Y (mm)', exact:true}).fill('-67.5');
   await openDetails('rear-stay-details');
   await stayMember.selectOption('chain_left');
   await dialog.getByLabel('Diametro (mm)').fill('20');
@@ -11526,9 +11543,9 @@ async function exerciseRearTriangle(page) {
   assert.match(await hubWarning.textContent(), /Profondità della sede mozzo da verificare/);
   await openEditor();
   await openDetails('rear-dropout-details');
-  await dialog.getByLabel('Riferimento sinistro Y (mm)').fill('75');
-  await dialog.getByLabel('Riferimento trasmissione Y (mm)').fill('-75');
-  await dialog.getByLabel('Diametro sede mozzo (mm, se noto)').fill('20');
+  await dialog.getByRole('spinbutton', {name:'Riferimento sinistro Y (mm)', exact:true}).fill('75');
+  await dialog.getByRole('spinbutton', {name:'Riferimento trasmissione Y (mm)', exact:true}).fill('-75');
+  await dialog.getByRole('spinbutton', {name:'Diametro sede mozzo (mm, se noto)', exact:true}).fill('20');
   await editAndReadPreview(page, () => apply.press('Enter'));
   assert.equal(await hubWarning.isVisible(), true);
   assert.match(await hubWarning.textContent(), /Distacco sinistro dal piano 4 mm.*Distacco lato trasmissione dal piano 4 mm.*Accoppiamento del mozzo da verificare/);
@@ -11542,16 +11559,16 @@ async function exerciseRearTriangle(page) {
   await lower.getByLabel('Ponticello foderi bassi', {exact: true}).press('Space');
   await upper.getByLabel('Ponticello foderi alti', {exact: true}).press('Space');
   await upper.getByText('Curvatura e asimmetria', {exact: true}).press('Enter');
-  const rise = upper.getByLabel('Freccia al centro (mm)');
+  const rise = upper.getByRole('spinbutton', {name:'Freccia al centro (mm)', exact:true});
   await rise.fill('100');
   await apply.press('Enter');
   await error.filter({hasText: /ponticello foderi alti.*metà della distanza/i}).waitFor();
   assert.equal(await rise.inputValue(), '100');
   await rise.fill('8');
   const reference = upper.getByLabel('Riferimento della distanza');
-  const axleDistance = upper.getByLabel('Asse–centro in laterale (mm)');
+  const axleDistance = upper.getByRole('spinbutton', {name:'Asse–centro in laterale (mm)', exact:true});
   await reference.press('Tab');
-  assert.equal(await upper.getByLabel('Distanza lungo il fodero sinistro (mm)').evaluate(input => input === document.activeElement), true);
+  assert.equal(await upper.getByRole('spinbutton', {name:'Distanza lungo il fodero sinistro (mm)', exact:true}).evaluate(input => input === document.activeElement), true);
   await reference.selectOption('axle_to_center_xz_mm');
   await axleDistance.fill('1000');
   await apply.press('Enter');
@@ -11565,7 +11582,7 @@ async function exerciseRearTriangle(page) {
   const section = upper.getByText('Sezione tonda', {exact: true});
   await section.press('Enter');
   const oval = upper.getByLabel('Usa sezione ovale');
-  const normal = upper.getByLabel('Diametro perpendicolare (mm)');
+  const normal = upper.getByRole('spinbutton', {name:'Diametro perpendicolare (mm)', exact:true});
   assert.equal(await normal.isHidden(), true);
   await oval.press('Space');
   await normal.fill('10');
@@ -11573,7 +11590,7 @@ async function exerciseRearTriangle(page) {
   assert.equal(await normal.isHidden(), true);
   await oval.press('Space');
   assert.equal(await normal.inputValue(), '10');
-  const bridgeWall = upper.getByLabel('Parete del ponticello (mm)');
+  const bridgeWall = upper.getByRole('spinbutton', {name:'Parete del ponticello (mm)', exact:true});
   await bridgeWall.fill('5');
   await apply.press('Enter');
   await error.filter({hasText: /minore di metà del diametro più piccolo/i}).waitFor();
@@ -11582,7 +11599,7 @@ async function exerciseRearTriangle(page) {
   const drill = upper.getByLabel('Aggiungi foro passante');
   await drill.press('Space');
   await reference.selectOption('axle_to_hole_face_xz_mm');
-  const faceDistance = upper.getByLabel('Asse–faccia del foro in laterale (mm)');
+  const faceDistance = upper.getByRole('spinbutton', {name:'Asse–faccia del foro in laterale (mm)', exact:true});
   const drillDiameter = upper.getByLabel('Diametro del foro (mm)');
   await faceDistance.fill('330');
   await drillDiameter.fill('18');
@@ -11664,7 +11681,7 @@ async function exerciseRearTriangle(page) {
   const rearDetails = rearMode.locator('xpath=ancestor::details[1]');
   if (await rearDetails.getAttribute('open') === null) await rearDetails.locator('summary').press('Enter');
   const gapLocked = await editAndReadPreview(page, () => rearMode.selectOption('rear_wheel_gap'));
-  await openPanel(page,'panel-tubes','Enter');
+  await openRearConstruction(page);
   await openEditor();
   await position.fill('10');
   await apply.press('Enter');

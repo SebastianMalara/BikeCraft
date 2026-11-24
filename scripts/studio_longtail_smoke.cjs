@@ -32,6 +32,7 @@ async function closeAll(page) {
 async function openTopology(page) {
   await closeAll(page);
   await page.locator('#panel-topology > summary').click();
+  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
   await page.locator('#topology-studies').waitFor({state: 'visible'});
 }
 const metric = (page, key) => page.locator('#longtail-metric-' + key).innerText();
