@@ -1012,22 +1012,22 @@ dialog p { color: var(--muted); }
 }
 .measure-active .measure-letter { background: var(--accent-strong); color: var(--surface); }
 .measure-unit { color: var(--muted); font-size: 12px; align-self: center; }
-:is(#panel-geometry,#panel-cockpit)[open] > summary small { display: none; }
-:is(#panel-geometry,#panel-cockpit) > .section-content { padding: 10px 12px 12px; }
-:is(#panel-geometry,#fork-dimensions) .input-grid { grid-template-columns: minmax(0,1fr); gap: 2px; }
-:is(#panel-geometry,#fork-dimensions) .geometry-field {
+.dimension-card[open] > summary small { display: none; }
+.dimension-card > .section-content { padding: 10px 12px 12px; }
+.dimension-card .input-grid:has(> .geometry-field) { grid-template-columns: minmax(0,1fr); gap: 2px; }
+.dimension-card .geometry-field {
   display: grid; grid-template-columns: minmax(0,1fr) 67px 22px 28px; gap: 4px; align-items: center;
 }
-:is(#panel-geometry,#fork-dimensions) .geometry-field > label { display: block; line-height: 1.2; }
-:is(#panel-geometry,#fork-dimensions) .dimension-control { display: contents; }
-:is(#panel-geometry,#fork-dimensions) .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }
-:is(#panel-geometry,#fork-dimensions) .geometry-field > p { grid-column: 1/-1; }
-#panel-cockpit .input-grid:has(.measure-letter) { grid-template-columns: minmax(0,1fr); gap: 3px; }
-#panel-cockpit label:has(> .measure-letter) { display: grid; grid-template-columns: 18px minmax(0,1fr) 67px 23px; align-items: center; }
-:is(#panel-geometry,#panel-cockpit) .input-grid input[type=number] { min-height: 28px; padding: 4px; }
+.dimension-card .geometry-field > label { display: block; line-height: 1.2; }
+.dimension-card .dimension-control { display: contents; }
+.dimension-card .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }
+.dimension-card .geometry-field > p { grid-column: 1/-1; }
+.dimension-card .input-grid:has(> label > .measure-letter) { grid-template-columns: minmax(0,1fr); gap: 3px; }
+.dimension-card .input-grid > label:has(> .measure-letter) { display: grid; grid-template-columns: 18px minmax(0,1fr) 67px 23px; align-items: center; }
+.dimension-card .input-grid input[type=number] { min-height: 28px; padding: 4px; }
 #front-end-components { margin-bottom: 6px; }
 #front-end-components > button { padding: 5px 8px; }
-:is(#panel-geometry,#panel-cockpit) .group { margin-top: 8px; }
+.dimension-card .group { margin-top: 8px; }
 @media(max-height:700px),(max-width:760px) { .component-diagram { height: 120px; } }
 
 #fork-suspension-measures .component-diagram { grid-column: 1/-1; }

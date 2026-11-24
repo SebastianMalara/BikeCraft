@@ -92,6 +92,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
   }
 
   for (const panel of panels) {
+    if (panel.diagrams?.length) document.getElementById(panel.id).classList.add("dimension-card");
     arrangeFields(panel);
     const select = panel.diagramSelector ? document.createElement("select") : null;
     if (select) selectors.set(select, []);
