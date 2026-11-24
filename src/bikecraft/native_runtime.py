@@ -10,11 +10,11 @@ from importlib.resources import as_file, files
 from pathlib import Path
 import subprocess
 
-from . import wheel_integrity
+from . import __version__, wheel_integrity
 from .core_contract import validate_json
 
 CONTRACT_VERSION = 1
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = __version__
 GENERATOR_VERSIONS = dict.fromkeys(("geometry", "tubes", "wheels", "front_end", "seating", "drivetrain", "brakes", "accessories", "fenders", "pump", "rack", "cables", "cargo", "mass_properties", "component_library"), "rust-0.1.0")
 GENERATOR_VERSIONS["seating"] = "rust-0.3.0"
 GENERATOR_VERSIONS["geometry"] = "rust-0.4.0"

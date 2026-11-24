@@ -247,15 +247,28 @@ NODE_PATH=… BIKECRAFT_WASM_BINDGEN=… python3 scripts/release_online.py \
 NODE_PATH=… python3 scripts/release_online.py --live-only
 ```
 
-Per usare la [proposta privacy 1.0](privacy-config.proposta.json), aggiungere
-`--privacy-release-date` allo stesso comando. Per esempio,
-`python3 scripts/release_online.py --no-deploy --privacy-release-date`
-prepara una copia della proposta con `updated_at` ed `effective_at` pari al
-giorno UTC di avvio. Per riprodurre la candidata su un’altra macchina,
-passare lo stesso giorno con `--privacy-release-date YYYY-MM-DD`. Le date
-entrano nel bundle prima del calcolo delle impronte. La proposta conserva lo
-stato `draft` e il comando mostra il valore di `hosting.logs_enabled` letto
-dal bundle. Senza il parametro viene usata la configurazione ordinaria.
+**Informativa 1.0.** Per revisionare in locale la [proposta](privacy-config.proposta.json)
+nello stato finale usare il comando seguente con i prerequisiti di rilascio già
+nell’ambiente. La data esplicita consente di riprodurre le schermate del 24 novembre.
+
+```sh
+python3 scripts/release_online.py --no-deploy --privacy-final --privacy-release-date 2026-11-24
+```
+
+Dopo l’approvazione del titolare, con le credenziali di rilascio già predisposte
+nell’ambiente come descritto sopra, il comando di pubblicazione è:
+
+```sh
+python3 scripts/release_online.py --privacy-final
+```
+
+Il solo parametro `--privacy-final` seleziona la proposta 1.0, imposta
+`policy.status` a `final` nella copia di build e usa il giorno UTC di avvio per
+`updated_at` ed `effective_at`. Per fissare una data specifica si aggiunge
+`--privacy-release-date YYYY-MM-DD`. Le date entrano nel calcolo dell’identificativo
+del bundle. Usato da solo, `--privacy-release-date` continua a preparare la proposta
+in bozza. Senza opzioni privacy viene utilizzato il modello ordinario in bozza.
+Il comando riporta `hosting.logs_enabled` dalla copia effettivamente verificata.
 
 Il comando ricostruisce sempre il bundle; non offre un'opzione per riusare una
 build precedente. Ricontrolla `HEAD` e albero prima della pubblicazione, e

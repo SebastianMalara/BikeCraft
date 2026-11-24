@@ -88,6 +88,7 @@
       requestsIncludedServer: "Il server statico incluso non registra le richieste. Un hosting esterno può registrare IP, data e ora, URL, user-agent e codice di risposta secondo la propria configurazione.",
       requestsNoGeo: "Il fornitore di hosting tratta il tuo indirizzo IP per rispondere alle richieste dei file del sito. BikeCraft online non usa l’IP per geolocalizzarti o creare un profilo.",
       requestsThirdParty: "Questa pagina non carica risorse da terze parti. I link alle fonti si aprono solo se li clicchi.",
+      requestsSolidCraft: "BikeCraft Online non contatta SolidCraft. Nella Self-hosted il comando «Apri in SolidCraft web» apre il sito su richiesta e lascia a te la scelta del file dal computer.",
       controllerTitle: "Titolare del trattamento e contatti",
       controllerIntro: "Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.",
       controllerName: "Titolare",
@@ -96,7 +97,7 @@
       controllerPec: "PEC",
       controllerContact: "Contatto privacy",
       hostingTitle: "Fornitore di hosting",
-      hostingIntro: "Il fornitore che serve questa cartella statica può trattare i log delle richieste. Compila i campi in privacy-config.json prima di pubblicare una policy completa.",
+      hostingIntro: "I dati qui sotto descrivono chi serve i file del sito e se il titolare riceve log delle richieste.",
       hostingProvider: "Fornitore",
       hostingRole: "Ruolo",
       hostingLocation: "Sede o regione del server",
@@ -220,6 +221,7 @@
       requestsIncludedServer: "The included static server does not log requests. An external hosting provider may log IP, date and time, URL, user agent and response code according to its configuration.",
       requestsNoGeo: "The hosting provider processes your IP address to serve the files your browser requests. BikeCraft online does not use your IP address for geolocation or profiling.",
       requestsThirdParty: "This page loads no third-party resources. Source links open only when you click them.",
+      requestsSolidCraft: "BikeCraft Online does not contact SolidCraft. In the self-hosted edition, “Open in SolidCraft web” opens the site on request and lets you choose the file from your computer.",
       controllerTitle: "Data controller and contacts",
       controllerIntro: "The controller is the subject publishing this copy. Values are read from privacy-config.json and are not invented by BikeCraft online.",
       controllerName: "Controller",
@@ -228,7 +230,7 @@
       controllerPec: "Certified email (PEC)",
       controllerContact: "Privacy contact",
       hostingTitle: "Hosting provider",
-      hostingIntro: "The provider serving this static folder may process request logs. Fill in privacy-config.json before publishing a complete policy.",
+      hostingIntro: "The details below identify who serves the site files and whether the controller receives request logs.",
       hostingProvider: "Provider",
       hostingRole: "Role",
       hostingLocation: "Server location or region",
@@ -352,6 +354,7 @@
       requestsIncludedServer: "Le serveur statique inclus ne journalise pas les requêtes. Un hébergeur externe peut journaliser l'IP, la date et l'heure, l'URL, l'agent utilisateur et le code de réponse selon sa configuration.",
       requestsNoGeo: "L’hébergeur traite votre adresse IP pour servir les fichiers demandés par votre navigateur. BikeCraft en ligne ne l’utilise ni pour vous géolocaliser ni pour établir un profil.",
       requestsThirdParty: "Cette page ne charge aucune ressource tierce. Les liens vers les sources ne s'ouvrent qu'au clic.",
+      requestsSolidCraft: "BikeCraft Online ne contacte pas SolidCraft. Dans l’édition auto-hébergée, « Ouvrir dans SolidCraft web » ouvre le site à votre demande et vous laisse choisir le fichier sur votre ordinateur.",
       controllerTitle: "Responsable du traitement et contacts",
       controllerIntro: "Le responsable est le sujet qui publie cette copie. Les valeurs sont lues dans privacy-config.json et ne sont pas inventées par BikeCraft online.",
       controllerName: "Responsable",
@@ -360,7 +363,7 @@
       controllerPec: "E-mail certifiée (PEC)",
       controllerContact: "Contact confidentialité",
       hostingTitle: "Hébergeur",
-      hostingIntro: "L'hébergeur qui sert ce dossier statique peut traiter les journaux de requêtes. Renseignez privacy-config.json avant de publier une politique complète.",
+      hostingIntro: "Les informations ci-dessous indiquent qui sert les fichiers du site et si le responsable du traitement reçoit des journaux de requêtes.",
       hostingProvider: "Hébergeur",
       hostingRole: "Rôle",
       hostingLocation: "Emplacement ou région du serveur",
@@ -484,6 +487,7 @@
       requestsIncludedServer: "Der enthaltene statische Server protokolliert keine Anfragen. Ein externer Hosting-Anbieter kann IP, Datum und Uhrzeit, URL, User-Agent und Antwortcode gemäß seiner Konfiguration protokollieren.",
       requestsNoGeo: "Der Hosting-Anbieter verarbeitet Ihre IP-Adresse, um die angeforderten Dateien auszuliefern. BikeCraft Online verwendet die IP-Adresse weder zur Standortbestimmung noch zur Profilbildung.",
       requestsThirdParty: "Diese Seite lädt keine Ressourcen Dritter. Quellenlinks öffnen sich nur beim Anklicken.",
+      requestsSolidCraft: "BikeCraft Online stellt keine Verbindung zu SolidCraft her. In der selbst gehosteten Edition öffnet „In SolidCraft web öffnen“ die Website auf Ihren Wunsch. Sie wählen die Datei auf Ihrem Computer aus.",
       controllerTitle: "Verantwortlicher und Kontakte",
       controllerIntro: "Verantwortlicher ist die Person oder Stelle, die diese Kopie veröffentlicht. Die Werte werden aus privacy-config.json gelesen und nicht von BikeCraft online erfunden.",
       controllerName: "Verantwortlicher",
@@ -492,7 +496,7 @@
       controllerPec: "Zertifizierte E-Mail (PEC)",
       controllerContact: "Datenschutzkontakt",
       hostingTitle: "Hosting-Anbieter",
-      hostingIntro: "Der Anbieter, der diesen statischen Ordner bereitstellt, kann Anfrage-Logs verarbeiten. Füllen Sie privacy-config.json aus, bevor Sie eine vollständige Erklärung veröffentlichen.",
+      hostingIntro: "Hier erfahren Sie, wer die Dateien der Website ausliefert und ob der Verantwortliche Anfrageprotokolle erhält.",
       hostingProvider: "Anbieter",
       hostingRole: "Rolle",
       hostingLocation: "Standort oder Region des Servers",
@@ -616,6 +620,7 @@
       requestsIncludedServer: "El servidor estático incluido no registra las solicitudes. Un alojamiento externo puede registrar IP, fecha y hora, URL, user-agent y código de respuesta según su configuración.",
       requestsNoGeo: "El proveedor de alojamiento trata tu dirección IP para servir los archivos que solicita tu navegador. BikeCraft en línea no la usa para geolocalizarte ni para crear un perfil.",
       requestsThirdParty: "Esta página no carga recursos de terceros. Los enlaces a las fuentes solo se abren al hacer clic.",
+      requestsSolidCraft: "BikeCraft Online no se conecta a SolidCraft. En la edición autoalojada, «Abrir en SolidCraft web» abre el sitio cuando lo solicitas y te permite elegir el archivo en tu equipo.",
       controllerTitle: "Responsable del tratamiento y contactos",
       controllerIntro: "El responsable es el sujeto que publica esta copia. Los valores se leen de privacy-config.json y BikeCraft online no los inventa.",
       controllerName: "Responsable",
@@ -624,7 +629,7 @@
       controllerPec: "Email certificada (PEC)",
       controllerContact: "Contacto de privacidad",
       hostingTitle: "Proveedor de alojamiento",
-      hostingIntro: "El proveedor que sirve esta carpeta estática puede tratar los registros de solicitudes. Complete privacy-config.json antes de publicar una política completa.",
+      hostingIntro: "Estos datos indican quién sirve los archivos del sitio y si el responsable del tratamiento recibe registros de solicitudes.",
       hostingProvider: "Proveedor",
       hostingRole: "Rol",
       hostingLocation: "Ubicación o región del servidor",
@@ -748,6 +753,7 @@
       requestsIncludedServer: "O servidor estático incluído não registra os pedidos. Um alojamento externo pode registar IP, data e hora, URL, user-agent e código de resposta conforme a sua configuração.",
       requestsNoGeo: "O fornecedor de alojamento trata o seu endereço IP para servir os ficheiros pedidos pelo navegador. O BikeCraft online não utiliza o IP para geolocalização nem para criar um perfil.",
       requestsThirdParty: "Esta página não carrega recursos de terceiros. Os links para as fontes só abrem ao clicar.",
+      requestsSolidCraft: "O BikeCraft Online não contacta o SolidCraft. Na edição auto-hospedada, «Abrir no SolidCraft web» abre o site a seu pedido e permite-lhe escolher o ficheiro no seu computador.",
       controllerTitle: "Responsável pelo tratamento e contactos",
       controllerIntro: "O responsável é o sujeito que publica esta cópia. Os valores são lidos de privacy-config.json e não são inventados pelo BikeCraft online.",
       controllerName: "Responsável",
@@ -756,7 +762,7 @@
       controllerPec: "Email certificado (PEC)",
       controllerContact: "Contacto de privacidade",
       hostingTitle: "Fornecedor de alojamento",
-      hostingIntro: "O fornecedor que serve esta pasta estática pode tratar os registos de pedidos. Preencha privacy-config.json antes de publicar uma política completa.",
+      hostingIntro: "Estes dados indicam quem fornece os ficheiros do site e se o responsável pelo tratamento recebe registos dos pedidos.",
       hostingProvider: "Fornecedor",
       hostingRole: "Função",
       hostingLocation: "Localização ou região do servidor",
@@ -1024,6 +1030,9 @@
     for (const node of document.querySelectorAll("[data-config]")) {
       const path = node.dataset.config;
       let value = get(path);
+      if (hasValue(value) && (path === "hosting.role" || path === "hosting.server_location")) {
+        value = get(`translations.${state.language}.${path}`) || value;
+      }
       const cell = node.parentElement;
       if (cell.hasAttribute("data-optional") || cell.hasAttribute("data-when-logs")) {
         const hidden = cell.hasAttribute("data-when-logs") ? get("hosting.logs_enabled") !== true : !hasValue(value);

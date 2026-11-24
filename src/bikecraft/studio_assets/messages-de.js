@@ -193,6 +193,8 @@ export const german = {
   "build.fresh": "Neu erzeugen",
   "build.review": "Ergebnisse überprüfen",
   "build.native": "SolidCraft-Datei",
+  "build.solidcraftWeb.open": "In SolidCraft web öffnen",
+  "build.solidcraftWeb.help": "Wählen Sie im neuen Tab File → Open from computer und öffnen Sie die heruntergeladene Projektdatei. BikeCraft sendet die Datei nicht an SolidCraft.",
   "build.step": "STEP-Datei",
   "build.results": "3D-Ergebnisse",
   "build.report.validation": "Prüfbericht",

@@ -3,7 +3,7 @@ services:
     build:
       context: ../..
       dockerfile: deploy/selfhost/Dockerfile
-    image: bikecraft-selfhost:local
+    image: "${BIKECRAFT_IMAGE:-bikecraft-selfhost:local}"
     init: true
     restart: unless-stopped
     ports:

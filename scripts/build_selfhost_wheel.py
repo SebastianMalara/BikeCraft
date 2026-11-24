@@ -19,6 +19,7 @@ from build_wasm import ROOT, build_wasm
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', required=True, type=Path)
+    parser.add_argument('--target-dir', type=Path, help='Dedicated, exclusively owned Cargo cache for this builder')
     args = parser.parse_args()
     host = (sys.platform, platform.machine())
     targets = {('darwin', 'arm64'): 'aarch64-apple-darwin',
@@ -32,7 +33,7 @@ def main():
         env['MACOSX_DEPLOYMENT_TARGET'] = '11.0'
     with tempfile.TemporaryDirectory(prefix='bikecraft-selfhost-') as temporary:
         workspace = Path(temporary)
-        target, staging = workspace / 'target', workspace / 'runtime'
+        target, staging = (args.target_dir or workspace / 'target').resolve(), workspace / 'runtime'
         staging.mkdir()
         subprocess.run(['cargo', 'build', '--locked', '--release', '--target', targets[host],
                         '--target-dir', str(target), '-p', 'bikecraft-core-cli'], cwd=ROOT, check=True, env=env)

@@ -34,6 +34,12 @@ async def test_frame_revision_reopen_repeat_and_topology_transition(tmp_path):
     assert 'Bent_seat_tube_PROXY' in summary['replaced']
     assert after['Bent_seat_tube_PROXY']['producer_id'] != before['Bent_seat_tube_PROXY']['producer_id']
     assert after['BB_shell_PROXY']['producer_id'] == before['BB_shell_PROXY']['producer_id']
+    revised = await build_frame(FrameSpec(chainstay_layout='tubular', chainstay=430, seat_bend_offset=0),
+                                root=tmp_path, source_bundle=Path(transition['directory']))
+    revised_bodies = mapping(revised)
+    for name in ('Left_chainstay_PROXY', 'Drive_chainstay_PROXY'):
+        assert name in revised['update_summary']['preserved']
+        assert revised_bodies[name]['producer_id'] == after[name]['producer_id']
 
 
 @pytest.mark.asyncio

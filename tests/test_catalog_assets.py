@@ -123,6 +123,23 @@ def test_unknown_or_ambiguous_step_units_rejected(data):
     with pytest.raises(ValueError): verify_asset_bytes(data, metadata(data))
 
 
+def test_step_parametric_coordinates_do_not_set_the_model_unit():
+    context = (b"#3=(GEOMETRIC_REPRESENTATION_CONTEXT(2)PARAMETRIC_REPRESENTATION_CONTEXT()"
+               b"REPRESENTATION_CONTEXT('2D SPACE',''));"
+               b"#4=DEFINITIONAL_REPRESENTATION('',(#5),#3);"
+               b"#5=CARTESIAN_POINT('',(0.,0.));")
+    data = STEP.replace(b'ENDSEC;END-ISO', context + b'ENDSEC;END-ISO')
+    assert verify_asset_bytes(data, metadata(data))['unit'] == 'mm'
+    for invalid in (
+        data.replace(b'GEOMETRIC_REPRESENTATION_CONTEXT(2)', b'GEOMETRIC_REPRESENTATION_CONTEXT(3)'),
+        data.replace(b'DEFINITIONAL_REPRESENTATION', b'SHAPE_REPRESENTATION'),
+        data.replace(b'GLOBAL_UNIT_ASSIGNED_CONTEXT((#1))', b''),
+        data.replace(b'(#5),#3', b'(#3),#3'),
+    ):
+        with pytest.raises(ValueError, match='length unit'):
+            verify_asset_bytes(invalid, metadata(invalid))
+
+
 _DERIVED_DENSITY = (
     b'#3=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));'
     b'#4=(MASS_UNIT()NAMED_UNIT(*)SI_UNIT(.KILO.,.GRAM.));'

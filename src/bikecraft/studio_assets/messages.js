@@ -187,6 +187,8 @@ export const messages = {
   "build.fresh": {"it": "Genera da zero", "en": "Build from scratch"},
   "build.review": {"it": "Rivedi risultati", "en": "Review results"},
   "build.native": {"it": "File SolidCraft", "en": "SolidCraft file"},
+  "build.solidcraftWeb.open": {"it": "Apri in SolidCraft web", "en": "Open in SolidCraft web"},
+  "build.solidcraftWeb.help": {"it": "Nella nuova scheda scegli File → Open from computer e seleziona il progetto scaricato. BikeCraft non invia il file a SolidCraft.", "en": "In the new tab, choose File → Open from computer and select the downloaded project. BikeCraft does not send the file to SolidCraft."},
   "build.step": {"it": "File STEP", "en": "STEP file"},
   "build.results": {"it": "Risultati 3D", "en": "3D results"},
   "build.report.validation": {"it": "Rapporto di verifica", "en": "Verification report"},

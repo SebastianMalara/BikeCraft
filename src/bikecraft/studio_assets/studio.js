@@ -5576,6 +5576,7 @@ async function startCore(resume) {
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
     componentLibrary.setReferences(bootstrap.catalog_references);
     applyHostCapabilities(bootstrap.capabilities);
+    if (hostCapabilities.cad) void import("./solidcraft-web.js");
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});

@@ -193,6 +193,8 @@ export const french = {
   "build.fresh": "Générer depuis le début",
   "build.review": "Examiner les résultats",
   "build.native": "Fichier SolidCraft",
+  "build.solidcraftWeb.open": "Ouvrir dans SolidCraft web",
+  "build.solidcraftWeb.help": "Dans le nouvel onglet, choisissez File → Open from computer et sélectionnez le projet téléchargé. BikeCraft n’envoie pas le fichier à SolidCraft.",
   "build.step": "Fichier STEP",
   "build.results": "Résultats 3D",
   "build.report.validation": "Rapport de vérification",

@@ -56,7 +56,7 @@ function readBatch(base64) {
   return JSON.parse(execFileSync(python, ['-c', program], {input:Buffer.from(base64,'base64'), encoding:'utf8'}));
 }
 function compareResponse(actual, reference, label) {
-  if (actual.contract_version !== 1 || actual.engine?.id !== 'rust-wasm' || actual.engine?.version !== '0.1.0') throw Error(`${label}: wrong WASM identity`);
+  if (actual.contract_version !== 1 || actual.engine?.id !== 'rust-wasm' || actual.engine?.version !== reference.engine?.version) throw Error(`${label}: wrong WASM identity`);
   if (actual.ok !== reference.ok || actual.request_id !== reference.request_id) throw Error(`${label}: envelope mismatch`);
   if (reference.ok) { if (actual.errors.length) throw Error(`${label}: unexpected errors`); compare(actual.result, reference.result, [label]); }
   else { if ('result' in actual || !actual.errors.length) throw Error(`${label}: missing error`); compare(actual.errors[0].code, reference.errors[0].code, [label,'error','code']); compare(actual.errors[0].path,reference.errors[0].path,[label,'error','path']); }

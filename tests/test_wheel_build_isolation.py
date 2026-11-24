@@ -303,7 +303,7 @@ def test_runtime_only_build_uses_same_snapshot_for_all_artifacts(monkeypatch, tm
         package.mkdir(parents=True)
         for name in pilot.ORACLE_FILES:
             (package / name).write_text(name)
-        (destination / 'pyproject.toml').write_text('[project]\nversion = "0.1.0"\n')
+        (destination / 'Cargo.toml').write_text('[workspace.package]\nversion = "0.1.0"\n')
         return 'a' * 40
 
     def run(command, *, cwd, check, env):
