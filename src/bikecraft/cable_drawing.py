@@ -43,7 +43,7 @@ def schedule(markup, cables, bounds):
         return _labels().get(key, [key])[0]
     internal = any(r.get('routing') in ('mixed', 'internal') for r in cables['routes'])
     failed = any(r['status'] != 'feasible' for r in cables['routes'])
-    holes = cables['drillings']
+    holes = cables.get('drillings', [])
     if not (internal or failed or holes):
         return bounds
     markup.append('<g data-cable-schedule="true" font-family="system-ui" font-size="11" fill="#24342d">')
