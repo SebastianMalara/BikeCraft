@@ -144,6 +144,11 @@ async function exercise(browser, width, height) {
       await page.waitForFunction(([side, mounting]) => window.equipmentDocument.drivetrain.pedal_fit?.[side]?.mounting === mounting, [side, mounting]);
       await pair('#shoe-' + side, 'shoe-' + side + (side === 'left' ? '-cleat_stack_mm' : '-length_mm'));
     }
+    await item('#shoe-right-reference').selectOption('heel');
+    await page.waitForFunction(() => window.equipmentDocument.drivetrain.pedal_fit.right.fore_aft_reference === 'heel');
+    const referenceMark = item('#shoe-right [data-for="shoe-right-fore_aft_mm"]');
+    const referenceLabel = await item('#shoe-right-fore_aft_mm').evaluate(el => el.labels[0].querySelector('[data-l10n]').textContent);
+    assert.ok((await referenceMark.getAttribute('aria-label')).includes(referenceLabel));
     await pair('#panel-rider', 'rider-profile-inseam_mm');
     await item('#rider-profile-inseam_mm').fill('832');
     await press('#rider-profile-save');

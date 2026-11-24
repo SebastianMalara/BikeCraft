@@ -194,11 +194,13 @@ export function mountDiagrams(panels, revealControl, drawing) {
       for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
         letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
       }
-      if (entry.badge.textContent === letter) continue;
+      const name = entry.name();
+      if (entry.badge.textContent === letter && entry.lastName === name) continue;
       entry.badge.textContent = letter;
+      entry.lastName = name;
       for (const mark of entry.marks) {
         mark.querySelector("text").textContent = letter;
-        bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.name())}));
+        bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(name)}));
       }
     }
   }
