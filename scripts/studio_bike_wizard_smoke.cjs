@@ -96,7 +96,8 @@ async function exercise(page, label) {
   const dock = await page.$$eval('#inspector-launchers > .launcher-slot', slots => slots.map(slot =>
     slot.querySelector('details.inspector-section')?.id ?? slot.firstElementChild?.id ?? 'unknown'));
   assert.deepEqual(dock, ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit',
-    'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'], 'dock order');
+    'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project',
+    'panel-brakes', 'panel-seatpost', 'panel-fork', 'panel-headset', 'panel-stem'], 'dock order');
   assert.equal(await page.locator('#inspector-launchers button.launcher-tile, #dock-bike-wizard').count(), 0, 'no dock wizard');
   assert.equal(await page.locator('.project .actions > #new + #open-bike-wizard').count(), 1, 'toolbar entry beside Nuovo');
 
