@@ -63,6 +63,7 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
+      await page.locator('#status[data-l10n="project.opened"]').waitFor({state:'attached'});
       await page.locator('#panel-cockpit > summary').press('Enter');
       await page.locator('[data-select-front-end="handlebar"]').press('Enter');
       await page.locator('[data-for="front-end-handlebar_width_mm"]:visible').focus();
