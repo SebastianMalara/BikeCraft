@@ -104,7 +104,69 @@ const panniers = ["left", "right"].map(side => editorDiagram("pannier-" + side, 
   ["rail_gap_mm", "M221 137 H229 M221 133 v8 M229 133 v8", 215, 140],
 ]));
 
-const editors = [bottle, boss, rack, pump, fender, guide, route, bag, luggage, ...panniers];
+function detail(editor, description, parts, guides, fields) {
+  return {...editorDiagram(editor, description, parts, guides, fields), mount: "#" + editor + "-dialog form > details"};
+}
+
+const rackMounts = detail("rack", "rack.details", [
+  "M46 42 L158 29 L159 36 L47 49 Z", "M72 47 L79 46 L112 115 L105 118 Z",
+  "M108 113 a5 5 0 1 1 -10 0 a5 5 0 1 1 10 0 Z", "M106 123 a6 6 0 1 1 -12 0 a6 6 0 1 1 12 0 Z",
+  "M145 46 L152 49 L110 118 L103 114 Z", "M208 43 H253 V50 H208 Z",
+  "M209 51 H214 L221 117 H216 Z M248 51 H253 L246 117 H241 Z", "M217 117 H246 V124 H217 Z",
+], "M99 122 H144 M47 43 H161 M226 49 V136 M237 49 V136", [
+  ["lower_radius_mm", "M99 123 L105 113 l-25 -7", 72, 104],
+  ["lower_angle_deg", "M119 123 A20 20 0 0 0 110 106", 125, 116],
+  ["lower_outboard_mm", "M216 134 H226 M216 130 v8 M226 130 v8", 210, 139],
+  ["upper_fraction", "M116 102 L148 51 M112 100 l8 4 M144 49 l8 4", 145, 80],
+  ["upper_outboard_mm", "M237 34 H250 M237 30 v8 M250 30 v8", 260, 29],
+  ["rod_diameter_mm", "M84 66 l8 -4 M82 62 l4 8 M90 58 l4 8", 71, 64],
+  ["deck_thickness_mm", "M272 43 V50 M268 43 h8 M268 50 h8", 283, 53],
+  ["deck_pitch_deg", "M120 42 A73 73 0 0 0 119 34", 126, 23],
+]);
+const pumpPose = detail("pump", "pump.details", [
+  "M32 113 H158 V125 H32 Z", "M56 91 L126 63 L130 72 L60 100 Z", "M128 65 L154 55 L156 61 L130 71 Z",
+  "M151 49 L159 46 L167 67 L160 70 Z",
+  "M217 81 a28 28 0 1 1 -56 0 a28 28 0 1 1 56 0 Z", "M194 56 l9 -16 l8 4 l-9 16 Z",
+  "M270 92 a13 13 0 1 1 -26 0 a13 13 0 1 1 26 0 Z", "M252 85 l14 -17 l6 6 l-14 17 Z",
+], "M55 96 H163 M189 81 H229 M257 92 V59", [
+  ["travel_mm", "M129 52 L151 43 M127 48 l4 8 M149 39 l4 8", 139, 35],
+  ["clock_deg", "M226 81 A37 37 0 0 0 208 50", 224, 59],
+  ["tilt_deg", "M98 96 A43 43 0 0 0 95 80", 105, 94],
+  ["head_roll_deg", "M257 60 A32 32 0 0 1 278 68", 282, 76],
+]);
+const stay = detail("fender", "fender.details", [
+  "M24 95 A76 76 0 0 1 171 76 L166 80 A70 70 0 0 0 30 96 Z",
+  "M51 49 L58 46 L100 107 L94 111 Z", "M103 108 a6 6 0 1 1 -12 0 a6 6 0 1 1 12 0 Z",
+  "M208 58 H216 V106 H208 Z M241 58 H249 V106 H241 Z", "M213 103 H245 V110 H213 Z",
+], "M91 114 H158 M91 114 V136 M97 107 V136 M252 110 H275 M252 104 H275", [
+  ["fixed_inner_radius_mm", "M91 114 L124 47 M87 112 l8 4 M120 45 l8 4", 119, 71],
+  ["thickness_mm", "M88 36 V42 M84 36 h8 M84 42 h8", 87, 22],
+  ["angle_deg", "M116 114 A25 25 0 0 0 75 94", 136, 107],
+  ["diameter_mm", "M64 69 l7 -5 M62 66 l4 6 M69 61 l4 6", 47, 74],
+  ["eyelet_x_mm", "M91 133 H97 M91 129 v8 M97 129 v8", 78, 137],
+  ["eyelet_z_mm", "M146 107 V114 M142 107 h8 M142 114 h8", 159, 117],
+  ["eyelet_outboard_mm", "M249 92 H268 M249 88 v8 M268 88 v8", 260, 79],
+]);
+const clock = detail("cable-guide", "cables.guide.clock", [
+  "M182 86 a29 29 0 1 1 -58 0 a29 29 0 1 1 58 0 Z M174 86 a21 21 0 1 0 -42 0 a21 21 0 1 0 42 0 Z",
+  "M157 56 L161 42 Q163 37 168 39 L177 42 Q181 44 179 49 L173 65 Z",
+], "M153 86 H220 M153 86 L175 37", [
+  ["clock_deg", "M207 86 A54 54 0 0 0 175 37", 198, 51],
+]);
+const bagPosition = detail("frame-bag", "cargo.bag.position", [
+  "M58 62 L171 41 L95 117 Z M72 68 L147 55 L96 100 Z", "M90 62 L170 46 L116 97 Z",
+], "M95 117 V135 M116 97 V135 M116 97 H204 M95 117 H204", [
+  ["offset_x_mm", "M95 133 H116 M95 129 v8 M116 129 v8", 106, 135],
+  ["offset_z_mm", "M201 97 V117 M197 97 h8 M197 117 h8", 201, 106],
+]);
+const loadPosition = detail("rack-load", "cargo.load.position", [
+  "M59 65 H198 V111 H59 Z M65 71 V105 H192 V71 Z", "M103 48 H221 V94 H103 Z",
+], "M128 87 V131 M162 71 V131 M221 71 H251 M198 87 H251", [
+  ["offset_mm", "M128 129 H162 M128 125 v8 M162 125 v8", 145, 130],
+  ["lateral_mm", "M248 71 V87 M244 71 h8 M244 87 h8", 250, 79],
+]);
+
+const editors = [bottle, boss, rack, rackMounts, pump, pumpPose, fender, stay, guide, clock, route, bag, bagPosition, luggage, loadPosition, ...panniers];
 export const accessories = {
   id: "panel-accessories", copy: "equipmentPanel.accessories", icon: "bottle",
   prepare() {
