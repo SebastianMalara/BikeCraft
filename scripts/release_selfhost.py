@@ -169,6 +169,13 @@ def linux_release(arch, source, work, artifacts, evidence, version, head, base_e
     info, = json.loads(output('docker', 'image', 'inspect', image))
     if info['Architecture'] != arch:
         raise ValueError(f'Wrong image architecture for {target}')
+    inventory = json.loads((source / 'docs/deploy/selfhost-runtime-inputs.json').read_text())
+    installed_env = dict(item.split('=', 1) for item in info['Config']['Env'])
+    packages = output('docker', 'run', '--rm', '--network', 'none', '--platform', target, image,
+                      'dpkg-query', '-W', '-f', '${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n')
+    if (sorted(packages.splitlines()) != inventory['debian'][arch]
+            or any(installed_env.get(key) != value for key, value in inventory['image_python'].items())):
+        raise ValueError(f'{target}: image packages differ from the audited corresponding sources')
     command('docker', 'buildx', 'build', '--platform', target, '--target', 'archive',
             '--output', f'type=local,dest={artifacts}', '-f', source / 'deploy/selfhost/Dockerfile', source, env=env)
     machine = {'arm64': 'aarch64', 'amd64': 'x86_64'}[arch]
@@ -227,6 +234,11 @@ def verify_archive(archive, source, version):
     root = archive.name.removesuffix('.tar.gz')
     with tarfile.open(archive) as tar:
         package = json.load(tar.extractfile(f'{root}/package.json'))
+        inventory = json.loads((source / 'docs/deploy/selfhost-runtime-inputs.json').read_text())
+        dependencies = {Path(path).name: digest for path, digest in package['sha256'].items()
+                        if path.startswith('wheelhouse/') and path != package['wheel']}
+        if dependencies != inventory['wheels'].get('-'.join(package['host'])):
+            raise ValueError(f'{archive.name}: wheelhouse differs from the audited corresponding sources')
         wheel_data = tar.extractfile(f'{root}/{package["wheel"]}').read()
         with ZipFile(io.BytesIO(wheel_data)) as wheel:
             dist_info, = (name.removesuffix('/METADATA') for name in wheel.namelist()
@@ -240,6 +252,11 @@ def verify_archive(archive, source, version):
                 if (tar.extractfile(f'{root}/{name}').read() != original
                         or wheel.read(f'{dist_info}/licenses/{name}') != original):
                     raise ValueError(f'Incorrect {name} in {archive.name}')
+            for name in ('THIRD-PARTY-NOTICES.txt', 'selfhost-sources.tsv', 'licenses.md'):
+                original = (source / 'docs/deploy' / name).read_bytes()
+                if (tar.extractfile(f'{root}/{name}').read() != original
+                        or wheel.read(f'bikecraft/{name}') != original):
+                    raise ValueError(f'Incorrect {name} in {archive.name}')
             for name in ('bikecraft/_native/bikecraft-core-cli',
                          'bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm',
                          'bikecraft/studio_assets/wasm/bikecraft_sheet_pdf_bg.wasm'):
@@ -252,6 +269,8 @@ def verify_archive(archive, source, version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-publish', action='store_true', help='Local artifacts only (also the default)')
+    parser.add_argument('--source-cache', type=Path, default=ROOT / 'build/selfhost-source-cache',
+                        help='Verified corresponding-source download cache')
     parser.add_argument('--expect-commit')
     parser.add_argument('--linux', nargs='*', choices=['amd64', 'arm64'], default=['arm64', 'amd64'],
                         help='Linux image/archive architectures; pass no values for the native archive only')
@@ -296,7 +315,12 @@ def main():
             archives[archive.name] = {'host': package['host'], 'bytes': archive.stat().st_size,
                                       'wheel': package['wheel'], 'sha256': sha256(archive),
                                       'dependencies': sorted(Path(p).name for p in package['sha256'] if p.endswith('.whl'))}
-        manifest = {'version': version, 'commit': head, 'archives': archives, 'images': images, 'native_smoke': native,
+        source_tar = artifacts / f'bikecraft-corresponding-sources-{head[:12]}.tar'
+        command(sys.executable, source / 'scripts/package_selfhost_sources.py',
+                '--out', source_tar, '--cache', args.source_cache.resolve())
+        manifest = {'corresponding_sources': {'file': source_tar.name, 'sha256': sha256(source_tar),
+                                            'bytes': source_tar.stat().st_size},
+                    'version': version, 'commit': head, 'archives': archives, 'images': images, 'native_smoke': native,
                     'builder': {key: output(*cmd, env=env) for key, cmd in {
                         'python': [sys.executable, '--version'], 'rust': ['rustc', '--version'],
                         'wasm_bindgen': [env.get('BIKECRAFT_WASM_BINDGEN', 'wasm-bindgen'), '--version']}.items()}}

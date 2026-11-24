@@ -87,8 +87,41 @@ I tempi del gate includono la cache BuildKit/Cargo. In una preparazione con cach
 
 ## Diritti da chiudere prima della pubblicazione
 
-Il modello letto in `/Applications/SolidCraft.app/Contents/Resources/Licenses/` usa MIT OR Apache-2.0 per il codice e tratta a parte il marchio. Per BikeCraft restano da confermare il titolare «BikeCraft contributors» e la scelta su nome, logo e interfaccia. Nell’inventario rimangono visibili le condizioni dei componenti binari di terze parti: i binding OCP sono Apache-2.0, il kernel OCCT è LGPL-2.1 con eccezione. Servono avvisi e accesso ai sorgenti corrispondenti alle copie effettivamente distribuite, in particolare anche per FreeImage/LibRaw; restano da verificare i diritti sulle selezioni dei cataloghi. La candidata conserva questi materiali. [Inventario e fonti](licenses.md)
+Il modello letto in `/Applications/SolidCraft.app/Contents/Resources/Licenses/` usa MIT OR Apache-2.0 per il codice e tratta a parte il marchio. Per BikeCraft restano da confermare il titolare «BikeCraft contributors» e la scelta su nome, logo e interfaccia. Nell’inventario rimangono visibili le condizioni dei componenti binari di terze parti: i binding OCP sono Apache-2.0, il kernel OCCT è LGPL-2.1 con eccezione. Nel gate storico mancava lo specchio dei sorgenti. L’audit successivo ha identificato le revisioni, raccolto gli avvisi e predisposto la consegna dei sorgenti effettivi per OCCT, FreeImage, LibRaw e la base Docker. Le proposte per le fonti dei cataloghi sono ora nell’inventario. La candidata conserva questi materiali. [Inventario e fonti](licenses.md)
 
 ## Evidenze locali
 
 Dal worktree: `build/release-qa/ee5.log` contiene comandi, tempi ed esiti del gate, `build/release-qa/postflight.log`, `clean-linux/ee5-*.log` e `upgrade/ee5-*.log` sotto la stessa directory contengono le prove indipendenti. In `~/.local/share/ghostex/i/bikecraft-selfhost-ee5bb08/` si trovano l’indice HTML delle schermate a 1650×1000 e, separati per piattaforma, `result.json`, il progetto, l’SVG e lo STEP. Questi file restano locali.
+
+
+## Gate da rieseguire sul commit finale Studio e SolidCraft 0.48.1
+
+Dopo l’integrazione della nuova interfaccia e della compatibilità CAD, usare il checkout pulito di **quel** commit con i prerequisiti della [guida del builder](self-hosting.md). La seguente sequenza fissa la revisione per entrambe le prove. Il gate CAD completo usa l’eseguibile SolidCraft installato sul Mac e conserva gli esiti dei test reali. Il gate Self-hosted genera i tre archivi, due immagini, il tar dei sorgenti e le evidenze browser. Le due edizioni non richiedono SolidCraft per lo STEP OCP.
+
+```sh
+set -eu
+candidate=$(git rev-parse --verify HEAD)
+test -z "$(git status --porcelain --untracked-files=all)"
+export BIKECRAFT_PY312="$PWD/build/package-env/bin/python"
+export BIKECRAFT_SOLIDCRAFT_CLI=/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli
+test "$("$BIKECRAFT_SOLIDCRAFT_CLI" --version)" = "solidcraft-cli 0.48.1"
+./scripts/verify-cad-local.sh "$candidate" --full
+evidence="$HOME/.local/share/ghostex/i/bikecraft-selfhost-$candidate"
+/usr/bin/time -p "$BIKECRAFT_PY312" -u scripts/release_selfhost.py \
+  --no-publish --expect-commit "$candidate" --linux arm64 amd64 --evidence "$evidence"
+version=$("$BIKECRAFT_PY312" -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
+release="dist/selfhost-$version-$(git rev-parse --short=12 "$candidate")"
+(cd "$release" && shasum -a 256 -c SHA256SUMS)
+jq -e --arg commit "$candidate" '.commit == $commit and (.archives | length == 3) and (.images | length == 2) and (.corresponding_sources.bytes > 0)' "$release/manifest.json"
+```
+
+Registrare `BIKECRAFT_WASM_BINDGEN` e `NODE_PATH` se si usano i tool locali condivisi, stato delle cache, versione browser e se amd64 è emulato. Confrontare con `ee5bb08`:
+
+| Controllo | Baseline del 24 novembre | Esito richiesto sulla candidata |
+| --- | --- | --- |
+| Durata del gate e delle sue fasi | 810,62 s con cache. Primo avvio 66,69 s Mac, 23,27 s Compose arm64, 9,27 s Compose amd64 | Registrare tempi separati per build, installazione, smoke, backup/ripristino e preparazione dei sorgenti. Spiegare gli scostamenti tenendo conto del carico e della cache. |
+| Byte degli archivi e immagini locali | Mac 83.439.813, Linux arm64 82.160.194, Linux x86_64 87.844.195. Immagini 717.432.492 e 828.476.387 | Confrontare `.archives[].bytes` e `.images[].bytes`; distinguere l’aumento degli avvisi e il nuovo tar dei sorgenti. Verificare tutti gli hash della nuova release. |
+| Studio e MCP | Modifica 385→390 mm, salvataggio e riapertura, SVG, zero errori JS. `initialize` e `tools/list` restituivano 161 strumenti su ciascuna installazione | Ripetere il flusso con la UI integrata e verificare nomi e motivazione di eventuali variazioni nel numero di strumenti nel log. Confrontare anche la revisione e la password dopo ripristino. |
+| OCP e SolidCraft | Nove solidi in ciascuno dei tre download OCP | Rileggere i tre `model.step` con `OCP.STEPControl.STEPControl_Reader`, trasferire le radici e contare `TopAbs_SOLID`. Nel gate CAD completo verificare la versione 0.48.1 e i testimoni SolidCraft reali in `build/local-cad-verification/`. Conservare esiti e log di entrambi i gate. |
+
+Le cifre della baseline sono misure, non soglie di regressione automatiche. Questa nota prepara la verifica del futuro commit integrato; quel risultato deve essere registrato sulla revisione effettivamente candidata.

@@ -604,8 +604,8 @@ def build(args: argparse.Namespace) -> Path:
             target.write_bytes(data)
         for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE"):
             shutil.copyfile(source / name, temp / name)
-        shutil.copyfile(source / "docs/deploy/THIRD-PARTY-NOTICES.txt", temp / "THIRD-PARTY-NOTICES.txt")
-        shutil.copyfile(source / "docs/deploy/licenses.md", temp / "licenses.md")
+        for name in ("THIRD-PARTY-NOTICES.txt", "licenses.md", "selfhost-sources.tsv"):
+            shutil.copyfile(source / "docs/deploy" / name, temp / name)
         shutil.copyfile(source / "src/bikecraft/data/licenses/DejaVuSans.txt", temp / "DejaVuSans.txt")
         shutil.copyfile(source / "static_demo" / "adapter.js", temp / "static-demo-adapter.js")
         for name in HOST_MODULES:

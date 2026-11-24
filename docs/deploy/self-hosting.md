@@ -4,7 +4,7 @@ Due modi per installare l’edizione completa: Studio web, host Python, core Rus
 WASM, CLI, MCP e STEP diretto OCP. Nessun account o GitHub Actions richiesto.
 La candidata si prepara localmente. Finché il titolare mantiene privato il
 repository, il distributore deve consegnare l’archivio della propria piattaforma
-e il relativo checksum, oppure immagine Docker e Compose. Dopo la pubblicazione
+e il relativo checksum, oppure immagine Docker e Compose. Consegnare anche il tar dei sorgenti corrispondenti indicato dal manifest. Dopo la pubblicazione
 gli stessi file saranno allegati alla release GitHub.
 
 | Scelta | Requisiti e piattaforme |
@@ -259,7 +259,7 @@ il tree, produce wheel completi e archivi offline, prova l’installazione nativ
 e le immagini per le architetture richieste, poi completa atomicamente
 `dist/selfhost-<versione>-<commit>/`. Il manifest include commit, versioni, nomi
 dei wheel, ID e dimensioni delle immagini locali. `SHA256SUMS` copre archivi,
-checksum individuali, manifest, inventari Debian e Compose autonomo.
+checksum individuali, manifest, inventari Debian, Compose autonomo e tar dei sorgenti corrispondenti. La prima compilazione scarica anche i sorgenti dal registro `docs/deploy/selfhost-sources.tsv`. `--source-cache DIR` consente di riusare una cache verificata. Per controllare solo il materiale sorgente usare `python3.12 scripts/package_selfhost_sources.py --cache DIR --out sorgenti.tar`. Ogni input viene verificato con SHA-256.
 `--linux arm64` limita Linux ad arm64, `--linux` da solo produce soltanto il
 pacchetto Mac. `--evidence DIR` conserva schermate, JSON, SVG e STEP.
 Il comando non effettua pubblicazioni.
@@ -275,7 +275,7 @@ all’inventario delle licenze in `docs/deploy/licenses.md`.
 Riservata al titolare, dopo la conferma dei diritti e della visibilità di
 repository **e package GHCR**. Verificare SHA256SUMS nel percorso di release
 con `shasum -a 256 -c SHA256SUMS`. Il tag Git approvato deve puntare al
-commit integrale del manifest. Pubblicare le **immagini già provate**, senza
+commit integrale del manifest. Rendere il tar dei sorgenti disponibile nella release prima di distribuire le immagini. Indicare il collegamento alla release nella descrizione del package GHCR. Pubblicare le **immagini già provate**, senza
 ricompilare. Esempio dalla cartella di release, con `jq`, Docker autenticato
 a GHCR e GitHub CLI con accesso al repository:
 
@@ -283,6 +283,8 @@ a GHCR e GitHub CLI con accesso al repository:
 set -eu
 version=$(jq -r .version manifest.json)
 registry=ghcr.io/sebastianmalara/bikecraft
+gh release create "v$version" --repo SebastianMalara/BikeCraft --verify-tag \
+  --title "BikeCraft $version" --generate-notes ./*.tar.gz ./bikecraft-corresponding-sources-*.tar ./*.sha256 SHA256SUMS manifest.json compose.yaml debian-*.txt
 for arch in arm64 amd64; do
   image=$(jq -er --arg p "linux/$arch" '.images[] | select(.platform==$p) | .id' manifest.json)
   docker tag "$image" "$registry:$version-$arch"
@@ -290,8 +292,7 @@ for arch in arm64 amd64; do
 done
 docker buildx imagetools create -t "$registry:$version" "$registry:$version-arm64" "$registry:$version-amd64"
 docker buildx imagetools inspect "$registry:$version"
-gh release create "v$version" --repo SebastianMalara/BikeCraft --verify-tag \
-  --title "BikeCraft $version" --generate-notes ./*.tar.gz ./*.sha256 SHA256SUMS manifest.json compose.yaml debian-*.txt
+
 ```
 
 Per una matrice più piccola pubblicare solo le architetture presenti nel
