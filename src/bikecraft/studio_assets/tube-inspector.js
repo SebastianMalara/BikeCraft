@@ -28,14 +28,33 @@ function rows(id, result, row) {
   return [
     [text("shop.cc"),mm(row?.center_to_center_mm)], [text("shop.developed"),mm(row?.developed_length_mm)],
     [text("shop.label11"),mm(row?.finished?.axial_envelope_mm)],
-    [directText("angles"),d.angles?.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / ")],
-    [text("tube.shape"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
-    [directText("wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
-    [text("shop.label1"),[row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
-    [text("mass.material"),null], [text("mass.mass"),null],
-    [text("tube.bends"),radii.length ? radii.map(r => "R " + mm(r)).join(" · ") : directText("straight")],
+    [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
+    [walls?.length ? directText("wall") : text("geometry.field.seat_wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
+    [directText("section"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
+    [text("shop.stock"),[row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
+    [text("mass.material"),null], [directText("mass"),null],
+    [directText("path"),radii.length ? radii.map(r => "R " + mm(r)).join(" · ") : directText("straight")],
     [directText("cuts"),row?.cuts?.map(c => text("shop.jointLabels."+c.joint) + " · " + text("shop.statusLabels."+c.status)).join(" / ")],
   ];
+}
+
+function overlapArea(left,top,width,height,box) {
+  return Math.max(0,Math.min(left+width,box.right)-Math.max(left,box.left))
+    * Math.max(0,Math.min(top+height,box.bottom)-Math.max(top,box.top));
+}
+
+// On a zoomed drawing a diagonal tube's bounding box can fill the viewport.
+// In that case test the painted SVG geometry before giving up the free corners.
+function clearsPaintedTube(el,left,top,width,height) {
+  const svg = el.ownerSVGElement;
+  if (!svg?.checkIntersection) return false;
+  const inverse = svg.getScreenCTM().inverse();
+  const start = new DOMPoint(left-4,top-4).matrixTransform(inverse);
+  const end = new DOMPoint(left+width+4,top+height+4).matrixTransform(inverse);
+  const region = svg.createSVGRect();
+  Object.assign(region,{x:start.x,y:start.y,width:end.x-start.x,height:end.y-start.y});
+  const shapes = el instanceof SVGGeometryElement ? [el] : el.querySelectorAll("polyline,polygon,path,line,rect,circle,ellipse");
+  return shapes.length > 0 && [...shapes].every(shape => !svg.checkIntersection(shape,region));
 }
 
 export function bindTubeInspector({drawing, resources, edit, current}) {
@@ -45,22 +64,69 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   const title = document.createElement("strong");
   title.id = "drawing-tube-name";
   card.setAttribute("aria-labelledby",title.id);
+  const header = document.createElement("div");
+  header.className = "tube-heading";
   const list = document.createElement("dl");
+  const missing = document.createElement("p");
+  missing.className = "tube-missing";
+  const actions = document.createElement("div");
+  actions.className = "tube-actions";
   const button = document.createElement("button");
   button.type = "button";
   const progress = document.createElement("small");
   progress.setAttribute("role","status");
-  card.append(title,progress,list,button);
+  actions.append(button);
+  header.append(title,actions);
+  card.append(header,progress,list,missing);
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
   function position() {
-    if (!anchor || card.hidden) return;
+    if (card.hidden || !anchor?.el.isConnected) return;
+    const {el,fx,fy} = anchor;
+    const rect = el.getBoundingClientRect();
     const {width,height} = card.getBoundingClientRect();
-    const [x,y] = anchor;
-    card.style.left = Math.max(6,Math.min(innerWidth-width-6,x+14))+"px";
-    const top = y + height + 16 <= innerHeight ? y+14 : y-height-14;
-    card.style.top = Math.max(6,Math.min(innerHeight-height-6,top))+"px";
+    const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
+    const handles = [...drawing.querySelectorAll("[data-drag]")].map(h => h.getBoundingClientRect())
+      .filter(box => box.width && box.height && box.right > 0 && box.bottom > 0
+        && box.left < innerWidth && box.top < innerHeight);
+    // SVG group bounds omit the painted stroke. Include it in the clearance.
+    const stroke = [...el.querySelectorAll("[stroke-width]")].reduce((max,shape) =>
+      Math.max(max,parseFloat(getComputedStyle(shape).strokeWidth) * Math.abs(shape.getScreenCTM()?.a ?? 1)), 0);
+    const gap = 5 + stroke / 2;
+    const tube = {left:rect.left-gap,right:rect.right+gap,top:rect.top-gap,bottom:rect.bottom+gap};
+    const obstacles = [tube,...handles];
+    const clamp = (v,max) => Math.max(5,Math.min(v,max-5));
+    const xs = new Set(), ys = new Set();
+    function candidate(left,top) {
+      xs.add(clamp(left,innerWidth-width));
+      ys.add(clamp(top,innerHeight-height));
+    }
+    candidate(x-width/2,y-height/2);
+    candidate(0,0);
+    candidate(innerWidth,innerHeight);
+    candidate(x+8,y+8);
+    candidate(x-width-8,y-height-8);
+    for (const box of obstacles) {
+      candidate(box.right+4,box.bottom+4);
+      candidate(box.left-width-4,box.top-height-4);
+    }
+    const places = [];
+    for (const left of xs) for (const top of ys) {
+      places.push({left,top,distance:Math.hypot(left+width/2-x,top+height/2-y)});
+    }
+    places.sort((a,b)=>a.distance-b.distance);
+    let bestArea = Infinity, best;
+    for (const place of places) {
+      const area = obstacles.reduce((sum,box)=>sum+overlapArea(place.left,place.top,width,height,box),0);
+      if (area < bestArea) {best=place; bestArea=area;}
+      if (area === 0) break;
+    }
+    if (bestArea > 0) {
+      best = places.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
+        && clearsPaintedTube(el,left,top,width,height)) ?? best;
+    }
+    card.style.left=best.left+"px"; card.style.top=best.top+"px";
   }
   function close() {
     clearTimeout(timer);
@@ -72,15 +138,29 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     title.textContent = name;
     progress.hidden = !state;
     progress.textContent = state && text(state);
-    button.textContent = directText("edit");
+    button.textContent = directText("editShort");
+    button.title = directText("edit");
+    button.setAttribute("aria-label",button.title);
     button.hidden = !pinned;
     card.classList.toggle("pinned",Boolean(pinned));
-    list.replaceChildren(...rows(id,current(),row).flatMap(([key,value]) => {
+    const undefinedFields = [];
+    list.replaceChildren(...rows(id,current(),row).flatMap(([key,value,description]) => {
+      if (!value) {
+        undefinedFields.push(key);
+        return [];
+      }
+      const pair = document.createElement("div");
       const dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = key;
-      dd.textContent = value || directText("missing");
-      return [dt,dd];
+      if (description) {dt.title = description; dt.setAttribute("aria-label",description);}
+      dd.textContent = value;
+      pair.append(dt,dd);
+      return [pair];
     }));
+    missing.hidden = !undefinedFields.length || state === "shop.calculating";
+    const language = document.documentElement.lang;
+    const fields = undefinedFields.map(key => language === "de" ? key : key.toLocaleLowerCase(language));
+    missing.textContent = directText("missingFields").replace("{fields}",fields.join(", "));
     card.hidden = false;
     if (state === "shop.calculating") card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
     position();
@@ -90,7 +170,8 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     active = id;
     if (pin) pinned = id;
     const rect = el.getBoundingClientRect();
-    anchor = point ?? [rect.x+rect.width/2,rect.y+rect.height/2];
+    anchor = {el,fx:point && rect.width ? (point[0]-rect.left)/rect.width : .5,
+      fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};
     const snapshot = current()?.document;
     if (!snapshot) return;
     show(id,null,"shop.calculating");
@@ -169,6 +250,10 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   document.addEventListener("pointerdown",event => {
     if (!card.contains(event.target) && !drawing.contains(event.target)) close();
   },true);
+  new MutationObserver(position).observe(drawing,{subtree:true,attributes:true,attributeFilter:["viewBox"]});
   window.addEventListener("resize",position);
+  document.addEventListener("scroll",event => {
+    if (!card.hidden && event.target !== card) position();
+  },true);
   return {card, selection:() => active, close};
 }

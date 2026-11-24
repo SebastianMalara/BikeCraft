@@ -28,8 +28,9 @@ async function main() {
   await fs.mkdir(out,{recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   const reports = [];
+  const fixtureName = JSON.parse(await fs.readFile(fixture,"utf8")).frame.geometry.name;
   try {
-    for (const [width,height] of [[390,844],[1366,900]]) {
+    for (const [width,height] of [[390,844],[1366,768]]) {
       // The local audit injects axe only into this disposable browser context.
       const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},bypassCSP:true});
       await page.goto(base);
@@ -64,6 +65,18 @@ async function main() {
         await record(name);
         await header.press('Escape');
       }
+      const tube=page.locator('#drawing [data-tube="seat_tube"]').first();
+      await tube.press('Enter');
+      const card=page.locator('#drawing-tube-card');
+      await card.locator('.tube-missing:visible').waitFor();
+      const summary=await card.locator('.tube-missing').innerText();
+      if (!summary.includes('materiale') || !(await card.ariaSnapshot()).includes(summary)) {
+        throw Error('Missing tube fields must remain available to screen readers');
+      }
+      await record('tube-card');
+      await page.keyboard.press('Escape');
+      await card.waitFor({state:'hidden'});
+      if (!await tube.evaluate(el=>document.activeElement===el)) throw Error('Tube focus was lost');
       await page.locator('#panel-geometry > summary').press('Enter');
       await page.locator('[data-for="field-reach"]').focus();
       await record('primary-dimensions');
@@ -77,6 +90,8 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
+      await page.waitForFunction(name=>document.querySelector('#field-name').value===name
+        && !document.querySelector('#save').disabled,fixtureName);
       await page.locator('#status[data-l10n="project.opened"]').waitFor({state:'attached'});
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
       for (const [id, field] of cards) {
