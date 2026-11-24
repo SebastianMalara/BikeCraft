@@ -38,32 +38,38 @@ def lines(markup, cables, project, extent):
 
 def schedule(markup, cables, bounds):
     x, top, width, height = bounds
-    y = top + height + 15
+    font = 11
+    line_height = font * 1.5
+    y = top + height + line_height
+
     def label(key):
-        return _labels().get(key, [key])[0]
+        return _labels().get(key, [key])
+
     internal = any(r.get('routing') in ('mixed', 'internal') for r in cables['routes'])
     failed = any(r['status'] != 'feasible' for r in cables['routes'])
     holes = cables.get('drillings', [])
     if not (internal or failed or holes):
         return bounds
-    markup.append('<g data-cable-schedule="true" font-family="system-ui" font-size="11" fill="#24342d">')
+    markup.append(f'<g data-cable-schedule="true" font-family="system-ui" font-size="{font}" fill="#24342d">')
     for present, key, color, dash in [(internal,'legend','#15556d','12 3 2 3'), (failed,'error','#a44228','7 4')]:
         if present:
-            markup.append(f'<path d="M{x+12} {y-4}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/><text x="{x+62}" y="{y}">{label(key)}</text>')
-            y += 18
+            markup.append(f'<path d="M{x+12} {y-4}h40" stroke="{color}" stroke-width="3" stroke-dasharray="{dash}"/><text x="{x+62:.2f}" y="{y:.2f}">{label(key)[0]}</text>')
+            y += line_height
     if holes:
         rows = [[label(k) for k in ('port','line','purpose','mode','tube','station','clock','size','status')]]
         for h in holes:
             for r in h['routes'] or [{}]:
-                rows.append([h['id'], r.get('id','—'), label(r.get('purpose','—')), label(r.get('routing','—')),
-                             label(h['tube']), f"{h['station_mm']:.1f}", f"{h['clock_deg']:.1f}",
-                             f"{h['length_mm']:g} × {h['width_mm']:g}", label(h['port_status'])])
+                rows.append([[h['id']], [r.get('id','—')], label(r.get('purpose','—')), label(r.get('routing','—')),
+                             label(h['tube']), [f"{h['station_mm']:.1f}"], [f"{h['clock_deg']:.1f}"],
+                             [f"{h['length_mm']:g} × {h['width_mm']:g}"], label(h['port_status'])])
         left = x + 12
         for column in zip(*rows):
-            for index, value in enumerate(column):
-                markup.append(f'<text x="{left:.2f}" y="{y+16*index:.2f}">{escape(value)}</text>')
-            left += max(map(len, column))*7.5 + 12
+            for index, translations in enumerate(column):
+                markup.append(f'<text x="{left:.2f}" y="{y+line_height*index:.2f}">{escape(translations[0])}</text>')
+            # Studio can switch drawing language without laying out the table again.
+            longest = max(len(text) for translations in column for text in translations)
+            left += (longest * 0.68 + 1) * font
         width = max(width, left-x)
-        y += len(rows)*16
+        y += len(rows) * line_height
     markup.append('</g>')
     return x, top, width, y-top
