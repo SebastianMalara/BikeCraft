@@ -36,5 +36,13 @@ export const saddle = {
     parts: ["M55 78 Q67 59 97 67 Q129 77 152 71 Q184 65 223 68 Q239 72 222 79 L157 87 Q93 99 55 78 Z"],
     guides: "M151 72 V32 H193 M151 72 H193 V32",
     fields: [h("seating-saddle_reference_offset_x_mm", 151, 193, 25), v("seating-saddle_reference_offset_z_mm", 32, 72, 207)],
+  }, {
+    mount: "#seating-independent-details", description: "seat.independentTitle",
+    parts: ["M65 118 L102 49 L112 53 L76 122 Z", "M90 44 Q95 37 107 42 L133 45 Q145 44 149 48 Q143 56 103 53 Z",
+      "M69 119 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z"],
+    guides: "M75 119 H217 M75 119 L103 99 H215 M190 119 L215 99 V49 H107",
+    fields: [h("seating-fit-x", 75, 190, 134),
+      ["seating-fit-y", "M190 119 l25 -20 M187 116 l6 6 M212 96 l6 6", 210, 122],
+      v("seating-fit-z", 49, 99, 231)],
   }],
 };

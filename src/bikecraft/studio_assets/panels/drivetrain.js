@@ -2,8 +2,7 @@ import {circle, horizontal as h, vertical as v} from "./mounted-geometry.js";
 
 export const drivetrain = {
   id: "panel-drivetrain", copy: "mounted.drivetrain", icon: "drivetrain",
-  layout: [{mount: "#drivetrain-primary", rows: {primary: ["label:has(> #drivetrain-crank_phase_deg)"]}},
-    {mount: "#drivetrain-advanced", rows: {advanced: ["#drivetrain-details > p[data-l10n='drive.intro']"]}}],
+
   diagrams: [{
     mount: "#drivetrain-details", description: "mounted.drivetrain",
     parts: [
@@ -23,6 +22,15 @@ export const drivetrain = {
       h("drivetrain-chain_pitch_mm", 186, 214, 132),
     ],
   }, {
+    mount: "#mounted-chainline-view", description: "drive.advanced",
+    parts: ["M65 31 H175 V40 H65 Z", "M151 19 H155 V53 H151 Z",
+      "M65 107 H198 V116 H65 Z", "M166 91 H171 V132 H166 Z",
+      "M174 94 H178 V129 H174 Z", "M181 98 H185 V125 H181 Z",
+      "M151 49 L155 49 L171 92 H166 Z"],
+    guides: "M115 12 V138 M154 23 H220 M170 113 H220",
+    fields: [h("drivetrain-line-chainrings", 115, 153, 64),
+      h("drivetrain-line-cassette", 115, 168, 87)],
+  }, {
     mount: "#drivetrain-pedals", description: "drive.pedals",
     parts: [
       "M57 44 Q63 36 74 38 L147 43 L152 97 Q151 106 140 106 L63 100 Z M74 52 L80 89 L134 93 L132 57 Z",
@@ -30,6 +38,10 @@ export const drivetrain = {
     ],
     fields: [v("drivetrain-pedal_length_mm", 38, 103, 38), h("drivetrain-pedal_width_mm", 58, 151, 121),
       v("drivetrain-pedal_thickness_mm", 70, 83, 278)],
+  }, {
+    mount: "#belt-pitch-diagram", description: "sizing.pitch",
+    parts: ["M42 58 H263 V70 H243 L238 84 H223 L218 70 H194 L189 84 H174 L169 70 H145 L140 84 H125 L120 70 H96 L91 84 H76 L71 70 H42 Z"],
+    fields: [h("drive-sizing-pitch", 83, 132, 109)],
   }, {
     mount: "#rear-derailleur-editor", description: "drive.rearDerailleurTitle",
     parts: [circle(113, 43, 29) + circle(113, 43, 25),

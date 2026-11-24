@@ -60,6 +60,7 @@ function diagrams(side) {
 }
 export const brakes = {
   id: "panel-brakes", copy: "mounted.brakes", icon: "brakes",
+  letterGroups: ["#brake-front", "#brake-rear"],
   diagrams: [...diagrams("front"), ...diagrams("rear"), {
     mount: "#brake-hardware", description: "brake.hardware",
     parts: [
