@@ -11,7 +11,7 @@ const ready = page => page.waitForFunction(() => !document.querySelector("#save"
 const snapshot = page => page.evaluate(() => window.lastDrawing);
 const frame = d => (d.frame ?? d).geometry;
 
-async function checkCompactCard(card,width) {
+async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
   await card.locator(".tube-missing:visible").waitFor();
   const summary=await card.locator(".tube-missing").innerText();
   for (const field of ["ingombro assiale campionato","grezzo","materiale","massa","sgolature"]) {
@@ -19,10 +19,10 @@ async function checkCompactCard(card,width) {
   }
   assert.equal((await card.innerText()).match(/Non definit[oi]/g)?.length,1);
   assert.ok((await card.ariaSnapshot()).includes(summary));
-  const metrics=await card.evaluate(el=>{
+  const metrics=await card.evaluate((el,selector)=>{
     const box=el.getBoundingClientRect();
     const drawing=document.querySelector("#drawing");
-    const tube=drawing.querySelector('[data-tube="seat_tube"]');
+    const tube=drawing.querySelector(selector);
     const obstacles=[tube,...drawing.querySelectorAll("[data-drag]")];
     return {
       height:box.height,width:box.width,drawingHeight:drawing.getBoundingClientRect().height,
@@ -31,11 +31,11 @@ async function checkCompactCard(card,width) {
       covered:obstacles.filter(node=>{
         const r=node.getBoundingClientRect();
         return box.left<r.right && box.right>r.left && box.top<r.bottom && box.bottom>r.top;
-      }).map(node=>node.dataset.drag ?? "seat_tube"),
+      }).map(node=>node.dataset.drag ?? selector),
       valueSize:getComputedStyle(el.querySelector("dd")).fontSize,
       labelSize:getComputedStyle(el.querySelector("dt")).fontSize,
     };
-  });
+  },selector);
   assert.deepEqual(metrics.covered,[]);
   assert.ok(metrics.withinViewport && metrics.width<=312 && metrics.clipped<=1,JSON.stringify(metrics));
   assert.equal(metrics.valueSize,metrics.labelSize);
@@ -204,6 +204,17 @@ async function run(browser,width,height) {
     await card.getByRole("button",{name:"Modifica nella scheda…"}).click();
     assert.ok(await page.locator("#edit-tube").evaluate(el=>el===document.activeElement));
     await shot("campo-componente");
+    for (const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.click();
+    for (const id of ["head_tube","bb_shell"]) {
+      const selector='[data-view-part="'+id+'"]';
+      await page.locator('#drawing '+selector).first().press("Enter");
+      await card.locator('.tube-missing:visible').waitFor();
+      const metrics=await checkCompactCard(card,width,selector);
+      assert.ok(await card.getByRole("button",{name:"Piega non prevista"}).isDisabled());
+      console.log(id+" at "+width+": "+metrics.height+" px");
+      await shot("scheda-"+id);
+      await page.keyboard.press("Escape");
+    }
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {

@@ -5,6 +5,7 @@ const copy = {
   addBend: ["Aggiungi piega","Add bend","Biegung hinzufügen","Añadir curva","Ajouter un cintrage","Adicionar curva"],
   addCatalog: ["Copia profilo di catalogo e aggiungi piega","Copy catalog profile and add bend","Katalogprofil kopieren und Biegung hinzufügen","Copiar perfil de catálogo y añadir curva","Copier le profil du catalogue et ajouter un cintrage","Copiar perfil de catálogo e adicionar curva"],
   removeBend: ["Rimuovi piega","Remove bend","Biegung entfernen","Quitar curva","Retirer le cintrage","Remover curva"],
+  noBendShort: ["Piega non prevista","Bend unavailable","Biegung nicht verfügbar","Curva no disponible","Cintrage indisponible","Curva indisponível"],
   noBend: ["Il modello di questo componente non prevede punti di curvatura.","This component model has no bend points.","Dieses Bauteilmodell hat keine Biegepunkte.","Este modelo de componente no admite puntos de curvatura.","Ce modèle de composant ne prévoit aucun point de cintrage.","Este modelo de componente não admite pontos de curvatura."],
   limit: ["Numero massimo di pieghe per questo profilo.","Maximum bends for this profile.","Maximale Anzahl an Biegungen für dieses Profil.","Máximo de curvas para este perfil.","Nombre maximal de cintrages pour ce profil.","Máximo de curvas para este perfil."],
   locked: ["Geometria bloccata.","Geometry locked.","Geometrie gesperrt.","Geometría bloqueada.","Géométrie verrouillée.","Geometria bloqueada."],

@@ -30,6 +30,10 @@ export function bindTubeBend({card,current,edit,ready}) {
     add.type="button";add.dataset.bendAdd=id;
     add.disabled=Boolean(reason) || pending;
     add.textContent=directText(catalog ? "addCatalog" : "addBend");
+    if (reason==="noBend") {
+      add.textContent=directText("noBendShort");
+      add.title=directText(reason);
+    }
     add.addEventListener("click",()=>invoke());
     actions.append(add);
     for (let i=0;i<count;i++) {
@@ -40,7 +44,7 @@ export function bindTubeBend({card,current,edit,ready}) {
       remove.addEventListener("click",()=>invoke(i));
       actions.append(remove);
     }
-    if (reason) {
+    if (reason && reason!=="noBend") {
       const note=document.createElement("small");note.textContent=directText(reason);
       actions.append(note);
     }

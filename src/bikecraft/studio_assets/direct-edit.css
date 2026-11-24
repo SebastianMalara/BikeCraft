@@ -1,19 +1,19 @@
 #drawing-tube-card {
   position: fixed; z-index: 12; box-sizing: border-box;
   width: min(19.25rem, calc(100vw - 10px)); max-height: min(60dvh, 28rem); overflow: auto;
-  padding: 5px 8px; background: var(--surface,#fff); color: var(--ink,#192822);
+  padding: 4px 8px; background: var(--surface,#fff); color: var(--ink,#192822);
   border: 1px solid var(--line,#84938a); border-radius: .45rem; box-shadow: 0 3px 12px #16201726;
   font: .78125rem/1.2 system-ui,sans-serif; pointer-events: none;
 }
 #drawing-tube-card.pinned { pointer-events: auto; }
-#drawing-tube-card dl { display: flex; flex-wrap: wrap; gap: 1px 8px; margin: 3px 0; }
+#drawing-tube-card dl { display: flex; flex-wrap: wrap; gap: 1px 8px; margin: 1px 0; }
 #drawing-tube-card dl > div { max-width: 100%; overflow-wrap: anywhere; }
 #drawing-tube-card :is(dt,dd) { display: inline; margin: 0; font: inherit; }
 #drawing-tube-card dt, #drawing-tube-card .tube-missing { color: var(--muted,#48594e); }
 #drawing-tube-card dd { margin-inline-start: .3em; font-weight: 600; }
-#drawing-tube-card .tube-missing { margin: 3px 0 0; }
+#drawing-tube-card .tube-missing { margin: 1px 0 0; }
 #drawing-tube-card .tube-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
-#drawing-tube-card.pinned .tube-actions { margin-top: 3px; }
+#drawing-tube-card.pinned .tube-actions { margin-top: 2px; }
 #drawing-tube-card .drawing-bend-actions { display: contents; }
 #drawing-tube-card button { min-height: 24px; padding: 2px 4px; font: inherit; }
 #drawing-tube-card .drawing-bend-actions small { flex-basis: 100%; }
