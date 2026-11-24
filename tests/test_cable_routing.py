@@ -127,3 +127,16 @@ async def test_clip_and_internal_housing_cad(tmp_path):
     assert any(r['body']=='cables_support_1_clip' and r['passed'] for r in report['cable_checks'])
     assert any(r['body']=='cable_housing_brake_1' and r['passed'] for r in report['cable_housing']['body_checks'])
     assert all(r['passed'] and r['closed'] for r in report['step_roundtrip']['body_checks'])
+
+
+def test_project_clip_preset_and_inventory_revision(call):
+    doc = example(call)
+    slot = 'cable_clip:support'
+    preset = call('component.extract', document=doc, slot=slot, id='open-clip', name='Open clip', revision=3)
+    preset = preset.get('preset', preset)
+    assert preset['parameters'] == {'length_mm':12, 'width_mm':5, 'opening_mm':2}
+    applied = call('component.apply', document=doc, slot=slot, preset=preset)['document']
+    inventory = call('assembly.solve', document=applied)['mass_properties']['inventory']
+    clip = next(row for row in inventory if row['id']==slot)
+    assert (clip['preset_id'],clip['preset_revision'],clip['quantity']) == ('open-clip', 3, 1)
+    assert applied['cables']['guides'][2]['distance_mm'] == 70

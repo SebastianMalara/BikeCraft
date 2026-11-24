@@ -23,33 +23,18 @@ fn family<'a>(registry: &'a Value, name: &str) -> Option<&'a Value> {
         .find(|v| v["family"] == name)
 }
 fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
-    if let Some(id) = slot.strip_prefix("cable_stop:") {
+    if let Some((kind, id)) = slot.split_once(':').filter(|(k, _)| {
+        matches!(
+            *k,
+            "cable_clip" | "cable_guide" | "cable_stop" | "cable_port"
+        )
+    }) {
         let mut chars = id.bytes();
         if id.len() <= 32
             && chars.next().is_some_and(|c| c.is_ascii_lowercase())
             && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         {
-            return family(registry, "cable_stop");
-        }
-        return None;
-    }
-    if let Some(id) = slot.strip_prefix("cable_port:") {
-        let mut chars = id.bytes();
-        if id.len() <= 32
-            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
-            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-        {
-            return family(registry, "cable_port");
-        }
-        return None;
-    }
-    if let Some(id) = slot.strip_prefix("cable_guide:") {
-        let mut chars = id.bytes();
-        if id.len() <= 32
-            && chars.next().is_some_and(|c| c.is_ascii_lowercase())
-            && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-        {
-            return family(registry, "cable_guide");
+            return family(registry, kind);
         }
         return None;
     }
@@ -452,15 +437,10 @@ pub fn validate(value: &Value, allow_unsupported: bool) -> CoreResult<Value> {
                 }
             }
         }
-        "cable_guide" | "cable_port" | "cable_stop" => {
+        "cable_guide" | "cable_port" | "cable_stop" | "cable_clip" => {
             let mut guide = value["parameters"].clone();
             guide["id"] = json!("preset");
-            if name == "cable_port" {
-                guide["kind"] = json!("port");
-            }
-            if name == "cable_stop" {
-                guide["kind"] = json!("stop");
-            }
+            guide["kind"] = json!(name.trim_start_matches("cable_"));
             let item: crate::cables::CableLayout = parse(json!({"guides":[guide]}))?;
             item.validate()?;
         }
@@ -614,33 +594,19 @@ fn parameters(document: &Value, slot: &str) -> CoreResult<Value> {
         return error("Component slot is not present");
     }
     let name = row["family"].as_str().unwrap();
-    let data = if name == "cable_stop" {
-        let id = slot.strip_prefix("cable_stop:").unwrap();
+    let data = if matches!(
+        name,
+        "cable_clip" | "cable_guide" | "cable_port" | "cable_stop"
+    ) {
+        let kind = name.trim_start_matches("cable_");
+        let id = slot.split_once(':').unwrap().1;
         document["cables"]["guides"]
             .as_array()
-            .and_then(|guides| guides.iter().find(|g| g["id"] == id && g["kind"] == "stop"))
+            .and_then(|guides| guides.iter().find(|g| g["id"] == id && g["kind"] == kind))
             .ok_or_else(|| {
-                CoreError::geometry("Configure the selected cable stop before applying a preset.")
-            })?
-    } else if name == "cable_port" {
-        let id = slot.strip_prefix("cable_port:").unwrap();
-        document["cables"]["guides"]
-            .as_array()
-            .and_then(|guides| guides.iter().find(|g| g["id"] == id && g["kind"] == "port"))
-            .ok_or_else(|| {
-                CoreError::geometry("Configure the selected cable port before applying a preset.")
-            })?
-    } else if name == "cable_guide" {
-        let id = slot.strip_prefix("cable_guide:").unwrap();
-        document["cables"]["guides"]
-            .as_array()
-            .and_then(|guides| {
-                guides
-                    .iter()
-                    .find(|g| g["id"] == id && g["kind"] == "guide")
-            })
-            .ok_or_else(|| {
-                CoreError::geometry("Configure the selected cable guide before applying a preset.")
+                CoreError::geometry(format!(
+                    "Configure the selected cable {kind} before applying a preset."
+                ))
             })?
     } else if name == "accessory_boss" {
         let id = slot.strip_prefix("accessory_boss:").unwrap();
@@ -865,7 +831,8 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
                         || slot.starts_with("accessory_boss:")
                         || slot.starts_with("cable_guide:")
                         || slot.starts_with("cable_port:")
-                        || slot.starts_with("cable_stop:"))
+                        || slot.starts_with("cable_stop:")
+                        || slot.starts_with("cable_clip:"))
                         && parameters(&doc, slot).is_err()
                     {
                         "missing_target"
@@ -1002,7 +969,10 @@ pub fn apply(
         }
         parameters(&doc, slot)?;
     }
-    if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
+    if matches!(
+        family,
+        "cable_guide" | "cable_port" | "cable_stop" | "cable_clip"
+    ) {
         parameters(&doc, slot)?;
     }
     if family == "bottle" || family == "bottle_cage" || family == "accessory_boss" {
@@ -1188,6 +1158,7 @@ pub fn apply(
         && family != "cable_guide"
         && family != "cable_port"
         && family != "cable_stop"
+        && family != "cable_clip"
         && family != "bottle"
         && family != "bottle_cage"
         && family != "accessory_boss"
@@ -1200,16 +1171,11 @@ pub fn apply(
     {
         edits[format!("{}_changes", g.unwrap())] = Value::Object(component.clone());
     }
-    doc = if family == "cable_guide" || family == "cable_port" || family == "cable_stop" {
-        let id = slot
-            .strip_prefix(if family == "cable_stop" {
-                "cable_stop:"
-            } else if family == "cable_port" {
-                "cable_port:"
-            } else {
-                "cable_guide:"
-            })
-            .unwrap();
+    doc = if matches!(
+        family,
+        "cable_guide" | "cable_port" | "cable_stop" | "cable_clip"
+    ) {
+        let id = slot.split_once(':').unwrap().1;
         let mut guides = doc["cables"]["guides"].as_array().unwrap().clone();
         let guide = guides.iter_mut().find(|g| g["id"] == id).unwrap();
         guide.as_object_mut().unwrap().extend(component.clone());

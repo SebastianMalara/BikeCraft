@@ -28,4 +28,9 @@ export const equipmentMessages = {
   "cables.clip.error": copy("L’apertura deve essere positiva e inferiore al diametro utile.", "The opening must be positive and smaller than the clear diameter.", "Die Öffnung muss positiv und kleiner als der freie Durchmesser sein.", "La abertura debe ser positiva y menor que el diámetro útil.", "L’ouverture doit être positive et inférieure au diamètre utile.", "A abertura deve ser positiva e menor que o diâmetro útil."),
   "cables.port.cut": copy("Asola idonea al taglio CAD su tubo tondo diritto", "Port eligible for CAD cut on straight round tube", "CAD-Ausschnitt auf geradem Rundrohr möglich", "Orificio apto para corte CAD en tubo recto redondo", "Orifice usinable en CAO sur tube rond droit", "Orifício apto para corte CAD em tubo redondo reto"),
   "cables.port.marker": copy("Solo marcatore", "Marker only", "Nur Markierung", "Solo marcador", "Repère seul", "Apenas marcador"),
+  "library.family.cable_clip": copy("Clip aperta", "Open clip", "Offener Clip", "Clip abierto", "Clip ouvert", "Clipe aberto"),
+  "library.field.opening_mm": copy("Apertura", "Opening", "Öffnung", "Abertura", "Ouverture", "Abertura"),
+  "library.cableClip.choose": copy("Scegli una clip montata", "Choose a mounted clip", "Montierten Clip wählen", "Selecciona un clip montado", "Choisir un clip monté", "Selecione um clipe montado"),
+  "library.cableClip.noTarget": copy("Monta una clip prima di applicare il preset.", "Mount a clip before applying the preset.", "Vor dem Anwenden eine Klemme montieren.", "Monta un clip antes de aplicar el preajuste.", "Monter un clip avant d’appliquer le préréglage.", "Monte um clipe antes de aplicar a predefinição."),
+  "library.clip.nominal": copy("Dimensioni nominali della clip aperta.", "Nominal open clip dimensions.", "Nennmaße des offenen Clips.", "Dimensiones nominales del clip abierto.", "Dimensions nominales du clip ouvert.", "Dimensões nominais do clipe aberto."),
 };

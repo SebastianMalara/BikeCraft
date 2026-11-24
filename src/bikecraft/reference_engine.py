@@ -92,7 +92,7 @@ def _dispatch(operation, payload):
         previous = doc.cables.model_dump(mode='json') if doc.cables else {}
         layout = None if payload.changes is None else CableLayout.model_validate({**previous, **payload.changes})
         ids={guide.id for guide in layout.guides} if layout else set()
-        bindings={k:v for k,v in doc.component_presets.items() if not k.startswith(('cable_guide:','cable_port:','cable_stop:')) or k.split(':',1)[1] in ids}
+        bindings={k:v for k,v in doc.component_presets.items() if not k.startswith(('cable_guide:','cable_port:','cable_stop:','cable_clip:')) or k.split(':',1)[1] in ids}
         updated = doc.model_copy(update={'cables': layout, 'component_presets':bindings})
         if layout is not None:
             resolve_assembly(updated)

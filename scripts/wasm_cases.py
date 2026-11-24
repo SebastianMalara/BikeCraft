@@ -583,7 +583,12 @@ def main():
             add('library-invalid-battery', 'component.validate', {'preset':invalid_battery})
             continue
         slot = 'wheel_rear' if preset['id'] == 'generic-wheel-rear' else 'hub_rear' if preset['id'] == 'generic-hub-rear' else slots[preset['family']]
-        if preset['family'] == 'cable_stop':
+        if preset['family'] == 'cable_clip':
+            slot = 'cable_clip:clip-a'
+            target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{
+                'guides':[{'id':'clip-a','kind':'clip','opening_mm':2}]}}})['result']['document']
+            add('library-clip-extract','component.extract',{'document':target,'slot':slot,'id':'clip-copy','name':'Clip copy'})
+        elif preset['family'] == 'cable_stop':
             target = execute({'contract_version':1,'operation':'assembly.cables','payload':{'document':road,'changes':{'guides':[{'id':'stop-a','kind':'stop','width_mm':8}], 'routes':[{'id':'housing','diameter_mm':4,'waypoints':[{'guide':'stop-a','channel':1},[400,-100,400]]}]}}})['result']['document']
             add('library-stop-extract','component.extract',{'document':target,'slot':slot,'id':'stop-copy','name':'Stop copy'})
             add('library-stop-no-target','component.apply',{'document':road,'slot':slot,'preset':preset})

@@ -25,9 +25,8 @@ OVERLAPPING_WHEEL_SLOTS = {'brake_front':('rotor_front',), 'rotor_front':('brake
 
 def slot_family(slot):
     import re
-    if isinstance(slot,str) and re.fullmatch(r'cable_stop:[a-z][a-z0-9-]{0,31}',slot): return 'cable_stop'
-    if isinstance(slot,str) and re.fullmatch(r'cable_port:[a-z][a-z0-9-]{0,31}',slot): return 'cable_port'
-    if isinstance(slot,str) and re.fullmatch(r'cable_guide:[a-z][a-z0-9-]{0,31}',slot): return 'cable_guide'
+    if isinstance(slot,str) and re.fullmatch(r'cable_(guide|port|stop|clip):[a-z][a-z0-9-]{0,31}',slot):
+        return slot.split(':',1)[0]
     if isinstance(slot,str) and re.fullmatch(r'accessory_boss:[a-z][a-z0-9-]{0,31}',slot): return 'accessory_boss'
     if isinstance(slot,str) and re.fullmatch(r'accessory_cage:[a-z][a-z0-9-]{0,31}',slot): return 'bottle_cage'
     if isinstance(slot,str) and re.fullmatch(r'accessory_mount:[a-z][a-z0-9-]{0,31}',slot): return 'bottle'
@@ -154,9 +153,9 @@ def validate_preset(value, *, allow_unsupported=False):
                 and 25 <= params['battery_width_mm'] <= 200
                 and 25 <= params['battery_height_mm'] <= 250):
             raise ValueError('Battery envelope dimensions are outside the study limits')
-    elif family in ('cable_guide','cable_port','cable_stop'):
+    elif family in ('cable_guide','cable_port','cable_stop','cable_clip'):
         from .cables import CableGuide
-        CableGuide.model_validate({'id':'preset','kind':'stop' if family=='cable_stop' else 'port' if family=='cable_port' else 'guide',**params})
+        CableGuide.model_validate({'id':'preset','kind':family.removeprefix('cable_'),**params})
     elif family in ('bottle','bottle_cage','accessory_boss'):
         from .accessories import AccessoryMount
         AccessoryMount.model_validate({'id':'preset', **params})
@@ -211,17 +210,11 @@ def parameters(document,slot):
     if slot_family(slot) is None: raise ValueError('Unknown component slot')
     if not isinstance(document,AssemblyDocument): raise ValueError('Component slot is not present')
     family=slot_family(slot)
-    if family=='cable_stop':
-        item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_stop:') and g.kind=='stop'),None)
-        if item is None: raise ValueError('Configure the selected cable stop before applying a preset.')
-        data=item.model_dump(mode='json')
-    elif family=='cable_port':
-        item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_port:') and g.kind=='port'),None)
-        if item is None: raise ValueError('Configure the selected cable port before applying a preset.')
-        data=item.model_dump(mode='json')
-    elif family=='cable_guide':
-        item=next((g for g in (document.cables.guides if document.cables else []) if g.id==slot.removeprefix('cable_guide:') and g.kind=='guide'),None)
-        if item is None: raise ValueError('Configure the selected cable guide before applying a preset.')
+    if family in ('cable_guide','cable_port','cable_stop','cable_clip'):
+        kind = family.removeprefix('cable_')
+        target = slot.split(':', 1)[1]
+        item = next((g for g in (document.cables.guides if document.cables else []) if g.id == target and g.kind == kind), None)
+        if item is None: raise ValueError(f'Configure the selected cable {kind} before applying a preset.')
         data=item.model_dump(mode='json')
     elif family=='accessory_boss':
         item=next((m for m in document.accessories if m.id==slot.removeprefix('accessory_boss:')),None)
@@ -350,7 +343,7 @@ def inspect(document):
             if slot_family(slot) is None or normalized['family']!=slot_family(slot) or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
             else:
                 try: status='matching' if parameters(doc,slot)==normalized['parameters'] else 'modified'
-                except ValueError: status='missing_target' if slot.startswith(('accessory_mount:','accessory_cage:','accessory_boss:','cable_guide:','cable_port:','cable_stop:')) else 'modified'
+                except ValueError: status='missing_target' if slot.startswith(('accessory_mount:','accessory_cage:','accessory_boss:','cable_guide:','cable_port:','cable_stop:','cable_clip:')) else 'modified'
         except (ValueError,TypeError,KeyError): status='unsupported_generator'
         rows.append({'slot':slot,'preset':preset,'status':status})
     return {'bindings':rows}
@@ -381,7 +374,7 @@ def apply(document,slot,preset):
         warnings.append('Added generic front derailleur pose assumptions; mounting dimensions require review.')
     if family=='rear_derailleur' and (doc.drivetrain is None or doc.drivetrain.rear_derailleur is None):
         warnings.append('Added generic rear derailleur pose assumptions; mounting dimensions require review.')
-    if family in ('cable_guide','cable_port','cable_stop'): parameters(doc,slot)
+    if family in ('cable_guide','cable_port','cable_stop','cable_clip'): parameters(doc,slot)
     if family=='chainring_set':
         parameters(doc,slot)
         if len(doc.drivetrain.chainrings)!=len(preset['parameters']['chainring_shapes']): raise ValueError('The chainring count must match the installed drivetrain.')
@@ -460,7 +453,7 @@ def apply(document,slot,preset):
         if group_changes['cage_length_mm'] <= radius(group_changes['guide_teeth'])+radius(group_changes['tension_teeth'])+1e-8:
             raise ValueError('Rear derailleur pulley pitch circles overlap or touch at the installed chain pitch.')
         kwargs['wheel_changes']={}; kwargs['drivetrain_changes']={'rear_derailleur':{**previous,**group_changes}}
-    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','rack_load','bottle','bottle_cage','accessory_boss','cable_guide','cable_port','cable_stop','bb_shell'): kwargs['wheel_changes']={}
+    elif family in ('frame_pump','fender','rear_rack','pannier','frame_bag','rack_load','bottle','bottle_cage','accessory_boss','cable_guide','cable_port','cable_stop','cable_clip','bb_shell'): kwargs['wheel_changes']={}
     else: kwargs['wheel_changes']={}; kwargs[group+'_changes']=group_changes
     doc=apply_project_changes(doc,changes,**kwargs)
     if family in ('pannier','frame_bag','rack_load'):
@@ -490,7 +483,7 @@ def apply(document,slot,preset):
         pump=FramePump.model_validate({**previous, **group_changes})
         doc=doc.model_copy(update={'pump':pump})
         resolve_assembly(doc)
-    if family in ('cable_guide','cable_port','cable_stop'):
+    if family in ('cable_guide','cable_port','cable_stop','cable_clip'):
         from .cables import CableLayout
         from .assembly import resolve_assembly
         layout=doc.cables.model_dump(mode='json')

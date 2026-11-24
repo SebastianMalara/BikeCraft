@@ -8,7 +8,7 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 const old = require("../tests/fixtures/core_contract/v1/assembly_flat.json");
 
 async function exercise(browser, width, height) {
-  const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:Math.max(1,1650/width,962/height), bypassCSP:true});
+  const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:Math.ceil(Math.max(1,1650/width,962/height)), bypassCSP:true});
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => document.addEventListener("bikecraft:preview", e => {window.cableProject = e.detail.document;}));
@@ -17,7 +17,7 @@ async function exercise(browser, width, height) {
   if (dir) await fs.mkdir(dir,{recursive:true});
   let count = 0;
   async function shot(state) {
-    if (dir) await page.screenshot({path:path.join(dir,String(++count).padStart(2,"0")+"-"+state+".png")});
+    if (dir) await page.screenshot({timeout:60000, animations:"disabled", path:path.join(dir,String(++count).padStart(2,"0")+"-"+state+".png")});
   }
   const el = selector => page.locator(selector);
   async function press(selector, name) {await el(selector).press("Enter"); await shot(name);}
@@ -99,6 +99,9 @@ async function exercise(browser, width, height) {
 (async()=>{
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
   try {
-    for (const [w,h] of [[1650,962],[1366,768],[390,844]]) await exercise(browser,w,h);
+    const widths = process.argv.slice(2).map(Number);
+    for (const [w,h] of [[1650,962],[1366,768],[390,844]]) {
+      if (!widths.length || widths.includes(w)) await exercise(browser,w,h);
+    }
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

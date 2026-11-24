@@ -749,6 +749,7 @@ pub fn set_cables(document: &Value, changes: &Value, resources: &Resources) -> C
             slot.strip_prefix("cable_guide:")
                 .or_else(|| slot.strip_prefix("cable_port:"))
                 .or_else(|| slot.strip_prefix("cable_stop:"))
+                .or_else(|| slot.strip_prefix("cable_clip:"))
                 .is_none_or(|id| ids.contains(id))
         });
     }
