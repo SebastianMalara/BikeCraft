@@ -2,6 +2,10 @@
 
 Obiettivo attivo richiesto dall’utente: «finisci questo prodotto cercando di chiudere la maggior parte degli issue». La roadmap di copertura BikeCAD resta il perimetro di riferimento. Una chiusura GitHub richiede implementazione e prove dei criteri dell’issue; non trasforma automaticamente una famiglia in equivalente verificato di BikeCAD.
 
+## Edizioni di BikeCraft 1.0
+
+Il 24 novembre 2026 è stata ritirata l’edizione desktop. BikeCraft 1.0 mantiene due edizioni: [Online](../deploy/online.md), con Studio e WebAssembly nel browser, e [Self-hosted](../deploy/self-hosting.md), con host Python, core Rust, CLI, MCP e CAD, da archivio o Docker Compose.
+
 ## Stato verificato all’avvio
 
 6 novembre 2026: PR #45 integrata in `main` (`9ce3937`), issue #44 chiusa. Sella e reggisella, inclusa scocca sagomata e rail schematici, sono integrati. Entrambe le esecuzioni CI della revisione `3ea4381` sono passate. Il repository di lavoro è un clone isolato: le modifiche preesistenti nel checkout principale non fanno parte di questo lavoro.

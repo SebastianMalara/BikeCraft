@@ -57,7 +57,7 @@ La preparazione del contratto accompagna la tappa 2 della [roadmap di copertura]
 
 - Misurare solve/preview separatamente dall’avvio del processo e dal lavoro CAD: latenza p50/p95, memoria, fixture e hardware. Per WASM includere caricamento iniziale e dimensione del modulo. Non promettere accelerazioni dal solo cambio di linguaggio.
 - Il browser può elaborare l’anteprima senza richieste al solver remoto dopo il caricamento. Questo non equivale automaticamente a un’app distribuibile e completamente offline: pacchetto, risorse, cataloghi e gestione dei file devono superare le prove di CORE-05.
-- SolidCraft resta una dipendenza nativa per gli export CAD. La scelta del packaging desktop e del server HTTP è separata dal core e non è ancora fissata.
+- SolidCraft resta una dipendenza nativa per gli export CAD. Il servizio HTTP e il pacchetto self-hosted sono separati dal core.
 - Se WASM non parte, mostrare uno stato recuperabile. Un eventuale fallback deve rispettare gli stessi contratti/versioni ed essere verificato, non introdurre calcoli differenti senza segnalarlo.
 - Applicare la [UX-SOP](studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio) a ogni nuova funzione e a ogni passaggio che cambia l’interazione: ingresso nel gruppo corretto, dettagli su richiesta, selezione, errori raggiungibili, tastiera, mobile, zoom e salvataggio/riapertura. Il porting del motore preserva queste proprietà.
 

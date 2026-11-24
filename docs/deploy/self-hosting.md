@@ -2,7 +2,7 @@
 
 Due modi per installare l’edizione completa: Studio web, host Python, core Rust,
 WASM, CLI, MCP e STEP diretto OCP. Nessun account o GitHub Actions richiesto.
-Non è l’edizione Online né l’app desktop. Immagini e archivi si costruiscono
+Le immagini e gli archivi dell’edizione self-hosted si costruiscono
 localmente; non esiste ancora un download ufficiale pubblicato.
 
 | Scelta | Requisiti e piattaforme |

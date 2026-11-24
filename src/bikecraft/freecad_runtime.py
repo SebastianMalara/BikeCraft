@@ -1,4 +1,4 @@
-"""Run a local FreeCAD Python worker without launching the desktop application."""
+"""Run a local FreeCAD Python worker without launching the FreeCAD GUI."""
 
 import math
 import os

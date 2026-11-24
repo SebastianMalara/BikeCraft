@@ -30,6 +30,8 @@ Il progetto precedente, con bici completa, cage e render, rimane in `Albarda/`. 
 
 ## Avvio
 
+[Online](docs/deploy/online.md) esegue Studio nel browser con WebAssembly. [Self-hosted](docs/deploy/self-hosting.md) aggiunge CLI, MCP e generazione 3D/CAD e si avvia da archivio con `start.sh` o con Docker Compose.
+
 Richiede Python 3.11+ e il core Rust compilato. Le esportazioni SolidCraft usano `solidcraft-cli`. I comandi `freecad-build` e `freecad-step` usano un runtime Python FreeCAD locale. Per lo Studio compilare anche gli asset WASM seguendo la [guida di avvio](README-BIKECRAFT.md).
 
 Per l’installazione locale, usa la wheel runtime con core nativo e WASM per [macOS Apple Silicon](docs/specs/core-native-adapters.md#wheel-locale-per-macos-arm64) o [Debian ARM64](docs/specs/core-native-adapters.md#wheel-locale-linux-aarch64). Il [riferimento Python](docs/specs/core-native-adapters.md#wheel-runtime-per-la-distribuzione-locale) resta riproducibile dal sorgente della stessa revisione.
