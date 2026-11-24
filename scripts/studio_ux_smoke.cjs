@@ -7560,8 +7560,8 @@ async function exerciseDrawingParts(page) {
   await page.locator('[data-select-wheel="rear"]').press('Enter');
   const inspectorRear = page.locator('[data-wheel-details="rear"]').getByRole('checkbox',{name:'Mostra nel disegno'});
   await rear.press('Space');
-  assert.equal(await inspectorRear.isChecked(),false);
   if (!await inspectorRear.isVisible()) await page.locator('[data-wheel-details="rear"] details > summary').press('Enter');
+  assert.equal(await inspectorRear.isChecked(),false);
   await inspectorRear.press('Space');
   assert.equal(await rear.isChecked(),true);
   assert.equal(await rearWheel.getAttribute('visibility'),'visible');
