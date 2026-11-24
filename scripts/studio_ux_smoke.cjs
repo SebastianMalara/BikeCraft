@@ -2203,7 +2203,7 @@ async function exerciseFenders(page) {
   const rear = section.getByRole('button', {name: 'Parafango posteriore', exact: true});
   await rear.press('Enter');
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel(/Raggio interno fisso/).fill('320');
+  await editor.getByRole('spinbutton',{name:/Raggio interno fisso/}).fill('320');
   assert.equal(await gap.isDisabled(), true);
   await editor.getByText(/Il raggio fisso sostituisce la luce/).waitFor();
   const both = await editAndReadPreview(page, () => save.press('Enter'));
@@ -3978,7 +3978,7 @@ async function exerciseProjectChecks(page) {
   await fender.press('Enter');
   const editor = page.locator('#fender-dialog');
   await editor.locator('summary').press('Enter');
-  await editor.getByLabel(/Raggio interno fisso/).fill('');
+  await editor.getByRole('spinbutton',{name:/Raggio interno fisso/}).fill('');
   const corrected = await editAndReadPreview(page, () => editor.getByRole('button', {name:'Salva parafango'}).press('Enter'));
   await openPanel(page, 'panel-project', 'Enter');
   assert.equal(await summary.innerText(), 'Controlli da rivedere (1)');
@@ -6092,14 +6092,14 @@ async function exerciseMassSupport(page) {
   assert.equal(await entry.evaluate(node => node === document.activeElement),true);
   assert.equal(bounded.mass_properties.ground_support.status,'bounded');
   assert.equal(bounded.mass_properties.ground_loads.front_load_N,initial.mass_properties.ground_loads.front_load_N);
-  assert.match(await analysis.getByRole('status').textContent(),/Interasse a terra da .*Quote del banco/);
+  assert.match(await analysis.locator('#mass-support-status[role=status]').textContent(),/Interasse a terra da .*Quote del banco/);
 
   await entry.press('Enter');
   await dialog.locator('[name=front_radius]').fill('500');
   const invalid = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(invalid.mass_properties.ground_loads.front_load_interval_N,null);
   assert.equal(invalid.mass_properties.ground_support.status,'indeterminate');
-  assert.match(await analysis.getByRole('status').textContent(),/raggio a zero/);
+  assert.match(await analysis.locator('#mass-support-status[role=status]').textContent(),/raggio a zero/);
   await entry.press('Enter');
   const cleared = await editAndReadPreview(page,
     () => dialog.getByRole('button',{name:'Rimuovi tolleranze'}).press('Enter'));
@@ -6139,7 +6139,7 @@ async function exerciseMassEnglish(page) {
   assert.equal(edited.document.mass_properties.components.frame.mass_g,2200.5);
   assert.equal(await item.inputValue(),'inventory:frame');
   await page.getByText('Centre of mass and ground reactions',{exact:true}).press('Enter');
-  await page.getByText('Front reaction',{exact:true}).waitFor();
+  await page.getByRole('status',{name:'Front reaction',exact:true}).waitFor();
   await assertNoHorizontalOverflow(page);
   await page.getByText('Parts list reports',{exact:true}).press('Enter');
   const [report] = await Promise.all([page.waitForEvent('download'),

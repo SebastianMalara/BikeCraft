@@ -44,6 +44,15 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
       const primary = {it:'Dimensioni primarie',en:'Primary dimensions',de:'Hauptmaße',es:'Dimensiones principales',fr:'Dimensions principales',pt:'Dimensões principais'};
       assert.equal(await page.locator('#panel-geometry > summary').getAttribute('title'), primary[code]);
+      for (const name of ['accessories','mass','rider','project']) {
+        const summary = page.locator('#panel-' + name + ' > summary');
+        await summary.press('Enter');
+        const panel = page.locator('#panel-' + name + '.palette-front[open]');
+        await panel.waitFor();
+        assert.ok(await summary.getAttribute('title'));
+        for (const title of await panel.locator('.component-diagram title').allTextContents()) assert.ok(title.trim());
+        await summary.press('Enter');
+      }
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#open-preferences').click();
       assert.equal(await page.locator('#preferences-ui-language').inputValue(), code, 'selector shows the detected language');
