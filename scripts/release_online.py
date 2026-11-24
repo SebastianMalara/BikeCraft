@@ -31,7 +31,7 @@ Usage:
   python3 scripts/release_online.py --live-only   # step 9 against the live site
 
 Tools: Python with bikecraft importable (the release Python, default: this
-interpreter), Node 20.3+ with Playwright resolvable (NODE_PATH), Rust 1.93 with
+interpreter), Node 22.12.0+ with Playwright resolvable (NODE_PATH), Rust 1.93 with
 wasm32-unknown-unknown and wasm-bindgen 0.2.106 (BIKECRAFT_WASM_BINDGEN or
 build/tools/bin). See docs/deploy/online.md.
 """
@@ -54,7 +54,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "dist" / "bikecraft-static"
-WRANGLER = "4.86.0"
+WRANGLER = "4.168.0"
 DEFAULT_URL = "https://bikecraft-online.jebysblog.workers.dev/"
 VERSION_ID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
