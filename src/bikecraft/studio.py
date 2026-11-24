@@ -31,6 +31,11 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
+    "/panels/accessories.js": ("panels/accessories.js", "text/javascript; charset=utf-8"),
+    "/panels/loads.js": ("panels/loads.js", "text/javascript; charset=utf-8"),
+    "/panels/rider.js": ("panels/rider.js", "text/javascript; charset=utf-8"),
+    "/panels/project.js": ("panels/project.js", "text/javascript; charset=utf-8"),
+    "/panels/equipment-messages.js": ("panels/equipment-messages.js", "text/javascript; charset=utf-8"),
     "/panels/index.js": ("panels/index.js", "text/javascript; charset=utf-8"),
     "/panels/diagram.js": ("panels/diagram.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),

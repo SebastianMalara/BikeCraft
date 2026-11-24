@@ -4,6 +4,9 @@ import {spanish} from "./messages-es.js";
 import {french} from "./messages-fr.js";
 import {portuguese} from "./messages-pt.js";
 
+import {equipmentMessages} from "./panels/equipment-messages.js";
+
+Object.assign(messages, equipmentMessages);
 const additionalCatalogs = {de: german, es: spanish, fr: french, pt: portuguese};
 export const supportedLanguages = Object.freeze(["it", "en", ...Object.keys(additionalCatalogs)]);
 

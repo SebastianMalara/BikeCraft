@@ -1,3 +1,7 @@
+import {accessories} from "./accessories.js";
+import {loads} from "./loads.js";
+import {rider} from "./rider.js";
+import {project} from "./project.js";
 import {primary} from "./primary.js";
 import {handlebar} from "./handlebar.js";
 
@@ -11,3 +15,6 @@ export const panels = [
   existing("drivetrain", "drivetrain"), existing("mass", "mass"),
   existing("rider", "rider"), existing("project", "file"),
 ];
+
+panels.push(accessories);
+for (const panel of [loads, rider, project]) panels[panels.findIndex(entry => entry.id === panel.id)] = panel;
