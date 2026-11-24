@@ -29,7 +29,7 @@ async function main() {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   const reports = [];
   try {
-    for (const [width,height] of [[390,844],[1366,900]]) {
+    for (const [width,height] of [[390,844],[1366,768]]) {
       // The local audit injects axe only into this disposable browser context.
       const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},bypassCSP:true});
       await page.goto(base);
@@ -50,6 +50,18 @@ async function main() {
         await close(dialog);
       };
       await record('editor');
+      const tube=page.locator('#drawing [data-tube="seat_tube"]').first();
+      await tube.press('Enter');
+      const card=page.locator('#drawing-tube-card');
+      await card.locator('.tube-missing:visible').waitFor();
+      const summary=await card.locator('.tube-missing').innerText();
+      if (!summary.includes('materiale') || !(await card.ariaSnapshot()).includes(summary)) {
+        throw Error('Missing tube fields must remain available to screen readers');
+      }
+      await record('tube-card');
+      await page.keyboard.press('Escape');
+      await card.waitFor({state:'hidden'});
+      if (!await tube.evaluate(el=>document.activeElement===el)) throw Error('Tube focus was lost');
       await page.locator('#panel-geometry > summary').press('Enter');
       await page.locator('[data-for="field-reach"]').focus();
       await record('primary-dimensions');

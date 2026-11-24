@@ -11,6 +11,38 @@ const ready = page => page.waitForFunction(() => !document.querySelector("#save"
 const snapshot = page => page.evaluate(() => window.lastDrawing);
 const frame = d => (d.frame ?? d).geometry;
 
+async function checkCompactCard(card,width) {
+  await card.locator(".tube-missing:visible").waitFor();
+  const summary=await card.locator(".tube-missing").innerText();
+  for (const field of ["ingombro assiale campionato","grezzo","materiale","massa","sgolature"]) {
+    assert.ok(summary.includes(field),field);
+  }
+  assert.equal((await card.innerText()).match(/Non definit[oi]/g)?.length,1);
+  assert.ok((await card.ariaSnapshot()).includes(summary));
+  const metrics=await card.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    const drawing=document.querySelector("#drawing");
+    const tube=drawing.querySelector('[data-tube="seat_tube"]');
+    const obstacles=[tube,...drawing.querySelectorAll("[data-drag]")];
+    return {
+      height:box.height,width:box.width,drawingHeight:drawing.getBoundingClientRect().height,
+      clipped:el.scrollHeight-el.clientHeight,
+      withinViewport:box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight,
+      covered:obstacles.filter(node=>{
+        const r=node.getBoundingClientRect();
+        return box.left<r.right && box.right>r.left && box.top<r.bottom && box.bottom>r.top;
+      }).map(node=>node.dataset.drag ?? "seat_tube"),
+      valueSize:getComputedStyle(el.querySelector("dd")).fontSize,
+      labelSize:getComputedStyle(el.querySelector("dt")).fontSize,
+    };
+  });
+  assert.deepEqual(metrics.covered,[]);
+  assert.ok(metrics.withinViewport && metrics.width<=312 && metrics.clipped<=1,JSON.stringify(metrics));
+  assert.equal(metrics.valueSize,metrics.labelSize);
+  if (width===1366) assert.ok(metrics.height<=metrics.drawingHeight/4,JSON.stringify(metrics));
+  return metrics;
+}
+
 async function run(browser,width,height) {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.ceil(1650/width),locale:"it-IT",hasTouch:true});
   const page=await context.newPage();
@@ -116,9 +148,12 @@ async function run(browser,width,height) {
     await card.waitFor();
     await page.waitForFunction(()=>document.querySelector("#drawing-tube-card dd")?.textContent.includes("mm"));
     assert.equal(await card.locator("input,select,textarea").count(),0);
+    await checkCompactCard(card,width);
     await shot("scheda-hover");
     await page.touchscreen.tap(tp.x,tp.y);
     await card.locator('[data-bend-add="seat_tube"]').waitFor();
+    const compact=await checkCompactCard(card,width);
+    console.log("Pinned seat card at "+width+": "+JSON.stringify(compact));
     await shot("scheda-tocco");
     await next(()=>card.locator("[data-bend-add]").click());
     assert.equal((await snapshot(page)).effective_geometry.seat_bend_offset,10);
