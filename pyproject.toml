@@ -1,10 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "bikecraft"
-version = "0.1.0"
+dynamic = ["version"]
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
 description = "Source-backed bicycle geometry and component catalog, with an MCP bridge to SolidCraft"
 requires-python = ">=3.11"
 dependencies = ["mcp==1.30.0", "pydantic>=2.12,<3", "cryptography>=45"]
@@ -17,6 +19,15 @@ step-ocp = ["cadquery-ocp-novtk==8.0.1.1.0"]
 bikecraft = "bikecraft.cli:main"
 bikecraft-mcp = "bikecraft.server:main"
 bikecraft-step-ocp = "bikecraft.step_ocp:main"
+
+# Cargo requires a literal workspace package version. Hatch reads that same value.
+[tool.hatch.version]
+path = "Cargo.toml"
+pattern = '(?ms)^\[workspace\.package\][^\[]*?^version = "(?P<version>[^"]+)"'
+
+[tool.hatch.build.targets.wheel.force-include]
+"docs/deploy/THIRD-PARTY-NOTICES.txt" = "bikecraft/THIRD-PARTY-NOTICES.txt"
+"docs/deploy/licenses.md" = "bikecraft/licenses.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bikecraft"]

@@ -478,6 +478,7 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
     worker_copy = out / "core-worker.js"
     return {
         "format": BUNDLE_FORMAT,
+        "version": core_meta["engine_version"],
         "edition": EDITION,
         "build_id": build,
         "created_at": created_at,
@@ -602,6 +603,11 @@ def build(args: argparse.Namespace) -> Path:
             target = temp / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+        for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE"):
+            shutil.copyfile(source / name, temp / name)
+        shutil.copyfile(source / "docs/deploy/THIRD-PARTY-NOTICES.txt", temp / "THIRD-PARTY-NOTICES.txt")
+        shutil.copyfile(source / "docs/deploy/licenses.md", temp / "licenses.md")
+        shutil.copyfile(source / "src/bikecraft/data/licenses/DejaVuSans.txt", temp / "DejaVuSans.txt")
         shutil.copyfile(source / "static_demo" / "adapter.js", temp / "static-demo-adapter.js")
         for name in HOST_MODULES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
@@ -629,6 +635,7 @@ def build(args: argparse.Namespace) -> Path:
         )
         (temp / "version.json").write_text(json.dumps({
             "format": VERSION_FORMAT,
+            "version": core_meta["engine_version"],
             "edition": EDITION,
             "build_id": build,
             "commit": commit,
