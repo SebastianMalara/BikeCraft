@@ -44,6 +44,16 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
       const primary = {it:'Dimensioni primarie',en:'Primary dimensions',de:'Hauptmaße',es:'Dimensiones principales',fr:'Dimensions principales',pt:'Dimensões principais'};
       assert.equal(await page.locator('#panel-geometry > summary').getAttribute('title'), primary[code]);
+      const names = {it:'Foderi verticali',en:'Seat stays',de:'Sitzstreben',es:'Tirantes',fr:'Haubans',pt:'Escoras superiores'};
+      assert.equal(await page.locator('#panel-seat-stays > summary').getAttribute('aria-label'), names[code]);
+      const dock = await page.locator('.inspector').boundingBox();
+      assert.ok(dock.height <= 70, code + ' fits the original desktop dock');
+      assert.equal(await page.locator('.launcher-slot > details > summary').evaluateAll(nodes => nodes.every(node => {
+        const span = node.querySelector('.strip-caption') ?? node.querySelector('span');
+        const box = node.getBoundingClientRect(), label = span.getBoundingClientRect();
+        const icon = node.querySelector('svg').getBoundingClientRect();
+        return label.top >= icon.bottom - 1 && label.bottom <= box.bottom + 1 && label.right <= box.right + 1;
+      })), true, code + ' captions fit below their icons');
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#open-preferences').click();
       assert.equal(await page.locator('#preferences-ui-language').inputValue(), code, 'selector shows the detected language');

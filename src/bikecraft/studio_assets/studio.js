@@ -9,7 +9,7 @@ import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
-import {panels, primary, handlebar} from "./panels/index.js";
+import {panelGroups, panels, primary, handlebar} from "./panels/index.js";
 import {mountDiagrams} from "./panels/diagram.js";
 import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
@@ -239,17 +239,26 @@ bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
 const palettes = bindPalettes({dock: launchers});
-function disclosure(id, copy, icon, open = false) {
+function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy, route, owner}) {
   const panel = document.createElement("details");
   panel.id = id;
   panel.className = "inspector-section";
-  panel.open = open;
+
   const summary = document.createElement("summary");
   const label = document.createElement("span");
   bindMessage(label, copy);
-  const description = document.createElement("small");
-  bindMessage(description, copy + "Hint");
-  label.append(description);
+  if (hint) {
+    const description = document.createElement("small");
+    bindMessage(description, hint);
+    label.append(description);
+  }
+  if (caption !== copy) {
+    const short = document.createElement("span");
+    short.className = "strip-caption";
+    bindMessage(short, caption);
+    label.className = "palette-title";
+    summary.append(short);
+  }
   summary.append(studioIcon(icon), label);
   summary.dataset.l10nTitle = copy;
   summary.title = text(copy);
@@ -260,14 +269,45 @@ function disclosure(id, copy, icon, open = false) {
   const slot = document.createElement("div");
   slot.className = "launcher-slot";
   slot.append(panel);
-  launchers.append(slot);
+  group.append(slot);
   inspectorPanels.set(id, {panel, content, summary});
-  palettes.register(panel, copy);
-  return content;
+  palettes.register(panel, copy, caption);
+  if (route) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.panelRoute = owner;
+    const destination = panels.find(item => item.id === owner);
+    bindMessage(button, "strip.openControls", () => ({panel: text(destination.copy)}));
+    button.addEventListener("click", () => {
+      palettes.close(panel);
+      palettes.show(owner);
+      const target = $(route);
+      if (!target || target.disabled || target.closest("[hidden]")) {
+        inspectorPanels.get(owner).summary.focus();
+        return;
+      }
+      revealControl(target, true);
+      if (target.matches("[data-select-front-end], [data-select-seating]")) target.click();
+    });
+    content.append(button);
+  }
 }
 // Topologia is the first category: the frame family is chosen before its dimensions.
 // The bike wizard opens from the project toolbar, not from the dock.
-for (const {id, copy, icon} of panels) disclosure(id, copy, icon);
+for (const [index, {copy, panels: members}] of panelGroups.entries()) {
+  const group = document.createElement("div");
+  group.className = "launcher-group";
+  group.setAttribute("role", "group");
+  group.style.setProperty("--members", members.length);
+  const title = document.createElement("span");
+  title.id = "component-group-" + index;
+  title.className = "launcher-group-name";
+  bindMessage(title, copy);
+  group.setAttribute("aria-labelledby", title.id);
+  group.append(title);
+  launchers.append(group);
+  for (const member of members) disclosure(group, member);
+}
 const topologyPanel = inspectorPanels.get("panel-topology").content;
 const geometryPanel = inspectorPanels.get("panel-geometry").content;
 const tubesPanel = inspectorPanels.get("panel-tubes").content;

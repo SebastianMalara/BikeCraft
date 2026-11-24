@@ -1,5 +1,8 @@
 // Stable keys for editor-owned text. Project and source data stay in their original language.
+import {panelMessages} from "./panels/catalogs.js";
+
 export const messages = {
+  ...panelMessages,
   "special.catalog.title": {"it": "Telai speciali", "en": "Special frames"},
   "special.catalog.replace": {"it": "Sostituisce nome e geometria con i valori iniziali della famiglia. Annulla ripristina il progetto precedente.", "en": "Replaces the name and geometry with the family defaults. Undo restores the previous project."},
   "special.catalog.variantHelp": {"it": "La variante definisce il frontale dello stesso progetto speciale.", "en": "The variant defines the front of the same special-frame project."},

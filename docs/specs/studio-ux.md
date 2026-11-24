@@ -35,7 +35,7 @@ Applicare questa procedura a ogni nuova funzione o modifica di interazione. Nel 
 
 ### Barra componenti e schede indipendenti
 
-La barra sopra il disegno contiene dieci icone con nome accessibile. Da 950 CSS px il nome è visibile sotto ogni icona. Alle larghezze inferiori appare al passaggio del puntatore e al focus da tastiera. La sessione conserva le schede aperte, l’ordine e le posizioni; un nuovo progetto aggiorna i controlli. Il primo accesso lascia libero il disegno. La barra conserva cronologia, blocco telaio e recupero.
+La barra sopra il disegno contiene 18 icone con nome accessibile suddivise in quattro famiglie. Da 1180 CSS px ogni icona ha una didascalia sotto il simbolo. Il nome completo è disponibile anche quando la didascalia è abbreviata. Alle larghezze inferiori appare al passaggio del puntatore e al focus da tastiera. La sessione conserva le schede aperte, l’ordine e le posizioni; un nuovo progetto aggiorna i controlli. Il primo accesso lascia libero il disegno. La barra conserva cronologia, blocco telaio e recupero.
 
 **Dimensioni primarie** espone le otto quote del telaio nella modalità iniziale. **Schema** sceglie triangolo, quote di posizione, contatti o carro. Focus e puntatore su un campo richiamano lo schema pertinente ed evidenziano la lettera. **Manubrio** espone piega piana o da strada, attacco, serie sterzo e forcella. Ogni disegno usa sagome nominali originali con riempimento chiaro e contorno. Le lettere seguono l’ordine di lettura dei campi nella variante attiva. I testi esplicativi e le coordinate di posa sono in Avanzate. La misura ha nome, lettera e unità. Click, Spazio o Invio sulla lettera rivelano il campo e gli danno il focus anche se è in Avanzate. Quando il disegno principale riporta la stessa quota si evidenzia anche lì, ad esempio BB drop in laterale o larghezza nella pianta cockpit. [Inventario e procedura per estendere le schede](studio-panels.md)
 
@@ -55,7 +55,7 @@ Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 
 
 ### Wizard bici
 
-Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo**; il dock contiene soltanto le dieci categorie. È un'azione, non una palette: apre un dialogo modale, non cambia le palette aperte e alla chiusura restituisce il focus a **Wizard**. Passaggi: uso, topologia, misure del ciclista, postura, riepilogo; tandem e cargo long john saltano ciclista e postura. Il progetto aperto cambia solo con **Conferma e crea** dal riepilogo; **Annulla**, Esc e ogni passaggio intermedio non chiamano il motore di calcolo e lasciano documento, cronologia e stato di salvataggio invariati. Contratto, valori e limiti: [Wizard bici](project-wizard.md#wizard-bici-versione-2).
+Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo**; il dock raccoglie le 18 schede. È un'azione, non una palette: apre un dialogo modale, non cambia le palette aperte e alla chiusura restituisce il focus a **Wizard**. Passaggi: uso, topologia, misure del ciclista, postura, riepilogo; tandem e cargo long john saltano ciclista e postura. Il progetto aperto cambia solo con **Conferma e crea** dal riepilogo; **Annulla**, Esc e ogni passaggio intermedio non chiamano il motore di calcolo e lasciano documento, cronologia e stato di salvataggio invariati. Contratto, valori e limiti: [Wizard bici](project-wizard.md#wizard-bici-versione-2).
 
 Verifica: `node scripts/studio_bike_wizard_smoke.cjs` con le variabili dello smoke Studio, su 1366 × 768, 390 × 844 e 720 × 500.
 
@@ -201,7 +201,7 @@ Dopo un calcolo valido, **Applica sgolature al modello 3D** propone il taglio la
 
 ### Icone di orientamento
 
-Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. La barra componenti raggruppa le dieci icone in un gruppo con nome accessibile. Alla prima apertura della sessione nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
+Chi modifica il telaio trova nella testata le azioni sul progetto e sopra il disegno le proiezioni e l’export. Le icone accompagnano le etichette visibili. Il nome accessibile di ciascun pulsante coincide con la sua etichetta. La barra componenti raggruppa le 18 icone in quattro gruppi con nomi accessibili. Alla prima apertura della sessione nessuna categoria è aperta; un pannello aperto mostra nell’intestazione il simbolo × che lo chiude. Le quote avanzate si aprono all’interno della rispettiva categoria. Le azioni di recupero compaiono accanto allo stato o all’ispettore quando servono.
 
 Il runner verifica che le icone siano visibili e i pulsanti si trovino con le loro etichette. Registra schermate dei controlli a 1366 × 768 e 390 × 844 CSS px. Le prove di tastiera, stato, recupero e persistenza seguono la matrice sopra.
 

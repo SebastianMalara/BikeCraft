@@ -31,6 +31,8 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
+    # Panel definitions and six-language catalog fragments shared by both editions.
+    "/panels/catalogs.js": ("panels/catalogs.js", "text/javascript; charset=utf-8"),
     "/panels/index.js": ("panels/index.js", "text/javascript; charset=utf-8"),
     "/panels/diagram.js": ("panels/diagram.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),

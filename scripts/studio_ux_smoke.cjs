@@ -9,7 +9,10 @@ const { chromium } = require('playwright');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
-const panelIds = ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit', 'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'];
+const panelIds = [
+  'topology', 'geometry', 'tubes', 'seat-stays', 'chain-stays', 'fork', 'headset', 'stem',
+  'cockpit', 'seating', 'seatpost', 'wheels', 'drivetrain', 'brakes', 'accessories', 'mass', 'rider', 'project',
+].map(name => 'panel-' + name);
 const selector = '.inspector-section';
 
 function waitUntilReady(page) {
@@ -121,11 +124,38 @@ async function exerciseLaunchers(page, label) {
   assert.equal(await tiles.count(), panelIds.length);
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
-  // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
-    assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
+  const dock = page.getByRole('group', {name: 'Categorie di progetto'});
+  const families = {
+    'Telaio': ['Topologia del telaio','Dimensioni primarie','Tubi e costruzione','Foderi verticali','Foderi orizzontali'],
+    'Guida e seduta': ['Forcella','Serie sterzo','Attacco','Manubrio','Sella','Reggisella'],
+    'Ruote e trasmissione': ['Ruote','Trasmissione','Freni'],
+    'Equipaggiamento e progetto': ['Borracce e accessori','Masse e carichi','Ciclista','Progetto'],
+  };
+  for (const [name, members] of Object.entries(families)) {
+    const group = dock.getByRole('group', {name, exact:true});
+    assert.deepEqual(await group.locator('.inspector-section > summary').evaluateAll(nodes =>
+      nodes.map(node => node.getAttribute('aria-label'))), members);
+    for (const item of await group.locator('.inspector-section > summary').all()) {
+      const box = await item.boundingBox();
+      assert.ok(box && box.width >= 24 && box.x >= 0 && box.x + box.width <= page.viewportSize().width, name);
+    }
   }
-  const wideLabels = page.viewportSize().width >= 950;
+  for (const id of ['undo-edit','redo-edit','focus-drawing','lock-frame']) {
+    assert.equal(await page.locator('#' + id).isVisible(), true);
+  }
+  if (page.viewportSize().width === 1366) {
+    assert.ok((await page.locator('.inspector').boundingBox()).height <= 70, 'Original desktop dock height');
+  }
+  for (const button of await dock.locator('[data-panel-route]').all()) {
+    const id = await button.evaluate(node => node.closest('.inspector-section').id);
+    const target = await button.getAttribute('data-panel-route');
+    await openPanel(page, id, 'Enter');
+    await button.press('Enter');
+    await assertOpenPanel(page, target);
+    assert.equal(await page.locator('#' + id).getAttribute('open'), null);
+    await closeOpenPanels(page);
+  }
+  const wideLabels = page.viewportSize().width >= 1180;
   const geometryTile = page.locator('#panel-geometry > summary');
   const checkLauncherName = async (tile, name) => {
     const span = tile.locator(':scope > span');

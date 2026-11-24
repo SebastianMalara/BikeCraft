@@ -51,7 +51,7 @@ export function bindPalettes({dock}) {
   const showTip = (trigger, copy) => {
     const header = trigger.matches("details[open] > summary");
     if (header && !wide.matches) return;
-    if (!header && window.matchMedia("(min-width: 950px)").matches) return;
+
     bindMessage(tip, header ? "panel.shortcutsTip" : copy);
     const box = trigger.getBoundingClientRect();
     tip.hidden = false;
@@ -201,7 +201,7 @@ export function bindPalettes({dock}) {
     announce(panel, "panel.moved");
   }
 
-  function register(panel, copy) {
+  function register(panel, copy, caption = copy) {
     const summary = panel.querySelector(":scope > summary");
     const content = panel.querySelector(":scope > .section-content");
     // The only persistent control is the narrow-screen selector. Move/reset shortcuts are explained once, in the
@@ -255,7 +255,7 @@ export function bindPalettes({dock}) {
     slotButton.dataset.copy = copy;
     const slotName = document.createElement("span");
     slotName.className = "visually-hidden";
-    bindMessage(slotName, copy);
+    bindMessage(slotName, caption);
     slotButton.append(summary.querySelector(".icon").cloneNode(true), slotName);
     slotButton.dataset.l10nTitle = copy;
     slotButton.title = text(copy);
