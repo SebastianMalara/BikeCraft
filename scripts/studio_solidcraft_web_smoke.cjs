@@ -38,7 +38,12 @@ async function run() {
     await page.goto(studio);
     await page.locator("#save:enabled").waitFor();
     await shot("01-studio");
-    assert.equal(await page.locator("#native-solidcraft-web").isVisible(), false);
+    for (const [group, native] of [["downloads","native"], ["beam-study-downloads","beam-study-native"]]) {
+      const button = page.locator(`#${group} #${native} + #${native}-solidcraft-web`);
+      await button.waitFor({state:"attached"});
+      assert.equal(await button.isVisible(), false);
+      assert.equal(await button.getAttribute("aria-describedby"), native + "-solidcraft-web-help");
+    }
     // Studio can also render entirely via the worker. Its DOM event covers both hosts.
     const rendered = page.evaluate(() => new Promise(resolve => document.addEventListener("bikecraft:preview", () => resolve(true), {once:true})));
     await page.locator("#file").setInputFiles(path.join(__dirname, "../examples/albarda-custom-m.json"));
