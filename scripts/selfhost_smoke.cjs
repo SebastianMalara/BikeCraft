@@ -60,6 +60,8 @@ async function main() {
     await page.screenshot({path: path.join(output, 'studio-package.png')});
     await changeReach(before + 10);
     await shot('06-second-edit');
+    // Reopening replaces the second unsaved edit. Confirm that specific prompt.
+    page.once('dialog', dialog => dialog.accept());
     const reopened = await preview(() => page.locator('#file').setInputFiles(path.join(output, 'edited.json')));
     assert.deepEqual(reopened, document);
     assert.equal(await reach.inputValue(), String(before + 5));
