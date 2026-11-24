@@ -469,7 +469,7 @@ def cable_inventory(inventory, document, cables):
         if sep and family.startswith('cable_'):
             preset = document.component_presets.get(row['id']) or {}
             row.update(preset_id=preset.get('id'), preset_revision=preset.get('revision'))
-            if preset:
+            if isinstance(row['preset_id'], str) and type(row['preset_revision']) is int and row['preset_revision'] >= 0:
                 row['label'] += f" · {preset['id']} r{preset['revision']}"
             if family == 'cable_route':
                 length = routes[key]['length_mm']
