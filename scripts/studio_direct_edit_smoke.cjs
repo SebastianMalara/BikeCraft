@@ -82,6 +82,11 @@ async function run(browser,width,height) {
     await page.goto(url);
     await ready(page);
     await shot("iniziale");
+    const editionNote=page.locator("#static-demo-banner button");
+    if (await editionNote.isVisible()) {
+      await editionNote.click();
+      await shot("avviso-edizione-chiuso");
+    }
     const baseline={name:"Prova modifica diretta",seat_bend_offset:0,chainstay_layout:"tubular",seat_joint_inset:30};
     await open(baseline);
     await shot("telaio");
