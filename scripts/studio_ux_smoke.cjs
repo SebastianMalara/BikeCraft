@@ -125,6 +125,26 @@ async function exerciseLaunchers(page, label) {
   for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
+  const wideLabels = page.viewportSize().width >= 950;
+  const geometryTile = page.locator('#panel-geometry > summary');
+  const checkLauncherName = async (tile, name) => {
+    const span = tile.locator(':scope > span');
+    if (wideLabels) {
+      assert.equal(await span.evaluate(el => getComputedStyle(el).clipPath), 'none');
+      const icon = await tile.locator('.icon').boundingBox(), caption = await span.boundingBox();
+      assert.ok(caption.y >= icon.y + icon.height - 1, name);
+    } else {
+      await tile.hover();
+      const tip = page.getByRole('tooltip', {name, exact:true});
+      await tip.waitFor();
+      await page.mouse.move(0, 0);
+      await tile.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      await tip.waitFor();
+    }
+  };
+  await checkLauncherName(geometryTile, 'Dimensioni primarie');
   const drawingBox = await page.locator('#drawing').boundingBox();
   const previewsBefore = await page.evaluate(() => window.__previewSequence);
 
@@ -135,6 +155,7 @@ async function exerciseLaunchers(page, label) {
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 0.5 && box.y + box.height <= viewport.height + 0.5,
     `${label}: the panel stays inside the viewport ${JSON.stringify(box)}`);
   assert.ok(box.width <= 420);
+  await checkLauncherName(page.locator('#panel-geometry + .slot-label'), 'Dimensioni primarie');
   assert.equal(await page.locator('#panel-geometry').evaluate((panel) => getComputedStyle(panel).position), 'fixed');
   await assertNoHorizontalOverflow(page);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-launchers-${label}.png`)});
@@ -181,6 +202,23 @@ async function startSolidCraft(page) {
 
 // Every category panel keeps header and last control inside the viewport, even when the header wraps.
 // Real clicks open and close the panels; nothing is toggled through the DOM.
+// The registry assigns one alphabet in DOM reading order per available variant.
+async function assertDimensionAlphabet(card) {
+  const rows = await card.locator('input').evaluateAll(inputs => inputs.filter(input =>
+    !input.closest('[hidden]') && input.labels[0]?.querySelector('.measure-letter')
+  ).map(input => {
+    const letter = input.labels[0].querySelector('.measure-letter').textContent;
+    const marks = [...input.closest('.dimension-card').querySelectorAll('[data-for]')]
+      .filter(mark => mark.dataset.for === input.id);
+    return {id: input.id, letter, marks: marks.map(mark => mark.querySelector('text').textContent)};
+  }));
+  assert.ok(rows.length);
+  rows.forEach(({id, letter, marks}, index) => {
+    assert.equal(letter, String.fromCharCode(65 + index), id);
+    assert.ok(marks.length && marks.every(text => text === letter), id + ' matches its drawing');
+  });
+}
+
 async function exerciseDimensionCards(page, label) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json')));
@@ -188,6 +226,10 @@ async function exerciseDimensionCards(page, label) {
   const ownsFocus = control => control.evaluate(el => el === document.activeElement);
   await openPanel(page, 'panel-geometry', 'Enter');
   assert.ok((await page.locator('#panel-geometry').boundingBox()).width <= 420);
+  const geometry = page.locator('#panel-geometry');
+  await assertDimensionAlphabet(geometry);
+  assert.deepEqual(await geometry.locator('.measure-letter:visible').allTextContents(), [...'ABCDEFGH']);
+  const selectedCard = page.locator('#panel-cockpit');
   const caption = page.locator('#panel-geometry .diagram-selector select');
   await caption.selectOption({label:'Posizione'});
   await active('field-effective_top_tube').press('Enter');
@@ -205,20 +247,27 @@ async function exerciseDimensionCards(page, label) {
   const afterView = await page.evaluate(() => window.__previewSequence);
   await openPanel(page, 'panel-cockpit', 'Enter');
   await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  await assertDimensionAlphabet(selectedCard);
+  const help = page.locator('#front-end-handlebar .component-notes');
+  assert.equal(await help.isVisible(), false);
   await active('front-end-handlebar_width_mm').press('Space');
   assert.equal(await ownsFocus(page.locator('#front-end-handlebar_width_mm')), true);
   assert.equal(await page.locator('#drawing text.panel-measure-active').count(), 1);
   await active('front-end-handlebar_clamp_diameter_mm').press('Enter');
   assert.equal(await ownsFocus(page.locator('#front-end-handlebar_clamp_diameter_mm')), true);
+  assert.equal(await help.isVisible(), true);
+  assert.match(await help.innerText(), /Componenti generici/);
   for (const [part, field] of [['stem','front-end-stem_length_mm'], ['headset','front-end-spacer_stack_mm'],
       ['fork','field-fork_offset']]) {
     await page.locator(`[data-select-front-end="${part}"]`).press('Enter');
+    await assertDimensionAlphabet(selectedCard);
     await active(field).press('Enter');
     assert.equal(await ownsFocus(page.locator('#'+field)), true);
   }
   await page.locator('[data-select-front-end="handlebar"]').press('Enter');
   assert.equal(await page.evaluate(() => window.__previewSequence), afterView, 'Diagram navigation must not edit the project');
   await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
+  await assertDimensionAlphabet(selectedCard);
   assert.equal(await active('front-end-handlebar_width_mm').count(), 0);
   await active('front-end-drop_width_mm').press('Enter');
   assert.equal(await ownsFocus(page.locator('#front-end-drop_width_mm')), true);
@@ -3571,7 +3620,8 @@ async function exerciseStudioEnglish(page) {
   assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
   await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
   await page.getByRole('spinbutton',{name:'Reach (mm)',exact:true}).waitFor();
-  const modes = page.locator('#panel-geometry').getByText('Advanced',{exact:true}).first();
+  const modes = page.locator('#dimensions-position-advanced > summary');
+  assert.match(await modes.innerText(), /Advanced.*Position/s);
   await modes.press('Enter');
   const driving = page.getByRole('combobox',{name:'Front driving dimensions',exact:true});
   await driving.waitFor();
@@ -12206,6 +12256,7 @@ async function run() {
     const ett = page.locator('#field-effective_top_tube');
     assert.equal(await ett.isVisible(), true);
     assert.equal(await ett.isEditable(), true);
+    await assertDimensionAlphabet(page.locator('#panel-geometry'));
     const displayedEtt = await ett.inputValue();
     assert.match(displayedEtt, /^\d+(?:\.\d{1,3})?$/);
     assert.notEqual(Number(displayedEtt), pilot.controls.effective_top_tube);

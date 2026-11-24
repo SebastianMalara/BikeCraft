@@ -48,12 +48,14 @@ export function bindPalettes({dock}) {
   document.body.append(tip);
   let tipTimer;
   const hideTip = () => { clearTimeout(tipTimer); tip.hidden = true; };
-  const showTip = (summary) => {
-    const panel = summary.parentElement;
-    if (!panel.open || !wide.matches) return;
-    const box = summary.getBoundingClientRect();
+  const showTip = (trigger, copy) => {
+    const header = trigger.matches("details[open] > summary");
+    if (header && !wide.matches) return;
+    if (!header && window.matchMedia("(min-width: 950px)").matches) return;
+    bindMessage(tip, header ? "panel.shortcutsTip" : copy);
+    const box = trigger.getBoundingClientRect();
     tip.hidden = false;
-    tip.style.left = Math.max(margin, Math.min(box.left + 24, window.innerWidth - tip.offsetWidth - margin)) + "px";
+    tip.style.left = Math.max(margin, Math.min(box.left + (header ? 24 : 0), window.innerWidth - tip.offsetWidth - margin)) + "px";
     tip.style.top = Math.min(box.bottom + 6, window.innerHeight - tip.offsetHeight - margin) + "px";
   };
 
@@ -236,7 +238,7 @@ export function bindPalettes({dock}) {
       if (panel.open) panel.paletteState.scroll = content.scrollTop;
     });
     summary.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
-    summary.setAttribute("aria-describedby", "palette-tip");
+    bindAriaLabel(summary, copy);
     palettes.set(panel.id, panel);
     summary.addEventListener("click", () => {
       if (panel.open || wide.matches) return;
@@ -340,13 +342,23 @@ export function bindPalettes({dock}) {
       finish(undefined, true);
     });
 
-    summary.addEventListener("focus", () => { if (summary.matches(":focus-visible")) showTip(summary); });
-    summary.addEventListener("blur", hideTip);
-    summary.addEventListener("pointerenter", () => { clearTimeout(tipTimer); tipTimer = setTimeout(() => showTip(summary), 700); });
-    summary.addEventListener("pointerleave", hideTip);
-    summary.addEventListener("pointerdown", hideTip);
-    summary.addEventListener("keydown", (event) => { if (event.key !== "Tab" && event.key !== "Shift") hideTip(); });
-    new MutationObserver(() => { hideTip(); onOpenChange(panel); }).observe(panel, {attributeFilter: ["open"]});
+    for (const trigger of [summary, slotButton]) {
+      trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) showTip(trigger, copy); });
+      trigger.addEventListener("blur", hideTip);
+      trigger.addEventListener("pointerenter", () => {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => showTip(trigger, copy), 500);
+      });
+      trigger.addEventListener("pointerleave", hideTip);
+      trigger.addEventListener("pointerdown", hideTip);
+      trigger.addEventListener("keydown", event => { if (!["Tab", "Shift"].includes(event.key)) hideTip(); });
+    }
+    new MutationObserver(() => {
+      hideTip();
+      if (panel.open) summary.setAttribute("aria-describedby", "palette-tip");
+      else summary.removeAttribute("aria-describedby");
+      onOpenChange(panel);
+    }).observe(panel, {attributeFilter: ["open"]});
     if (panel.open) onOpenChange(panel);
   }
 

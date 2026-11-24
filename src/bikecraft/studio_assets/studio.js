@@ -1500,7 +1500,12 @@ for (const [component, entries] of frontEndGroups) {
   datum.className = "front-end-datum";
   datum.dataset.frontEndDatum = component;
   datum.hidden = true;
-  details.append(grid, help, datum);
+  const notes = document.createElement("div");
+  notes.className = "component-notes";
+  const intro = document.createElement("p");
+  bindMessage(intro, "equipment.frontIntro");
+  notes.append(help, datum, intro);
+  details.append(grid, notes);
   if (component === "fork") {
     const fit = document.createElement("p");
     fit.id = "front-hub-fit";
@@ -1526,7 +1531,7 @@ for (const [component, entries] of frontEndGroups) {
     frontEndInputs.set("fork_axle_diameter_mm", axle);
     label.append(axle);
     axleGrid.append(label);
-    advanced.append(summary, axleGrid, axleHelp);
+    advanced.append(summary, axleGrid, fit, axleHelp);
     const suspension = document.createElement("details");
     suspension.className = "advanced-controls";
     const suspensionSummary = document.createElement("summary");
@@ -1551,7 +1556,7 @@ for (const [component, entries] of frontEndGroups) {
     suspensionHelp.id = "front-end-fork-suspension-help";
     bindMessage(suspensionHelp, "front.suspensionHelp");
     suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry, forkTravel.unavailable);
-    details.append(fit, advanced, suspension);
+    details.append(advanced, suspension);
   }
   if (component === "handlebar") {
     const contact = document.createElement("details");
@@ -1607,6 +1612,7 @@ function selectComponent(component) {
   for (const element of drawing.querySelectorAll("[data-component]")) {
     element.classList.toggle("selected-component", element.dataset.component === component);
   }
+  syncDiagrams(handlebarType.value);
 }
 
 function setFrontEndError(message = "") {
@@ -2829,7 +2835,7 @@ for (const [group, entries] of groups) {
     deltas.setAttribute("aria-label", text("geometry.changes"));
     advanced.append(deltas);
     advanced.id = "dimensions-" + group + "-advanced";
-    geometrySections.set(group, {grid, derivedGrid, deltas});
+    geometrySections.set(group, {grid, derivedGrid, deltas, advanced, entries});
   }
   for (const key of entries) {
     const field = document.createElement("div");
@@ -2901,7 +2907,7 @@ for (const [group, entries] of groups) {
     if (key === rearGapKey) {
       field.classList.add("wide");
       control.setAttribute("aria-describedby", rearGapHint.id);
-      field.append(rearGapHint);
+      advanced.append(rearGapHint);
     }
     grid.append(field);
   }
@@ -2916,13 +2922,19 @@ for (const [group, entries] of groups) {
   }
   if (group === "position") section.append(handContactLink);
   if (geometrySections.has(group)) {
-    section.append(advanced);
     geometryPanel.append(section);
   } else if (group === "wheels") {
     section.id = "fork-dimensions";
     bindMessage(heading, "geometry.group.fork");
     cockpitPanel.append(section);
   } else tubesPanel.append(section);
+}
+for (const [group, {advanced}] of geometrySections) {
+  const context = document.createElement("span");
+  context.className = "disclosure-context";
+  bindMessage(context, "geometry.group." + group);
+  advanced.querySelector("summary").append(context);
+  geometryPanel.append(advanced);
 }
 // Construction and wheel dimensions have one canonical home in the inspector.
 const construction = document.createElement("section");
@@ -3617,7 +3629,11 @@ function syncGeometry(spec, wheels) {
     if (pairedFields.has(key)) {
       const target = geometrySections.get(rearControlFields.has(key) ? "rear" : "position");
       const parent = derived ? target.derivedGrid : target.grid;
-      if (field.parentElement !== parent) parent.append(field);
+      if (field.parentElement !== parent) {
+        const following = target.entries.slice(target.entries.indexOf(key) + 1)
+          .map(id => inputs.get(id).closest(".geometry-field")).find(row => row.parentElement === parent);
+        parent.insertBefore(field, following ?? null);
+      }
     }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
     const seatDriven = (key === "seat_angle" && seatingControlsSeatAngle())

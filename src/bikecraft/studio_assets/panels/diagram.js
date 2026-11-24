@@ -20,7 +20,7 @@ function arrangeFields(panel) {
         const summary = document.createElement("summary");
         bindMessage(summary, "diagram.advanced");
         details.append(summary, grid);
-        host.append(details);
+        host.insertBefore(details, group.before ? host.querySelector(group.before) : null);
       } else host.append(grid);
     }
   }
@@ -68,13 +68,12 @@ export function mountDiagrams(panels, revealControl, drawing) {
       highlight();
     });
   }
-  function decorate(control, letter, main) {
+  function decorate(control, main) {
     const label = control.labels[0];
     const row = control.closest(".geometry-field") ?? label;
     const badge = document.createElement("span");
     badge.className = "measure-letter";
     badge.setAttribute("aria-hidden", "true");
-    badge.textContent = letter;
     label.prepend(badge);
     const unit = document.createElement("span");
     unit.className = "measure-unit";
@@ -86,7 +85,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
       bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
     }
     track(row, control);
-    const entry = {row, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    const entry = {row, badge, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
     entries.set(control, entry);
     return entry;
   }
@@ -106,16 +105,12 @@ export function mountDiagrams(panels, revealControl, drawing) {
       bindMessage(desc, "diagram.help");
       svg.append(title, desc);
       if (spec.guides) svg.append(svgNode("path", {class: "diagram-guides", d: spec.guides}));
-      svg.append(svgNode("path", {class: "diagram-outline", d: spec.outline}));
-      for (const [fieldId, letter, path, x, y, main] of spec.fields) {
+      for (const part of spec.parts) svg.append(svgNode("path", {class: "diagram-part", d: part}));
+      for (const [fieldId, path, x, y, main] of spec.fields) {
         const control = document.getElementById(fieldId);
-        const entry = entries.get(control) ?? decorate(control, letter, main);
+        const entry = entries.get(control) ?? decorate(control, main);
         const mark = svgNode("g", {class: "diagram-measure", role: "button", tabindex: "0", "data-for": fieldId});
-        bindAriaLabel(mark, "diagram.measure", () => ({
-          letter, label: text(entry.name),
-        }));
         const label = svgNode("text", {x, y, "text-anchor": "middle", dy: ".34em"});
-        label.textContent = letter;
         mark.append(svgNode("path", {d: path}), svgNode("circle", {cx: x, cy: y, r: 9}), label);
         track(mark, control);
         mark.addEventListener("click", () => revealControl(control, true));
@@ -155,6 +150,25 @@ export function mountDiagrams(panels, revealControl, drawing) {
       for (const mark of svg.querySelectorAll("[data-for]")) {
         const control = document.getElementById(mark.dataset.for);
         mark.toggleAttribute("hidden", Boolean(control.disabled || control.hidden || control.closest(".geometry-field")?.hidden));
+      }
+    }
+    // Number the available fields in reading order, including collapsed disclosures.
+    // Hidden variants do not spend letters. Opening a disclosure never changes a reference.
+    for (const panel of panels.filter(panel => panel.diagrams)) {
+      let index = 0;
+      for (const control of document.getElementById(panel.id).querySelectorAll("input")) {
+        const entry = entries.get(control);
+        if (!entry || control.closest("[hidden]")) continue;
+        let letter = "";
+        for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
+          letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
+        }
+        if (entry.badge.textContent === letter) continue;
+        entry.badge.textContent = letter;
+        for (const mark of entry.marks) {
+          mark.querySelector("text").textContent = letter;
+          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.name)}));
+        }
       }
     }
     highlight();

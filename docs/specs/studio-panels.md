@@ -8,15 +8,23 @@ Le altre otto voci aprono i controlli e i dialoghi precedenti. L’inventario so
 
 1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG e `diagrams`. [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)
 2. Definire in `layout` i gruppi di righe canoniche da spostare. Ogni gruppo accetta `mount` (di default il corpo della scheda) e `rows: {primary: [...], advanced: [...]}`. I selettori individuano l’intera riga con etichetta, input e blocco. Il renderer sposta i nodi già collegati al modello e costruisce il dettaglio Avanzate. Per un selettore di sottocomponenti conservare il contenitore che abilita e nasconde i campi.
-3. Ogni schema usa un piano locale di 306 × 152, un profilo originale `outline`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, lettera, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. [Renderer](../../src/bikecraft/studio_assets/panels/diagram.js)
+3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. [Renderer](../../src/bikecraft/studio_assets/panels/diagram.js)
 4. Importare la definizione e inserirla in `panels` nel [registro](../../src/bikecraft/studio_assets/panels/index.js). Sostituire la voce precedente mantenendo l’ID quando rappresenta lo stesso componente. Registrare il nuovo file nel dizionario [ASSETS](../../src/bikecraft/studio.py). Aggiungere i testi nei sei cataloghi. Questi sono i punti di integrazione condivisi. HTML, controller principale e CSS espongono già barra, apertura e renderer.
 5. Verificare gli ingressi da barra, compiti, disegno ed errore. Provare misura → campo con Invio e campo → misura con focus e puntatore. Verificare varianti, gruppi chiusi, lingua, cambio vista, quote bloccate, annulla e salvataggio/riapertura. Il runner mirato è `node scripts/studio_ux_smoke.cjs --component-panels-only`. Per lo zoom effettivo usare `--component-panels-zoom`.
+
+## Stile degli schemi e ordine di lettura
+
+- Usare viste laterali, frontali o in pianta su un piano di 306 × 152 unità. Ogni pezzo in `parts` è un percorso chiuso con `Z`. Disegnare entrambi i bordi dei tubi, i raccordi e i morsetti. Per asole e fori usare un secondo contorno e il riempimento pari-dispari. Sovrapporre i pezzi dal più lontano al più vicino.
+- Applicare il riempimento chiaro del tema `--accent-soft` e un contorno `--ink` di 1,6 unità. Dare ai tubi maggiori 8–14 unità di spessore nominale. Includere le parti che permettono di riconoscere il componente o individuare i riferimenti della quota. Omettere loghi, texture, ombre e bulloneria decorativa.
+- Tracciare le quote in `--accent-strong` a 1,3 unità con tacche terminali. Usare guide tratteggiate in `--field-border` a 0,9 unità. Collocare la lettera da 12 unità in un cerchio di raggio 9 su `--surface`. Lasciare almeno 10 unità fra il centro del richiamo e il bordo. Separare i richiami dai profili e verificare la leggibilità a 390 CSS px.
+- Il registro assegna le lettere dall’alto in basso secondo l’ordine dei campi e ricomincia da A per ogni variante attiva. Le quote primarie precedono i dettagli. Le righe disponibili in Avanzate mantengono la lettera anche a dettaglio chiuso. Cambiare componente o modalità pilotante può riassegnare le lettere. L’ID del campo è il riferimento stabile. Il renderer aggiorna insieme badge, lettera SVG e nome accessibile. La prova `assertDimensionAlphabet` confronta l’ordine dei campi con tutti i richiami associati.
+- La vista iniziale presenta schema, selettori e campi. Collocare spiegazioni, coordinate e ipotesi in Avanzate. Lasciare visibili gli errori e il percorso di recupero.
 
 ## Inventario dei controlli
 
 Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica la palette o il dialogo di partenza, la seconda usa ID, nome del campo o chiave del controllo. I controlli ripetuti per ruota, lato o istanza condividono il modello di riga. Le opzioni di uno stesso selettore sono un solo controllo. I dialoghi aperti dalle schede conservano applicazione, annullamento e convalida locali.
 
-**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
+**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Due lettere separate da una barra indicano variante piatta e da corsa. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
 
 ### Dimensioni primarie
 
@@ -27,26 +35,26 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-geometry` | `[data-lock-field="reach"]` | Blocca Reach | P | — | — |
 | `panel-geometry` | `field-stack` | Stack (mm) | P | B | Sì |
 | `panel-geometry` | `[data-lock-field="stack"]` | Blocca Stack | P | — | — |
-| `panel-geometry` | `field-head_angle` | Angolo sterzo (°) | P | F | Sì |
+| `panel-geometry` | `field-head_angle` | Angolo sterzo (°) | P | C | Sì |
 | `panel-geometry` | `[data-lock-field="head_angle"]` | Blocca Angolo sterzo | P | — | — |
 | `panel-geometry` | `field-head_length` | Tubo sterzo (mm) | P | D | Sì |
 | `panel-geometry` | `[data-lock-field="head_length"]` | Blocca Tubo sterzo | P | — | — |
 | `panel-geometry` | `field-seat_angle` | Angolo sella (corda) (°) | P | E | Sì |
 | `panel-geometry` | `[data-lock-field="seat_angle"]` | Blocca Angolo sella (corda) | P | — | — |
-| `panel-geometry` | `field-seat_length` | Lunghezza piantone (mm) | P | C | Sì |
+| `panel-geometry` | `field-seat_length` | Lunghezza piantone (mm) | P | F | Sì |
 | `panel-geometry` | `[data-lock-field="seat_length"]` | Blocca Lunghezza piantone | P | — | — |
 | `panel-geometry` | `geometry.review.handContact` | Modifica il punto di presa | P | — | — |
 | `panel-geometry` | `diagram.advanced` | Avanzate | A | — | — |
 | `panel-geometry` | `control-mode` | Quote di riferimento anteriori | A | — | — |
-| `panel-geometry` | `field-handlebar_x` | Manubrio dal BB | A | L | Sì |
-| `panel-geometry` | `field-handlebar_z` | Manubrio dal BB | A | M | Sì |
-| `panel-geometry` | `field-bb_to_handlebar` | Distanza BB–manubrio (mm) | A | N | Sì |
-| `panel-geometry` | `field-saddle_to_handlebar` | Distanza sella–manubrio (mm) | A | O | Sì |
-| `panel-geometry` | `field-bb_to_hands` | Distanza BB–mani (mm) | A | P | Sì |
-| `panel-geometry` | `field-bb_to_hands_angle` | Angolo BB–mani (°) | A | Q | Sì |
-| `panel-geometry` | `field-effective_top_tube` | Orizzontale effettivo (mm) | A | I | Sì |
-| `panel-geometry` | `field-top_tube_angle` | Inclinazione orizzontale (°) | A | J | Sì |
-| `panel-geometry` | `field-front_center` | Avancentro orizzontale (mm) | A | K | Sì |
+| `panel-geometry` | `field-handlebar_x` | Manubrio dal BB | A | I | Sì |
+| `panel-geometry` | `field-handlebar_z` | Manubrio dal BB | A | J | Sì |
+| `panel-geometry` | `field-bb_to_handlebar` | Distanza BB–manubrio (mm) | A | K | Sì |
+| `panel-geometry` | `field-saddle_to_handlebar` | Distanza sella–manubrio (mm) | A | L | Sì |
+| `panel-geometry` | `field-bb_to_hands` | Distanza BB–mani (mm) | A | M | Sì |
+| `panel-geometry` | `field-bb_to_hands_angle` | Angolo BB–mani (°) | A | N | Sì |
+| `panel-geometry` | `field-effective_top_tube` | Orizzontale effettivo (mm) | A | O | Sì |
+| `panel-geometry` | `field-top_tube_angle` | Inclinazione orizzontale (°) | A | P | Sì |
+| `panel-geometry` | `field-front_center` | Avancentro orizzontale (mm) | A | Q | Sì |
 | `panel-geometry` | `field-chainstay` | Carro diretto (mm) | P | G | Sì |
 | `panel-geometry` | `[data-lock-field="chainstay"]` | Blocca Carro diretto | P | — | — |
 | `panel-geometry` | `field-bb_drop` | BB drop (mm) | P | H | Sì |
@@ -72,14 +80,14 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-cockpit` | `front-end-drop_width_mm` | Larghezza superiore (mm) | P | A | Sì |
 | `panel-cockpit` | `front-end-drop_reach_mm` | Reach dal morsetto (mm) | P | B | Sì |
 | `panel-cockpit` | `front-end-drop_depth_mm` | Drop dal morsetto (mm) | P | C | Sì |
-| `panel-cockpit` | `front-end-drop_flare_deg` | Flare delle prese basse (°) | P | E | Sì |
-| `panel-cockpit` | `front-end-drop_tail_mm` | Estensione posteriore (mm) | P | F | Sì |
+| `panel-cockpit` | `front-end-drop_flare_deg` | Flare delle prese basse (°) | P | D | Sì |
+| `panel-cockpit` | `front-end-drop_tail_mm` | Estensione posteriore (mm) | P | E | Sì |
 | `panel-cockpit` | `front.handContact` | Punto di presa delle mani | A | — | — |
 | `panel-cockpit` | `front-end-drop_hand_position` | Presa sul manubrio | A | — | — |
-| `panel-cockpit` | `front-end-hand_offset_x_mm` | Correzione in avanti (mm) | A | T | Sì |
-| `panel-cockpit` | `front-end-hand_offset_z_mm` | Correzione in alto (mm) | A | U | Sì |
+| `panel-cockpit` | `front-end-hand_offset_x_mm` | Correzione in avanti (mm) | A | E / G | Sì |
+| `panel-cockpit` | `front-end-hand_offset_z_mm` | Correzione in alto (mm) | A | F / H | Sì |
 | `panel-cockpit` | `diagram.advanced` | Avanzate | A | — | — |
-| `panel-cockpit` | `front-end-handlebar_clamp_diameter_mm` | Ø zona di serraggio (mm) | A | D | Sì |
+| `panel-cockpit` | `front-end-handlebar_clamp_diameter_mm` | Ø zona di serraggio (mm) | A | D / F | Sì |
 | `panel-cockpit` | `open-steering` | Studia la sterzata | P | — | — |
 | `steering-dialog` | `steering-analysis` | Ingombri da controllare | A | — | — |
 | `steering-dialog` | `steering.mountedInputs` | Quote di mani e leve | A | — | — |
@@ -115,20 +123,20 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-cockpit` | `[data-select-front-end="stem"]` | Attacco | P | — | — |
-| `panel-cockpit` | `front-end-stem_length_mm` | Lunghezza centro-centro (mm) | P | G | Sì |
-| `panel-cockpit` | `front-end-stem_angle_deg` | Angolo (°) | P | H | Sì |
-| `panel-cockpit` | `front-end-stem_clamp_height_mm` | Altezza morsetto cannotto (mm) | P | I | Sì |
-| `panel-cockpit` | `front-end-stem_steerer_clamp_diameter_mm` | Ø morsetto cannotto (mm) | A | J | Sì |
-| `panel-cockpit` | `front-end-stem_bar_clamp_diameter_mm` | Ø morsetto manubrio (mm) | A | K | Sì |
+| `panel-cockpit` | `front-end-stem_length_mm` | Lunghezza centro-centro (mm) | P | A | Sì |
+| `panel-cockpit` | `front-end-stem_angle_deg` | Angolo (°) | P | B | Sì |
+| `panel-cockpit` | `front-end-stem_clamp_height_mm` | Altezza morsetto cannotto (mm) | P | C | Sì |
+| `panel-cockpit` | `front-end-stem_steerer_clamp_diameter_mm` | Ø morsetto cannotto (mm) | A | D | Sì |
+| `panel-cockpit` | `front-end-stem_bar_clamp_diameter_mm` | Ø morsetto manubrio (mm) | A | E | Sì |
 
 ### Serie sterzo
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-cockpit` | `[data-select-front-end="headset"]` | Serie sterzo | P | — | — |
-| `panel-cockpit` | `front-end-upper_headset_stack_mm` | Stack superiore (mm) | P | L | Sì |
-| `panel-cockpit` | `front-end-spacer_stack_mm` | Distanziali (mm) | P | M | Sì |
-| `panel-cockpit` | `field-lower_headset_stack` | Stack serie sterzo inferiore (mm) | P | S | Sì |
+| `panel-cockpit` | `front-end-upper_headset_stack_mm` | Stack superiore (mm) | P | A | Sì |
+| `panel-cockpit` | `front-end-spacer_stack_mm` | Distanziali (mm) | P | B | Sì |
+| `panel-cockpit` | `field-lower_headset_stack` | Stack serie sterzo inferiore (mm) | P | C | Sì |
 | `panel-cockpit` | `[data-lock-field="lower_headset_stack"]` | Blocca Stack serie sterzo inferiore | P | — | — |
 
 ### Forcella
@@ -136,19 +144,19 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-cockpit` | `[data-select-front-end="fork"]` | Forcella | P | — | — |
-| `panel-cockpit` | `front-end-steerer_diameter_mm` | Ø cannotto (mm) | P | N | Sì |
-| `panel-cockpit` | `front-end-fork_blade_diameter_mm` | Ø steli (mm) | P | O | Sì |
-| `panel-cockpit` | `front-end-fork_hub_old_mm` | Battuta mozzo (mm) | P | P | Sì |
+| `panel-cockpit` | `front-end-steerer_diameter_mm` | Ø cannotto (mm) | P | D | Sì |
+| `panel-cockpit` | `front-end-fork_blade_diameter_mm` | Ø steli (mm) | P | E | Sì |
+| `panel-cockpit` | `front-end-fork_hub_old_mm` | Battuta mozzo (mm) | P | F | Sì |
 | `panel-cockpit` | `front.axleFit` | Accoppiamento asse e mozzo | A | — | — |
-| `panel-cockpit` | `front-end-fork_axle_diameter_mm` | Ø asse forcella (mm) | A | V | Sì |
+| `panel-cockpit` | `front-end-fork_axle_diameter_mm` | Ø asse forcella (mm) | A | G | Sì |
 | `panel-cockpit` | `front.suspensionSummary` | Tipo e sospensione | A | — | — |
 | `panel-cockpit` | `front-end-fork-type` | Tipo di forcella | A | — | — |
-| `panel-cockpit` | `front-end-fork-travel_mm` | Corsa totale (mm) | A | W | Sì |
-| `panel-cockpit` | `front-end-fork-compression_mm` | Compressione / sag (mm) | A | X | Sì |
+| `panel-cockpit` | `front-end-fork-travel_mm` | Corsa totale (mm) | A | H | Sì |
+| `panel-cockpit` | `front-end-fork-compression_mm` | Compressione / sag (mm) | A | I | Sì |
 | `panel-cockpit` | `open-fork-travel` | Analizza tutta la corsa | A | — | — |
-| `panel-cockpit` | `field-fork_length` | Asse-corona (mm) | P | Q | Sì |
+| `panel-cockpit` | `field-fork_length` | Asse-corona (mm) | P | A | Sì |
 | `panel-cockpit` | `[data-lock-field="fork_length"]` | Blocca Asse-corona | P | — | — |
-| `panel-cockpit` | `field-fork_offset` | Offset forcella (mm) | P | R | Sì |
+| `panel-cockpit` | `field-fork_offset` | Offset forcella (mm) | P | B | Sì |
 | `panel-cockpit` | `[data-lock-field="fork_offset"]` | Blocca Offset forcella | P | — | — |
 | `fork-travel-dialog` | `fork-travel-slider` | Posizione lungo la corsa | A | — | — |
 | `fork-travel-dialog` | `fork-travel-play` | Riproduci la corsa | A | — | — |
@@ -1321,8 +1329,12 @@ Il pulsante **Vai a un’attività** e gli editor di tavola, confronto, preferen
 
 ## Divisione dopo l’approvazione
 
-- **Telaio e costruzione.** Topologia e studi speciali, tubi, foderi verticali e orizzontali, interfacce e lavorazioni. Il selettore del carro distingue lato sinistro e lato trasmissione.
-- **Componenti montati.** Ruote, freni, pedivelle e trasmissione, sella e reggisella. Le definizioni di forcella, attacco e serie sterzo possono essere estratte dal riferimento Manubrio mantenendo gli ingressi contestuali.
-- **Equipaggiamento e progetto.** Borracce e accessori, cavi, borse, masse e carichi, ciclista, libreria e progetto. Ogni editor su richiesta conserva la sua transazione.
+Tutti i moduli elencati hanno come radice `src/bikecraft/studio_assets/panels/`. Ogni thread consegna le proprie schede, uno smoke e un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
 
-Ogni thread lavora sui moduli delle proprie schede. Le aggiunte al registro, ad ASSETS e ai cataloghi sono additive e si riconciliano all’integrazione.
+| Thread | Schede e moduli esclusivi | Frammento e smoke esclusivi |
+|---|---|---|
+| Telaio e costruzione | Topologia e telai speciali `topology.js`, Tubi e costruzione `tubes.js`, Foderi verticali `seat-stays.js`, Foderi orizzontali `chain-stays.js` | `frame-messages.js`, `scripts/studio_frame_panels_smoke.cjs` |
+| Componenti montati | Ruote `wheels.js`, Freni `brakes.js`, Pedivelle e trasmissione `drivetrain.js`, Sella `saddle.js`, Reggisella `seatpost.js`, Forcella `fork.js`, Serie sterzo `headset.js`, Attacco `stem.js`. Estrarre le ultime tre dal modulo Manubrio `handlebar.js` | `mounted-messages.js`, `scripts/studio_mounted_panels_smoke.cjs` |
+| Equipaggiamento e progetto | Borracce e accessori (inclusi borse e cavi) `accessories.js`, Masse e carichi `loads.js`, Ciclista `rider.js`, Progetto e libreria `project.js` | `equipment-messages.js`, `scripts/studio_equipment_panels_smoke.cjs` |
+
+L’integratore registra i moduli in `panels/index.js` e in `src/bikecraft/studio.py`, riporta i frammenti nel catalogo bilingue e nei quattro cataloghi aggiuntivi e riallinea inventario e smoke condivisi. Le modifiche comuni a `studio.js`, `index.html`, `studio.css` o al renderer necessarie per i nuovi ingressi passano anch’esse dall’integratore.
