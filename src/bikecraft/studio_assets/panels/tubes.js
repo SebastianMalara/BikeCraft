@@ -1,9 +1,9 @@
-import {bindMessage} from "../i18n.js";
+import {bindAriaLabel, bindMessage, text} from "../i18n.js";
 
 const mount = "#panel-tubes > .section-content";
 export const tubes = {
   id: "panel-tubes", copy: "panel.tubes", icon: "tubes", diagramSelector: true,
-  prepare({content}) {
+  prepare({content, mountDraftDiagram}) {
     document.getElementById("tube-roll").dataset.measureUnit = "°";
     const primary = document.createElement("div");
     primary.className = "input-grid";
@@ -31,6 +31,7 @@ export const tubes = {
       if (section.matches(".group") && !["tube-profiles", "rear-triangle-panel", "miter-entry", "workshop-entry"].includes(section.id)) advanced.append(section);
     }
     content.prepend(primary, profiles, advanced, document.getElementById("miter-entry"), document.getElementById("workshop-entry"));
+    return {syncProfile: profileSections(mountDraftDiagram)};
   },
   diagrams: [{
     mount, description: "tube.role.seat_tube",
@@ -105,3 +106,54 @@ tubes.editorDiagrams.push({
     ],
   }],
 });
+
+const outlines = {
+  round:"M113 76 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z M120 76 a27 27 0 1 0 54 0 a27 27 0 1 0 -54 0 Z",
+  oval:"M102 76 a45 34 0 1 0 90 0 a45 34 0 1 0 -90 0 Z M109 76 a38 27 0 1 0 76 0 a38 27 0 1 0 -76 0 Z",
+  rectangular:"M113 42 H181 Q192 42 192 53 V99 Q192 110 181 110 H113 Q102 110 102 99 V53 Q102 42 113 42 Z M114 49 H180 Q185 49 185 54 V98 Q185 103 180 103 H114 Q109 103 109 98 V54 Q109 49 114 49 Z",
+  aero:"M147 42 Q183 60 183 84 Q183 110 147 110 Q111 110 111 84 Q111 60 147 42 Z M147 50 Q176 67 176 84 Q176 103 147 103 Q118 103 118 84 Q118 67 147 50 Z",
+};
+
+// Each station owns its inputs for the lifetime of the draft, including added and removed rows.
+function profileSections(mount) {
+  const charts = new WeakMap();
+  let next = 0;
+  return function syncProfile(grid, kind) {
+    const width = grid.querySelector('[data-tube-value="width_mm"]');
+    let chart = charts.get(width);
+    if (!chart) {
+      if (!grid.id) grid.id = "tube-station-grid-" + ++next;
+      const field = (key, ...mark) => {
+        const input = grid.querySelector('[data-tube-value="' + key + '"]');
+        input.id = grid.id + "-" + key;
+        return [input.id, ...mark];
+      };
+      const fields = [
+        field("width_mm", "M102 26 H192 M102 22 v8 M192 22 v8", 147, 26),
+        field("height_mm", "M221 42 V110 M217 42 h8 M217 110 h8", 221, 76),
+        field("wall_mm", "M147 103 V110 l-15 17", 124, 130),
+        field("corner_radius_mm", "M185 46 l16 -16", 206, 23),
+      ];
+      if (grid.querySelector('[data-tube-value="s_mm"]')) {
+        fields.unshift(field("s_mm", "M24 102 H54 M24 98 v8 M54 98 v8", 39, 102));
+      }
+      const sync = mount(grid.id, {mount:"#" + grid.id, description:"tube.section", fields,
+        parts:[outlines[kind], ...(fields.length === 5 ? ["M24 67 H76 V82 H24 Z M52 63 H56 V86 H52 Z"] : [])]});
+      chart = {sync, svg:grid.querySelector(".component-diagram")};
+      charts.set(width, chart);
+    }
+    for (const [key, message] of [["width_mm", {round:"tube.diameter", aero:"tube.rearDiameter"}[kind] ?? "tube.width"],
+      ["height_mm", kind === "aero" ? "tube.chord" : "tube.height"]]) {
+      const input = grid.querySelector('[data-tube-value="' + key + '"]');
+      input.dataset.measureLabel = message;
+      bindAriaLabel(input, message);
+      bindMessage(input.parentElement, "diagram.label", () => ({label:text(message).replace(/\s*\(mm\)$/, "")}));
+    }
+    const left = {round:113, aero:111}[kind] ?? 102;
+    const right = 294 - left;
+    chart.svg.querySelector(".diagram-part").setAttribute("d", outlines[kind]);
+    chart.svg.querySelector('[data-for="' + width.id + '"] path').setAttribute("d",
+      `M${left} 26 H${right} M${left} 22 v8 M${right} 22 v8`);
+    chart.sync();
+  };
+}

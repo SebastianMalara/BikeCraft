@@ -87,11 +87,28 @@ async function exercise(browser, width, height) {
       await card.locator('[data-for="field-bb_od"]:visible').press("Enter");
       assert.equal(await page.evaluate(() => document.activeElement.id), "field-bb_od");
       await shot("tubes-bb");
+      const lock = card.locator('[data-lock-field="bb_od"]');
+      await edit(() => lock.press("Enter"));
+      assert.equal(await page.locator("#field-bb_od").evaluate(input => input.readOnly), true);
+      await shot("tubes-bb-locked");
+      await edit(() => lock.press("Enter"));
+      assert.equal(await page.locator("#field-bb_od").isEditable(), true);
       await page.locator("#tube-member").selectOption("seat_tube");
       await page.locator("#edit-tube").press("Enter");
+      const section = page.locator("#tube-first-section");
+      for (const [kind, count] of [["round",2], ["oval",3], ["rectangular",4], ["aero",3]]) {
+        await page.locator("#tube-kind").selectOption(kind);
+        assert.equal(await section.locator(".diagram-measure:visible").count(), count);
+        await editorMark(section, "tube-section-" + kind);
+      }
       await page.locator("#tube-stock-details > summary").press("Enter");
       await editorMark(page.locator("#tube-stock-details"), "tube-stock");
       assert.equal(await page.locator("#tube-roll + .measure-unit").textContent(), "°");
+      await page.locator("#tube-uniform").uncheck();
+      await page.locator("#add-tube-station").press("Enter");
+      const station = page.locator("#tube-station-rows fieldset").first();
+      await editorMark(station, "tube-station");
+      assert.equal(await station.locator('[data-tube-value="s_mm"]').evaluate(n => n === document.activeElement), true);
       await page.locator("#cancel-tube-edit").press("Enter");
       await page.locator("#seat-sleeve-entry > summary").press("Enter");
       await page.locator("#seat-sleeve-edit").press("Enter");
