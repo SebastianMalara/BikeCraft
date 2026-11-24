@@ -35,7 +35,8 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
     }
     for (role, path) in g["chainstay_paths"].as_object().into_iter().flatten() {
         let id = format!("chainstay_{}", role.to_lowercase());
-        data[id] = json!({"angles":ends(&path["points"]), "radius":path["radius"]});
+        data[id] = json!({"angles":ends(&path["points"]), "radius":path["radius"],
+            "diameters":[g["study_proxies"]["chainstay"]["od"]], "wall":g["study_proxies"]["chainstay"]["wall"]});
     }
     for (role, path) in g["study_proxies"]["seatstays"]
         .as_object()
@@ -43,7 +44,7 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
         .flatten()
     {
         let id = format!("seatstay_{}", role.to_lowercase());
-        data[id] = json!({"angles":ends(&json!([path["start"],path["end"]]))});
+        data[id] = json!({"angles":ends(&json!([path["start"],path["end"]])),"diameters":[path["od"]],"wall":path["wall"]});
     }
     for bucket in ["stays", "bridges"] {
         for (role, tube) in g["rear_triangle"][bucket].as_object().into_iter().flatten() {

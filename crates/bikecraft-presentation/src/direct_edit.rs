@@ -41,7 +41,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         format!("v/{}", c["bb_mode"].as_str().unwrap_or("bb_drop")),
     ];
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
-        nodes[id] = json!({"xy":project(point,side),"drivers":drivers});
+        nodes[id] = json!({"xy":project(point,side),"point":point,"drivers":drivers});
     };
     let pts = &g["points"];
     if side {
@@ -162,6 +162,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
             );
         }
     }
+    super::tube_bend::handles(spec, g, side, &mut add);
     Ok(nodes)
 }
 
@@ -232,7 +233,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         }
         Ok(value)
     };
-    let trial = |q: &[f64]| -> CoreResult<(Value, [f64; 2])> {
+    let trial = |q: &[f64]| -> CoreResult<(Value, [f64; 2], [f64; 3])> {
         let mut changes = json!({});
         let mut values = active.clone();
         for (key, &value) in drivers.iter().zip(q) {
@@ -251,10 +252,12 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         let updated = assembly::apply_geometry(&base.doc, &payload, resources)?;
         let resolved = solve_drawing(&updated, resources)?;
         let pos = nodes(&resolved.doc, &resolved.spec, &resolved.geometry, view)?;
-        Ok((updated, xy(&pos)?))
+        Ok((updated, xy(&pos)?, p(&pos[id]["point"])))
     };
     let mut pos = xy(&all)?;
     let mut updated = base.doc.clone();
+    let mut point3 = p(&entry["point"]);
+    let mut scales = vec![1.; drivers.len()];
     for _ in 0..6 {
         let r = [target[0] - pos[0], target[1] - pos[1]];
         if dot(r, r) < 0.0004 {
@@ -272,7 +275,14 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 let mut probe = q.clone();
                 probe[i] += step;
                 match trial(&probe) {
-                    Ok((_, point)) => {
+                    Ok((_, point, next3)) => {
+                        if d.ends_with("fraction") {
+                            scales[i] = ((next3[0] - point3[0])
+                                .hypot(next3[1] - point3[1])
+                                .hypot(next3[2] - point3[2])
+                                / step.abs())
+                            .max(1e-9);
+                        }
                         cols[i] = [(point[0] - pos[0]) / step, (point[1] - pos[1]) / step];
                         break;
                     }
@@ -311,19 +321,24 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         for (i, value) in q.iter_mut().enumerate() {
             *value += delta[i];
         }
-        (updated, pos) = trial(&q)?;
+        (updated, pos, point3) = trial(&q)?;
     }
     if input["snap"] == true {
-        for (d, v) in drivers.iter().zip(&mut q) {
-            if d.ends_with("fraction") {
+        for (i, d) in drivers.iter().enumerate() {
+            if (q[i] - original[i]).abs() < 1e-8 {
                 continue;
             }
-            let step = if d.contains("angle") { 0.5 } else { 1. };
-            *v = (*v / step).round() * step;
+            let step = if d.contains("angle") {
+                0.5
+            } else {
+                1. / scales[i]
+            };
+            q[i] = (q[i] / step).round() * step;
         }
-        (updated, pos) = trial(&q)?;
+        (updated, pos, _) = trial(&q)?;
     }
     let mut result = super::preview_switchable(&updated, view, resources)?;
+    result["handle_scales"] = json!(drivers.iter().zip(scales).collect::<BTreeMap<_, _>>());
     result["handle_position"] = json!(pos);
     result["handle_values"] = json!(drivers
         .iter()

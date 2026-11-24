@@ -17,17 +17,33 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
   function mount(result) {
     const svg = drawing.querySelector("svg");
     if (!svg || result.special_frame) return;
+    svg.setAttribute("role","group");
+    for (const line of svg.querySelectorAll("[data-handle-leader]")) line.remove();
+    const placed = [];
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
     for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
       const el = existing.get(id) ?? document.createElementNS(ns,"circle");
       const name = names[id] ? text("shop.pointLabels."+names[id]) : id.startsWith("bend:") ? directText("bend") :
         id==="down_head_joint" ? label("down_joint_inset") : id.split(":").slice(1).join(" · ");
-      el.setAttribute("cx",xy[0]); el.setAttribute("cy",xy[1]);
+      // Give superimposed left/right joints independent pointer targets.
+      let [cx,cy]=xy;
+      for (let n=0; placed.some(p=>Math.hypot(cx-p[0],cy-p[1])<10); n++) {
+        const angle=n*Math.PI/3, distance=20*(1+Math.floor(n/6));
+        cx=xy[0]+distance*Math.cos(angle); cy=xy[1]+distance*Math.sin(angle);
+      }
+      placed.push([cx,cy]);
+      if (cx!==xy[0] || cy!==xy[1]) {
+        const leader=document.createElementNS(ns,"line");
+        leader.dataset.handleLeader=id;
+        for (const [attr,v] of Object.entries({x1:xy[0],y1:xy[1],x2:cx,y2:cy})) leader.setAttribute(attr,v);
+        svg.append(leader);
+      }
+      el.setAttribute("cx",cx); el.setAttribute("cy",cy);
       if (!existing.has(id)) el.setAttribute("r",id.includes("joint") || id.includes(":") ? 6 : 10);
       el.dataset.drag=id;
       el.setAttribute("tabindex","0"); el.setAttribute("role","button");
       el.setAttribute("aria-label",name + " · " + drivers.map(k => label(k.replace(/^v\//,"")) || k.split("/").at(-1)).join(" / "));
-      if (!existing.has(id)) svg.append(el);
+      svg.append(el);
     }
   }
   function finish(g, result, message) {
@@ -36,17 +52,18 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (g.pointer != null && drawing.hasPointerCapture(g.pointer)) drawing.releasePointerCapture(g.pointer);
     tip.hidden=true;
     busy(false);
-    if (result) commit(result); else restore(g.base);
+    if (result) {
+      const anchor = g.node === "bb" ? new DOMPoint(...result.handle_position).matrixTransform(g.transform.inverse()) : null;
+      commit(result,anchor);
+    } else restore(g.base);
     if (message) status(message,true);
     if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
   }
   function preview(g,result) {
-    const svg = drawing.querySelector("svg");
     // Geometry remains in BB coordinates. Holding the axle in screen space
     // makes moving the BB show the change relative to the rear wheel.
     const [dx,dy] = g.node==="bb" ? result.handle_position : [0,0];
-    paint(result);
-    mount(result);
+    paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
     fields(result);
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
@@ -55,8 +72,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
-      return (label(key) || key.split("/").slice(-2).join(" "))+" "+number(fraction ? v*100 : v,1)
-        +(fraction ? "%" : key.includes("angle") ? "°" : " mm");
+      return (label(key) || key.split("/").slice(-2).join(" "))+" "+number(fraction ? v*result.handle_scales[k] : v,1)
+        +(key.includes("angle") ? "°" : " mm");
     }).join(" · ");
     tip.hidden=!tip.textContent;
     tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,rect.right+5))+"px";
@@ -138,5 +155,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       pump(g);
     }
   });
+  new MutationObserver(() => {
+    if (current() && !gesture) mount(current());
+  }).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   return {mount,cancel};
 }

@@ -54,7 +54,7 @@ const partGroups = [
     ["grid", gridSelector],
     ["dimensions", '[data-view-part="dimensions"], [data-rear-measure]'],
     ["annotations", "[data-drawing-annotations]"],
-    ["handles", "[data-drag]"],
+    ["handles", "[data-drag], [data-handle-leader]"],
   ]],
 ];
 

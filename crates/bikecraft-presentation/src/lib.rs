@@ -9,6 +9,7 @@ pub mod sheet;
 mod special;
 pub mod steering_animation;
 mod tube_details;
+pub mod tube_bend;
 pub mod direct_edit;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},

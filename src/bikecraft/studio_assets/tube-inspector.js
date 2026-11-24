@@ -1,4 +1,4 @@
-import {CoreClient} from "./core-client.js";
+import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
@@ -48,7 +48,9 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   const list = document.createElement("dl");
   const button = document.createElement("button");
   button.type = "button";
-  card.append(title,list,button);
+  const progress = document.createElement("small");
+  progress.setAttribute("role","status");
+  card.append(title,progress,list,button);
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
@@ -65,9 +67,11 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     active = pinned = null;
     card.hidden = true;
   }
-  function show(id, row) {
+  function show(id, row, state = "") {
     const name = id.startsWith("extra_tube_") ? id.slice(11) : text("shop.memberLabels."+id);
     title.textContent = name;
+    progress.hidden = !state;
+    progress.textContent = state && text(state);
     button.textContent = directText("edit");
     button.hidden = !pinned;
     card.classList.toggle("pinned",Boolean(pinned));
@@ -78,6 +82,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       return [dt,dd];
     }));
     card.hidden = false;
+    if (state === "shop.calculating") card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
     position();
   }
   async function select(el, point, pin) {
@@ -88,12 +93,13 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     anchor = point ?? [rect.x+rect.width/2,rect.y+rect.height/2];
     const snapshot = current()?.document;
     if (!snapshot) return;
-    show(id);
+    show(id,null,"shop.calculating");
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
       if (!started) {
         worker = new CoreClient(() => { started = report = null; });
-        started = worker.start(++ticket, resources()).catch(err => { started = null; throw err; });
+        const {core,core_resources_sha256,core_resources_json} = resources();
+        started = worker.start(++ticket, {core,core_resources_sha256,core_resources_json}).catch(err => { started = null; throw err; });
       }
       reportDocument = snapshot;
       report = started.then(() => worker.request(++ticket,{operation:"frame.workshop",
@@ -103,8 +109,12 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     try {
       const members = await pending;
       if (active === id && snapshot === current().document) show(id,members.find(m => m.id === id));
-    } catch {
-      if (report === pending) report = null;
+    } catch (error) {
+      if (report === pending) {
+        report = null;
+        if (error instanceof CoreUnavailableError) started = null;
+        if (active === id && snapshot === current().document) show(id,null,"shop.failure");
+      }
     }
   }
   function target(event) {
@@ -125,10 +135,11 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     const el = target(event);
     if (!el) return close();
     select(el,event.detail ? [event.clientX,event.clientY] : null,true);
-    if (el.dataset.extraTube) event.stopImmediatePropagation();
+    event.stopImmediatePropagation();
   },true);
   drawing.addEventListener("keydown",event => {
     const el = target(event);
+    if (el && event.key==="Escape") { close(); return; }
     if (el && ["Enter"," "].includes(event.key)) {
       event.preventDefault();
       select(el,null,true);
@@ -143,7 +154,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     }
   });
   button.addEventListener("click",() => { const id = active; close(); edit(id); });
-  document.addEventListener("bikecraft:preview",() => {
+  function refresh() {
     close();
     for (const el of drawing.querySelectorAll(selector)) {
       if (el.querySelector("[data-proxy-stay]")) continue;
@@ -152,7 +163,12 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       el.setAttribute("role","button");
       el.setAttribute("aria-label",id.startsWith("extra_tube_") ? id.slice(11) : text("shop.memberLabels."+id));
     }
-  });
+  }
+  document.addEventListener("bikecraft:preview",refresh);
+  new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  document.addEventListener("pointerdown",event => {
+    if (!card.contains(event.target) && !drawing.contains(event.target)) close();
+  },true);
   window.addEventListener("resize",position);
   return {card, selection:() => active, close};
 }

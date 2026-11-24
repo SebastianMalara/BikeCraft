@@ -1462,3 +1462,28 @@ controllare il segmento da 100 mm dopo la stampa. Verificati tastiera,
 download e contenuto, desktop, 390/720 px e Chrome al 200%. La prova
 misura il file SVG; la stampa fisica e lo screen reader restano da
 verificare. [Contratto](cargo-envelopes.md#sagoma-salvata-in-scala-11)
+
+### Lettura e modifica diretta del telaio
+
+Sul disegno, il passaggio del puntatore su un tubo rivela la scheda di lettura.
+Clic, tocco, Invio o Spazio la fissano. «Modifica nella scheda…» porta al
+componente. Centro-centro, sviluppo e ingombro finito campionato hanno righe
+distinte. Le inclinazioni sono quelle delle tangenti orientate dall'inizio alla
+fine del membro rispetto al piano XY del telaio. Una misura assente appare
+come «Non definito». Il materiale e la massa richiedono dati attribuiti al tubo.
+
+Le maniglie seguono la proiezione corrente. Dal movimento centrale si modifica
+la posizione relativa all'asse posteriore. Un attacco su un membro può scorrere
+lungo quel membro, una quota bloccata limita le direzioni disponibili.
+Trascinare o usare Tab e le frecce. Maiusc arrotonda le lunghezze al millimetro
+e gli angoli a mezzo grado. Esc ripristina il documento all'inizio del gesto.
+Il rilascio registra l'ultima anteprima valida in un solo passo di cronologia.
+
+La scheda fissata espone l'aggiunta e la rimozione di pieghe. Il piantone
+standard conserva altezza e scostamento della sua singola piega. Per un tubo
+di catalogo il comando esplicito copia le stazioni di spessore del grezzo,
+il verso, il rifilo e la fonte nel profilo personalizzato. Se il profilo
+corrisponde ancora a quella copia, rimuovere l'ultima piega ripristina il
+catalogo. I foderi dichiarati usano posizione e offset in pianta e laterale.
+Il ponticello usa la freccia a metà corda. I limiti di ciascuna catena CAD
+restano quelli descritti in advanced-tubing.md, rear-triangle.md e step-ocp.md.
