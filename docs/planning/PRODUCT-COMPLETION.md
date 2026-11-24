@@ -1,5 +1,14 @@
 # Completamento del prodotto
 
+## Candidata 1.0.0 · 24 novembre 2026
+
+Le due edizioni condividono Studio con 18 schede, schemi quotati e modifica sul disegno. Online esegue il motore nel browser. Self-hosted aggiunge CLI, MCP e CAD. La candidata è in revisione locale prima della pubblicazione.
+
+- [#122 · Passaggio cavi](https://github.com/SebastianMalara/BikeCraft/issues/122) è la chiusura prevista con il rilascio. Studio conserva passaggio interno, esterno e clip nel progetto. La prova dedicata è `scripts/studio_cable_routing_smoke.cjs`.
+- [#22 · Analisi avanzate e postprocessor CNC](https://github.com/SebastianMalara/BikeCraft/issues/22) resta fuori dal perimetro 1.0.
+
+## Cronologia del lavoro precedente
+
 Obiettivo attivo richiesto dall’utente: «finisci questo prodotto cercando di chiudere la maggior parte degli issue». La roadmap di copertura BikeCAD resta il perimetro di riferimento. Una chiusura GitHub richiede implementazione e prove dei criteri dell’issue; non trasforma automaticamente una famiglia in equivalente verificato di BikeCAD.
 
 ## Edizioni di BikeCraft 1.0
