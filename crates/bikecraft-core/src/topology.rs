@@ -398,34 +398,6 @@ pub(crate) fn host_point(
     Ok(host.sample(host.length() * fraction)?.origin)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn attachment_dependencies_resolve_before_children() {
-        let document: Value = serde_json::from_str(include_str!(
-            "../../../examples/chained-reinforcement-study.json"
-        ))
-        .unwrap();
-        let mut topology: FrameTopology =
-            serde_json::from_value(document["topology"].clone()).unwrap();
-        assert!(topology.validate().is_ok());
-        assert_eq!(topology.resolution_order().unwrap(), [1, 0]);
-
-        topology.extra_tubes[1].start.tube = "rinforzo".into();
-        assert!(topology.validate().unwrap_err().message.contains("cycle"));
-        topology.extra_tubes[1].start.tube = "missing".into();
-        assert!(topology
-            .validate()
-            .unwrap_err()
-            .message
-            .contains("missing host"));
-        topology.extra_tubes[1].id = "head_tube".into();
-        assert!(topology.validate().is_err());
-    }
-}
-
 impl FrameTopology {
     /// Resolved nominal datums, including joints which have no attached member yet.
     pub fn drawing_joints(
@@ -460,5 +432,33 @@ impl FrameTopology {
                 Ok((joint.id.clone(), point))
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attachment_dependencies_resolve_before_children() {
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../examples/chained-reinforcement-study.json"
+        ))
+        .unwrap();
+        let mut topology: FrameTopology =
+            serde_json::from_value(document["topology"].clone()).unwrap();
+        assert!(topology.validate().is_ok());
+        assert_eq!(topology.resolution_order().unwrap(), [1, 0]);
+
+        topology.extra_tubes[1].start.tube = "rinforzo".into();
+        assert!(topology.validate().unwrap_err().message.contains("cycle"));
+        topology.extra_tubes[1].start.tube = "missing".into();
+        assert!(topology
+            .validate()
+            .unwrap_err()
+            .message
+            .contains("missing host"));
+        topology.extra_tubes[1].id = "head_tube".into();
+        assert!(topology.validate().is_err());
     }
 }

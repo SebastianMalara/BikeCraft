@@ -4,14 +4,14 @@ mod appearance;
 mod cable_drawing;
 pub mod comparison;
 pub mod construction;
+pub mod direct_edit;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
 mod special;
 pub mod steering_animation;
-mod tube_details;
 pub mod tube_bend;
-pub mod direct_edit;
+mod tube_details;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,

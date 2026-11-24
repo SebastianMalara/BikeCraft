@@ -75,12 +75,12 @@ async function main() {
     browser = await chromium.launch({ headless: true });
 
     const editions = [
-      ["it-IT", "it", "Per generare modelli 3D e CAD, usa l’edizione self-hosted."],
-      ["en-US", "en", "Use the self-hosted edition to generate 3D and CAD models."],
-      ["fr-FR", "fr", "Utilisez l’édition auto-hébergée pour générer des modèles 3D et CAO."],
-      ["de-DE", "de", "3D- und CAD-Modelle können Sie in der selbst gehosteten Edition erzeugen."],
-      ["es-ES", "es", "Usa la edición autoalojada para generar modelos 3D y CAD."],
-      ["pt-PT", "pt-PT", "Use a edição auto-hospedada para gerar modelos 3D e CAD."],
+      ["it-IT", "it", "Per il 3D e il CAD, apri il JSON nell’edizione self-hosted. Genera il telaio e scegli «Apri in SolidCraft web»."],
+      ["en-US", "en", "For 3D and CAD, open the JSON in the self-hosted edition. Generate the frame and choose “Open in SolidCraft web”."],
+      ["fr-FR", "fr", "Pour la 3D et la CAO, ouvrez le JSON dans l’édition auto-hébergée. Générez le cadre et choisissez « Ouvrir dans SolidCraft web »."],
+      ["de-DE", "de", "Für 3D und CAD öffnen Sie die JSON-Datei in der selbst gehosteten Edition. Erzeugen Sie den Rahmen und wählen Sie „In SolidCraft web öffnen“."],
+      ["es-ES", "es", "Para 3D y CAD, abre el JSON en la edición autoalojada. Genera el cuadro y elige «Abrir en SolidCraft web»."],
+      ["pt-PT", "pt-PT", "Para 3D e CAD, abra o JSON na edição auto-hospedada. Gere o quadro e escolha «Abrir no SolidCraft web»."],
     ];
     for (const [locale, expected, cadNote] of editions) {
       const context = await browser.newContext({ locale });
@@ -93,6 +93,11 @@ async function main() {
       if (!note.endsWith(cadNote)) throw new Error(`${locale}: unexpected CAD edition note: ${note}`);
       const saved = await page.evaluate(() => localStorage.getItem("bikecraft:preferences:v1"));
       if (saved !== null) throw new Error(`${locale}: first visit wrote preferences without a manual save`);
+      await page.locator(".static-demo-help-link").click();
+      const guideLang = expected.split("-")[0];
+      if (await htmlLanguage(page) !== guideLang || !(await page.locator("main").innerText()).includes("SolidCraft web")) {
+        throw new Error(`${locale}: local guide does not describe the SolidCraft handoff in ${guideLang}`);
+      }
       await context.close();
     }
 
