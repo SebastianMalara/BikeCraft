@@ -40,6 +40,7 @@ import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
+import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -3379,15 +3380,6 @@ function frameFieldLocked(key) {
   return Boolean(documentState?.special_frame) || (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
-function canDrag(handle) {
-  const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop",
-    ...(axleSeatModes.has(constraints.rear_mode) ? ["seat_bend_offset"] : [])];
-  const supported = handle === "head"
-    ? ["reach_stack", "effective_top_tube_stack"].includes(constraints.mode)
-    : constraints.bb_mode === "bb_drop" && constraints.rear_mode !== rearGapKey;
-  return supported && !keys.some((key) => frameFieldLocked(key) || constraints.locked_fields.includes(key));
-}
-
 function syncControls() {
   const locked = replacing || coreState !== "ready" || !documentState;
   const ready = !locked && !drag && previewState === "ready";
@@ -3498,8 +3490,8 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || !canDrag(handle.dataset.drag)));
-  const sideCaption = handles.every((handle) => canDrag(handle.dataset.drag))
+  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial));
+  const sideCaption = !constraints.frame_locked && !appliedSpecial
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
   const topCaption = !lastResult?.rear_triangle ? "drawing.topDefault"
@@ -3556,7 +3548,7 @@ function coreFailed(error, resume) {
   }
   retryCoreAction = resume;
   coreState = "unavailable";
-  if (drag) restoreHandle();
+  if (drag) drawingHandles.cancel();
   const messageId = error.messageId;
   status({id: "core.recovery", values: () => ({reason: messageId ? text(messageId) : error.message})}, true);
   syncControls();
@@ -3803,6 +3795,7 @@ function render(result, resetInputs) {
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+  drawingHandles.mount(result);
   translateDrawing(drawing.querySelector("svg"));
   drawingView.render(renderedView, resetInputs);
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
@@ -5361,50 +5354,26 @@ const tubeCard = bindTubeInspector({
   },
 });
 
-function position(event) {
-  return new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.transform);
-}
-
-drawing.addEventListener("pointerdown", (event) => {
-  const handle = event.target.closest("[data-drag]");
-  if (!handle || !canDrag(handle.dataset.drag) || $("#save").disabled || event.button !== 0) return;
-  event.preventDefault();
-  drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
-          x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
-  drawing.setPointerCapture(event.pointerId);
-  syncControls();
-});
-drawing.addEventListener("pointermove", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  const {x, y} = position(event);
-  drag.handle.setAttribute("cx", x);
-  drag.handle.setAttribute("cy", y);
-});
-function restoreHandle() {
-  drag.handle.setAttribute("cx", drag.x);
-  drag.handle.setAttribute("cy", drag.y);
-  drag = undefined;
-  syncControls();
-}
-drawing.addEventListener("pointerup", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  const {x, y} = position(event);
-  const handle = drag.handle.dataset.drag;
-  restoreHandle();
-  const [driving] = modeOptions[constraints.mode];
-  const stack = Number((-y).toFixed(1));
-  const seatAngle = inputs.get("seat_angle").valueAsNumber * Math.PI / 180;
-  const horizontal = driving === "reach" ? x : x + stack / Math.tan(seatAngle);
-  const rear = axleSeatModes.get(constraints.rear_mode) ?? constraints.rear_mode;
-  const change = handle === "head"
-    ? {[driving]: horizontal, stack}
-    : {[rear]: rear === "chainstay" ? Math.hypot(x, y) : -x, bb_drop: -y};
-  if (handle === "rear" && x >= 0) return;
-  for (const [key, value] of Object.entries(change)) inputs.get(key).value = value.toFixed(1);
-  scheduleUpdate(true);
-});
-drawing.addEventListener("lostpointercapture", (event) => {
-  if (drag?.id === event.pointerId) restoreHandle();
+const drawingHandles = bindDrawingHandles({
+  drawing, current: () => lastResult, ready: () => !$("#save").disabled,
+  busy: value => { drag = value; syncControls(); },
+  request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
+    payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  fields(result) {
+    for (const [k, input] of inputs) {
+      const value = result.controls[k] ?? result.effective_geometry[k];
+      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(3));
+    }
+  },
+  paint(result) {
+    drawing.innerHTML = result.svg;
+    translateDrawing(drawing.querySelector("svg"));
+    drawingParts.render(view,false);
+  },
+  commit(result) { recordEdit(result.document); render(result,false); syncControls(); status({id:"geometry.edited"}); },
+  restore(result) { render(result,false); syncControls(); },
+  error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
+  status, label:fieldLabel,
 });
 
 function loadProjectOptions(bootstrap) {
