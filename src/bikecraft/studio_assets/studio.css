@@ -280,10 +280,10 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #rear-hub-warning { color: #674719; }
 #drawing[data-rear-clear-plan="true"] :is([data-seating], [data-drivetrain]) { display: none; }
 #rear-editor-status:empty { display: none; }
-#rear-clearance-rows > div { padding: 6px 0; border-top: 1px solid var(--line); }
-#rear-clearance-rows dd { margin: 0; font-size: 13px; font-weight: 500; }
-#rear-clearance-rows dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
-#rear-clearance-rows [data-status="overlap"] dd, #rear-clearance-rows [data-status="inconclusive"] dd { color: #674719; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) > div { padding: 6px 0; border-top: 1px solid var(--line); }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) dd { margin: 0; font-size: 13px; font-weight: 500; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) [data-status="overlap"] dd, :is(#rear-clearance-rows, #seat-stay-clearance dl) [data-status="inconclusive"] dd { color: #674719; }
 #drawing [data-rear-part] { cursor: pointer; }
 #drawing .selected-rear > path, #drawing .selected-rear > rect { fill: var(--accent); }
 .library-entry { margin-top: 12px; }
@@ -1018,15 +1018,19 @@ dialog p { color: var(--muted); }
 .dimension-card .geometry-field {
   display: grid; grid-template-columns: minmax(0,1fr) 67px 22px 28px; gap: 4px; align-items: center;
 }
+.dimension-card .geometry-field:has(> select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
 .dimension-card .geometry-field > label { display: block; line-height: 1.2; }
 .dimension-card .dimension-control { display: contents; }
 .dimension-card .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }
-.dimension-card .geometry-field > p { grid-column: 1/-1; }
+.dimension-card .geometry-field > :is(p, small) { grid-column: 1/-1; }
 .dimension-card .input-grid:has(> label > .measure-letter) { grid-template-columns: minmax(0,1fr); gap: 3px; }
 .dimension-card .input-grid > label:has(> .measure-letter) { display: grid; grid-template-columns: 18px minmax(0,1fr) 67px 23px; align-items: center; }
 .dimension-card .input-grid input[type=number] { min-height: 28px; padding: 4px; }
 #front-end-components { margin-bottom: 6px; }
 #front-end-components > button { padding: 5px 8px; }
+.tube-edit-grid.dimension-card { grid-template-columns: minmax(0, 1fr); }
+.tube-edit-grid.dimension-card > label { display: grid; grid-template-columns: 18px minmax(0, 1fr) 67px 23px; align-items: center; }
+.dimension-card input:read-only::-webkit-inner-spin-button { appearance: none; }
 .dimension-card .group { margin-top: 8px; }
 @media(max-height:700px),(max-width:760px) { .component-diagram { height: 148px; } }
 

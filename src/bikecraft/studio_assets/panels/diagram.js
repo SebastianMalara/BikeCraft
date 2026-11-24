@@ -6,6 +6,16 @@ const svgNode = (tag, attributes = {}) => {
   return node;
 };
 
+export function measureField(grid, id, key, readOnly = true) {
+  const label = document.createElement("label");
+  bindMessage(label, key);
+  const input = document.createElement("input");
+  Object.assign(input, {id, type:"number", step:"any", readOnly});
+  label.append(input);
+  grid.append(label);
+  return input;
+}
+
 // Move whole labelled rows so model bindings, validation and any lock buttons travel together.
 function arrangeFields(panel) {
   for (const group of panel.layout ?? []) {
@@ -79,7 +89,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
     label.prepend(badge);
     const unit = document.createElement("span");
     unit.className = "measure-unit";
-    unit.textContent = control.id.endsWith("_fraction") ? "%" : /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
+    unit.textContent = control.dataset.measureUnit ?? (control.id.endsWith("_fraction") ? "%" : /(_angle|_deg)$/.test(control.id) ? "°" : "mm");
     if (control.tagName !== "OUTPUT") control.after(unit);
     if (caption) {
       caption.classList.add("measure-caption");
@@ -94,14 +104,13 @@ export function mountDiagrams(panels, revealControl, drawing) {
     }
     track(row, control);
     if (!row.contains(control)) track(control, control);
-    const entry = {row, badge, caption, marks: [], main, name: () => caption?.dataset.l10n ?? control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    const entry = {row, badge, caption, marks: [], main, name: () => control.dataset.measureLabel ?? caption?.dataset.l10n ?? control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
     entries.set(control, entry);
     return entry;
   }
 
   for (const panel of panels) {
     if (panel.diagrams?.length) document.getElementById(panel.id).classList.add("dimension-card");
-    panel.prepare?.();
     arrangeFields(panel);
     if (panel.diagrams) {
       for (const group of panel.letterGroups ?? ["#" + panel.id]) scopes.add(document.querySelector(group));
@@ -191,10 +200,8 @@ export function mountDiagrams(panels, revealControl, drawing) {
       const disabled = control.disabled || scope.open && control.matches(":disabled");
       const unavailable = Boolean(control.closest("[hidden]") || disabled);
       if (entry.badge.hidden !== Boolean(disabled)) entry.badge.hidden = Boolean(disabled);
-      if (scope.tagName === "DIALOG" || control.tagName === "OUTPUT") {
-        for (const mark of entry.marks) {
-          if (mark.hasAttribute("hidden") !== unavailable) mark.toggleAttribute("hidden", unavailable);
-        }
+      for (const mark of entry.marks) {
+        if (mark.hasAttribute("hidden") !== unavailable) mark.toggleAttribute("hidden", unavailable);
       }
       if (unavailable) {
         if (entry.badge.textContent) entry.badge.textContent = "";
@@ -218,4 +225,34 @@ export function mountDiagrams(panels, revealControl, drawing) {
     }
   }
   return syncDiagrams;
+}
+
+
+// Draft editors keep their own controls and transaction. Reuse the card renderer inside each
+// disclosure and resync optional fields after the draft enables a section or changes its reference.
+export function mountEditorDiagrams(groups, revealControl, drawing) {
+  for (const group of groups) {
+    const root = document.getElementById(group.id);
+    const diagrams = group.diagrams.map(spec => ({...spec, mount:spec.mount ?? "#" + group.id,
+      fields: spec.fields.map(([selector, ...geometry], index) => {
+        const input = root.querySelector(selector);
+        if (!input.id) input.id = group.id + "-measure-" + index;
+        return [input.id, ...geometry];
+      }),
+    }));
+    const update = mountDiagrams([{id:group.id, diagrams}], revealControl, drawing);
+    const sync = () => {
+      update();
+      for (const svg of root.querySelectorAll(".component-diagram")) {
+        svg.toggleAttribute("hidden", !svg.querySelector(".diagram-measure:not([hidden])"));
+      }
+    };
+    const observer = new MutationObserver(changes => {
+      if (changes.some(({target}) => target.matches("input, label, fieldset"))) sync();
+    });
+    observer.observe(root, {subtree:true, attributes:true, attributeFilter:["disabled", "hidden"]});
+    root.closest("dialog").addEventListener("toggle", sync);
+    root.addEventListener("change", sync);
+    sync();
+  }
 }

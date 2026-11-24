@@ -45,7 +45,7 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
       const primary = {it:'Dimensioni primarie',en:'Primary dimensions',de:'Hauptmaße',es:'Dimensiones principales',fr:'Dimensions principales',pt:'Dimensões principais'};
       assert.equal(await page.locator('#panel-geometry > summary').getAttribute('title'), primary[code]);
-      const names = {it:'Foderi verticali',en:'Seat stays',de:'Sitzstreben',es:'Tirantes',fr:'Haubans',pt:'Escoras superiores'};
+      const names = {it:'Foderi verticali',en:'Seatstays',de:'Sitzstreben',es:'Tirantes',fr:'Haubans',pt:'Escoras superiores'};
       assert.equal(await page.locator('#panel-seat-stays > summary').getAttribute('aria-label'), names[code]);
       const dock = await page.locator('.inspector').boundingBox();
       assert.ok(dock.height <= 70, code + ' fits the original desktop dock');
@@ -70,6 +70,13 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
         assert.ok(await summary.getAttribute('title'));
         for (const title of await panel.locator('.component-diagram title').allTextContents()) assert.ok(title.trim());
         await summary.press('Enter');
+      }
+      for (const id of ['topology','tubes','seat-stays','chain-stays']) {
+        const header = page.locator('#panel-' + id + ' > summary');
+        await header.press('Enter');
+        const title = await page.locator('#panel-' + id + ' .component-diagram:visible title').first().textContent();
+        assert.ok(title.trim() && !title.includes('frame.'), code + ' diagram ' + id);
+        await header.press('Escape');
       }
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#file').setInputFiles(fixture);

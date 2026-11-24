@@ -57,6 +57,13 @@ async function main() {
         await record(name + '-card');
         await summary.press('Enter');
       }
+      for (const name of ['topology','tubes','seat-stays','chain-stays']) {
+        const header = page.locator('#panel-' + name + ' > summary');
+        await header.press('Enter');
+        await page.locator('#panel-' + name + ' .component-diagram:visible').first().waitFor();
+        await record(name);
+        await header.press('Escape');
+      }
       await page.locator('#panel-geometry > summary').press('Enter');
       await page.locator('[data-for="field-reach"]').focus();
       await record('primary-dimensions');

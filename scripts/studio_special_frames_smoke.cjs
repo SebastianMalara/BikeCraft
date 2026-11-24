@@ -26,6 +26,7 @@ async function exercise(page,label){
   const panel=page.locator('#panel-topology');
   if(!await panel.evaluate(e=>e.open))await panel.locator('summary').first().press('Enter');
   else if(!await panel.evaluate(e=>e.classList.contains('palette-front')))await panel.locator('..').locator('.slot-label').press('Enter');
+  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
   await page.waitForFunction(()=>document.querySelector('#panel-topology').classList.contains('palette-front'));
  };
  const changed=async n=>{await page.waitForFunction(n=>window.specialQA.sequence>n,n);await page.locator('#save:enabled').waitFor();};
@@ -49,6 +50,13 @@ async function exercise(page,label){
   if(family.id==='tandem'){assert.ok(await page.locator('#drawing [data-special-member]').count()>10);assert.ok(await page.locator('#attach-drivetrain').isDisabled());}
   if(family.id==='long_john')assert.ok(svg.includes('bakfiets_front_head'));
   if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
+  else {
+    const axles = await page.locator('#drawing [data-special-wheel]').evaluateAll(wheels => wheels.map(w => w.cx.baseVal.value));
+    const field = page.locator('#topology-wheelbase');
+    await page.locator('[data-for="topology-wheelbase"]:visible').press('Enter');
+    assert.ok(await field.evaluate(el => el === document.activeElement));
+    assert.ok(Math.abs(Number(await field.inputValue()) - Math.abs(axles[1] - axles[0])) < .01);
+  }
   const prefix=path.join(artifacts,`${family.id}-${variant}-${label}`);
   await fs.writeFile(prefix+'.json',JSON.stringify(topology,null,2));
   while(await page.locator('.inspector-section[open]').count())await page.locator('.inspector-section[open].palette-front > summary').press('Enter');

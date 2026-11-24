@@ -20,6 +20,7 @@ async function startStudio(page) {
 }
 
 async function loadProject(page, project) {
+  await page.bringToFront();
   const count = await page.evaluate(() => window.__viewCount);
   await page.locator('#file').setInputFiles({
     name: 'project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
@@ -144,10 +145,10 @@ async function main() {
       width: process.env.BIKECRAFT_DETACHED_MOBILE === '1' ? 390 : 1100, height: 850,
     }});
     const first = await context.newPage();
-    const second = await context.newPage();
     await startStudio(first);
-    await startStudio(second);
     await loadProject(first, fixture('road.json'));
+    const second = await context.newPage();
+    await startStudio(second);
     await loadProject(second, fixture('gravel.json'));
     const a = await openView(first);
     const b = await openView(second);

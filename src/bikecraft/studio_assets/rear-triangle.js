@@ -306,6 +306,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   let plan = false;
   let ready = false;
   let busy = false;
+  let opener = edit;
   let base;
   let draft;
   let existing = false;
@@ -369,7 +370,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     const stay = rear?.stays[role] ?? bridge;
     const nut = bridge?.brake_hole?.nut_recess;
     const spacing = rear?.dropouts;
-    const showSelection = Boolean(rear && active() && byId("panel-tubes").open);
+    const showSelection = Boolean(rear && active() && byId(role.startsWith("seat_") ? "panel-seat-stays" : "panel-chain-stays").open);
     for (const element of drawing.querySelectorAll("[data-rear-part]")) {
       element.classList.toggle("selected-rear", showSelection && role === element.dataset.rearPart);
     }
@@ -400,10 +401,14 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     wallStatus.textContent = wallStatus.hidden ? "" : text("rear.wallOverlap", {
       first:mm(witness.stations_mm[0]), second:mm(witness.stations_mm[1]),
     });
-    const report = rear?.clearance ?? result?.rear_clearance;
-    const rows = stay ? report?.rows?.filter((row) => row.stay_id === role) ?? [] : [];
-    byId("rear-clearance-details").hidden = !rows.length;
-    byId("rear-clearance-rows").replaceChildren(...rows.map((row) => {
+    renderClearance(role, byId("rear-clearance-details"));
+  }
+
+  function renderClearance(role, details) {
+    const report = currentResolved()?.clearance ?? result?.rear_clearance;
+    const rows = report?.rows?.filter(row => row.stay_id === role) ?? [];
+    details.hidden = !rows.length;
+    details.querySelector("dl").replaceChildren(...rows.map((row) => {
       const group = document.createElement("div");
       group.dataset.status = row.status;
       const target = document.createElement("dt");
@@ -642,7 +647,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       updateMode();
       setStay(stayNames[member.value] ? member.value : "chain_drive");
       for (const details of dialog.querySelectorAll("details")) details.open = false;
-      if (existing && !positionOnly) {
+      if ((existing || opener !== edit) && !positionOnly) {
         const group = bridgeNames[member.value] ? "rear-bridge-details"
           : stayNames[member.value] ? "rear-stay-details" : "rear-dropout-details";
         byId(group).open = true;
@@ -655,17 +660,22 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
       busy = false;
       syncAvailability();
     }
-    if (dialog.open && draft) (positionOnly ? position : mode).focus();
+    if (dialog.open && draft) {
+      const target = bridgeNames[member.value] ? byId("rear-" + member.value) : stayMember;
+      (positionOnly ? position : opener === edit ? mode : target).focus();
+    }
   }
 
-  edit.addEventListener("click", () => {
+  function open(trigger = edit) {
     if (!ready || !sliderAllowed()) return;
     activate();
     syncSelection();
+    opener = trigger;
     base = currentDocument();
     draft = undefined;
     loadDraft();
-  });
+  }
+  edit.addEventListener("click", () => open());
   member.addEventListener("change", () => {
     activate();
     syncSelection();
@@ -728,7 +738,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     try {
       await apply(draft, existing, () => {
         dialog.close();
-        edit.focus();
+        opener.focus();
       }, (failure) => {
         if (!dialog.open) dialog.showModal();
         const affectedStay = Object.keys(stayNames).find((role) => failure.message.includes(role));
@@ -770,7 +780,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   });
 
   return {
-    dialog, sync, syncSelection,
+    dialog, open, sync, syncSelection, errorMessage, renderClearance,
     refreshLanguage() { if (result) sync(result, false, plan ? "top" : "side"); },
     setReady(value) { ready = value; syncAvailability(); },
     select(role) {

@@ -166,6 +166,7 @@ async function revisionAndInterruption(browser) {
     await installWorkerProbe(page);
     await page.goto(studioUrl.href);
     await waitReady(page);
+    await page.locator('#panel-geometry > summary').press('Enter');
     const reach = page.locator('#field-reach');
     const original = Number(await reach.inputValue());
     const initialDrawing = await drawing(page);
@@ -206,6 +207,7 @@ async function revisionAndInterruption(browser) {
     assert.notEqual(await drawing(page), latestDrawing);
 
     // An error during an unfinished drag must cancel the transient handle move.
+    await page.locator('#panel-geometry > summary').press('Escape');
     const afterRetry = await drawing(page);
     const handle = page.locator('[data-drag="head"]');
     const box = await handle.boundingBox();
@@ -246,6 +248,7 @@ async function offlineEditing(browser) {
     await page.context().route('**/*', (route) => route.abort());
 
     const reach = page.locator('#field-reach');
+    await page.locator('#panel-geometry > summary').press('Enter');
     const editedReach = Number(await reach.inputValue()) + 4;
     await reach.fill(String(editedReach));
     await waitReady(page);
@@ -302,6 +305,7 @@ async function offlineEditing(browser) {
     await page.locator('#panel-seating > summary').press('Enter');
     await page.locator('#attach-seating').press('Enter');
     await waitReady(page);
+    await page.locator('#panel-seatpost > summary').press('Enter');
     await page.getByLabel('Tipo di reggisella').selectOption('dropper');
     await waitReady(page);
     await page.getByLabel('Compressione (mm)', { exact: true }).fill('60');
@@ -464,6 +468,7 @@ async function legacyAssemblyEditReplay(browser) {
     for (const [field, evidence] of Object.entries(source.frame.evidence))
       assert.deepEqual(frame.evidence[field], evidence, 'original evidence: ' + field);
 
+    await page.locator('#panel-geometry > summary').press('Enter');
     const lock = page.locator('[data-lock-field="reach"]');
     let count = await page.evaluate(() => window.__projectPreviews.length);
     await lock.press('Enter');

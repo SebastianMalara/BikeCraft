@@ -2,14 +2,14 @@
 
 La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. Dimensioni primarie illustra le quote del telaio. Manubrio adatta lo schema al tipo di piega. Forcella, Serie sterzo, Attacco, Sella, Reggisella, Ruote, Freni e Pedivelle e trasmissione hanno ciascuna un ingresso, uno schema e un editor propri. A telaio nudo le quote disponibili della forcella e delle ruote restano modificabili dalle rispettive schede.
 
-Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. In attesa dei moduli Telaio, i due ingressi Foderi aprono l’editor del carro in Tubi e costruzione. Topologia e telai speciali e Tubi e costruzione conservano i propri controlli.
+Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. Topologia e telai speciali mostra reach e stack oppure l’interasse di un telaio speciale. Tubi e costruzione collega sezioni e stazioni del grezzo al profilo corrente. Foderi verticali e Foderi orizzontali aprono il lato e il ponticello scelti nello stesso editor transazionale del carro.
 
 ## Come aggiungere una scheda
 
 1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG e `diagrams`. [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)
 2. Definire in `layout` i gruppi di righe canoniche da spostare. Ogni gruppo accetta `mount` (di default il corpo della scheda) e `rows: {primary: [...], advanced: [...]}`. I selettori individuano l’intera riga con etichetta, input e blocco. Il renderer sposta i nodi già collegati al modello e costruisce il dettaglio Avanzate. Per un selettore di sottocomponenti conservare il contenitore che abilita e nasconde i campi.
 3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. [Renderer](../../src/bikecraft/studio_assets/panels/diagram.js)
-4. L’integratore aggiunge un import e una voce a `definitions` nel [registro](../../src/bikecraft/studio_assets/panels/index.js). L’ID stabile seleziona automaticamente la sua posizione in `panelGroups` e sostituisce il collegamento provvisorio. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
+4. Importare il modulo nel [registro](../../src/bikecraft/studio_assets/panels/index.js) e inserirlo in ordine nel gruppo di appartenenza di `panelGroups`. Il registro ricava da questi gruppi sia i launcher sia le definizioni da montare. Conservare l’ID della scheda quando si modificano titolo o icona, così le posizioni salvate restano valide. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
 5. Verificare gli ingressi da barra, compiti, disegno ed errore. Provare misura → campo con Invio e campo → misura con focus e puntatore. Verificare varianti, gruppi chiusi, lingua, cambio vista, quote bloccate, annulla e salvataggio/riapertura. Il runner mirato è `node scripts/studio_ux_smoke.cjs --component-panels-only`. Per lo zoom effettivo usare `--component-panels-zoom`.
 
 ### Contratto per i tre thread
@@ -29,7 +29,9 @@ Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi edito
 
 Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica la palette o il dialogo di partenza, la seconda usa ID, nome del campo o chiave del controllo. I controlli ripetuti per ruota, lato o istanza condividono il modello di riga. Le opzioni di uno stesso selettore sono un solo controllo. I dialoghi aperti dalle schede conservano applicazione, annullamento e convalida locali.
 
-**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Più lettere separate da una barra indicano varianti diverse. Per la piega si leggono nell’ordine piatta / da corsa. Per i componenti montati sono riportate le lettere osservate a telaio nudo e su assiemi equipaggiati. «Variabile» indica una quota dipendente dalla configurazione selezionata (per esempio la minuteria del freno a pattino). La numerazione dei freni riparte da A per ciascun lato. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
+**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Più lettere separate da una barra indicano varianti diverse. Per la piega si leggono nell’ordine piatta / da corsa. Per i componenti montati sono riportate le lettere osservate a telaio nudo e su assiemi equipaggiati. «Variabile» indica una quota dipendente dalla configurazione selezionata (per esempio la minuteria del freno a pattino). La numerazione dei freni riparte da A per ciascun lato. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità segue il percorso di apertura della scheda o del dialogo.
+
+Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carro configurato. In Topologia l’interasse del telaio speciale sostituisce reach e stack e prende A. Negli editor ogni sezione riparte da A. Il profilo del tubo, la presenza di una stazione e il tipo di attacco del ponticello determinano le quote disponibili e la loro lettera.
 
 ### Dimensioni primarie
 
@@ -184,6 +186,9 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-topology` | `topology-reach` | Reach | P | A | Sì |
+| `panel-topology` | `topology-stack` | Stack | P | B | Sì |
+| `panel-topology` | `topology-wheelbase` | Interasse a terra (mm) | P | A | Sì |
 | `panel-topology` | `[data-topology-preset="diamond"]` | Applica il preset Diamante | P | — | — |
 | `panel-topology` | `[data-topology-info="diamond"]` | Informazioni sul preset Diamante | A | — | — |
 | `panel-topology` | `[data-topology-preset="step-through"]` | Applica il preset Step-through | P | — | — |
@@ -346,40 +351,40 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-tubes` | `open-miter` | Studia una giunzione | A | — | — |
 | `panel-tubes` | `open-miter-cnc` | Simula percorso CNC | A | — | — |
 | `panel-tubes` | `open-workshop` | Quote e distinta | A | — | — |
-| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | — | — |
+| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | C | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_height"]` | Blocca Altezza piega | A | — | — |
-| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | — | — |
+| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | D | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_offset"]` | Blocca Offset piega | A | — | — |
-| `panel-tubes` | `field-seat_od` | Ø esterno (mm) | P | — | — |
+| `panel-tubes` | `field-seat_od` | Ø esterno (mm) | P | A | Sì |
 | `panel-tubes` | `[data-lock-field="seat_od"]` | Blocca Ø esterno | A | — | — |
-| `panel-tubes` | `field-seat_wall` | Parete (mm) | P | — | — |
+| `panel-tubes` | `field-seat_wall` | Parete (mm) | P | B | Sì |
 | `panel-tubes` | `[data-lock-field="seat_wall"]` | Blocca Parete | A | — | — |
-| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | — | — |
+| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | E | Sì |
 | `panel-tubes` | `[data-lock-field="head_od"]` | Blocca Ø esterno alla base | A | — | — |
-| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | — | — |
+| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | F | Sì |
 | `panel-tubes` | `[data-lock-field="head_id"]` | Blocca Ø foro interno | A | — | — |
-| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | — | — |
+| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | G | Sì |
 | `panel-tubes` | `[data-lock-field="top_joint_inset"]` | Blocca Arretramento giunzione alta | A | — | — |
-| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | — | — |
+| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | H | Sì |
 | `panel-tubes` | `[data-lock-field="down_joint_inset"]` | Blocca Arretramento giunzione bassa | A | — | — |
-| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | A | — | — |
+| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | A | I | Sì |
 | `panel-tubes` | `[data-lock-field="seat_joint_inset"]` | Blocca Risalto del piantone | A | — | — |
 | `panel-tubes` | `geometry.review.headTaper` | Conicità dello sterzo | A | — | — |
-| `panel-tubes` | `field-head_upper_od` | Ø esterno in sommità (mm) | A | — | — |
+| `panel-tubes` | `field-head_upper_od` | Ø esterno in sommità (mm) | A | J | Sì |
 | `panel-tubes` | `[data-lock-field="head_upper_od"]` | Blocca Ø esterno in sommità | A | — | — |
 | `panel-tubes` | `field-top_tube` | Orizzontale | P | — | — |
 | `panel-tubes` | `field-down_tube` | Obliquo | P | — | — |
-| `panel-tubes` | `field-bb_width` | Larghezza BB (mm) | A | — | — |
+| `panel-tubes` | `field-bb_width` | Larghezza BB (mm) | A | K | Sì |
 | `panel-tubes` | `[data-lock-field="bb_width"]` | Blocca Larghezza BB | A | — | — |
-| `panel-tubes` | `field-bb_bore` | Foro BB (mm) | A | — | — |
+| `panel-tubes` | `field-bb_bore` | Foro BB (mm) | A | L | Sì |
 | `panel-tubes` | `[data-lock-field="bb_bore"]` | Blocca Foro BB | A | — | — |
-| `panel-tubes` | `field-bb_od` | Ø esterno BB (mm) | A | — | — |
+| `panel-tubes` | `field-bb_od` | Ø esterno BB (mm) | A | M | Sì |
 | `panel-tubes` | `[data-lock-field="bb_od"]` | Blocca Ø esterno BB | A | — | — |
-| `seat-sleeve-dialog` | `length_mm` | Lunghezza del manicotto (mm) | A | — | — |
-| `seat-sleeve-dialog` | `wall_mm` | Parete radiale (mm) | A | — | — |
+| `seat-sleeve-dialog` | `length_mm` | Lunghezza del manicotto (mm) | A | A | Sì |
+| `seat-sleeve-dialog` | `wall_mm` | Parete radiale (mm) | A | B | Sì |
 | `seat-sleeve-dialog` | `sleeve.position` | Posizione e gioco | A | — | — |
-| `seat-sleeve-dialog` | `setback_mm` | Distanza dalla sommità (mm) | A | — | — |
-| `seat-sleeve-dialog` | `radial_gap_mm` | Gioco radiale (mm) | A | — | — |
+| `seat-sleeve-dialog` | `setback_mm` | Distanza dalla sommità (mm) | A | C | Sì |
+| `seat-sleeve-dialog` | `radial_gap_mm` | Gioco radiale (mm) | A | D | Sì |
 | `seat-sleeve-dialog` | `seat-sleeve-remove` | Rimuovi manicotto | A | — | — |
 | `seat-sleeve-dialog` | `seat-sleeve-cancel` | Annulla | A | — | — |
 | `seat-sleeve-dialog` | `seat-sleeve-apply` | Applica manicotto | A | — | — |
@@ -442,9 +447,9 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `miter-dialog` | `download-miter` | Scarica SVG 1:1 | A | — | — |
 | `tube-editor` | `tube-kind` | Forma della sezione | A | — | — |
 | `tube-editor` | `tube.stock` | Grezzo, stazioni e taglio | A | — | — |
-| `tube-editor` | `tube-stock-length` | Lunghezza del grezzo (mm) | A | — | — |
-| `tube-editor` | `tube-trim-start` | Taglio dal lato di partenza (mm) | A | — | — |
-| `tube-editor` | `tube-roll` | Rotazione della sezione (°) | A | — | — |
+| `tube-editor` | `tube-stock-length` | Lunghezza del grezzo (mm) | A | A | Sì |
+| `tube-editor` | `tube-trim-start` | Taglio dal lato di partenza (mm) | A | B | Sì |
+| `tube-editor` | `tube-roll` | Rotazione della sezione (°) | A | C | Sì |
 | `tube-editor` | `tube-source` | Fonte delle quote | A | — | — |
 | `tube-editor` | `tube-reverse` | Inverti il grezzo | A | — | — |
 | `tube-editor` | `tube-uniform` | Sezione e parete costanti | A | — | — |
@@ -454,11 +459,11 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `tube-editor` | `reset-tube-profile` | Usa profilo standard | A | — | — |
 | `tube-editor` | `cancel-tube-edit` | Annulla | A | — | — |
 | `tube-editor` | `apply-tube-edit` | Applica profilo | A | — | — |
-| `tube-editor` | `[data-tube-value="width_mm"]` | Diametro (mm) | A | — | — |
-| `tube-editor` | `[data-tube-value="height_mm"]` | Altezza (mm) | A | — | — |
-| `tube-editor` | `[data-tube-value="wall_mm"]` | Parete (mm) | A | — | — |
-| `tube-editor` | `[data-tube-value="corner_radius_mm"]` | Raggio angoli (mm) | A | — | — |
-| `tube-editor` | `[data-tube-value="s_mm"]` | Posizione sul grezzo (mm) | A | — | — |
+| `tube-editor` | `[data-tube-value="width_mm"]` | Diametro (mm) | A | A / B | Sì |
+| `tube-editor` | `[data-tube-value="height_mm"]` | Altezza (mm) | A | B / C | Sì |
+| `tube-editor` | `[data-tube-value="wall_mm"]` | Parete (mm) | A | B–D | Sì |
+| `tube-editor` | `[data-tube-value="corner_radius_mm"]` | Raggio angoli (mm) | A | D / E | Sì |
+| `tube-editor` | `[data-tube-value="s_mm"]` | Posizione sul grezzo (mm) | A | A | Sì |
 | `tube-editor` | `tube.remove` | Rimuovi stazione 2 | A | — | — |
 | `tube-editor` | `[data-tube-value="fraction"]` | Posizione sulla corda (%) | A | — | — |
 | `tube-editor` | `[data-tube-value="offset_mm"]` | Scostamento (mm) | A | — | — |
@@ -470,6 +475,16 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-seat-stays` | `seat-stay-run` | Distanza longitudinale fra gli innesti | P | A | Sì |
+| `panel-seat-stays` | `seat-stay-rise` | Dislivello fra gli innesti | P | B | Sì |
+| `panel-seat-stays` | `seat-stay-spread` | Scostamento laterale fra gli innesti | P | C | Sì |
+| `panel-seat-stays` | `seat-stay-diameter` | Diametro (mm) | P | D | Sì |
+| `panel-seat-stays` | `seat-stay-wall` | Parete (mm) | P | E | Sì |
+| `panel-seat-stays` | `seat-stay-drop` | BB drop | P | F | Sì |
+| `panel-seat-stays` | `seat-stay-spacing` | Battuta mozzo (OLD) | P | G | Sì |
+| `panel-seat-stays` | `seat-stay-side` | Fodero e lato attivo | P | — | — |
+| `panel-seat-stays` | `seat-stay-bridge` | Modifica il ponticello | P | — | — |
+| `panel-seat-stays` | `frame.sectionEdit` | Applica la sezione | P | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear.stay.details` | Foderi e percorso | A | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear-stay-member` | Fodero da modificare | P | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear.stay.flange` | Flangia al forcellino | A | — | — |
@@ -479,25 +494,25 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `rear-triangle-editor · rear-editor-controls` | `rear-add-bend` | Aggiungi piega | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear-seat_bridge` | Ponticello foderi alti | P | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.field.bridgeReference` | Riferimento della distanza | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="from_dropout_mm"]` | Distanza lungo il fodero sinistro (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="axle_to_center_xz_mm"]` | Asse–centro in laterale (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="axle_to_hole_face_xz_mm"]` | Asse–faccia del foro in laterale (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="diameter_mm"]` | Diametro del ponticello (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="wall_mm"]` | Parete del ponticello (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="from_dropout_mm"]` | Distanza lungo il fodero sinistro (mm) | A | A | Sì |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="axle_to_center_xz_mm"]` | Asse–centro in laterale (mm) | A | B | Sì |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="axle_to_hole_face_xz_mm"]` | Asse–faccia del foro in laterale (mm) | A | C | Sì |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="diameter_mm"]` | Diametro del ponticello (mm) | A | D | Sì |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="wall_mm"]` | Parete del ponticello (mm) | A | E | Sì |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `summary 76` | Sezione del ponticello | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.useOval` | Usa sezione ovale | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="normal_diameter_mm"]` | Diametro perpendicolare (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="normal_diameter_mm"]` | Diametro perpendicolare (mm) | A | F | Sì |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.drilling` | Foro del ponticello | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.addHole` | Aggiungi foro passante | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="brake_hole_diameter_mm"]` | Diametro del foro (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.nutSeat` | Sede per il dado | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.addNutSeat` | Aggiungi sede per il dado | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.nutFace` | Faccia della sede | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="diameter_mm"]` | Diametro sede (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="diameter_mm"]` | Diametro sede (mm) | A | D | Sì |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="depth_mm"]` | Profondità sede (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.curvature` | Curvatura e asimmetria | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="rise_mm"]` | Freccia al centro (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="drive_offset_mm"]` | Correzione lato trasmissione (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="rise_mm"]` | Freccia al centro (mm) | A | G | Sì |
+| `rear-triangle-editor · rear-editor-seat_bridge` | `[data-rear-value="drive_offset_mm"]` | Correzione lato trasmissione (mm) | A | H | Sì |
 | `rear-triangle-editor · rear-editor-controls` | `rear.stay.remove` | Rimuovi piega 1 | A | — | — |
 | `rear-triangle-editor · rear-editor-seat_bridge` | `rear.bridge.round` | Sezione tonda | A | — | — |
 
@@ -505,7 +520,18 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-tubes` | `field-rear_old` | Battuta mozzo (OLD) (mm) | P | — | — |
+| `panel-chain-stays` | `chain-stay-run` | Distanza longitudinale fra gli innesti | P | B | Sì |
+| `panel-chain-stays` | `chain-stay-rise` | Dislivello fra gli innesti | P | C | Sì |
+| `panel-chain-stays` | `chain-stay-spread` | Scostamento laterale fra gli innesti | P | D | Sì |
+| `panel-chain-stays` | `chain-stay-diameter` | Diametro (mm) | P | E | Sì |
+| `panel-chain-stays` | `chain-stay-wall` | Parete (mm) | P | F | Sì |
+| `panel-chain-stays` | `chain-stay-drop` | BB drop | P | G | Sì |
+| `panel-chain-stays` | `chain-stay-tire` | Passaggio gomma · limite inferiore | A | H | Sì |
+| `panel-chain-stays` | `chain-stay-ring` | Passaggio corone al diametro esterno · limite inferiore | A | A | Sì |
+| `panel-chain-stays` | `chain-stay-side` | Fodero e lato attivo | P | — | — |
+| `panel-chain-stays` | `chain-stay-bridge` | Modifica il ponticello | P | — | — |
+| `panel-chain-stays` | `frame.sectionEdit` | Applica la sezione | P | — | — |
+| `panel-tubes` | `field-rear_old` | Battuta mozzo (OLD) (mm) | P | A | Sì |
 | `panel-tubes` | `[data-lock-field="rear_old"]` | Blocca Battuta mozzo (OLD) | A | — | — |
 | `panel-tubes` | `field-chainstay_layout` | Tipo di carro | P | — | — |
 | `panel-tubes` | `rear-member` | Parte del carro | P | — | — |
@@ -516,13 +542,13 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `rear-triangle-editor · rear-editor-controls` | `rear-dropout-mode` | Tipo di forcellino | A | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear-slider-position` | Posizione slider (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear.dropout.details` | Forcellini e riferimenti | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="left_reference_y_mm"]` | Riferimento sinistro Y (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="drive_reference_y_mm"]` | Riferimento trasmissione Y (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_length_mm"]` | Lunghezza piastra (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_height_mm"]` | Altezza piastra (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_thickness_mm"]` | Spessore piastra (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="axle_diameter_mm"]` | Diametro foro asse (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="hub_seat_diameter_mm"]` | Diametro sede mozzo (mm, se noto) | A | — | — |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="left_reference_y_mm"]` | Riferimento sinistro Y (mm) | A | A | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="drive_reference_y_mm"]` | Riferimento trasmissione Y (mm) | A | B | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_length_mm"]` | Lunghezza piastra (mm) | A | C | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_height_mm"]` | Altezza piastra (mm) | A | D | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="plate_thickness_mm"]` | Spessore piastra (mm) | A | E | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="axle_diameter_mm"]` | Diametro foro asse (mm) | A | F | Sì |
+| `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="hub_seat_diameter_mm"]` | Diametro sede mozzo (mm, se noto) | A | G | Sì |
 | `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="slider_min_mm"]` | Limite anteriore (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `[data-rear-value="slider_max_mm"]` | Limite posteriore (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-controls` | `rear.dropout.hood` | Superfici d’innesto per le dime | A | — | — |
@@ -549,25 +575,25 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `rear-triangle-editor · rear-editor-controls` | `rear.bridge.details` | Ponticelli del carro | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear-chain_bridge` | Ponticello foderi bassi | P | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.field.bridgeReference` | Riferimento della distanza | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="from_dropout_mm"]` | Distanza lungo il fodero sinistro (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="axle_to_center_xz_mm"]` | Asse–centro in laterale (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="axle_to_hole_face_xz_mm"]` | Asse–faccia del foro in laterale (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="diameter_mm"]` | Diametro del ponticello (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="wall_mm"]` | Parete del ponticello (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="from_dropout_mm"]` | Distanza lungo il fodero sinistro (mm) | A | A | Sì |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="axle_to_center_xz_mm"]` | Asse–centro in laterale (mm) | A | B | Sì |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="axle_to_hole_face_xz_mm"]` | Asse–faccia del foro in laterale (mm) | A | C | Sì |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="diameter_mm"]` | Diametro del ponticello (mm) | A | D | Sì |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="wall_mm"]` | Parete del ponticello (mm) | A | E | Sì |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `summary 55` | Sezione del ponticello | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.useOval` | Usa sezione ovale | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="normal_diameter_mm"]` | Diametro perpendicolare (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="normal_diameter_mm"]` | Diametro perpendicolare (mm) | A | F | Sì |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.drilling` | Foro del ponticello | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.addHole` | Aggiungi foro passante | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="brake_hole_diameter_mm"]` | Diametro del foro (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.nutSeat` | Sede per il dado | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.addNutSeat` | Aggiungi sede per il dado | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.nutFace` | Faccia della sede | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="diameter_mm"]` | Diametro sede (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="diameter_mm"]` | Diametro sede (mm) | A | D | Sì |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="depth_mm"]` | Profondità sede (mm) | A | — | — |
 | `rear-triangle-editor · rear-editor-chain_bridge` | `rear.bridge.curvature` | Curvatura e asimmetria | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="rise_mm"]` | Freccia al centro (mm) | A | — | — |
-| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="drive_offset_mm"]` | Correzione lato trasmissione (mm) | A | — | — |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="rise_mm"]` | Freccia al centro (mm) | A | G | Sì |
+| `rear-triangle-editor · rear-editor-chain_bridge` | `[data-rear-value="drive_offset_mm"]` | Correzione lato trasmissione (mm) | A | H | Sì |
 | `rear-triangle-editor` | `rear-cancel` | Annulla | A | — | — |
 | `rear-triangle-editor` | `rear-apply` | Applica al progetto | A | — | — |
 | `panel-tubes` | `configure-rear-triangle` | Modifica carro | P | — | — |
@@ -1338,14 +1364,14 @@ Queste famiglie si materializzano quando esiste la relativa istanza. Ogni voce i
 
 Il pulsante **Vai a un’attività** e gli editor di tavola, confronto, preferenze, file e generazione esterni alle dieci palette conservano il proprio ingresso. Il loro stato non appartiene a una scheda componente.
 
-## Divisione dopo l’approvazione
+## Responsabilità dei moduli integrati
 
-Tutti i moduli elencati hanno come radice `src/bikecraft/studio_assets/panels/`. Ogni thread consegna le proprie schede, uno smoke e un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
+Tutti i moduli elencati hanno come radice `src/bikecraft/studio_assets/panels/`. Ogni famiglia dispone dei propri moduli, di uno smoke e di un frammento di catalogo con le sei traduzioni. La scheda Dimensioni primarie resta assegnata alle fondamenta.
 
 | Thread | Schede e moduli esclusivi | Frammento e smoke esclusivi |
 |---|---|---|
 | Telaio e costruzione | Topologia e telai speciali `topology.js`, Tubi e costruzione `tubes.js`, Foderi verticali `seat-stays.js`, Foderi orizzontali `chain-stays.js` | `frame-messages.js`, `scripts/studio_frame_panels_smoke.cjs` |
-| Componenti montati | Ruote `wheels.js`, Freni `brakes.js`, Pedivelle e trasmissione `drivetrain.js`, Sella `saddle.js`, Reggisella `seatpost.js`, Forcella `fork.js`, Serie sterzo `headset.js`, Attacco `stem.js`. Estrarre le ultime tre dal modulo Manubrio `handlebar.js` | `mounted-messages.js`, `scripts/studio_mounted_panels_smoke.cjs` |
+| Componenti montati | Ruote `wheels.js`, Freni `brakes.js`, Pedivelle e trasmissione `drivetrain.js`, Sella `saddle.js`, Reggisella `seatpost.js`, Forcella `fork.js`, Serie sterzo `headset.js`, Attacco `stem.js`. Manubrio mantiene il modulo `handlebar.js` | `mounted-messages.js`, `scripts/studio_mounted_panels_smoke.cjs` |
 | Equipaggiamento e progetto | Borracce e accessori (inclusi borse e cavi) `accessories.js`, Masse e carichi `loads.js`, Ciclista `rider.js`, Progetto e libreria `project.js` | `equipment-messages.js`, `scripts/studio_equipment_panels_smoke.cjs` |
 
 L’integratore registra i moduli in `panels/index.js` e in `src/bikecraft/studio.py`, collega i frammenti in `panels/catalogs.js` e riallinea inventario e smoke condivisi. Le modifiche comuni a `studio.js`, `index.html`, `studio.css` o al renderer necessarie per i nuovi ingressi passano anch’esse dall’integratore.

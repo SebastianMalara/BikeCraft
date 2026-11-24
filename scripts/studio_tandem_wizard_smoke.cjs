@@ -51,6 +51,7 @@ async function openTandem(page) {
   const panel = page.locator('#panel-topology');
   if (!await panel.evaluate(n => n.open)) await panel.locator(':scope > summary').press('Enter');
   else await panel.locator(':scope > summary').focus();
+  if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
   await nextResult(page, () => page.locator('#topology-study-tandem').press('Enter'));
 }
 async function disclosure(page) {
