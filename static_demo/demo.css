@@ -26,9 +26,9 @@
 
 @media (max-width: 640px) {
   .static-demo-banner {
-    right: 8px;
-    bottom: 8px;
-    left: 8px;
+    position: static;
+    margin: 6px;
+    box-shadow: none;
     max-width: none;
   }
 }

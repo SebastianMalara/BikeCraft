@@ -34,7 +34,7 @@
         <li><a href="#interfaccia">Interfaccia e barra del progetto</a></li>
         <li><a href="#wizard">Wizard bici</a></li>
         <li><a href="#profilo-avatar">Profilo condiviso e avatar</a></li>
-        <li><a href="#topologia-palette">Topologia e palette</a></li>
+        <li><a href="#topologia-palette">Topologia e schede</a></li>
         <li><a href="#geometria">Geometria del telaio</a></li>
         <li><a href="#json-archivio">JSON e archivio</a></li>
         <li><a href="#trasmissione">Trasmissione</a></li>
@@ -50,6 +50,7 @@
       <header class="page-header">
         <p class="kicker">BikeCraft Studio · modalità web statica</p>
         <h1>Guida utente</h1>
+        <nav aria-label="Lingue della guida"><a lang="it" hreflang="it" href="guide.html">Italiano</a> · <a lang="en" hreflang="en" href="guide-en.html">English</a> · <a lang="de" hreflang="de" href="guide-de.html">Deutsch</a> · <a lang="es" hreflang="es" href="guide-es.html">Español</a> · <a lang="fr" hreflang="fr" href="guide-fr.html">Français</a> · <a lang="pt" hreflang="pt" href="guide-pt.html">Português</a></nav>
         <p class="lede">Come usare Studio nel browser: creare una bici con il wizard, distinguere il profilo del ciclista dall’avatar, scegliere topologia e geometria, salvare JSON, gestire l’archivio e capire che cosa questa modalità web non può fare.</p>
         <ul class="page-meta" aria-label="Caratteristiche della guida">
           <li>Italiano</li>
@@ -67,7 +68,7 @@
             <li><a href="#interfaccia">Interfaccia e barra del progetto</a></li>
             <li><a href="#wizard">Wizard bici</a></li>
             <li><a href="#profilo-avatar">Profilo condiviso e avatar</a></li>
-            <li><a href="#topologia-palette">Topologia e palette</a></li>
+            <li><a href="#topologia-palette">Topologia e schede</a></li>
             <li><a href="#geometria">Geometria del telaio</a></li>
             <li><a href="#json-archivio">JSON e archivio</a></li>
             <li><a href="#trasmissione">Trasmissione</a></li>
@@ -154,7 +155,7 @@
             </thead>
             <tbody>
               <tr><td data-label="Azione">Nuovo</td><td data-label="Cosa fa">Apre la scelta del preset e la procedura guidata classica.</td><td data-label="Nell’edizione online">La procedura classica ha quattro tappe e una bozza JSON.</td></tr>
-              <tr><td data-label="Azione">Wizard</td><td data-label="Cosa fa">Apre il wizard bici in un dialogo modale.</td><td data-label="Nell’edizione online">È l’unico punto di accesso al wizard; non è nel dock.</td></tr>
+              <tr><td data-label="Azione">Wizard</td><td data-label="Cosa fa">Apre il wizard bici in un dialogo modale.</td><td data-label="Nell’edizione online">È l’unico punto di accesso al wizard; non è nella barra componenti.</td></tr>
               <tr><td data-label="Azione">Apri JSON</td><td data-label="Cosa fa">Legge un progetto dal disco, lo valida e sostituisce quello aperto.</td><td data-label="Nell’edizione online">Percorso consigliato per riaprire un progetto.</td></tr>
               <tr><td data-label="Azione">Importa</td><td data-label="Cosa fa">Apre il dialogo di importazione quote.</td><td data-label="Nell’edizione online">Legge un file BCAD o una tabella CSV con il suo preset di mappatura, mostra un’anteprima e applica solo dopo la conferma. I file restano nel browser.</td></tr>
               <tr><td data-label="Azione">Salva JSON</td><td data-label="Cosa fa">Scarica il progetto corrente come file JSON.</td><td data-label="Nell’edizione online">È il backup portabile; conservalo tu.</td></tr>
@@ -164,15 +165,19 @@
         </div>
 
         <div class="callout note">
-          <p><strong>Il wizard è solo nella toolbar.</strong> Si apre da <strong>Wizard</strong>, accanto a <strong>Nuovo</strong>. Il dock laterale contiene soltanto le dieci categorie di modifica: non cercare una voce Wizard tra le palette.</p>
+          <p>Apri <strong>Wizard</strong> nella barra del progetto, accanto a <strong>Nuovo</strong>.</p>
         </div>
 
         <h3>Area di lavoro</h3>
-        <p>Sopra il disegno ci sono le viste <strong>Laterale</strong>, <strong>Pianta carro</strong>, <strong>Pianta cockpit</strong> e <strong>Ciclista</strong>. Le azioni <strong>Apri vista separata</strong>, <strong>Quote e note</strong>, <strong>Confronta</strong>, <strong>Tavola in scala</strong> ed <strong>Esporta disegno</strong> lavorano sulla revisione corrente. Alcune azioni sono disponibili solo nella vista laterale.</p>
+        <p>I comandi del disegno comprendono le viste <strong>Laterale</strong>, <strong>Pianta carro</strong>, <strong>Pianta cockpit</strong> e <strong>Ciclista</strong>. Le azioni <strong>Apri vista separata</strong>, <strong>Quote e note</strong>, <strong>Confronta</strong>, <strong>Tavola in scala</strong> ed <strong>Esporta disegno</strong> lavorano sulla revisione corrente. Alcune azioni sono disponibili solo nella vista laterale.</p>
         <p>Sotto il disegno trovi le quote principali, la sezione <a href="#trasmissione">Trasmissione</a> e i dettagli delle quote a terra. Lo stato del progetto e del motore è nella riga sotto la testata: se il calcolo non è pronto, il disegno mostra l’ultima geometria valida.</p>
 
-        <h3>Dock e palette</h3>
-        <p>Il dock raccoglie dieci categorie: <strong>Topologia del telaio</strong>, <strong>Geometria telaio</strong>, <strong>Tubi e costruzione</strong>, <strong>Ruote</strong>, <strong>Forcella e cockpit</strong>, <strong>Sella</strong>, <strong>Trasmissione</strong>, <strong>Masse e carichi</strong>, <strong>Progetto</strong> e <strong>Ciclista</strong>. Ogni categoria apre una palette flottante; i dettagli avanzati restano chiusi finché non servono.</p>
+        <h3>Barra componenti</h3>
+        <p>Le 18 schede sono raccolte in quattro gruppi: Telaio, Guida e seduta, Ruote e trasmissione, Equipaggiamento e progetto. Scegli un componente per aprirne la scheda. Le lettere sullo schema identificano i campi. Seleziona una lettera per raggiungere la misura, oppure entra nel campo per evidenziare la quota. Apri <strong>Avanzate</strong> per le regolazioni secondarie.</p>
+        <h3>Modifica sul disegno</h3>
+        <p>Trascina un nodo o raggiungilo con Tab e spostalo con le frecce. Esc annulla il gesto. Passa sul tubo per leggerne le misure, poi fai clic o tocca per fissare la scheda. Da qui puoi modificare il componente e, nei profili che lo consentono, aggiungere o rimuovere un punto di curvatura.</p>
+        <h3>Passaggio cavi e tubi</h3>
+        <p>Da <strong>Borracce e accessori</strong> apri <strong>Passaggio cavi e tubi</strong>. Scegli il percorso e la posa interna, esterna o mista. Per ogni tratto interno indica le asole di ingresso e uscita. Per il tratto esterno aggiungi guide, fermaguaina o clip aperte e selezionale lungo il percorso. Salva il JSON per conservare la configurazione.</p>
 
         <h3>Da tastiera</h3>
         <ul>
@@ -187,7 +192,7 @@
         <p>Il wizard crea una bici nuova partendo da un uso dichiarato. È un dialogo modale: il progetto aperto non cambia finché non premi <strong>Conferma e crea</strong> nel riepilogo. <strong>Annulla</strong>, <kbd>Esc</kbd> e i passaggi intermedi non modificano documento, cronologia o stato di salvataggio.</p>
 
         <div class="callout note">
-          <p><strong>Dove si trova.</strong> Solo nella barra del progetto: <strong>Wizard</strong>, accanto a <strong>Nuovo</strong>. Non è nel dock e non è una palette.</p>
+          <p><strong>Dove si trova.</strong> Solo nella barra del progetto: <strong>Wizard</strong>, accanto a <strong>Nuovo</strong>. Non è nella barra componenti e non è una palette.</p>
         </div>
 
         <h3>I cinque passaggi</h3>
@@ -312,7 +317,7 @@
 
         <h3>Modificare il profilo in Ciclista</h3>
         <ol class="steps">
-          <li>Apri la palette <strong>Ciclista</strong> dal dock.</li>
+          <li>Apri la palette <strong>Ciclista</strong> dalla barra componenti.</li>
           <li>Nel blocco <strong>Profilo del ciclista</strong>, inserisci le misure e scegli chi le ha prese.</li>
           <li>Scegli la <strong>preferenza di postura</strong>, se vuoi dichiararla. Non è un adattamento della bici.</li>
           <li>Premi <strong>Salva profilo</strong>. <strong>Annulla modifiche</strong> ricarica i valori salvati.</li>
@@ -329,16 +334,14 @@
       </section>
 
       <section id="topologia-palette" aria-labelledby="topologia-palette-title">
-        <h2 id="topologia-palette-title" tabindex="-1">Topologia e palette</h2>
+        <h2 id="topologia-palette-title" tabindex="-1">Topologia e schede</h2>
         <p>In Studio “palette” indica i pannelli flottanti delle categorie, non i colori del telaio. La topologia è la famiglia del telaio: quali tubi ci sono, come sono collegati e quali preset sono applicabili.</p>
 
-        <h3>Le dieci palette</h3>
-        <p>Il dock apre <strong>Topologia del telaio</strong>, <strong>Geometria telaio</strong>, <strong>Tubi e costruzione</strong>, <strong>Ruote</strong>, <strong>Forcella e cockpit</strong>, <strong>Sella</strong>, <strong>Trasmissione</strong>, <strong>Masse e carichi</strong>, <strong>Progetto</strong> e <strong>Ciclista</strong>. Alla prima apertura della sessione nessuna palette è aperta.</p>
 
         <h3>Comportamento delle palette</h3>
         <ul>
           <li><strong>Indipendenti.</strong> Aprirne una non chiude le altre e non ne cambia posizione o scorrimento.</li>
-          <li><strong>In primo piano.</strong> Click, focus o apertura portano davanti la palette; il nome nel dock la richiama.</li>
+          <li><strong>In primo piano.</strong> Click, focus o apertura portano davanti la palette; il nome nella barra componenti la richiama.</li>
           <li><strong>Spostamento.</strong> Trascina l’intestazione. Con il focus sull’intestazione, <kbd>Alt</kbd>+frecce sposta di 16&nbsp;px, <kbd>Maiusc</kbd>+<kbd>Alt</kbd>+frecce di 64&nbsp;px, <kbd>Alt</kbd>+<kbd>Home</kbd> ripristina.</li>
           <li><strong>Chiusura.</strong> Usa ×, il toggle dell’intestazione o <kbd>Esc</kbd> quando il focus è dentro la palette.</li>
           <li><strong>Memoria di sessione.</strong> L’insieme aperto e le posizioni stanno in <code>sessionStorage</code>; non sono dati del progetto.</li>
@@ -369,17 +372,10 @@
 
       <section id="geometria" aria-labelledby="geometria-title">
         <h2 id="geometria-title" tabindex="-1">Geometria del telaio</h2>
-        <p>La palette <strong>Geometria telaio</strong> modifica le quote che governano il disegno. I valori sono in millimetri e gli angoli in gradi; non ci sono conversioni automatiche da pollici o gradi decimali.</p>
+        <p>La palette <strong>Dimensioni primarie</strong> modifica le quote che governano il disegno. I valori sono in millimetri e gli angoli in gradi; non ci sono conversioni automatiche da pollici o gradi decimali.</p>
 
-        <h3>Gruppi della palette</h3>
-        <ul>
-          <li><strong>Posizione</strong>: reach, stack e le quote anteriori alternative.</li>
-          <li><strong>Carro e movimento</strong>: carro diretto o orizzontale, distanza ruota–piantone, BB drop, altezza BB, altezza minima dell’asse pedale.</li>
-          <li><strong>Piantone</strong>: lunghezza, angolo, piega e profilo.</li>
-          <li><strong>Ruote e forcella</strong>: BSD, altezza e larghezza delle gomme, asse-corona, offset, serie sterzo.</li>
-          <li><strong>Sterzo e giunzioni</strong>: tubo sterzo, diametri, arretramenti e quote dei giunti.</li>
-          <li><strong>Catalogo tubi</strong>: profili, spessori e sezioni dei tubi del telaio.</li>
-        </ul>
+        <h3>Schemi della geometria</h3>
+        <p>Il selettore Schema richiama il triangolo del telaio, le quote di posizione, i contatti e il carro. Apri Tubi e costruzione per le sezioni dei tubi, Ruote per cerchi e gomme, Forcella per asse-corona e offset.</p>
 
         <h3>Modalità di riferimento</h3>
         <p>Il selettore in alto nel gruppo decide quali quote sono <strong>impostate</strong> e quali <strong>calcolate</strong>. Le modalità anteriori includono:</p>
@@ -396,7 +392,7 @@
 
         <h3>Modificare una quota</h3>
         <ol class="steps">
-          <li>Apri <strong>Geometria telaio</strong> dal dock.</li>
+          <li>Apri <strong>Dimensioni primarie</strong> dalla barra componenti.</li>
           <li>Scegli la modalità di riferimento, se necessario.</li>
           <li>Modifica un campo. Il campo può avere un lucchetto: <strong>bloccato</strong> significa che il valore è calcolato o protetto; <strong>sbloccato</strong> significa che è una quota impostata.</li>
           <li>Conferma con <kbd>Invio</kbd> o esci dal campo. L’anteprima si aggiorna con l’ultima risposta valida del motore.</li>
@@ -465,7 +461,7 @@
 
       <section id="trasmissione" aria-labelledby="trasmissione-title">
         <h2 id="trasmissione-title" tabindex="-1">Trasmissione</h2>
-        <p>La trasmissione si aggiunge e si configura sotto il disegno, nella sezione <strong>Trasmissione</strong>. La palette <strong>Trasmissione</strong> del dock completa il montaggio con pedivelle, deragliatori, pedali, scarpe e tacchette.</p>
+        <p>La trasmissione si aggiunge e si configura sotto il disegno, nella sezione <strong>Trasmissione</strong>. La palette <strong>Trasmissione</strong> della barra componenti completa il montaggio con pedivelle, deragliatori, pedali, scarpe e tacchette.</p>
 
         <h3>Aggiungere la trasmissione</h3>
         <ol class="steps">
@@ -582,7 +578,7 @@
         <p>Il primo caricamento scarica il WebAssembly ed è più pesante degli altri file. Attendi, poi usa <strong>Riprova</strong> accanto allo stato. Verifica di aver aperto il bundle via HTTP e che il server serva <code>.wasm</code> come <code>application/wasm</code>. Se il problema resta, ricarica la pagina e controlla la console del browser.</p>
 
         <h3>Non trovo il wizard</h3>
-        <p>È solo nella barra del progetto, accanto a <strong>Nuovo</strong>. Il dock non ha una voce Wizard. Se il progetto non è ancora pronto, attendi che il motore sia disponibile.</p>
+        <p>È solo nella barra del progetto, accanto a <strong>Nuovo</strong>. La barra componenti non ha una voce Wizard. Se il progetto non è ancora pronto, attendi che il motore sia disponibile.</p>
 
         <h3>Non trovo il 3D</h3>
         <p>È atteso in questa edizione. Generazione 3D/CAD e archivi condivisi su relay non sono inclusi e i loro controlli non compaiono. Salva il JSON e aprilo nell’edizione self-hosted di Studio per il 3D.</p>
@@ -603,7 +599,7 @@
         <p>Non lo sono: il profilo contiene le misure della persona, l’avatar le lunghezze articolari del manichino. Leggi <a href="#profilo-avatar">Profilo condiviso e avatar</a>. Non c’è conversione automatica.</p>
 
         <h3>Layout stretto o zoom</h3>
-        <p>Sotto 761&nbsp;px Studio mostra una palette per volta e il dock resta raggiungibile. Se qualcosa non entra, chiudi le palette non necessarie e usa il selettore. La guida è progettata per non scorrere in orizzontale a 390&nbsp;px e supporta lo zoom del testo.</p>
+        <p>Sotto 761&nbsp;px Studio mostra una palette per volta e la barra componenti resta raggiungibile. Se qualcosa non entra, chiudi le palette non necessarie e usa il selettore. La guida è progettata per non scorrere in orizzontale a 390&nbsp;px e supporta lo zoom del testo.</p>
       </section>
 
       <section id="glossario" aria-labelledby="glossario-title">
@@ -613,7 +609,7 @@
           <div><dt>BB</dt><dd>Movimento centrale. Le quote del telaio sono spesso riferite al suo centro.</dd></div>
           <div><dt>Bundle statico</dt><dd>Cartella di file HTML, JS, CSS e WASM che funziona senza il servizio Python. Include il server Node per l’avvio locale.</dd></div>
           <div><dt>Calcolato / impostato</dt><dd>Una quota calcolata deriva dalle altre; una quota impostata è un dato che l’utente controlla. Il lucchetto indica quale delle due è attiva.</dd></div>
-          <div><dt>Dock</dt><dd>Elenco delle dieci categorie che aprono le palette.</dd></div>
+          <div><dt>Barra componenti</dt><dd>Le 18 voci che aprono le schede di Studio.</dd></div>
           <div><dt>JSON</dt><dd>Formato testuale del progetto. Si apre e si salva dal disco; è il backup portabile.</dd></div>
           <div><dt>Palette</dt><dd>Pannello flottante di una categoria. Non indica i colori del telaio: per quelli c’è <strong>Colori e decal</strong>.</dd></div>
           <div><dt>Profilo del ciclista</dt><dd>Misure del corpo e preferenza di postura salvate nel progetto, con provenienza e protocollo BikeCraft v1.</dd></div>

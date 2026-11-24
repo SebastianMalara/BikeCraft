@@ -49,8 +49,9 @@ STATIC_TOKEN = "static-demo-no-server"
 FORBIDDEN = ("/private/tmp", "/Users/", "/Volumes/", "BIKECRAFT_CORE_BINARY", "BIKECRAFT_WASM_BINDGEN")
 COMPILED = ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm")
 PRIVACY_FILES = ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json")
-GUIDE_FILES = ("guide.html", "guide.css", "guide.js")
-GUIDE_META = {"page": "guide.html", "language": "it", "privacy_page": "privacy.html"}
+GUIDE_LANGUAGES = ("it", "en", "de", "es", "fr", "pt")
+GUIDE_FILES = ("guide.html", "guide.css", "guide.js", *(f"guide-{lang}.html" for lang in GUIDE_LANGUAGES if lang != "it"))
+GUIDE_META = {"page": "guide.html", "language": "it", "languages": list(GUIDE_LANGUAGES), "privacy_page": "privacy.html"}
 EDITION = "online"
 VERSION_FORMAT = "bikecraft-online-version-v1"
 # Host modules loaded on demand by the adapter (static_demo/ -> bundle root).
@@ -438,7 +439,7 @@ Incluso
 - Studi tandem, long john, longtail e motore/batteria: calcolo 2D, file dello
   studio salvato e riaperto. Studio beam: apertura e verifica del documento.
 - Export disegno SVG/PDF/DXF e immagini prodotti dal browser.
-- Guida utente in italiano (guide.html) e pagina Privacy.
+- Guida utente in sei lingue (guide.html) e pagina Privacy.
 
 Non incluso (controlli assenti, non pulsanti che falliscono)
 -----------------------------------------------------------

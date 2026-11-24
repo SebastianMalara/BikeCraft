@@ -926,3 +926,6 @@ pre code {
     font-size: 0.8em;
   }
 }
+
+.quick-guide { max-width: 48rem; margin-inline: auto; padding: 1.5rem; }
+.quick-guide section { margin-block: 2rem; }

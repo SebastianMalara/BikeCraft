@@ -191,7 +191,7 @@ def test_bundle_contains_guide_manifest_metadata_and_links():
     assert 'href="guide.css"' in guide
     assert 'src="guide.js"' in guide
     manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["guide"] == {"page": "guide.html", "language": "it", "privacy_page": "privacy.html"}
+    assert manifest["guide"] == {"page": "guide.html", "language": "it", "languages": ["it", "en", "de", "es", "fr", "pt"], "privacy_page": "privacy.html"}
     listed = {row["path"] for row in manifest["files"]}
     assert set(GUIDE_FILES) <= listed
     assert "index.html" in listed

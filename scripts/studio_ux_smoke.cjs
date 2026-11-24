@@ -2768,7 +2768,7 @@ async function exerciseRider(page) {
   await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
   await openPanel(page,'panel-drivetrain','Enter');
   const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
-  await entry.press('Enter');
+  await page.locator('#open-rider-view').press('Enter');
   const phase = dialog.getByRole('slider',{name:'Fase pedivella destra'});
   const torso = dialog.getByRole('slider',{name:'Inclinazione busto'});
   await page.waitForFunction(() => document.activeElement?.id === 'rider-phase');
@@ -2804,7 +2804,7 @@ async function exerciseRider(page) {
   assert.equal(applied.document.rider.torso_deg,41);
   assert.deepEqual(applied.document.drivetrain,bike.document.drivetrain);
   await close.press('Enter');
-  await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
+  await page.waitForFunction(() => document.activeElement?.id === 'open-rider-view');
   assert.deepEqual((await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'))).document,bike.document);
   await editAndReadPreview(page, () => page.locator('#redo-edit').press('Enter'));
   const [file] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);

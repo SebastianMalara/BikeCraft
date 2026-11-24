@@ -303,7 +303,7 @@ export function bindRider({
       show(data);
       // Move focus into the study only when the user just opened the panel; another control may own it.
       const active = document.activeElement;
-      if (first && data.status === "ready" && (active === document.body || active === summary || active === viewEntry)) phase.focus();
+      if (first && opener === viewEntry && data.status === "ready" && (active === document.body || active === summary || active === viewEntry)) phase.focus();
     } catch (error) {
       if (revision === ticket && dialog.open) {
         get("result").hidden = true;
