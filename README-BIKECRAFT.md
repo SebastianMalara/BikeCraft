@@ -76,7 +76,7 @@ Studio, CLI e MCP condividono lo schema e il calcolo geometrico. L’editor usa 
 
 Il preset Albarda Custom M usa 88 mm di BB drop, 426 mm di carro, due foderi curvi senza yoke, piantone curvo con foro di studio da 31,6 mm, scatola con inviluppo T47-68 e due tubi Spirit HSS da catalogo. Il modello geometrico serve per iterare sulla disposizione dei tubi. Forcellini, sgolature, filettatura, ovalizzazioni, guide, attacchi e interferenze con i componenti reali richiedono un incremento di modellazione.
 
-L’interfaccia è un’implementazione indipendente. Il flusso di riferimento è stato ricavato dalla guida pubblica di BikeCAD e dall’osservazione della sua finestra. Le quote dei tubi provengono dal catalogo Columbus, con riferimenti di pagina. Per una distribuzione open source occorre definire la licenza del codice BikeCraft e separare gli asset MOOSE e le fonti di terzi.
+L’interfaccia è un’implementazione indipendente. Il flusso di riferimento è stato ricavato dalla guida pubblica di BikeCAD e dall’osservazione della sua finestra. Le quote dei tubi provengono dal catalogo Columbus, con riferimenti di pagina. Il codice originale BikeCraft è distribuito con doppia licenza MIT OR Apache-2.0. Le condizioni di cataloghi, modelli, font e dipendenze sono descritte nell’[inventario delle licenze](docs/deploy/licenses.md).
 
 ## Cosa funziona
 

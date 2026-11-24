@@ -8,7 +8,7 @@ La colonna licenza vale per **ogni** voce della riga. MIT (inclusa MIT-0), BSD, 
 
 ## Wheel Python
 
-Risoluzione CPython macOS arm64, vincolata in `deploy/selfhost/requirements.lock`. Il manifest di rilascio elenca i nomi effettivi dei wheel per ciascun archivio. I testi e gli SBOM presenti nelle directory `*.dist-info` viaggiano nei wheel originali. Hatchling, pytest, toolchain Rust e Playwright sono strumenti del builder.
+Risoluzione CPython per macOS arm64 e Linux arm64/x86_64, vincolata in `deploy/selfhost/requirements.lock`. Il manifest di rilascio elenca i nomi effettivi dei wheel per ciascun archivio. I testi e gli SBOM presenti nelle directory `*.dist-info` viaggiano nei wheel originali. Hatchling, pytest, toolchain Rust e Playwright sono strumenti del builder.
 
 | Licenza nei METADATA | Distribuzioni e versioni |
 | --- | --- |
@@ -143,5 +143,9 @@ Le righe identificano i riferimenti presenti nel JSON. Per i produttori, l’ass
 | [dedacciai-zero-2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf) | Manufacturer catalogue cited by link; PDF not bundled |
 
 ## Immagine Docker
+
+L’immagine ufficiale Python aggiunge quattro distribuzioni a quelle installate dal wheelhouse: **pip 24.0** (MIT), **setuptools 79.0.1** (MIT), **wheel 0.46.3** (MIT), **packaging 26.4** (Apache-2.0 OR BSD-2-Clause). Queste licenze consentono la ridistribuzione con gli avvisi originali. Le copie vendorizzate da pip e setuptools mantengono le proprie licenze nelle directory del fornitore. Per identificare le versioni effettive di una base successiva: `docker compose exec studio python -m pip list`. Gli archivi offline creano il venv con il Python presente sul computer.
+
+I binari CLI e WASM includono parti della libreria standard Rust (MIT OR Apache-2.0 con avvisi separati per le componenti di terze parti). [Distribuzione e copyright di Rust 1.93.0](https://github.com/rust-lang/rust/blob/1.93.0/COPYRIGHT)
 
 Base runtime Python 3.11 (PSF-2.0 e avvisi CPython), Debian Bookworm e pacchetti di sistema per GL, GLU e OpenMP. La licenza di BikeCraft riguarda l’applicazione. Per ogni immagine il manifest registra l’ID e la dimensione, e il file `debian-<arch>.txt` registra ogni pacchetto Debian, versione e licenze dichiarate negli avvisi Debian. I testi integrali si trovano in `/usr/share/doc/<pacchetto>/copyright` e `/usr/share/common-licenses`. Alcuni testi sono in prosa. L’immagine include programmi GPL, librerie LGPL e software con eccezioni, soggetti ai rispettivi obblighi di distribuzione, avvisi e sorgenti. Verificare le condizioni per i pacchetti della base esatta prima del push. Python di sistema dell’utente, FreeCAD e SolidCraft non sono inclusi nell’archivio offline.
