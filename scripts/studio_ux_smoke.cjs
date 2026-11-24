@@ -1532,7 +1532,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   await bag.waitFor({state:'hidden'});
   await section.getByText(/Down tube · At least .* mm of clearance/).waitFor();
   await section.getByRole('button', {name:'Edit bag', exact:true}).press('Enter');
-  const bagDetails = bag.getByText('Position and outline', {exact:true});
+  const bagDetails = bag.locator('summary').and(bag.getByText('Position and outline', {exact:true}));
   await bagDetails.press('Space');
   await bag.getByLabel('Use a custom outline').press('Space');
   const vertices = bag.locator('#bag-points > li');
@@ -1565,7 +1565,7 @@ async function exerciseCargoEnglish(page, capture = "") {
   await section.getByRole('button', {name:'Configure load', exact:true}).press('Enter');
   const load = page.getByRole('dialog', {name:'Rack load'});
   await load.getByLabel('Length (mm)',{exact:true}).fill('360');
-  await load.getByText('Offset on the rack deck', {exact:true}).press('Enter');
+  await load.locator('summary').and(load.getByText('Offset on the rack deck', {exact:true})).press('Enter');
   await load.getByLabel('Left offset (mm)',{exact:true}).fill('2.5');
   const loaded = await editAndReadPreview(page, () => load.getByRole('button', {name:'Save load'}).press('Enter'));
   await load.waitFor({state:'hidden'});
@@ -1989,7 +1989,7 @@ async function exerciseCablesEnglish(page, capture = "") {
   await points.nth(1).getByLabel('X forward (mm)',{exact:true}).fill('210');
   await points.nth(1).getByLabel('Y left (mm)',{exact:true}).fill('-80.5');
   await points.nth(1).getByLabel('Z up (mm)',{exact:true}).fill('185');
-  const routeDetails = routeDialog.getByText('Diameter and bend radius', {exact:true});
+  const routeDetails = routeDialog.locator('summary').and(routeDialog.getByText('Diameter and bend radius', {exact:true}));
   await routeDetails.press('Enter');
   const diameter = routeDialog.getByLabel('Diameter (mm)', {exact:true});
   await diameter.fill('7');
@@ -2314,7 +2314,7 @@ async function exerciseAccessoriesEnglish(page) {
 
   await section.getByRole('button',{name:'Configure rack'}).press('Enter');
   const rack = page.getByRole('dialog',{name:'Rear rack'});
-  const details = rack.getByText('Mounts, stays and tilt',{exact:true});
+  const details = rack.locator('summary').and(rack.getByText('Mounts, stays and tilt', {exact:true}));
   const saveRack = rack.getByRole('button',{name:'Save rack'});
   await details.press('Enter');
   const rods = rack.getByLabel('Stay diameter (mm)',{exact:true});
