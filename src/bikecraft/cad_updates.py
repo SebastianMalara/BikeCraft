@@ -232,6 +232,9 @@ async def _populate_sketch(call, chunk, existing):
             if len(curves)!=1: raise CadUpdateError(f'Circle entity mapping failed: {name}')
             aliases[f'c{circle_count}']=curves[0]
         elif op=='sketch.slot.center_to_center':
+            # Only the perimeter is fixed by the plan. created.curves also
+            # includes a construction centre line in newer SolidCraft versions.
+            curves=result.get('curves',curves)
             if len(curves)!=4 or sum(c.startswith('l') for c in curves)!=2 or sum(c.startswith('a') for c in curves)!=2:
                 raise CadUpdateError(f'Slot entity mapping failed: {name}')
             for curve in curves:
