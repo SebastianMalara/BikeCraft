@@ -1057,3 +1057,14 @@ dialog p { color: var(--muted); }
     white-space: normal; line-height: 1.15;
   }
 }
+
+#rider-profile-fields .body-field {
+  grid-template-columns: minmax(0, 1fr) 67px 24px;
+  gap: 4px;
+}
+#rider-profile-fields .body-field input { min-height: 28px; }
+#panel-accessories #accessories-panel > h3 { margin-bottom: 3px; }
+dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) 66px 23px; align-items: center; gap: 4px;
+  grid-column: 1/-1;
+}
