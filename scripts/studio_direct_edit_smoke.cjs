@@ -138,6 +138,7 @@ async function run(browser,width,height) {
     await shot("piega-rimossa");
     const topology=JSON.parse(await fs.readFile(path.resolve(__dirname,"../examples/mixte-hosted-joint-study.json")));
     topology.topology.joints.push({id:"libero",position_mm:[80,20,240]});
+    topology.rear_triangle.bridges={chain_bridge:{from_dropout_mm:340,diameter_mm:14,wall_mm:1}};
     await open(topology);
     await drag("joint:libero",4,2);
     await drag("joint:mixte-left",4,2);
@@ -147,6 +148,8 @@ async function run(browser,width,height) {
     await drag("bb:drive",0,2);
     await drag("stay:chain_drive:start",1,2);
     await drag("stay:chain_drive:end",1,2);
+    await drag("bridge:chain_bridge:end",3,0);
+    await drag("bridge:chain_bridge:start",3,0);
     await shot("pianta");
     const addAndRemove=async (selector,id,dx,dy)=>{
       const el=page.locator(selector).first();
@@ -158,6 +161,7 @@ async function run(browser,width,height) {
       await next(()=>card.locator("[data-bend-remove]").first().click());
     };
     await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,1);
+    await addAndRemove('#drawing [data-rear-part="chain_bridge"]',"chain_bridge",2,0);
     await open(baseline);
     if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
     await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);

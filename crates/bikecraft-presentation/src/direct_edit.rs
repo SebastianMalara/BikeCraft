@@ -167,6 +167,31 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
             );
         }
     }
+    for (id, bridge) in g["rear_triangle"]["bridges"]
+        .as_object()
+        .into_iter()
+        .flatten()
+    {
+        let declared = &geometry["rear_triangle"]["bridges"][id];
+        let station = [
+            "from_dropout_mm",
+            "axle_to_center_xz_mm",
+            "axle_to_hole_face_xz_mm",
+        ]
+        .into_iter()
+        .find(|k| declared[k].is_number());
+        if let Some(station) = station {
+            // The drive-side joint has its own offset. The opposite joint
+            // follows whichever placement dimension the document declares.
+            for (end, field) in [("start", "drive_offset_mm"), ("end", station)] {
+                add(
+                    format!("bridge:{id}:{end}"),
+                    p(&bridge[format!("{end}_mm")]),
+                    vec![format!("rear_triangle/bridges/{id}/{field}")],
+                );
+            }
+        }
+    }
     super::tube_bend::handles(spec, g, side, &mut add);
     Ok(nodes)
 }

@@ -19,6 +19,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (!key.includes("/")) return label(key) || text("geometry.field."+key);
     const last=key.split("/").at(-1);
     if (last==="fraction") return directText("station");
+    if (last==="from_dropout_mm" || last.startsWith("axle_to_")) return directText("station");
     if (last==="rise_mm") return directText("rise");
     if (["0","1","2"].includes(last)) return ["X","Y","Z"][Number(last)];
     return text("tube.offset");
@@ -29,7 +30,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const [type,part,end]=id.split(":");
     if (type==="bend") return directText("bend")+" "+(Number(end)+1)+" · "+text("shop.memberLabels."+part);
     if (type==="joint") return part;
-    const memberName=type==="stay" ? text("rear.part."+part) : part;
+    const memberName=["stay","bridge"].includes(type) ? text("rear.part."+part) : part;
     return memberName+" · "+text("cables.guide."+end);
   }
 
