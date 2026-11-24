@@ -100,6 +100,25 @@ Il compilatore mantiene il percorso con i due tratti tangenti e il raccordo circ
 | Modifica del carro da 426 a 431 mm nel nuovo nativo 0.44.1 | Build e riaperture superate, tutti e nove gli identificatori dei produttori conservati. |
 | File nativo corretto 0.44.1 trascinato nell'editor pubblico 0.47.0 | Nove corpi chiusi con gli stessi nomi. Massimo scarto sugli estremi dei corpi rispetto alla misura nativa inferiore a 4 × 10⁻¹⁵ mm. |
 
+### Riprova dei foderi con la 0.48.1 installata
+
+La CLI in `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli` e il bundle macOS dichiarano 0.48.1. Lo SHA-256 dell'eseguibile è `391d9125f9f7f8b0e7c6d1a11b9788285efbf65a0ff8ae030809a9d7071852ab`. Il connettore MCP già in esecuzione nella sessione di verifica dichiarava ancora **0.44.1** (`e151d5e`). Avviando lo stesso eseguibile installato con `mcp --headless`, sia `initialize.serverInfo.version` sia il tool MCP `version` hanno restituito **0.48.1** (commit `e5bc928`). BikeCraft avvia il server in questo modo per ogni build. La CLI e un server headless nuovo sono stati identificati prima di ciascuna serie diagnostica e di ciascuno dei 52 moduli pytest. I 145 manifest di build esaminati nella suite riportano la stessa 0.48.1 e lo stesso SHA-256.
+
+**Con CLI e MCP 0.48.1**, la build di Albarda Custom M dal compilatore originale (`c3993bf4`, due `solid.pipe`) completa tutte le verifiche. Il compilatore corretto (due `solid.sweep`) dà lo stesso risultato. In entrambi i casi ci sono nove corpi in costruzione e dopo ogni riapertura. Ciascun fodero ha un guscio chiuso e volume 21 192,7863 mm³. Per ciascuno dei due STEP, lo scarto massimo sugli estremi dei nove corpi rispetto al nativo originale è inferiore a 1,2 × 10⁻¹³ mm. Nel caso minimo a cinque comandi, la 0.48.1 riapre il tubo singolo con un guscio chiuso e volume 20 546,7689 mm³.
+
+La tabella riporta il numero di corpi chiusi dopo la lettura degli **stessi file STEP** con le tre CLI. Anche le versioni MCP dei lettori sono state controllate: la 0.24.1 espone la versione nella risposta a `initialize`; le 0.44.1 e 0.48.1 espongono anche il tool `version`.
+
+| STEP letto (piano e versione di scrittura) | Lettore 0.24.1 | Lettore 0.44.1 | Lettore 0.48.1 |
+|---|---:|---:|---:|
+| Tubo singolo `solid.pipe`, scritto con 0.44.1 | 1 | Respinto | 1 |
+| Tubo singolo `solid.pipe`, scritto con 0.48.1 | 1 | Respinto | 1 |
+| Albarda originale, scritto con 0.24.1 | 9 | 9 | 9 |
+| Albarda originale, scritto con 0.44.1 | 9 | 7 | 9 |
+| Albarda originale, scritto con 0.48.1 | 9 | 7 | 9 |
+| Albarda con sweep esplicito, scritto con 0.48.1 | 9 | 9 | 9 |
+
+Per ripetere ogni lettura, eseguire `solidcraft-cli eval --in frame.step --json-out riapertura.json` con la CLI selezionata e confrontare nome, chiusura, volume e ingombro di ciascun elemento di `bodies`. Nei due risultati a sette corpi mancano proprio `Left_chainstay_PROXY` e `Drive_chainstay_PROXY`. Il lettore 0.48.1 recupera entrambi anche dallo STEP archiviato della 0.44.1. La correzione BikeCraft mantiene leggibili dalla 0.44.1 anche i nuovi file scritti con 0.48.1.
+
 ### Ripetere la verifica Self-hosted
 
 Attivare l'ambiente Python di sviluppo dalla radice del repository. Impostare `cad_cli` sul percorso assoluto della CLI da verificare. Durante le prove l'applicazione installata è passata dalla 0.44.1 alla 0.48.1. Per completare la suite con la versione richiesta si è usata una copia della CLI dal [pacchetto ufficiale 0.44.1](https://github.com/tangency-labs/solidcraft/releases/tag/v0.44.1). Lo SHA-256 coincide con quello registrato nel manifest della prima build con l'app installata, `7733251a4cea2cce41f45140a326b594f162261c76fb4ab3b8fb29f2d6049004`.
@@ -134,6 +153,28 @@ L'assieme Albarda con ruote passa con 15 corpi. Passano i nove casi del modulo d
 | Import di componenti STEP forniti (11) | Un caso ciascuno per catalogo, portaborraccia con corridoi e import yoke, sei per il montaggio yoke (anche sull'assieme Albarda) e due per il montaggio di portaborraccia/adattatore. Il verificatore BikeCraft rifiuta l'unità prima di misurare il componente. Per esempio, nello STEP del portaborraccia il contesto geometrico 3D usa millimetri; il contesto parametrico 2D non ha `GLOBAL_UNIT_ASSIGNED_CONTEXT`. BikeCraft richiede oggi un'assegnazione in ogni contesto geometrico. [Verificatore](../../src/bikecraft/asset_verification.py) · [Montaggi yoke](../../tests/test_reference_mount.py) · [Accessori](../../tests/test_supplied_accessory.py) |
 
 Sulla 0.24.1 anche il codice precedente, estratto da `c3993bf4`, fallisce la revisione che modifica il reach e quella che porta il carro Albarda da 426 a 431 mm. In entrambi i casi `sketch.inspect` restituisce `that sketch is not evaluated (rolled back or not a sketch)`. La build da documento, le due riaperture e la migrazione del vecchio nativo Albarda alla nuova rappresentazione dei foderi sono state verificate con successo sulla 0.24.1. Per la revisione con modifica di geometria è stata verificata la 0.44.1.
+
+### Versione di riferimento per la Self-hosted 1.0
+
+**Minimo proposto per il supporto documentato: SolidCraft 0.48.1.** È la versione verificata su macOS che, fra le tre confrontate, combina la revisione nativa testata con la lettura completa anche degli STEP Albarda originali. La 0.44.1 mantiene la compatibilità con il piano corretto. La 0.24.1 mantiene la compatibilità con la build da documento e le riaperture Albarda, con i limiti di revisione descritti sopra. Il numero identifica la base di assistenza proposta; le release intermedie e i runtime Linux non sono stati qualificati dalla suite qui riportata. [Guida Self-hosted](../deploy/self-hosting.md)
+
+| Versioni CLI / MCP | Prove su Albarda Custom M | Suite CAD BikeCraft |
+|---|---|---|
+| 0.24.1 / 0.24.1 | Nove corpi con piano originale e corretto; fallisce la modifica di geometria del nativo esistente. | Verifiche mirate; suite da 52 moduli non eseguita su questa versione. |
+| 0.44.1 / 0.44.1 | Sette corpi riletti dal proprio STEP originale; nove con il piano corretto. Revisione del carro da 426 a 431 mm verificata. | 696 superati, 26 falliti, 4 saltati. |
+| **0.48.1 / 0.48.1** | **Nove corpi con entrambi i piani**, anche leggendo lo STEP originale già scritto dalla 0.44.1; superati i sei test del modulo revisioni. | **704 superati, 18 falliti, 4 saltati**. |
+
+La suite 0.48.1 è stata eseguita su BikeCraft `4b674e4` con i due opt-in SolidCraft e quello del core Rust indicati nei comandi sopra. I file JUnit delle due esecuzioni contengono gli stessi 726 identificatori, inclusi i test ordinari degli stessi 52 moduli. Tutti i 696 casi superati sulla 0.44.1 passano sulla 0.48.1. Gli stessi quattro casi saltati richiedono FreeCAD. Con CLI e MCP 0.48.1 passano i nove test dell'integrazione principale, l'assieme Albarda con ruote (15 corpi), il tandem, il Long John e le quattro configurazioni CAD Longtail (17, 16, 18 e 17 corpi).
+
+| Gruppo | Falliti 0.44.1 | Falliti 0.48.1 | Riscontro con CLI e MCP 0.48.1 |
+|---|---:|---:|---|
+| Mixte con attacchi ai foderi curvi | 1 | 0 | Tutti e 13 i corpi si riaprono; `rear_chain_left` ha un guscio chiuso e volume 20 048,02 mm³. |
+| Guaine | 2 | 0 | Sia il freno anteriore nominale sia il cambio anteriore fuori griglia rispettano il controllo di ingombro dopo il passaggio STEP. |
+| Sgolature | 10 | 6 | Passano il ponticello curvo con i due tagli, i due ponticelli con taglio ad arco e il ponticello curvo con raccordo. Falliscono ancora la topologia del tubo obliquo nel job con piantone piegato, i due tagli ovali del tubo orizzontale, il carro con forcellini, il caso dei quattro tagli ai foderi e il ponticello diritto con raccordo. |
+| Carro esplicito con flange o asole | 2 | 1 | Il test delle flange ora passa, inclusa la rimozione. Il carro con asole riapre tutti gli 11 corpi e supera la verifica iniziale. Fallisce più avanti, modificando lo sketch `rear_dropout_drive_seat_profile`. |
+| Import e montaggio di componenti STEP esterni | 11 | 11 | Persistono i rifiuti dell'unità STEP da parte di BikeCraft: catalogo (1), portaborraccia con corridoi (1), import yoke (1), montaggio yoke (6), montaggio accessori (2). Il file del portaborraccia generato dalla 0.48.1 dichiara millimetri in 3D e un contesto parametrico 2D privo di assegnazione di unità. |
+
+La revisione con asola fallita sulla 0.48.1 è stata isolata su uno sketch XY vuoto con `sketch.slot.center_to_center`, estremi `[-5,0]` e `[5,0]`, larghezza 12 mm. Sui server MCP 0.24.1, 0.44.1 e 0.48.1 il campo `curves` restituisce i quattro bordi `l1, a1, l2, a2`. Il campo `created.curves`, usato dal revisore BikeCraft, restituisce quattro curve sulla 0.24.1 e cinque sulle 0.44.1 e 0.48.1: la quinta è l'asse `centre_line`. Il revisore si aspetta quattro curve e solleva `Slot entity mapping failed`. Sulla 0.44.1 il test integrato si fermava prima, alla perdita del fodero nello STEP. [Revisore](../../src/bikecraft/cad_updates.py) · [Test del carro esplicito](../../tests/test_rear_triangle_cad.py)
 
 ### Segnalazione upstream pronta per l'invio
 
