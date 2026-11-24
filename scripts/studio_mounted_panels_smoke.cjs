@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+const fixture = path.resolve(__dirname, '../examples/mixte-mounted-assembly-study.json');
+const cards = [
+  ['wheels', 'wheel-rear-rim_bsd_mm', '[data-wheel="wheel.rear"]'],
+  ['brakes', 'brake-front-rotor_diameter_mm', '[data-brake="front"]'],
+  ['drivetrain', 'drivetrain-crank_length_mm', '[data-drivetrain="pedals"]'],
+  ['seating', 'seating-saddle_fore_aft_mm', '[data-seating="saddle"]'],
+  ['seatpost', 'seating-exposed_length_mm', '[data-seating="post"]'],
+  ['fork', 'field-fork_offset', '[data-component="fork"]'],
+  ['headset', 'field-lower_headset_stack', '[data-component="headset"]'],
+  ['stem', 'front-end-stem_length_mm', '[data-component="stem"]'],
+  ['cockpit', 'front-end-handlebar_width_mm', '[data-component="handlebar"]'],
+];
+module.exports = {fixture, cards};
+
+async function exercise(browser, width, height, directory) {
+  const page = await browser.newPage({locale:'it-IT', viewport:{width,height}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  await page.addInitScript(() => {
+    window.mountedSequence = 0;
+    document.addEventListener('bikecraft:preview', event => {
+      window.mountedDocument = event.detail.document;
+      window.mountedSequence++;
+    });
+  });
+  let sequence = 0;
+  const picture = async name => {
+    await page.screenshot({path:path.join(directory, width + '-' + String(++sequence).padStart(3,'0') + '-' + name + '.png')});
+  };
+  const edit = async (action, name) => {
+    const before = await page.evaluate(() => window.mountedSequence);
+    await action();
+    await page.waitForFunction(n => window.mountedSequence > n && !document.querySelector('#save').disabled, before);
+    await picture(name);
+  };
+  const front = id => page.locator('#panel-' + id + '.palette-front[open]');
+  const close = async () => {
+    const card = page.locator('.inspector-section.palette-front[open]');
+    if (await card.count()) {
+      await card.locator(':scope > summary').press('Enter');
+      await card.waitFor({state:'hidden'});
+      await picture('closed');
+    }
+  };
+  const open = async id => {
+    await close();
+    await page.locator('#panel-' + id + ' > summary').press('Enter');
+    await front(id).waitFor();
+    await picture(id);
+  };
+  const checkAlphabet = async root => {
+    const rows = await root.locator('input').evaluateAll(inputs => inputs.flatMap(input => {
+      const badge = input.labels[0]?.querySelector('.measure-letter');
+      if (!badge || input.disabled || input.closest('[hidden]')) return [];
+      const marks = [...input.closest('.dimension-card').querySelectorAll('[data-for]')]
+        .filter(mark => mark.dataset.for === input.id);
+      return [{id:input.id, letter:badge.textContent, marks:marks.map(mark => mark.querySelector('text').textContent)}];
+    }));
+    for (const [i, {id, letter, marks}] of rows.entries()) {
+      const expected = String.fromCharCode(65 + i % 26);
+      assert.equal(letter, (i < 26 ? '' : 'A') + expected, id);
+      assert.ok(marks.length && marks.every(mark => mark === letter), id);
+    }
+    assert.ok(rows.length);
+  };
+  const check = async (id, field) => {
+    const input = page.locator('#' + field);
+    const mark = front(id).locator(`[data-for="${field}"]:visible`);
+    await checkAlphabet(id === 'brakes' ? input.locator('xpath=ancestor::details[@id="brake-front" or @id="brake-rear"]') : front(id));
+    await mark.press('Enter');
+    assert.ok(await input.evaluate(node => node === document.activeElement));
+    await picture(field + '-focus');
+    await input.hover();
+    assert.ok(await mark.evaluate(node => node.classList.contains('measure-active')));
+    const letter = await input.evaluate(node => node.labels[0].querySelector('.measure-letter').textContent);
+    assert.equal(await mark.locator('text').textContent(), letter);
+    assert.match(letter, /^[A-Z]+$/);
+    assert.ok((await front(id).boundingBox()).width <= 420);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  };
+  try {
+    await page.goto(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
+    await page.locator('#save:enabled').waitFor();
+    const editionNote = page.locator('#static-demo-banner');
+    if (await editionNote.isVisible()) {
+      await page.screenshot({path:path.join(directory, width + '-edition-note.png')});
+      await editionNote.locator('button').press('Enter');
+      await editionNote.waitFor({state:'detached'});
+    }
+    await picture('frame');
+    await open('wheels');
+    await check('wheels','field-rear_bsd');
+    await page.locator('[data-select-wheel=front]').press('Enter');
+    await check('wheels','field-front_bsd');
+    await page.locator('[data-lock-field="front_bsd"]').press('Enter');
+    await page.waitForFunction(() => document.querySelector('#field-front_bsd').readOnly);
+    await picture('bsd-locked');
+    await close();
+    await edit(() => page.locator('#file').setInputFiles(fixture), 'assembly');
+    // Choose rear for the two wheel variants independently of the previous document.
+    await open('wheels');
+    await page.locator('[data-select-wheel=rear]').press('Enter');
+    await close();
+    for (const [id, field, geometry] of cards) {
+      await open(id);
+      await check(id, field);
+      await close();
+      await page.locator('#open-studio-tasks').press('Enter');
+      await picture('tasks-' + id);
+      const task = id === 'wheels' ? id : 'panel-' + id;
+      await page.locator(`[data-studio-task="${task}"]`).press('Enter');
+      await front(id).waitFor();
+      await picture('task-' + id);
+      await close();
+      // Pick a primitive from this projection. Tiny, overlapping parts share the
+      // hit-test area, so dispatch to the named SVG part as in the rim-brake smoke.
+      await page.locator('#drawing ' + geometry).first().dispatchEvent('click');
+      await front(id).waitFor();
+      await picture('drawing-' + id);
+      await close();
+    }
+    await open('wheels');
+    await page.locator('[data-select-wheel=front]').press('Enter');
+    await check('wheels','wheel-front-tire_height_mm');
+    await open('seating');
+    await page.locator('#seating-independent-details > summary').press('Enter');
+    await check('seating','seating-fit-z');
+    await open('seatpost');
+    await edit(() => page.locator('#seating-post_kind').selectOption('dropper'), 'dropper');
+    await check('seatpost','seating-dropper_compression_mm');
+    await open('brakes');
+    await edit(() => page.locator('#brake-front-kind').selectOption('rim'), 'rim-brake');
+    await edit(() => page.locator('#brake-front-rim-mount_family').selectOption('cantilever'), 'cantilever');
+    await check('brakes','brake-front-rim-boss_spacing_mm');
+    await open('drivetrain');
+    await page.locator('#drivetrain-advanced > summary').press('Enter');
+    await check('drivetrain', 'drivetrain-line-chainrings');
+    const chainline = page.locator('#drivetrain-line-chainrings');
+    const line = Number(await chainline.inputValue()) + 1;
+    await edit(() => chainline.fill(String(line)), 'chainline');
+    const mountedDrive = await page.evaluate(() => window.mountedDocument.drivetrain);
+    const ring = mountedDrive.selected_chainring;
+    assert.equal(mountedDrive.chainrings[ring].chainline_mm, line);
+    assert.equal(Number(await page.locator('#drivetrain-chainrings-' + ring + '-chainline_mm').inputValue()), line);
+    await page.locator('[data-l10n="mounted.driveGrid"]').press('Enter');
+    assert.ok(await page.evaluate(() => !!document.activeElement.closest('#drive-grid')));
+    await picture('drive-grid');
+    await open('stem');
+    const stem = page.locator('#front-end-stem_length_mm');
+    const original = Number(await stem.inputValue());
+    await stem.fill('1');
+    await page.locator('#front-end-stem_length_mm[aria-invalid=true]').waitFor();
+    await picture('invalid-stem');
+    await close();
+    await page.locator('#focus-invalid-geometry').press('Enter');
+    assert.ok(await stem.evaluate(node => node === document.activeElement));
+    await picture('error-focus');
+    await page.locator('#restore-geometry').press('Enter');
+    await page.locator('#save:enabled').waitFor();
+    assert.equal(Number(await stem.inputValue()), original);
+    await picture('restored-stem');
+    await edit(() => stem.fill(String(original + 5)), 'changed-stem');
+    await edit(() => page.locator('#undo-edit').press('Enter'), 'undo');
+    assert.equal(Number(await stem.inputValue()), original);
+    await edit(() => page.locator('#redo-edit').press('Enter'), 'redo');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+    const buffer = await fs.readFile(await file.path());
+    assert.equal(JSON.parse(buffer).front_end.stem_length_mm, original + 5);
+    await edit(() => page.locator('#file').setInputFiles({name:'mounted.json',mimeType:'application/json',buffer}), 'reopened');
+    assert.deepEqual(await page.evaluate(() => window.mountedDocument), JSON.parse(buffer));
+    assert.deepEqual(errors, []);
+    console.log('Mounted component cards passed at ' + width + ' × ' + height);
+  } finally {
+    await page.close();
+  }
+}
+
+async function main() {
+  const directory = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp/bikecraft-mounted';
+  await fs.mkdir(directory,{recursive:true});
+  const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
+  try {
+    for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
+  } finally {
+    await browser.close();
+  }
+}
+if (require.main === module) main().catch(error => {console.error(error); process.exitCode = 1;});

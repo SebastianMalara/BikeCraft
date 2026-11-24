@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {cards, fixture} = require('./studio_mounted_panels_smoke.cjs');
 const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const origin = new URL(url).origin;
@@ -71,6 +72,16 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
         await summary.press('Enter');
       }
       assert.equal(first.stored, null, 'first visit writes no preference');
+      await page.locator('#file').setInputFiles(fixture);
+      await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      for (const [id, field] of cards) {
+        await page.locator('#panel-' + id + ' > summary').press('Enter');
+        const mark = page.locator(`[data-for="${field}"]:visible`);
+        await mark.focus();
+        assert.ok((await mark.getAttribute('aria-label')).includes(await mark.locator('text').textContent()));
+        assert.ok((await page.locator('#panel-' + id + ' > summary').getAttribute('title')).trim());
+        await page.keyboard.press('Escape');
+      }
       await page.locator('#open-preferences').click();
       assert.equal(await page.locator('#preferences-ui-language').inputValue(), code, 'selector shows the detected language');
       await page.locator('#preferences-close').click();

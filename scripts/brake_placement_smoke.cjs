@@ -83,9 +83,9 @@ async function ux(page,label) {
  async function edit(action) {const n=await page.evaluate(()=>window.__seq);await action();await page.waitForFunction(n=>window.__seq>n,n);await page.locator('#save:enabled').waitFor();return page.evaluate(()=>window.__p);}
  const bytes=fs.readFileSync(path.join(out,'after/gravel-flat_mount-160.json'));
  await edit(()=>page.locator('#file').setInputFiles({name:'brakes.json',mimeType:'application/json',buffer:bytes}));
- await page.locator('#panel-wheels > summary').press('Enter');
- await page.locator('#brake-panel > summary').press('Enter');
- await page.locator('#brake-front > summary').press('Enter');
+ await page.locator('#panel-brakes > summary').press('Enter');
+ if (!await page.locator('#brake-front').evaluate(el=>el.open)) await page.locator('#brake-front > summary').press('Enter');
+ await page.locator('#brake-front').getByText('Quote disco e attacco',{exact:true}).press('Enter');
  const auto=page.locator('#brake-front-automatic');const angle=page.locator('#brake-front-caliper_angle_deg');
  assert.equal(await auto.isChecked(),true);assert.equal(await angle.isDisabled(),true);
  const original=await page.evaluate(()=>window.__p.brakes.sides.front.caliper_angle_deg);
@@ -104,7 +104,7 @@ async function ux(page,label) {
  p=await edit(()=>page.locator('#file').setInputFiles({name:'saved.json',mimeType:'application/json',buffer:saved}));
  assert.equal(p.brakes.sides.front.placement,'automatic');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await page.locator('#panel-wheels').screenshot({path:path.join(out,`studio-${label}.png`)});
+ await page.locator('#panel-brakes').screenshot({path:path.join(out,`studio-${label}.png`)});
  assert.deepEqual(errors,[]);
 }
 (async()=>{

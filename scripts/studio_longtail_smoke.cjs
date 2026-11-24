@@ -57,7 +57,7 @@ async function exercise(page, label, files) {
   const start = await read(page);
 
   // Topologia is first in the dock; frame presets and studies are separate groups.
-  assert.equal(await page.locator('#inspector-launchers > .launcher-slot').first().locator(':scope > details').getAttribute('id'), 'panel-topology');
+  assert.equal(await page.locator('#inspector-launchers > .launcher-group > .launcher-slot').first().locator(':scope > details').getAttribute('id'), 'panel-topology');
   await openTopology(page);
   const order = await page.evaluate(() => {
     const presets = document.querySelector('#topology-presets'), studies = document.querySelector('#topology-studies');

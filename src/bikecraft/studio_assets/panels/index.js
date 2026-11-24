@@ -2,16 +2,32 @@ import {accessories} from "./accessories.js";
 import {loads} from "./loads.js";
 import {rider} from "./rider.js";
 import {project} from "./project.js";
+import {wheels} from "./wheels.js";
+import {brakes} from "./brakes.js";
+import {drivetrain} from "./drivetrain.js";
+import {saddle} from "./saddle.js";
+import {seatpost} from "./seatpost.js";
+import {fork} from "./fork.js";
+import {headset} from "./headset.js";
+import {stem} from "./stem.js";
 import {primary} from "./primary.js";
 import {handlebar} from "./handlebar.js";
 
-export {primary, handlebar};
+export {primary};
 
 // Each delivery adds one import and one entry here. A definition replaces its
 // temporary route by public palette ID, without changing the dock or saved layouts.
 const definitions = new Map([
   primary,
   handlebar,
+  wheels,
+  brakes,
+  drivetrain,
+  saddle,
+  seatpost,
+  fork,
+  headset,
+  stem,
   accessories,
   loads,
   rider,
@@ -33,16 +49,16 @@ export const panelGroups = [
     slot("chain-stays", "chain-stays", {copy: "strip.chainStays", hint: null, owner: "panel-tubes", route: "#configure-rear-triangle"}),
   ]},
   {copy: "strip.cockpitSeating", panels: [
-    slot("fork", "fork", {copy: "front.fork", hint: null, owner: "panel-cockpit", route: '[data-select-front-end="fork"]'}),
-    slot("headset", "headset", {copy: "front.headset", caption: "strip.headset", hint: null, owner: "panel-cockpit", route: '[data-select-front-end="headset"]'}),
-    slot("stem", "stem", {copy: "front.stem", hint: null, owner: "panel-cockpit", route: '[data-select-front-end="stem"]'}),
+    slot("fork", "fork"),
+    slot("headset", "headset", {caption: "strip.headset"}),
+    slot("stem", "stem"),
     slot("cockpit", "cockpit"), slot("seating", "saddle"),
-    slot("seatpost", "seatpost", {copy: "equipment.post", caption: "strip.seatpost", hint: null, owner: "panel-seating", route: '[data-select-seating="post"]'}),
+    slot("seatpost", "seatpost", {caption: "strip.seatpost"}),
   ]},
   {copy: "strip.runningGear", panels: [
-    slot("wheels", "wheel", {copy: "drawingLayers.group.wheels", hint: "panel.wheelsHint"}),
-    slot("drivetrain", "drivetrain"),
-    slot("brakes", "brakes", {copy: "brake.panel", hint: null, owner: "panel-wheels", route: "#brake-panel > summary"}),
+    slot("wheels", "wheel"),
+    slot("drivetrain", "drivetrain", {caption: "panel.drivetrain"}),
+    slot("brakes", "brakes"),
   ]},
   {copy: "strip.equipmentProject", panels: [
     slot("accessories", "bottle", {caption: "drawingLayers.group.accessories"}),

@@ -1,8 +1,8 @@
 # Schede componenti di Studio
 
-La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. **Dimensioni primarie** e **Manubrio** hanno lo schema quotato. Manubrio riunisce per ora piega, attacco, serie sterzo e forcella. A telaio nudo espone le quote della forcella e il comando per montare l’avantreno. In un assieme mostra i campi della parte selezionata e del tipo di piega effettivo.
+La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. Dimensioni primarie illustra le quote del telaio. Manubrio adatta lo schema al tipo di piega. Forcella, Serie sterzo, Attacco, Sella, Reggisella, Ruote, Freni e Pedivelle e trasmissione hanno ciascuna un ingresso, uno schema e un editor propri. A telaio nudo le quote disponibili della forcella e delle ruote restano modificabili dalle rispettive schede.
 
-Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. I sette ingressi temporanei (due foderi, forcella, serie sterzo, attacco, reggisella e freni) contengono un pulsante che porta ai controlli nella scheda attuale. L’inventario sotto assegna loro una destinazione per il lavoro successivo. Topologia e telai speciali, Masse e carichi e Tubi e costruzione conservano compiti distinti, tra cui gli studi su documenti separati e le lavorazioni.
+Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. In attesa dei moduli Telaio, i due ingressi Foderi aprono l’editor del carro in Tubi e costruzione. Topologia e telai speciali e Tubi e costruzione conservano i propri controlli.
 
 ## Come aggiungere una scheda
 
@@ -29,7 +29,7 @@ Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi edito
 
 Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica la palette o il dialogo di partenza, la seconda usa ID, nome del campo o chiave del controllo. I controlli ripetuti per ruota, lato o istanza condividono il modello di riga. Le opzioni di uno stesso selettore sono un solo controllo. I dialoghi aperti dalle schede conservano applicazione, annullamento e convalida locali.
 
-**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Due lettere separate da una barra indicano variante piatta e da corsa. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
+**P** indica il percorso primario e **A** il dettaglio avanzato o lo studio su richiesta. Per Dimensioni primarie si assume la modalità iniziale reach/stack, carro diretto e abbassamento BB. Ogni modalità promuove le proprie quote pilotanti e sposta le derivate in Avanzate. Le lettere indicate presuppongono tutte le quote disponibili, incluse sella e trasmissione. Quando una manca la sequenza si compatta. Più lettere separate da una barra indicano varianti diverse. Per la piega si leggono nell’ordine piatta / da corsa. Per i componenti montati sono riportate le lettere osservate a telaio nudo e su assiemi equipaggiati. «Variabile» indica una quota dipendente dalla configurazione selezionata (per esempio la minuteria del freno a pattino). La numerazione dei freni riparte da A per ciascun lato. Per il manubrio la priorità è riferita alla parte e alla variante selezionate. Un trattino indica l’assenza di lettera in questo incremento. Per accessori, masse e ciclista la tabella indica la sequenza con tutti i campi disponibili. Ogni dialogo ricomincia da A. La variante di attacco, la presenza di tacchette e i dati disponibili determinano le lettere visibili. Le colonne lettera e schema descrivono ciò che è implementato; la priorità delle schede successive è una proposta editoriale.
 
 ### Dimensioni primarie
 
@@ -77,7 +77,7 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-cockpit` | `attach-front-end` | Aggiungi forcella e cockpit | P | — | — |
-| `panel-cockpit` | `[data-select-front-end="handlebar"]` | Manubrio | P | — | — |
+| Barra | `#panel-cockpit > summary` | Manubrio | P | — | — |
 | `panel-cockpit` | `front-end-handlebar_kind` | Tipo di manubrio | P | — | — |
 | `panel-cockpit` | `front-end-handlebar_width_mm` | Larghezza (mm) | P | A | Sì |
 | `panel-cockpit` | `front-end-handlebar_sweep_deg` | Inclinazione all’indietro (°) | P | B | Sì |
@@ -127,7 +127,7 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-cockpit` | `[data-select-front-end="stem"]` | Attacco | P | — | — |
+| Barra | `#panel-stem > summary` | Attacco | P | — | — |
 | `panel-cockpit` | `front-end-stem_length_mm` | Lunghezza centro-centro (mm) | P | A | Sì |
 | `panel-cockpit` | `front-end-stem_angle_deg` | Angolo (°) | P | B | Sì |
 | `panel-cockpit` | `front-end-stem_clamp_height_mm` | Altezza morsetto cannotto (mm) | P | C | Sì |
@@ -138,26 +138,26 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-cockpit` | `[data-select-front-end="headset"]` | Serie sterzo | P | — | — |
+| Barra | `#panel-headset > summary` | Serie sterzo | P | — | — |
 | `panel-cockpit` | `front-end-upper_headset_stack_mm` | Stack superiore (mm) | P | A | Sì |
 | `panel-cockpit` | `front-end-spacer_stack_mm` | Distanziali (mm) | P | B | Sì |
-| `panel-cockpit` | `field-lower_headset_stack` | Stack serie sterzo inferiore (mm) | P | C | Sì |
+| `panel-cockpit` | `field-lower_headset_stack` | Stack serie sterzo inferiore (mm) | P | A / C | Sì |
 | `panel-cockpit` | `[data-lock-field="lower_headset_stack"]` | Blocca Stack serie sterzo inferiore | P | — | — |
 
 ### Forcella
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-cockpit` | `[data-select-front-end="fork"]` | Forcella | P | — | — |
-| `panel-cockpit` | `front-end-steerer_diameter_mm` | Ø cannotto (mm) | P | D | Sì |
-| `panel-cockpit` | `front-end-fork_blade_diameter_mm` | Ø steli (mm) | P | E | Sì |
-| `panel-cockpit` | `front-end-fork_hub_old_mm` | Battuta mozzo (mm) | P | F | Sì |
+| Barra | `#panel-fork > summary` | Forcella | P | — | — |
+| `panel-cockpit` | `front-end-steerer_diameter_mm` | Ø cannotto (mm) | P | C | Sì |
+| `panel-cockpit` | `front-end-fork_blade_diameter_mm` | Ø steli (mm) | P | D | Sì |
+| `panel-cockpit` | `front-end-fork_hub_old_mm` | Battuta mozzo (mm) | P | E | Sì |
 | `panel-cockpit` | `front.axleFit` | Accoppiamento asse e mozzo | A | — | — |
-| `panel-cockpit` | `front-end-fork_axle_diameter_mm` | Ø asse forcella (mm) | A | G | Sì |
+| `panel-cockpit` | `front-end-fork_axle_diameter_mm` | Ø asse forcella (mm) | A | F | Sì |
 | `panel-cockpit` | `front.suspensionSummary` | Tipo e sospensione | A | — | — |
 | `panel-cockpit` | `front-end-fork-type` | Tipo di forcella | A | — | — |
-| `panel-cockpit` | `front-end-fork-travel_mm` | Corsa totale (mm) | A | H | Sì |
-| `panel-cockpit` | `front-end-fork-compression_mm` | Compressione / sag (mm) | A | I | Sì |
+| `panel-cockpit` | `front-end-fork-travel_mm` | Corsa totale (mm) | A | G | Sì |
+| `panel-cockpit` | `front-end-fork-compression_mm` | Compressione / sag (mm) | A | H | Sì |
 | `panel-cockpit` | `open-fork-travel` | Analizza tutta la corsa | A | — | — |
 | `panel-cockpit` | `field-fork_length` | Asse-corona (mm) | P | A | Sì |
 | `panel-cockpit` | `[data-lock-field="fork_length"]` | Blocca Asse-corona | P | — | — |
@@ -582,40 +582,40 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-wheels` | `field-front_bsd` | BSD anteriore (mm) · ruota | P | — | — |
+| `panel-wheels` | `field-front_bsd` | BSD anteriore (mm) · ruota | P | A | Sì |
 | `panel-wheels` | `[data-lock-field="front_bsd"]` | Blocca BSD anteriore | A | — | — |
-| `panel-wheels` | `field-rear_bsd` | BSD posteriore (mm) · ruota | P | — | — |
+| `panel-wheels` | `field-rear_bsd` | BSD posteriore (mm) · ruota | P | A | Sì |
 | `panel-wheels` | `[data-lock-field="rear_bsd"]` | Blocca BSD posteriore | A | — | — |
-| `panel-wheels` | `field-front_tire_height` | Gomma ant. (h) (mm) · ruota | P | — | — |
+| `panel-wheels` | `field-front_tire_height` | Gomma ant. (h) (mm) · ruota | P | B | Sì |
 | `panel-wheels` | `[data-lock-field="front_tire_height"]` | Blocca Gomma ant. (h) | A | — | — |
-| `panel-wheels` | `field-rear_tire_height` | Gomma post. (h) (mm) · ruota | P | — | — |
+| `panel-wheels` | `field-rear_tire_height` | Gomma post. (h) (mm) · ruota | P | B | Sì |
 | `panel-wheels` | `[data-lock-field="rear_tire_height"]` | Blocca Gomma post. (h) | A | — | — |
-| `panel-wheels` | `field-rear_tire_width` | Larghezza gomma (mm) · ruota | P | — | — |
+| `panel-wheels` | `field-rear_tire_width` | Larghezza gomma (mm) · ruota | P | C | Sì |
 | `panel-wheels` | `[data-lock-field="rear_tire_width"]` | Blocca Larghezza gomma | A | — | — |
 | `panel-wheels` | `[data-select-wheel="front"]` | Ruota anteriore | P | — | — |
 | `panel-wheels` | `[data-select-wheel="rear"]` | Ruota posteriore | P | — | — |
 | `panel-wheels · front` | `wheel.visibility` | Mostra nel disegno | A | — | — |
-| `panel-wheels · front` | `wheel.tire_bsd_mm` | BSD gomma | A | — | — |
-| `panel-wheels · front` | `wheel.rim_bsd_mm` | BSD cerchio | P | — | — |
-| `panel-wheels · front` | `wheel.tire_height_mm` | Altezza gomma | P | — | — |
-| `panel-wheels · front` | `wheel.tire_width_mm` | Larghezza gomma | P | — | — |
-| `panel-wheels · front` | `wheel.rim_internal_width_mm` | Canale cerchio | A | — | — |
-| `panel-wheels · front` | `wheel.rim_width_mm` | Larghezza cerchio | A | — | — |
-| `panel-wheels · front` | `wheel.rim_depth_mm` | Altezza profilo cerchio | A | — | — |
-| `panel-wheels · front` | `wheel.hub_old_mm` | OLD mozzo | A | — | — |
-| `panel-wheels · front` | `wheel.hub_diameter_mm` | Diametro mozzo | A | — | — |
-| `panel-wheels · front` | `wheel.axle_diameter_mm` | Diametro asse | A | — | — |
+| `panel-wheels · front` | `wheel-front-tire_bsd_mm` | BSD gomma | A | D | Sì |
+| `panel-wheels · front` | `wheel-front-rim_bsd_mm` | BSD cerchio | P | A | Sì |
+| `panel-wheels · front` | `wheel-front-tire_height_mm` | Altezza gomma | P | B | Sì |
+| `panel-wheels · front` | `wheel-front-tire_width_mm` | Larghezza gomma | P | C | Sì |
+| `panel-wheels · front` | `wheel-front-rim_internal_width_mm` | Canale cerchio | A | E | Sì |
+| `panel-wheels · front` | `wheel-front-rim_width_mm` | Larghezza cerchio | A | F | Sì |
+| `panel-wheels · front` | `wheel-front-rim_depth_mm` | Altezza profilo cerchio | A | G | Sì |
+| `panel-wheels · front` | `wheel-front-hub_old_mm` | OLD mozzo | A | H | Sì |
+| `panel-wheels · front` | `wheel-front-hub_diameter_mm` | Diametro mozzo | A | I | Sì |
+| `panel-wheels · front` | `wheel-front-axle_diameter_mm` | Diametro asse | A | J | Sì |
 | `panel-wheels · rear` | `wheel.visibility` | Mostra nel disegno | A | — | — |
-| `panel-wheels · rear` | `wheel.tire_bsd_mm` | BSD gomma | A | — | — |
-| `panel-wheels · rear` | `wheel.rim_bsd_mm` | BSD cerchio | P | — | — |
-| `panel-wheels · rear` | `wheel.tire_height_mm` | Altezza gomma | P | — | — |
-| `panel-wheels · rear` | `wheel.tire_width_mm` | Larghezza gomma | P | — | — |
-| `panel-wheels · rear` | `wheel.rim_internal_width_mm` | Canale cerchio | A | — | — |
-| `panel-wheels · rear` | `wheel.rim_width_mm` | Larghezza cerchio | A | — | — |
-| `panel-wheels · rear` | `wheel.rim_depth_mm` | Altezza profilo cerchio | A | — | — |
-| `panel-wheels · rear` | `wheel.hub_old_mm` | OLD mozzo | A | — | — |
-| `panel-wheels · rear` | `wheel.hub_diameter_mm` | Diametro mozzo | A | — | — |
-| `panel-wheels · rear` | `wheel.axle_diameter_mm` | Diametro asse | A | — | — |
+| `panel-wheels · rear` | `wheel-rear-tire_bsd_mm` | BSD gomma | A | D | Sì |
+| `panel-wheels · rear` | `wheel-rear-rim_bsd_mm` | BSD cerchio | P | A | Sì |
+| `panel-wheels · rear` | `wheel-rear-tire_height_mm` | Altezza gomma | P | B | Sì |
+| `panel-wheels · rear` | `wheel-rear-tire_width_mm` | Larghezza gomma | P | C | Sì |
+| `panel-wheels · rear` | `wheel-rear-rim_internal_width_mm` | Canale cerchio | A | E | Sì |
+| `panel-wheels · rear` | `wheel-rear-rim_width_mm` | Larghezza cerchio | A | F | Sì |
+| `panel-wheels · rear` | `wheel-rear-rim_depth_mm` | Altezza profilo cerchio | A | G | Sì |
+| `panel-wheels · rear` | `wheel-rear-hub_old_mm` | OLD mozzo | A | H | Sì |
+| `panel-wheels · rear` | `wheel-rear-hub_diameter_mm` | Diametro mozzo | A | I | Sì |
+| `panel-wheels · rear` | `wheel-rear-axle_diameter_mm` | Diametro asse | A | J | Sì |
 
 ### Freni
 
@@ -625,123 +625,124 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-wheels` | `brake.front` | Anteriore | A | — | — |
 | `panel-wheels` | `brake-front-kind` | Tipo freno | P | — | — |
 | `panel-wheels` | `brake-front-automatic` | Segui attacco su forcella o fodero | A | — | — |
-| `panel-wheels` | `brake-front-rotor_diameter_mm` | Diametro disco (mm) | P | — | — |
-| `panel-wheels` | `brake-front-caliper_angle_deg` | Angolo pinza (°) | A | — | — |
+| `panel-wheels` | `brake-front-rotor_diameter_mm` | Diametro disco (mm) | P | A | Sì |
+| `panel-wheels` | `brake-front-caliper_angle_deg` | Angolo pinza (°) | A | B | Sì |
 | `panel-wheels` | `brake-front-mount_family` | Tipo attacco | P | — | — |
 | `panel-wheels` | `brake-front-adapter` | Adattatore | A | — | — |
 | `panel-wheels` | `brake.discDimensions` | Quote disco e attacco | A | — | — |
-| `panel-wheels` | `brake-front-rotor_thickness_mm` | Spessore disco (mm) | A | — | — |
-| `panel-wheels` | `brake-front-track_width_mm` | Larghezza pista (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rotor_inset_mm` | Disco dal lato sinistro mozzo (mm) | A | — | — |
-| `panel-wheels` | `brake-front-mount_inset_mm` | Attacco dal lato sinistro mozzo (mm) | A | — | — |
-| `panel-wheels` | `brake-front-mount_radius_mm` | Distanza asse–attacco (mm) | A | — | — |
+| `panel-wheels` | `brake-front-rotor_thickness_mm` | Spessore disco (mm) | A | C | Sì |
+| `panel-wheels` | `brake-front-track_width_mm` | Larghezza pista (mm) | A | D | Sì |
+| `panel-wheels` | `brake-front-rotor_inset_mm` | Disco dal lato sinistro mozzo (mm) | A | E | Sì |
+| `panel-wheels` | `brake-front-mount_inset_mm` | Attacco dal lato sinistro mozzo (mm) | A | F | Sì |
+| `panel-wheels` | `brake-front-mount_radius_mm` | Distanza asse–attacco (mm) | A | G | Sì |
 | `panel-wheels` | `brake.caliperEnvelope` | Inviluppo pinza generico | A | — | — |
-| `panel-wheels` | `brake-front-radial_length_mm` | Estensione radiale | A | — | — |
-| `panel-wheels` | `brake-front-cheek_thickness_mm` | Spessore laterale guancia | A | — | — |
-| `panel-wheels` | `brake-front-tangential_width_mm` | Larghezza tangenziale | A | — | — |
+| `panel-wheels` | `brake-front-radial_length_mm` | Estensione radiale | A | H | Sì |
+| `panel-wheels` | `brake-front-cheek_thickness_mm` | Spessore laterale guancia | A | I | Sì |
+| `panel-wheels` | `brake-front-tangential_width_mm` | Larghezza tangenziale | A | J | Sì |
 | `panel-wheels` | `brake-front-rim-mount_family` | Fissaggio del freno a pattino | A | — | — |
-| `panel-wheels` | `brake-front-rim-mount_radius_mm` | Distanza radiale asse–attacco (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rim-pad_drop_mm` | Pattino sotto la sede tallone (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rim-boss_spacing_mm` | Interasse perni (mm) | A | — | — |
+| `panel-wheels` | `brake-front-rim-mount_radius_mm` | Distanza radiale asse–attacco (mm) | P | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-pad_drop_mm` | Pattino sotto la sede tallone (mm) | P | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-boss_spacing_mm` | Interasse perni (mm) | P | Variabile | Sì |
 | `panel-wheels` | `brake.padDimensions` | Quote pattini e orientamento | A | — | — |
-| `panel-wheels` | `brake-front-rim-angle_deg` | Angolo sul cerchio (°) | A | — | — |
-| `panel-wheels` | `brake-front-rim-mount_setback_mm` | Offset tangenziale attacco (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rim-pad_gap_mm` | Distanza laterale pattino–cerchio (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rim-pad_height_mm` | Altezza pattino (mm) | A | — | — |
-| `panel-wheels` | `brake-front-rim-pad_length_mm` | Lunghezza pattino (mm) | A | — | — |
+| `panel-wheels` | `brake-front-rim-angle_deg` | Angolo sul cerchio (°) | A | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-mount_setback_mm` | Offset tangenziale attacco (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-pad_gap_mm` | Distanza laterale pattino–cerchio (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-pad_height_mm` | Altezza pattino (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-front-rim-pad_length_mm` | Lunghezza pattino (mm) | A | Variabile | Sì |
 | `panel-wheels` | `brake-toggle-front` | Aggiungi freno anteriore | P | — | — |
 | `panel-wheels` | `brake.rear` | Posteriore | A | — | — |
 | `panel-wheels` | `brake-rear-kind` | Tipo freno | P | — | — |
 | `panel-wheels` | `brake-rear-automatic` | Segui attacco su forcella o fodero | A | — | — |
-| `panel-wheels` | `brake-rear-rotor_diameter_mm` | Diametro disco (mm) | P | — | — |
-| `panel-wheels` | `brake-rear-caliper_angle_deg` | Angolo pinza (°) | A | — | — |
+| `panel-wheels` | `brake-rear-rotor_diameter_mm` | Diametro disco (mm) | P | A | Sì |
+| `panel-wheels` | `brake-rear-caliper_angle_deg` | Angolo pinza (°) | A | B | Sì |
 | `panel-wheels` | `brake-rear-mount_family` | Tipo attacco | P | — | — |
 | `panel-wheels` | `brake-rear-adapter` | Adattatore | A | — | — |
-| `panel-wheels` | `brake-rear-rotor_thickness_mm` | Spessore disco (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-track_width_mm` | Larghezza pista (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rotor_inset_mm` | Disco dal lato sinistro mozzo (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-mount_inset_mm` | Attacco dal lato sinistro mozzo (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-mount_radius_mm` | Distanza asse–attacco (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-radial_length_mm` | Estensione radiale | A | — | — |
-| `panel-wheels` | `brake-rear-cheek_thickness_mm` | Spessore laterale guancia | A | — | — |
-| `panel-wheels` | `brake-rear-tangential_width_mm` | Larghezza tangenziale | A | — | — |
+| `panel-wheels` | `brake-rear-rotor_thickness_mm` | Spessore disco (mm) | A | C | Sì |
+| `panel-wheels` | `brake-rear-track_width_mm` | Larghezza pista (mm) | A | D | Sì |
+| `panel-wheels` | `brake-rear-rotor_inset_mm` | Disco dal lato sinistro mozzo (mm) | A | E | Sì |
+| `panel-wheels` | `brake-rear-mount_inset_mm` | Attacco dal lato sinistro mozzo (mm) | A | F | Sì |
+| `panel-wheels` | `brake-rear-mount_radius_mm` | Distanza asse–attacco (mm) | A | G | Sì |
+| `panel-wheels` | `brake-rear-radial_length_mm` | Estensione radiale | A | H | Sì |
+| `panel-wheels` | `brake-rear-cheek_thickness_mm` | Spessore laterale guancia | A | I | Sì |
+| `panel-wheels` | `brake-rear-tangential_width_mm` | Larghezza tangenziale | A | J | Sì |
 | `panel-wheels` | `brake-rear-rim-mount_family` | Fissaggio del freno a pattino | A | — | — |
-| `panel-wheels` | `brake-rear-rim-mount_radius_mm` | Distanza radiale asse–attacco (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-pad_drop_mm` | Pattino sotto la sede tallone (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-boss_spacing_mm` | Interasse perni (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-angle_deg` | Angolo sul cerchio (°) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-mount_setback_mm` | Offset tangenziale attacco (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-pad_gap_mm` | Distanza laterale pattino–cerchio (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-pad_height_mm` | Altezza pattino (mm) | A | — | — |
-| `panel-wheels` | `brake-rear-rim-pad_length_mm` | Lunghezza pattino (mm) | A | — | — |
+| `panel-wheels` | `brake-rear-rim-mount_radius_mm` | Distanza radiale asse–attacco (mm) | P | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-pad_drop_mm` | Pattino sotto la sede tallone (mm) | P | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-boss_spacing_mm` | Interasse perni (mm) | P | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-angle_deg` | Angolo sul cerchio (°) | A | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-mount_setback_mm` | Offset tangenziale attacco (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-pad_gap_mm` | Distanza laterale pattino–cerchio (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-pad_height_mm` | Altezza pattino (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-rear-rim-pad_length_mm` | Lunghezza pattino (mm) | A | Variabile | Sì |
 | `panel-wheels` | `brake.bridge` | Montaggio sul ponticello | A | — | — |
 | `panel-wheels` | `brake.rearReference` | Riferimento del freno posteriore | A | — | — |
 | `panel-wheels` | `brake.face` | Faccia del freno | A | — | — |
 | `panel-wheels` | `brake.hardware` | Quote misurate di perno e dado | A | — | — |
-| `panel-wheels` | `brake.studDiameter` | Diametro perno (mm) | A | — | — |
-| `panel-wheels` | `brake.studLength` | Perno dalla faccia del freno (mm) | A | — | — |
-| `panel-wheels` | `brake.studThread` | Filetto dal capo del perno (mm) | A | — | — |
-| `panel-wheels` | `brake.nutHead` | Diametro testa del dado (mm) | A | — | — |
-| `panel-wheels` | `brake.nutBarrel` | Diametro corpo del dado (mm) | A | — | — |
-| `panel-wheels` | `brake.nutLength` | Corpo del dado dal piano di appoggio (mm) | A | — | — |
-| `panel-wheels` | `brake.nutThread` | Filetto utile dall’imbocco del dado (mm) | A | — | — |
-| `panel-wheels` | `brake.minEngagement` | Presa minima richiesta (mm) | A | — | — |
+| `panel-wheels` | `brake-stud_diameter_mm` | Diametro perno (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-stud_length_mm` | Perno dalla faccia del freno (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-stud_threaded_length_mm` | Filetto dal capo del perno (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-nut_head_diameter_mm` | Diametro testa del dado (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-nut_barrel_diameter_mm` | Diametro corpo del dado (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-nut_barrel_length_mm` | Corpo del dado dal piano di appoggio (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-nut_thread_depth_mm` | Filetto utile dall’imbocco del dado (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-min_engagement_mm` | Presa minima richiesta (mm) | A | Variabile | Sì |
 | `panel-wheels` | `brake.blindDepth` | Profondità fino al fondo cieco (mm, se noto) | A | — | — |
 | `panel-wheels` | `brake.nutShape` | Forma 3D del dado | A | — | — |
 | `panel-wheels` | `brake.boreType` | Tipo di foro nel dado | A | — | — |
-| `panel-wheels` | `brake.headHeight` | Altezza testa (mm) | A | — | — |
-| `panel-wheels` | `brake.boreDiameter` | Diametro interno del dado (mm) | A | — | — |
+| `panel-wheels` | `brake-head_height_mm` | Altezza testa (mm) | A | Variabile | Sì |
+| `panel-wheels` | `brake-bore_diameter_mm` | Diametro interno del dado (mm) | A | Variabile | Sì |
 | `panel-wheels` | `brake.applyHardware` | Applica quote perno e dado | A | — | — |
 | `panel-wheels` | `brake.clearHardware` | Rimuovi quote | A | — | — |
 | `panel-wheels` | `brake-toggle-rear` | Aggiungi freno posteriore | P | — | — |
 | `panel-wheels` | `brake-toggle-front` | Rimuovi freno anteriore | P | — | — |
 | `panel-wheels` | `brake-toggle-rear` | Rimuovi freno posteriore | P | — | — |
+| `panel-brakes` | `brake-nut_bore_depth_mm` | Profondità fino al fondo cieco (mm, se noto) | A | Variabile | Sì |
 
 ### Sella
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
 | `panel-seating` | `attach-seating` | Aggiungi sella e reggisella | P | — | — |
-| `panel-seating` | `[data-select-seating="saddle"]` | Sella | P | — | — |
-| `panel-seating · seating-saddle` | `seating-saddle_fore_aft_mm` | Posizione longitudinale (mm) | P | — | — |
-| `panel-seating · seating-saddle` | `seating-saddle_tilt_deg` | Inclinazione (°) | P | — | — |
+| Barra | `#panel-seating > summary` | Sella | P | — | — |
+| `panel-seating · seating-saddle` | `seating-saddle_fore_aft_mm` | Posizione longitudinale (mm) | P | A | Sì |
+| `panel-seating · seating-saddle` | `seating-saddle_tilt_deg` | Inclinazione (°) | P | B | Sì |
 | `panel-seating · seating-saddle` | `seat.saddleAdvanced` | Dimensioni e rotaie della sella | A | — | — |
-| `panel-seating · seating-saddle` | `seating-saddle_length_mm` | Lunghezza sella (mm) | A | — | — |
-| `panel-seating · seating-saddle` | `seating-saddle_width_mm` | Larghezza sella (mm) | A | — | — |
-| `panel-seating · seating-saddle` | `seating-saddle_thickness_mm` | Spessore sella (mm) | A | — | — |
-| `panel-seating · seating-saddle` | `seating-rail_to_top_mm` | Distanza rotaie–sommità (mm) | A | — | — |
+| `panel-seating · seating-saddle` | `seating-saddle_length_mm` | Lunghezza sella (mm) | A | C | Sì |
+| `panel-seating · seating-saddle` | `seating-saddle_width_mm` | Larghezza sella (mm) | A | D | Sì |
+| `panel-seating · seating-saddle` | `seating-saddle_thickness_mm` | Spessore sella (mm) | A | E | Sì |
+| `panel-seating · seating-saddle` | `seating-rail_to_top_mm` | Distanza rotaie–sommità (mm) | A | F | Sì |
 | `panel-seating` | `seat.independentTitle` | Riferimento sella indipendente | A | — | — |
-| `panel-seating` | `seating-fit-x` | Origine X (mm) | A | — | — |
-| `panel-seating` | `seating-fit-y` | Origine Y (mm) | A | — | — |
-| `panel-seating` | `seating-fit-z` | Origine Z (mm) | A | — | — |
+| `panel-seating` | `seating-fit-x` | Origine X (mm) | A | Variabile | Sì |
+| `panel-seating` | `seating-fit-y` | Origine Y (mm) | A | Variabile | Sì |
+| `panel-seating` | `seating-fit-z` | Origine Z (mm) | A | Variabile | Sì |
 | `panel-seating` | `seating-fit-ax` | Direzione X | A | — | — |
 | `panel-seating` | `seating-fit-az` | Direzione Z | A | — | — |
 | `panel-seating` | `seating-fit-apply` | Usa riferimento indipendente | A | — | — |
 | `panel-seating` | `seating-fit-restore` | Ripristina riferimento del piantone | A | — | — |
-| `panel-seating` | `seating-position-height` | Altezza radiale da BB (mm) | P | — | — |
-| `panel-seating` | `seating-position-x` | X (mm) | P | — | — |
-| `panel-seating` | `seating-position-z` | Z (mm) | P | — | — |
+| `panel-seating` | `seating-position-height` | Altezza radiale da BB (mm) | P | Variabile | Sì |
+| `panel-seating` | `seating-position-x` | X (mm) | P | Variabile | Sì |
+| `panel-seating` | `seating-position-z` | Z (mm) | P | Variabile | Sì |
 | `panel-seating` | `equipment.saddleControls` | Quote pilotanti e riferimento | A | — | — |
 | `panel-seating` | `seating-position-mode` | Imposta la posizione tramite | A | — | — |
 | `panel-seating` | `equipment.saddleReference` | Riferimento sulla sella | A | — | — |
-| `panel-seating` | `seating-saddle_reference_offset_x_mm` | Offset X locale (mm) | A | — | — |
-| `panel-seating` | `seating-saddle_reference_offset_z_mm` | Offset Z locale (mm) | A | — | — |
+| `panel-seating` | `seating-saddle_reference_offset_x_mm` | Offset X locale (mm) | A | G | Sì |
+| `panel-seating` | `seating-saddle_reference_offset_z_mm` | Offset Z locale (mm) | A | H | Sì |
 
 ### Reggisella
 
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
-| `panel-seating` | `[data-select-seating="post"]` | Reggisella | P | — | — |
+| Barra | `#panel-seatpost > summary` | Reggisella | P | — | — |
 | `panel-seating · seating-post` | `seating-post_kind` | Tipo di reggisella | P | — | — |
-| `panel-seating · seating-post` | `seating-exposed_length_mm` | Lunghezza esposta (mm) | P | — | — |
-| `panel-seating · seating-post` | `seating-post_setback_mm` | Arretramento morsetto (mm) | P | — | — |
-| `panel-seating · seating-post` | `seating-dropper_compression_mm` | Compressione (mm) | P | — | — |
+| `panel-seating · seating-post` | `seating-exposed_length_mm` | Lunghezza esposta (mm) | P | A | Sì |
+| `panel-seating · seating-post` | `seating-post_setback_mm` | Arretramento morsetto (mm) | P | B | Sì |
+| `panel-seating · seating-post` | `seating-dropper_compression_mm` | Compressione (mm) | P | Variabile | Sì |
 | `panel-seating · seating-post` | `seat.postAdvanced` | Inserimento e dimensioni del reggisella | A | — | — |
-| `panel-seating · seating-post` | `seating-post_diameter_mm` | Ø reggisella (mm) | P | — | — |
-| `panel-seating · seating-post` | `seating-dropper_travel_mm` | Corsa (mm) | A | — | — |
-| `panel-seating · seating-post` | `seating-insertion_mm` | Inserimento (mm) | A | — | — |
-| `panel-seating · seating-post` | `seating-minimum_insertion_mm` | Inserimento minimo (mm) | A | — | — |
-| `panel-seating · seating-post` | `seating-free_insertion_depth_mm` | Profondità libera (mm) | A | — | — |
+| `panel-seating · seating-post` | `seating-post_diameter_mm` | Ø reggisella (mm) | P | C | Sì |
+| `panel-seating · seating-post` | `seating-dropper_travel_mm` | Corsa (mm) | A | Variabile | Sì |
+| `panel-seating · seating-post` | `seating-insertion_mm` | Inserimento (mm) | A | D | Sì |
+| `panel-seating · seating-post` | `seating-minimum_insertion_mm` | Inserimento minimo (mm) | A | E | Sì |
+| `panel-seating · seating-post` | `seating-free_insertion_depth_mm` | Profondità libera (mm) | A | F | Sì |
 
 ### Pedivelle e trasmissione
 
@@ -750,46 +751,46 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `panel-drivetrain` | `[data-select-drivetrain="pedals"]` | Pedali | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="rear-derailleur"]` | Cambio posteriore | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="front-derailleur"]` | Cambio anteriore | P | — | — |
-| `panel-drivetrain` | `drivetrain-crank_length_mm` | Lunghezza pedivella (mm) | P | — | — |
-| `panel-drivetrain` | `drivetrain-q_factor_mm` | Fattore Q (mm) | P | — | — |
+| `panel-drivetrain` | `drivetrain-crank_length_mm` | Lunghezza pedivella (mm) | P | A | Sì |
+| `panel-drivetrain` | `drivetrain-q_factor_mm` | Fattore Q (mm) | P | B | Sì |
 | `panel-drivetrain` | `drivetrain-cadence_rpm` | Cadenza (giri/min) | P | — | — |
 | `panel-drivetrain` | `drive.rearDerailleurTitle` | Deragliatore posteriore | A | — | — |
 | `panel-drivetrain` | `rear-derailleur-type` | Deragliatore nel progetto | A | — | — |
-| `panel-drivetrain` | `rear-derailleur-pitch_gap_mm` | Distanza fra cerchi primitivi (mm) | A | — | — |
-| `panel-drivetrain` | `rear-derailleur-cage_length_mm` | Interasse pulegge (mm) | A | — | — |
-| `panel-drivetrain` | `rear-derailleur-cage_angle_deg` | Inclinazione gabbia (°) | A | — | — |
+| `panel-drivetrain` | `rear-derailleur-pitch_gap_mm` | Distanza fra cerchi primitivi (mm) | A | Variabile | Sì |
+| `panel-drivetrain` | `rear-derailleur-cage_length_mm` | Interasse pulegge (mm) | A | Variabile | Sì |
+| `panel-drivetrain` | `rear-derailleur-cage_angle_deg` | Inclinazione gabbia (°) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive.pulleys` | Posizione e denti delle pulegge | A | — | — |
-| `panel-drivetrain` | `rear-derailleur-guide_angle_deg` | Inclinazione puleggia superiore (°) | A | — | — |
+| `panel-drivetrain` | `rear-derailleur-guide_angle_deg` | Inclinazione puleggia superiore (°) | A | Variabile | Sì |
 | `panel-drivetrain` | `rear-derailleur-guide_teeth` | Denti puleggia superiore | A | — | — |
 | `panel-drivetrain` | `rear-derailleur-tension_teeth` | Denti puleggia inferiore | A | — | — |
 | `panel-drivetrain` | `drive.frontDerailleurTitle` | Deragliatore anteriore | A | — | — |
 | `panel-drivetrain` | `front-derailleur-family` | Tipo di attacco anteriore | A | — | — |
-| `panel-drivetrain` | `front-derailleur-mount_height_mm` | Altezza attacco dal BB (mm) | A | — | — |
-| `panel-drivetrain` | `front-derailleur-direct_spacing_mm` | Interasse verticale degli appoggi (mm) | A | — | — |
+| `panel-drivetrain` | `front-derailleur-mount_height_mm` | Altezza attacco dal BB (mm) | A | Variabile | Sì |
+| `panel-drivetrain` | `front-derailleur-direct_spacing_mm` | Interasse verticale degli appoggi (mm) | A | Variabile | Sì |
 | `panel-drivetrain` | `front-derailleur-cage` | Gabbia anteriore | A | — | — |
-| `panel-drivetrain` | `front-derailleur-pitch_gap_mm` | Distanza radiale dal cerchio primitivo (mm) | A | — | — |
+| `panel-drivetrain` | `front-derailleur-pitch_gap_mm` | Distanza radiale dal cerchio primitivo (mm) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive.cageDimensions` | Posa e dimensioni della gabbia | A | — | — |
 | `panel-drivetrain` | `front-derailleur-swing` | Movimento fra corone | A | — | — |
-| `panel-drivetrain` | `front-derailleur-cage_length_mm` | Lunghezza gabbia (mm) | A | — | — |
-| `panel-drivetrain` | `front-derailleur-cage_width_mm` | Larghezza interna gabbia (mm) | A | — | — |
-| `panel-drivetrain` | `front-derailleur-cage_angle_deg` | Angolo radiale verso il retro (°) | A | — | — |
-| `panel-drivetrain` | `front-derailleur-cage_yaw_deg` | Rotazione laterale gabbia (°) | A | — | — |
+| `panel-drivetrain` | `front-derailleur-cage_length_mm` | Lunghezza gabbia (mm) | A | Variabile | Sì |
+| `panel-drivetrain` | `front-derailleur-cage_width_mm` | Larghezza interna gabbia (mm) | A | Variabile | Sì |
+| `panel-drivetrain` | `front-derailleur-cage_angle_deg` | Angolo radiale verso il retro (°) | A | Variabile | Sì |
+| `panel-drivetrain` | `front-derailleur-cage_yaw_deg` | Rotazione laterale gabbia (°) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive.pedals` | Pedali | A | — | — |
 | `panel-drivetrain` | `drive.pedalDimensions` | Dimensioni dei pedali | A | — | — |
-| `panel-drivetrain` | `drivetrain-pedal_length_mm` | Lunghezza pedale (mm) | A | — | — |
-| `panel-drivetrain` | `drivetrain-pedal_width_mm` | Larghezza pedale (mm) | A | — | — |
-| `panel-drivetrain` | `drivetrain-pedal_thickness_mm` | Spessore pedale (mm) | A | — | — |
+| `panel-drivetrain` | `drivetrain-pedal_length_mm` | Lunghezza pedale (mm) | A | D | Sì |
+| `panel-drivetrain` | `drivetrain-pedal_width_mm` | Larghezza pedale (mm) | A | E | Sì |
+| `panel-drivetrain` | `drivetrain-pedal_thickness_mm` | Spessore pedale (mm) | A | F | Sì |
 | `panel-drivetrain` | `sizing.title` | Catena e cinghia | A | — | — |
 | `panel-drivetrain` | `drive-sizing-mode` | Tipo di trasmissione per il calcolo | A | — | — |
 | `panel-drivetrain` | `drive-sizing-extra` | Coppie di maglie aggiuntive | A | — | — |
-| `panel-drivetrain` | `drive-sizing-pitch` | Passo cinghia (mm) | A | — | — |
+| `panel-drivetrain` | `drive-sizing-pitch` | Passo cinghia (mm) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive-sizing-teeth` | Lunghezze disponibili (denti, separate da virgole) | A | — | — |
 | `panel-drivetrain` | `drive.advanced` | Dimensioni e linea catena | A | — | — |
-| `panel-drivetrain` | `drivetrain-crank_phase_deg` | Fase pedivella destra (°) | P | — | — |
-| `panel-drivetrain` | `drivetrain-crank_arm_width_mm` | Larghezza braccio (mm) | A | — | — |
-| `panel-drivetrain` | `drivetrain-crank_arm_thickness_mm` | Spessore braccio (mm) | A | — | — |
-| `panel-drivetrain` | `drivetrain-spindle_diameter_mm` | Ø perno (mm) | A | — | — |
-| `panel-drivetrain` | `drivetrain-chain_pitch_mm` | Passo catena (mm) | A | — | — |
+| `panel-drivetrain` | `drivetrain-crank_phase_deg` | Fase pedivella destra (°) | P | C | Sì |
+| `panel-drivetrain` | `drivetrain-crank_arm_width_mm` | Larghezza braccio (mm) | A | G | Sì |
+| `panel-drivetrain` | `drivetrain-crank_arm_thickness_mm` | Spessore braccio (mm) | A | H | Sì |
+| `panel-drivetrain` | `drivetrain-spindle_diameter_mm` | Ø perno (mm) | A | I | Sì |
+| `panel-drivetrain` | `drivetrain-chain_pitch_mm` | Passo catena (mm) | A | J | Sì |
 | `panel-drivetrain` | `drive.table` | Tabella rapporti e sviluppo | A | — | — |
 | `panel-drivetrain` | `special.power.entry` | Motore e gearbox | A | — | — |
 | `panel-drivetrain` | `open-power-unit` | Studia gruppo e batteria | A | — | — |
@@ -828,6 +829,8 @@ Ogni sottosezione indica la scheda di destinazione. La prima colonna identifica 
 | `power-unit-dialog` | `power.clearances` | Intervalli di distanza | A | — | — |
 | `power-unit-dialog` | `power-unit-close` | Chiudi | A | — | — |
 | `power-unit-dialog` | `power-unit-export` | Scarica parametri JSON | A | — | — |
+| `panel-drivetrain` | `drivetrain-line-chainrings` | Linea catena corona attiva (mm) | A | K | Sì |
+| `panel-drivetrain` | `drivetrain-line-cassette` | Linea catena pignone attivo (mm) | A | L | Sì |
 
 ### Borracce e accessori
 

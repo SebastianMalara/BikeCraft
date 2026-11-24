@@ -1,3 +1,4 @@
+import {mountedMessages} from "./mounted-messages.js";
 import {equipmentMessages} from "./equipment-messages.js";
 
 // Panel fragments use message ID -> {it, en, de, es, fr, pt}. Contributions
@@ -18,4 +19,5 @@ const navigationMessages = {
 export const panelMessages = {
   ...navigationMessages,
   ...equipmentMessages,
+  ...mountedMessages,
 };

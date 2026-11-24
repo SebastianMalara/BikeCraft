@@ -89,6 +89,7 @@ function bridgeEditor(parent, edit) {
   const metric = document.createElement("p");
   metric.setAttribute("role", "status");
   const hardware = disclosure("brake.hardware");
+  hardware.id = "brake-hardware";
   const hardwareGrid = document.createElement("div");
   hardwareGrid.className = "input-grid";
   const inputs = new Map();
@@ -98,6 +99,7 @@ function bridgeEditor(parent, edit) {
     input.step = "any";
     input.min = .01;
     input.max = max;
+    input.id = "brake-" + key;
     label(hardwareGrid, title, input);
     inputs.set(key, input);
   }
@@ -106,8 +108,10 @@ function bridgeEditor(parent, edit) {
   boreDepth.step = "any";
   boreDepth.min = .01;
   boreDepth.max = 100;
+  boreDepth.id = "brake-nut_bore_depth_mm";
   const boreDepthField = label(hardwareGrid, "brake.blindDepth", boreDepth);
   const shape = disclosure("brake.nutShape");
+  shape.id = "brake-nut-shape";
   const shapeGrid = document.createElement("div");
   shapeGrid.className = "input-grid";
   const shapeKind = document.createElement("select");
@@ -122,6 +126,7 @@ function bridgeEditor(parent, edit) {
     input.step = "any";
     input.min = .01;
     input.max = 60;
+    input.id = "brake-" + key;
     label(shapeGrid,title,input);
     shapeFields.set(key,input);
   }
@@ -266,20 +271,22 @@ function bridgeEditor(parent, edit) {
 }
 
 export function bindBrakes(parent, editSide) {
-  const panel = disclosure("brake.panel");
+  const panel = document.createElement("section");
   panel.id = "brake-panel";
   const introduction = document.createElement("p");
   bindMessage(introduction, "brake.intro");
-  panel.append(introduction);
+
   const sides = {};
   for (const [side, name] of [["front", "brake.front"], ["rear", "brake.rear"]]) {
     const details = disclosure(name);
+    details.className = "brake-side";
     details.id = "brake-" + side;
     details.name = "brake-sides";
     const button = document.createElement("button");
     button.type = "button";
     button.id = "brake-toggle-" + side;
     const editor = document.createElement("div");
+    editor.id = `brake-${side}-disc-editor`;
     const grid = document.createElement("div");
     grid.className = "input-grid";
     const dimensions = disclosure("brake.discDimensions");
@@ -326,6 +333,7 @@ export function bindBrakes(parent, editSide) {
     grid.append(angleHelp);
     numbers(dimensionGrid, advanced, inputs);
     const caliperDetails = disclosure("brake.caliperEnvelope");
+    caliperDetails.id = `brake-${side}-caliper`;
     const caliperGrid = document.createElement("div");
     caliperGrid.className = "input-grid";
     numbers(caliperGrid, [["radial_length_mm", "brake.caliperRadial", 10, 50], ["cheek_thickness_mm", "brake.caliperCheek", 2, 20], ["tangential_width_mm", "brake.caliperWidth", 10, 100]], caliperInputs);
@@ -347,6 +355,7 @@ export function bindBrakes(parent, editSide) {
     metric.id = "brake-metric-" + side;
     const help = document.createElement("p");
     bindMessage(help, "brake.discHelp");
+    dimensionGrid.prepend(automaticLabel, inputs.get("caliper_angle_deg").parentElement, angleHelp, adapter.parentElement);
     dimensions.append(dimensionGrid, help);
     editor.append(grid, metric, dimensions);
     const kind = document.createElement("select");
@@ -354,6 +363,7 @@ export function bindBrakes(parent, editSide) {
     kind.add(localizedOption("brake.rim", "rim"));
     field(details, "kind", "brake.type", kind, null);
     const rimEditor = document.createElement("div");
+    rimEditor.id = `brake-${side}-rim-editor`;
     const rimGrid = document.createElement("div");
     rimGrid.className = "input-grid";
     const rimMount = document.createElement("select");
@@ -414,7 +424,9 @@ export function bindBrakes(parent, editSide) {
   const error = document.createElement("p");
   error.className = "dialog-error";
   error.hidden = true;
-  panel.append(error);
+  const notes = disclosure("diagram.advanced");
+  notes.append(introduction);
+  panel.append(error, notes);
   parent.append(panel);
   return {
     panel,
@@ -450,7 +462,7 @@ export function bindBrakes(parent, editSide) {
           alignment:text(solved.pad_rim_alignment === "overhang" ? "brake.overhang" : "brake.aligned"),
         }));
       }
-      if (resetInputs) panel.open = false;
+      if (resetInputs) sides.front.details.open = true;
     },
     changes() {
       const changes = {};
@@ -489,7 +501,6 @@ export function bindBrakes(parent, editSide) {
       error.hidden = !message;
     },
     select(side) {
-      panel.open = true;
       sides[side].details.open = true;
     },
   };

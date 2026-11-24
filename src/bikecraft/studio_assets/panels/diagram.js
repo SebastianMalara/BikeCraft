@@ -80,7 +80,13 @@ export function mountDiagrams(panels, revealControl, drawing) {
     const unit = document.createElement("span");
     unit.className = "measure-unit";
     unit.textContent = control.id.endsWith("_fraction") ? "%" : /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
-    if (control.tagName !== "OUTPUT" && !caption) control.after(unit);
+    if (control.tagName !== "OUTPUT") control.after(unit);
+    if (caption) {
+      caption.classList.add("measure-caption");
+      control.removeAttribute("aria-labelledby");
+      bindAriaLabel(control, caption.dataset.l10n);
+      bindMessage(caption, caption.dataset.l10n);
+    }
     if (!caption && control.tagName !== "OUTPUT" && (row === label || row.classList.contains("body-field"))) {
       const key = label.dataset.l10n;
       bindAriaLabel(control, key);
@@ -88,7 +94,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
     }
     track(row, control);
     if (!row.contains(control)) track(control, control);
-    const entry = {row, badge, marks: [], main, name: () => caption?.dataset.l10n ?? control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    const entry = {row, badge, caption, marks: [], main, name: () => caption?.dataset.l10n ?? control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
     entries.set(control, entry);
     return entry;
   }
@@ -97,7 +103,9 @@ export function mountDiagrams(panels, revealControl, drawing) {
     if (panel.diagrams?.length) document.getElementById(panel.id).classList.add("dimension-card");
     panel.prepare?.();
     arrangeFields(panel);
-    if (panel.diagrams) scopes.add(document.getElementById(panel.id));
+    if (panel.diagrams) {
+      for (const group of panel.letterGroups ?? ["#" + panel.id]) scopes.add(document.querySelector(group));
+    }
     const select = panel.diagramSelector ? document.createElement("select") : null;
     if (select) selectors.set(select, []);
     for (const [index, spec] of (panel.diagrams ?? []).entries()) {
@@ -167,7 +175,7 @@ export function mountDiagrams(panels, revealControl, drawing) {
       if (spec.variant) svg.toggleAttribute("hidden", spec.variant !== kind);
       for (const mark of svg.querySelectorAll("[data-for]")) {
         const control = document.getElementById(mark.dataset.for);
-        mark.toggleAttribute("hidden", Boolean(control.disabled || control.hidden || control.closest(".geometry-field")?.hidden));
+        mark.toggleAttribute("hidden", Boolean(control.disabled || control.closest("[hidden]")));
       }
     }
     // Number the available fields in reading order, including collapsed disclosures.
@@ -180,13 +188,15 @@ export function mountDiagrams(panels, revealControl, drawing) {
     for (const control of scope.querySelectorAll("input, output")) {
       const entry = entries.get(control);
       if (!entry) continue;
-      const unavailable = Boolean(control.closest("[hidden]") || scope.open && control.matches(":disabled"));
+      const disabled = control.disabled || scope.open && control.matches(":disabled");
+      const unavailable = Boolean(control.closest("[hidden]") || disabled);
+      if (entry.badge.hidden !== Boolean(disabled)) entry.badge.hidden = Boolean(disabled);
       if (scope.tagName === "DIALOG" || control.tagName === "OUTPUT") {
         for (const mark of entry.marks) {
           if (mark.hasAttribute("hidden") !== unavailable) mark.toggleAttribute("hidden", unavailable);
         }
       }
-      if (control.closest("[hidden]") || scope.tagName === "DIALOG" && unavailable) {
+      if (unavailable) {
         if (entry.badge.textContent) entry.badge.textContent = "";
         continue;
       }
@@ -198,6 +208,9 @@ export function mountDiagrams(panels, revealControl, drawing) {
       if (entry.badge.textContent === letter && entry.lastName === name) continue;
       entry.badge.textContent = letter;
       entry.lastName = name;
+      if (entry.caption && control.dataset.l10nAriaLabel !== name) {
+        bindAriaLabel(control, name);
+      }
       for (const mark of entry.marks) {
         mark.querySelector("text").textContent = letter;
         bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(name)}));

@@ -27,7 +27,8 @@ export function text(id, values = {}) {
 function translateNode(node) {
   if (node.hasAttribute("data-l10n")) {
     const values = boundValues.get(node);
-    const label = text(node.getAttribute("data-l10n"), typeof values === "function" ? values() : values);
+    const message = text(node.getAttribute("data-l10n"), typeof values === "function" ? values() : values);
+    const label = node.classList.contains("measure-caption") ? message.replace(/\s*\((mm|°|%)\)\s*$/, "") : message;
     const content = [...node.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.data.trim());
     if (content) content.data = content.data.replace(/\S[\s\S]*\S|\S/, () => label);
     else if (!node.childNodes.length) node.textContent = label;

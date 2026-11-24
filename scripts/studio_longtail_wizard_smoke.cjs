@@ -137,7 +137,7 @@ async function exercise(page,label) {
   await page.waitForFunction(()=>window.longtailQA.document?.assembly_version);
   await openPanel('panel-wheels');
   await page.locator('[data-select-wheel="rear"]').click();
-  const tyre=page.locator('[data-wheel-details="rear"] label[data-l10n="wheel.tire_height_mm"] input');
+  const tyre=page.locator('#wheel-rear-tire_height_mm');
   const mounted=(await read()).document;
   await tyre.fill('70');
   await page.locator('#geometry-recovery').waitFor({state:'visible'});

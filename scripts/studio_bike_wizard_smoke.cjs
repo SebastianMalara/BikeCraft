@@ -93,10 +93,13 @@ async function exercise(page, label) {
   await page.goto(url); await ready(page);
 
   // Dock: Topologia first and no wizard entry; the wizard opens only from the toolbar, next to Nuovo.
-  const dock = await page.$$eval('#inspector-launchers > .launcher-slot', slots => slots.map(slot =>
+  const dock = await page.$$eval('#inspector-launchers > .launcher-group > .launcher-slot', slots => slots.map(slot =>
     slot.querySelector('details.inspector-section')?.id ?? slot.firstElementChild?.id ?? 'unknown'));
-  assert.deepEqual(dock, ['panel-topology', 'panel-geometry', 'panel-tubes', 'panel-wheels', 'panel-cockpit',
-    'panel-seating', 'panel-drivetrain', 'panel-mass', 'panel-rider', 'panel-project'], 'dock order');
+  assert.deepEqual(dock, [
+    'panel-topology', 'panel-geometry', 'panel-tubes', 'panel-seat-stays', 'panel-chain-stays',
+    'panel-fork', 'panel-headset', 'panel-stem', 'panel-cockpit', 'panel-seating', 'panel-seatpost',
+    'panel-wheels', 'panel-drivetrain', 'panel-brakes', 'panel-accessories', 'panel-mass', 'panel-rider', 'panel-project',
+  ], 'dock order');
   assert.equal(await page.locator('#inspector-launchers button.launcher-tile, #dock-bike-wizard').count(), 0, 'no dock wizard');
   assert.equal(await page.locator('.project .actions > #new + #open-bike-wizard').count(), 1, 'toolbar entry beside Nuovo');
 
