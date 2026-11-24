@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build BikeCraft online: the static, deployable edition of Studio.
 
-BikeCraft ships in three editions. Self-hosted and desktop run Studio against
+BikeCraft ships in two editions. Self-hosted runs Studio against
 the local Python service with MCP and the CAD toolchains. The online edition
 is this bundle: a folder of static files with no runtime Python, MCP or CAD.
 
@@ -56,7 +56,7 @@ VERSION_FORMAT = "bikecraft-online-version-v1"
 # Host modules loaded on demand by the adapter (static_demo/ -> bundle root).
 HOST_MODULES = ("host-imports.js", "host-studies.js")
 # What Studio must not offer in this edition. Keys absent here are available;
-# the self-hosted and desktop hosts send no capabilities and offer everything.
+# the self-hosted service omits these keys and provides all capabilities.
 CAPABILITIES = {"cad": False, "study_documents": True}
 # The engine runs in a module Worker and compiles WebAssembly, so the page
 # needs 'wasm-unsafe-eval' and worker-src 'self'. Nothing else leaves the origin.
@@ -408,9 +408,8 @@ def readme(commit: str, build: str) -> str:
 Commit di origine: {commit}
 Build: {build}
 
-BikeCraft ha tre edizioni. Questa e' quella online: una cartella di file
-statici, senza Python, senza MCP e senza integrazione 3D/CAD. Le edizioni
-self-hosted e desktop sono complete.
+L'edizione online esegue Studio nel browser da una cartella di file statici.
+L'edizione self-hosted include il servizio Python, MCP e la generazione 3D/CAD.
 
 Il bootstrap e' in static-demo-config.json; wizard, archivio locale,
 importazioni e studi girano nel browser con il motore WebAssembly. Nessuna

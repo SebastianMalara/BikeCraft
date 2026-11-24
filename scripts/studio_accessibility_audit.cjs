@@ -50,6 +50,10 @@ async function main() {
         await close(dialog);
       };
       await record('editor');
+      await page.locator('#panel-geometry > summary').press('Enter');
+      await page.locator('[data-for="field-reach"]').focus();
+      await record('primary-dimensions');
+      await page.keyboard.press('Escape');
       await open('#open-preferences','#preferences-dialog');
       await record('preferences');
       await page.locator('#preferences-sheet > summary').press('Enter');
@@ -59,6 +63,11 @@ async function main() {
       await recordDialog('#open-sheet','#sheet-dialog','sheet');
 
       await page.locator('#file').setInputFiles(fixture);
+      await page.locator('#panel-cockpit > summary').press('Enter');
+      await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+      await page.locator('[data-for="front-end-handlebar_width_mm"]:visible').focus();
+      await record('handlebar-dimensions');
+      await page.keyboard.press('Escape');
       const review = page.locator('#review-project-checks');
       await review.waitFor();
       await review.press('Enter');

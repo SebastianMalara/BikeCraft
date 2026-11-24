@@ -9,8 +9,8 @@
  * project.power_unit, component.validate, assembly.solve).
  *
  * Scope: these files describe the inputs of a study. Generating CAD from them
- * is not part of the online edition; the self-hosted and desktop editions
- * re-validate a study when they open it and run their own CAD preflight.
+ * is handled by the self-hosted edition, which revalidates the study on
+ * opening and runs its CAD preflight.
  */
 
 export class StudyError extends Error {

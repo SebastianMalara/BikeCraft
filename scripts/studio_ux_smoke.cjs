@@ -122,9 +122,29 @@ async function exerciseLaunchers(page, label) {
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
   // Tiles are compact: every launcher is reachable and named without opening anything.
-  for (const name of ['Geometria telaio', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Forcella e cockpit', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
+  for (const name of ['Dimensioni primarie', 'Tubi e costruzione', 'Topologia del telaio', 'Ruote e freni', 'Manubrio', 'Sella', 'Trasmissione', 'Masse e carichi', 'Ciclista', 'Progetto']) {
     assert.equal(await page.getByRole('group', {name: 'Categorie di progetto'}).locator(`${selector} > summary`).filter({hasText: name}).first().isVisible(), true, name);
   }
+  const wideLabels = page.viewportSize().width >= 950;
+  const geometryTile = page.locator('#panel-geometry > summary');
+  const checkLauncherName = async (tile, name) => {
+    const span = tile.locator(':scope > span');
+    if (wideLabels) {
+      assert.equal(await span.evaluate(el => getComputedStyle(el).clipPath), 'none');
+      const icon = await tile.locator('.icon').boundingBox(), caption = await span.boundingBox();
+      assert.ok(caption.y >= icon.y + icon.height - 1, name);
+    } else {
+      await tile.hover();
+      const tip = page.getByRole('tooltip', {name, exact:true});
+      await tip.waitFor();
+      await page.mouse.move(0, 0);
+      await tile.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      await tip.waitFor();
+    }
+  };
+  await checkLauncherName(geometryTile, 'Dimensioni primarie');
   const drawingBox = await page.locator('#drawing').boundingBox();
   const previewsBefore = await page.evaluate(() => window.__previewSequence);
 
@@ -134,6 +154,8 @@ async function exerciseLaunchers(page, label) {
   const box = await page.locator('#panel-geometry').boundingBox();
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 0.5 && box.y + box.height <= viewport.height + 0.5,
     `${label}: the panel stays inside the viewport ${JSON.stringify(box)}`);
+  assert.ok(box.width <= 420);
+  await checkLauncherName(page.locator('#panel-geometry + .slot-label'), 'Dimensioni primarie');
   assert.equal(await page.locator('#panel-geometry').evaluate((panel) => getComputedStyle(panel).position), 'fixed');
   await assertNoHorizontalOverflow(page);
   await page.screenshot({path: path.join(artifacts, `bikecraft-ux-launchers-${label}.png`)});
@@ -180,6 +202,79 @@ async function startSolidCraft(page) {
 
 // Every category panel keeps header and last control inside the viewport, even when the header wraps.
 // Real clicks open and close the panels; nothing is toggled through the DOM.
+// The registry assigns one alphabet in DOM reading order per available variant.
+async function assertDimensionAlphabet(card) {
+  const rows = await card.locator('input').evaluateAll(inputs => inputs.filter(input =>
+    !input.closest('[hidden]') && input.labels[0]?.querySelector('.measure-letter')
+  ).map(input => {
+    const letter = input.labels[0].querySelector('.measure-letter').textContent;
+    const marks = [...input.closest('.dimension-card').querySelectorAll('[data-for]')]
+      .filter(mark => mark.dataset.for === input.id);
+    return {id: input.id, letter, marks: marks.map(mark => mark.querySelector('text').textContent)};
+  }));
+  assert.ok(rows.length);
+  rows.forEach(({id, letter, marks}, index) => {
+    assert.equal(letter, String.fromCharCode(65 + index), id);
+    assert.ok(marks.length && marks.every(text => text === letter), id + ' matches its drawing');
+  });
+}
+
+async function exerciseDimensionCards(page, label) {
+  await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
+    path.resolve(__dirname, '../tests/fixtures/core_contract/v1/assembly_flat.json')));
+  const active = field => page.locator(`[data-for="${field}"]:visible`);
+  const ownsFocus = control => control.evaluate(el => el === document.activeElement);
+  await openPanel(page, 'panel-geometry', 'Enter');
+  assert.ok((await page.locator('#panel-geometry').boundingBox()).width <= 420);
+  const geometry = page.locator('#panel-geometry');
+  await assertDimensionAlphabet(geometry);
+  assert.deepEqual(await geometry.locator('.measure-letter:visible').allTextContents(), [...'ABCDEFGH']);
+  const selectedCard = page.locator('#panel-cockpit');
+  const caption = page.locator('#panel-geometry .diagram-selector select');
+  await caption.selectOption({label:'Posizione'});
+  await active('field-effective_top_tube').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#field-effective_top_tube')), true);
+  assert.equal(await page.locator('#dimensions-position-advanced').evaluate(el => el.open), true);
+  await page.locator('#field-bb_drop').hover();
+  assert.equal(await active('field-bb_drop').evaluate(el => el.classList.contains('measure-active')), true);
+  assert.equal(await page.locator('#drawing .panel-measure-active').count(), 1);
+  await active('field-bb_drop').click();
+  assert.equal(await ownsFocus(page.locator('#field-bb_drop')), true);
+  await assertNoHorizontalOverflow(page);
+  await closeOpenPanels(page);
+  await page.locator('[data-view="cockpit"]').press('Enter');
+  await page.waitForFunction(() => document.querySelector('#drawing').dataset.projection === 'cockpit');
+  const afterView = await page.evaluate(() => window.__previewSequence);
+  await openPanel(page, 'panel-cockpit', 'Enter');
+  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  await assertDimensionAlphabet(selectedCard);
+  const help = page.locator('#front-end-handlebar .component-notes');
+  assert.equal(await help.isVisible(), false);
+  await active('front-end-handlebar_width_mm').press('Space');
+  assert.equal(await ownsFocus(page.locator('#front-end-handlebar_width_mm')), true);
+  assert.equal(await page.locator('#drawing text.panel-measure-active').count(), 1);
+  await active('front-end-handlebar_clamp_diameter_mm').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#front-end-handlebar_clamp_diameter_mm')), true);
+  assert.equal(await help.isVisible(), true);
+  assert.match(await help.innerText(), /Componenti generici/);
+  for (const [part, field] of [['stem','front-end-stem_length_mm'], ['headset','front-end-spacer_stack_mm'],
+      ['fork','field-fork_offset']]) {
+    await page.locator(`[data-select-front-end="${part}"]`).press('Enter');
+    await assertDimensionAlphabet(selectedCard);
+    await active(field).press('Enter');
+    assert.equal(await ownsFocus(page.locator('#'+field)), true);
+  }
+  await page.locator('[data-select-front-end="handlebar"]').press('Enter');
+  assert.equal(await page.evaluate(() => window.__previewSequence), afterView, 'Diagram navigation must not edit the project');
+  await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
+  await assertDimensionAlphabet(selectedCard);
+  assert.equal(await active('front-end-handlebar_width_mm').count(), 0);
+  await active('front-end-drop_width_mm').press('Enter');
+  assert.equal(await ownsFocus(page.locator('#front-end-drop_width_mm')), true);
+  await assertNoHorizontalOverflow(page);
+  await page.screenshot({path:path.join(artifacts,`bikecraft-panel-drop-${label}.png`)});
+}
+
 async function exercisePanelBounds(page, label) {
   const viewport = page.viewportSize();
   for (const id of panelIds) {
@@ -2123,6 +2218,7 @@ async function exerciseFenders(page) {
   const both = await editAndReadPreview(page, () => save.press('Enter'));
   assert.equal(both.document.fenders.rear.fixed_inner_radius_mm, 320);
   await section.getByText(/Parafango posteriore · Gomma e parafango si sovrappongono/).waitFor();
+  await closeOpenPanels(page);
   const shape = page.locator('[data-fender-part="rear_shell"] polygon');
   await shape.scrollIntoViewIfNeeded();
   const target = await shape.evaluate((node) => {
@@ -2131,7 +2227,6 @@ async function exerciseFenders(page) {
     const point = new DOMPoint((a.x + b.x) / 2, (a.y + b.y) / 2).matrixTransform(node.getScreenCTM());
     return {x: point.x, y: point.y};
   });
-  await closeOpenPanels(page);
   await page.mouse.click(target.x, target.y);
   await editor.getByRole('heading', {name: 'Parafango posteriore'}).waitFor();
   await assertNoHorizontalOverflow(page);
@@ -3525,7 +3620,8 @@ async function exerciseStudioEnglish(page) {
   assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
   await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
   await page.getByRole('spinbutton',{name:'Reach (mm)',exact:true}).waitFor();
-  const modes = page.locator('#panel-geometry').getByText('Modes and calculated dimensions',{exact:true}).first();
+  const modes = page.locator('#dimensions-position-advanced > summary');
+  assert.match(await modes.innerText(), /Advanced.*Position/s);
   await modes.press('Enter');
   const driving = page.getByRole('combobox',{name:'Front driving dimensions',exact:true});
   await driving.waitFor();
@@ -8608,7 +8704,11 @@ async function exerciseRearMiters(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-curved-bridge-miter.png')});
   await buildOptions.locator('summary').press('Enter');
   await buildOptions.locator('input[value="seat_bridge_drive"]').press('Space');
-  await dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter');
+  // Closing the dialog can precede the intercepted POST. Observe this build before checking its joints.
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/build/start'),
+    dialog.getByRole('button',{name:'Genera 3D con sgolature'}).press('Enter'),
+  ]);
   await dialog.waitFor({state:'hidden'});
   assert.deepEqual(request.miter_joints, ['seat_bridge_drive','seat_bridge_left']);
   assert.equal(request.document.geometry.rear_triangle.bridges.seat_bridge.rise_mm,8);
@@ -11961,7 +12061,8 @@ async function exerciseRearWheelGap(page) {
 
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
-  const zoomStudy = process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
+  const zoomStudy = process.argv.includes('--component-panels-zoom') ? exerciseDimensionCards
+    : process.argv.includes('--boss-access-zoom') ? exerciseBossAccess
     : process.argv.includes('--power-placement-zoom') ? exercisePowerUnit
     : process.argv.includes('--power-unit-document-zoom') ? exercisePowerUnitStudyDocument
     : process.argv.includes('--cargo-zoom') ? exerciseCargo
@@ -12039,7 +12140,8 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
+    const focusedStudy = process.argv.includes('--component-panels-only') ? exerciseDimensionCards
+      : process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
       : process.argv.includes('--dropout-link-only') ? exerciseDropoutLink
@@ -12094,6 +12196,11 @@ async function run() {
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-inspector-desktop.png') });
     await openPanel(page, 'panel-geometry', 'Space');
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-controls-desktop.png') });
+    const bbMark = page.locator('#panel-geometry [data-for="field-bb_drop"]');
+    await bbMark.press('Enter');
+    assert.equal(await page.locator('#field-bb_drop').evaluate(e => e === document.activeElement), true);
+    assert.equal(await bbMark.evaluate(e => e.classList.contains('measure-active')), true);
+    assert.equal(await page.locator('#drawing [data-view-part="dimensions"].panel-measure-active').count(), 1);
     await page.locator('#panel-geometry > summary').press('Space');
     await assertNoOpenPanels(page);
     await openPanel(page, 'panel-geometry', 'Space');
@@ -12149,6 +12256,7 @@ async function run() {
     const ett = page.locator('#field-effective_top_tube');
     assert.equal(await ett.isVisible(), true);
     assert.equal(await ett.isEditable(), true);
+    await assertDimensionAlphabet(page.locator('#panel-geometry'));
     const displayedEtt = await ett.inputValue();
     assert.match(displayedEtt, /^\d+(?:\.\d{1,3})?$/);
     assert.notEqual(Number(displayedEtt), pilot.controls.effective_top_tube);
@@ -12179,8 +12287,9 @@ async function run() {
     await assertOpenPanel(page, 'panel-cockpit');
     assert.equal(await cockpitView.isEnabled(), true);
     await page.locator('[data-select-front-end="fork"]').press('Enter');
-    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
+    assert.equal(await page.locator('#front-hub-fit').isVisible(), false);
     await page.getByText('Accoppiamento asse e mozzo', {exact: true}).press('Space');
+    assert.match(await page.locator('#front-hub-fit').innerText(), /sconosciuto/);
     const axle = page.getByLabel('Ø asse forcella (mm)', { exact: true });
     const axleDiameter = mounted.document.wheels.front.axle_diameter_mm;
     await editAndReadPreview(page, () => axle.fill(String(axleDiameter)));
@@ -12345,6 +12454,7 @@ async function run() {
     updatePage.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(updatePage);
     await exerciseBuildUpdates(updatePage);
+    await updatePage.close();
     const cadPreviewPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     cadPreviewPage.on('pageerror',error=>pageErrors.push(error.message));
     await observePreview(cadPreviewPage);
@@ -12813,6 +12923,7 @@ async function run() {
     await conePage.goto(studioUrl.href);
     await waitUntilReady(conePage);
     await exerciseConicalMiter(conePage);
+    await conePage.close();
     const rearMiterPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     rearMiterPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(rearMiterPage);
@@ -13005,6 +13116,7 @@ async function run() {
     await gapPage.goto(studioUrl.href);
     await waitUntilReady(gapPage);
     await exerciseRearWheelGap(gapPage);
+    await gapPage.close();
 
     const axleSeatPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     axleSeatPage.on('pageerror',error => pageErrors.push(error.message));
@@ -13020,6 +13132,7 @@ async function run() {
     await seatingPositionPage.goto(studioUrl.href);
     await waitUntilReady(seatingPositionPage);
     await exerciseSeatingPosition(seatingPositionPage);
+    await seatingPositionPage.close();
 
     const independentSeatFitPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     independentSeatFitPage.on('pageerror', error => pageErrors.push(error.message));
@@ -13035,6 +13148,7 @@ async function run() {
     await pedalFitPage.goto(studioUrl.href);
     await waitUntilReady(pedalFitPage);
     await exercisePedalFit(pedalFitPage);
+    await pedalFitPage.close();
 
     const steeringPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     steeringPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13082,6 +13196,7 @@ async function run() {
     await pannierPage.goto(studioUrl.href);
     await waitUntilReady(pannierPage);
     await exercisePanniers(pannierPage);
+    await pannierPage.close();
 
     const massSupportPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     massSupportPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13104,6 +13219,7 @@ async function run() {
     await cargoPage.goto(studioUrl.href);
     await waitUntilReady(cargoPage);
     await exerciseCargo(cargoPage);
+    await cargoPage.close();
     const cargoEnglish = await browser.newPage({locale: 'it-IT', viewport:{width:720,height:500}});
     cargoEnglish.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cargoEnglish);
@@ -13119,6 +13235,7 @@ async function run() {
     await waitUntilReady(cablePage);
     await exerciseCables(cablePage);
     await exerciseCableSteering(cablePage);
+    await cablePage.close();
     const cableBottlePage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     cableBottlePage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(cableBottlePage);
@@ -13140,6 +13257,7 @@ async function run() {
     await rackPage.goto(studioUrl.href);
     await waitUntilReady(rackPage);
     await exerciseRack(rackPage);
+    await rackPage.close();
 
     const pumpPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     pumpPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13147,6 +13265,7 @@ async function run() {
     await pumpPage.goto(studioUrl.href);
     await waitUntilReady(pumpPage);
     await exercisePump(pumpPage);
+    await pumpPage.close();
 
     const fendersPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     fendersPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13154,6 +13273,7 @@ async function run() {
     await fendersPage.goto(studioUrl.href);
     await waitUntilReady(fendersPage);
     await exerciseFenders(fendersPage);
+    await fendersPage.close();
 
     const accessoriesPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     accessoriesPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13161,6 +13281,7 @@ async function run() {
     await accessoriesPage.goto(studioUrl.href);
     await waitUntilReady(accessoriesPage);
     await exerciseAccessories(accessoriesPage);
+    await accessoriesPage.close();
     const bossAccessPage = await browser.newPage({locale: 'it-IT', viewport:{width:390,height:844}});
     bossAccessPage.on('pageerror', error => pageErrors.push(error.message));
     await observePreview(bossAccessPage);
@@ -13182,6 +13303,7 @@ async function run() {
     await leanPage.goto(studioUrl.href);
     await waitUntilReady(leanPage);
     await exerciseLean(leanPage);
+    await leanPage.close();
 
     const sizingPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     sizingPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13189,6 +13311,7 @@ async function run() {
     await sizingPage.goto(studioUrl.href);
     await waitUntilReady(sizingPage);
     await exerciseDriveSizing(sizingPage);
+    await sizingPage.close();
 
     const derailleurPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     derailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13196,6 +13319,7 @@ async function run() {
     await derailleurPage.goto(studioUrl.href);
     await waitUntilReady(derailleurPage);
     await exerciseRearDerailleur(derailleurPage);
+    await derailleurPage.close();
 
     const frontDerailleurPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     frontDerailleurPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13203,6 +13327,7 @@ async function run() {
     await frontDerailleurPage.goto(studioUrl.href);
     await waitUntilReady(frontDerailleurPage);
     await exerciseFrontDerailleur(frontDerailleurPage);
+    await frontDerailleurPage.close();
 
     const brakePage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     brakePage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13210,6 +13335,7 @@ async function run() {
     await brakePage.goto(studioUrl.href);
     await waitUntilReady(brakePage);
     await exerciseDiscBrakes(brakePage);
+    await brakePage.close();
 
     const rimBrakePage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     rimBrakePage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13217,6 +13343,7 @@ async function run() {
     await rimBrakePage.goto(studioUrl.href);
     await waitUntilReady(rimBrakePage);
     await exerciseRimBrakes(rimBrakePage);
+    await rimBrakePage.close();
 
     const barPage = await browser.newPage({locale: 'it-IT', viewport: {width: 390, height: 844}});
     barPage.on('pageerror', (error) => pageErrors.push(error.message));
@@ -13224,6 +13351,7 @@ async function run() {
     await barPage.goto(studioUrl.href);
     await waitUntilReady(barPage);
     await exerciseHandlebarPosition(barPage);
+    await barPage.close();
 
     for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['zoom200', 720, 500]]) {
       const launcherPage = await browser.newPage({locale: 'it-IT', viewport: {width, height}});

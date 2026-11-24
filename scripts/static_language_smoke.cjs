@@ -74,13 +74,23 @@ async function main() {
     const { chromium } = playwright();
     browser = await chromium.launch({ headless: true });
 
-    for (const [locale, expected] of [["en-US", "en"], ["fr-FR", "fr"], ["de-DE", "de"], ["es-ES", "es"], ["pt-PT", "pt-PT"]]) {
+    const editions = [
+      ["it-IT", "it", "Per generare modelli 3D e CAD, usa l’edizione self-hosted."],
+      ["en-US", "en", "Use the self-hosted edition to generate 3D and CAD models."],
+      ["fr-FR", "fr", "Utilisez l’édition auto-hébergée pour générer des modèles 3D et CAO."],
+      ["de-DE", "de", "3D- und CAD-Modelle können Sie in der selbst gehosteten Edition erzeugen."],
+      ["es-ES", "es", "Usa la edición autoalojada para generar modelos 3D y CAD."],
+      ["pt-PT", "pt-PT", "Use a edição auto-hospedada para gerar modelos 3D e CAD."],
+    ];
+    for (const [locale, expected, cadNote] of editions) {
       const context = await browser.newContext({ locale });
       const page = await context.newPage();
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await waitForStudio(page);
       const language = await htmlLanguage(page);
       if (language !== expected) throw new Error(`${locale}: expected html lang ${expected}, got ${language}`);
+      const note = await page.locator("#static-demo-banner span").innerText();
+      if (!note.endsWith(cadNote)) throw new Error(`${locale}: unexpected CAD edition note: ${note}`);
       const saved = await page.evaluate(() => localStorage.getItem("bikecraft:preferences:v1"));
       if (saved !== null) throw new Error(`${locale}: first visit wrote preferences without a manual save`);
       await context.close();
@@ -128,7 +138,7 @@ async function main() {
     if (external.length) throw new Error(`Unexpected third-party requests: ${external.join(", ")}`);
     if (failures.length) throw new Error(`Browser errors: ${failures.join("; ")}`);
     console.log(`OK language smoke: ${base}`);
-    console.log("First-visit en/fr/de/es/pt; saved it override survives reload and reaches privacy.html");
+    console.log("Verified the CAD notice in all six languages and the saved Italian override after reload and on privacy.html");
     await context.close();
   } finally {
     if (browser) await browser.close().catch(() => {});

@@ -128,126 +128,6 @@
       </div>
     </section>
     <div class="workspace">
-      <section class="board" aria-label="Disegno" data-l10n-aria-label="drawing.label">
-        <div class="board-header">
-          <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
-            <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
-            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
-            <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
-            <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
-          </div>
-          <div class="actions board-actions">
-            <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
-            <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
-            <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
-            <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
-            <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
-          </div>
-        </div>
-        <p id="detached-status" role="status" aria-live="polite"></p>
-        <details id="drawing-view-tools" class="drawing-view-tools">
-          <summary data-l10n="drawing.viewTools">Inquadratura <span id="drawing-lock-indicator" hidden data-l10n="drawing.scaleLocked">· Scala bloccata</span><span id="drawing-pan-indicator" hidden data-l10n="drawing.panning"> · Spostamento</span></summary>
-          <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">
-            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled data-l10n-aria-label="drawing.zoomOut">−</button>
-            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled data-l10n-aria-label="drawing.zoomIn">+</button>
-            <button id="drawing-fit" type="button" disabled data-l10n="drawing.fit">Adatta</button>
-            <button id="drawing-pan" type="button" aria-pressed="false" disabled data-l10n="drawing.pan">Sposta vista</button>
-            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
-          </div>
-          <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
-          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
-        </details>
-        <details id="drawing-parts" class="drawing-view-tools" hidden>
-          <summary data-l10n="drawing.parts">Parti visibili</summary>
-          <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
-          <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
-          <label id="drawing-parts-separate-row" hidden>
-            <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
-            <span id="drawing-parts-separate-name" data-l10n="drawing.partsSeparate">Filtri separati per la pianta</span>
-            <small id="drawing-parts-separate-help" data-l10n="drawing.partsSeparateHelp">Questa proiezione può conservare filtri e dettagli propri.</small>
-          </label>
-          <div class="actions" role="group" aria-label="Preset di visibilità" data-l10n-aria-label="drawing.partsPresets">
-            <button id="drawing-parts-frame" type="button" disabled data-l10n="drawing.partsFrame">Telaio e forcella</button>
-            <button id="drawing-parts-reset" type="button" disabled data-l10n="drawing.partsReset">Ripristina visibilità</button>
-          </div>
-          <details class="advanced-controls">
-            <summary data-l10n="drawingLayers.defaults.title">Visibilità predefinita</summary>
-            <p data-l10n="drawingLayers.defaults.help">Salva i filtri e i dettagli delle ruote per le tre viste. Studio li applica quando apri o crei un progetto in questo browser.</p>
-            <div class="actions">
-              <button id="drawing-parts-save-defaults" type="button" disabled data-l10n="drawingLayers.defaults.save">Salva come predefinita</button>
-              <button id="drawing-parts-remove-defaults" type="button" disabled data-l10n="drawingLayers.defaults.remove">Rimuovi la predefinita</button>
-            </div>
-          </details>
-          <p id="drawing-parts-status" role="status"></p>
-          <div class="drawing-part-groups"></div>
-        </details>
-        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
-        <div class="board-caption">
-          <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
-          <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
-        </div>
-        <section id="drive-grid" class="drive-grid" aria-labelledby="drive-grid-title">
-          <h2 id="drive-grid-title" data-l10n="quickDrive.title">Trasmissione</h2>
-          <button id="attach-drivetrain" type="button" data-drive-attach disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
-          <div data-drive-body hidden>
-            <p class="drive-ratio" data-drive-ratio role="status" aria-live="polite"></p>
-            <div class="drive-bars" data-drive-bars></div>
-            <p class="drive-status" data-drive-status role="status" aria-live="polite"></p>
-            <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
-            <details class="advanced-controls drive-dimensions">
-              <summary data-l10n="driveGrid.dimensions">Quote di studio degli elementi attivi</summary>
-              <p data-l10n="driveGrid.dimensionsHelp">Linea catena, spessore, ingombro esterno e bulloni dell’ultima corona e dell’ultimo pignone selezionati. Le posizioni dei denti si cambiano solo nelle griglie.</p>
-              <fieldset id="drive-dimension-fields" class="drive-dimension-fields" disabled>
-                <div id="drivetrain-chainrings" data-drivetrain-part="crankset"><div class="drivetrain-rows"></div></div>
-                <div id="drivetrain-cassette" data-drivetrain-part="cassette"><div class="drivetrain-rows"></div></div>
-              </fieldset>
-            </details>
-            <button type="button" data-drive-more data-l10n="driveGrid.more">Pedivelle, deragliatori, pedali e altre regolazioni</button>
-          </div>
-        </section>
-        <dl class="metrics">
-          <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
-          <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
-          <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
-          <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
-          <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
-          <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
-        </dl>
-        <details id="plan-chainline" class="board-metrics-detail" hidden>
-          <summary data-l10n="planChainline.title">Linea catena in pianta</summary>
-          <div class="plan-chainline-controls">
-            <label data-l10n="planChainline.reference">Riferimento
-              <select id="plan-chainline-mode">
-                <option value="active" data-l10n="planChainline.active">Marcia attiva</option>
-                <option value="mean" data-l10n="planChainline.mean">Media delle linee catena</option>
-              </select>
-            </label>
-            <label class="choice">
-              <input id="plan-chainline-show" type="checkbox"> <span data-l10n="planChainline.show">Mostra quote nel disegno</span>
-            </label>
-          </div>
-          <dl class="metrics">
-            <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
-            <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
-            <div><dt data-l10n="planChainline.offset">Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
-          </dl>
-          <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
-        </details>
-        <details id="ground-metrics" class="board-metrics-detail">
-          <summary data-l10n="metrics.ground">Quote a terra</summary>
-          <dl class="metrics">
-            <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
-            <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
-            <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
-            <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
-            <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
-          </dl>
-          <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
-          <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
-          <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
-          <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
-        </details>
-      </section>
       <aside class="inspector" aria-labelledby="geometry-title">
         <h2 id="geometry-title" tabindex="-1" data-l10n="inspector.title">Progetta la bici</h2>
         <p data-l10n="inspector.help">Apri una sezione o seleziona una parte nel disegno.</p>
@@ -382,7 +262,6 @@
               <h3 id="front-end-title" data-l10n="equipment.mounted">Componenti montati</h3>
               <button id="attach-front-end" type="button" disabled data-l10n="equipment.attachFront">Aggiungi forcella e cockpit</button>
               <div id="front-end-details" hidden>
-                <p data-l10n="equipment.frontIntro">Componenti generici di studio. I riferimenti di posa sono espressi rispetto al movimento centrale.</p>
                 <div class="actions" id="front-end-components" aria-label="Componenti dell’avantreno" data-l10n-aria-label="equipment.frontParts"></div>
               </div>
               <p id="front-end-error" class="dialog-error" hidden></p>
@@ -645,6 +524,126 @@
           </fieldset>
         </form>
       </aside>
+      <section class="board" aria-label="Disegno" data-l10n-aria-label="drawing.label">
+        <div class="board-header">
+          <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
+            <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
+            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
+            <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
+            <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
+          </div>
+          <div class="actions board-actions">
+            <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
+            <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
+            <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
+            <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
+            <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
+          </div>
+        </div>
+        <p id="detached-status" role="status" aria-live="polite"></p>
+        <details id="drawing-view-tools" class="drawing-view-tools">
+          <summary data-l10n="drawing.viewTools">Inquadratura <span id="drawing-lock-indicator" hidden data-l10n="drawing.scaleLocked">· Scala bloccata</span><span id="drawing-pan-indicator" hidden data-l10n="drawing.panning"> · Spostamento</span></summary>
+          <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">
+            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled data-l10n-aria-label="drawing.zoomOut">−</button>
+            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled data-l10n-aria-label="drawing.zoomIn">+</button>
+            <button id="drawing-fit" type="button" disabled data-l10n="drawing.fit">Adatta</button>
+            <button id="drawing-pan" type="button" aria-pressed="false" disabled data-l10n="drawing.pan">Sposta vista</button>
+            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
+          </div>
+          <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
+          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+        </details>
+        <details id="drawing-parts" class="drawing-view-tools" hidden>
+          <summary data-l10n="drawing.parts">Parti visibili</summary>
+          <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
+          <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
+          <label id="drawing-parts-separate-row" hidden>
+            <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
+            <span id="drawing-parts-separate-name" data-l10n="drawing.partsSeparate">Filtri separati per la pianta</span>
+            <small id="drawing-parts-separate-help" data-l10n="drawing.partsSeparateHelp">Questa proiezione può conservare filtri e dettagli propri.</small>
+          </label>
+          <div class="actions" role="group" aria-label="Preset di visibilità" data-l10n-aria-label="drawing.partsPresets">
+            <button id="drawing-parts-frame" type="button" disabled data-l10n="drawing.partsFrame">Telaio e forcella</button>
+            <button id="drawing-parts-reset" type="button" disabled data-l10n="drawing.partsReset">Ripristina visibilità</button>
+          </div>
+          <details class="advanced-controls">
+            <summary data-l10n="drawingLayers.defaults.title">Visibilità predefinita</summary>
+            <p data-l10n="drawingLayers.defaults.help">Salva i filtri e i dettagli delle ruote per le tre viste. Studio li applica quando apri o crei un progetto in questo browser.</p>
+            <div class="actions">
+              <button id="drawing-parts-save-defaults" type="button" disabled data-l10n="drawingLayers.defaults.save">Salva come predefinita</button>
+              <button id="drawing-parts-remove-defaults" type="button" disabled data-l10n="drawingLayers.defaults.remove">Rimuovi la predefinita</button>
+            </div>
+          </details>
+          <p id="drawing-parts-status" role="status"></p>
+          <div class="drawing-part-groups"></div>
+        </details>
+        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <div class="board-caption">
+          <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
+          <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
+        </div>
+        <section id="drive-grid" class="drive-grid" aria-labelledby="drive-grid-title">
+          <h2 id="drive-grid-title" data-l10n="quickDrive.title">Trasmissione</h2>
+          <button id="attach-drivetrain" type="button" data-drive-attach disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
+          <div data-drive-body hidden>
+            <p class="drive-ratio" data-drive-ratio role="status" aria-live="polite"></p>
+            <div class="drive-bars" data-drive-bars></div>
+            <p class="drive-status" data-drive-status role="status" aria-live="polite"></p>
+            <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
+            <details class="advanced-controls drive-dimensions">
+              <summary data-l10n="driveGrid.dimensions">Quote di studio degli elementi attivi</summary>
+              <p data-l10n="driveGrid.dimensionsHelp">Linea catena, spessore, ingombro esterno e bulloni dell’ultima corona e dell’ultimo pignone selezionati. Le posizioni dei denti si cambiano solo nelle griglie.</p>
+              <fieldset id="drive-dimension-fields" class="drive-dimension-fields" disabled>
+                <div id="drivetrain-chainrings" data-drivetrain-part="crankset"><div class="drivetrain-rows"></div></div>
+                <div id="drivetrain-cassette" data-drivetrain-part="cassette"><div class="drivetrain-rows"></div></div>
+              </fieldset>
+            </details>
+            <button type="button" data-drive-more data-l10n="driveGrid.more">Pedivelle, deragliatori, pedali e altre regolazioni</button>
+          </div>
+        </section>
+        <dl class="metrics">
+          <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
+          <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
+          <div><dt data-l10n="metrics.chainstay">Carro diretto</dt><dd id="stay">—</dd></div>
+          <div><dt data-l10n="metrics.frontCenter">Avancentro orizzontale</dt><dd id="front-center">—</dd></div>
+          <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
+          <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
+        </dl>
+        <details id="plan-chainline" class="board-metrics-detail" hidden>
+          <summary data-l10n="planChainline.title">Linea catena in pianta</summary>
+          <div class="plan-chainline-controls">
+            <label data-l10n="planChainline.reference">Riferimento
+              <select id="plan-chainline-mode">
+                <option value="active" data-l10n="planChainline.active">Marcia attiva</option>
+                <option value="mean" data-l10n="planChainline.mean">Media delle linee catena</option>
+              </select>
+            </label>
+            <label class="choice">
+              <input id="plan-chainline-show" type="checkbox"> <span data-l10n="planChainline.show">Mostra quote nel disegno</span>
+            </label>
+          </div>
+          <dl class="metrics">
+            <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
+            <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
+            <div><dt data-l10n="planChainline.offset">Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
+          </dl>
+          <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
+        </details>
+        <details id="ground-metrics" class="board-metrics-detail">
+          <summary data-l10n="metrics.ground">Quote a terra</summary>
+          <dl class="metrics">
+            <div><dt data-l10n="metrics.trail">Avancorsa (trail)</dt><dd id="ground-trail">—</dd></div>
+            <div><dt data-l10n="metrics.standover">Altezza di scavalco</dt><dd id="ground-standover">—</dd></div>
+            <div><dt data-l10n="metrics.headAngle">Angolo sterzo effettivo</dt><dd id="ground-head-angle">—</dd></div>
+            <div><dt data-l10n="metrics.groundFront">Avancentro a terra</dt><dd id="ground-front-center">—</dd></div>
+            <div><dt data-l10n="metrics.groundRear">Carro a terra</dt><dd id="ground-rear-center">—</dd></div>
+          </dl>
+          <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
+          <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
+          <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
+          <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
+        </details>
+      </section>
     </div>
     <section id="downloads" aria-labelledby="downloads-title" tabindex="-1" hidden>
       <h2 id="downloads-title" data-l10n="build.results">Risultati 3D</h2>

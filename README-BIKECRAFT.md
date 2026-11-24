@@ -6,6 +6,8 @@ BikeCraft è un modulo Python e un server MCP per passare da geometria ciclistic
 
 Il CAD corrente MOOSE è in `Albarda/cad/master/`; i file di produzione sono in `Albarda/produzione/`. Questo modulo Python è indipendente.
 
+Per usare Studio nel browser con WebAssembly, vedi [BikeCraft Online](docs/deploy/online.md). Per i comandi CLI e MCP e gli export CAD descritti in questa guida, vedi [Self-hosted](docs/deploy/self-hosting.md).
+
 ## Direzione architetturale approvata
 
 La migrazione progressiva usa **bikecraft-core in Rust**, compilato nativamente e in **WebAssembly**, con **SolidCraft come backend CAD**. Il core nativo è integrato; CORE-03 porta calcoli e anteprima di Studio in un Worker locale ed è integrato con la [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). CORE-04 porta CLI, MCP e geometria CAD sul core nativo ed è integrato con la [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43); il server Python mantiene bootstrap, import CSV e orchestrazione CAD. [Uso e prove del core nativo](docs/specs/core-rust-native.md) · [Compilazione e verifica WASM](docs/specs/core-wasm-studio.md) · [Adapter nativi](docs/specs/core-native-adapters.md). Proa è escluso dal piano attuale. [Architettura e prove di uscita](docs/specs/bikecraft-core.md) · [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33).

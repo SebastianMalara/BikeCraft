@@ -1,17 +1,16 @@
 # BikeCraft online
 
-BikeCraft esce in tre edizioni. Questa pagina descrive quella online: che cosa
-contiene, come si costruisce e si verifica, e come si pubblica su Cloudflare.
+BikeCraft ha due edizioni. Questa pagina descrive come costruire, verificare
+e pubblicare l’edizione online su Cloudflare.
 
-| Edizione | Dove gira | Host di Studio | MCP | 3D/CAD |
-| --- | --- | --- | --- | --- |
-| **Online** | Browser, da un host di file statici | Nella pagina, con il motore WebAssembly | No | No |
-| **Self-hosted** | Macchina dell'utente, `bikecraft studio` | Servizio Python locale con motore nativo | Sì | Sì |
-| **Desktop** | Applicazione installata | Come self-hosted | Sì | Sì |
+| Online | [Self-hosted](self-hosting.md) |
+| --- | --- |
+| Studio nel browser, da un host di file statici | Studio nel browser, da archivio con `start.sh` o Docker Compose |
+| Motore WebAssembly nella pagina | Servizio Python locale con core Rust nativo |
+| Calcolo e disegno 2D | Calcolo e disegno 2D, CLI, MCP e generazione 3D/CAD |
 
 L'edizione online è una cartella di file: non ha Python, MCP o catene CAD a
-runtime, non ha account e non ha un'API. Self-hosted e desktop restano complete
-e non cambiano: il servizio locale non dichiara limiti e Studio offre tutto.
+runtime, non ha account e non ha un'API. L’edizione self-hosted offre anche MCP e la generazione CAD tramite il servizio locale.
 
 ## Confine con l'host
 
@@ -19,7 +18,7 @@ Studio parla con l'host solo attraverso `/api/…`. Nell'edizione online
 `static-demo-adapter.js` risponde a quelle richieste dentro la pagina: nessuna
 raggiunge la rete. L'inventario completo:
 
-| Richiesta di Studio | Self-hosted / desktop | Online |
+| Richiesta di Studio | Self-hosted | Online |
 | --- | --- | --- |
 | `GET /api/project` (catalogo, preset, documento iniziale, identità del motore) | Servizio Python | `static-demo-config.json`, generato alla build dal core nativo |
 | `/api/new`, `/api/preview`, `/api/front-end` | Core nativo | Core WebAssembly |
@@ -59,7 +58,7 @@ Il bootstrap dell'edizione online contiene:
 ```
 
 `studio.js` legge `capabilities` all'avvio. Una chiave assente vale `true`, quindi
-un host che non dichiara nulla (self-hosted, desktop) offre tutto. Per ogni
+l’host self-hosted offre tutte le capacità quando omette questa chiave. Per ogni
 capacità mancante Studio imposta `data-host-…="unavailable"` su `<html>` e
 `studio.css` non disegna i punti di ingresso: **Genera 3D**, stato e risultati
 3D, anteprima CAD, **Applica sgolature al modello 3D**, **Genera CAD di studio**
@@ -303,8 +302,6 @@ finanziato:
    `CLOUDFLARE_ACCOUNT_ID`). Pubblica l'artefatto verificato, rifiuta un
    bundle da un albero non pulito, non viene annullato da altre esecuzioni.
 
-I file dell'edizione desktop e il suo workflow non sono toccati.
-
 ## Limiti
 
 - **Niente 3D/CAD e niente MCP.** Sono le differenze volute dell'edizione.
@@ -316,9 +313,9 @@ I file dell'edizione desktop e il suo workflow non sono toccati.
   del telaio, posa dello sterzo, parete del cassone). La compilazione CAD
   completa avviene nell'edizione che genera il modello, alla riapertura.
 - **Testi che citano il 3D.** Alcuni aiuti (carro, sgolature) nominano il
-  modello 3D: descrivono dati del progetto usati dalle altre edizioni.
+  modello 3D: descrivono dati del progetto usati dall’edizione self-hosted.
 - **Studio beam senza i comandi CAD.** L'elenco dei corpi dichiarati usa i
-  nomi dei solidi che le edizioni con CAD generano; qui è una verifica del
+  nomi dei solidi generati dall’edizione self-hosted; qui è una verifica del
   documento.
 - **Guida e privacy.** La guida è in italiano. L'informativa è provvisoria
   finché `privacy-config.json` non è compilato ([privacy.md](privacy.md)).

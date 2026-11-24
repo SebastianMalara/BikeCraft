@@ -9,6 +9,8 @@ import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
+import {panels, primary, handlebar} from "./panels/index.js";
+import {mountDiagrams} from "./panels/diagram.js";
 import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
@@ -126,8 +128,7 @@ const newName = $("#new-name");
 const newPreset = $("#new-preset");
 const localizedPresets = new Set(["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"]);
 const groups = [
-  ["position", ["reach", "stack", "handlebar_x", "handlebar_z", "bb_to_handlebar", "saddle_to_handlebar", "bb_to_hands", "bb_to_hands_angle", "effective_top_tube", "top_tube_angle", "front_center", "head_angle", "head_length", "seat_angle", "seat_length"]],
-  ["rear", ["chainstay", "rear_horizontal", "rear_wheel_gap", "rear_axle_to_seat_tube", "bb_drop", "bb_height", "pedal_axle_height", "rear_old", "rear_tire_width", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]],
+  ...primary.sections,
   ["seat", ["seat_bend_height", "seat_bend_offset", "seat_od", "seat_wall"]],
   ["wheels", ["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "fork_length", "fork_offset", "lower_headset_stack"]],
   ["head", ["head_od", "head_id", "head_upper_od", "top_joint_inset", "down_joint_inset", "seat_joint_inset"]],
@@ -250,6 +251,8 @@ function disclosure(id, copy, icon, open = false) {
   bindMessage(description, copy + "Hint");
   label.append(description);
   summary.append(studioIcon(icon), label);
+  summary.dataset.l10nTitle = copy;
+  summary.title = text(copy);
   const content = document.createElement("div");
   content.className = "section-content";
   panel.append(summary, content);
@@ -264,14 +267,15 @@ function disclosure(id, copy, icon, open = false) {
 }
 // Topologia is the first category: the frame family is chosen before its dimensions.
 // The bike wizard opens from the project toolbar, not from the dock.
-const topologyPanel = disclosure("panel-topology", "panel.topology", "topology");
-const geometryPanel = disclosure("panel-geometry", "panel.geometry", "geometry");
-const tubesPanel = disclosure("panel-tubes", "panel.tubes", "tubes");
+for (const {id, copy, icon} of panels) disclosure(id, copy, icon);
+const topologyPanel = inspectorPanels.get("panel-topology").content;
+const geometryPanel = inspectorPanels.get("panel-geometry").content;
+const tubesPanel = inspectorPanels.get("panel-tubes").content;
 // Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
 topologyPanel.append(...$("#topology-staging").children);
 $("#topology-staging").remove();
-const wheelsPanel = disclosure("panel-wheels", "panel.wheels", "wheel");
-const cockpitPanel = disclosure("panel-cockpit", "panel.cockpit", "cockpit");
+const wheelsPanel = inspectorPanels.get("panel-wheels").content;
+const cockpitPanel = inspectorPanels.get("panel-cockpit").content;
 const steeringEntry = document.createElement("button");
 steeringEntry.id = "open-steering";
 steeringEntry.type = "button";
@@ -486,7 +490,7 @@ const longtail = bindLongtail({
   },
 });
 // What the host behind /api/ provides. A host that declares nothing is the complete local service
-// (self-hosted or desktop). BikeCraft online declares in its bootstrap what it leaves out; those
+// (self-hosted). BikeCraft online declares in its bootstrap what it leaves out; those
 // controls are removed (studio.css, [data-host-*]) instead of failing after a click.
 const hostCapabilities = {cad: true, study_documents: true};
 function applyHostCapabilities(declared) {
@@ -572,10 +576,10 @@ const lean = bindLean({
     attachDrivetrain.focus();
   },
 });
-const seatingInspector = disclosure("panel-seating", "panel.seating", "saddle");
-const drivetrainInspector = disclosure("panel-drivetrain", "panel.drivetrain", "drivetrain");
-const massInspector = disclosure("panel-mass", "panel.mass", "mass");
-const riderInspector = disclosure("panel-rider", "panel.rider", "rider");
+const seatingInspector = inspectorPanels.get("panel-seating").content;
+const drivetrainInspector = inspectorPanels.get("panel-drivetrain").content;
+const massInspector = inspectorPanels.get("panel-mass").content;
+const riderInspector = inspectorPanels.get("panel-rider").content;
 riderInspector.append($("#rider-panel"));
 const rider = bindRider({
   openPalette: () => openInspector("panel-rider"),
@@ -622,7 +626,7 @@ const fit = bindFit({
   apply: (payload, onError) => commitProjectEdit(
     "project.fit.apply", payload, {id:"fit.projectApplied"}, undefined, onError),
 });
-const projectPanel = disclosure("panel-project", "panel.project", "file");
+const projectPanel = inspectorPanels.get("panel-project").content;
 const projectChecks = $("#project-checks");
 const projectChecksTitle = $("#project-checks-title");
 const reviewProjectChecks = $("#review-project-checks");
@@ -1396,6 +1400,7 @@ forkType.add(localizedOption("front.suspension", "suspension"));
 const forkSuspensionInputs = new Map();
 const forkSuspensionGrid = document.createElement("div");
 forkSuspensionGrid.className = "input-grid";
+forkSuspensionGrid.id = "fork-suspension-measures";
 const forkSuspensionResult = document.createElement("p");
 forkSuspensionResult.className = "front-end-datum";
 const forkTravelEntry = document.createElement("button");
@@ -1437,28 +1442,8 @@ const handlebarKinds = new Map([
   ["drop_width_mm", "drop"], ["drop_reach_mm", "drop"], ["drop_depth_mm", "drop"],
   ["drop_flare_deg", "drop"], ["drop_tail_mm", "drop"],
 ]);
-let selectedComponent = "stem";
-const frontEndGroups = [
-  ["fork", [
-    "steerer_diameter_mm", "fork_blade_diameter_mm",
-    "fork_hub_old_mm",
-  ]],
-  ["headset", [
-    "upper_headset_stack_mm", "spacer_stack_mm",
-  ]],
-  ["stem", [
-    "stem_length_mm", "stem_angle_deg",
-    "stem_clamp_height_mm", "stem_steerer_clamp_diameter_mm",
-    "stem_bar_clamp_diameter_mm",
-  ]],
-  ["handlebar", [
-    "handlebar_width_mm", "handlebar_sweep_deg",
-    "handlebar_rise_mm", "drop_width_mm",
-    "drop_reach_mm", "drop_depth_mm",
-    "drop_flare_deg", "drop_tail_mm",
-    "handlebar_clamp_diameter_mm",
-  ]],
-];
+let selectedComponent = "handlebar";
+const frontEndGroups = handlebar.components;
 const wheelPanel = document.createElement("section");
 wheelPanel.className = "group wheel-panel";
 wheelPanel.hidden = true;
@@ -1515,7 +1500,12 @@ for (const [component, entries] of frontEndGroups) {
   datum.className = "front-end-datum";
   datum.dataset.frontEndDatum = component;
   datum.hidden = true;
-  details.append(grid, help, datum);
+  const notes = document.createElement("div");
+  notes.className = "component-notes";
+  const intro = document.createElement("p");
+  bindMessage(intro, "equipment.frontIntro");
+  notes.append(help, datum, intro);
+  details.append(grid, notes);
   if (component === "fork") {
     const fit = document.createElement("p");
     fit.id = "front-hub-fit";
@@ -1524,6 +1514,7 @@ for (const [component, entries] of frontEndGroups) {
     advanced.className = "advanced-controls";
     const summary = document.createElement("summary");
     bindMessage(summary, "front.axleFit");
+    advanced.id = "fork-axle-fit";
     const axleGrid = document.createElement("div");
     axleGrid.className = "input-grid";
     const label = document.createElement("label");
@@ -1540,7 +1531,7 @@ for (const [component, entries] of frontEndGroups) {
     frontEndInputs.set("fork_axle_diameter_mm", axle);
     label.append(axle);
     axleGrid.append(label);
-    advanced.append(summary, axleGrid, axleHelp);
+    advanced.append(summary, axleGrid, fit, axleHelp);
     const suspension = document.createElement("details");
     suspension.className = "advanced-controls";
     const suspensionSummary = document.createElement("summary");
@@ -1565,7 +1556,7 @@ for (const [component, entries] of frontEndGroups) {
     suspensionHelp.id = "front-end-fork-suspension-help";
     bindMessage(suspensionHelp, "front.suspensionHelp");
     suspension.append(suspensionSummary, forkTypeLabel, forkSuspensionGrid, suspensionHelp, forkSuspensionResult, forkTravelEntry, forkTravel.unavailable);
-    details.append(fit, advanced, suspension);
+    details.append(advanced, suspension);
   }
   if (component === "handlebar") {
     const contact = document.createElement("details");
@@ -1621,6 +1612,7 @@ function selectComponent(component) {
   for (const element of drawing.querySelectorAll("[data-component]")) {
     element.classList.toggle("selected-component", element.dataset.component === component);
   }
+  syncDiagrams(handlebarType.value);
 }
 
 function setFrontEndError(message = "") {
@@ -1686,6 +1678,9 @@ function syncFrontEnd(resolved, hubFit) {
     matched_old_and_axle: "front.hubAndAxle",
   }[hubFit]);
   setFrontEndError();
+  const forkDimensions = $("#fork-dimensions");
+  const forkHost = frontEnd ? $("#front-end-fork") : cockpitPanel;
+  if (forkDimensions.parentElement !== forkHost) forkHost.prepend(forkDimensions);
   selectComponent(selectedComponent);
 }
 
@@ -2824,7 +2819,7 @@ for (const [group, entries] of groups) {
   const advanced = document.createElement("details");
   advanced.className = "advanced-controls";
   const advancedSummary = document.createElement("summary");
-  bindMessage(advancedSummary, "geometry.advanced");
+  bindMessage(advancedSummary, "diagram.advanced");
   advanced.append(advancedSummary);
   for (const mode of [...section.querySelectorAll(".control-mode")]) advanced.append(mode);
   const derivedGrid = document.createElement("div");
@@ -2839,7 +2834,8 @@ for (const [group, entries] of groups) {
     deltas.setAttribute("data-l10n-aria-label", "geometry.changes");
     deltas.setAttribute("aria-label", text("geometry.changes"));
     advanced.append(deltas);
-    geometrySections.set(group, {grid, derivedGrid, deltas});
+    advanced.id = "dimensions-" + group + "-advanced";
+    geometrySections.set(group, {grid, derivedGrid, deltas, advanced, entries});
   }
   for (const key of entries) {
     const field = document.createElement("div");
@@ -2911,7 +2907,7 @@ for (const [group, entries] of groups) {
     if (key === rearGapKey) {
       field.classList.add("wide");
       control.setAttribute("aria-describedby", rearGapHint.id);
-      field.append(rearGapHint);
+      advanced.append(rearGapHint);
     }
     grid.append(field);
   }
@@ -2926,12 +2922,19 @@ for (const [group, entries] of groups) {
   }
   if (group === "position") section.append(handContactLink);
   if (geometrySections.has(group)) {
-    section.append(advanced);
     geometryPanel.append(section);
   } else if (group === "wheels") {
+    section.id = "fork-dimensions";
     bindMessage(heading, "geometry.group.fork");
     cockpitPanel.append(section);
   } else tubesPanel.append(section);
+}
+for (const [group, {advanced}] of geometrySections) {
+  const context = document.createElement("span");
+  context.className = "disclosure-context";
+  bindMessage(context, "geometry.group." + group);
+  advanced.querySelector("summary").append(context);
+  geometryPanel.append(advanced);
 }
 // Construction and wheel dimensions have one canonical home in the inspector.
 const construction = document.createElement("section");
@@ -2951,6 +2954,8 @@ wheelsPanel.prepend(frameWheels);
 const mountedWheelHint = document.createElement("p");
 bindMessage(mountedWheelHint, "geometry.review.mountedWheelHint");
 wheelsPanel.prepend(mountedWheelHint);
+
+const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
 
 function tubeOverride(role) {
   return lastResult?.effective_geometry.tube_overrides?.[role];
@@ -3624,7 +3629,11 @@ function syncGeometry(spec, wheels) {
     if (pairedFields.has(key)) {
       const target = geometrySections.get(rearControlFields.has(key) ? "rear" : "position");
       const parent = derived ? target.derivedGrid : target.grid;
-      if (field.parentElement !== parent) parent.append(field);
+      if (field.parentElement !== parent) {
+        const following = target.entries.slice(target.entries.indexOf(key) + 1)
+          .map(id => inputs.get(id).closest(".geometry-field")).find(row => row.parentElement === parent);
+        parent.insertBefore(field, following ?? null);
+      }
     }
     const fixedStack = derived && key === "stack" && constraints.mode === "front_center_head_length";
     const seatDriven = (key === "seat_angle" && seatingControlsSeatAngle())
@@ -3634,10 +3643,13 @@ function syncGeometry(spec, wheels) {
       : fixedStack ? "fixed" : derived || seatDriven ? "derived" : key === rearGapKey ? "driven" : "";
     const nominalForkLength = key === "fork_length" && documentState.front_end?.suspension
       ? documentState.frame.geometry.fork_length : undefined;
-    bindMessage($("#label-" + key), "geometry.dimension", () => ({
+    const names = () => ({
       label: nominalForkLength ? text("geometry.extendedFork") : fieldLabel(key),
       unit, indicator: indicator ? " · " + text("geometry." + indicator) : "",
-    }));
+    });
+    const annotated = field.querySelector(".measure-unit");
+    bindMessage($("#label-" + key), annotated ? "diagram.dimension" : "geometry.dimension", names);
+    if (annotated) bindAriaLabel(input, "geometry.dimension", names);
     input.readOnly = locked || derived || mountedWheel || seatDriven;
     const value = geometryControls[key] ?? nominalForkLength ?? geometryFieldValue(spec, key);
     const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
@@ -3645,6 +3657,7 @@ function syncGeometry(spec, wheels) {
     input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
     if (input.valueAsNumber !== displayed || input.validity.badInput) input.value = displayed ?? "";
   }
+  syncDiagrams(handlebarType.value);
   for (const section of legacyTubeSections) section.hidden = !section.querySelector(".geometry-field:not([hidden])");
 }
 
@@ -4292,6 +4305,7 @@ function onFieldInput(event) {
   if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
+  if (event.target === handlebarType || event.target === forkType) syncDiagrams(handlebarType.value);
   if (event.target === seatingInputs.get("post_kind")) {
     const travel = seatingInputs.get("dropper_travel_mm");
     if (event.target.value === "dropper" && documentState.seating.post_kind === "rigid") {
@@ -4422,7 +4436,7 @@ async function replaceProject(load, options) {
     lastEditorControl = undefined;
     invalidGeometryControl = undefined;
     selectedWheel = "rear";
-    selectedComponent = "stem";
+    selectedComponent = "handlebar";
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
     resetHistory(result.document, unsaved);

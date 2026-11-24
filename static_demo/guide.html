@@ -158,7 +158,7 @@
               <tr><td data-label="Azione">Apri JSON</td><td data-label="Cosa fa">Legge un progetto dal disco, lo valida e sostituisce quello aperto.</td><td data-label="Nell’edizione online">Percorso consigliato per riaprire un progetto.</td></tr>
               <tr><td data-label="Azione">Importa</td><td data-label="Cosa fa">Apre il dialogo di importazione quote.</td><td data-label="Nell’edizione online">Legge un file BCAD o una tabella CSV con il suo preset di mappatura, mostra un’anteprima e applica solo dopo la conferma. I file restano nel browser.</td></tr>
               <tr><td data-label="Azione">Salva JSON</td><td data-label="Cosa fa">Scarica il progetto corrente come file JSON.</td><td data-label="Nell’edizione online">È il backup portabile; conservalo tu.</td></tr>
-              <tr><td data-label="Azione">Genera 3D</td><td data-label="Cosa fa">Nelle edizioni self-hosted e desktop avvia la generazione 3D.</td><td data-label="Nell’edizione online">Non presente nell’edizione online.</td></tr>
+              <tr><td data-label="Azione">Genera 3D</td><td data-label="Cosa fa">Nell’edizione self-hosted avvia la generazione 3D.</td><td data-label="Nell’edizione online">Non presente nell’edizione online.</td></tr>
             </tbody>
           </table>
         </div>
@@ -360,7 +360,7 @@
         <ul>
           <li><strong>Longtail</strong> funziona anche qui, nel motore WebAssembly del browser. Parte dal preset 26″ anteriore / 20″ posteriore (cerchi 559/406) o da una copia del telaio aperto. Modifica ruote, piano posteriore e geometria dello studio, poi <strong>Calcola longtail</strong>: vedi vista laterale, interasse, quota del piano, sbalzo e distanza ruota–piano. <strong>Salva studio longtail</strong> e <strong>Apri studio longtail</strong> gestiscono il file JSON dello studio.</li>
           <li>È solo geometria 2D: nessun CAD e nessuna verifica strutturale. Il piano non è un tubo del telaio. Se comincia davanti al movimento centrale, lo studio lo segnala come long john.</li>
-          <li><strong>Tandem</strong> e <strong>Long John</strong> si aprono su un documento telaio: calcolano nel browser, salvano e riaprono il documento dello studio. La generazione CAD dello studio è nelle edizioni self-hosted e desktop, che riaprono lo stesso file.</li>
+          <li><strong>Tandem</strong> e <strong>Long John</strong> si aprono su un documento telaio: calcolano nel browser, salvano e riaprono il documento dello studio. La generazione CAD dello studio è nell’edizione self-hosted, che riapre lo stesso file.</li>
         </ul>
 
         <h3>Colori e decal</h3>
@@ -492,7 +492,7 @@
 
       <section id="limiti-web" aria-labelledby="limiti-web-title">
         <h2 id="limiti-web-title" tabindex="-1">Limiti web e 3D locale</h2>
-        <p>L’edizione online mantiene il motore di calcolo e l’interfaccia reali e risponde nel browser alle richieste che le altre edizioni mandano al servizio locale. Ciò che richiede una catena CAD o un relay non è presente: i controlli non compaiono, invece di fallire dopo un clic.</p>
+        <p>L’edizione online mantiene il motore di calcolo e l’interfaccia reali e risponde nel browser alle richieste che l’edizione self-hosted manda al servizio locale. Ciò che richiede una catena CAD o un relay non è presente: i controlli non compaiono, invece di fallire dopo un clic.</p>
 
         <div class="table-wrap">
           <table>
@@ -504,7 +504,7 @@
               <tr><td data-label="Funzione">Geometria, viste, wizard, profilo, trasmissione</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Calcolo nel browser con WebAssembly.</td></tr>
               <tr><td data-label="Funzione">JSON, archivio locale, copia cifrata</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">File locali e <code>localStorage</code>; nessun upload.</td></tr>
               <tr><td data-label="Funzione">Export disegno SVG/PDF/DXF/immagini</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Prodotto nel browser.</td></tr>
-              <tr><td data-label="Funzione">Generazione 3D, SolidCraft, STEP, FreeCAD, anteprima CAD</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Controlli assenti. Usa l’edizione self-hosted o desktop.</td></tr>
+              <tr><td data-label="Funzione">Generazione 3D, SolidCraft, STEP, FreeCAD, anteprima CAD</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Controlli assenti. Usa l’edizione self-hosted.</td></tr>
               <tr><td data-label="Funzione">Import BCAD e CSV</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">File letti nel browser; quote calcolate con WebAssembly; anteprima prima di applicare.</td></tr>
               <tr><td data-label="Funzione">Archivi condivisi, pubblici, relay</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Richiedono un servizio relay, che questa edizione non ha: controlli assenti. Archivio locale e copia cifrata restano disponibili.</td></tr>
               <tr><td data-label="Funzione">Studi tandem, long-john, longtail, motore/batteria</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Calcolo 2D nel browser; documento dello studio salvato e riaperto. Nessun CAD.</td></tr>
@@ -515,8 +515,8 @@
         </div>
 
         <h3>Perché il 3D non è qui</h3>
-        <p>Per esportare in 3D usa l’edizione self-hosted o desktop di Studio. Lì il menu Genera 3D offre SolidCraft, FreeCAD e un export STEP diretto con l’estensione facoltativa OCP, senza aprire altre applicazioni. Nell’edizione online i controlli 3D non ci sono e gli export CAD non sono disponibili. Il progetto JSON salvato qui si apre nelle altre edizioni.</p>
-        <p>Gli studi tandem, long-john, motore/batteria e beam funzionano qui per calcolo e verifica; il loro CAD si genera nelle altre edizioni dallo stesso documento dello studio.</p>
+        <p>Per esportare in 3D usa l’edizione self-hosted di Studio. Lì il menu Genera 3D offre SolidCraft, FreeCAD e un export STEP diretto con l’estensione facoltativa OCP, senza aprire altre applicazioni. Nell’edizione online i controlli 3D non ci sono e gli export CAD non sono disponibili. Il progetto JSON salvato qui si apre nell’edizione self-hosted.</p>
+        <p>Gli studi tandem, long-john, motore/batteria e beam funzionano qui per calcolo e verifica; il loro CAD si genera nell’edizione self-hosted dallo stesso documento dello studio.</p>
 
         <h3>Come aprire il bundle</h3>
         <p>Il bundle deve essere servito via HTTP, non aperto con <code>file://</code>: moduli, Worker e WebAssembly richiedono un’origine HTTP. Il server incluso serve i file con i MIME corretti:</p>
@@ -533,7 +533,7 @@
         </ul>
 
         <div class="callout info">
-          <p><strong>“Locale” significa questo.</strong> Il calcolo e i dati sono locali al browser. La generazione 3D è una funzione delle edizioni self-hosted e desktop, non di quella online.</p>
+          <p><strong>“Locale” significa questo.</strong> Il calcolo e i dati sono locali al browser. La generazione 3D è una funzione dell’edizione self-hosted.</p>
         </div>
       </section>
 
@@ -585,7 +585,7 @@
         <p>È solo nella barra del progetto, accanto a <strong>Nuovo</strong>. Il dock non ha una voce Wizard. Se il progetto non è ancora pronto, attendi che il motore sia disponibile.</p>
 
         <h3>Non trovo il 3D</h3>
-        <p>È atteso in questa edizione. Generazione 3D/CAD e archivi condivisi su relay non sono inclusi e i loro controlli non compaiono. Salva il JSON e aprilo nell’edizione self-hosted o desktop di Studio per il 3D.</p>
+        <p>È atteso in questa edizione. Generazione 3D/CAD e archivi condivisi su relay non sono inclusi e i loro controlli non compaiono. Salva il JSON e aprilo nell’edizione self-hosted di Studio per il 3D.</p>
 
         <h3>L’archivio è pieno</h3>
         <p>Hai raggiunto 24 revisioni, 4&nbsp;MB o il limite di 512&nbsp;kB per documento. Scarica i JSON che vuoi conservare, elimina le revisioni o cancella i dati BikeCraft dalla pagina Privacy, poi riprova.</p>

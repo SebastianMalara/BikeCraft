@@ -8,7 +8,7 @@ const {chromium} = require('playwright');
 const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const origin = new URL(url).origin;
-const NEW = {it: 'Nuovo', en: 'New', fr: 'Nouveau', pt: 'Novo', de: 'Neu'};
+const NEW = {it: 'Nuovo', en: 'New', fr: 'Nouveau', pt: 'Novo', de: 'Neu', es: 'Nuevo'};
 
 async function visit(browser, {locale, languages}) {
   const context = await browser.newContext({locale, viewport: {width: 1366, height: 768}});
@@ -35,13 +35,15 @@ const state = page => page.evaluate(() => ({lang: document.documentElement.lang,
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
     for (const [locale, languages, code, tag] of [
-      ['it-IT', null, 'it', 'it'], ['en-GB', null, 'en', 'en'], ['fr-CA', null, 'fr', 'fr'],
+      ['it-IT', null, 'it', 'it'], ['en-GB', null, 'en', 'en'], ['fr-CA', null, 'fr', 'fr'], ['es-ES', null, 'es', 'es'], ['de-DE', null, 'de', 'de'],
       ['ja-JP', ['ja-JP', 'pt-BR', 'en-US'], 'pt', 'pt-PT'], ['ja-JP', ['ja-JP', 'zh-CN'], 'en', 'en'],
     ]) {
       const {context, page, external, errors} = await visit(browser, {locale, languages});
       const first = await state(page);
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
+      const primary = {it:'Dimensioni primarie',en:'Primary dimensions',de:'Hauptmaße',es:'Dimensiones principales',fr:'Dimensions principales',pt:'Dimensões principais'};
+      assert.equal(await page.locator('#panel-geometry > summary').getAttribute('title'), primary[code]);
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#open-preferences').click();
       assert.equal(await page.locator('#preferences-ui-language').inputValue(), code, 'selector shows the detected language');
