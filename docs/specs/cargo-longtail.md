@@ -179,7 +179,7 @@ Lo studio longtail parte dal **preset 26″ / 20″** (la fixture 559/406) oppur
 
 Il risultato mostra la vista laterale 2D con interasse, quota del piano all'asse e sbalzo, più interasse, lunghezza con il piano, distanza ruota–piano con stato testuale (libera, sotto il minimo, interferenza), altezza BB, avancorsa e inclinazione a terra. **Salva studio longtail** scarica `{"longtail_study_version": 1, "document": …, "configuration": …}`; **Apri studio longtail** lo ricontrolla e ricalcola. **Scarica vista SVG** esporta il disegno mostrato. Lo studio non è una topologia del telaio, non entra nel progetto e non genera CAD o verifiche strutturali.
 
-Nell’edizione online Longtail funziona interamente nel motore WebAssembly, come Tandem e Long John: i loro documenti di studio sono convalidati e salvati nel browser, mentre il CAD resta alle edizioni self-hosted e desktop.
+Nell’edizione online Longtail funziona interamente nel motore WebAssembly, come Tandem e Long John: i loro documenti di studio sono convalidati e salvati nel browser, mentre il CAD resta all’edizione self-hosted.
 
 ## Progetto longtail dal wizard
 

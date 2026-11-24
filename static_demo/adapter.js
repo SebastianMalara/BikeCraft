@@ -1,7 +1,7 @@
 /*
  * BikeCraft online: the in-browser host of Studio.
  *
- * The self-hosted and desktop editions run Studio against a loopback Python
+ * The self-hosted edition runs Studio against a loopback Python
  * service. The online edition is a folder of static files, so this script
  * answers the same host contract inside the page and nothing under /api/ ever
  * reaches the network:
@@ -716,7 +716,7 @@
   // --- Not part of the online edition ----------------------------------------
   // Studio hides these controls (bootstrap capabilities); the answers below
   // are the explicit failure for any caller that still reaches a route.
-  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile in BikeCraft online. Usa l'edizione self-hosted o desktop.";
+  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile in BikeCraft online. Usa l'edizione self-hosted.";
   const SHARE_MESSAGE = "Archivio condiviso e pubblico non disponibile in BikeCraft online: richiede un servizio relay. L'archivio locale del browser resta disponibile.";
 
   const DISABLED = {
@@ -829,15 +829,15 @@
   window.Worker = StaticDemoWorker;
 
   // One compact, dismissible note states what this edition keeps local and
-  // what it leaves to the editions with a CAD toolchain. It follows Studio's
+  // what it leaves to the self-hosted edition. It follows Studio's
   // language and stores nothing: closing it lasts for this page view.
   const NOTE = {
-    it: ["Calcolo e progetti restano in questo browser: salva il JSON per conservarli. Generazione 3D e CAD sono nelle edizioni self-hosted e desktop.", "Privacy e dati locali", "Chiudi questa nota"],
-    en: ["Calculation and projects stay in this browser: save the JSON to keep them. 3D and CAD generation are in the self-hosted and desktop editions.", "Privacy and local data", "Close this note"],
-    fr: ["Le calcul et les projets restent dans ce navigateur : enregistrez le JSON pour les conserver. La génération 3D et CAO se trouve dans les éditions auto-hébergée et bureau.", "Confidentialité et données locales", "Fermer cette note"],
-    de: ["Berechnung und Projekte bleiben in diesem Browser: Speichern Sie die JSON-Datei, um sie zu behalten. 3D- und CAD-Erzeugung gibt es in der selbst gehosteten und der Desktop-Edition.", "Datenschutz und lokale Daten", "Diesen Hinweis schließen"],
-    es: ["El cálculo y los proyectos permanecen en este navegador: guarda el JSON para conservarlos. La generación 3D y CAD está en las ediciones autoalojada y de escritorio.", "Privacidad y datos locales", "Cerrar esta nota"],
-    pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. A geração 3D e CAD está nas edições auto-hospedada e desktop.", "Privacidade e dados locais", "Fechar esta nota"],
+    it: ["Calcolo e progetti restano in questo browser: salva il JSON per conservarli. Per generare modelli 3D e CAD, usa l’edizione self-hosted.", "Privacy e dati locali", "Chiudi questa nota"],
+    en: ["Calculation and projects stay in this browser: save the JSON to keep them. Use the self-hosted edition to generate 3D and CAD models.", "Privacy and local data", "Close this note"],
+    fr: ["Le calcul et les projets restent dans ce navigateur : enregistrez le JSON pour les conserver. Utilisez l’édition auto-hébergée pour générer des modèles 3D et CAO.", "Confidentialité et données locales", "Fermer cette note"],
+    de: ["Berechnung und Projekte bleiben in diesem Browser: Speichern Sie die JSON-Datei, um sie zu behalten. 3D- und CAD-Modelle können Sie in der selbst gehosteten Edition erzeugen.", "Datenschutz und lokale Daten", "Diesen Hinweis schließen"],
+    es: ["El cálculo y los proyectos permanecen en este navegador: guarda el JSON para conservarlos. Usa la edición autoalojada para generar modelos 3D y CAD.", "Privacidad y datos locales", "Cerrar esta nota"],
+    pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. Use a edição auto-hospedada para gerar modelos 3D e CAD.", "Privacidade e dados locais", "Fechar esta nota"],
   };
 
   function installBanner() {

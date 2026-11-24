@@ -490,7 +490,7 @@ const longtail = bindLongtail({
   },
 });
 // What the host behind /api/ provides. A host that declares nothing is the complete local service
-// (self-hosted or desktop). BikeCraft online declares in its bootstrap what it leaves out; those
+// (self-hosted). BikeCraft online declares in its bootstrap what it leaves out; those
 // controls are removed (studio.css, [data-host-*]) instead of failing after a click.
 const hostCapabilities = {cad: true, study_documents: true};
 function applyHostCapabilities(declared) {
