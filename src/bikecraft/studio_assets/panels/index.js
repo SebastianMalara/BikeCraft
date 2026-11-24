@@ -11,3 +11,12 @@ export const panels = [
   existing("drivetrain", "drivetrain"), existing("mass", "mass"),
   existing("rider", "rider"), existing("project", "file"),
 ];
+
+
+import {topology} from "./topology.js";
+import {tubes} from "./tubes.js";
+import {seatStays} from "./seat-stays.js";
+import {chainStays} from "./chain-stays.js";
+Object.assign(panels.find(panel => panel.id === topology.id), topology);
+Object.assign(panels.find(panel => panel.id === tubes.id), tubes);
+panels.splice(panels.findIndex(panel => panel.id === tubes.id) + 1, 0, seatStays, chainStays);
