@@ -194,7 +194,7 @@ non si ferma. Campi e regole: [privacy.md](privacy.md).
 | --- | --- | --- |
 | Nome del Worker `bikecraft-online` | `wrangler.jsonc` | Sì |
 | Cartella pubblicata `dist/bikecraft-static` | `wrangler.jsonc` | Sì (la cartella è prodotta dalla build) |
-| Versione di wrangler `4.86.0` | `scripts/release_online.py` | Sì |
+| Versione di Wrangler `4.168.0` | `scripts/release_online.py` | Sì |
 | Token API | File privato o `CLOUDFLARE_API_TOKEN` sulla macchina che pubblica | No |
 | ID dell'account | `--account-id` o `CLOUDFLARE_ACCOUNT_ID` | No |
 
@@ -207,8 +207,11 @@ pubblicare.
 Il rilascio è il comando locale `scripts/release_online.py`. È la CI/CD
 dell'edizione online (vedi [CI/CD](#cicd)): esegue in ordine i controlli che
 una CI farebbe e si ferma al primo errore. Per il rilascio serve Node.js
-20.3 o successivo (requisito di wrangler 4.86.0), oltre agli strumenti della
-build e a Playwright risolvibile da Node.
+22.12.0 o successivo (requisito di Wrangler 4.168.0), oltre agli strumenti della
+build e a Playwright risolvibile da Node. La versione fissata include workerd
+1.20261123.1 e supporta anche in locale la data configurata `2026-11-01`.
+[Pacchetto Wrangler](https://registry.npmjs.org/wrangler/4.168.0) ·
+[Date di compatibilità Workers](https://developers.cloudflare.com/workers/configuration/compatibility-dates/)
 
 1. Albero pulito, inclusi i file non tracciati (esclusi quelli ignorati), e
    `HEAD` registrato (`--expect-commit` lo vincola).
@@ -259,7 +262,7 @@ Se l'uscita di wrangler lo contenesse, il rilascio si fermerebbe senza
 mostrarla. `--python` indica un Python che importa `bikecraft` (serve 3.11 o
 successivo; predefinito: quello che esegue il comando).
 
-**Tornare indietro.** `npx wrangler@4.86.0 rollback <id della versione
+**Tornare indietro.** `npx wrangler@4.168.0 rollback <id della versione
 precedente> --config wrangler.jsonc`, con le stesse variabili del token e
 dell'account; il comando stampa la riga esatta subito dopo il deploy.
 Il target è la versione attiva prima del rilascio, letta in JSON. Se il

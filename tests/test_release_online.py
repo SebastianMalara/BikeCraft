@@ -94,6 +94,20 @@ def test_token_sources_and_no_token_output(release, monkeypatch, tmp_path, capsy
     assert 'file-secret' not in capsys.readouterr().out
 
 
+def test_wrangler_dry_run_uses_pinned_cli_without_credentials(release, monkeypatch):
+    monkeypatch.setenv('CLOUDFLARE_API_TOKEN', 'unused-test-token')
+
+    def child(command, **kwargs):
+        assert command[:-1] == ['npx', '--yes', 'wrangler@4.168.0', 'deploy', '--dry-run',
+                                '--config', 'wrangler.jsonc', '--env-file']
+        assert Path(command[-1]).read_bytes() == b''
+        assert 'CLOUDFLARE_API_TOKEN' not in kwargs['env']
+        return subprocess.CompletedProcess(command, 0, stdout='dry run')
+
+    monkeypatch.setattr(release.subprocess, 'run', child)
+    assert release.wrangler(['deploy', '--dry-run']) == 'dry run'
+
+
 def test_rollback_uses_latest_active_deployment(release, monkeypatch):
     old, active = '1' * 8 + '-1111-1111-1111-' + '1' * 12, '2' * 8 + '-2222-2222-2222-' + '2' * 12
     rows = [{'created_on': date, 'versions': [{'version_id': version, 'percentage': 100}]}

@@ -313,6 +313,7 @@ async function main() {
 
     const completeContext = await browser.newContext({ locale: "it-IT" });
     const completePage = await completeContext.newPage();
+    let logsEnabled = false;
     await completePage.route("**/privacy-config.json", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -320,7 +321,7 @@ async function main() {
         format: "bikecraft-privacy-config-v1",
         policy: { status: "final", version: "test-1", updated_at: "2026-01-01", effective_at: "2026-01-01" },
         controller: { name: "Test controller", address: "Test address", email: "privacy@test.invalid", pec: null, privacy_contact: null },
-        hosting: { provider: "Test hosting", role: "Processor", server_location: "Test region", logs_enabled: false, logs_fields: null, logs_retention: null, privacy_url: "https://hosting.test.invalid/privacy", dpa: true },
+        hosting: { provider: "Test hosting", role: "Processor", server_location: "Test region", logs_enabled: logsEnabled, logs_fields: null, logs_retention: null, privacy_url: "https://hosting.test.invalid/privacy", dpa: true },
         notes: null,
       }),
     }));
@@ -328,6 +329,10 @@ async function main() {
     await completePage.waitForFunction(() => document.querySelector("#policy-state")?.classList.contains("notice-complete"));
     if (await completePage.locator("#missing-fields li").count()) throw new Error("Complete config still lists missing fields");
     if (!(await completePage.locator("#controller").innerText()).includes("Test controller")) throw new Error("Configured controller not shown");
+    logsEnabled = 1;
+    await completePage.reload();
+    await completePage.waitForFunction(() => document.querySelectorAll("#missing-fields li").length === 1);
+    if (await completePage.locator("#policy-state.notice-complete").count()) throw new Error("Numeric log setting accepted as final");
     await completeContext.close();
 
     const preferenceContext = await browser.newContext({ locale: "fr-FR" });
