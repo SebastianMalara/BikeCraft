@@ -155,7 +155,7 @@ async function exerciseLaunchers(page, label) {
     assert.equal(await page.locator('#' + id).getAttribute('open'), null);
     await closeOpenPanels(page);
   }
-  const wideLabels = page.viewportSize().width >= 1180;
+  const wideLabels = page.viewportSize().width >= 1366;
   const geometryTile = page.locator('#panel-geometry > summary');
   const checkLauncherName = async (tile, name) => {
     const span = tile.locator(':scope > span');

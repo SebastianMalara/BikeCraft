@@ -1079,7 +1079,7 @@ dialog p { color: var(--muted); }
   width: 100%; min-height: 32px; padding: 1px 2px; justify-items: center;
   align-content: center; align-items: center; justify-content: stretch;
 }
-@media(min-width: 1180px) {
+@media(min-width: 1366px) {
   .launcher-group .inspector-section:not([open]) > summary,
   .launcher-group .launcher-slot:has(> .inspector-section[open]) > .slot-label {
     height: 45px; grid-template-rows: 17px 24px; gap: 1px; text-align: center;
@@ -1087,7 +1087,7 @@ dialog p { color: var(--muted); }
   }
   .inspector-section:not([open]) > summary > .strip-caption { display: block; order: 1; }
 }
-@media(max-width:1179px) {
+@media(max-width:1365px) {
   .launcher-group .inspector-section:not([open]) > summary,
   .launcher-group .launcher-slot:has(> .inspector-section[open]) > .slot-label {
     height: 32px; grid-template-rows: 1fr;
@@ -1115,7 +1115,7 @@ dialog p { color: var(--muted); }
   .inspector > .actions > .actions { gap: 3px; }
   .inspector > .actions button { padding: 4px 6px; min-height: 28px; font-size: 12px; }
 }
-@media(min-width:1180px) {
+@media(min-width:1366px) {
   .launcher-group { flex: 1 0 min-content; grid-template-columns: repeat(var(--members), minmax(min-content, 1fr)); }
   .launcher-group .launcher-slot { width: auto; min-width: min-content; }
   .launcher-group :is(summary,.slot-label) > span { overflow-wrap: normal; word-break: normal; }
