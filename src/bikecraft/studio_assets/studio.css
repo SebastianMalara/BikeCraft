@@ -280,10 +280,10 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #rear-hub-warning { color: #674719; }
 #drawing[data-rear-clear-plan="true"] :is([data-seating], [data-drivetrain]) { display: none; }
 #rear-editor-status:empty { display: none; }
-#rear-clearance-rows > div { padding: 6px 0; border-top: 1px solid var(--line); }
-#rear-clearance-rows dd { margin: 0; font-size: 13px; font-weight: 500; }
-#rear-clearance-rows dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
-#rear-clearance-rows [data-status="overlap"] dd, #rear-clearance-rows [data-status="inconclusive"] dd { color: #674719; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) > div { padding: 6px 0; border-top: 1px solid var(--line); }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) dd { margin: 0; font-size: 13px; font-weight: 500; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) dd small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+:is(#rear-clearance-rows, #seat-stay-clearance dl) [data-status="overlap"] dd, :is(#rear-clearance-rows, #seat-stay-clearance dl) [data-status="inconclusive"] dd { color: #674719; }
 #drawing [data-rear-part] { cursor: pointer; }
 #drawing .selected-rear > path, #drawing .selected-rear > rect { fill: var(--accent); }
 .library-entry { margin-top: 12px; }
@@ -1027,6 +1027,7 @@ dialog p { color: var(--muted); }
 .dimension-card .input-grid input[type=number] { min-height: 28px; padding: 4px; }
 #front-end-components { margin-bottom: 6px; }
 #front-end-components > button { padding: 5px 8px; }
+.dimension-card input:read-only::-webkit-inner-spin-button { appearance: none; }
 .dimension-card .group { margin-top: 8px; }
 @media(max-height:700px),(max-width:760px) { .component-diagram { height: 148px; } }
 

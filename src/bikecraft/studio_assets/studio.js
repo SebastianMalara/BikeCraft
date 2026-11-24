@@ -10,7 +10,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {panels, primary, handlebar} from "./panels/index.js";
-import {mountDiagrams} from "./panels/diagram.js";
+import {mountDiagrams, mountEditorDiagrams} from "./panels/diagram.js";
 import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
 import {bindCargo} from "./cargo.js";
@@ -68,6 +68,7 @@ const preferences = bindPreferences({
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
     rearTriangle.refreshLanguage();
+    for (const controller of panelControllers.values()) controller.refreshLanguage?.();
     syncMountedWheelTitles(documentState?.wheels);
     syncControls();
     if (lastResult) {
@@ -799,7 +800,9 @@ const seatSleeve = bindSeatSleeve({
     {changes: {[key]: sleeve}}, {id:"sleeve.updated"}, success, error),
 });
 tubesPanel.append($("#rear-triangle-panel"));
-inspectorPanels.get("panel-tubes").panel.addEventListener("toggle", rearTriangle.syncSelection);
+for (const id of ["panel-seat-stays", "panel-chain-stays"]) {
+  inspectorPanels.get(id).panel.addEventListener("toggle", rearTriangle.syncSelection);
+}
 
 function revealControl(control, focus = false) {
   if (!control) return;
@@ -828,6 +831,13 @@ function openInspector(id) {
 
 const studioTasks = $("#studio-tasks-dialog");
 const openStudioTasks = $("#open-studio-tasks");
+for (const panel of panels.filter(panel => panel.prepare)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.studioTask = panel.id;
+  bindMessage(button, panel.copy);
+  studioTasks.querySelector("[data-studio-task=export]").before(button);
+}
 const taskButtons = [...studioTasks.querySelectorAll("[data-studio-task]")];
 let lastEditorControl;
 let invalidGeometryControl;
@@ -859,6 +869,12 @@ $("#close-studio-tasks").addEventListener("click", () => studioTasks.close());
 for (const button of taskButtons) {
   button.addEventListener("click", () => {
     studioTasks.close();
+    const panel = inspectorPanels.get(button.dataset.studioTask);
+    if (panel) {
+      openInspector(panel.panel.id);
+      panel.summary.focus();
+      return;
+    }
     switch (button.dataset.studioTask) {
       case "geometry": {
         const mode = modeSelectors.get("mode").select;
@@ -2955,7 +2971,24 @@ const mountedWheelHint = document.createElement("p");
 bindMessage(mountedWheelHint, "geometry.review.mountedWheelHint");
 wheelsPanel.prepend(mountedWheelHint);
 
+const panelControllers = new Map();
+for (const panel of panels) {
+  const controller = panel.prepare?.({
+    content: inspectorPanels.get(panel.id).content, rearTriangle,
+    refreshDiagrams: () => syncDiagrams(handlebarType.value),
+    applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
+      {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
+  });
+  if (controller) panelControllers.set(panel.id, controller);
+}
+function selectRearPart(role) {
+  const id = role.startsWith("seat_") ? "panel-seat-stays" : "panel-chain-stays";
+  openInspector(id);
+  rearTriangle.select(role);
+  panelControllers.get(id)?.select(role);
+}
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
+mountEditorDiagrams(panels.flatMap(panel => panel.editorDiagrams ?? []), revealControl, drawing);
 
 function tubeOverride(role) {
   return lastResult?.effective_geometry.tube_overrides?.[role];
@@ -3436,6 +3469,7 @@ function syncControls() {
   riderProfile.setReady(ready && !appliedSpecial);
   componentLibrary.setReady(ready && !appliedSpecial);
   rearTriangle.setReady(ready && !appliedSpecial);
+  for (const controller of panelControllers.values()) controller.setReady?.(ready && !appliedSpecial);
   frameAppearance.setReady(ready && !appliedSpecial);
   frameEvidence.setReady(ready);
   projectTemplates.setReady(ready && !appliedSpecial);
@@ -3762,10 +3796,9 @@ function syncProjectChecks(result, reset) {
     else bindMessage(button, label, () => part ? {part:text(part)} : {});
     button.addEventListener("click", () => {
       if (stay) {
-        openInspector("panel-tubes");
-        rearTriangle.select(stay);
-        $("#rear-clearance-details").open = true;
-        revealControl($("#rear-clearance-details > summary"), true);
+        selectRearPart(stay);
+        const clearance = $(stay.startsWith("seat_") ? "#seat-stay-clearance" : "#rear-clearance-details");
+        revealControl(clearance.querySelector("summary"), true);
       } else revealControl($(target), true);
     });
     row.append(button);
@@ -3811,6 +3844,7 @@ function render(result, resetInputs) {
   specialFrames.sync();
   frameConnectivity.sync();
   rearTriangle.sync(result, resetInputs, renderedView);
+  for (const controller of panelControllers.values()) controller.update?.(result, resetInputs);
   drawingParts.render(renderedView, resetInputs);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
@@ -4360,8 +4394,16 @@ drawing.addEventListener("click", event => {
   }
   const rear = event.target.closest("[data-rear-part]");
   if (rear) {
-    openInspector("panel-tubes");
-    rearTriangle.select(rear.dataset.rearPart);
+    selectRearPart(rear.dataset.rearPart);
+    return;
+  }
+  const stockStay = event.target.closest('[data-view-part="seat_stays"], [data-view-part="chain_stays"]');
+  if (stockStay) {
+    selectRearPart(stockStay.dataset.viewPart === "seat_stays" ? "seat_drive" : "chain_drive");
+    return;
+  }
+  if (event.target.closest("[data-special-member]")) {
+    openInspector("panel-topology");
     return;
   }
   const extra = event.target.closest("[data-extra-tube]");

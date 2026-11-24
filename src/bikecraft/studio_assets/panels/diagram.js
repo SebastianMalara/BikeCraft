@@ -6,6 +6,16 @@ const svgNode = (tag, attributes = {}) => {
   return node;
 };
 
+export function measureField(grid, id, key, readOnly = true) {
+  const label = document.createElement("label");
+  bindMessage(label, key);
+  const input = document.createElement("input");
+  Object.assign(input, {id, type:"number", step:"any", readOnly});
+  label.append(input);
+  grid.append(label);
+  return input;
+}
+
 // Move whole labelled rows so model bindings, validation and any lock buttons travel together.
 function arrangeFields(panel) {
   for (const group of panel.layout ?? []) {
@@ -77,15 +87,18 @@ export function mountDiagrams(panels, revealControl, drawing) {
     label.prepend(badge);
     const unit = document.createElement("span");
     unit.className = "measure-unit";
-    unit.textContent = /(_angle|_deg)$/.test(control.id) ? "°" : "mm";
+    unit.textContent = control.dataset.measureUnit ?? (/(_angle|_deg)$/.test(control.id) ? "°" : "mm");
     control.after(unit);
-    if (row === label) {
+    const caption = row === label ? label.querySelector(":scope > span[data-l10n]") : null;
+    if (caption) {
+      control.setAttribute("aria-labelledby", caption.id);
+    } else if (row === label) {
       const key = label.dataset.l10n;
       bindAriaLabel(control, key);
       bindMessage(label, "diagram.label", () => ({label: text(key).replace(/\s*\((mm|°)\)\s*$/, "")}));
     }
     track(row, control);
-    const entry = {row, badge, marks: [], main, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
+    const entry = {row, badge, marks: [], main, caption, name: control.getAttribute("data-l10n-aria-label") ?? label.dataset.l10n};
     entries.set(control, entry);
     return entry;
   }
@@ -163,14 +176,44 @@ export function mountDiagrams(panels, revealControl, drawing) {
         for (let n = ++index; n; n = Math.floor((n - 1) / 26)) {
           letter = String.fromCharCode(65 + (n - 1) % 26) + letter;
         }
-        if (entry.badge.textContent === letter) continue;
+        if (entry.badge.textContent === letter && !entry.caption) continue;
         entry.badge.textContent = letter;
         for (const mark of entry.marks) {
           mark.querySelector("text").textContent = letter;
-          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.name)}));
+          bindAriaLabel(mark, "diagram.measure", () => ({letter, label: text(entry.caption?.dataset.l10n ?? entry.name)}));
         }
       }
     }
     highlight();
   };
+}
+
+
+// Draft editors keep their own controls and transaction. Reuse the card renderer inside each
+// disclosure and resync optional fields after the draft enables a section or changes its reference.
+export function mountEditorDiagrams(groups, revealControl, drawing) {
+  for (const group of groups) {
+    const root = document.getElementById(group.id);
+    const diagrams = group.diagrams.map(spec => ({...spec, mount:spec.mount ?? "#" + group.id,
+      fields: spec.fields.map(([selector, ...geometry], index) => {
+        const input = root.querySelector(selector);
+        if (!input.id) input.id = group.id + "-measure-" + index;
+        return [input.id, ...geometry];
+      }),
+    }));
+    const update = mountDiagrams([{id:group.id, diagrams}], revealControl, drawing);
+    const sync = () => {
+      update();
+      for (const svg of root.querySelectorAll(".component-diagram")) {
+        svg.toggleAttribute("hidden", !svg.querySelector(".diagram-measure:not([hidden])"));
+      }
+    };
+    const observer = new MutationObserver(changes => {
+      if (changes.some(({target}) => target.matches("input, label, fieldset"))) sync();
+    });
+    observer.observe(root, {subtree:true, attributes:true, attributeFilter:["disabled", "hidden"]});
+    root.closest("dialog").addEventListener("toggle", sync);
+    root.addEventListener("change", sync);
+    sync();
+  }
 }
