@@ -6349,7 +6349,11 @@ async function exerciseMass(page) {
   await openPanel(page, 'panel-mass', 'Enter');
   assert.match(await page.locator('#mass-summary').innerText(), /Ciclista\s+72,500 kg/);
   assert.equal(await item.locator('option').filter({ hasText: 'Ciclista di prova' }).count(), 0);
+  const massHelp = page.locator('#mass-details > details').filter({has: page.locator('#mass-rider-note')});
+  await massHelp.locator(':scope > summary').press('Enter');
+  await page.locator('#mass-rider-note').waitFor({state: 'visible'});
   assert.match(await page.locator('#mass-rider-note').innerText(), /si modifica in Ciclista/);
+  await massHelp.locator(':scope > summary').press('Enter');
   const csvRows = await page.evaluate(() => window.__lastPreview.document.mass_properties.loads.map(({category}) => category));
   assert.deepEqual(csvRows, ['rider']);
 
