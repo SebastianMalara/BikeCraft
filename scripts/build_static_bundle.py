@@ -86,7 +86,6 @@ RESPONSE_HEADERS = (
 )
 PRIVACY_REQUIRED = (
     ("controller.name", "nome del titolare"),
-    ("controller.address", "indirizzo del titolare"),
     ("controller.email", "email o contatto privacy"),
     ("hosting.provider", "fornitore di hosting"),
     ("hosting.role", "ruolo del fornitore"),

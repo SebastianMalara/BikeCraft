@@ -1,0 +1,26 @@
+{
+  "format": "bikecraft-privacy-config-v1",
+  "policy": {
+    "status": "draft",
+    "version": null,
+    "updated_at": null,
+    "effective_at": null
+  },
+  "controller": {
+    "name": "Sebastian Sergio Malara",
+    "email": "jebysblog@gmail.com",
+    "pec": null,
+    "privacy_contact": null
+  },
+  "hosting": {
+    "provider": "Cloudflare, Inc.",
+    "role": "Responsabile del trattamento per i dati trattati per conto del titolare nella fornitura del servizio, inclusi gli eventuali log messi a disposizione del cliente. Cloudflare agisce come titolare autonomo per i trattamenti svolti per finalità proprie descritti nella sua informativa.",
+    "server_location": "Rete globale di Cloudflare. I file statici sono distribuiti e serviti dai centri dati vicini ai visitatori. Il trattamento può avvenire anche fuori dallo Spazio economico europeo.",
+    "logs_enabled": null,
+    "logs_fields": null,
+    "logs_retention": null,
+    "privacy_url": "https://www.cloudflare.com/privacypolicy/",
+    "dpa": true
+  },
+  "notes": null
+}
