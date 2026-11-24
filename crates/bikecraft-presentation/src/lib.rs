@@ -8,6 +8,7 @@ pub mod rider_animation;
 pub mod sheet;
 mod special;
 pub mod steering_animation;
+mod tube_details;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,
@@ -1560,7 +1561,13 @@ fn render(
         m.push_str("</g>");
         let rear_extents = if rear_triangle.is_null() {
             m.push_str(r#"<g data-view-part="chain_stays">"#);
-            for stay in g["chainstay_paths"].as_object().unwrap().values() {
+            for (side, stay) in g["chainstay_paths"].as_object().unwrap() {
+                write!(
+                    m,
+                    r#"<g data-proxy-stay="chainstay_{}">"#,
+                    side.to_lowercase()
+                )
+                .unwrap();
                 poly(
                     &mut m,
                     &samples(&stay["samples"]),
@@ -1568,6 +1575,7 @@ fn render(
                     look.color("chain_stays", "#54735e"),
                     19.,
                 );
+                m.push_str("</g>");
             }
             m.push_str(r#"</g><g data-view-part="dimensions">"#);
             dimension(
@@ -2166,6 +2174,7 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)
 }
