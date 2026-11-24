@@ -192,11 +192,12 @@ async function main() {
         failures.push(`requestfailed: ${request.method()} ${request.url()} (${request.failure()?.errorText || "unknown"})`);
       }
     });
-    page.on("request", (request) => {
+    context.on("request", (request) => {
       const target = new URL(request.url());
       if (["http:", "https:"].includes(target.protocol) && target.origin !== new URL(url).origin) {
         external.push(request.url());
       }
+      if (target.pathname.endsWith("/solidcraft-web.js")) failures.push("Self-hosted CAD module requested online");
       if (target.pathname.startsWith("/api/")) hostApi.push(`${request.method()} ${request.url()}`);
     });
 
@@ -209,7 +210,7 @@ async function main() {
     const banner = page.locator("#static-demo-banner");
     await banner.waitFor({ state: "visible" });
     const note = (await banner.innerText()).toLowerCase();
-    if (!note.includes("bikecraft online") || !note.includes("self-hosted") || !note.includes("salva il json")) {
+    if (!note.includes("bikecraft online") || !note.includes("self-hosted") || !note.includes("salva il json") || !note.includes("apri in solidcraft web")) {
       throw new Error(`Edition note missing: ${note}`);
     }
     await banner.locator("button").click();
@@ -239,6 +240,9 @@ async function main() {
     // No dead controls: with every palette open, nothing that needs a CAD
     // toolchain is rendered, while its neighbours are.
     await page.evaluate(() => { for (const panel of document.querySelectorAll(".inspector-section")) panel.open = true; });
+    if (await page.locator("#native-solidcraft-web, #beam-study-native-solidcraft-web").count()) {
+      throw new Error("The self-hosted SolidCraft web action must be absent online");
+    }
     for (const selector of CAD_ONLY) {
       if (await page.locator(selector).count() !== 1) throw new Error(`${selector} is not in the page`);
       const display = await page.locator(selector).evaluate((element) => getComputedStyle(element).display);

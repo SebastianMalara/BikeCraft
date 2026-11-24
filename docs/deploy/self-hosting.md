@@ -231,6 +231,10 @@ più memoria su progetti grandi: adeguare il limite alla macchina, se necessario
 FreeCAD usa il suo Python headless; su macOS rileva il bundle standard, altrimenti
 impostare `BIKECRAFT_FREECAD_PYTHON` e, se necessario, `BIKECRAFT_FREECAD_LIB_DIR`.
 SolidCraft usa `BIKECRAFT_SOLIDCRAFT_CLI` o cerca `solidcraft-cli` nel PATH.
+La versione di riferimento per la Self-hosted 1.0 è **SolidCraft 0.48.1**.
+Su macOS riapre entrambi i foderi anche dagli STEP Albarda generati prima
+della correzione. Per le sgolature e i componenti STEP esterni, consultare
+gli [esiti per versione e i limiti verificati](../specs/solidcraft-web-export.md#versione-di-riferimento-per-la-self-hosted-10).
 Il container **non può eseguire le app macOS/Windows dell’host** e non offre un
 ponte remoto: per queste integrazioni conviene l’archivio locale. OCP mantiene
 i limiti dei profili supportati e non sostituisce tutte le funzioni degli altri CAD.

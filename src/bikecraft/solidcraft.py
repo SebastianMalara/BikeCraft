@@ -106,13 +106,23 @@ def bent_tube(name, curve, od, wall):
     local = [[sum(a*b for a,b in zip(sub(point, start), axis)) for axis in (x_axis, y_axis)]
              for point in curve['points']]
     path = name + '_path'
+    profile = name + '_wall_profile'
+    radius_outer = od / 2
     return [
         command('sketch.create', plane={'origin':start,'x_dir':x_axis,'y_dir':y_axis}, name=path),
         command('sketch.line', points=local, ids=['leg1','leg2'], infer=False),
         command('sketch.fillet', a='leg1', b='leg2', radius=f'{radius} mm'),
         command('sketch.constraint.fix', entities=['leg1','a1','leg2'], fixed=True),
         command('sketch.finish'),
-        command('solid.pipe', path_sketch=path, path=['leg1','a1','leg2'], diameter=od, wall=wall,
+        # Set the circular seam in the bend plane. SolidCraft 0.44.1 can
+        # reject its own STEP torus when solid.pipe chooses the seam.
+        command('sketch.create', plane={'origin':start, 'x_dir':y_axis, 'y_dir':cross(x_axis, y_axis)}, name=profile),
+        command('sketch.circle.center', center=[0,0], radius=radius_outer, connect=False),
+        command('sketch.circle.center', center=[0,0], radius=radius_outer-wall, connect=False),
+        command('sketch.constraint.fix', entities=['c1','c2'], fixed=True),
+        command('sketch.finish'),
+        command('solid.sweep', sketch=profile, profiles=[{'point':[radius_outer-wall/2,0]}],
+                path_sketch=path, path=['leg1','a1','leg2'],
                 operation='new', body_name=name, name=name+'_sweep'),
     ]
 

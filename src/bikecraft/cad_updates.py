@@ -41,8 +41,7 @@ def plan_index(plan):
             body=params['body_name']; name=params['name']
             if body in bodies: raise CadUpdateError(f'Duplicate body {body}')
             if kind in ('solid.revolve','solid.extrude'): refs=[params['sketch']]
-            elif kind=='solid.pipe': refs=[params['path_sketch']]
-            elif kind=='solid.loft': refs=[s['sketch'] for s in params['sections']]
+            elif kind in ('solid.pipe','solid.sweep','solid.loft'): refs=_feature_sketches(command)
             elif kind=='solid.cylinder': refs=[]
             else: raise CadUpdateError(f'Unsupported body producer {kind}')
             bodies[body]={'producer_name':name,'command':copy.deepcopy(command),'sketches':refs,'joins':[]}
@@ -70,6 +69,7 @@ def _feature_sketches(command):
     params=command['params']
     if command['command']=='solid.loft': return [s['sketch'] for s in params['sections']]
     if command['command']=='solid.pipe': return [params['path_sketch']]
+    if command['command']=='solid.sweep': return [params['path_sketch'], params['sketch']]
     if command['command']=='solid.extrude': return [params['sketch']]
     if command['command'] in ('solid.move','solid.cylinder'): return []
     raise CadUpdateError('Unsupported composite feature')
@@ -222,6 +222,9 @@ async def _populate_sketch(call, chunk, existing):
             aliases.update(zip(expected,curves))
         elif op=='sketch.ellipse':
             ellipse_count+=1
+            # The command reports its ellipse separately from the construction
+            # axes also listed in created.curves by SolidCraft 0.44.1.
+            curves=result.get('curves',curves)
             if len(curves)!=1: raise CadUpdateError(f'Ellipse entity mapping failed: {name}')
             aliases[f'e{ellipse_count}']=curves[0]
         elif op=='sketch.circle.center':
@@ -301,7 +304,7 @@ async def apply_revision(call,source,new_plan,new_plan_path):
         for body in changes['preserved']:
             target=new['bodies'][body];old_body=old['bodies'][body];cmd=target['command'];kind=cmd['command'];params=copy.deepcopy(cmd['params'])
             aliases=aliases_by_sketch.get(target['sketches'][0],{}) if target['sketches'] else {}
-            if kind=='solid.pipe':
+            if kind in ('solid.pipe','solid.sweep'):
                 # A prior revision may have recreated an auto-numbered fillet
                 # in a retained sketch, even when this revision leaves it alone.
                 if not aliases:
@@ -309,8 +312,9 @@ async def apply_revision(call,source,new_plan,new_plan_path):
                     arcs=[e['id'] for e in before['sketches'][sketch]['entities'] if e['type']=='arc']
                     aliases={f'a{i+1}':entity for i,entity in enumerate(arcs)}
                 params=_aliases(params,aliases)
-            redefine = kind in ('solid.cylinder','solid.extrude','solid.pipe') or (kind == 'solid.revolve' and 'profiles' in params)
-            if redefine and (cmd!=old_body['command'] or aliases):
+            redefine = kind in ('solid.cylinder','solid.extrude','solid.pipe','solid.sweep') or (kind == 'solid.revolve' and 'profiles' in params)
+            profile_changed = kind=='solid.sweep' and params['sketch'] in aliases_by_sketch
+            if redefine and (cmd!=old_body['command'] or aliases or profile_changed):
                 await _execute(call,'timeline.redefine',{'feature':old_body['producer_name'],'command':kind,'params':params})
             if kind=='solid.loft':
                 # Recreated sketch entities invalidate SolidCraft's captured profile
@@ -336,7 +340,7 @@ async def apply_revision(call,source,new_plan,new_plan_path):
                         raise CadUpdateError(f"Cannot update {body} feature {feature['params']['name']}: {exc}") from exc
         for body in sorted(additions):
             target=new['bodies'][body];command=target['command'];params=copy.deepcopy(command['params'])
-            if command['command']=='solid.pipe': params=_aliases(params,aliases_by_sketch.get(target['sketches'][0],{}))
+            if command['command'] in ('solid.pipe','solid.sweep'): params=_aliases(params,aliases_by_sketch.get(params['path_sketch'],{}))
             await _execute(call,command['command'],params)
             for join in target['joins']:
                 params=copy.deepcopy(join['params'])

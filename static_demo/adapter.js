@@ -832,12 +832,12 @@
   // what it leaves to the self-hosted edition. It follows Studio's
   // language and stores nothing: closing it lasts for this page view.
   const NOTE = {
-    it: ["Calcolo e progetti restano in questo browser: salva il JSON per conservarli. Per generare modelli 3D e CAD, usa l’edizione self-hosted.", "Privacy e dati locali", "Chiudi questa nota"],
-    en: ["Calculation and projects stay in this browser: save the JSON to keep them. Use the self-hosted edition to generate 3D and CAD models.", "Privacy and local data", "Close this note"],
-    fr: ["Le calcul et les projets restent dans ce navigateur : enregistrez le JSON pour les conserver. Utilisez l’édition auto-hébergée pour générer des modèles 3D et CAO.", "Confidentialité et données locales", "Fermer cette note"],
-    de: ["Berechnung und Projekte bleiben in diesem Browser: Speichern Sie die JSON-Datei, um sie zu behalten. 3D- und CAD-Modelle können Sie in der selbst gehosteten Edition erzeugen.", "Datenschutz und lokale Daten", "Diesen Hinweis schließen"],
-    es: ["El cálculo y los proyectos permanecen en este navegador: guarda el JSON para conservarlos. Usa la edición autoalojada para generar modelos 3D y CAD.", "Privacidad y datos locales", "Cerrar esta nota"],
-    pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. Use a edição auto-hospedada para gerar modelos 3D e CAD.", "Privacidade e dados locais", "Fechar esta nota"],
+    it: ["Calcolo e progetti restano in questo browser: salva il JSON per conservarli. Per il 3D e il CAD, apri il JSON nell’edizione self-hosted. Genera il telaio e scegli «Apri in SolidCraft web».", "Privacy e dati locali", "Chiudi questa nota"],
+    en: ["Calculation and projects stay in this browser: save the JSON to keep them. For 3D and CAD, open the JSON in the self-hosted edition. Generate the frame and choose “Open in SolidCraft web”.", "Privacy and local data", "Close this note"],
+    fr: ["Le calcul et les projets restent dans ce navigateur : enregistrez le JSON pour les conserver. Pour la 3D et la CAO, ouvrez le JSON dans l’édition auto-hébergée. Générez le cadre et choisissez « Ouvrir dans SolidCraft web ».", "Confidentialité et données locales", "Fermer cette note"],
+    de: ["Berechnung und Projekte bleiben in diesem Browser: Speichern Sie die JSON-Datei, um sie zu behalten. Für 3D und CAD öffnen Sie die JSON-Datei in der selbst gehosteten Edition. Erzeugen Sie den Rahmen und wählen Sie „In SolidCraft web öffnen“.", "Datenschutz und lokale Daten", "Diesen Hinweis schließen"],
+    es: ["El cálculo y los proyectos permanecen en este navegador: guarda el JSON para conservarlos. Para 3D y CAD, abre el JSON en la edición autoalojada. Genera el cuadro y elige «Abrir en SolidCraft web».", "Privacidad y datos locales", "Cerrar esta nota"],
+    pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. Para 3D e CAD, abra o JSON na edição auto-hospedada. Gere o quadro e escolha «Abrir no SolidCraft web».", "Privacidade e dados locais", "Fechar esta nota"],
   };
 
   function installBanner() {
