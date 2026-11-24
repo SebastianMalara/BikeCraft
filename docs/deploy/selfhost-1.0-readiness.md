@@ -124,4 +124,49 @@ Registrare `BIKECRAFT_WASM_BINDGEN` e `NODE_PATH` se si usano i tool locali cond
 | Studio e MCP | Modifica 385→390 mm, salvataggio e riapertura, SVG, zero errori JS. `initialize` e `tools/list` restituivano 161 strumenti su ciascuna installazione | Ripetere il flusso con la UI integrata e verificare nomi e motivazione di eventuali variazioni nel numero di strumenti nel log. Confrontare anche la revisione e la password dopo ripristino. |
 | OCP e SolidCraft | Nove solidi in ciascuno dei tre download OCP | Rileggere i tre `model.step` con `OCP.STEPControl.STEPControl_Reader`, trasferire le radici e contare `TopAbs_SOLID`. Nel gate CAD completo verificare la versione 0.48.1 e i testimoni SolidCraft reali in `build/local-cad-verification/`. Conservare esiti e log di entrambi i gate. |
 
+Con le variabili della stessa shell, questo controllo rilegge i download con l’immagine già verificata. Stampa piattaforma, byte e solidi per il confronto.
+
+```sh
+image_tag=$(jq -er '.images[] | select(.platform=="linux/arm64") | .image' "$release/manifest.json")
+docker run --rm -i --network none --platform linux/arm64 -v "$evidence:/evidence:ro" "$image_tag" python - <<'PYTHON'
+from pathlib import Path
+from OCP.IFSelect import IFSelect_RetDone
+from OCP.STEPControl import STEPControl_Reader
+from OCP.TopAbs import TopAbs_SOLID
+from OCP.TopExp import TopExp_Explorer
+for platform in ('native', 'arm64', 'amd64'):
+    path = Path('/evidence') / platform / 'model.step'
+    reader = STEPControl_Reader()
+    assert reader.ReadFile(str(path)) == IFSelect_RetDone
+    assert reader.TransferRoots() > 0
+    solids = TopExp_Explorer(reader.OneShape(), TopAbs_SOLID)
+    count = 0
+    while solids.More():
+        count += 1
+        solids.Next()
+    print(platform, path.stat().st_size, count)
+    assert count == 9
+PYTHON
+```
+
 Le cifre della baseline sono misure, non soglie di regressione automatiche. Questa nota prepara la verifica del futuro commit integrato; quel risultato deve essere registrato sulla revisione effettivamente candidata.
+
+## Verifica dell’audit binario e dei cataloghi
+
+Commit `e29a4018172fff5eb27930393bf5b910c8d4d055`, ramo derivato da `release/1.0` a `a668d1b`. Il comando `python scripts/release_selfhost.py --no-publish --expect-commit e29a4018172fff5eb27930393bf5b910c8d4d055 --source-cache "$PWD/build/legal/mirror"` con destinazione evidenze dedicata ha completato il gate in 342,94 s. La matrice comprende tre archivi e due immagini. I tre smoke browser hanno salvato e riaperto il progetto con il reach modificato, scaricato SVG e STEP da nove solidi e completato senza errori JavaScript. La rilettura indipendente con il comando OCP qui sopra ha confermato nove solidi nei file Mac (148.942 byte), Linux arm64 (148.947) e Linux amd64 (148.806). MCP ha restituito 161 strumenti in ciascuna installazione. Il riavvio e il ripristino su Linux hanno conservato progetto, STEP e password. Su macOS `tests/test_selfhost.py` ha superato 17 test.
+
+- Archivio `bikecraft-selfhost-0.1.0-darwin-arm64-py3.12.tar.gz`, 84.211.028 byte.
+- Archivio `bikecraft-selfhost-0.1.0-linux-aarch64-py3.11.tar.gz`, 82.927.934 byte.
+- Archivio `bikecraft-selfhost-0.1.0-linux-x86_64-py3.11.tar.gz`, 88.613.435 byte.
+- Immagine linux/arm64, 720.919.149 byte.
+- Immagine linux/amd64, 831.963.044 byte.
+
+Il tar `bikecraft-corresponding-sources-e29a4018172f.tar` misura **1.159.208.960 byte**, SHA-256 `0c16e15b95003d3a3223aa021cd78dfd7df50ca2eebea4c6e95de8181110ee8d`. In `build/legal/verify-delivery.py` è stato riaperto il tar e ricalcolato il digest di ciascuno dei 409 file elencati nel TSV. Il confronto ha incluso l’inventario leggibile, il registro sorgenti e gli avvisi in ogni tar binario, nel wheel al suo interno, in ogni immagine installata e nel bundle Online. `shasum -a 256 -c SHA256SUMS` ha validato tutti gli undici allegati. Per ricostituire una cache anche quando cambia un mirror a monte, estrarre il tar consegnato in una cartella vuota e passarla a `--source-cache`: ogni file viene nuovamente verificato.
+
+- `python3.12 build/legal/uuids.py` ha confrontato gli UUID delle 26 dylib ausiliarie con i 20 pacchetti conda della build ufficiale Mac. `python3.12 build/legal/verify-recipes.py` ha confrontato byte per byte, fra ricetta nel pacchetto e sorgente consegnato, 13 patch/script per FreeImage, due per FreeType e uno per LibRaw.
+- `python3.12 build/legal/relink.py` ha caricato librerie OCCT, FreeImage e LibRaw modificate in copie private su Mac e nelle immagini Linux arm64 e amd64. Tutte e tre hanno generato uno STEP con nove solidi. Su amd64 la prova è stata eseguita sotto Rosetta.
+- `BIKECRAFT_STATIC_BUNDLE="$PWD/dist/legal-online-e29a401" python -m pytest -q tests/test_static_bundle.py tests/test_release_online.py tests/test_wheel_build_isolation.py tests/test_selfhost.py` ha superato 57 test. Il primo tentativo di audit statico si riferiva al bundle precedente nel percorso predefinito. La ripetizione ha indicato esplicitamente il bundle della revisione corretta.
+- Un confronto in Python fra gli URL di `catalog.json`, i riferimenti `evidence` di `component_library.json` e le righe della tabella ha verificato una riga per ciascuno dei 69 URL distinti. Le decisioni proposte e le fonti con accesso limitato sono nell’[inventario](licenses.md).
+- `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli --version` ha restituito `solidcraft-cli 0.48.1`. La compatibilità dell’interfaccia integrata deve essere provata sul commit finale con il gate CAD completo indicato sopra.
+
+Log locali in `build/legal/gate-e29.log` e `build/legal/delivery.log`. Schermate e download in `~/.local/share/ghostex/i/bikecraft-selfhost-e29a401/`. I comandi di pubblicazione rimangono riservati al titolare.
