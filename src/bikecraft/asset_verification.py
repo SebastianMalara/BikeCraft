@@ -48,6 +48,11 @@ _UNIT_TYPE = rb'\b(?:LENGTH_UNIT|PLANE_ANGLE_UNIT|SOLID_ANGLE_UNIT)\s*\('
 _REFERENCE = re.compile(rb'#(\d+)')
 _CONTEXT_COMPONENT = rb'[A-Z][A-Z0-9_]*\s*\((?:[^()]|\([^()]*\))*\)'
 _CONTEXT_ENTITY = re.compile(rb'\(\s*(?:' + _CONTEXT_COMPONENT + rb'\s*)+\)')
+_UV_CONTEXT = re.compile(rb"\(\s*GEOMETRIC_REPRESENTATION_CONTEXT\s*\(\s*2\s*\)\s*"
+                         rb"PARAMETRIC_REPRESENTATION_CONTEXT\s*\(\s*\)\s*"
+                         rb"REPRESENTATION_CONTEXT\s*\(\s*''\s*,\s*''\s*\)\s*\)")
+_DEFINITIONAL_REP = re.compile(rb"DEFINITIONAL_REPRESENTATION\s*\(\s*''\s*,\s*\(\s*("
+                               + _UNIT_LIST + rb")\s*\)\s*,\s*" + _UNIT_REF + rb"\s*\)")
 
 
 def _has_millimetre_contexts(entities: dict[bytes, bytes]) -> bool:
@@ -65,7 +70,8 @@ def _has_millimetre_contexts(entities: dict[bytes, bytes]) -> bool:
     millimetre, = millimetres
 
     found = False
-    for definition in entities.values():
+    parametric_contexts = set()
+    for key, definition in entities.items():
         if b'GLOBAL_UNIT_ASSIGNED_CONTEXT' not in definition and b'GEOMETRIC_REPRESENTATION_CONTEXT' not in definition:
             continue
         if not _CONTEXT_ENTITY.fullmatch(definition):
@@ -73,6 +79,9 @@ def _has_millimetre_contexts(entities: dict[bytes, bytes]) -> bool:
         components = re.findall(_CONTEXT_COMPONENT, definition)
         assignments = [item for item in components if item.startswith(b'GLOBAL_UNIT_ASSIGNED_CONTEXT')]
         geometric = any(item.startswith(b'GEOMETRIC_REPRESENTATION_CONTEXT') for item in components)
+        if _UV_CONTEXT.fullmatch(definition):
+            parametric_contexts.add(key)
+            continue
         if len(assignments) > 1 or (geometric and not assignments):
             return False
         for assignment in assignments:
@@ -84,6 +93,16 @@ def _has_millimetre_contexts(entities: dict[bytes, bytes]) -> bool:
                     or any(len(re.findall(_UNIT_TYPE, entities.get(ref, b''))) != 1 for ref in refs)):
                 return False
             found = True
+
+    # STEP pcurves use surface parameters in a separate 2D context. Only a
+    # definitional representation may reference that unitless context.
+    if parametric_contexts:
+        for definition in entities.values():
+            refs = parametric_contexts.intersection(_REFERENCE.findall(definition))
+            if refs:
+                rep = _DEFINITIONAL_REP.fullmatch(definition)
+                if not rep or refs != {rep[2]} or refs.intersection(_REFERENCE.findall(rep[1])):
+                    return False
 
     # A secondary SI metre can be part of a derived property unit (e.g. kg/m³).
     # It must have no other uses, and the property chain must actually be used.
