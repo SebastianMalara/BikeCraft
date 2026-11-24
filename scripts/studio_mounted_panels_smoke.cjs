@@ -88,6 +88,12 @@ async function exercise(browser, width, height, directory) {
   try {
     await page.goto(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
     await page.locator('#save:enabled').waitFor();
+    const editionNote = page.locator('#static-demo-banner');
+    if (await editionNote.isVisible()) {
+      await page.screenshot({path:path.join(directory, width + '-edition-note.png')});
+      await editionNote.locator('button').press('Enter');
+      await editionNote.waitFor({state:'detached'});
+    }
     await picture('frame');
     await open('wheels');
     await check('wheels','field-rear_bsd');
