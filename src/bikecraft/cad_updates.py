@@ -222,8 +222,14 @@ async def _populate_sketch(call, chunk, existing):
             aliases.update(zip(expected,curves))
         elif op=='sketch.ellipse':
             ellipse_count+=1
-            if len(curves)!=1: raise CadUpdateError(f'Ellipse entity mapping failed: {name}')
-            aliases[f'e{ellipse_count}']=curves[0]
+            # Some SolidCraft versions also return both construction axes in
+            # created.curves. Keep their line numbers in the sketch namespace.
+            ellipses=[curve for curve in curves if curve.startswith('e')]
+            if len(ellipses)!=1: raise CadUpdateError(f'Ellipse entity mapping failed: {name}')
+            aliases[f'e{ellipse_count}']=ellipses[0]
+            for axis in (curve for curve in curves if curve.startswith('l')):
+                line_count+=1
+                aliases[f'l{line_count}']=axis
         elif op=='sketch.circle.center':
             circle_count+=1
             if len(curves)!=1: raise CadUpdateError(f'Circle entity mapping failed: {name}')

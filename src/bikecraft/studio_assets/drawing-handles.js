@@ -1,0 +1,199 @@
+import {directText} from "./direct-edit-messages.js";
+import {number, text} from "./i18n.js";
+
+const names = {head:"head_upper",head_bottom:"head_lower",seat_top:"seat_top",bb:"bb_center",rear:"rear_axle",
+  "axle:left":"rear_left","axle:drive":"rear_drive","bb:left":"bb_left","bb:drive":"bb_drive",
+  top_seat_joint:"top_seat_joint",top_head_joint:"top_head_joint"};
+const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const ns = "http://www.w3.org/2000/svg";
+
+export function bindDrawingHandles({drawing,current,ready,busy,request,commit,restore,fields,error,status,label,paint}) {
+  const tip = document.createElement("output");
+  tip.id = "drawing-handle-values";
+  tip.hidden = true;
+  document.body.append(tip);
+  let gesture;
+
+  function dimensionName(path) {
+    const key=path.replace(/^v\//,"");
+    if (!key.includes("/")) return label(key) || text("geometry.field."+key);
+    const last=key.split("/").at(-1);
+    if (last==="fraction") return directText("station");
+    if (last==="from_dropout_mm" || last.startsWith("axle_to_")) return directText("station");
+    if (last==="rise_mm") return directText("rise");
+    if (["0","1","2"].includes(last)) return ["X","Y","Z"][Number(last)];
+    return text("tube.offset");
+  }
+  function constraintMessage(err, node) {
+    const message = error(err);
+    const prefix = "Locked geometry fields cannot change: ";
+    if (typeof message !== "string") return message;
+    if (message.startsWith(prefix)) {
+      const locked = message.slice(prefix.length).split(", ").map(key => label(key) || key);
+      return directText("lockedDimensions")+" · "+locked.join(", ");
+    }
+    const reason = {
+      "Node is fixed in this projection by its attachment":"fixedProjection",
+      "Motion is perpendicular to the active driving dimension":"perpendicular",
+      "Rear axle must remain behind the bottom bracket":"rearBehind",
+    }[message];
+    return reason ? nodeName(node)+" · "+directText(reason) : message;
+  }
+
+  function nodeName(id) {
+    if (names[id]) return text("shop.pointLabels."+names[id]);
+    if (id==="down_head_joint") return label("down_joint_inset");
+    const [type,part,end]=id.split(":");
+    if (type==="bend") return directText("bend")+" "+(Number(end)+1)+" · "+text("shop.memberLabels."+part);
+    if (type==="joint") return part;
+    const memberName=["stay","bridge"].includes(type) ? text("rear.part."+part) : part;
+    return memberName+" · "+text("cables.guide."+end);
+  }
+
+  function mount(result) {
+    const svg = drawing.querySelector("svg");
+    if (!svg || result.special_frame) return;
+    svg.setAttribute("role","group");
+    for (const line of svg.querySelectorAll("[data-handle-leader]")) line.remove();
+    const placed = [];
+    const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
+    for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
+      const el = existing.get(id) ?? document.createElementNS(ns,"circle");
+      // Give superimposed left/right joints independent pointer targets.
+      let [cx,cy]=xy;
+      // Keep the dropout plate available for component selection in plan view.
+      if (result.rear_triangle && id.startsWith("axle:")) cy += id==="axle:left" ? 16 : -16;
+      for (let n=0; placed.some(p=>Math.hypot(cx-p[0],cy-p[1])<10); n++) {
+        const angle=n*Math.PI/3, distance=20*(1+Math.floor(n/6));
+        cx=xy[0]+distance*Math.cos(angle); cy=xy[1]+distance*Math.sin(angle);
+      }
+      placed.push([cx,cy]);
+      if (cx!==xy[0] || cy!==xy[1]) {
+        const leader=document.createElementNS(ns,"line");
+        leader.dataset.handleLeader=id;
+        for (const [attr,v] of Object.entries({x1:xy[0],y1:xy[1],x2:cx,y2:cy})) leader.setAttribute(attr,v);
+        svg.append(leader);
+      }
+      el.setAttribute("cx",cx); el.setAttribute("cy",cy);
+      if (!existing.has(id)) el.setAttribute("r",id.includes("joint") || id.includes(":") ? 6 : 10);
+      el.dataset.drag=id;
+      el.setAttribute("tabindex","0"); el.setAttribute("role","button");
+      el.setAttribute("aria-label",nodeName(id) + " · " + drivers.map(dimensionName).join(" / "));
+      svg.append(el);
+    }
+  }
+  function finish(g, result, message) {
+    if (gesture !== g) return;
+    gesture=null;
+    if (g.pointer != null && drawing.hasPointerCapture(g.pointer)) drawing.releasePointerCapture(g.pointer);
+    tip.hidden=true;
+    busy(false);
+    if (result) {
+      const anchor = g.node === "bb" ? new DOMPoint(...result.handle_position).matrixTransform(g.transform.inverse()) : null;
+      commit(result,anchor);
+    } else restore(g.base);
+    if (message) status(message,true);
+    if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
+  }
+  function preview(g,result) {
+    // Geometry remains in BB coordinates. Holding the axle in screen space
+    // makes moving the BB show the change relative to the rear wheel.
+    const [dx,dy] = g.node==="bb" ? result.handle_position : [0,0];
+    paint(result, mount);
+    drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
+    fields(result);
+    const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
+      const key=k.replace(/^v\//,"");
+      const fraction=key.endsWith("fraction");
+      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,1)
+        +(key.includes("angle") ? "°" : " mm");
+    }).join(" · ");
+    tip.hidden=!tip.textContent;
+    tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,rect.right+5))+"px";
+    tip.style.top=Math.max(4,rect.top-tip.offsetHeight-4)+"px";
+  }
+  async function pump(g) {
+    if (g.running) return;
+    g.running=true;
+    while (g.next && gesture===g) {
+      const move=g.next; g.next=null;
+      try {
+        const result=await request(g.base,g.node,move.target,move.snap);
+        if (gesture!==g) return;
+        if (g.failure) status({id:"geometry.editing"});
+        g.last=result; g.failure=null;
+        if (!g.next && !g.ended) preview(g,result);
+      } catch (err) {
+        if (gesture!==g) return;
+        g.failure=constraintMessage(err,g.node);
+        if (gesture!==g) return;
+        status(g.failure,true);
+      }
+    }
+    g.running=false;
+    if (gesture===g && g.ended) finish(g,g.last,g.failure);
+  }
+  function begin(node,event) {
+    if (gesture || !ready() || drawing.hasAttribute("data-pan-mode")) return;
+    const base=current();
+    if (base.constraints?.frame_locked) { status(text("drawing.sideLocked"),true); return; }
+    const info=base.drawing_nodes?.[node.dataset.drag];
+    if (!info) return;
+    const svg=node.ownerSVGElement;
+    const transform=svg.getScreenCTM().inverse(), box=svg.viewBox.baseVal;
+    const g={base,node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy};
+    gesture=g; busy(true);
+    if (event.pointerId != null) {
+      g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);
+      g.pointer=event.pointerId;
+      drawing.setPointerCapture(g.pointer);
+    } else g.keyboard=true;
+    return g;
+  }
+  function move(g,event) {
+    const pt=new DOMPoint(event.clientX,event.clientY).matrixTransform(g.transform);
+    const target=[g.xy[0]+pt.x-g.start.x,g.xy[1]+pt.y-g.start.y];
+    const key=JSON.stringify([target,event.shiftKey]);
+    if (g.key===key || (!g.key && Math.hypot(pt.x-g.start.x,pt.y-g.start.y)<0.02)) return;
+    g.key=key;g.next={target,snap:event.shiftKey};
+    pump(g);
+  }
+  drawing.addEventListener("pointerdown",event => {
+    const node=event.target.closest("[data-drag]");
+    if (!node || event.button!==0) return;
+    event.preventDefault();begin(node,event);
+  });
+  drawing.addEventListener("pointermove",event => {
+    if (gesture?.pointer===event.pointerId) move(gesture,event);
+  });
+  drawing.addEventListener("pointerup",event => {
+    const g=gesture;
+    if (g?.pointer!==event.pointerId) return;
+    move(g,event); g.ended=true;
+    if (!g.running) finish(g,g.last,g.failure);
+  });
+  const cancel=() => {if (gesture) finish(gesture,null);};
+  drawing.addEventListener("pointercancel",cancel);
+  drawing.addEventListener("lostpointercapture",event => {if (gesture?.pointer===event.pointerId && !gesture.ended) cancel();});
+  window.addEventListener("blur",cancel);
+  window.addEventListener("keydown",event => {
+    if (gesture && event.key==="Escape") {event.preventDefault();event.stopImmediatePropagation();cancel();}
+  },true);
+  drawing.addEventListener("keydown",event => {
+    const node=event.target.closest("[data-drag]"), direction=arrows[event.key];
+    if (!node || !direction) return;
+    event.preventDefault();
+    const g=begin(node,event);
+    if (g) {
+      g.ended=true;g.next={target:g.xy.map((v,i)=>v+direction[i]),snap:event.shiftKey};
+      pump(g);
+    }
+  });
+  new MutationObserver(() => {
+    if (current() && !gesture) mount(current());
+  }).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  return {mount,cancel};
+}

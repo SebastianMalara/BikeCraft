@@ -62,6 +62,12 @@ jobs:
           node scripts/static_language_smoke.cjs --bundle dist/bikecraft-static
           node scripts/static_privacy_smoke.cjs --bundle dist/bikecraft-static
           node scripts/static_guide_smoke.cjs --bundle dist/bikecraft-static
+          node dist/bikecraft-static/serve-static.mjs --root dist/bikecraft-static --port 18773 &
+          host_pid=$!
+          trap 'kill "$host_pid" 2>/dev/null || true' EXIT
+          export BIKECRAFT_STUDIO_URL=http://127.0.0.1:18773
+          curl --fail --silent --retry 5 --retry-connrefused "$BIKECRAFT_STUDIO_URL/version.json" > /dev/null
+          BIKECRAFT_UX_ARTIFACTS=build/web/direct-edit node scripts/studio_direct_edit_smoke.cjs
       - name: Compare the in-page host with the self-hosted service
         env:
           NODE_PATH: ${{ runner.temp }}/bikecraft-browser/node_modules

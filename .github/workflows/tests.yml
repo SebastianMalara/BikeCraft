@@ -94,6 +94,7 @@ jobs:
             sleep 1
           done
           NODE_PATH="$RUNNER_TEMP/bikecraft-browser/node_modules" node scripts/studio_ux_smoke.cjs
+          NODE_PATH="$RUNNER_TEMP/bikecraft-browser/node_modules" node scripts/studio_direct_edit_smoke.cjs
           NODE_PATH="$RUNNER_TEMP/bikecraft-browser/node_modules" node scripts/studio_worker_recovery.cjs
           NODE_PATH="$RUNNER_TEMP/bikecraft-browser/node_modules" node scripts/wasm_parity.cjs
       - uses: actions/upload-artifact@v4

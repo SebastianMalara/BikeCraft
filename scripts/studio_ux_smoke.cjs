@@ -10477,6 +10477,7 @@ async function exerciseTubeProfiles(page) {
   await page.keyboard.press('Escape');
 
   await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline'), 'polyline');
+  await page.locator('#drawing-tube-card').getByRole('button',{name:'Modifica nella scheda…'}).click();
   assert.equal(await member.inputValue(), 'seat_tube');
   await assertOpenPanel(page, 'panel-tubes');
   await edit.press('Enter');
@@ -11962,8 +11963,7 @@ async function exerciseRearWheelGap(page) {
   assert.equal(selected.constraints.rear_mode, gapKey);
   assert.deepEqual(selected.document.geometry, baseline.document.geometry);
   assert.equal(await input.isEditable(), true);
-  assert.equal(await axle.getAttribute('aria-disabled'), 'true');
-  assert.match(await hint.textContent(), /trascinare l’asse posteriore, scegli Carro diretto/);
+  assert.equal(await axle.getAttribute('aria-disabled'), 'false');
   await details.locator('summary').press('Enter');
   assert.equal(await input.isVisible(), true);
 

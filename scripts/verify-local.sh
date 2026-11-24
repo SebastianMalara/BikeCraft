@@ -89,6 +89,7 @@ done
 curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null
 
 verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs
+verify direct-edit "$node_bin" scripts/studio_direct_edit_smoke.cjs
 verify drivetrain-grid "$node_bin" scripts/studio_drivetrain_grid_smoke.cjs
 verify tandem-front "$node_bin" scripts/studio_tandem_front_frame_smoke.cjs
 verify freecad-studio "$node_bin" scripts/studio_freecad_smoke.cjs

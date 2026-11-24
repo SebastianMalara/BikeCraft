@@ -40,6 +40,10 @@ import {bindDrawingComparison} from "./drawing-comparison.js";
 import {bindCadPreview} from "./cad-preview.js";
 import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
+import {directText} from "./direct-edit-messages.js";
+import {bindTubeBend} from "./tube-bend.js";
+import {bindDrawingHandles} from "./drawing-handles.js";
+import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindPreferences} from "./preferences.js";
@@ -3496,15 +3500,6 @@ function frameFieldLocked(key) {
   return Boolean(documentState?.special_frame) || (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
-function canDrag(handle) {
-  const keys = handle === "head" ? ["reach", "stack"] : ["chainstay", "bb_drop",
-    ...(axleSeatModes.has(constraints.rear_mode) ? ["seat_bend_offset"] : [])];
-  const supported = handle === "head"
-    ? ["reach_stack", "effective_top_tube_stack"].includes(constraints.mode)
-    : constraints.bb_mode === "bb_drop" && constraints.rear_mode !== rearGapKey;
-  return supported && !keys.some((key) => frameFieldLocked(key) || constraints.locked_fields.includes(key));
-}
-
 function syncControls() {
   const locked = replacing || coreState !== "ready" || !documentState;
   const ready = !locked && !drag && previewState === "ready";
@@ -3620,8 +3615,8 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || !canDrag(handle.dataset.drag)));
-  const sideCaption = handles.every((handle) => canDrag(handle.dataset.drag))
+  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial));
+  const sideCaption = !constraints.frame_locked && !appliedSpecial
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
   const topCaption = !lastResult?.rear_triangle ? "drawing.topDefault"
@@ -3639,6 +3634,10 @@ function syncControls() {
   }[renderedView];
   syncDiagrams(handlebarType.value);
   bindMessage($("#caption"), coreState === "ready" ? caption : lastResult ? "drawing.lastValid" : "drawing.waiting");
+  if (caption === "drawing.sideDrag" && coreState === "ready") {
+    bindMessage($("#caption"));
+    $("#caption").textContent = directText("help");
+  }
 }
 
 async function api(path, payload) {
@@ -3679,7 +3678,7 @@ function coreFailed(error, resume) {
   }
   retryCoreAction = resume;
   coreState = "unavailable";
-  if (drag) restoreHandle();
+  if (drag) drawingHandles.cancel();
   const messageId = error.messageId;
   status({id: "core.recovery", values: () => ({reason: messageId ? text(messageId) : error.message})}, true);
   syncControls();
@@ -3727,7 +3726,6 @@ function syncGeometry(spec, wheels) {
     gapAvailable && geometryControls[rearGapKey] < 0 ? text("geometry.clearance.overlap") : null,
     !gapAvailable ? text(gapReason) : null,
     gapDrives && gapAvailable && constraints.bb_mode !== "bb_drop" ? text("geometry.clearance.coupled") : null,
-    gapDrives && gapAvailable ? text("geometry.clearance.drag") : null,
     gapDrives && !gapAvailable ? text("geometry.clearance.edit") : null,
   ].filter(Boolean).join(" ")}));
   for (const [key, input] of inputs) {
@@ -3924,6 +3922,7 @@ function render(result, resetInputs) {
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+  drawingHandles.mount(result);
   translateDrawing(drawing.querySelector("svg"));
   drawingView.render(renderedView, resetInputs);
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
@@ -5480,50 +5479,59 @@ $("#retry-build").addEventListener("click", () => {
   }
 });
 
-function position(event) {
-  return new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.transform);
-}
+const tubeCard = bindTubeInspector({
+  drawing, current: () => lastResult, resources: () => coreResources,
+  edit(id) {
+    if (id.startsWith("extra_tube_")) return frameTopology.open(id.slice(11));
+    if (["top_tube","down_tube","seat_tube"].includes(id)) {
+      tubeMember.value = id;
+      rearContext = false;
+      syncTubeInspector();
+      return revealControl(tubeEditButton, true);
+    }
+    if (id === "head_tube" || id === "bb_shell") return revealControl(inputs.get(id === "head_tube" ? "head_length" : "bb_width"), true);
+    const match = /^(seat|chain)(?:stay_(left|drive)|_(bridge))$/.exec(id);
+    if (match) {
+      const [, family, side, bridge] = match;
+      selectRearPart(family + "_" + (side ?? bridge));
+      const target = $("#" + family + "-stay-" + (bridge ? "bridge" : "side"));
+      if (target.disabled) inspectorPanels.get("panel-" + family + "-stays").summary.focus();
+      else revealControl(target, true);
+    }
+  },
+});
 
-drawing.addEventListener("pointerdown", (event) => {
-  const handle = event.target.closest("[data-drag]");
-  if (!handle || !canDrag(handle.dataset.drag) || $("#save").disabled || event.button !== 0) return;
-  event.preventDefault();
-  drag = {id: event.pointerId, handle, transform: handle.ownerSVGElement.getScreenCTM().inverse(),
-          x: handle.getAttribute("cx"), y: handle.getAttribute("cy")};
-  drawing.setPointerCapture(event.pointerId);
-  syncControls();
+bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#save").disabled,
+  edit: (member,remove) => commitProjectEdit("studio.tube_bend",{member,...(remove!==undefined && {remove}),
+    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},{id:"geometry.edited"}),
 });
-drawing.addEventListener("pointermove", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  const {x, y} = position(event);
-  drag.handle.setAttribute("cx", x);
-  drag.handle.setAttribute("cy", y);
-});
-function restoreHandle() {
-  drag.handle.setAttribute("cx", drag.x);
-  drag.handle.setAttribute("cy", drag.y);
-  drag = undefined;
-  syncControls();
-}
-drawing.addEventListener("pointerup", (event) => {
-  if (drag?.id !== event.pointerId) return;
-  const {x, y} = position(event);
-  const handle = drag.handle.dataset.drag;
-  restoreHandle();
-  const [driving] = modeOptions[constraints.mode];
-  const stack = Number((-y).toFixed(1));
-  const seatAngle = inputs.get("seat_angle").valueAsNumber * Math.PI / 180;
-  const horizontal = driving === "reach" ? x : x + stack / Math.tan(seatAngle);
-  const rear = axleSeatModes.get(constraints.rear_mode) ?? constraints.rear_mode;
-  const change = handle === "head"
-    ? {[driving]: horizontal, stack}
-    : {[rear]: rear === "chainstay" ? Math.hypot(x, y) : -x, bb_drop: -y};
-  if (handle === "rear" && x >= 0) return;
-  for (const [key, value] of Object.entries(change)) inputs.get(key).value = value.toFixed(1);
-  scheduleUpdate(true);
-});
-drawing.addEventListener("lostpointercapture", (event) => {
-  if (drag?.id === event.pointerId) restoreHandle();
+
+const drawingHandles = bindDrawingHandles({
+  drawing, current: () => lastResult, ready: () => !$("#save").disabled,
+  busy: value => { drag = value; syncControls(); },
+  request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
+    payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  fields(result) {
+    for (const [k, input] of inputs) {
+      const value = result.controls[k] ?? result.effective_geometry[k];
+      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(3));
+    }
+  },
+  paint(result, mount) {
+    drawing.innerHTML = result.svg;
+    mount(result);
+    translateDrawing(drawing.querySelector("svg"));
+    drawingParts.render(view,false);
+  },
+  commit(result,anchor) {
+    recordEdit(result.document);
+    render(result,false);
+    if (anchor) drawingView.placeOriginAt(anchor);
+    syncControls(); status({id:"geometry.edited"});
+  },
+  restore(result) { render(result,false); syncControls(); },
+  error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
+  status, label:fieldLabel,
 });
 
 function loadProjectOptions(bootstrap) {
