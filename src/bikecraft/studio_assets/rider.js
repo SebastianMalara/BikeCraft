@@ -473,6 +473,7 @@ export function bindRider({
   get("close").addEventListener("click", () => {
     dialog.close();
     if (panel.open) panel.open = false;
+    if (!opener.disabled) opener.focus();
   });
   dialog.addEventListener("close", () => {
     ticket++;
