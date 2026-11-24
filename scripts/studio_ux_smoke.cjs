@@ -1079,7 +1079,7 @@ async function exercisePedalFit(page) {
   await openPanel(page, 'panel-rider', 'Enter');
   const right = page.locator('#shoe-right');
   await right.locator(':scope > summary').press('Enter');
-  const mounting = right.getByLabel('Contatto scarpa destra', {exact: true});
+  const mounting = right.getByRole('combobox', {name: 'Contatto scarpa destra', exact: true});
   const added = await editAndReadPreview(page, () => mounting.selectOption('clipless'));
   assert.equal(added.drivetrain.pedal_fit.feet.right.axle_to_toe_mm, 95);
   assert.equal(await page.locator('#drawing [data-drivetrain-part="cleat_right"]').count(), 1);
@@ -1107,7 +1107,7 @@ async function exercisePedalFit(page) {
 
   const left = page.locator('#shoe-left');
   await left.locator(':scope > summary').press('Enter');
-  const both = await editAndReadPreview(page, () => left.getByLabel('Contatto scarpa sinistra', {exact: true}).selectOption('platform'));
+  const both = await editAndReadPreview(page, () => left.getByRole('combobox', {name: 'Contatto scarpa sinistra', exact: true}).selectOption('platform'));
   assert.deepEqual(both.drivetrain.pedal_fit.feet.right, clipless.drivetrain.pedal_fit.feet.right);
   // A real click on the shoe in the drawing opens Ciclista on that foot; the panel is closed first so it cannot cover the shoe.
   await closeOpenPanels(page);
@@ -1141,8 +1141,8 @@ async function exerciseSteering(page) {
   await openPanel(page, 'panel-rider', 'Enter');
   const foot = page.locator('#shoe-right');
   await foot.locator(':scope > summary').press('Enter');
-  await editAndReadPreview(page, () => foot.getByLabel('Contatto scarpa destra').selectOption('clipless'));
-  const setup = await editAndReadPreview(page, () => foot.getByLabel('Distanza asse–punta (mm)').fill('150'));
+  await editAndReadPreview(page, () => foot.getByRole('combobox', {name: 'Contatto scarpa destra', exact: true}).selectOption('clipless'));
+  const setup = await editAndReadPreview(page, () => foot.getByLabel('Distanza asse–punta (mm)', {exact: true}).fill('150'));
   await openPanel(page, 'panel-cockpit', 'Enter');
   await entry.press('Enter');
   await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
@@ -1661,7 +1661,7 @@ async function exercisePanniers(page) {
   const shoe = page.locator('#shoe-right');
   await shoe.locator(':scope > summary').press('Enter');
   const withShoe = await editAndReadPreview(page, () =>
-    shoe.getByLabel('Contatto scarpa destra',{exact:true}).selectOption('clipless'));
+    shoe.getByRole('combobox', {name: 'Contatto scarpa destra', exact: true}).selectOption('clipless'));
   assert.equal(withShoe.cargo.pannier_right.shoe_sweep.status,'overlap');
   assert.equal(withShoe.cargo.pannier_left.shoe_sweep.status,'not_evaluated');
   await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Space'));

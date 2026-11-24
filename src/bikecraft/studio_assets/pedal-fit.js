@@ -24,6 +24,8 @@ function bindFoot(panel, side) {
     bindMessage(caption, title);
     const input = document.createElement("input");
     input.id = `shoe-${side}-${key}`;
+    caption.id = input.id + "-label";
+    input.setAttribute("aria-labelledby", caption.id);
     input.type = "number";
     input.min = min;
     input.max = max;
