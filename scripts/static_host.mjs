@@ -76,6 +76,7 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
+  "form-action 'self'",
 ].join("; ");
 
 const DEFAULT_HEADERS = {
@@ -185,19 +186,21 @@ const server = createServer(async (request, response) => {
     return;
   }
   const resolved = await resolveFile(request.url ?? "/");
-  if (resolved.status !== 200) {
-    sendText(request, response, resolved.status, resolved.status === 404 ? "Not found" : "Request rejected");
+  // Match the bundle's Workers Static Assets 404-page policy, including nested URLs.
+  const file = resolved.status === 404 ? join(root, "404.html") : resolved.file;
+  if (!file) {
+    sendText(request, response, resolved.status, "Request rejected");
     return;
   }
   let data;
   try {
-    data = await readFile(resolved.file);
+    data = await readFile(file);
   } catch {
     sendText(request, response, 404, "Not found");
     return;
   }
-  const type = TYPES.get(extname(resolved.file).toLowerCase()) ?? "application/octet-stream";
-  response.writeHead(200, headersFor(requestPathname(request.url ?? "/"), type, data.length));
+  const type = TYPES.get(extname(file).toLowerCase()) ?? "application/octet-stream";
+  response.writeHead(resolved.status, headersFor(requestPathname(request.url ?? "/"), type, data.length));
   response.end(request.method === "HEAD" ? undefined : data);
 });
 
