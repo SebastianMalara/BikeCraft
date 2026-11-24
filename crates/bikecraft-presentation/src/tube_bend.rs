@@ -1,5 +1,5 @@
 //! Drawing commands only populate existing, CAD-backed geometry fields.
-use super::{p, solve_drawing, FrameSpec};
+use super::{n, normalized, p, scaled, solve_drawing, sum, FrameSpec};
 use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 
@@ -74,6 +74,15 @@ fn edit_bends(bends: &mut Value, remove: Option<usize>, rear: bool) -> CoreResul
     Ok(())
 }
 
+fn single_bend(current: f64, remove: Option<usize>, initial: f64) -> CoreResult<f64> {
+    match (current != 0., remove) {
+        (false, None) => Ok(initial),
+        (true, Some(0)) => Ok(0.),
+        (true, None) => Err(CoreError::geometry("This member already has a bend")),
+        _ => Err(CoreError::validation("Unknown bend")),
+    }
+}
+
 pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
     let base = solve_drawing(doc, res)?;
@@ -90,10 +99,7 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     };
     let mut changes = json!({});
     if id == "seat_tube" && !geometry["tube_overrides"][id].is_object() {
-        if remove.is_some_and(|i| i != 0) {
-            return Err(CoreError::validation("Unknown bend"));
-        }
-        changes["seat_bend_offset"] = json!(if remove.is_some() { 0. } else { 10. });
+        changes["seat_bend_offset"] = json!(single_bend(base.spec.seat_bend_offset, remove, 10.)?);
     } else if ["seat_tube", "top_tube", "down_tube"].contains(&id) {
         let mut overrides = geometry
             .get("tube_overrides")
@@ -118,7 +124,8 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         if rear["stays"][&role].is_object() {
             edit_bends(&mut rear["stays"][&role]["bends"], remove, true)?;
         } else if rear["bridges"][id].is_object() {
-            rear["bridges"][id]["rise_mm"] = json!(if remove.is_some() { 0. } else { 8. });
+            let rise = rear["bridges"][id]["rise_mm"].as_f64().unwrap_or(0.);
+            rear["bridges"][id]["rise_mm"] = json!(single_bend(rise, remove, 8.)?);
         } else {
             return Err(CoreError::geometry("This member has no modeled bend"));
         }
@@ -131,6 +138,16 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     super::preview_switchable(&updated, input["view"].as_str().unwrap_or("side"), res)
 }
 
+// For a minor circular arc the sum of the end radials bisects the arc.
+fn arc_midpoint(arc: &Value) -> [f64; 3] {
+    let center = p(&arc["center_mm"]);
+    let bisector = sum(
+        sum(p(&arc["start_mm"]), p(&arc["end_mm"])),
+        scaled(center, -2.),
+    );
+    sum(center, scaled(normalized(bisector), n(&arc["radius_mm"])))
+}
+
 pub(super) fn handles(
     spec: &FrameSpec,
     g: &Value,
@@ -139,19 +156,20 @@ pub(super) fn handles(
 ) {
     if side {
         if !spec.tube_overrides.contains_key("seat_tube") && spec.seat_bend_offset != 0. {
+            let samples = g["seat_curve"]["samples"].as_array().unwrap();
             add(
                 "bend:seat_tube:0".into(),
-                p(&g["points"]["seat_bend"]),
+                p(&samples[samples.len() / 2]),
                 vec!["seat_bend_height".into(), "seat_bend_offset".into()],
             );
         }
         for (id, tube) in &spec.tube_overrides {
             for i in 0..tube.bends.len() {
-                if let Some(point) = g["tubing"][id]["path"]["points"].get(i + 1) {
+                if let Some(arc) = g["tubing"][id]["path"]["segments"].get(2 * i + 1) {
                     let base = format!("tube_overrides/{id}/bends/{i}");
                     add(
                         format!("bend:{id}:{i}"),
-                        p(point),
+                        arc_midpoint(arc),
                         vec![format!("{base}/fraction"), format!("{base}/offset_mm")],
                     );
                 }
@@ -163,12 +181,12 @@ pub(super) fn handles(
         .into_iter()
         .flatten()
     {
-        let points = stay["points"].as_array().unwrap();
-        for i in 0..points.len() - 2 {
+        let segments = stay["segments"].as_array().unwrap();
+        for (i, arc) in segments.iter().filter(|s| s["kind"] == "arc").enumerate() {
             let base = format!("rear_triangle/stays/{role}/bends/{i}");
             add(
                 format!("bend:{}:{i}", role.replacen('_', "stay_", 1)),
-                p(&points[i + 1]),
+                arc_midpoint(arc),
                 vec![
                     format!("{base}/fraction"),
                     format!("{base}/offset_{}_mm", if side { "z" } else { "y" }),

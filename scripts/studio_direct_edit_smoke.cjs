@@ -14,6 +14,7 @@ const frame = d => (d.frame ?? d).geometry;
 async function run(browser,width,height) {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.ceil(1650/width),locale:"it-IT",hasTouch:true});
   const page=await context.newPage();
+  const touch=width===390 ? await context.newCDPSession(page) : null;
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.on("dialog",d=>d.accept());
@@ -50,21 +51,25 @@ async function run(browser,width,height) {
     const n=await page.evaluate(()=>window.generation);
     const sequenceDrag=snap && id==="head";
     if (sequenceDrag) await shot("gesto-inizio");
-    await page.mouse.move(p.x,p.y);
-    await page.mouse.down();
+    const touchEvent=(type,x,y)=>touch.send("Input.dispatchTouchEvent",{type,
+      touchPoints:type==="touchEnd" ? [] : [{x,y,radiusX:2,radiusY:2}],
+      modifiers:snap ? 8 : 0});
+    const travel=(x,y)=>touch ? touchEvent("touchMove",x,y) : page.mouse.move(x,y);
+    if (touch) await touchEvent("touchStart",p.x,p.y);
+    else {await page.mouse.move(p.x,p.y);await page.mouse.down();}
     if(snap) await page.keyboard.down("Shift");
     if (sequenceDrag) {
-      await page.mouse.move(p.x+dx*scale/2,p.y+dy*scale/2);
+      await travel(p.x+dx*scale/2,p.y+dy*scale/2);
       await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)!==v,start.controls.reach);
       await shot("gesto-intermedio");
     }
-    await page.mouse.move(p.x+dx*scale,p.y+dy*scale);
+    await travel(p.x+dx*scale,p.y+dy*scale);
     if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.controls.reach+dx));
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:12000});
     await shot("drag-"+id.replaceAll(":","-"));
     if(escape) await page.keyboard.press("Escape");
-    await page.mouse.up();
+    if (touch) await touchEvent("touchEnd"); else await page.mouse.up();
     if(snap) await page.keyboard.up("Shift");
     await ready(page);
     if(!reject) await page.waitForFunction(old=>window.generation>old,n);
