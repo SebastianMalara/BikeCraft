@@ -71,7 +71,7 @@ jobs:
       - name: Validate the Cloudflare configuration without credentials
         env:
           WRANGLER_SEND_METRICS: 'false'
-        run: npx --yes wrangler@4.86.0 deploy --dry-run --config wrangler.jsonc
+        run: npx --yes wrangler@4.168.0 deploy --dry-run --config wrangler.jsonc
       - uses: actions/upload-artifact@v4
         with:
           name: bikecraft-online

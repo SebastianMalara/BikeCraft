@@ -297,7 +297,7 @@ def test_studio_capability_rules_name_real_controls():
     start = css.index('[data-host-cad="unavailable"]')
     rule = css[start:css.index("{", start)]
     selectors = re.findall(r"#[a-z0-9-]+", rule)
-    assert {"#build", "#downloads", "#beam-study-build", "#miter-build-options"} <= set(selectors)
+    assert {"#build", "#downloads", "#beam-study-build", "#miter-build-options", "#miter-help-cad"} <= set(selectors)
     for selector in selectors:
         assert f'id="{selector[1:]}"' in index, selector
     # The studies stay reachable without CAD: only their CAD commands are named.
