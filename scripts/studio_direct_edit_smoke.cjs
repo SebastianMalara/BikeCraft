@@ -195,6 +195,7 @@ async function run(browser,width,height,existingContext) {
     await next(async () => {
       await page.locator("#new").click();
       await page.locator("#new-preset").selectOption("gravel");
+      await page.locator("#new-name").fill("Gravel");
       await page.locator("#new-project-form [type=submit]").click();
     });
     const gravel = await snapshot(page);
@@ -248,6 +249,15 @@ async function run(browser,width,height,existingContext) {
     await drag("seat_stay_joint", 3, 10, {reject:true});
     assert.match(await page.locator("#status").textContent(), /ribassamento/i);
     await shot("nodo-bloccato");
+    await open(gravel.document);
+    await next(() => page.locator('[data-view="seat_plan"]').click());
+    const plan = await snapshot(page);
+    assert.ok(plan.proxy_seat_stays.clearance.rows.every(row => Number.isFinite(row.lower_mm)));
+    assert.notEqual(plan.tube_details.seatstay_drive.angles[0], coincident.tube_details.seatstay_drive.angles[0]);
+    await shot("piano-foderi-verticali");
+    if (width === 1366 && process.argv.includes("--seat-joints-only"))
+      await page.screenshot({path:path.join(output,"piano-1366x768.png"),scale:"css"});
+    await next(() => page.locator('[data-view="side"]').click());
   }
 
   async function familyNodes(baseline) {
