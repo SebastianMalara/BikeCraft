@@ -93,7 +93,7 @@ async function main() {
       await page.locator('#file').setInputFiles(fixture);
       await page.waitForFunction(name=>document.querySelector('#field-name').value===name
         && !document.querySelector('#save').disabled,fixtureName);
-      await page.locator('#status[data-l10n="project.opened"]').waitFor({state:'attached'});
+      await page.getByRole('status').filter({hasText:'Progetto aperto.'}).first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');

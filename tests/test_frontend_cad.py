@@ -10,6 +10,7 @@ import pytest
 from bikecraft.assembly import AssemblyDocument, add_front_end, resolve_assembly
 from bikecraft.drawing import draw_assembly
 from bikecraft.geometry import norm, sub
+from bikecraft.native_runtime import run
 from bikecraft.solidcraft import build_assembly, compile_assembly, validate_front_end_bounds
 
 
@@ -91,7 +92,8 @@ async def test_front_end_solidcraft_build_and_step(assembly, tmp_path, kind):
     imported = json.loads(step_measure.read_text())
     assert len(imported['bodies']) == 15 + expected
     assert all(body['closed'] for body in imported['bodies'])
-    assert len(validate_front_end_bounds(resolve_assembly(assembly), imported)) == expected
+    posed = run('assembly.solve', {'document': data, 'space': 'ground'})
+    assert len(validate_front_end_bounds(posed, imported)) == expected
 
 
 @pytest.mark.parametrize('kind', ['flat', 'drop'])
@@ -99,17 +101,19 @@ def test_cockpit_plan_projects_shared_primitive_centerlines(assembly, kind):
     data = assembly.model_dump(mode='json')
     data['front_end']['handlebar_kind'] = kind
     project = AssemblyDocument.model_validate(data)
-    resolved = resolve_assembly(project)
+    resolved = run('assembly.solve', {'document': data, 'space': 'ground'})
     primitives = [p for p in resolved['front_end']['primitives'] if p['id'].startswith(('stem_', 'handlebar_', 'headset_')) or p['id'] == 'spacers']
-    svg = ElementTree.fromstring(draw_assembly(project, 'cockpit', resolved=resolved))
+    svg = ElementTree.fromstring(draw_assembly(project, 'cockpit'))
     groups = {node.attrib['data-front-end']: node for node in svg.findall('.//*[@data-front-end]')}
     assert set(groups) == {p['id'] for p in primitives}
     bounds = list(map(float, svg.attrib['viewBox'].split()))
     for primitive in primitives:
         group = groups[primitive['id']]
         assert group.attrib['data-component'] in {'stem', 'headset', 'handlebar'}
-        expected = ' '.join(f'{p[0]:.3f},{-p[1]:.3f}' for p in (primitive['start_mm'], primitive['end_mm']))
-        assert group[0].attrib['points'] == expected
+        projected = [tuple(map(float, pair.split(','))) for pair in group[0].attrib['points'].split()]
+        endpoints = primitive['start_mm'], primitive['end_mm']
+        for (x, y, _), actual in zip(endpoints, projected, strict=True):
+            assert actual == pytest.approx((x, -y), rel=0, abs=0.0005)
         assert float(group[0].attrib['stroke-width']) == primitive['diameter_mm']
         for point in (primitive['start_mm'], primitive['end_mm']):
             radius = primitive['diameter_mm']/2
