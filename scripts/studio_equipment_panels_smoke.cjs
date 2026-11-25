@@ -95,6 +95,7 @@ async function exercise(browser, width, height) {
     await item('#accessory-dialog').waitFor({state:'hidden'});
     await closeCard();
     await item('#drawing [data-accessory]').first().click();
+    await press('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]');
     await item('#panel-accessories.palette-front[open]').waitFor();
     assert.equal(await item('#accessory-distance_mm').inputValue(), '140');
     await press('#accessory-close');

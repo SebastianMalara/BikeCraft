@@ -53,7 +53,16 @@ async function run(browser,width,height,existingContext) {
       const add=page.locator("#drawing-add-tube");
       await add.scrollIntoViewIfNeeded();
       await shot("project");
-      await add.click();
+      if (name==="diamond") {
+        await page.locator('#drawing [data-tube="top_tube"]').first().press("Enter");
+        const card = page.locator("#drawing-tube-card:visible");
+        await card.locator("#drawing-add-tube-from-card:enabled").waitFor();
+        await card.locator("#drawing-remove-tube").waitFor();
+        await shot("tube-card-actions");
+        await card.locator("#drawing-add-tube-from-card").press("Enter");
+      } else {
+        await add.click();
+      }
       await shot("choose-start");
       if(name==="diamond") await audit();
       async function pick(host,fraction,step) {

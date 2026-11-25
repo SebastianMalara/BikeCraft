@@ -188,7 +188,7 @@ function showValue(value, path) {
   return String(value);
 }
 
-function sourceLink(reference, title) {
+export function sourceLink(reference, title) {
   let url;
   try { url = new URL(reference); } catch {}
   if (url?.protocol !== "https:" || url.username || url.password) {

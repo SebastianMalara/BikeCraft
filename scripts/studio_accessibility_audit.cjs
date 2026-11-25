@@ -80,7 +80,16 @@ async function main() {
         throw Error('Missing tube fields must remain available to screen readers');
       }
       await record('tube-card');
-      await page.keyboard.press('Escape');
+      const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+      await field.getByRole('button').press('Enter');
+      const value=field.getByRole('spinbutton');
+      await record('side-dimension-input');
+      await value.fill('-1');
+      await value.press('Enter');
+      await field.locator('input[aria-invalid="true"]').waitFor();
+      await record('side-dimension-invalid');
+      await value.press('Escape');
+      await card.locator('.tube-actions > button[data-open-part]').first().press('Escape');
       await card.waitFor({state:'hidden'});
       if (!await tube.evaluate(el=>document.activeElement===el)) throw Error('Tube focus was lost');
       await page.locator('#panel-geometry > summary').press('Enter');
@@ -100,6 +109,9 @@ async function main() {
         && !document.querySelector('#save').disabled,fixtureName);
       await page.getByRole('status').filter({hasText:'Progetto aperto.'}).first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      await page.locator('#drawing [data-drawing-component="stem"][tabindex="0"]').press("Enter");
+      await record("component-card");
+      await page.keyboard.press("Escape");
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         await page.locator(`[data-for="${field}"]:visible`).focus();

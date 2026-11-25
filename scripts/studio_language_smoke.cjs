@@ -69,6 +69,17 @@ async function checkCaptions(page, code) {
         .map(selector => page.locator(selector).textContent())), TUBE_COMMANDS[code]);
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
+      const dimensions = {it:'Lunghezza centro–centro', en:'Centre-to-centre length', de:'Mitte–Mitte-Länge',
+        es:'Longitud entre centros', fr:'Longueur entre axes', pt:'Comprimento entre centros'};
+      await page.locator('#drawing [data-tube="seat_tube"]').first().press('Enter');
+      const chord=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+      assert.ok((await chord.getByRole('button').getAttribute('aria-label')).startsWith(dimensions[code]));
+      await chord.getByRole('button').press('Enter');
+      const editor=chord.getByRole('spinbutton',{name:dimensions[code]+' (mm)'});
+      await editor.waitFor();
+      await page.screenshot({path:path.join(artifacts,'side-dimension-'+code+'.png')});
+      await editor.press('Escape');
+      await page.locator('#drawing-tube-card .tube-actions > button[data-open-part]').first().press('Escape');
       const attribution = {it:'Fonti e attribuzione', en:'Sources and attribution', fr:'Sources et attribution',
         de:'Quellen und Herkunft', es:'Fuentes y atribución', pt:'Fontes e atribuição'};
       assert.equal(await page.locator('#catalog-attribution > summary').textContent(), attribution[code]);
@@ -120,6 +131,15 @@ async function checkCaptions(page, code) {
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#file').setInputFiles(fixture);
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      await page.locator('#drawing [data-drawing-component="stem"][tabindex="0"]').press("Enter");
+      const compact=page.locator('#drawing-tube-card[data-component="stem"]');
+      assert.equal(await compact.locator(".tube-actions > button[data-open-part]").innerText(), {
+        it:"Apri la scheda…",en:"Open panel…",de:"Panel öffnen…",es:"Abrir el panel…",fr:"Ouvrir le panneau…",pt:"Abrir o painel…"
+      }[code]);
+      const labels=await compact.locator("dt label").allTextContents();
+      assert.ok(labels.length>=2 && labels.every(label=>label.trim() && !label.includes("_")));
+      await page.screenshot({path:path.join(artifacts,"component-card-"+code+".png")});
+      await page.keyboard.press("Escape");
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         const mark = page.locator(`[data-for="${field}"]:visible`);

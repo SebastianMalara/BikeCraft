@@ -27,6 +27,9 @@ def test_edited_material_frame(family):
         assert key in report['cutlist_csv']
         assert preview['tube_details'][key]['diameters'] == [m['diameter_mm']]
         assert preview['tube_details'][key]['wall'] == m['wall_mm']
+        side = preview['editable_parts'][key]['side']
+        assert side['length'] == pytest.approx(rows[key]['developed_length_mm'])
+        assert all(node in preview['drawing_nodes'] for node in preview['editable_parts'][key]['nodes'])
         assert 'data-extra-tube="'+m['id']+'"' in svg
     rail = next(m for m in solved['extra_tubes'] if m['id']=='deck-rail-left')
     assert rail['end'] == pytest.approx(corner['position_mm'])

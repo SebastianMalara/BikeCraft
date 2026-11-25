@@ -122,6 +122,7 @@ async function exercise(browser, width, height, directory) {
       // Pick a primitive from this projection. Tiny, overlapping parts share the
       // hit-test area, so dispatch to the named SVG part as in the rim-brake smoke.
       await page.locator('#drawing ' + geometry).first().dispatchEvent('click');
+      await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
       await front(id).waitFor();
       await picture('drawing-' + id);
       await close();

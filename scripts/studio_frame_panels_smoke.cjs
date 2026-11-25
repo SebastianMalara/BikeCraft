@@ -147,7 +147,7 @@ async function exercise(browser, width, height) {
   for (const [selector, name] of [[':is([data-rear-part="seat_left"], [data-rear-part="seat_drive"])',"seat-stays"],
     ['[data-rear-part="chain_drive"]',"chain-stays"], ['[data-tube="seat_tube"]',"tubes"]]) {
     await clickPart(selector);
-    await page.locator("#drawing-tube-card").getByRole("button", {name:"Modifica nella scheda…"}).press("Enter");
+    await page.locator("#drawing-tube-card").getByRole("button", {name:"Apri la scheda…"}).press("Enter");
     await page.locator("#panel-" + name + ".palette-front[open]").waitFor();
     await shot(name + "-drawing");
     await close();
@@ -182,7 +182,7 @@ async function exercise(browser, width, height) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await edit(() => page.locator("#file").setInputFiles(path.resolve(__dirname, "../examples/open-branched-frame-study.json")));
   await clickPart("[data-extra-tube]");
-  await page.locator("#drawing-tube-card").getByRole("button", {name:"Modifica nella scheda…"}).press("Enter");
+  await page.locator("#drawing-tube-card").getByRole("button", {name:"Apri la scheda…"}).press("Enter");
   await page.locator("#topology-dialog[open]").waitFor();
   assert.ok(await page.locator("#panel-topology").evaluate(n => n.open));
   await shot("topology-drawing");

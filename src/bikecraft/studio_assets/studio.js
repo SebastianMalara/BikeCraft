@@ -43,8 +43,10 @@ import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
 import {directText} from "./direct-edit-messages.js";
 import {bindTubeBend} from "./tube-bend.js";
+import {componentInspector, componentControl} from "./component-inspector.js";
 import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
+import {bindSideDimensions} from "./side-dimensions.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -1072,10 +1074,10 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
-function openDriveGrid(part = "chainrings") {
+function openDriveGrid(part = "chainrings", index) {
   openInspector("panel-drivetrain");
   $("#drive-grid").open = true;
-  if (documentState?.drivetrain) driveGrid.focusBar(part);
+  if (documentState?.drivetrain) driveGrid.focusBar(part, index);
   else driveGrid.focusAttach();
 }
 const driveGrid = bindDrivetrainGrid({
@@ -4058,6 +4060,7 @@ function render(result, resetInputs, originalDrawing) {
     height:decimal(result.ground.bb_height_mm),
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
+  if (resetInputs) tubeCard.close();
   if (originalDrawing) {
     // The camera and handle layout still belong to this last committed SVG.
     // A drag preview only replaced the visible element.
@@ -5664,16 +5667,64 @@ $("#retry-build").addEventListener("click", () => {
   }
 });
 
+const componentValues = () => Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]));
+const componentCard = componentInspector({
+  current: () => lastResult,
+  change: (part,field,value,snapshot,error) => commitProjectEdit("studio.component_edit",
+    {part,field,value,values:componentValues()}, {id:"geometry.edited"}, undefined, error, snapshot),
+});
+
+function openDrawingComponent(id,part) {
+  const [kind,instance]=id.split(":");
+  if (kind==="rider") return rider.openFromDrawing();
+  const field=part.primary[0];
+  const target=field && componentControl(id,field,documentState);
+  openInspector("panel-"+part.destination.panel);
+  if (field?.control?.startsWith("bakfiets-")) $("#open-bakfiets").click();
+  if (kind==="brake") brakes.select(instance);
+  if (kind==="fender") fenders.open(instance);
+  if (kind==="accessory") accessories.open(instance);
+  if (kind==="guide" || kind==="route") cables.open(kind+"s",instance);
+  if (kind==="rack") rack.open();
+  if (kind==="pump") pump.open();
+  if (cargoCheckTargets.has(kind)) cargo.open(kind);
+  if (kind.startsWith("shoe_")) pedalFit.select(kind.slice(5));
+  if (kind==="cassette" || kind==="chainring") {
+    openDriveGrid(kind==="cassette" ? "cassette" : "chainrings",instance);
+    return;
+  }
+  if (target) revealControl(target,true);
+}
+
+function editSideDimension(member,dimension,value,node,doc) {
+  if ($("#save").disabled) return Promise.resolve(false);
+  return commitProjectEdit("studio.side_dimension",{member,dimension,value,node},{id:"geometry.edited"},
+    undefined,err=>{
+      let reason=geometryErrorMessage(err);
+      if(reason===err.message) reason=directText(err.message.startsWith("Locked geometry fields") ? "lockedDimensions"
+        : ["diameter","wall"].includes(dimension) ? "sectionLimit" : "groundLimit");
+      status(reason,true);
+    },
+    doc,{isCurrent:()=>documentState===doc});
+}
+const sideDimensions=bindSideDimensions({drawing,current:()=>lastResult,apply:editSideDimension,resources:()=>coreResources});
 const tubeCard = bindTubeInspector({
-  drawing, current: () => lastResult, resources: () => coreResources,
-  setSeatStayDrop(value) {
-    const input = inputs.get("seat_stay_drop");
-    if (input.disabled || input.readOnly) return;
-    input.value = value;
-    input.dispatchEvent(new Event("input", {bubbles:true}));
+  components:componentCard,
+  selectHandles(id) {
+    if (id === drawing.dataset.componentSelection) return;
+    if (id) drawing.dataset.componentSelection=id;
+    else delete drawing.dataset.componentSelection;
+    if (lastResult) {
+      drawingHandles.mount(lastResult);
+      drawingParts.render(view,false);
+    }
   },
+  applyDimension:editSideDimension,previewDimension:sideDimensions.previewValue,finishSelection:sideDimensions.close,
+  drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
-    const route = lastResult?.editable_parts?.[id]?.destination;
+    const part = lastResult?.editable_parts?.[id];
+    if (part?.component) return openDrawingComponent(id,part);
+    const route = part?.destination;
     if (!route) return;
     if (route.field === "open-topology") return frameTopology.open(id.slice("extra_tube_".length));
     if (route.field === "edit-tube") {
@@ -5708,11 +5759,12 @@ bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#s
 const drawingHandles = bindDrawingHandles({
   drawing, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
-  request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
-    payload:{document:base.document,node,target,snap,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  request: (base,node,target,snap,increment) => core.request(++revision, {operation:"studio.move_node",view,
+    payload:{document:base.document,node,target,snap,increment,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result, node) {
     const member = /^bend:(chain|seat)stay_(left|drive):/.exec(node);
-    const gaps = ["top", "seat_plan"].includes(view) ? rearTriangle.planeReadings(result, member && member[1] + "_" + member[2]) : "";
+    const gaps = !node.startsWith("component/") && ["top", "seat_plan"].includes(view)
+      ? rearTriangle.planeReadings(result, member && member[1] + "_" + member[2]) : "";
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);

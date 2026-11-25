@@ -262,7 +262,7 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     for (const [name, title, min, max] of definitions) {
       const label = document.createElement("label");
       const input = document.createElement("input");
-      Object.assign(input, {type:"number", step:"any", min, max, required:true});
+      Object.assign(input, {id:"bakfiets-"+name,type:"number", step:"any", min, max, required:true});
       const caption = document.createElement("span");
       bindMessage(caption, title);
       label.append(caption,input);

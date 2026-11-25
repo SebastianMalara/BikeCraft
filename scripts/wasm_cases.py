@@ -74,15 +74,14 @@ def main():
             special_documents[label]=doc
             add(label+'-reopen','document.normalize',{'document':doc})
             add(label+'-resolve','project.special_frame.resolve',{'document':doc})
-            if family['id'] in ('long_john', 'wheel_deck'):
-                add(label+'-cargo-reference-edit', 'project.geometry', {'document':doc,'changes':{'reach':420}})
-                add(label+'-cargo-reference-solve', 'frame.solve', {'document':doc})
-            elif family['id'] != 'longtail':
+            if doc.get('special_frame'):
                 add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
                 add(label+'-no-reference-solve','frame.solve',{'document':doc})
-            if family['id'] in ('long_john', 'wheel_deck'):
-                if doc['geometry']['front_cargo']['family'] != family['id']:
-                    raise RuntimeError('Expected a material front cargo frame: ' + label)
+                continue
+            if family['id'] in ('long_john', 'wheel_deck') and doc['geometry']['front_cargo']['family'] != family['id']:
+                raise RuntimeError('Expected a material front cargo frame: ' + label)
+            if family['id'] != 'longtail':
+                add(label+'-reach-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
             if family['id'] == 'longtail':
                 deck = copy.deepcopy(doc['geometry']['longtail'])
                 deck['deck_length_mm'] += 12
@@ -101,14 +100,19 @@ def main():
         mounted=json.loads((ROOT/'examples/gravel-seating.json').read_text())
         add('special-'+family['id']+'-assembly', 'project.special_frame.apply',{'family':family['id'],'document':mounted})
         add('special-'+family['id']+'-unknown-variant', 'project.special_frame.apply',{'family':family['id'],'variant':'missing'})
-    for family,configuration,geometry in [
-        ('tandem',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
-        ('long_john',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
-        ('longtail',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
+    for family,scenario,configuration,geometry in [
+        ('tandem','custom',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
+        ('tandem','legacy',{'boom_x_mm':805,'stoker_bb_z_mm':27,'chain_pitch_mm':12.7},{}),
+        ('long_john','custom',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
+        ('longtail','custom',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
         payload={'family':family,'variant':'mixte','configuration':configuration,'geometry':geometry}
-        label='special-'+family+'-custom'
+        label='special-'+family+'-'+scenario
         add(label,'project.special_frame.apply',payload)
-        special_documents[label]=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+        doc=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+        special_documents[label]=doc
+        if doc.get('special_frame'):
+            add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+            add(label+'-no-reference-solve','frame.solve',{'document':doc})
     for i,payload in enumerate([{'family':'missing'},{'family':'tandem','configuration':{'boom_x_mm':0}},
         {'family':'long_john','configuration':{'unknown':1}},{'family':'longtail','configuration':{'deck_top_from_axle_mm':100}},
         {'family':'long_john','geometry':{'reach':'400'}},{'family':'tandem','unexpected':1}]):
@@ -1715,7 +1719,7 @@ def main():
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
         elif case['label'].startswith('special-'):
             label=case['label']
-            refused=any(part in label for part in ('refuse','locked','assembly','unknown-variant','malformed'))
+            refused=any(part in label for part in ('refuse','no-reference','locked','assembly','unknown-variant','malformed'))
             if response['ok']==refused:raise RuntimeError('Unexpected special-frame result: '+label+' '+str(response))
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
