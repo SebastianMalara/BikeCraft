@@ -11,6 +11,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.assembly import load_project
 from bikecraft.bakfiets_document import create_bakfiets_document, load_bakfiets_document, start_bakfiets_document_job
@@ -28,7 +30,7 @@ def test_cargo_document_pose_roundtrip_and_legacy_unchanged():
     frame, config, fixture = (json.loads(path.read_text()) for path in (FRAME, CONFIG, STUDY))
     original = copy.deepcopy(frame)
     made = create_bakfiets_document(frame, config, 32).model_dump(mode='json')
-    assert made == fixture and frame == original
+    assert made == with_study_seat_inset(fixture) and frame == original
     source, result = load_bakfiets_document(json.loads(json.dumps(made)))
     direct = native_runtime.run('project.bakfiets', {'document':made['document'], 'configuration':made['configuration'], 'handlebar_deg':32})
     assert result == direct and source.handlebar_deg == 32

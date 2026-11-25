@@ -11,6 +11,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.assembly import load_project
 from bikecraft.build_jobs import BuildJobs, JobNotFound
@@ -28,7 +30,7 @@ def test_tandem_document_explicit_portable_and_legacy_unchanged():
     frame, config, fixture = (json.loads(path.read_text()) for path in (FRAME, CONFIG, STUDY))
     original = copy.deepcopy(frame)
     made = create_tandem_document(frame, config).model_dump(mode='json')
-    assert made == fixture and frame == original
+    assert made == with_study_seat_inset(fixture) and frame == original
     source, result = load_tandem_document(json.loads(json.dumps(made)))
     direct = native_runtime.run('project.tandem', {'document':made['document'], 'configuration':made['configuration']})
     assert result == direct

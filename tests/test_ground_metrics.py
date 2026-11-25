@@ -37,7 +37,7 @@ def witness(spec):
     start=rotate(-spec.seat_length*math.cos(sa),spec.seat_length*math.sin(sa))
     end=rotate(spec.reach+spec.top_joint_inset*math.cos(h), spec.stack-spec.top_joint_inset*math.sin(h))
     dx,dz=end[0]-start[0],end[1]-start[1]
-    return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,
+    return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,'head_top':ht,
             'trail':axis_ground-front[0], 'head_angle':math.degrees(math.atan2(axis[1],-axis[0])),
             'top_mid_z':(start[1]+end[1])/2,'top_vertical_factor':abs(dx)/math.hypot(dx,dz)}
 

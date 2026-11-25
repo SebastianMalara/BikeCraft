@@ -62,6 +62,8 @@ def test_derivation_is_deterministic_and_leaves_the_source_unchanged():
 
 def test_committed_derived_example_is_what_the_derivation_produces_today():
     """A hand-edited or stale file cannot pass: it must equal a fresh derivation of the source."""
+    # The source uses a 109.6 mm head tube to level the original fork
+    # (docs/verification/quote-telaio-1.0.md). Its lower datum follows that length.
     assert json.loads(DERIVED.read_text()) == frame_to_graph(source())['graph']
 
 

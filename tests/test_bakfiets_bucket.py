@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 
 import pytest
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft.bakfiets_document import create_bakfiets_document, load_bakfiets_document
 from bikecraft.solidcraft import compile_bakfiets
 
@@ -15,7 +17,7 @@ FIXTURE=ROOT/'examples/bakfiets-bucket-study-document.json'
 def test_bucket_profile_roundtrip_and_two_resolved_poses():
     study=json.loads(FIXTURE.read_text())
     reopened, pose=load_bakfiets_document(study)
-    assert reopened.model_dump(mode='json') == study
+    assert reopened.model_dump(mode='json') == with_study_seat_inset(study)
     first=compile_bakfiets(study['document'],study['configuration'],0,study['bucket_wall_mm'])
     second=compile_bakfiets(study['document'],study['configuration'],32,study['bucket_wall_mm'])
     bucket=first['bakfiets_bucket']
@@ -75,7 +77,7 @@ async def test_bucket_cli_and_mcp_create(tmp_path):
     result=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','bakfiets-document-create',
         str(ROOT/'examples/step-through-study.json'),'--configuration',str(ROOT/'examples/bakfiets-long-john-study.json'),
         '--angle-deg','32','--bucket-wall-mm','5'],env=env,text=True))
-    assert result==json.loads(FIXTURE.read_text())
+    assert result==with_study_seat_inset(json.loads(FIXTURE.read_text()))
     async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer), ClientSession(reader,writer) as session:
         await session.initialize()
         created=await session.call_tool('bakfiets_document_create',{'document':result['document'],

@@ -6,7 +6,9 @@ import sys
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from bikecraft.models import FrameSpec
 from bikecraft.solidcraft import decode_result
+from test_ground_metrics import witness
 
 
 @pytest.mark.asyncio
@@ -34,7 +36,11 @@ async def test_real_stdio_domain_tools(tmp_path):
                     'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],
                 }]}))
             drawing = decode_result(await s.call_tool('project_drawing',{'document':annotated['document']}))
-            assert drawing['drawing']['annotations'][0]['value'] == pytest.approx(396.603320, abs=1e-6)
+            # The stock gravel head length changed to level the original fork.
+            # The drawing uses the grounded reach, from the wheel radii and axles
+            # in docs/specs/ground-metrics.md.
+            stock = FrameSpec.model_validate(created['document']['geometry'])
+            assert drawing['drawing']['annotations'][0]['value'] == pytest.approx(witness(stock)['head_top'][0], abs=1e-6)
             assert 'Reach dal BB' in drawing['svg']
             sheet = decode_result(await s.call_tool('drawing_sheet', {
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in','font':'mono','language':'en'}))

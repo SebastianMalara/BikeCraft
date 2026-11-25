@@ -5,6 +5,7 @@ from xml.etree import ElementTree
 
 import pytest
 from pydantic import ValidationError
+from stay_plane_expectations import chainstay_pitch, rotate_in_xz
 
 from bikecraft.assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
 from bikecraft.drawing import draw_assembly
@@ -44,7 +45,10 @@ def test_top_view_tire_outline_hides_inner_bead(assembly):
     drawing = ElementTree.fromstring(draw_assembly(assembly, "top"))
     tire = drawing.find('.//*[@data-wheel="wheel.rear"]/*[@data-wheel-part="tire"]')
     points = [tuple(map(float, point.split(","))) for point in tire[0].attrib["points"].split()]
-    tread_front = resolve_assembly(assembly)["geometry"]["ground_points"]["rear_axle"][0] + 366.88
+    geometry = resolve_assembly(assembly)["geometry"]
+    axle = rotate_in_xz(geometry["points"]["rear_axle"], chainstay_pitch(geometry))
+    rear = assembly.wheels.rear
+    tread_front = axle[0] + rear.tire_bsd_mm / 2 + rear.tire_height_mm
     for station in (-12.5, 12.5):
         assert max(x for x, y in points if y == station) == pytest.approx(tread_front, abs=0.001)
 

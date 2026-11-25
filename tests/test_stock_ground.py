@@ -48,20 +48,15 @@ def test_every_applicable_family_and_variant_starts_level():
         if not family['apply']:
             continue
         for variant in family['variants']:
-            result = core.run('project.special_frame.apply', {'family': family['id'], 'variant': variant})
-            if family.get('cargo_presets'):
-                for preset in family['cargo_presets']:
-                    cargo = core.run('project.special_frame.apply', {
-                        'family': family['id'], 'variant': variant, 'configuration': preset['inputs']})
-                    assert abs(frame_pitch(cargo['document'])) < 1e-9, (family['id'], variant, preset)
-                continue
-            if family['id'] == 'longtail':
-                assert abs(frame_pitch(result['document'])) < MAX_STOCK_PITCH, variant
-                continue
-            geometry = result['special_frame']['geometry']
-            pitch = (geometry['neutral']['ground_pitch_deg'] if family['id'] == 'long_john'
-                     else geometry['ground']['pitch_deg'])
-            assert abs(pitch) < MAX_STOCK_PITCH, (family['id'], variant)
+            # The wizard now creates material frame documents for each family
+            # (docs/specs/special-frames.md). Check the default and each named cargo size.
+            request = {'family': family['id'], 'variant': variant}
+            result = core.run('project.special_frame.apply', request)
+            tolerance = 1e-9 if family.get('cargo_presets') else MAX_STOCK_PITCH
+            assert abs(frame_pitch(result['document'])) < tolerance, (family['id'], variant)
+            for preset in family.get('cargo_presets', []):
+                cargo = core.run('project.special_frame.apply', {**request, 'configuration': preset['inputs']})
+                assert abs(frame_pitch(cargo['document'])) < 1e-9, (family['id'], variant, preset)
 
 
 @pytest.mark.parametrize('path', [p for p in sorted(EXAMPLES.glob('*.json')) if p.stem not in PARTIAL],

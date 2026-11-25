@@ -70,6 +70,7 @@ esac
     browser_steps = [
         'scripts/studio_ux_smoke.cjs',
         'scripts/studio_direct_edit_smoke.cjs',
+        'scripts/studio_component_edit_smoke.cjs',
         'scripts/studio_solidcraft_web_smoke.cjs',
         'scripts/studio_drivetrain_grid_smoke.cjs',
         'scripts/studio_mounted_panels_smoke.cjs',

@@ -10,6 +10,8 @@ import sys
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.beam_study import create_beam_document, load_beam_document
 from bikecraft.solidcraft import decode_result
@@ -21,7 +23,7 @@ OLD=ROOT/'examples/explicit-beam-study.json'
 
 def test_support_resolves_coaxial_axle_and_declared_endpoints():
     raw=json.loads(FIXTURE.read_text());source,beam=load_beam_document(raw)
-    assert source.model_dump(mode='json')==raw
+    assert source.model_dump(mode='json')==with_study_seat_inset(raw)
     assert len(beam['modeled_bodies'])==11
     assert {'rear_dropout_left','rear_dropout_drive','beam_rear_axle'} <= set(beam['modeled_bodies'])
     rear=beam['rear_support'];d=rear['dropouts'];axle=rear['axle']
@@ -38,7 +40,7 @@ def test_support_resolves_coaxial_axle_and_declared_endpoints():
     for key in ('carrier_origin_mm','left_reference_y_mm','drive_reference_y_mm','plate_length_mm','plate_height_mm','plate_thickness_mm','axle_diameter_mm'):
         assert d[key]==pytest.approx(independently[key])
     previous=json.loads(OLD.read_text())
-    assert load_beam_document(previous)[0].model_dump(mode='json')==previous
+    assert load_beam_document(previous)[0].model_dump(mode='json')==with_study_seat_inset(previous)
     assert len(load_beam_document(previous)[1]['modeled_bodies'])==8
 
 
@@ -68,14 +70,15 @@ async def test_physical_beam_cli_and_mcp_roundtrip(tmp_path):
     support=tmp_path/'support.json';support.write_text(json.dumps(raw['rear_support']))
     env={**os.environ,'PYTHONPATH':str(ROOT/'src')}
     cli=subprocess.run([sys.executable,'-m','bikecraft.cli','beam-document-create',str(source),'--rear-support',str(support)],env=env,text=True,capture_output=True,check=True)
-    assert json.loads(cli.stdout)==raw
+    expected=with_study_seat_inset(raw)
+    assert json.loads(cli.stdout)==expected
     params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(params) as (reader,writer),ClientSession(reader,writer) as session:
         await session.initialize()
         created=await session.call_tool('beam_document_create',{'document':raw['reference_assembly'],'rear_support':raw['rear_support']})
-        assert not created.isError and decode_result(created)==raw
+        assert not created.isError and decode_result(created)==expected
         loaded=await session.call_tool('beam_document_load',{'study':raw})
-        assert not loaded.isError and decode_result(loaded)==raw
+        assert not loaded.isError and decode_result(loaded)==expected
         result=await session.call_tool('beam_document_solve',{'study':raw})
         assert not result.isError and len(decode_result(result)['modeled_bodies'])==11
 

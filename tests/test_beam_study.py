@@ -10,6 +10,8 @@ import sys
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft.beam_study import create_beam_document, load_beam_document, compile_beam
 from bikecraft.solidcraft import decode_result
 
@@ -20,7 +22,8 @@ FIXTURE=ROOT/'examples/explicit-beam-study.json'
 def test_beam_is_portable_explicit_and_uses_independent_rider_reference():
     raw=json.loads(FIXTURE.read_text()); original=copy.deepcopy(raw)
     source,solved=load_beam_document(raw)
-    assert source.model_dump(mode='json')==raw==original
+    assert source.model_dump(mode='json')==with_study_seat_inset(raw)
+    assert raw==original
     assert len(solved['members'])==6 and len(solved['modeled_bodies'])==8
     assert solved['seat_fit']['seat_axis_origin']==pytest.approx([50,30,600])
     assert solved['rear_axle_datum_mm'][1]==0
@@ -34,7 +37,7 @@ def test_beam_is_portable_explicit_and_uses_independent_rider_reference():
     assert by_id['chain-left']['end'][1]==pytest.approx(source.reference_assembly.frame.geometry.rear_old/2)
     plan=compile_beam(source)
     assert not any(word in json.dumps(plan['commands']).lower() for word in ('bent_seat_tube_proxy','seatpost_body','rear_dropout'))
-    assert create_beam_document(raw['reference_assembly']).model_dump(mode='json')==raw
+    assert create_beam_document(raw['reference_assembly']).model_dump(mode='json')==with_study_seat_inset(raw)
 
 
 @pytest.mark.parametrize('mutation',['kind','version','seat','host','triangle','sleeve','disconnected','component','appearance'])
@@ -71,17 +74,18 @@ async def test_beam_cli_and_mcp_use_same_portable_document(tmp_path):
     raw=json.loads(FIXTURE.read_text()); source=tmp_path/'assembly.json'; source.write_text(json.dumps(raw['reference_assembly']))
     env={**os.environ,'PYTHONPATH':str(ROOT/'src')}
     cli=subprocess.run([sys.executable,'-m','bikecraft.cli','beam-document-create',str(source)],env=env,text=True,capture_output=True,check=True)
-    assert json.loads(cli.stdout)==raw
+    expected=with_study_seat_inset(raw)
+    assert json.loads(cli.stdout)==expected
     reopened=subprocess.run([sys.executable,'-m','bikecraft.cli','beam-document-load',str(FIXTURE)],env=env,text=True,capture_output=True,check=True)
-    assert json.loads(reopened.stdout)==raw
+    assert json.loads(reopened.stdout)==expected
     solved=subprocess.run([sys.executable,'-m','bikecraft.cli','beam-document-solve',str(FIXTURE)],env=env,text=True,capture_output=True,check=True)
     params=StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)
     async with stdio_client(params) as (reader,writer),ClientSession(reader,writer) as session:
         await session.initialize()
         created=await session.call_tool('beam_document_create',{'document':raw['reference_assembly']})
-        assert not created.isError and decode_result(created)==raw
+        assert not created.isError and decode_result(created)==expected
         loaded=await session.call_tool('beam_document_load',{'study':raw})
-        assert not loaded.isError and decode_result(loaded)==raw
+        assert not loaded.isError and decode_result(loaded)==expected
         result=await session.call_tool('beam_document_solve',{'study':raw})
         assert not result.isError and decode_result(result)==json.loads(solved.stdout)
 

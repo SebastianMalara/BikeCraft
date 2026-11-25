@@ -20,8 +20,16 @@ def test_reach_change_rebuilds_joints_but_never_stretches_stock():
     a=solve(FrameSpec()); b=solve(FrameSpec(reach=402))
     assert b['points']['head_bottom'][0]-a['points']['head_bottom'][0]==pytest.approx(20)
     assert b['points']['rear_axle']==a['points']['rear_axle']
-    assert b['tubes']['top_tube']['length']>a['tubes']['top_tube']['length']
-    assert b['tubes']['top_tube']['profile'][1:-1]==a['tubes']['top_tube']['profile'][1:-1]
+    short, long = (g['tubes']['top_tube'] for g in (a, b))
+    assert long['length'] > short['length']
+    assert long['stock'] == short['stock']
+    # The 40 mm seat-joint inset moves the cut across the end of the last
+    # butt transition. Columbus ZONL12670 has that station at 550 mm,
+    # or 535 mm after the 15 mm start trim. Shared stations do not move.
+    assert short['length'] < 535 < long['length']
+    assert long['profile'][1:-1] == [*short['profile'][1:-1], (535.0, 0.7)]
+    assert short['profile'][-1][1] == pytest.approx(0.5 + 0.2 * (short['length'] - 495) / 40)
+    assert long['profile'][-1][1] == 0.7
 
 
 def test_unknown_and_too_short_stock_refused():

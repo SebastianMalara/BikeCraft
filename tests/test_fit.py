@@ -11,6 +11,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_default_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
@@ -201,7 +203,9 @@ def test_anatomy_validation_and_direct_preset_on_bare_frame():
     assert row['can_apply']
     updated = run('project.fit.apply', document, scheme='rider-direct',
                   measurements=inputs, target='rider_anatomy')['document']
-    assert updated['frame']['geometry'] == document['geometry']
+    expected = with_default_seat_inset(document)
+    assert updated['frame']['geometry'] == expected['geometry']
+    assert updated['frame']['evidence'] == expected['evidence']
     assert updated['rider']['thigh_mm'] == 455
     assert run('project.rider', updated)['status'] == 'missing_components'
 

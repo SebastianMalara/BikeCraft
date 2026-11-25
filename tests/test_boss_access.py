@@ -98,8 +98,11 @@ def test_cage_ring_obstructions_bound_independent_wall_and_axial_witnesses(core)
 
 def rack_tool_fixture(core):
     document = core('project.new', {'preset':'road'})['document']
+    # With the 40 mm collar allowance the upper rack rod starts lower at the
+    # stay. A boss 451 mm from the BB still intersects both test obstacles
+    # in their respective rack setups, with a clear tilted approach below.
     return core('assembly.accessories', {'document':document, 'mounts':[
-        {'id':'seat', 'tube':'seat_tube', 'count':1, 'distance_mm':460, 'clock_deg':0, 'equipment':'bosses'},
+        {'id':'seat', 'tube':'seat_tube', 'count':1, 'distance_mm':451, 'clock_deg':0, 'equipment':'bosses'},
     ]})['document']
 
 
@@ -190,7 +193,7 @@ def test_declared_tool_pose_avoids_a_rod_without_changing_bolt_axis(core):
     normal = [y*dz, -x*dz, x*dy-y*dx]
     offset = [a-b for a,b in zip(after['face_mm'],rod['start_mm'])]
     gap = abs(sum(a*b for a,b in zip(offset,normal))) / math.hypot(*normal) - rod['diameter_mm']/2 - 2
-    assert gap == pytest.approx(6.0366644) and gap > 0
+    assert gap == pytest.approx(7.62799089) and gap > 0
     assert after['rear_rack_pairs'][1]['lower_mm'] > 0
     assert core('project.boss_access', {'document':document,'configuration':{
         **configuration,'tool_approach':None}}) == baseline
