@@ -116,6 +116,7 @@ export function bindRider({
   const get = id => dialog.querySelector("#rider-" + id);
   const summary = panel.querySelector(":scope > summary");
   let opener = summary;
+  let focusTorso = false;
   const plotView = bindDrawingView(get("plot"));
   const phase = get("phase");
   const torso = get("torso");
@@ -332,6 +333,12 @@ export function bindRider({
       if (revision === ticket) {
         loading = false;
         sync();
+        if (focusTorso && dialog.open) {
+          focusTorso = false;
+          const active = document.activeElement;
+          if (!get("study").hidden && !torso.disabled &&
+              [document.body, summary, get("close")].includes(active)) torso.focus();
+        }
       }
     }
   }
@@ -502,10 +509,20 @@ export function bindRider({
       opener.focus();
     }
     opener = summary;
+    focusTorso = false;
     panel.returnFocusTo = undefined;
   });
   return {
     dialog, refresh,
+    openFromDrawing() {
+      openPalette();
+      if (dialog.open && !get("study").hidden && !torso.disabled) {
+        torso.focus();
+      } else {
+        focusTorso = true;
+        summary.focus({preventScroll:true});
+      }
+    },
     setReady(value) {
       ready = value;
       sync();

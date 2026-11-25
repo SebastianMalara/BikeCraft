@@ -5665,6 +5665,7 @@ const componentCard = componentInspector({
 
 function openDrawingComponent(id,part) {
   const [kind,instance]=id.split(":");
+  if (kind==="rider") return rider.openFromDrawing();
   const field=part.primary[0];
   const target=field && componentControl(id,field,documentState);
   openInspector("panel-"+part.destination.panel);

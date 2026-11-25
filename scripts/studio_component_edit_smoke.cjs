@@ -92,6 +92,7 @@ async function run(browser,width,height) {
     const tip=page.locator('#drawing-handle-values:visible');
     await tip.waitFor();
     assert.ok((await tip.innerText()).trim());
+    if (id==='stem') assert.match(await tip.innerText(), /X dal movimento centrale.*Altezza da terra/);
     await shot(id+'-trascinamento');
     await next(()=>touch ? finger('touchEnd') : page.mouse.up());
     assert.notEqual(await value(id,key),before,id);
@@ -160,6 +161,12 @@ async function run(browser,width,height) {
     assert.equal(await page.locator('#front-end-stem_length_mm').evaluate(e=>e===document.activeElement),true);
     await shot('campo-pannello');
     await page.keyboard.press('Escape');
+    await select('rider');
+    await card.locator('[data-open-part]').press('Enter');
+    await page.waitForFunction(()=>document.activeElement?.id==='rider-torso');
+    await shot('campo-ciclista');
+    await page.locator('#rider-close').press('Enter');
+    await page.locator('#rider-dialog').waitFor({state:'hidden'});
     await next(()=>page.locator('#lock-frame').press('Enter'));
     await select('stem');
     assert.ok(await input.isDisabled());
