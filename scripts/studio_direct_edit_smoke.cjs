@@ -372,6 +372,8 @@ async function run(browser,width,height,existingContext) {
       await page.keyboard.press("Escape");
     }
     async function checkRoute(selector, panel, field, side) {
+      // Exercise keyboard focus independently of a pointer parked over the opening palette.
+      await page.mouse.move(0, 0);
       const before = await snapshot(page);
       await page.locator("#drawing " + selector).first().press("Enter");
       await card.getByRole("button", {name:"Modifica nella scheda…"}).press("Enter");
