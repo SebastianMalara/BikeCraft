@@ -1,10 +1,11 @@
 import {directText} from "./direct-edit-messages.js";
 import {componentName,fieldName} from "./component-inspector.js";
 import {number, text} from "./i18n.js";
+import {overlayPartIds} from "./drawing-overlays.js";
 
 const names = {head:"head_upper",head_bottom:"head_lower",seat_top:"seat_top",bb:"bb_center",rear:"rear_axle",
   "axle:left":"rear_left","axle:drive":"rear_drive","bb:left":"bb_left","bb:drive":"bb_drive",
-  top_seat_joint:"top_seat_joint",top_head_joint:"top_head_joint"};
+  seat_stay_joint:"seat_stay_joint",top_seat_joint:"top_seat_joint",top_head_joint:"top_head_joint"};
 const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const ns = "http://www.w3.org/2000/svg";
 
@@ -13,8 +14,8 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
   tip.id = "drawing-handle-values";
   tip.hidden = true;
   document.body.append(tip);
-  let gesture, tipTimer, tipPart, tipAnchor;
-  overlays.watch(tip,"gesture",()=>tipPart,()=>tipAnchor);
+  let gesture, tipTimer, tipParts, tipAnchor;
+  overlays.watch(tip,"gesture",()=>tipParts,()=>tipAnchor);
 
   function dimensionName(path) {
     if (path.startsWith("component/")) {
@@ -39,7 +40,7 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     const prefix = "Locked geometry fields cannot change: ";
     if (typeof message !== "string") return message;
     if (message.startsWith(prefix)) {
-      const locked = message.slice(prefix.length).split(", ").map(key => label(key) || key);
+      const locked = message.slice(prefix.length).replace(/[\[\]"]/g, "").split(", ").map(key => label(key) || key);
       return directText("lockedDimensions")+" · "+locked.join(", ");
     }
     const reason = {
@@ -150,7 +151,8 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
-    tipPart=result.drawing_nodes[g.node]?.component ?? selectedPart();
+    const tipPart=result.drawing_nodes[g.node]?.component ?? selectedPart();
+    tipParts=overlayPartIds(tipPart,g.node,result);
     const pinned=document.querySelector("#drawing-tube-card.pinned:not([hidden])");
     tip.textContent = Object.entries(result.handle_values).filter(([k,value])=>{
       if (!k.startsWith("component/") || pinned?.dataset.component!==tipPart) return true;
@@ -269,6 +271,8 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     const g=gesture;
     if (g?.pointer!==event.pointerId) return;
     move(g,event); g.ended=true;
+    if (!g.key && g.node === "seat_stay_joint") requestAnimationFrame(() =>
+      drawing.dispatchEvent(new Event("bikecraft:select-seat-stay-joint")));
     if (!g.running) finish(g,g.last,g.failure);
   });
   const cancel=() => {if (gesture) finish(gesture,null,null,true);};

@@ -22,6 +22,7 @@ fn reading(doc: &Value, measured: &Value, key: &str) -> f64 {
     measured[key]
         .as_f64()
         .or_else(|| frame(doc)["geometry"][key].as_f64())
+        .or_else(|| (key == "seat_stay_drop").then_some(0.))
         .unwrap()
 }
 

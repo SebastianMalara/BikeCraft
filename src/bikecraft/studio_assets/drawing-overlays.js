@@ -2,10 +2,18 @@
 export const drawingPartSelector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"]';
 
 export function drawingPartId({dataset:d}) {
+  if (d.drag === "seat_stay_joint") return "seatstay_drive";
   if (d.drawingComponent) return d.drawingComponent;
   if (d.extraTube) return "extra_tube_" + d.extraTube;
   if (d.rearPart) return d.rearPart.endsWith("_bridge") ? d.rearPart : d.rearPart.replace("_","stay_");
   return d.proxyStay || d.tube || d.viewPart;
+}
+
+export function overlayPartIds(member,node,result) {
+  if (node !== "seat_stay_joint") return [member];
+  return Object.entries(result?.editable_parts ?? {})
+    .filter(([,part])=>part.nodes?.includes(node))
+    .map(([id])=>id);
 }
 
 function overlap(a,b) {
@@ -90,7 +98,8 @@ export function bindDrawingOverlays(drawing) {
       if (!byId.has(id)) byId.set(id,[]);
       byId.get(id).push(el);
     }
-    const bounds=paintedParts(svg,active.flatMap(({part})=>byId.get(part())??[]));
+    const parts=active.flatMap(({part})=>part()).flatMap(id=>byId.get(id)??[]);
+    const bounds=paintedParts(svg,parts);
     const outline=bounds.length ? bounds.reduce((a,b)=>({
       left:Math.min(a.left,b.left),top:Math.min(a.top,b.top),
       right:Math.max(a.right,b.right),bottom:Math.max(a.bottom,b.bottom),

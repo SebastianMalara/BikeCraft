@@ -34,7 +34,17 @@ def witness(spec):
     axis=rotate(-math.cos(h),math.sin(h))
     ht=rotate(spec.reach,spec.stack)
     axis_ground=ht[0]+axis[0]*(ground_z-ht[1])/axis[1]
-    start=rotate(-spec.seat_length*math.cos(sa),spec.seat_length*math.sin(sa))
+    # The rear end of the top tube is below the seat tube cap, measured along
+    # the upper straight leg (cap minus bend). For this fixture a 40 mm inset
+    # gives 805.112876 mm of standover. Zero inset gives the old 824.274511 mm.
+    cap_x = -spec.seat_length * math.cos(sa)
+    cap_z = spec.seat_length * math.sin(sa)
+    bend_x = -spec.seat_bend_height / math.tan(sa) + spec.seat_bend_offset
+    upper_x = cap_x - bend_x
+    upper_z = cap_z - spec.seat_bend_height
+    upper_length = math.hypot(upper_x, upper_z)
+    inset = spec.seat_joint_inset / upper_length
+    start = rotate(cap_x - inset * upper_x, cap_z - inset * upper_z)
     end=rotate(spec.reach+spec.top_joint_inset*math.cos(h), spec.stack-spec.top_joint_inset*math.sin(h))
     dx,dz=end[0]-start[0],end[1]-start[1]
     return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,

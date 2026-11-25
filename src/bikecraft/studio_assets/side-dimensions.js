@@ -2,6 +2,7 @@ import { CoreClient, CoreUnavailableError } from "./core-client.js";
 import { directText } from "./direct-edit-messages.js";
 import { number, text } from "./i18n.js";
 import { dimensionField } from "./compact-part-card.js";
+import { overlayPartIds } from "./drawing-overlays.js";
 
 const ns = "http://www.w3.org/2000/svg";
 const modelFor = (result, id) =>
@@ -29,7 +30,7 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
     observer,
     source,
     dragging = false;
-  overlays.watch(box,"context",()=>selection?.member,()=>{
+  overlays.watch(box,"context",()=>overlayPartIds(selection?.member,selection?.node,scene),()=>{
     const rect=source?.isConnected && source.getBoundingClientRect();
     return rect ? {x:rect.x+rect.width/2,y:rect.y+rect.height/2} : null;
   });
@@ -227,6 +228,8 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
     context.replaceChildren();
     for (const item of part?.context ?? []) {
       if (item.key==="seatExtension" && selection.member==="seat_tube" && compact(selection.member)) continue;
+      if (item.key==="seatStayDrop" && !dragging &&
+          compact(selection.member)?.querySelector('[data-dimension="seat_stay_drop"]')) continue;
       const label = document.createElement("small");
       const value = number(item.value, 1) + (item.unit === "°" ? "°" : " mm");
       if (item.key === "jointAngle" && item.relative_to) {
@@ -236,7 +239,8 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
           directText(item.key) + " · " + name(item.relative_to) + " " + value,
         );
       } else {
-        label.textContent = directText(item.key) + " " + value;
+        const caption = item.key === "seatStayDrop" ? text("geometry.field.seat_stay_drop") : directText(item.key);
+        label.textContent = caption + " " + value;
         if (item.relative_to) label.textContent += " · " + name(item.relative_to);
       }
       context.append(label);
@@ -268,7 +272,7 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
   });
   drawing.addEventListener("keydown", (e) => {
     const node = e.target.closest("[data-drag]");
-    if (node && !node.dataset.drag.startsWith("component/") && [" ", "Enter"].includes(e.key)) {
+    if (node && node.dataset.drag !== "seat_stay_joint" && !node.dataset.drag.startsWith("component/") && [" ", "Enter"].includes(e.key)) {
       e.preventDefault();
       dismissCard();
       source = node;

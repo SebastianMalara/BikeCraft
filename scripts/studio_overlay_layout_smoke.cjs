@@ -164,6 +164,9 @@ async function exercise(browser,width,height) {
     if(touch)await finger("touchMove",target);
     else await page.mouse.move(target.x,target.y);
     await page.locator("#drawing-handle-values:visible").waitFor();
+    if (node==="seat_stay_joint") {
+      await context.locator(".relative-dimensions").getByText(/Ribassamento foderi verticali/).waitFor();
+    }
     await card.waitFor();
     await layout();
     await clearance(page,selector,target);
@@ -183,6 +186,24 @@ async function exercise(browser,width,height) {
     await shot("nuovo-gravel");
     await change(()=>page.locator("#create-project").press("Enter"));
     const covered=[];
+    await view("side");
+    const stay='[data-proxy-stay="seatstay_drive"]';
+    const joint='[data-drag="seat_stay_joint"]';
+    const joined='[data-tube="seat_tube"]:not([data-seat-sleeve]),[data-proxy-stay^="seatstay_"],'+joint;
+    const drop=card.locator('[data-dimension="seat_stay_drop"]');
+    await select(stay,"fodero-ribassato");
+    assert.match(await drop.innerText(),/75 mm/);
+    await camera("=",stay,"fodero-ribassato-zoom");
+    await camera("ArrowRight",stay,"fodero-ribassato-pan");
+    await camera("0",stay,"fodero-ribassato-adatta");
+    covered.push("fodero-ribassato");
+    await select(joint,"nodo-foderi");
+    assert.match(await drop.innerText(),/75 mm/);
+    await clearance(page,joined);
+    covered.push("nodo-foderi");
+    await gesture(joined,"seat_stay_joint","nodo-foderi",2,6);
+    await change(()=>page.locator("#undo-edit").press("Enter"));
+    await shot("ribassamento-ripristinato");
     for(const id of ["side","top","seat_plan","cockpit"]) {
       const tab=page.locator('[data-view="'+id+'"]');
       if(await tab.isDisabled()) continue;

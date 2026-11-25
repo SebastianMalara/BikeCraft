@@ -138,6 +138,7 @@ pub(super) fn annotate(result: &mut Value, g: &Value, width: f64) {
     let all = chords(g, width);
     let geometry = &result["effective_geometry"];
     let parts = &result["editable_parts"];
+    let stay_drop = json!({"key":"seatStayDrop","value":geometry["seat_stay_drop"].as_f64().unwrap_or(0.),"unit":"mm"});
     let mut measured = BTreeMap::new();
     for (id, &chord) in &all {
         let Some(nodes) = parts[id]["nodes"].as_array() else {
@@ -145,6 +146,9 @@ pub(super) fn annotate(result: &mut Value, g: &Value, width: f64) {
         };
         let Chord(a, b) = chord;
         let mut context = Vec::new();
+        if nodes.iter().any(|node| node == "seat_stay_joint") {
+            context.push(stay_drop.clone());
+        }
         if matches!(id.as_str(), "seat_tube" | "bb_shell") {
             if let Some(v) = result["controls"]["rear_wheel_gap"].as_f64() {
                 context.push(json!({"key":"rearGap","value":v,"unit":"mm"}));
@@ -255,6 +259,9 @@ pub(super) fn annotate(result: &mut Value, g: &Value, width: f64) {
             json!({"key":if reference=="bb" {"fromBB"} else {"fromAxle"},
             "value":c.1[0]-c.0[0],"unit":"mm"}),
         ];
+        if id == "seat_stay_joint" {
+            context.push(stay_drop.clone());
+        }
         if id == "front_axle" {
             if let Some(v) = toe_gap {
                 context.push(json!({"key":"toeGap","value":v,"unit":"mm"}));
@@ -352,11 +359,29 @@ fn unreachable() -> CoreError {
 }
 pub fn change(input: &Value, resources: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
-    if input["view"] != "side" || doc["special_frame"].is_object() {
-        return Err(unreachable());
-    }
+    let view = input["view"].as_str().unwrap_or("");
     let id = input["member"].as_str().unwrap_or("");
     let key = input["dimension"].as_str().unwrap_or("");
+    if doc["special_frame"].is_object() || (view != "side" && key != "seat_stay_drop") {
+        return Err(unreachable());
+    }
+    if key == "seat_stay_drop" {
+        let base = super::preview(doc, view, resources)?;
+        let drop = base["editable_parts"][id]["primary"]
+            .as_array()
+            .is_some_and(|fields| fields.iter().any(|field| field["key"] == key));
+        if !drop || !input["value"].is_number() {
+            return Err(unreachable());
+        }
+        let next = assembly::apply_geometry(
+            &base["document"],
+            &json!({
+                "changes":{"seat_stay_drop":input["value"]},"ground_targets":{}
+            }),
+            resources,
+        )?;
+        return super::preview_switchable(&next, view, resources);
+    }
     let target = input["value"]
         .as_f64()
         .filter(|v| match key {

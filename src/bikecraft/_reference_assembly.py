@@ -47,6 +47,10 @@ def resolve_assembly(document, *, geometry=None):
         geometry['rear_triangle']['clearance']=analyze(geometry['rear_triangle'],wheels['rear'],drivetrain)
         d=geometry['rear_triangle']['dropouts']
         d['interface_check']=interface_check(d['axle_diameter_mm'],document.wheels.rear.axle_diameter_mm)
+    if 'proxy_seat_stays' in geometry:
+        from .rear_clearance import seat_tire
+        proxy_stays = geometry['proxy_seat_stays']
+        proxy_stays['clearance'] = seat_tire(proxy_stays['stays'], wheels['rear'])
     fenders = resolve_fenders(document.fenders, wheels) if document.fenders else None
     accessories = resolve_accessories(document.accessories, geometry, spec, front_end) if document.accessories else None
     rack = resolve_rack(document.rack, geometry, wheels["rear"], fenders) if document.rack else None

@@ -454,7 +454,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   linkBends.addEventListener("change", () => linked.set(family, linkBends.checked));
   function planeReadings(next, activeRole) {
     let activeGaps = "";
-    const rear = next.rear_triangle;
+    const rear = next.rear_triangle ?? (family === "seat" ? next.proxy_seat_stays : null);
     const planLength = value => number(value,1) + " mm";
     const interval = (lower,upper) => number(Math.floor(lower*10)/10,1) + "…" + planLength(Math.ceil(upper*10)/10);
     byId("chain-plane-projection").hidden = !next[family + "_out_of_plane"];

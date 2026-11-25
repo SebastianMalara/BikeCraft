@@ -2341,9 +2341,15 @@ fn preview_inner(
         let (plane, _) = plane_scene.as_ref().unwrap();
         result[format!("{family}_out_of_plane")] = json!(stay_plane::out_of_plane(plane, family));
         if family == "seat" {
+            let stays = geometry
+                .get("rear_triangle")
+                .or_else(|| geometry.get("proxy_seat_stays"));
             result["seat_brake_clearance"] =
-                bikecraft_core::rear_clearance::seat_brake(&geometry["rear_triangle"], brakes);
+                bikecraft_core::rear_clearance::seat_brake(stays.unwrap_or(&Value::Null), brakes);
         }
+    }
+    if let Some(stays) = geometry.get("proxy_seat_stays") {
+        result["proxy_seat_stays"] = stays.clone();
     }
     result["drawing_nodes"] = nodes;
     result["ground_points"] = geometry["points"].clone();
