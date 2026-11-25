@@ -288,6 +288,15 @@ async function verifyHeaderLayout(browser, url, directory) {
         assert.ok(lines > 1, 'The status must actually wrap');
         await check('wrapped');
         await page.locator('#panel-drivetrain > summary').press('Escape');
+        await checkDrawing('wrapped-canvas');
+        const status = page.locator('#status');
+        await status.focus();
+        assert.equal(await status.evaluate(el => el === document.activeElement), true);
+        await status.press('End');
+        await page.waitForFunction(() => {
+          const el = document.querySelector('#status');
+          return el.scrollHeight <= el.clientHeight || el.scrollTop > 0;
+        });
         assert.equal(await page.locator('#view-more').textContent(), moreLabel);
         await page.locator('#view-more').press('Enter');
         await page.locator('#view-more-actions:popover-open').waitFor();

@@ -1211,7 +1211,10 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .project-heading h1 { margin: 0; }
 .project-heading #project-state { margin: 0; }
 .project > .project-feedback { flex: 1 1 180px; margin: 0; gap: 4px; min-width: 0; }
-.project > .project-feedback #status { flex-basis: auto; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.project > .project-feedback #status {
+  flex-basis: auto; margin: 0; min-width: 0; padding-block: 3px;
+  max-height: calc(2lh + 8px); overflow: auto; overflow-wrap: anywhere;
+}
 @media (max-width: 760px) {
   .project > .project-feedback { order: 1; flex-basis: 100%; }
 }

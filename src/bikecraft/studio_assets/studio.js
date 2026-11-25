@@ -3599,6 +3599,7 @@ function status(message, error = false) {
   } else {
     bindMessage(node, message.id, message.values);
   }
+  node.scrollTop = 0;
   node.classList.toggle("error", error);
 }
 
