@@ -104,19 +104,21 @@ class AssemblyDocument(StrictModel):
         return self
 
 
+def assumed_wheel(bsd, height, width, old):
+    inner = min(19, width * .6)
+    return WheelSpec(tire_label='Generic assumed tire', tire_bsd_mm=bsd,
+        tire_height_mm=height, tire_width_mm=width, rim_bsd_mm=bsd,
+        rim_internal_width_mm=inner, rim_width_mm=inner+4, rim_depth_mm=10,
+        hub_old_mm=old, hub_diameter_mm=25, axle_diameter_mm=10)
+
+
 def promote_assembly(document):
     """Promote a frame using explicit generic wheel assumptions."""
     if isinstance(document, SpecDocument):
         frame = document.geometry
-        def wheel(bsd, height, width, old):
-            inner = min(19, width * .6)
-            return WheelSpec(tire_label='Generic assumed tire', tire_bsd_mm=bsd,
-                tire_height_mm=height, tire_width_mm=width, rim_bsd_mm=bsd,
-                rim_internal_width_mm=inner, rim_width_mm=inner+4, rim_depth_mm=10,
-                hub_old_mm=old, hub_diameter_mm=25, axle_diameter_mm=10)
         width = frame.rear_tire_width or 35
-        wheels = WheelPair(front=wheel(frame.front_bsd, frame.front_tire_height, width, 100),
-                           rear=wheel(frame.rear_bsd, frame.rear_tire_height, width, frame.rear_old))
+        wheels = WheelPair(front=assumed_wheel(frame.front_bsd, frame.front_tire_height, width, 100),
+                           rear=assumed_wheel(frame.rear_bsd, frame.rear_tire_height, width, frame.rear_old))
         document = AssemblyDocument(frame=document, wheels=wheels)
     if not isinstance(document, AssemblyDocument):
         raise ValueError('Expected a frame or assembly document')

@@ -137,6 +137,17 @@ def solve(spec: FrameSpec):
             seat_joint=stay_seat, seat_shift=sub(stay_seat, top_seat))
         from .rear_clearance import analyze
         result['rear_triangle']['clearance']=analyze(result['rear_triangle'],None,None)
+    elif spec.seat_stay_drop:
+        from .assembly import assumed_wheel, wheel_profiles
+        from .rear_clearance import seat_tire
+        stays = {}
+        for side, proxy in proxies['seatstays'].items():
+            config = rear_triangle.Stay(diameter_mm=proxy['od'], wall_mm=proxy['wall'],
+                                       start_offset_mm=(0, 0, 0), end_offset_mm=(0, 0, 0))
+            stays['seat_' + side.lower()] = rear_triangle.resolve_stay(config, proxy['start'], proxy['end'])
+        wheel = assumed_wheel(spec.rear_bsd, spec.rear_tire_height, spec.rear_tire_width or 50, spec.rear_old)
+        result['proxy_seat_stays'] = {'stays':stays, 'clearance':seat_tire(stays, {
+            'center_mm':rear, 'profiles':wheel_profiles(wheel)})}
     if spec.topology and spec.topology.extra_tubes:
         from .frame_topology import resolve_extra_tubes
         result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)

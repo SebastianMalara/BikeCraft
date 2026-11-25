@@ -324,7 +324,7 @@ impl FrameSpec {
             (self.lower_headset_stack, 50.),
         ];
         if !self.seat_stay_drop.is_finite() || self.seat_stay_drop < 0. {
-            return Err(CoreError::geometry("Seat stay drop cannot be negative"));
+            return Err(CoreError::validation("Seat stay drop cannot be negative"));
         }
         if self.seat_stay_drop > 0. && self.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
             return Err(CoreError::geometry("Seat stay drop requires a seat tube"));

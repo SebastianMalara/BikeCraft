@@ -50,31 +50,41 @@ def crank_sweep_envelope(box):
             'thickness_mm':thickness, 'radius_mm':math.hypot(length, width/2)}
 
 
+def _row(stay, stay_id, target_id, kind, target, basis, pose):
+    base = {'stay_id':stay_id, 'target_id':target_id, 'target_kind':kind,
+            'basis':basis, 'pose':pose}
+    if target is None:
+        return {**base,'status':'unknown','lower_mm':None,'upper_mm':None,
+                     'witness_center_mm':None,'sample_max_interval_mm':None}
+    samples = stay['sections']
+    radial = stay['diameter_mm']/2
+    normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
+    radius = max(radial, normal)
+    distances = [_distance(s['origin_mm'], target)-radius for s in samples]
+    best = min(distances)
+    index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
+    interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
+    upper = distances[index] + (radius - min(radial, normal))
+    lower = best-interval/2
+    status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
+    return {**base,'status':status,'lower_mm':lower,'upper_mm':upper,
+                 'witness_center_mm':samples[index]['origin_mm'], 'sample_max_interval_mm':interval}
+
+
+def seat_tire(stays, wheel):
+    tire = {'kind':'tire', 'center_mm':wheel['center_mm'], 'profile':wheel['profiles']['tire']}
+    return {'rows':[_row(stays[role], role, 'rear_tire', 'tire', tire,
+                        'Nominal seat stay and tire envelopes.', 'current rear wheel pose')
+                    for role in ('seat_left', 'seat_drive')]}
+
+
 def analyze(rear_triangle_resolved, rear_wheel_resolved_or_none, drivetrain_resolved_or_none):
     bridges = rear_triangle_resolved.get('bridges', {})
     stays = {**rear_triangle_resolved['stays'], **bridges}
     rows = []
     def row(stay_id, target_id, kind, target, basis, pose):
-        base = {'stay_id':stay_id, 'target_id':target_id, 'target_kind':kind,
-                'basis':basis, 'pose':pose}
-        if target is None:
-            rows.append({**base,'status':'unknown','lower_mm':None,'upper_mm':None,
-                         'witness_center_mm':None,'sample_max_interval_mm':None})
-            return
-        stay = stays[stay_id]
-        samples = stay['sections']
-        radial = stay['diameter_mm']/2
-        normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
-        radius = max(radial, normal)
-        distances = [_distance(s['origin_mm'], target)-radius for s in samples]
-        best = min(distances)
-        index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
-        interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
-        upper = distances[index] + (radius - min(radial, normal))
-        lower = best-interval/2
-        status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
-        rows.append({**base,'status':status,'lower_mm':lower,'upper_mm':upper,
-                     'witness_center_mm':samples[index]['origin_mm'], 'sample_max_interval_mm':interval})
+        rows.append(_row(stays[stay_id], stay_id, target_id, kind, target, basis, pose))
+
     wheel = rear_wheel_resolved_or_none
     tire = None if wheel is None else {'kind':'tire','center_mm':wheel['center_mm'],
                                         'profile':[list(v) for v in wheel['profiles']['tire']]}

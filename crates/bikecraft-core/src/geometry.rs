@@ -307,7 +307,11 @@ fn solve_with_seat_policy(
     let top = sub(ht, scale(u, spec.top_joint_inset));
     let down = add(hb, scale(u, spec.down_joint_inset));
     let top_seat = top_seat_joint(spec)?;
-    let stay_seat = seat_stay_joint(spec)?;
+    let stay_seat = if spec.seat_stay_drop == 0. {
+        top_seat
+    } else {
+        seat_stay_joint(spec)?
+    };
     let mut tubes = serde_json::Map::new();
     let mut tubing = serde_json::Map::new();
     for (name, start, end, assignment) in [
