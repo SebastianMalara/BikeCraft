@@ -911,6 +911,25 @@ const clearInvalidControls = () => {
   }
 };
 $("#focus-drawing").addEventListener("click", () => drawing.focus());
+const drawingStage = $(".drawing-stage");
+const gestureNote = $("#drawing-gestures");
+new ResizeObserver(() => {
+  drawingStage.style.setProperty("--gesture-space", (gestureNote.offsetHeight + 6) + "px");
+}).observe(gestureNote);
+const drawingToolButtons = $(".drawing-tool-buttons");
+drawingToolButtons.addEventListener("toggle", event => {
+  const tool = event.target;
+  if (tool.parentElement === drawingToolButtons && tool.open && matchMedia("(max-width: 760px)").matches) {
+    tool.querySelector(".drawing-tool-content").scrollIntoView({block: "nearest"});
+  }
+}, true);
+drawingToolButtons.addEventListener("keydown", event => {
+  const tool = event.target.closest(".drawing-tool-buttons > details[open]");
+  if (event.key !== "Escape" || !tool || event.defaultPrevented) return;
+  event.preventDefault();
+  tool.open = false;
+  tool.querySelector("summary").focus();
+});
 const moreViews = $("#view-more-actions");
 const moreViewsButton = $("#view-more");
 function positionViewActions() {

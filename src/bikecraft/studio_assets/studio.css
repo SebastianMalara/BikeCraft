@@ -1182,7 +1182,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 #mass-center-fields > .component-diagram { grid-column: 1/-1; }
 #frame-wheel-front > .input-grid, #frame-wheel-rear > .input-grid { margin-top: 6px; }
 
-/* At phone width the canvas precedes its tools in visual and keyboard order. */
 @media(max-width:540px) {
   .topbar { padding: 5px 10px; gap: 4px; flex-wrap: wrap; }
   .topbar-tools { flex: 1 1 235px; gap: 3px 5px; }
@@ -1193,9 +1192,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .project-feedback { gap: 4px; margin-bottom: 6px; }
   .project-feedback #status { flex-basis: 125px; }
   .workspace { gap: 6px; }
-  .board { display: flex; flex-direction: column; reading-flow: flex-visual; }
-  .board > #drawing { order: -2; }
-  .board > .drawing-gestures { order: -1; }
 }
 #panel-project[open] > summary small { display: none; }
 
@@ -1208,3 +1204,60 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .front-cargo-form .cargo-frame { fill: var(--ink); fill-rule: nonzero; stroke-width: .5; }
 .front-cargo-form .cargo-wheels { fill: var(--muted); stroke-width: .5; }
 .front-cargo-form > label select { width: auto; max-width: 55%; }
+
+/* The project identity, status and file actions share a row when space permits. */
+.project { gap: 4px 12px; }
+.project-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.project-heading h1 { margin: 0; }
+.project-heading #project-state { margin: 0; }
+.project > .project-feedback { flex: 1 1 180px; margin: 0; gap: 4px; min-width: 0; }
+.project > .project-feedback #status { flex-basis: auto; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .project > .project-feedback { order: 1; flex-basis: 100%; }
+}
+
+/* Tool disclosures share the view bar. Their contents scroll independently of the canvas. */
+.board-header { position: relative; }
+.drawing-tool-buttons { display: flex; gap: 4px; align-items: center; }
+.drawing-tool-buttons > details { padding: 0; }
+.drawing-tool-buttons > details > summary {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 2px 7px;
+  color: var(--ink); font-weight: 600; border: 1px solid var(--line); border-radius: var(--control-radius);
+}
+.drawing-tool-buttons > details > summary::-webkit-details-marker { display: none; }
+.drawing-tool-buttons > details[open] > summary { background: var(--accent-soft); color: var(--accent-strong); }
+.drawing-tool-content {
+  position: absolute; z-index: 8; inset-inline-start: 8px; top: 100%;
+  width: min(350px, calc(100% - 16px)); max-height: min(48dvh, 420px); overflow: auto;
+  padding: 10px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--control-radius); box-shadow: var(--shadow-panel);
+}
+/* Align each flyout with its trigger while keeping both edges inside the board. */
+#drawing-view-tools > summary { anchor-name: --camera-trigger; }
+#drawing-parts > summary { anchor-name: --parts-trigger; }
+#drawing-view-tools > .drawing-tool-content { position-anchor: --camera-trigger; }
+#drawing-parts > .drawing-tool-content { position-anchor: --parts-trigger; }
+@supports (left: anchor(right)) {
+  .drawing-tool-content { left: clamp(8px, calc(anchor(right) - 350px), 100% - 358px); }
+}
+.drawing-mode-icon { display: none; }
+@media (min-width: 761px) and (max-width: 1470px) {
+  .drawing-mode-icon { display: block; width: 14px; color: var(--accent-strong); }
+  .drawing-tool-label, .drawing-tool-buttons summary > span[id] > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+.drawing-stage { position: relative; background: var(--canvas); }
+.drawing-stage > .drawing-gestures {
+  position: absolute; z-index: 1; top: 3px; inset-inline-end: 6px; max-width: calc(100% - 12px);
+  padding: 1px 5px; border-radius: 4px; color: var(--muted); background: var(--canvas);
+  font-size: 12px; line-height: 1.3; pointer-events: none;
+}
+.drawing-stage > #drawing { padding-block-start: var(--gesture-space, 24px); }
+.workspace:not(:has(.inspector-section[open])) .drawing-stage > #drawing { height: clamp(360px, 66dvh, 760px); }
+/* On narrow screens the tool menus open below the canvas. */
+@media (max-width: 760px) {
+  .board { display: flex; flex-direction: column; reading-flow: flex-visual; }
+  .board > .drawing-stage { order: -2; }
+  .workspace:not(:has(.inspector-section[open])) .drawing-stage > #drawing { height: max(280px, calc(35dvh + var(--gesture-space, 24px))); }
+}

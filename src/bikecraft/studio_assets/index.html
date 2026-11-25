@@ -107,10 +107,14 @@
   </header>
   <main>
     <div class="project">
-      <div>
-        <div class="eyebrow" data-l10n="shell.design">PROGETTAZIONE TELAIO</div>
+      <div class="project-heading">
         <h1 id="project-name">BikeCraft</h1>
         <div id="project-state" hidden data-l10n="shell.unsaved">Modifiche da salvare</div>
+      </div>
+      <div class="project-feedback">
+        <p id="status" role="status" aria-live="polite" tabindex="-1" data-l10n="core.loading">Caricamento del motore di calcolo…</p>
+        <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
+        <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
       </div>
       <div class="actions">
         <button id="new" class="with-icon" type="button" disabled data-l10n="project.new"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
@@ -121,11 +125,6 @@
         <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
       </div>
-    </div>
-    <div class="project-feedback">
-      <p id="status" role="status" aria-live="polite" tabindex="-1" data-l10n="core.loading">Caricamento del motore di calcolo…</p>
-      <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
-      <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
     </div>
     <p id="front-cargo-cad-limit" class="project-feedback" hidden data-l10n="cargo.cad"></p>
     <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden data-l10n-aria-label="build.feedback">
@@ -577,6 +576,62 @@
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
+          <div class="drawing-tool-buttons">
+            <details id="drawing-view-tools" name="drawing-tools" class="drawing-view-tools">
+              <summary data-l10n-title="drawing.viewTools" title="Inquadratura">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>
+                <span class="drawing-tool-label" data-l10n="drawing.viewTools">Inquadratura</span>
+                <span id="drawing-lock-indicator" hidden>
+                  <svg class="drawing-mode-icon icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                  <span data-l10n="drawing.scaleLocked">· Scala bloccata</span>
+                </span>
+                <span id="drawing-pan-indicator" hidden>
+                  <svg class="drawing-mode-icon icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M6 9l-3 3 3 3m12-6 3 3-3 3M12 3v18M9 6l3-3 3 3m-6 12 3 3 3-3"/></svg>
+                  <span data-l10n="drawing.panning">· Spostamento</span>
+                </span>
+              </summary>
+              <div class="drawing-tool-content">
+                <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">
+                  <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled data-l10n-aria-label="drawing.zoomOut">−</button>
+                  <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled data-l10n-aria-label="drawing.zoomIn">+</button>
+                  <button id="drawing-fit" type="button" disabled data-l10n="drawing.fit">Adatta</button>
+                  <button id="drawing-pan" type="button" aria-pressed="false" disabled data-l10n="drawing.pan">Sposta vista</button>
+                  <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
+                </div>
+                <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
+                <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+              </div>
+            </details>
+            <details id="drawing-parts" name="drawing-tools" class="drawing-view-tools" hidden>
+              <summary data-l10n-title="drawing.parts" title="Parti visibili">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+                <span class="drawing-tool-label" data-l10n="drawing.parts">Parti visibili</span>
+              </summary>
+              <div class="drawing-tool-content">
+                <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
+                <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
+                <label id="drawing-parts-separate-row" hidden>
+                  <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
+                  <span id="drawing-parts-separate-name" data-l10n="drawing.partsSeparate">Filtri separati per la pianta</span>
+                  <small id="drawing-parts-separate-help" data-l10n="drawing.partsSeparateHelp">Questa proiezione può conservare filtri e dettagli propri.</small>
+                </label>
+                <div class="actions" role="group" aria-label="Preset di visibilità" data-l10n-aria-label="drawing.partsPresets">
+                  <button id="drawing-parts-frame" type="button" disabled data-l10n="drawing.partsFrame">Telaio e forcella</button>
+                  <button id="drawing-parts-reset" type="button" disabled data-l10n="drawing.partsReset">Ripristina visibilità</button>
+                </div>
+                <details class="advanced-controls">
+                  <summary data-l10n="drawingLayers.defaults.title">Visibilità predefinita</summary>
+                  <p data-l10n="drawingLayers.defaults.help">Salva i filtri e i dettagli delle ruote per le tre viste. Studio li applica quando apri o crei un progetto in questo browser.</p>
+                  <div class="actions">
+                    <button id="drawing-parts-save-defaults" type="button" disabled data-l10n="drawingLayers.defaults.save">Salva come predefinita</button>
+                    <button id="drawing-parts-remove-defaults" type="button" disabled data-l10n="drawingLayers.defaults.remove">Rimuovi la predefinita</button>
+                  </div>
+                </details>
+                <p id="drawing-parts-status" role="status"></p>
+                <div class="drawing-part-groups"></div>
+              </div>
+            </details>
+          </div>
           <div class="actions board-actions">
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
             <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
@@ -592,47 +647,13 @@
           </div>
         </div>
         <p id="detached-status" role="status" aria-live="polite"></p>
-        <details id="drawing-view-tools" class="drawing-view-tools">
-          <summary data-l10n="drawing.viewTools">Inquadratura <span id="drawing-lock-indicator" hidden data-l10n="drawing.scaleLocked">· Scala bloccata</span><span id="drawing-pan-indicator" hidden data-l10n="drawing.panning"> · Spostamento</span></summary>
-          <div class="actions" role="group" aria-label="Controlli della vista" data-l10n-aria-label="drawing.controls">
-            <button id="drawing-zoom-out" type="button" aria-label="Riduci zoom" disabled data-l10n-aria-label="drawing.zoomOut">−</button>
-            <button id="drawing-zoom-in" type="button" aria-label="Aumenta zoom" disabled data-l10n-aria-label="drawing.zoomIn">+</button>
-            <button id="drawing-fit" type="button" disabled data-l10n="drawing.fit">Adatta</button>
-            <button id="drawing-pan" type="button" aria-pressed="false" disabled data-l10n="drawing.pan">Sposta vista</button>
-            <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
-          </div>
-          <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
-          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
-        </details>
-        <details id="drawing-parts" class="drawing-view-tools" hidden>
-          <summary data-l10n="drawing.parts">Parti visibili</summary>
-          <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
-          <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
-          <label id="drawing-parts-separate-row" hidden>
-            <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>
-            <span id="drawing-parts-separate-name" data-l10n="drawing.partsSeparate">Filtri separati per la pianta</span>
-            <small id="drawing-parts-separate-help" data-l10n="drawing.partsSeparateHelp">Questa proiezione può conservare filtri e dettagli propri.</small>
-          </label>
-          <div class="actions" role="group" aria-label="Preset di visibilità" data-l10n-aria-label="drawing.partsPresets">
-            <button id="drawing-parts-frame" type="button" disabled data-l10n="drawing.partsFrame">Telaio e forcella</button>
-            <button id="drawing-parts-reset" type="button" disabled data-l10n="drawing.partsReset">Ripristina visibilità</button>
-          </div>
-          <details class="advanced-controls">
-            <summary data-l10n="drawingLayers.defaults.title">Visibilità predefinita</summary>
-            <p data-l10n="drawingLayers.defaults.help">Salva i filtri e i dettagli delle ruote per le tre viste. Studio li applica quando apri o crei un progetto in questo browser.</p>
-            <div class="actions">
-              <button id="drawing-parts-save-defaults" type="button" disabled data-l10n="drawingLayers.defaults.save">Salva come predefinita</button>
-              <button id="drawing-parts-remove-defaults" type="button" disabled data-l10n="drawingLayers.defaults.remove">Rimuovi la predefinita</button>
-            </div>
-          </details>
-          <p id="drawing-parts-status" role="status"></p>
-          <div class="drawing-part-groups"></div>
-        </details>
-        <p id="drawing-gestures" class="drawing-gestures">
-          <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
-          <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
-        </p>
-        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <div class="drawing-stage">
+          <p id="drawing-gestures" class="drawing-gestures">
+            <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+            <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+          </p>
+          <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        </div>
         <div class="board-caption">
           <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
         </div>
