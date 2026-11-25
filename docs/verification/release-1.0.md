@@ -2,6 +2,18 @@
 
 Commit del prodotto `dce3f4cb5bbc6e55dfcbafb5195aacbe1adfeab7`, albero `6706171e6ad4df6b66fada01c411afc2b3b27a91`, derivato da `release/1.0` a `5fd9eaa`. Il ramo locale `review/bikecraft-1.0.0-candidata` identifica il commit su cui sono passate tutte le prove di accettazione. Il commit successivo del ramo di lavoro aggiunge questo rapporto. Il pacchetto locale raccoglie schermate, GIF, log e comandi per aprire le due edizioni. [Indice di revisione](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/indice.md)
 
+## Ripetizione della fase 1 · smoke del worker · 25 novembre 2026
+
+**Blocco prima del gate generale.** Sul ramo di revisione, `93f9ac6374ed2576243d2e1d056396147fa99a1b` cambia soltanto `scripts/studio_worker_recovery.cjs`. Il controllo mirato ha eseguito il nuovo script contro i medesimi asset di prodotto di `bfe9721`. I primi sei scenari sono passati, compresi risposta superata, recupero dopo interruzione, modifica offline, salvataggio e riapertura. Il reach a terra coincide con quello inserito entro 0,000001 mm. Il reach di costruzione coincide con quello del JSON scaricato. La riapertura attende una nuova anteprima e l’intero messaggio italiano di successo con l’inclinazione ricavata da quella anteprima.
+
+Il settimo scenario, `legacyAssemblyEditReplay`, ha esposto un rifiuto del prodotto. La [specifica Studio/WASM](../specs/core-wasm-studio.md) prevede esplicitamente che il documento storico Albarda permetta di bloccare il reach, modificare lo stack e salvare. La [specifica delle quote a terra](../specs/ground-metrics.md) distingue i valori mostrati nei campi dalle quote di costruzione conservate nel JSON.
+
+1. Aprire [Albarda assieme](../../examples/albarda-custom-assembly.json) e bloccare il reach. I campi mostrano 378,2 mm di reach e 602,4 mm di stack. Il JSON conserva rispettivamente 382 e 600 mm.
+2. Inserire 605 mm di stack, come fa lo smoke. Studio risponde `Locked geometry fields cannot change: reach`. Il conteggio delle anteprime rimane a tre e il documento conserva lo stack di 600 mm. Il runner scade dopo 30 s, con una durata totale di 44,41 s. La ripetizione isolata restituisce lo stesso errore.
+3. Ripetere aumentando di 5 mm lo stack **visibile**, da 602,4 a 607,4 mm. Studio rifiuta anche questo valore. La stessa transazione eseguita direttamente nel WASM restituisce `geometry_error` con il reach bloccato e riesce a blocco rimosso. Con il blocco rimosso lo stack di costruzione risultante è 607,814623 mm. [Schermata del rifiuto](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/worker-ground/diagnosi-quota-visibile/stack-reach-bloccato.png) · [Log della prova mirata e delle ripetizioni](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/worker-ground)
+
+È stato eseguito `node scripts/studio_worker_recovery.cjs` con Playwright 1.62.1 e un server Studio locale dedicato, sull’albero di prodotto della fase 1. La verifica si è fermata alla riproduzione del rifiuto come richiesto. Sul nuovo SHA il gate generale e i due dry-run Online restano da eseguire. Sulla porta 39880 è ancora disponibile la build definitiva provata di `bfe9721`, ID `151ec52f6d2bd0c879e8`. La fase 2 attende il via del coordinatore.
+
 ## Fase 1 · Online con ruote a terra · 25 novembre 2026
 
 **Esito della fase 1.** Entrambi i dry-run Online e gli otto smoke dedicati sono verdi. Il gate generale è rosso nello smoke del worker. La diagnosi e le prove successive sono riportate sotto.
