@@ -855,6 +855,9 @@
 
   function installBanner() {
     installGuideLink();
+    const catalogContact = document.getElementById("catalog-privacy-contact");
+    catalogContact.href = new URL("privacy.html#controller", document.baseURI).href;
+    catalogContact.parentElement.hidden = false;
     if (document.getElementById("static-demo-banner")) return;
     const banner = document.createElement("aside");
     banner.id = "static-demo-banner";

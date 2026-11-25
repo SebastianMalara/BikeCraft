@@ -9545,6 +9545,12 @@ async function exerciseTubingEnglish(page) {
   if (!await section.evaluate(element => element.open)) await sectionSummary.press('Enter');
   await section.getByText('Minimum distance between walls in the theoretical 3D geometry · ≈ 0.698 mm').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+
+  // This short stock can fail geometry validation. Its citation still follows the choice.
+  await page.locator('#field-down_tube').selectOption('MTO286A303');
+  const source = page.locator('#field-down_tube-source');
+  assert.equal(await source.getAttribute('href'), 'https://dedacciai.com/media/wysiwyg/download/steel.pdf#page=4');
+  assert.ok((await source.innerText()).includes('page 4'));
 }
 
 async function exerciseFrameTopology(page) {

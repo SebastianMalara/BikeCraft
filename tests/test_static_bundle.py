@@ -138,6 +138,11 @@ def test_bundle_manifest_and_provenance():
         assert row["bytes"] == len(data)
         assert row["sha256"] == hashlib.sha256(data).hexdigest()
 
+    for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE"):
+        assert (BUNDLE / name).read_bytes() == (ROOT / name).read_bytes()
+    for name in ("THIRD-PARTY-NOTICES.txt", "licenses.md", "selfhost-sources.tsv"):
+        assert (BUNDLE / name).read_bytes() == (ROOT / "docs/deploy" / name).read_bytes()
+
     assert manifest["totals"]["files"] == len(listed)
     assert manifest["totals"]["bytes"] == sum(row["bytes"] for row in listed.values())
     compiled = {row["path"]: row for row in manifest["compiled_assets"]}

@@ -18,6 +18,6 @@ Studio usa il tuo computer o server per archiviare revisioni e produrre file CAD
 
 ## Licenza e sviluppo
 
-Il codice è disponibile a scelta con licenza MIT o Apache-2.0. La distribuzione identifica separatamente componenti di terze parti, sorgenti corrispondenti e provenienza dei dati di catalogo. [MIT](LICENSE-MIT) · [Apache-2.0](LICENSE-APACHE) · [Avvisi](NOTICE) · [Inventario](docs/deploy/licenses.md)
+L’intero progetto originale BikeCraft, compresi nome, logo e interfaccia, è disponibile con licenza MIT OR Apache-2.0, senza condizioni di marchio separate. La distribuzione identifica separatamente componenti di terze parti, sorgenti corrispondenti e provenienza dei dati di catalogo. [MIT](LICENSE-MIT) · [Apache-2.0](LICENSE-APACHE) · [Avvisi](NOTICE) · [Inventario](docs/deploy/licenses.md)
 
 [Novità della 1.0](CHANGELOG.md) · [Sviluppo dal sorgente](README-BIKECRAFT.md) · [Verifiche locali](docs/planning/LOCAL-VERIFICATION.md)

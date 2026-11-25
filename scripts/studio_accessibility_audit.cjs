@@ -109,6 +109,8 @@ async function main() {
       await open('#open-component-library','#component-library');
       await page.locator('#library-fields:not([disabled])').waitFor();
       await record('component-library');
+      await page.locator('#catalog-attribution > summary').press('Enter');
+      await record('catalog-attribution');
       await close('#component-library');
       await page.route('**/api/archive/list', route => route.fulfill({json:{
         entries:[{name:'Studio audit',kind:'frame',archived_at:'2026-11-01T12:00:00Z',revision:'a'.repeat(64)}],

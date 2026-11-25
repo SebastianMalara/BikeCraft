@@ -2929,6 +2929,18 @@ for (const [group, entries] of groups) {
     } else {
       field.append(control);
     }
+    if (tubeFields.has(key)) {
+      const link = document.createElement("a");
+      link.id = control.id + "-source";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const citation = document.createElement("small");
+      citation.hidden = true;
+      citation.append(link);
+      field.append(citation);
+      control.setAttribute("aria-describedby", link.id);
+      control.addEventListener("input", () => syncTubeSource(control));
+    }
     if (key === "head_upper_od") {
       field.classList.add("wide");
       const help = document.createElement("small");
@@ -3747,6 +3759,7 @@ function syncGeometry(spec, wheels) {
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
+      if (tubeFields.has(key)) syncTubeSource(input);
       input.disabled = locked || customized;
       continue;
     }
@@ -5541,6 +5554,16 @@ const drawingHandles = bindDrawingHandles({
   status, label:fieldLabel,
 });
 
+function syncTubeSource(control) {
+  const option = control.selectedOptions[0];
+  const link = document.getElementById(control.id + "-source");
+  link.parentElement.hidden = !option?.dataset.sourceUrl;
+  if (option?.dataset.sourceUrl) {
+    link.href = option.dataset.sourceUrl;
+    bindMessage(link, "catalog.sourcePage", {source:option.dataset.sourceTitle, page:option.dataset.sourcePage});
+  }
+}
+
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
     const option = new Option(preset.label, preset.id);
@@ -5553,9 +5576,17 @@ function loadProjectOptions(bootstrap) {
     newPreset.add(option);
     bcadPreset.add(importOption);
   }
+  const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
   for (const field of tubeFields) {
     for (const tube of bootstrap.tubes) {
-      inputs.get(field).add(new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code));
+      const option = new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code);
+      const source = sources.get(tube.source_id);
+      if (source?.url?.startsWith("https://")) {
+        const url = new URL(source.url);
+        url.hash = "page=" + tube.source_page;
+        Object.assign(option.dataset, {sourceTitle:source.title, sourceUrl:url.href, sourcePage:tube.source_page});
+      }
+      inputs.get(field).add(option);
     }
   }
 }
