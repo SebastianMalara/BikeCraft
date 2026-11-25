@@ -413,6 +413,8 @@ def clear_beyond_terminal_segment(stay, target, *, at_end=False):
 
 def clear_outside_span(stay, target, lo, hi):
     """Prove remaining segments clear of a straight or swept circular envelope."""
+    from .rear_triangle import _path_point
+
     start, end = target['start_mm'], target['end_mm']
     cutter_radius = target['outside_diameters_mm'][0] / 2
     radius = stay['diameter_mm'] / 2
@@ -423,8 +425,7 @@ def clear_outside_span(stay, target, lo, hi):
         start_tangent = cross(normal, sub(start, center))
         end_tangent = cross(normal, sub(end, center))
 
-        def distance(section):
-            point = section['origin_mm']
+        def distance(point):
             if dot(sub(point, start), start_tangent) >= 0 and dot(sub(point, end), end_tangent) <= 0:
                 q = sub(point, center)
                 axial = dot(q, normal)
@@ -437,18 +438,33 @@ def clear_outside_span(stay, target, lo, hi):
         length = norm(sub(end, start))
         axis = unit(sub(end, start))
 
-        def distance(section):
-            relative = sub(section['origin_mm'], start)
+        def distance(point):
+            relative = sub(point, start)
             axial = dot(relative, axis)
             radial = norm(sub(relative, scale(axis, axial)))
             return math.hypot(max(0, -axial, axial-length), max(0, radial-cutter_radius))
 
-    # Distance to a solid is 1-Lipschitz. Every point of the path is within
-    # half a station interval of one of its two end samples.
-    sections = stay['sections']
-    return all(min(distance(a), distance(b)) > radius + (b['s_mm']-a['s_mm'])/2 + 1e-6
-               for a,b in zip(sections, sections[1:])
-               if b['s_mm'] <= lo + 1e-8 or a['s_mm'] >= hi - 1e-8)
+    def clear_segment(segment):
+        length = segment['s1_mm'] - segment['s0_mm']
+        limit = radius + 1e-6
+
+        def clear(a, b, gap_a, gap_b):
+            half_span = (b - a) * length / 2
+            # Distance to the cutter envelope is 1-Lipschitz. If the endpoint
+            # distances cannot prove clearance, refine along the exact path.
+            nearest = min(gap_a, gap_b)
+            if nearest > limit + half_span:
+                return True
+            if nearest <= limit or half_span <= 1e-3:
+                return False
+            midpoint = (a + b) / 2
+            gap_mid = distance(_path_point(segment, midpoint))
+            return clear(a, midpoint, gap_a, gap_mid) and clear(midpoint, b, gap_mid, gap_b)
+
+        return clear(0., 1., distance(segment['start_mm']), distance(segment['end_mm']))
+
+    return all(clear_segment(segment) for segment in stay['segments']
+               if segment['s1_mm'] <= lo + 1e-8 or segment['s0_mm'] >= hi - 1e-8)
 
 
 def miter_bounds(stay, cuts):

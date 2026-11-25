@@ -40,15 +40,15 @@ def export(document_path, kind):
 
 
 def analytic_depth(geometry, source_radius, angle):
-    # BB=(0,0), X forward, Z up. The head axis and the seat-top chord
-    # determine the centerline of the top tube from the project inputs.
+    # BB=(0,0), X forward, Z up. The fixture has a straight seat tube.
+    # The centerline starts 40 mm below its cap by default (miter-templates.md).
     head = math.radians(geometry['head_angle'])
     seat = math.radians(geometry['seat_angle'])
     joint = (geometry['reach'] + geometry['top_joint_inset'] * math.cos(head),
              geometry['stack'] - geometry['top_joint_inset'] * math.sin(head))
-    seat_top = (-geometry['seat_length'] * math.cos(seat),
-                geometry['seat_length'] * math.sin(seat))
-    dx, dz = (seat_top[0] - joint[0], seat_top[1] - joint[1])
+    seat_station = geometry['seat_length'] - geometry.get('seat_joint_inset', 40)
+    seat_joint = (-seat_station * math.cos(seat), seat_station * math.sin(seat))
+    dx, dz = (seat_joint[0] - joint[0], seat_joint[1] - joint[1])
     length = math.hypot(dx,dz)
     axis = (dx/length,dz/length)
     seam = (axis[1],-axis[0])

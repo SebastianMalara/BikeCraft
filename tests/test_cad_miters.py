@@ -47,7 +47,11 @@ def test_arc_trim_can_end_on_seam_but_must_enter_the_finite_arc():
 
 
 def test_miter_plan_tracks_real_body_and_independent_overlap_witnesses():
-    document = load_document(fixture('road'))
+    raw = fixture('road')
+    # The independent Road quadrature used the legacy cap as its junction.
+    # The default 40 mm inset changes the angle and the wall at the head cut.
+    raw['geometry']['seat_joint_inset'] = 0
+    document = load_document(raw)
     normal = compile_frame(document.geometry, document=document)
     assert 'miter_joints' not in normal
     plan = compile_frame(document.geometry, document=document, miter_joints=['down_bb','down_head','top_head'])
@@ -484,7 +488,13 @@ async def test_both_bridge_miters_preserve_the_through_hole_after_reopen(tmp_pat
 def bridge_on_stay_arc(rise):
     raw = fixture('bridge_miters')
     raw['geometry']['rear_triangle'] = fixture('stay_arc_miters_rear')
-    raw['geometry']['rear_triangle']['bridges']['seat_bridge']['rise_mm'] = rise
+    bridge = raw['geometry']['rear_triangle']['bridges']['seat_bridge']
+    bridge['rise_mm'] = rise
+    # Lowering the stay start by the default collar allowance moves its arc
+    # seam toward the curved bridge. Shift the raised bridge 8 mm toward the
+    # dropout to keep the single-arc cut clear of the adjoining straight leg.
+    if rise:
+        bridge['from_dropout_mm'] -= 8
     return raw
 
 
@@ -526,8 +536,17 @@ def test_bridge_miters_on_a_finite_stay_arc(rise):
 
     for side in ('drive', 'left'):
         raw['geometry']['rear_triangle']['stays']['seat_' + side]['bends'][0]['radius_mm'] = 35
-    with pytest.raises(native_runtime.NativeCoreError, match='curved mating stay segment end'):
-        native_runtime.run('frame.miter', {'document': raw, 'joint': 'seat_bridge_left'})
+    request = {'document': raw, 'joint': 'seat_bridge_left'}
+    if rise:
+        with pytest.raises(native_runtime.NativeCoreError, match='curved mating stay segment end'):
+            native_runtime.run('frame.miter', request)
+    else:
+        # With the lowered stay start the straight bridge has an incomplete
+        # contour at this radius. CAD must still refuse the cut.
+        assert native_runtime.run('frame.miter', request)['status'] == 'incomplete'
+        document = load_document(raw)
+        with pytest.raises(ValueError, match='sgolatura incompleta'):
+            compile_frame(document.geometry, document=document, miter_joints=['seat_bridge_left'])
 
 
 @pytest.mark.asyncio
