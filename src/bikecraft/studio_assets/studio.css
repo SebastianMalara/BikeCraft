@@ -289,6 +289,7 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .library-entry { margin-top: 12px; }
 #component-library { width: min(560px, calc(100% - 24px)); overflow-wrap: anywhere; }
 #component-library .library-grid { margin: 8px 0; }
+#catalog-attribution a { display: inline-block; min-height: 24px; line-height: 24px; }
 #vendor-search { display: block; max-width: 100%; }
 #vendor-results { list-style: none; padding: 0; }
 #vendor-results li { border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }

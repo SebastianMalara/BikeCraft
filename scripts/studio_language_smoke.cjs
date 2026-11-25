@@ -61,6 +61,9 @@ async function checkCaptions(page, code) {
       const first = await state(page);
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
+      const attribution = {it:'Fonti e attribuzione', en:'Sources and attribution', fr:'Sources et attribution',
+        de:'Quellen und Herkunft', es:'Fuentes y atribución', pt:'Fontes e atribuição'};
+      assert.equal(await page.locator('#catalog-attribution > summary').textContent(), attribution[code]);
       const primary = {it:'Dimensioni primarie',en:'Primary dimensions',de:'Hauptmaße',es:'Dimensiones principales',fr:'Dimensions principales',pt:'Dimensões principais'};
       assert.equal(await page.locator('#panel-geometry > summary').getAttribute('title'), primary[code]);
       const names = {it:'Foderi verticali',en:'Seatstays',de:'Sitzstreben',es:'Tirantes',fr:'Haubans',pt:'Escoras superiores'};
