@@ -555,7 +555,7 @@
             <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
           </div>
           <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
-          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
         </details>
         <details id="drawing-parts" class="drawing-view-tools" hidden>
           <summary data-l10n="drawing.parts">Parti visibili</summary>
@@ -581,7 +581,11 @@
           <p id="drawing-parts-status" role="status"></p>
           <div class="drawing-part-groups"></div>
         </details>
-        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <p id="drawing-gestures" class="drawing-gestures">
+          <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+          <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+        </p>
+        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
         <div class="board-caption">
           <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
           <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
@@ -749,7 +753,11 @@
             <button id="rider-play" type="button" data-l10n="rider.play">Riproduci un giro</button>
             <button id="rider-cycle-export" type="button" data-l10n="rider.cycleExport">Scarica giro JSON</button>
           </div>
-          <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
+          <p id="rider-gestures" class="drawing-gestures">
+            <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+            <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+          </p>
+          <svg id="rider-plot" tabindex="0" aria-describedby="rider-gestures" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
           <p class="rider-legend"><span data-l10n="rider.legendRight">Destra · linea continua</span><span data-l10n="rider.legendLeft">Sinistra · tratteggio</span></p>
           <dl id="rider-metrics"></dl>
           <p id="rider-cycle"></p>
@@ -2477,7 +2485,11 @@
     <section id="sheet-result" aria-labelledby="sheet-result-title" hidden>
       <h3 id="sheet-result-title" tabindex="-1" data-l10n="sheet.preview">Anteprima tavola</h3>
       <p id="sheet-measures"></p>
-      <div id="sheet-preview"></div>
+      <p id="sheet-gestures" class="drawing-gestures">
+        <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+        <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+      </p>
+      <div id="sheet-preview" tabindex="0" role="group" aria-labelledby="sheet-result-title" aria-describedby="sheet-gestures"></div>
       <details id="sheet-image" class="advanced-controls">
         <summary data-l10n="sheet.image">Immagine della tavola</summary>
         <div class="input-grid">

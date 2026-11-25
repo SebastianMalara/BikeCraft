@@ -1,3 +1,4 @@
+import {bindDrawingView} from "./drawing-view.js";
 import {bindMessage, number, text} from "./i18n.js";
 
 const ns = "http://www.w3.org/2000/svg";
@@ -106,6 +107,7 @@ export function bindRider({
   const get = id => dialog.querySelector("#rider-" + id);
   const summary = panel.querySelector(":scope > summary");
   let opener = summary;
+  const plotView = bindDrawingView(get("plot"));
   const phase = get("phase");
   const torso = get("torso");
   const variable = get("variable-pitch");
@@ -180,6 +182,7 @@ export function bindRider({
 
   function showPose(data, fixedViewBox) {
     draw(get("plot"), data, fixedViewBox);
+    plotView.render("rider");
     const {arm, left, right} = data.pose;
     get("metrics").replaceChildren(...[
       measure("rider.kneeRight", right.knee),

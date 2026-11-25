@@ -63,7 +63,7 @@ import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
-const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel());
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing});
 const fields = $("#fields");
 const preferences = bindPreferences({

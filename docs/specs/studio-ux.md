@@ -696,7 +696,7 @@ Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file
 
 ### Contratto BC-018 · Inquadratura e scala
 
-**Inquadratura** parte chiusa sopra il disegno. I comandi adattano, ingrandiscono e spostano la proiezione. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
+**Inquadratura** parte chiusa sopra il disegno. Accanto al disegno resta visibile una riga con Alt + rotella per lo zoom sul puntatore e Alt + trascinamento per spostare la vista anche sopra un nodo. Con un puntatore tattile la riga spiega il pizzico e lo spostamento a due dita. I pulsanti −, + e Adatta restano nel dettaglio per lasciare spazio al disegno e alla guida dei nodi. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
 
 Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)
 
