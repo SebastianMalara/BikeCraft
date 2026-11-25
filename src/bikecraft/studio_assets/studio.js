@@ -2934,9 +2934,12 @@ for (const [group, entries] of groups) {
       link.id = control.id + "-source";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.hidden = true;
-      field.append(link);
+      const citation = document.createElement("small");
+      citation.hidden = true;
+      citation.append(link);
+      field.append(citation);
       control.setAttribute("aria-describedby", link.id);
+      control.addEventListener("input", () => syncTubeSource(control));
     }
     if (key === "head_upper_od") {
       field.classList.add("wide");
@@ -3756,15 +3759,7 @@ function syncGeometry(spec, wheels) {
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
-      if (tubeFields.has(key)) {
-        const option = input.selectedOptions[0];
-        const link = document.getElementById(input.id + "-source");
-        link.hidden = !option?.dataset.sourceUrl;
-        if (!link.hidden) {
-          link.href = option.dataset.sourceUrl;
-          bindMessage(link, "catalog.sourcePage", {source:option.dataset.sourceTitle, page:option.dataset.sourcePage});
-        }
-      }
+      if (tubeFields.has(key)) syncTubeSource(input);
       input.disabled = locked || customized;
       continue;
     }
@@ -5558,6 +5553,16 @@ const drawingHandles = bindDrawingHandles({
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
   status, label:fieldLabel,
 });
+
+function syncTubeSource(control) {
+  const option = control.selectedOptions[0];
+  const link = document.getElementById(control.id + "-source");
+  link.parentElement.hidden = !option?.dataset.sourceUrl;
+  if (option?.dataset.sourceUrl) {
+    link.href = option.dataset.sourceUrl;
+    bindMessage(link, "catalog.sourcePage", {source:option.dataset.sourceTitle, page:option.dataset.sourcePage});
+  }
+}
 
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
