@@ -387,10 +387,18 @@ fn resolve_bag(
     spec: &FrameSpec,
     accessories: &Value,
 ) -> CoreResult<Value> {
-    let reference = ["bb", "down_head_joint", "top_head_joint", "seat_top"]
-        .map(|name| vector(&geometry["points"][name]));
-    let [bb, down, top, seat] = reference;
-    let reference = [bb?, down?, top?, seat?].map(|[x, _, z]| [x, z]);
+    let points = &geometry["points"];
+    let seat = geometry["tubes"]["top_tube"]
+        .get("start")
+        .or_else(|| points.get("top_seat_joint"))
+        .unwrap_or(&points["seat_top"]);
+    let reference = [
+        vector(&points["bb"])?,
+        vector(&points["down_head_joint"])?,
+        vector(&points["top_head_joint"])?,
+        vector(seat)?,
+    ]
+    .map(|[x, _, z]| [x, z]);
     let auto = bag.outline_mm.is_none();
     if auto && (!spec.has_top_tube() || !spec.has_down_tube()) {
         return Err(CoreError::geometry(
