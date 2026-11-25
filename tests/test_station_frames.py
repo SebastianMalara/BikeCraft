@@ -42,6 +42,21 @@ def test_node_moves_in_project_exports(family,node):
         assert core.drawing_dxf(doc,view)['units']=='mm'
 
 
+def test_moving_one_tail_corner_updates_width_and_height_together():
+    doc=core.run('project.special_frame.apply',{'family':'longtail'})['document']
+    topology=deepcopy(doc['geometry']['topology'])
+    corner=next(j for j in topology['joints'] if j['id']=='longtail-back-drive')
+    corner['position_mm'][1]-=20.
+    corner['position_mm'][2]+=15.
+    updated=core.run('project.geometry',{'document':doc,'changes':{'topology':topology}})['document']
+    layout=updated['geometry']['longtail']
+    assert layout['deck_width_mm']==190. and layout['deck_top_from_axle_mm']==312.
+    assert layout['deck_length_mm']==doc['geometry']['longtail']['deck_length_mm']
+    corners=updated['geometry']['topology']['joints']
+    assert {j['position_mm'][1] for j in corners}=={-95.,95.}
+    assert {j['position_mm'][2] for j in corners}=={corner['position_mm'][2]}
+
+
 def test_lowering_tail_into_tyre_is_rejected():
     doc=core.run('project.special_frame.apply',{'family':'longtail'})['document']
     topology=deepcopy(doc['geometry']['topology'])
