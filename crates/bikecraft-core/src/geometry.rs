@@ -383,6 +383,7 @@ fn solve_with_seat_policy(
     if let Some(topology) = &spec.topology {
         if !topology.extra_tubes.is_empty() {
             result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
+            crate::workshop::finish_members(spec, &mut result)?;
         }
     }
     crate::longtail::validate_project_clearance(spec, &result)?;

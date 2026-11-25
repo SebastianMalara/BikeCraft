@@ -77,6 +77,9 @@ def top_seat_joint(spec: FrameSpec):
 
 def solve(spec: FrameSpec):
     """Run the retained Python frame reference solver."""
+    if spec.topology and any(tube.material for tube in spec.topology.extra_tubes):
+        from . import native_runtime
+        return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})
     from ._reference_geometry import solve as reference_solve
 
     return reference_solve(spec)

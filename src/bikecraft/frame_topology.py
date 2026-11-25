@@ -20,6 +20,7 @@ class ExtraTube(StrictModel):
     start: Attachment
     end: Attachment
     diameter_mm: float = Field(ge=6, le=90, strict=True)
+    material: Literal["steel", "aluminium", "titanium"] | None = Field(default=None, exclude_if=lambda value: value is None)
     wall_mm: float = Field(ge=.2, le=5, strict=True)
 
 

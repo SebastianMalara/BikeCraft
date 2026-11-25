@@ -32,6 +32,17 @@ pub struct ExtraTube {
     end: Attachment,
     diameter_mm: f64,
     wall_mm: f64,
+    /// A declared stock material opts this member into fitted ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    material: Option<TubeMaterial>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum TubeMaterial {
+    Steel,
+    Aluminium,
+    Titanium,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -332,6 +343,31 @@ impl FrameTopology {
             members[index] = json!({"id":tube.id,"start":start,"end":end,"length_mm":length,
                 "diameter_mm":tube.diameter_mm,"wall_mm":tube.wall_mm,
                 "volume_mm3":std::f64::consts::PI * tube.wall_mm * (tube.diameter_mm - tube.wall_mm) * length});
+            if let Some(material) = tube.material {
+                members[index]["material"] = json!(material);
+                for (end, anchor) in [("start_host", &tube.start), ("end_host", &tube.end)] {
+                    let host = anchor
+                        .tube
+                        .strip_prefix("joint:")
+                        .and_then(|id| self.joints.iter().find(|j| j.id == id))
+                        .and_then(|j| j.host.as_ref())
+                        .unwrap_or(anchor);
+                    let surface = match (host.tube.as_str(), host.fraction) {
+                        ("top_tube" | "down_tube", 1.) => "head_tube",
+                        ("top_tube", 0.) => "seat_tube",
+                        ("down_tube", 0.) => "bb_shell",
+                        (id, _) if id.starts_with("joint:") => self
+                            .extra_tubes
+                            .iter()
+                            .find(|t| {
+                                t.material.is_none() && (t.start.tube == id || t.end.tube == id)
+                            })
+                            .map_or(id, |t| t.id.as_str()),
+                        (id, _) => id,
+                    };
+                    members[index][end] = json!(surface);
+                }
+            }
         }
         Ok((members, axes))
     }

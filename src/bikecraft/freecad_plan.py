@@ -31,6 +31,23 @@ def _constant_tube(name, path, diameter, wall):
     return _revolution(name, start, end, _round_profile(length, diameter, [(0, wall), (length, wall)]))
 
 
+def _fitted_ends(document, tube, space):
+    cuts, points = [], []
+    volume = tube['volume_mm3']
+    for end in ('start', 'end'):
+        report = native_runtime.run('frame.miter', {'document': document, 'space': space,
+            'joint': f"extra:{tube['id']}:{end}", 'measure_volume': True})
+        overlap = report['solid_overlap']
+        removed = overlap['volume_mm3']
+        if report['status'] == 'incomplete' or removed <= 0 or overlap['refinement_delta_mm3'] > max(.2, removed * .001):
+            raise ValueError(f"{tube['id']}: incomplete end cut")
+        cuts.append(report['target'])
+        volume -= removed
+        points.extend(row[skin]['point_mm'] for row in report['samples'] for skin in ('outer', 'inner'))
+    return {'kind': 'fitted_tube', 'cuts': cuts, 'volume_mm3': volume,
+            'bbox_mm': [[op(axis) for axis in zip(*points)] for op in (min, max)]}
+
+
 def _oval_major(sections, separation=0.):
     if all(section['width_mm'] - section['height_mm'] > separation for section in sections):
         return 'u'
@@ -588,7 +605,10 @@ def make_freecad_plan(document, *, space="ground"):
     bodies.extend(_custom_tube(name, tube, geometry['tube_overrides'][name]) for name, tube in custom.items())
     for tube in resolved.get('extra_tubes', []):
         path = {'radius': None, 'points': [tube['start'], tube['end']]}
-        bodies.append(_constant_tube('extra_' + tube['id'], path, tube['diameter_mm'], tube['wall_mm']))
+        body = _constant_tube('extra_' + tube['id'], path, tube['diameter_mm'], tube['wall_mm'])
+        if tube.get('material'):
+            body.update(_fitted_ends(document, tube, space))
+        bodies.append(body)
     head_length = geometry['head_length']
     lower_radius = geometry['head_od'] / 2
     upper_radius = (geometry.get('head_upper_od') or geometry['head_od']) / 2

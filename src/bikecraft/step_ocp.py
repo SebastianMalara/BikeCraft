@@ -58,7 +58,7 @@ SUPPORTED_PLAN_PROFILES = frozenset({
 })
 # Kept for callers of the first version of this module.
 SUPPORTED_PLAN_PROFILE = 'explicit-general-graph-v1'
-SUPPORTED_BODY_KINDS = ('revolution', 'bb_shell', 'bent_tube', 'custom_fillet',
+SUPPORTED_BODY_KINDS = ('revolution', 'fitted_tube', 'bb_shell', 'bent_tube', 'custom_fillet',
                         'oval_loft', 'dropout_plate', 'mounting_plate', 'open_bucket')
 SUPPORTED_SUFFIXES = ('.step', '.stp')
 
@@ -275,6 +275,28 @@ def _validate_revolution(name, label, body):
             _unsupported(f'{label}: start and end must be distinct and finite.')
         axis = _scale(_sub(end, origin), 1 / math.dist(origin, end))
     return _revolution_spec(name, label, origin, axis, body.get('profile'))
+
+
+def _validate_fitted_tube(name, label, body):
+    stock = _validate_revolution(name, label, body)
+    cuts = body.get('cuts')
+    if not isinstance(cuts, list) or len(cuts) != 2:
+        _unsupported(f'{label}: fitted stock requires two finite mating envelopes.')
+    envelopes = []
+    for cut in cuts:
+        if not isinstance(cut, dict):
+            _unsupported(f'{label}: invalid mating envelope.')
+        start, end = [_point(cut.get(key), label) for key in ('start_mm', 'end_mm')]
+        diameters = cut.get('outside_diameters_mm')
+        if math.dist(start, end) <= _geometry_tolerance_mm or not isinstance(diameters, list) or len(diameters) != 2:
+            _unsupported(f'{label}: invalid mating envelope dimensions.')
+        envelopes.append((start, end, *[_number(d, label, positive=True)/2 for d in diameters]))
+    volume = _number(body.get('volume_mm3'), label, positive=True)
+    bounds = body.get('bbox_mm')
+    if volume >= stock.volume_mm3 or not isinstance(bounds, list) or len(bounds) != 2:
+        _unsupported(f'{label}: invalid finished stock measurements.')
+    return SolidSpec(name, 'fitted_tube', {**stock.data, 'cuts': envelopes}, volume,
+                     [_point(v, label) for v in bounds], bbox_tolerance_mm=.06, volume_tolerance=.001)
 
 
 def _validate_bb_shell(name, label, body):
@@ -676,6 +698,7 @@ def _validate_open_bucket(name, label, body):
 
 
 _VALIDATORS = {
+    'fitted_tube': _validate_fitted_tube,
     'revolution': _validate_revolution,
     'bb_shell': _validate_bb_shell,
     'bent_tube': _validate_bent_tube,
@@ -745,7 +768,7 @@ def _load_ocp():
         from OCP.BRepCheck import BRepCheck_Analyzer
         from OCP.BRepGProp import BRepGProp
         from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
-        from OCP.BRepPrimAPI import (BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder,
+        from OCP.BRepPrimAPI import (BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder,
                                      BRepPrimAPI_MakePrism, BRepPrimAPI_MakeRevol)
         from OCP.GProp import GProp_GProps
         from OCP.gp import gp_Ax1, gp_Ax2, gp_Circ, gp_Dir, gp_Elips, gp_Pnt, gp_Vec
@@ -951,7 +974,20 @@ def _make_open_bucket(ocp, spec):
     return _single_solid(ocp, _checked(cut, spec.name, 'hollow the bucket'), spec.name)
 
 
+def _make_fitted_tube(ocp, spec):
+    solid = _make_revolution(ocp, spec)
+    for start, end, r1, r2 in spec.data['cuts']:
+        axis = ocp['gp_Ax2'](_pnt(ocp, start), _dir(ocp, _sub(end, start)))
+        length = math.dist(start, end)
+        cutter = (ocp['BRepPrimAPI_MakeCylinder'](axis, r1, length) if r1 == r2 else
+                  ocp['BRepPrimAPI_MakeCone'](axis, r1, r2, length))
+        solid = _single_solid(ocp, _checked(ocp['BRepAlgoAPI_Cut'](solid, cutter.Shape()),
+                                            spec.name, 'cut tube end'), spec.name)
+    return solid
+
+
 _BUILDERS = {
+    'fitted_tube': _make_fitted_tube,
     'revolution': _make_revolution,
     'bb_shell': _make_revolution,
     'bent_tube': _make_sweep,

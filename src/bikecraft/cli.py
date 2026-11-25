@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import get_args
 from .templates import TEMPLATE_KINDS
-from .core_contract import MiterStudyJoint, MiterCncJoint
+from .core_contract import MiterCncJoint
 from .specifications import SpecDocument, load_document
 from .catalog import search, export_sqlite
 from .catalog_schema import Catalog, DimensionFilter
@@ -124,7 +124,7 @@ def _main():
     p.add_argument('--graph-only', action='store_true', help='Print only the graph document, ready for project-connectivity or freecad-build')
     p=sub.add_parser('miter',help='Study a tube joint and export a 1:1 template')
     p.add_argument('spec',type=Path)
-    p.add_argument('joint', choices=get_args(MiterStudyJoint))
+    p.add_argument('joint', help='Modeled joint ID or extra:<tube-id>:start/end for a fitted tube')
     p.add_argument('--head-diameters', type=float, nargs=2, metavar=('LOWER_MM', 'UPPER_MM'))
     formats = p.add_mutually_exclusive_group()
     formats.add_argument('--svg', action='store_true', help='Write the 1:1 SVG to stdout')

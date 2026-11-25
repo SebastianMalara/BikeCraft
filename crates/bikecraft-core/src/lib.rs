@@ -32,6 +32,7 @@ mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
 mod miters;
+pub use miters::extra_host_envelope;
 pub mod models;
 mod power_unit;
 pub mod projects;
@@ -716,6 +717,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )?;
             if ground_space(p)? {
                 let pose = ground::GroundPose::for_geometry(&solved);
+                if joint.starts_with("extra:") {
+                    for sample in report["samples"].as_array_mut().into_iter().flatten() {
+                        for skin in ["outer", "inner"] {
+                            if let Ok(point) =
+                                serde_json::from_value::<[f64; 3]>(sample[skin]["point_mm"].clone())
+                            {
+                                sample[skin]["point_mm"] = json!(pose.place(point));
+                            }
+                        }
+                    }
+                }
                 for key in ["source", "target", "additional_target"] {
                     if let Some(item) = report.get_mut(key) {
                         pose.spatial_fields(item);

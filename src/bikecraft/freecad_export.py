@@ -29,7 +29,7 @@ def _revolution_expectations(body):
 def _expected(body):
     if body['kind'] == 'revolution':
         return _revolution_expectations(body)
-    if body['kind'] == 'oval_loft':
+    if body['kind'] in ('oval_loft', 'fitted_tube'):
         return body['volume_mm3'], body['bbox_mm']
     if body['kind'] == 'custom_fillet':
         return body['volume_mm3'], None
@@ -78,11 +78,11 @@ def _verify(plan, report):
         name = body['name']
         actual = report['bodies'][name]
         volume, bbox = _expected(body)
-        if not math.isclose(actual['volume_mm3'], volume, rel_tol=1e-6, abs_tol=1e-6):
+        if not math.isclose(actual['volume_mm3'], volume, rel_tol=.001 if body['kind'] == 'fitted_tube' else 1e-6, abs_tol=1e-6):
             raise ValueError(f'FreeCAD volume differs from BikeCraft: {name}')
         if bbox is not None:
             for measured, expected in zip(actual['bbox_mm'], bbox, strict=True):
-                _assert_close(measured, expected, name)
+                _assert_close(measured, expected, name, tolerance=.06 if body['kind'] == 'fitted_tube' else 1e-6)
     if report['datums'].keys() != plan['datums'].keys():
         raise ValueError('FreeCAD mounting reference inventory differs from BikeCraft.')
     for name, datum in plan['datums'].items():

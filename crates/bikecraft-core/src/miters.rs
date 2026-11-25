@@ -688,6 +688,74 @@ fn seat_envelope(
     ))
 }
 
+/// The same finite mating surfaces drive snapping, developments and CAD cutters.
+pub fn extra_host_envelope(
+    spec: &FrameSpec,
+    frame: &Value,
+    host: &str,
+) -> Option<([f64; 3], [f64; 3], [f64; 2])> {
+    let points = &frame["points"];
+    match host {
+        "head_tube" => Some((
+            decode_point(&points["head_bottom"]),
+            decode_point(&points["head_top"]),
+            spec.head_diameters(),
+        )),
+        "bb_shell" => Some((
+            [0., -spec.bb_width / 2., 0.],
+            [0., spec.bb_width / 2., 0.],
+            [spec.bb_od; 2],
+        )),
+        "seat_tube"
+            if frame["seat_curve"]["radius"].is_null() && frame["tubing"][host].is_null() =>
+        {
+            Some((
+                decode_point(&points["bb"]),
+                decode_point(&points["seat_top"]),
+                [spec.seat_od; 2],
+            ))
+        }
+        "top_tube" | "down_tube" if frame["tubing"][host].is_null() => {
+            let tube = &frame["tubes"][host];
+            Some((
+                decode_point(tube.get("start")?),
+                decode_point(&tube["end"]),
+                [tube["stock"]["od"].as_f64()?; 2],
+            ))
+        }
+        _ => {
+            if let Some(key) = host.strip_prefix("rear_") {
+                let stay = &frame["rear_triangle"]["stays"][key];
+                let [line] = stay["segments"].as_array()?.as_slice() else {
+                    return None;
+                };
+                let d = stay["diameter_mm"].as_f64()?;
+                if line["kind"] != "line"
+                    || stay["normal_diameter_mm"]
+                        .as_f64()
+                        .is_some_and(|other| other != d)
+                {
+                    return None;
+                }
+                return Some((
+                    decode_point(&line["start_mm"]),
+                    decode_point(&line["end_mm"]),
+                    [d; 2],
+                ));
+            }
+            let tube = frame["extra_tubes"]
+                .as_array()?
+                .iter()
+                .find(|t| t["id"] == host)?;
+            Some((
+                decode_point(&tube["start"]),
+                decode_point(&tube["end"]),
+                [tube["diameter_mm"].as_f64()?; 2],
+            ))
+        }
+    }
+}
+
 pub(crate) fn study_resolved(
     spec: &FrameSpec,
     frame: &Value,
@@ -701,6 +769,25 @@ pub(crate) fn study_resolved(
         format: export,
         language,
     } = output;
+    let extra = if let Some(name) = joint.strip_prefix("extra:") {
+        let (id, end) = name
+            .rsplit_once(':')
+            .ok_or_else(|| CoreError::validation("Invalid extra tube joint"))?;
+        let tube = frame["extra_tubes"]
+            .as_array()
+            .and_then(|rows| {
+                rows.iter()
+                    .find(|t| t["id"] == id && !t["material"].is_null())
+            })
+            .ok_or_else(|| CoreError::validation("Unknown fitted tube"))?;
+        if !matches!(end, "start" | "end") {
+            return Err(CoreError::validation("Unknown tube end"));
+        }
+        Some((tube, end))
+    } else {
+        None
+    };
+    let extra_role;
     let (role, label, rear) = match joint {
         "top_head" => ("top_tube", "Orizzontale → sterzo", false),
         "top_seat" => ("top_tube", "Orizzontale → piantone", false),
@@ -727,12 +814,19 @@ pub(crate) fn study_resolved(
             true,
         ),
         "chain_bridge_left" => ("chain_bridge", "Ponticello basso → fodero sinistro", true),
+        _ if extra.is_some() => {
+            extra_role = format!("extra_tube_{}", extra.unwrap().0["id"].as_str().unwrap());
+            (extra_role.as_str(), joint, false)
+        }
         _ => return Err(CoreError::validation("Unknown miter joint")),
     };
     let is_head = matches!(joint, "top_head" | "down_head");
     let dropout = joint.ends_with("_dropout");
-    let bridge = role.ends_with("_bridge");
-    let reverse = is_head || dropout || (bridge && joint.ends_with("_left"));
+    let bridge = extra.is_none() && role.ends_with("_bridge");
+    let reverse = extra.is_some_and(|(_, end)| end == "end")
+        || is_head
+        || dropout
+        || (bridge && joint.ends_with("_left"));
     if role == "top_tube" && !spec.has_top_tube() {
         return Err(CoreError::geometry(
             "The standard top tube is absent from this topology",
@@ -795,7 +889,11 @@ pub(crate) fn study_resolved(
         }
     }
     let rear_tube;
-    let tube = if rear {
+    let tube = if let Some((t, _)) = extra {
+        rear_tube = json!({"start":t["start"], "end":t["end"],"profile":[[0.,t["wall_mm"]],[t["length_mm"],t["wall_mm"]]],
+            "stock":{"code":t["material"],"source_id":"declared","od":t["diameter_mm"]}});
+        &rear_tube
+    } else if rear {
         if stay.is_null() {
             if bridge {
                 return Err(CoreError::geometry(
@@ -839,8 +937,13 @@ pub(crate) fn study_resolved(
     let (origin, far) = if reverse { (b, a) } else { (a, b) };
     let axis = unit(sub(far, origin))?;
     let length = norm(sub(far, origin));
-    let up = unit(sub([0., 0., 1.], scale(axis, axis[2])))?;
-    let side = if bridge {
+    let ref_up = if extra.is_some() && axis[2].abs() > 0.99 {
+        [1., 0., 0.]
+    } else {
+        [0., 0., 1.]
+    };
+    let up = unit(sub(ref_up, scale(axis, dot(ref_up, axis))))?;
+    let side = if bridge || extra.is_some() {
         cross(if reverse { scale(axis, -1.) } else { axis }, up)
     } else if rear {
         let quarter = cross(axis, up);
@@ -935,7 +1038,12 @@ pub(crate) fn study_resolved(
     let flange = &stay["dropout_flange"];
     let declared_flange = dropout && !flange.is_null();
     let mut bridge_contact = None;
-    let (start, end, diameters) = if bridge {
+    let (start, end, diameters) = if let Some((t, end)) = extra {
+        let host = t[format!("{end}_host")].as_str().unwrap_or("");
+        extra_host_envelope(spec, frame, host).ok_or_else(|| {
+            CoreError::geometry(format!("No finite CAD mating surface for {host}"))
+        })?
+    } else if bridge {
         let (family, _) = role.split_once('_').unwrap();
         let side = if reverse { "left" } else { "drive" };
         let host = format!("{family}_{side}");
@@ -1009,7 +1117,7 @@ pub(crate) fn study_resolved(
                 || p.inner.as_ref().is_some_and(|c| c.on_target_end)
         })
         .count();
-    let detached = if rear {
+    let detached = if rear || extra.is_some() {
         samples[..STEPS]
             .iter()
             .filter(|p| {
@@ -1092,6 +1200,9 @@ pub(crate) fn study_resolved(
             "The mating envelope is finite and solid for this study. End contact does not establish a weldable fit.",
             "No weld allowance, structural assessment or change to the STEP model."]
     });
+    if extra.is_some() {
+        result["estimated_removed_mm3"] = json!(source.overlap_volume(&targets, 180, 4));
+    }
     if rear {
         let full_start = decode_point(&stay["start_mm"]);
         let full_end = decode_point(&stay["end_mm"]);
@@ -1167,7 +1278,7 @@ pub(crate) fn study_resolved(
             let max_radius = diameters[0].max(diameters[1]) / 2.;
             let padding = max_radius * radial_projection;
             let (mut lo, mut hi) = (lower.min(upper) - padding, lower.max(upper) + padding);
-            if (targets.len() > 1 || bridge) && radial_projection > EPS {
+            if (targets.len() > 1 || bridge || extra.is_some()) && radial_projection > EPS {
                 // A point on the source can reach the cylinder only while its
                 // centerline is within the sum of the two radii.
                 let perpendicular = |p| sub(p, scale(target.axis, dot(p, target.axis)));
