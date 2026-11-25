@@ -180,14 +180,22 @@ async function run(browser,width,height,existingContext) {
       assert.equal(Boolean(moved.editable_parts.top_tube),!variant.topology?.omit_top_tube);
       assert.equal(Boolean(moved.editable_parts.down_tube),!variant.topology?.omit_down_tube);
     }
-    for (const family of ["longtail","tandem","long_john"]) {
+    for (const family of ["longtail","tandem","long_john","wheel_deck"]) {
       const panel=page.locator("#panel-topology");
       await panel.locator(":scope > summary").press("Enter");
       const advanced=page.locator("#frame-topology-advanced");
       if (!await advanced.evaluate(el=>el.open)) await advanced.locator(":scope > summary").press("Enter");
       const selection=page.locator('[data-special-variant="'+family+'"]');
       await selection.selectOption("branched");
-      await next(()=>page.locator('[data-special-apply="'+family+'"]').press("Enter"));
+      await next(async () => {
+        await page.locator('[data-special-apply="'+family+'"]').press("Enter");
+        if (family === "long_john" || family === "wheel_deck") {
+          await page.locator("#front-cargo-dialog").waitFor();
+          await shot(family+"-configurazione");
+          await page.locator("#front-cargo-apply").press("Enter");
+          await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
+        }
+      });
       for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);
@@ -200,7 +208,11 @@ async function run(browser,width,height,existingContext) {
       }
       const joint=Object.keys(loaded.drawing_nodes).find(id=>id.startsWith("joint:"));
       assert.ok(joint,"Material family must expose its topology joints: "+family);
-      if (family!=="longtail") {await drag(joint,3,-2);continue;}
+      if (family!=="longtail") {
+        assert.equal(frame(loaded.document).front_cargo.family,family);
+        await drag("joint:column-top",3,-2);
+        continue;
+      }
       const rail=page.locator('#drawing [data-extra-tube="longtail-rail-left"]').first();
       await rail.press("Enter");
       assert.ok(await handle("joint:longtail-front-left").evaluate(el=>el.hasAttribute("data-member-node")));

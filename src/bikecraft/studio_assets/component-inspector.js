@@ -105,16 +105,22 @@ export function componentInspector({current,change}) {
       label.htmlFor=input.id;
       for (const attr of ["min","max"]) if (original?.hasAttribute(attr)) input[attr]=original[attr];
       input.disabled=Boolean(r.constraints.frame_locked || r.constraints.locked_fields?.includes(field.key));
+      let restoreId;
+      input.addEventListener("blur",e=>{restoreId=e.relatedTarget?.id || input.id;});
       input.addEventListener("keydown",e=>{
         if (e.key==="Enter") { e.preventDefault(); if(input.reportValidity()) input.blur(); }
       });
       input.addEventListener("change",async ()=>{
-        if (!input.reportValidity() || r.document!==current().document) return;
+        if (input.readOnly || !input.reportValidity() || r.document!==current().document) return;
+        const controls=[...list.querySelectorAll("input")];
+        for (const control of controls) control.readOnly=true;
         const ok=await change(id,field.key,input.valueAsNumber,r.document,err=>{
           progress.textContent=err.message;
           input.setAttribute("aria-invalid","true");
         });
-        if(ok && card.dataset.component===id) card.querySelector("#"+input.id)?.focus({preventScroll:true});
+        for (const control of controls) control.readOnly=false;
+        if (ok && card.dataset.component===id && document.activeElement===document.body)
+          card.querySelector("#"+CSS.escape(restoreId || input.id))?.focus({preventScroll:true});
       });
       dt.append(label); dd.append(input); row.append(dt,dd); list.append(row);
     }

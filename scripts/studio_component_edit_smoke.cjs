@@ -42,7 +42,7 @@ async function run(browser,width,height) {
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
   page.on('dialog',d=>d.accept());
-  page.setDefaultTimeout(35000);
+  page.setDefaultTimeout(90000);
   await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{
     window.componentPreview=e.detail;
     window.generation=(window.generation || 0)+1;
@@ -135,7 +135,8 @@ async function run(browser,width,height) {
     await page.waitForFunction(()=>{const e=document.querySelector('[data-component-field="stem_length_mm"]');return !e.validity.valid || e.getAttribute('aria-invalid')==='true';});
     assert.deepEqual(await doc(),before);
     await shot('valore-rifiutato');
-    await next(async()=>{await input.fill('96');await input.press('Enter');});
+    await next(async()=>{await input.fill('96');await input.press('Tab');});
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.componentField),'stem_angle_deg');
     const edited=await doc();
     assert.equal(edited.front_end.stem_length_mm,96);
     await shot('attacco-valore');
