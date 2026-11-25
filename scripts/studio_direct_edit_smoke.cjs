@@ -496,7 +496,7 @@ async function run(browser,width,height,existingContext) {
 (async()=>{
   await fs.mkdir(output,{recursive:true});
   if (process.argv.includes("--zoom")) {
-    const context=await chromium.launchPersistentContext("",{headless:true,viewport:null,locale:"it-IT",
+    const context=await chromium.launchPersistentContext("",{headless:true,viewport:null,locale:"it-IT",hasTouch:true,
       channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium",args:["--window-size=1800,1120"]});
     try {
       const page=context.pages()[0];
