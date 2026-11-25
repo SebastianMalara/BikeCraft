@@ -361,7 +361,7 @@ async function exerciseRiderPanel(page, label) {
 
   await page.locator('#panel-rider > summary').click();
   const rider = page.locator('#panel-rider');
-  await page.getByRole('dialog', {name: 'Postura e pedalata'}).getByRole('img', {name: 'Manichino sulla bici in vista laterale'}).waitFor();
+  await page.getByRole('dialog', {name: 'Postura e pedalata'}).getByRole('group',{name:'Manichino sulla bici in vista laterale'}).waitFor();
   for (const [name, where] of [['Fit assistito', 'button'], ['Avatar: rilievo articolare', 'button']]) {
     assert.equal(await rider.getByRole(where, {name}).count(), 1, `Ciclista offers ${name}`);
   }
@@ -2720,7 +2720,7 @@ async function exerciseRiderView(page, label = "mobile") {
   const original = await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.equal(await page.locator('#drivetrain-pedals #shoe-left').count(), 0, 'Shoes no longer live under the drivetrain');
   await entry.press('Enter');
-  await dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'}).waitFor();
+  await dialog.getByRole('group',{name:'Manichino sulla bici in vista laterale'}).waitFor();
   const left = shoes.getByText('Piede sinistro',{exact:true});
   const right = shoes.getByText('Piede destro',{exact:true});
   await left.press('Enter');
@@ -2785,9 +2785,11 @@ async function exerciseRider(page) {
   const torso = dialog.getByRole('slider',{name:'Inclinazione busto'});
   await page.waitForFunction(() => document.activeElement?.id === 'rider-phase');
   await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
-  const graphic = dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'});
+  const graphic = dialog.getByRole('group',{name:'Manichino sulla bici in vista laterale'});
   assert.equal(await graphic.locator('polyline.rider-left').count(),2);
   assert.equal(await graphic.locator('polyline.rider-right').count(),2);
+  await graphic.getByRole('button',{name:'Postura e pedalata',exact:true}).press('Enter');
+  assert.equal(await torso.evaluate(el=>el===document.activeElement),true);
   await assertNoHorizontalOverflow(page);
   assert.equal(await dialog.evaluate(node => node.scrollWidth > node.clientWidth),false);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rider-mobile.png')});
@@ -2887,7 +2889,7 @@ async function exerciseFitEnglish(page) {
   const mounted = await editAndReadPreview(page,() => mountDrivetrain(page));
   await openPanel(page,'panel-rider','Enter');
   const rider = page.getByRole('dialog',{name:'Rider posture and pedal stroke'});
-  await rider.getByRole('img',{name:'Side view of the mannequin on the bike'}).waitFor();
+  await rider.getByRole('group',{name:'Side view of the mannequin on the bike'}).waitFor();
   await rider.getByText('Avatar · joint centres (not fit measurements)',{exact:true}).press('Enter');
   assert.equal(await rider.getByLabel('Hip–knee (mm)',{exact:true}).inputValue(),'455.5');
   await rider.getByRole('button',{name:'Play one revolution'}).press('Enter');
