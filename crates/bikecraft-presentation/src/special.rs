@@ -155,7 +155,12 @@ pub(crate) fn svg(document: &Value, resolved: &Value) -> CoreResult<(String, Val
             .map(|[x, y]| format!("{x},{y}"))
             .collect::<Vec<_>>()
             .join(" ");
-        write!(svg,r##"<polyline data-special-member="{}" points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
+        let seat = if matches!(id.as_str(), "seat_tube" | "captain-seat" | "stoker-seat") {
+            r#" data-tube="seat_tube""#
+        } else {
+            ""
+        };
+        write!(svg,r##"<polyline{seat} data-special-member="{}" points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
     }
     for (i, (point, r)) in wheels.iter().enumerate() {
         let [x, y] = project(*point);

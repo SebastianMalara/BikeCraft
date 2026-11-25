@@ -1409,7 +1409,7 @@ fn render(
             m.push_str(r#"<g data-view-part="seat_stays">"#);
             poly(
                 &mut m,
-                &[p(&pts["seat_top"]), rear],
+                &[p(&g["study_proxies"]["seatstays"]["Drive"]["start"]), rear],
                 true,
                 look.color("seat_stays", "#54735e"),
                 16.,
@@ -1673,9 +1673,9 @@ fn render(
     Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{aria}\"{copy}>{title}{grid}{m}</svg>"), bounds[2], bounds[3]))
 }
 fn drawing_grid(bounds: [f64; 4], show_grid: bool) -> String {
-    let [x, y, w, h] = bounds.map(pyfloat);
+    let [x, y, w, h] = bounds;
     if show_grid {
-        format!("<defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"#f7faf6\"/><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"url(#bike-grid)\"/>")
+        format!("<defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{x:.3}\" y=\"{y:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"#f7faf6\"/><rect x=\"{x:.3}\" y=\"{y:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"url(#bike-grid)\"/>")
     } else {
         String::new()
     }

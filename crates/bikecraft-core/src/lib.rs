@@ -377,6 +377,19 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             .iter()
             .filter(|(k, _)| k.as_str() != "document")
             .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
+        if p["changes"]
+            .as_object()
+            .is_some_and(|c| c.len() == 1 && c.contains_key("seat_joint_inset"))
+            && p.as_object().unwrap().iter().all(|(key, value)| {
+                matches!(key.as_str(), "changes" | "document") || value.is_null()
+            })
+        {
+            let mut updated =
+                projects::apply_geometry(&special_frames::bare(&p["document"]), p, resources)?;
+            updated["special_frame"] = p["document"]["special_frame"].clone();
+            special_frames::resolve(&updated, resources)?;
+            return Ok(json!({"document":updated}));
+        }
         if no_edits {
             special_frames::resolve(&p["document"], resources)?;
             return Ok(json!({"document":documents::load_document(&p["document"])?}));
@@ -998,7 +1011,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let spec = models::frame_spec(&geometry)?;
             let configuration = match p.get("configuration") {
-                None | Some(Value::Null) => json!(rear_triangle::defaults(&spec)),
+                None | Some(Value::Null) => json!(rear_triangle::defaults(&spec)?),
                 Some(v) if v.is_object() => v.clone(),
                 _ => {
                     return Err(CoreError::new(

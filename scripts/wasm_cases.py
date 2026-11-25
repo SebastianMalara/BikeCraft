@@ -1912,7 +1912,7 @@ def main():
         raise RuntimeError('Suspension axial compression, ground contact or validation witness failed')
     for label, compression in [('extension', 0), ('bottom-out', 100)]:
         edited_suspension = by_label['suspension-' + label]['result']['document']
-        if (edited_suspension['frame'] != suspension['frame']
+        if (edited_suspension['frame'] != load_project(suspension).model_dump(mode='json')['frame']
                 or edited_suspension['front_end']['suspension']['compression_mm'] != compression):
             raise RuntimeError('Suspension endpoint edits must preserve the extended frame')
     if 'suspension' in by_label['suspension-rigid']['result']['document']['front_end']:

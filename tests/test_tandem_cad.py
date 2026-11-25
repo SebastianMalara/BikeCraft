@@ -23,8 +23,8 @@ def assert_tandem_graph(plan):
         'tandem_stoker_bb': ['stoker_bb'],
         'tandem_boom': ['captain_bb', 'stoker_bb'],
         'tandem_stoker_seat': ['stoker_bb', 'stoker_seat_top'],
-        'tandem_stoker_top': ['captain_seat_top', 'stoker_seat_top'],
-        'tandem_seat_stay': ['stoker_seat_top', 'rear_axle'],
+        'tandem_stoker_top': ['captain_seat_joint', 'stoker_seat_joint'],
+        'tandem_seat_stay': ['stoker_seat_joint', 'rear_axle'],
         'tandem_chain_stay': ['stoker_bb', 'rear_axle'],
     }
     geometry = plan['geometry']

@@ -352,23 +352,23 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-tubes` | `open-miter` | Studia una giunzione | A | — | — |
 | `panel-tubes` | `open-miter-cnc` | Simula percorso CNC | A | — | — |
 | `panel-tubes` | `open-workshop` | Quote e distinta | A | — | — |
-| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | C | Sì |
+| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | D | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_height"]` | Blocca Altezza piega | A | — | — |
-| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | D | Sì |
+| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | E | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_offset"]` | Blocca Offset piega | A | — | — |
 | `panel-tubes` | `field-seat_od` | Ø esterno (mm) | P | A | Sì |
 | `panel-tubes` | `[data-lock-field="seat_od"]` | Blocca Ø esterno | A | — | — |
 | `panel-tubes` | `field-seat_wall` | Parete (mm) | P | B | Sì |
 | `panel-tubes` | `[data-lock-field="seat_wall"]` | Blocca Parete | A | — | — |
-| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | E | Sì |
+| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | F | Sì |
 | `panel-tubes` | `[data-lock-field="head_od"]` | Blocca Ø esterno alla base | A | — | — |
-| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | F | Sì |
+| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | G | Sì |
 | `panel-tubes` | `[data-lock-field="head_id"]` | Blocca Ø foro interno | A | — | — |
-| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | G | Sì |
+| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | H | Sì |
 | `panel-tubes` | `[data-lock-field="top_joint_inset"]` | Blocca Arretramento giunzione alta | A | — | — |
-| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | H | Sì |
+| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | I | Sì |
 | `panel-tubes` | `[data-lock-field="down_joint_inset"]` | Blocca Arretramento giunzione bassa | A | — | — |
-| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | A | I | Sì |
+| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | P | C | Sì |
 | `panel-tubes` | `[data-lock-field="seat_joint_inset"]` | Blocca Risalto del piantone | A | — | — |
 | `panel-tubes` | `geometry.review.headTaper` | Conicità dello sterzo | A | — | — |
 | `panel-tubes` | `field-head_upper_od` | Ø esterno in sommità (mm) | A | J | Sì |

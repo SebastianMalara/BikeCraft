@@ -75,6 +75,25 @@ def top_seat_joint(spec: FrameSpec):
     return sub(cap, scale(unit(tangent), spec.seat_joint_inset))
 
 
+def reserve_seat_stays(spec):
+    rear = spec.rear_triangle
+    if not rear or not spec.seat_joint_inset or (spec.topology and spec.topology.omit_seat_tube):
+        return rear
+    rear = rear.model_copy(deep=True)
+    _, axis = seat_fit_datum(spec)
+    for role, stay in rear.stays.items():
+        if not role.startswith('seat_'):
+            continue
+        if stay.start_host:
+            if stay.start_host.tube == 'seat_tube':
+                stay.start_host.fraction = min(stay.start_host.fraction, 1 - spec.seat_joint_inset/spec.seat_length)
+        else:
+            excess = spec.seat_joint_inset + sum(x*y for x,y in zip(stay.start_offset_mm, axis))
+            if excess > 1e-8:
+                stay.start_offset_mm = tuple(sub(stay.start_offset_mm, scale(axis, excess)))
+    return rear
+
+
 def solve(spec: FrameSpec):
     """Run the retained Python frame reference solver."""
     from ._reference_geometry import solve as reference_solve

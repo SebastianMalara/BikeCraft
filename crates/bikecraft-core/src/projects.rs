@@ -412,6 +412,14 @@ pub(crate) fn apply_geometry_with_components(
             d["geometry"][k] = v.clone();
         }
     }
+    if changes
+        .is_some_and(|c| c.get("seat_joint_inset").is_some() && c.get("rear_triangle").is_none())
+        && d["geometry"]["rear_triangle"].is_object()
+    {
+        let mut spec = models::frame_spec(&d["geometry"])?;
+        geometry::reserve_seat_stays(&mut spec)?;
+        d["geometry"]["rear_triangle"] = json!(spec.rear_triangle);
+    }
     let mut slider_only_locked = false;
     if original_doc["constraints"]["frame_locked"] == true
         && !original["rear_triangle"].is_null()
@@ -901,12 +909,6 @@ pub(crate) fn apply_geometry_with_components(
             .as_object_mut()
             .unwrap()
             .remove("tube_overrides");
-    }
-    if d["geometry"]["seat_joint_inset"].as_f64() == Some(0.) {
-        d["geometry"]
-            .as_object_mut()
-            .unwrap()
-            .remove("seat_joint_inset");
     }
     if d["geometry"]["topology"].is_null() {
         d["geometry"].as_object_mut().unwrap().remove("topology");

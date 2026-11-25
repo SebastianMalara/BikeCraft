@@ -177,8 +177,9 @@ fn interpolate(from: &Value, to: &Value, assembly: bool, progress: f64) -> Value
                 geometry[*key] = json!(x + (y.unwrap_or(lower_b) - x) * progress);
             }
             (x, y) if *key == "seat_joint_inset" && x != y => {
-                let x = x.unwrap_or(0.);
-                geometry[*key] = json!(x + (y.unwrap_or(0.) - x) * progress);
+                let default = bikecraft_core::models::FrameSpec::default().seat_joint_inset;
+                let x = x.unwrap_or(default);
+                geometry[*key] = json!(x + (y.unwrap_or(default) - x) * progress);
             }
             _ => {}
         }

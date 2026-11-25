@@ -99,7 +99,7 @@ def import_bcad(text, preset, name=None, *, run=native_runtime.run):
     if properties.get('ST measure style') == '1':
         take('Seat tube length', 'seat_length', selector='ST measure style=1')
         if 'Seat tube length' in properties:
-            warnings.append('Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.')
+            warnings.append('La quota del piantone indica la sommità fisica. Il risalto sopra il giunto viene dal preset BikeCraft.')
     elif 'Seat tube length' in properties:
         warnings.append('La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.')
     if 'Seat angle' in properties:

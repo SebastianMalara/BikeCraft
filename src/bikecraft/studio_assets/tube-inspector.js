@@ -26,6 +26,8 @@ function rows(id, result, row) {
   const radii = custom ? custom.bends.map(b => b.radius_mm) : rear ? rear.segments.filter(s => s.kind === "arc").map(s => s.radius_mm) : [d.radius].filter(Number.isFinite);
   const walls = sections?.map(s => [s.s_mm,s.section.wall_mm]) ?? d.profile;
   return [
+    ...(id === "seat_tube" ? [[text("geometry.field.seat_joint_inset"),mm(d.joint_inset_mm)],
+      [text("frame.clampClearance"),mm(d.clamp_clearance_mm)]] : []),
     [text("shop.cc"),mm(row?.center_to_center_mm)], [text("shop.developed"),mm(row?.developed_length_mm)],
     [text("shop.label11"),mm(row?.finished?.axial_envelope_mm)],
     [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
@@ -174,6 +176,15 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};
     const snapshot = current()?.document;
     if (!snapshot) return;
+    const special = current().special_frame;
+    if (special && id === "seat_tube") {
+      const points = special.geometry.members?.find(m => m.id === el.dataset.specialMember)?.points
+        ?? special.base_geometry.seat_curve.samples;
+      const distance = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
+      show(id, {center_to_center_mm:distance(points[0],points.at(-1)),
+        developed_length_mm:points.slice(1).reduce((sum,p,i) => sum+distance(p,points[i]),0)});
+      return;
+    }
     show(id,null,"shop.calculating");
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {

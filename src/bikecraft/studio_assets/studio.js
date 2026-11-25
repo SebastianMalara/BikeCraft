@@ -3533,7 +3533,7 @@ function status(message, error = false) {
 }
 
 function frameFieldLocked(key) {
-  return Boolean(documentState?.special_frame) || (constraints.frame_locked && !frameLockExceptions.has(key));
+  return (Boolean(documentState?.special_frame) && key !== "seat_joint_inset") || (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
 function syncControls() {
@@ -3997,13 +3997,15 @@ function render(result, resetInputs) {
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   syncBoardMetrics(result);
+  const clampHelp = $("#seat-joint-inset-help");
+  bindMessage(clampHelp, result.tube_details?.seat_tube?.clamp_clearance_mm < 15
+    ? "frame.clampWarning" : spec.seat_joint_inset === 0 ? "frame.zeroInset" : "geometry.review.seatInsetHelp");
   syncGeometry(spec, wheels);
   syncDerivedDeltas(previousControls, resetInputs);
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 
 function geometryFieldValue(spec, key) {
-  if (key === "seat_joint_inset") return spec[key] ?? 0;
   if (key === "head_upper_od") return spec[key] ?? null;
   return spec[key];
 }
@@ -4086,6 +4088,7 @@ function previewPayload() {
         groundTargets[key] ??= lastResult.ground_controls[key];
     }
   }
+  if (documentState.special_frame) return {document:documentState, changes, view};
   const solveControls = !constraints.frame_locked && (
     Object.keys(groundTargets).length || Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
     Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
@@ -5550,6 +5553,7 @@ $("#retry-build").addEventListener("click", () => {
 const tubeCard = bindTubeInspector({
   drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
+    if (id === "seat_tube" && documentState.special_frame) return revealControl(inputs.get("seat_joint_inset"), true);
     if (id.startsWith("extra_tube_")) return frameTopology.open(id.slice(11));
     if (["top_tube","down_tube","seat_tube"].includes(id)) {
       tubeMember.value = id;

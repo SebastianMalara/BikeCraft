@@ -26,6 +26,7 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
             "angles":ends(&json!([tube["start"],tube["end"]]))});
     }
     data["seat_tube"] = json!({"diameters":[spec.seat_od],"wall":spec.seat_wall,
+        "joint_inset_mm":spec.seat_joint_inset,"clamp_clearance_mm":g["seat_clamp"]["clearance_mm"],
         "angles":ends(&g["seat_curve"]["samples"]), "radius":g["seat_curve"]["radius"]});
     data["head_tube"] = json!({"diameters":spec.head_diameters(),"bore":spec.head_id,
         "angles":ends(&json!([pts["head_bottom"],pts["head_top"]]))});

@@ -9276,7 +9276,7 @@ async function exerciseMiters(page) {
   const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
   const reopened = await editAndReadPreview(page, async () => page.locator('#file').setInputFiles(await saved.path()));
   assert.equal(reopened.effective_geometry.seat_joint_inset, 25);
-  assert.equal(original.effective_geometry.seat_joint_inset ?? 0, 0);
+  assert.equal(original.effective_geometry.seat_joint_inset, 40);
   await openPanel(page, 'panel-tubes', 'Enter');
   await entry.press('Enter');
   await select.selectOption('top_seat');

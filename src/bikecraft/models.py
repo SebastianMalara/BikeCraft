@@ -69,7 +69,7 @@ class FrameSpec(StrictModel):
     seat_wall: float = Field(default=0.8, gt=0, lt=5)
     seat_bend_height: float = Field(default=130, gt=20, lt=300)
     seat_bend_offset: float = Field(default=18, gt=-70, lt=70)
-    seat_joint_inset: float = Field(default=0, ge=0, lt=100, exclude_if=lambda value: value == 0, description="Distance from the physical seat tube top down its upper straight axis to the top tube joint, in mm")
+    seat_joint_inset: float = Field(default=40, ge=0, lt=100, description="Distance from the physical seat tube top down its upper straight axis to the top tube joint, in mm")
     top_joint_inset: float = Field(default=25, ge=0, lt=100)
     down_joint_inset: float = Field(default=35, ge=0, lt=100)
     fork_length: float = Field(default=410, gt=200, lt=700)
@@ -130,4 +130,14 @@ class FrameSpec(StrictModel):
                     or (host.tube == 'seat_tube' and self.longtail and not topology.omit_seat_tube)
                     or topology.has_extra_tube(host.tube)):
                 raise ValueError(f"{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube")
+        if 'seat_joint_inset' not in self.model_fields_set and 'seat_tube' in self.tube_overrides:
+            from math import dist
+            from .geometry import seat_points
+            from .tubing import terminal_start
+            cap, _ = seat_points(self)
+            start = terminal_start(self.tube_overrides['seat_tube'], [0, 0, 0], cap)
+            object.__setattr__(self, 'seat_joint_inset', min(self.seat_joint_inset, max(0, dist(cap, start) - .01)))
+        if 'seat_joint_inset' not in self.model_fields_set and self.rear_triangle:
+            from .geometry import reserve_seat_stays
+            object.__setattr__(self, 'rear_triangle', reserve_seat_stays(self))
         return self
