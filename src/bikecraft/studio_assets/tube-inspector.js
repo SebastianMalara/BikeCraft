@@ -141,6 +141,7 @@ export function bindTubeInspector({drawing, resources, edit, current, components
     clearTimeout(timer);
     if (active) markNodes(null);
     if (drawing.dataset.componentSelection) selectHandles(null);
+    if (card.dataset.component) list.replaceChildren();
     delete card.dataset.component;
     active = pinned = null;
     card.hidden = true;
@@ -223,6 +224,16 @@ export function bindTubeInspector({drawing, resources, edit, current, components
     if (event.target.closest("[data-drag],[data-seat-sleeve]")) return null;
     return event.target.closest(selector);
   }
+  let touchHit;
+  function paintedPartAt(x,y) {
+    // The browser may retarget a tap on a thin stroke to the background
+    // several pixels away. Keep the original finger coordinates.
+    for (const [dx,dy] of [[0,0],[2,0],[-2,0],[0,2],[0,-2],[4,0],[-4,0],[0,4],[0,-4]]) {
+      const part=document.elementFromPoint(x+dx,y+dy)?.closest(selector);
+      if (part && drawing.contains(part)) return part;
+    }
+    return null;
+  }
   drawing.addEventListener("pointerover",event => {
     const el = target(event);
     if (!el || el.dataset.drawingComponent || pinned || event.buttons || event.pointerType === "touch") return;
@@ -232,10 +243,13 @@ export function bindTubeInspector({drawing, resources, edit, current, components
   drawing.addEventListener("pointerout",event => {
     if (!pinned && !target(event)?.contains(event.relatedTarget)) close();
   });
-  drawing.addEventListener("pointerdown",event => { if (event.target.closest('[data-drag^="component/"]')) card.hidden = true;
+  drawing.addEventListener("pointerdown",event => {
+    touchHit=event.pointerType==="touch" && !event.target.closest("[data-drag]") ? target(event) || paintedPartAt(event.clientX,event.clientY) : null;
+    if (event.target.closest('[data-drag^="component/"]')) card.hidden = true;
     else if (event.target.closest("[data-drag]")) close(); });
   drawing.addEventListener("click",event => {
-    const el = target(event);
+    const el = target(event) || (event.detail && touchHit?.isConnected ? touchHit : null);
+    touchHit=null;
     if (!el && event.target.closest('[data-drag^="component/"]')) return;
     if (!el) return close();
     select(el,event.detail ? [event.clientX,event.clientY] : null,true);

@@ -183,3 +183,25 @@ fn study_wheels_and_forks_follow_their_own_ground_datums() {
         assert!(moved["editable_parts"]["fork"]["component"] == true);
     }
 }
+
+#[test]
+fn pannier_height_moves_the_free_edge_below_the_hooks() {
+    let res = resources();
+    let mut doc = mounted();
+    doc["rack"] = json!({});
+    doc["cargo"] = json!({"pannier_right":{}});
+    let base = preview_switchable(&doc, "side", &res).unwrap();
+    let node = "component/pannier_right/height_mm";
+    let start = base["drawing_nodes"][node]["xy"].as_array().unwrap();
+    let target = [start[0].as_f64().unwrap(), start[1].as_f64().unwrap() + 5.];
+    let moved = change(&json!({"document":doc,"node":node,"target":target}), &res).unwrap();
+    assert!(
+        moved["document"]["cargo"]["pannier_right"]["height_mm"]
+            .as_f64()
+            .unwrap()
+            > base["document"]["cargo"]["pannier_right"]["height_mm"]
+                .as_f64()
+                .unwrap()
+                + 4.
+    );
+}

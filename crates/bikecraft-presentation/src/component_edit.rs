@@ -59,11 +59,11 @@ fn offset(mut p: Point, axis: usize, distance: f64) -> Point {
     p
 }
 
-fn edge(body: &Value, direction: usize) -> Option<Point> {
+fn face(body: &Value, direction: usize, sign: f64) -> Option<Point> {
     let center = point(&body["center_mm"])?;
     let axis = point(&body[["x_axis", "y_axis", "z_axis"][direction]])?;
     let half = body["dimensions_mm"][direction].as_f64()? / 2.;
-    Some([0, 1, 2].map(|i| center[i] + axis[i] * half))
+    Some([0, 1, 2].map(|i| center[i] + axis[i] * half * sign))
 }
 
 // Older applied tandem and Long John documents own their wheel and fork datums.
@@ -207,8 +207,8 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
             point(&mounts["pedal_mount_right"])?
         }
         ("crankset", "q_factor_mm") if !side => point(&mounts["pedal_mount_left"])?,
-        ("pedals", "pedal_length_mm") => edge(item(bodies, "pedal_right")?, 0)?,
-        ("pedals", "pedal_width_mm") if !side => edge(item(bodies, "pedal_left")?, 1)?,
+        ("pedals", "pedal_length_mm") => face(item(bodies, "pedal_right")?, 0, 1.)?,
+        ("pedals", "pedal_width_mm") if !side => face(item(bodies, "pedal_left")?, 1, 1.)?,
         ("rear-derailleur", "cage_length_mm") if side => {
             point(&drive["rear_derailleur"]["tension_center_mm"])?
         }
@@ -225,7 +225,7 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
         ("rack", "deck_height_mm" | "deck_offset_mm") if side || key == "deck_offset_mm" => {
             point(&r["rack"]["deck_center_mm"])?
         }
-        ("rack", "deck_length_mm") => edge(item(&r["rack"]["primitives"], "deck")?, 0)?,
+        ("rack", "deck_length_mm") => face(item(&r["rack"]["primitives"], "deck")?, 0, 1.)?,
         ("pump", "distance_mm") => point(&r["pump"]["surface_anchor_mm"])?,
         ("pump", "extended_length_mm") => point(&r["pump"]["axis_mm"][1])?,
         ("frame_bag", "offset_x_mm" | "offset_z_mm") if side => {
@@ -243,12 +243,19 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
         (
             "rack_load" | "pannier_left" | "pannier_right",
             "length_mm" | "height_mm" | "width_mm",
-        ) if side == (key != "width_mm") => edge(
+        ) if side == (key != "width_mm") => face(
             item(&r["cargo"]["primitives"], id)?,
             match key {
                 "length_mm" => 0,
                 "width_mm" => 1,
                 _ => 2,
+            },
+            if id.starts_with("pannier_")
+                && (key == "height_mm" || (id == "pannier_right" && key == "width_mm"))
+            {
+                -1.
+            } else {
+                1.
             },
         )?,
         ("rider", "torso_deg" | "torso_mm") if side => point(&r["rider_shoulder"])?,
