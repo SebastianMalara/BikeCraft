@@ -1477,6 +1477,15 @@ fine del membro rispetto al piano XY del telaio. La scheda mostra i valori dispo
 in una sola riga «Non definiti», leggibile anche con un lettore di schermo.
 Si apre accanto al tubo lasciando libere le maniglie dove lo spazio lo consente. Il materiale e la massa richiedono dati attribuiti al tubo.
 
+Selezionando un tubo, i nodi che gli appartengono assumono un bordo tratteggiato.
+Ogni nodo nominato compare una volta anche quando unisce più membri. Nella
+laterale, un attacco alla scatola movimento o all’asse posteriore sposta il
+riferimento comune. In pianta lo stesso attacco scorre trasversalmente. Sul
+longtail si trascinano gli angoli del piano: il bordo posteriore ne varia la
+lunghezza, quello anteriore la posizione, il movimento verticale l’altezza.
+In pianta la larghezza varia simmetricamente. Le saette scorrono sui propri
+ospiti. [Inventario e contratto per le famiglie](direct-editing.md)
+
 Le maniglie seguono la proiezione corrente. Dal movimento centrale si modifica
 la posizione relativa all'asse posteriore. Un attacco su un membro può scorrere
 lungo quel membro, una quota bloccata limita le direzioni disponibili.

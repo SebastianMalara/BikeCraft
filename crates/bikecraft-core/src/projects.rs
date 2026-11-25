@@ -411,6 +411,12 @@ pub(crate) fn apply_geometry_with_components(
         for (k, v) in obj {
             d["geometry"][k] = v.clone();
         }
+        if original["longtail"].is_object()
+            && obj.get("longtail").is_some_and(Value::is_object)
+            && !obj.contains_key("topology")
+        {
+            crate::longtail_project::resize(&mut d["geometry"])?;
+        }
     }
     let mut slider_only_locked = false;
     if original_doc["constraints"]["frame_locked"] == true
