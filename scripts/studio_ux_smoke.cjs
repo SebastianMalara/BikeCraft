@@ -4596,7 +4596,7 @@ async function exercisePowerUnit(page, layout = 'mobile') {
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   const plot = dialog.locator('#power-unit-plot');
   const solve = dialog.getByRole('button',{name:'Calcola ingombri'});
-  const angle = dialog.getByLabel('Rotazione gruppo (°)');
+  const angle = dialog.getByLabel('Rotazione gruppo (°)',{exact:true});
   await plot.waitFor();
   const sequence = await page.evaluate(()=>window.__previewSequence);
   const neutral = await plot.locator('.housing').getAttribute('points');
@@ -4700,7 +4700,7 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   const save = dialog.getByRole('button',{name:'Salva studio motore e batteria'});
   const openFile = dialog.getByLabel('Apri studio motore e batteria');
   const mount = dialog.getByLabel('Supporto batteria');
-  const angle = dialog.getByLabel('Rotazione gruppo (°)');
+  const angle = dialog.getByLabel('Rotazione gruppo (°)',{exact:true});
   const battery = dialog.locator('#power-unit-plot .battery');
   const importStudy = payload => openFile.setInputFiles({
     name:'power-study.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload)),
@@ -4809,7 +4809,7 @@ async function exerciseTandem(page) {
   const plot = dialog.locator('#tandem-plot');
   const loop = dialog.locator('#tandem-timing');
   const drive = dialog.locator('#tandem-drive');
-  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)',{exact:true});
   await plot.waitFor();
   const previous = await loop.innerText();
   const initialDrive = await drive.innerText();
@@ -4853,8 +4853,8 @@ async function exerciseTandemConnectivity(page, layout) {
   const entry = page.locator('#open-tandem');
   const dialog = page.getByRole('dialog',{name:'Studio tandem'});
   const graph = dialog.locator('#tandem-connectivity');
-  const summary = graph.locator('summary');
-  const members = graph.locator('dl');
+  const summary = graph.locator(':scope > summary');
+  const members = graph.locator('#tandem-connectivity-members');
   const status = graph.locator('#tandem-connectivity-state');
   await entry.press('Enter');
   await summary.waitFor();
@@ -4864,7 +4864,7 @@ async function exerciseTandemConnectivity(page, layout) {
   assert.equal(await members.locator('dt').count(),8);
   assert.match(await members.innerText(),/Asse posteriore \(riferimento astratto\)/);
   assert.match(await members.innerText(),/Scatola movimento anteriore\s+Centro del movimento anteriore/);
-  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)',{exact:true});
   await boom.evaluate(el => {
     el.value = '0';
     el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -4885,25 +4885,35 @@ async function exerciseTandemConnectivity(page, layout) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
 
-  const stepThrough = await load('step-through-study.json');
-  const panel = page.locator('#panel-cockpit');
-  if (!await panel.evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
-  const group = entry.locator('..');
-  if (!await group.evaluate(el => el.open)) await group.locator('summary').press('Enter');
-  await entry.waitFor();
-  await page.waitForFunction(() => !document.getElementById('open-tandem').disabled);
-  await entry.press('Enter');
-  await summary.waitFor();
-  assert.equal(await graph.evaluate(el => el.open),false);
-  await summary.press('Space');
-  await status.filter({hasText:'Questo profilo si risolve senza un grafo nominale.'}).waitFor();
-  assert.equal(await summary.evaluate(el => el === document.activeElement),true);
-  assert.equal(await members.isVisible(),false);
-  assert.equal(await dialog.locator('#tandem-plot .bb').count(),2);
-  await assertNoHorizontalOverflow(page);
-  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),stepThrough.document);
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+  for (const [file, connected] of [
+    [fixture('step-through-study.json'), true],
+    [path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json'), false],
+  ]) {
+    const loaded = await editAndReadPreview(page, () => page.locator('#file').setInputFiles(file));
+    const panel = page.locator('#panel-cockpit');
+    if (!await panel.evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
+    const group = entry.locator('..');
+    if (!await group.evaluate(el => el.open)) await group.locator('summary').press('Enter');
+    await entry.waitFor();
+    await page.waitForFunction(() => !document.getElementById('open-tandem').disabled);
+    await entry.press('Enter');
+    await summary.waitFor();
+    assert.equal(await graph.evaluate(el => el.open),false);
+    await summary.press('Space');
+    if (connected) {
+      await members.waitFor();
+      assert.equal(await members.locator('dt').count(),8);
+    } else {
+      await status.filter({hasText:'Questo profilo si risolve senza un grafo nominale.'}).waitFor();
+      assert.equal(await members.isVisible(),false);
+    }
+    assert.equal(await summary.evaluate(el => el === document.activeElement),true);
+    assert.equal(await dialog.locator('#tandem-plot .bb').count(),2);
+    await assertNoHorizontalOverflow(page);
+    assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),loaded.document);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
+  }
 }
 
 async function exerciseBeamRearSupport(page) {
@@ -5097,7 +5107,7 @@ async function exerciseTandemStudyDocument(page) {
   if (!await dialog.locator('#tandem-study-details').evaluate(el=>el.open)) await dialog.locator('#tandem-study-details > summary').press('Enter');
   await input.setInputFiles({name:'tandem.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
   await dialog.locator('#tandem-study-source').filter({hasText:'Telaio dello studio caricato'}).waitFor();
-  assert.equal(await dialog.getByLabel('Distanza orizzontale movimenti (mm)').inputValue(),'805');
+  assert.equal(await dialog.getByLabel('Distanza orizzontale movimenti (mm)',{exact:true}).inputValue(),'805');
   assert.equal(await dialog.locator('#tandem-error').innerText(),'');
   const [file]=await Promise.all([page.waitForEvent('download'),dialog.locator('#tandem-study-save').press('Enter')]);
   assert.equal(file.suggestedFilename(),'bikecraft-tandem-study.json');
@@ -5134,7 +5144,7 @@ async function exerciseBakfietsStudyDocument(page) {
   const current = await page.evaluate(() => window.__lastPreview.document);
   const undo = await page.locator('#undo-edit').isEnabled();
   await openPanel(page,'panel-cockpit','Enter');
-  await page.getByText('Cargo a passo lungo',{exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Cinematica del rinvio · studio',{exact:true}).press('Enter');
   await page.locator('#open-bakfiets').press('Enter');
   const dialog=page.locator('#bakfiets-dialog');
   await dialog.locator('#bakfiets-plot').waitFor();
@@ -5197,7 +5207,7 @@ async function exerciseBakfietsStudyDocument(page) {
 async function exerciseBakfiets(page, layout = 'mobile') {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
-  const details = page.getByText('Cargo a passo lungo',{exact:true});
+  const details = page.locator('#panel-cockpit').getByText('Cinematica del rinvio · studio',{exact:true});
   await details.press('Enter');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio cargo a passo lungo'});
@@ -5276,17 +5286,23 @@ async function exerciseFreecadStudyExports(page, layout) {
   async function open(kind, group) {
     if (!await page.locator('#panel-cockpit').evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
     const entry = page.locator(`#open-${kind}`);
-    if (!await entry.isVisible()) await page.getByText(group,{exact:true}).press('Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-cockpit').getByText(group,{exact:true}).press('Enter');
     await entry.press('Enter');
     const dialog = page.locator(`#${kind}-dialog`);
     await dialog.locator(`#${kind}-plot`).waitFor();
     return dialog;
   }
   const calls = [];
+  const stepCalls = [];
   let respond;
   await page.route('**/api/freecad-build', async route => {
     calls.push(route.request().postDataJSON());
     await respond(route);
+  });
+  await page.route('**/api/step-build', route => {
+    stepCalls.push(route.request().postDataJSON());
+    return route.fulfill({json:{download:'/download/study-step-test/freecad', profile:'frame',
+      ocp_version:'7.9.3', solid_count:9, document_sha256:'d'.repeat(64), sha256:'a'.repeat(64)}});
   });
   await page.route('**/download/study-test/freecad', route => route.fulfill({
     headers:{'content-disposition':'attachment; filename="model.FCStd"'},
@@ -5299,10 +5315,9 @@ async function exerciseFreecadStudyExports(page, layout) {
   await page.locator('#build').press('Enter');
   const main = page.locator('#build-dialog');
   await main.waitFor();
-  // One dialog, three formats, each on its existing path; STEP says it uses FreeCAD today.
+  // The dialog identifies the two separate backends for FCStd and STEP.
   for (const name of ['SolidCraft', 'FreeCAD · FCStd', 'STEP']) await main.getByRole('heading',{name,exact:true}).waitFor();
-  await main.getByText(/Oggi lo STEP è creato da FreeCAD/).waitFor();
-  await main.getByText(/generatore STEP autonomo non è ancora disponibile/).waitFor();
+  await main.locator('[data-l10n="build.dialog.step"]').filter({hasText:/Crea direttamente uno STEP.*OCP/}).waitFor();
   assert.equal(await main.locator('button:visible').evaluateAll(buttons => buttons.every(button => button.getBoundingClientRect().height >= 24)),true);
   assert.equal(await page.evaluate(() => document.activeElement?.id),'build-solidcraft');
   await assertNoHorizontalOverflow(page);
@@ -5322,19 +5337,18 @@ async function exerciseFreecadStudyExports(page, layout) {
   await main.getByRole('link',{name:'Scarica FCStd'}).waitFor();
   assert.equal(await main.getByRole('alert').isVisible(),false);
   assert.equal('format' in calls.at(-1),false);
-  respond = route => route.fulfill({json:{...mainResult,download:'/download/study-step-test/freecad'}});
   await mainStepAction.press('Enter');
   const mainStep = main.getByRole('link',{name:'Scarica STEP'});
   await mainStep.waitFor();
-  assert.equal(calls.at(-1).format,'step');
-  assert.deepEqual(calls.at(-1).document,original.document);
+  assert.deepEqual(stepCalls.at(-1),calls.at(-1));
+  assert.deepEqual(stepCalls.at(-1).document,original.document);
   const [mainFile] = await Promise.all([page.waitForEvent('download'),mainStep.press('Enter')]);
   assert.equal(mainFile.suggestedFilename(),'model.step');
   await main.getByRole('button',{name:'Chiudi'}).press('Enter');
   await main.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(() => document.activeElement?.id),'build');
   for (const [kind, group, profile, caption] of [
-    ['bakfiets','Cargo a passo lungo','nominal-long-john-v1','studio cargo a passo lungo'],
+    ['bakfiets','Cinematica del rinvio · studio','nominal-long-john-v1','studio cargo a passo lungo'],
     ['tandem','Tandem','nominal-planar-tandem-v1','studio tandem'],
   ]) {
     const dialog = await open(kind, group);
@@ -5344,7 +5358,7 @@ async function exerciseFreecadStudyExports(page, layout) {
     const status = detail.getByRole('status');
     const download = detail.getByRole('link',{name:'Scarica FCStd'});
     const solve = dialog.getByRole('button',{name:kind === 'tandem' ? 'Calcola tandem' : 'Calcola posa'});
-    const input = kind === 'tandem' ? dialog.getByLabel('Distanza orizzontale movimenti (mm)')
+    const input = kind === 'tandem' ? dialog.getByLabel('Distanza orizzontale movimenti (mm)',{exact:true})
       : dialog.locator('#bakfiets-angle');
     const completed = {
       download:'/download/study-test/freecad', profile, freecad_version:'1.1.4',
@@ -5375,11 +5389,10 @@ async function exerciseFreecadStudyExports(page, layout) {
     assert.equal(await format.inputValue(),'fcstd');
     await format.selectOption('step');
     assert.equal(await download.isVisible(),false);
-    respond = route => route.fulfill({json:{...completed,download:'/download/study-step-test/freecad'}});
-    await Promise.all([page.waitForResponse('**/api/freecad-build'),action.press('Enter')]);
+    await Promise.all([page.waitForResponse('**/api/step-build'),action.press('Enter')]);
     const stepDownload = detail.getByRole('link',{name:'Scarica STEP'});
     await stepDownload.waitFor();
-    assert.deepEqual(calls.at(-1),{...payload,format:'step'});
+    assert.deepEqual(stepCalls.at(-1),payload);
     const [stepFile] = await Promise.all([page.waitForEvent('download'),stepDownload.press('Enter')]);
     assert.equal(stepFile.suggestedFilename(),'model.step');
     assert.match(await fs.readFile(await stepFile.path(),'utf8'),/^ISO-10303-21;/);
@@ -5427,24 +5440,28 @@ async function exerciseFreecadStudyExports(page, layout) {
       await dialog.locator('#bakfiets-study-details > summary').press('Enter');
       await dialog.locator('#bakfiets-study-file').setInputFiles(fixture('bakfiets-bucket-study-document.json'));
       await dialog.locator('#bakfiets-bucket-profile').filter({hasText:'cassone aperto nominale'}).waitFor();
-      assert.equal(await action.isDisabled(),true);
+      respond = route => route.fulfill({json:{...completed,profile:'nominal-long-john-bucket-v1'}});
+      await action.press('Enter');
+      await download.waitFor();
+      assert.equal(calls.at(-1).document.bucket_wall_mm,5);
     }
     await page.keyboard.press('Escape');
   }
   await load('step-through-study.json');
   const tandem = await open('tandem','Tandem');
   await tandem.locator('#tandem-freecad > summary').press('Enter');
-  assert.equal(await tandem.locator('#tandem-freecad-build').isDisabled(),true);
+  assert.equal(await tandem.locator('#tandem-freecad-build').isEnabled(),true);
   await page.keyboard.press('Escape');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json')));
-  for (const [kind, group] of [['bakfiets','Cargo a passo lungo'],['tandem','Tandem']]) {
+  for (const [kind, group] of [['bakfiets','Cinematica del rinvio · studio'],['tandem','Tandem']]) {
     const dialog = await open(kind, group);
     await dialog.locator(`#${kind}-freecad > summary`).press('Enter');
     assert.equal(await dialog.locator(`#${kind}-freecad-build`).isDisabled(),true);
     await page.keyboard.press('Escape');
   }
-  assert.equal(calls.length,12);
+  assert.equal(calls.length,11);
+  assert.equal(stepCalls.length,3);
 }
 
 async function exerciseSpecialCadJobs(page) {
@@ -5519,7 +5536,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await waitUntilReady(page);
   const before = await page.evaluate(() => structuredClone(window.__lastPreview.document));
   await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.getByText('Long-wheelbase cargo', {exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Steering linkage kinematics study', {exact:true}).press('Enter');
   await page.locator('#open-bakfiets').press('Enter');
   const cargo = page.getByRole('dialog', {name:'Long-wheelbase cargo study'});
   await cargo.getByText('Pose solved.', {exact:true}).waitFor();
@@ -5527,12 +5544,12 @@ async function exerciseSpecialStudiesEnglish(page) {
   await cargo.getByText('Fork, tie rod and box', {exact:true}).press('Enter');
   await cargo.getByLabel('Handlebar lever (mm)').fill('150');
   await cargo.getByLabel('Fork lever (mm)').fill('25');
-  await cargo.getByLabel('Handlebar angle (°)').fill('65');
+  await cargo.getByLabel('Handlebar angle (°)', {exact:true}).fill('65');
   await cargo.getByRole('button', {name:'Calculate pose'}).press('Enter');
   await cargo.getByText(/Pose unreachable/).waitFor();
   await cargo.getByLabel('Handlebar lever (mm)').fill('75');
   await cargo.getByLabel('Fork lever (mm)').fill('75');
-  await cargo.getByLabel('Handlebar angle (°)').fill('20');
+  await cargo.getByLabel('Handlebar angle (°)', {exact:true}).fill('20');
   await cargo.getByRole('button', {name:'Calculate pose'}).press('Enter');
   await cargo.getByText('Pose solved.', {exact:true}).waitFor();
   await page.keyboard.press('Escape');
