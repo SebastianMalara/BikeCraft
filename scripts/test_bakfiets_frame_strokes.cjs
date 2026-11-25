@@ -40,8 +40,13 @@ const points = (strokes, id) => strokes.find(stroke => stroke.member === id)?.po
       variant + ' extra members');
 
     const expected = fixture.expected;
+    const ends = expected.seat_path;
+    const cap = ends.at(-1), lower = ends[0];
+    const length = Math.hypot(...cap.map((x,i) => x-lower[i]));
+    const inset = fixture.document.geometry.seat_joint_inset ?? 40;
+    const joint = cap.map((x,i) => x-inset*(x-lower[i])/length);
     if (expected.top_tube) {
-      close(points(strokes, 'top_tube')[0], expected.top_tube[0], variant + ' top start');
+      close(points(strokes, 'top_tube')[0], joint, variant + ' top start');
       close(points(strokes, 'top_tube').at(-1), expected.top_tube[1], variant + ' top end');
     } else {
       assert.equal(points(strokes, 'top_tube'), undefined, variant + ' has no top tube');
@@ -62,7 +67,7 @@ const points = (strokes, id) => strokes.find(stroke => stroke.member === id)?.po
     }
     close(points(strokes, 'chain_left')[0], expected.chainstay[0], variant + ' chain start');
     close(points(strokes, 'chain_left').at(-1), expected.chainstay.at(-1), variant + ' chain end');
-    close(points(strokes, 'seat_left')[0], expected.seatstay[0], variant + ' seatstay start');
+    close(points(strokes, 'seat_left')[0], [joint[0],expected.seatstay[0][1],joint[2]], variant + ' seatstay start');
     close(points(strokes, 'seat_left').at(-1), expected.seatstay[1], variant + ' seatstay end');
 
     const anchors = fixture.result.frame_connectivity.anchors_mm;

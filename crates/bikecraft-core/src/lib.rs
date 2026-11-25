@@ -19,6 +19,7 @@ mod drivetrain;
 mod fenders;
 mod fit;
 mod fork_travel;
+mod frame_type;
 mod front_cargo;
 pub mod frontend;
 mod general_graph;
@@ -32,6 +33,7 @@ mod mass_properties;
 mod miter_cnc;
 mod miter_exports;
 mod miters;
+pub use miters::extra_host_envelope;
 pub mod models;
 mod power_unit;
 pub mod projects;
@@ -248,6 +250,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.special_frame.apply" => &[
             "document",
             "family",
+            "change_type",
             "variant",
             "configuration",
             "geometry",
@@ -379,6 +382,19 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             .iter()
             .filter(|(k, _)| k.as_str() != "document")
             .all(|(_, v)| v.is_null() || v.as_object().is_some_and(|o| o.is_empty()));
+        if p["changes"]
+            .as_object()
+            .is_some_and(|c| c.len() == 1 && c.contains_key("seat_joint_inset"))
+            && p.as_object().unwrap().iter().all(|(key, value)| {
+                matches!(key.as_str(), "changes" | "document") || value.is_null()
+            })
+        {
+            let mut updated =
+                projects::apply_geometry(&special_frames::bare(&p["document"]), p, resources)?;
+            updated["special_frame"] = p["document"]["special_frame"].clone();
+            special_frames::resolve(&updated, resources)?;
+            return Ok(json!({"document":updated}));
+        }
         if no_edits {
             special_frames::resolve(&p["document"], resources)?;
             return Ok(json!({"document":documents::load_document(&p["document"])?}));
@@ -409,6 +425,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     }
     match operation {
         "project.special_frame.catalog" => Ok(special_frames::catalog()),
+        "project.special_frame.apply" if p.get("change_type").is_some() => {
+            if p["change_type"] != true {
+                return Err(CoreError::validation("change_type must be true"));
+            }
+            frame_type::change(p, resources)
+        }
         "project.special_frame.apply" => special_frames::apply(p, resources),
         "project.special_frame.resolve" => {
             special_frames::resolve(object_member(p, "document")?, resources)
@@ -717,6 +739,17 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             )?;
             if ground_space(p)? {
                 let pose = ground::GroundPose::for_geometry(&solved);
+                if joint.starts_with("extra:") {
+                    for sample in report["samples"].as_array_mut().into_iter().flatten() {
+                        for skin in ["outer", "inner"] {
+                            if let Ok(point) =
+                                serde_json::from_value::<[f64; 3]>(sample[skin]["point_mm"].clone())
+                            {
+                                sample[skin]["point_mm"] = json!(pose.place(point));
+                            }
+                        }
+                    }
+                }
                 for key in ["source", "target", "additional_target"] {
                     if let Some(item) = report.get_mut(key) {
                         pose.spatial_fields(item);
@@ -1000,7 +1033,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let spec = models::frame_spec(&geometry)?;
             let configuration = match p.get("configuration") {
-                None | Some(Value::Null) => json!(rear_triangle::defaults(&spec)),
+                None | Some(Value::Null) => json!(rear_triangle::defaults(&spec)?),
                 Some(v) if v.is_object() => v.clone(),
                 _ => {
                     return Err(CoreError::new(

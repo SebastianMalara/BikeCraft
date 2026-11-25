@@ -1519,7 +1519,16 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
 
+### Tubi aggiunti dal disegno
+
+Il comando **Aggiungi tubo** resta accanto ai comandi di modifica. Un primo aggancio fissa l’origine dell’anteprima; il secondo conferma il tubo e apre la sua scheda. I controlli di scelta del nodo o di ospite e percentuale sono equivalenti al puntamento e restano utilizzabili con Tab e Invio. La scheda del tubo selezionato contiene il comando di eliminazione; Canc agisce sulla stessa selezione. Il core fornisce le stesse guide e verifica le stesse transazioni nel worker WebAssembly di entrambe le edizioni. [Perimetro degli agganci e semantica di cancellazione](direct-editing.md#aggiunta-ed-eliminazione-dei-tubi-dal-disegno-incremento-d)
+
+### Cambio di tipo dalla scheda Topologia
+
+I quattro preset ordinari e le famiglie applicabili sono raggiungibili nella scheda anche dopo un blocco o il montaggio di componenti. Il core prova la configurazione di destinazione sul documento corrente. Se deve sostituire dati dichiarati, la conferma elenca i gruppi interessati, le quote incompatibili e i componenti mantenuti. Escape o Annulla conservano il documento corrente. Conferma crea un solo passo nella cronologia. Gli studi autonomi a trave e a motore mantengono il proprio editor.
+
 ### Piani dei foderi orizzontali e verticali
+
 
 Da **Piano foderi orizzontali** o **Piano foderi verticali**, selezionare un fodero con clic, tocco o Invio.
 La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato.

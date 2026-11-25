@@ -306,6 +306,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let stoker_top = add(stoker_bb, scale(seat_axis, config.stoker_seat_length_mm));
     let seat_samples = frame["seat_curve"]["samples"].as_array().unwrap();
     let previous = vector(&seat_samples[seat_samples.len() - 2])?;
+    let captain_joint = geometry::top_seat_joint(&spec)?;
+    let stoker_joint = sub(stoker_top, scale(seat_axis, spec.seat_joint_inset));
     let captain_axis = unit(sub(captain_top, previous))?;
     let captain_saddle = add(
         captain_top,
@@ -386,8 +388,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         ),
         ("boom".into(), [captain_bb, stoker_bb]),
         ("stoker-seat".into(), [stoker_bb, stoker_top]),
-        ("stoker-top".into(), [captain_top, stoker_top]),
-        ("seat-stay".into(), [stoker_top, rear]),
+        ("stoker-top".into(), [captain_joint, stoker_joint]),
+        ("seat-stay".into(), [stoker_joint, rear]),
         ("chain-stay".into(), [stoker_bb, rear]),
     ]);
     for (role, tube) in frame["tubes"].as_object().unwrap() {
@@ -504,14 +506,27 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let mut spatially_connected = distinct_members(&axes);
     for (member, endpoint, host, fraction) in [
         ("seat_tube", 0, "bb_shell", 0.5),
-        ("seat_tube", 1, "stoker-top", 0.),
         ("boom", 0, "bb_shell", 0.5),
         ("boom", 1, "stoker-bb-shell", 0.5),
         ("stoker-seat", 0, "stoker-bb-shell", 0.5),
-        ("stoker-seat", 1, "stoker-top", 1.),
-        ("stoker-top", 0, "seat_tube", 1.),
-        ("stoker-top", 1, "stoker-seat", 1.),
-        ("seat-stay", 0, "stoker-seat", 1.),
+        (
+            "stoker-top",
+            0,
+            "seat_tube",
+            fraction_on(axes["seat_tube"], captain_joint),
+        ),
+        (
+            "stoker-top",
+            1,
+            "stoker-seat",
+            fraction_on(axes["stoker-seat"], stoker_joint),
+        ),
+        (
+            "seat-stay",
+            0,
+            "stoker-seat",
+            fraction_on(axes["stoker-seat"], stoker_joint),
+        ),
         ("seat-stay", 1, "chain-stay", 1.),
         ("chain-stay", 0, "stoker-bb-shell", 0.5),
         ("chain-stay", 1, "seat-stay", 1.),
@@ -620,8 +635,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let mut paths = vec![
         json!({"id":"boom","points":[captain_bb,stoker_bb]}),
         json!({"id":"stoker-seat","points":[stoker_bb,stoker_top]}),
-        json!({"id":"stoker-top","points":[captain_top,stoker_top]}),
-        json!({"id":"seat-stay","points":[stoker_top,rear]}),
+        json!({"id":"stoker-top","points":[captain_joint,stoker_joint]}),
+        json!({"id":"seat-stay","points":[stoker_joint,rear]}),
         json!({"id":"chain-stay","points":[stoker_bb,rear]}),
         json!({"id":"captain-seat","points":seat_samples}),
         json!({"id":"head","points":[points["head_bottom"],points["head_top"]]}),
@@ -669,6 +684,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "basis": "shared_nominal_centerline_datum",
             "anchors_mm": {
                 "captain_bb": captain_bb, "captain_seat_top": captain_top,
+                "captain_seat_joint": captain_joint, "stoker_seat_joint": stoker_joint,
                 "stoker_bb": stoker_bb, "stoker_seat_top": stoker_top, "rear_axle": rear,
             },
             "abstract_anchors": ["rear_axle"],
@@ -678,8 +694,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "tandem_stoker_bb": ["stoker_bb"],
                 "tandem_boom": ["captain_bb", "stoker_bb"],
                 "tandem_stoker_seat": ["stoker_bb", "stoker_seat_top"],
-                "tandem_stoker_top": ["captain_seat_top", "stoker_seat_top"],
-                "tandem_seat_stay": ["stoker_seat_top", "rear_axle"],
+                "tandem_stoker_top": ["captain_seat_joint", "stoker_seat_joint"],
+                "tandem_seat_stay": ["stoker_seat_joint", "rear_axle"],
                 "tandem_chain_stay": ["stoker_bb", "rear_axle"],
             },
             "front_frame": front_graph,
@@ -687,6 +703,8 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "spatial_connections":checks,
             "spatial_members":axes.iter().map(|(id,axis)|json!({"id":id,"points":axis})).collect::<Vec<_>>(),
             "terminal_interfaces":[{"member":"head_tube","endpoints":["start","end"],"interface":"headset"},
+                {"member":"seat_tube","endpoints":["end"],"interface":"captain_seatpost"},
+                {"member":"stoker-seat","endpoints":["end"],"interface":"stoker_seatpost"},
                 {"member":"bb_shell","endpoints":["start","end"],"interface":"captain_cranks"},
                 {"member":"stoker-bb-shell","endpoints":["start","end"],"interface":"stoker_cranks"}],
         })

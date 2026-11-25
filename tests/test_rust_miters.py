@@ -84,6 +84,8 @@ def test_rear_top_tube_miter_uses_finite_upper_seat_section(case, span, depths):
                     for s in (0,650)],
     }}
     baseline = native_runtime.run('frame.solve', {'document':doc})
+    assert solve(doc, 'top_seat')['status'] == 'lateral_contact'
+    doc['geometry']['seat_joint_inset'] = 0
     assert solve(doc, 'top_seat')['status'] == 'incomplete'
     doc['geometry']['seat_joint_inset'] = 25
     miter = solve(doc, 'top_seat', template_format='dxf')

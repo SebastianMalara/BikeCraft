@@ -15,6 +15,7 @@ mod stay_plane;
 pub mod steering_animation;
 pub mod tube_bend;
 mod tube_details;
+pub mod tube_editor;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,
@@ -1432,7 +1433,7 @@ fn render(
             m.push_str(r#"<g data-view-part="seat_stays">"#);
             poly(
                 &mut m,
-                &[p(&pts["seat_top"]), rear],
+                &[p(&g["study_proxies"]["seatstays"]["Drive"]["start"]), rear],
                 true,
                 look.color("seat_stays", "#54735e"),
                 16.,
@@ -1759,9 +1760,9 @@ fn render(
     Ok(Drawing::new(format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{boxstr}\" role=\"img\" aria-label=\"{aria}\"{copy}>{title}{grid}{m}</svg>"), bounds[2], bounds[3]))
 }
 fn drawing_grid(bounds: [f64; 4], show_grid: bool) -> String {
-    let [x, y, w, h] = bounds.map(pyfloat);
+    let [x, y, w, h] = bounds;
     if show_grid {
-        format!("<defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"#f7faf6\"/><rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" fill=\"url(#bike-grid)\"/>")
+        format!("<defs><pattern id=\"bike-grid\" width=\"25\" height=\"25\" patternUnits=\"userSpaceOnUse\"><path d=\"M25 0H0V25\" fill=\"none\" stroke=\"#dce6dc\" stroke-width=\"1.5\"/></pattern></defs><rect x=\"{x:.3}\" y=\"{y:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"#f7faf6\"/><rect x=\"{x:.3}\" y=\"{y:.3}\" width=\"{w:.3}\" height=\"{h:.3}\" fill=\"url(#bike-grid)\"/>")
     } else {
         String::new()
     }
@@ -2069,12 +2070,16 @@ fn preview_inner(
         preview["svg"] = json!(svg);
         preview["special_frame"] = resolved;
         // The family SVG replaces the reference drawing in this document format.
+        preview["tube_editor"] = json!({});
         preview["drawing_nodes"] = json!({});
-
         preview["drawing"] = Value::Null;
         preview["metrics"] = metrics;
         preview["reference_frame_controls"] = json!(true);
         component_edit::special_parts(&mut preview);
+        preview["editable_parts"]["seat_tube"] = json!({
+            "nodes":[], "primary":[{"key":"seat_joint_inset","value":base["geometry"]["seat_joint_inset"]}],
+            "context":[], "destination":{"panel":"tubes","field":"field-seat_joint_inset"}
+        });
         return Ok(preview);
     }
     let SolvedDrawing {
@@ -2127,6 +2132,8 @@ fn preview_inner(
     }
     let pose = bikecraft_core::ground::GroundPose::for_geometry(&geometry);
     let nodes = direct_edit::nodes(&doc, &spec, &geometry, view)?;
+    let mut tube_editor = tube_editor::guides(&spec, &geometry, &effective, view);
+
     let plane_pose = stay_plane::family(view).map(|family| stay_plane::pose(&geometry, family));
     let plane_scene = plane_pose.map(|plane| {
         let mut components = resolved.clone();
@@ -2308,7 +2315,22 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["tube_details"] = tube_details::details(&spec, &geometry);
     result["editable_parts"] = editable_parts::index(&doc, &nodes);
+    if tube_editor["hosts"].is_object() {
+        let mut removal = json!({});
+        for id in result["tube_details"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| id)
+        {
+            removal[id] = tube_editor::removal(&doc, id);
+        }
+        tube_editor["removal"] = removal;
+    }
+    result["tube_editor"] = tube_editor;
+
     if let Some(family) = stay_plane::family(view) {
         let rear = &effective["rear_triangle"];
         result[format!("{family}_bends_matched")] = json!(stay_plane::matched(rear, family));
@@ -2347,7 +2369,6 @@ fn preview_inner(
     let component_projection = plane_pose
         .map(|plane| bikecraft_core::ground::GroundPose::from_pitch(plane.pitch - pose.pitch));
     component_edit::handles(&mut result, view, component_projection);
-    result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)
 }

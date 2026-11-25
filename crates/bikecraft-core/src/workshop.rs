@@ -194,9 +194,9 @@ fn fixture(
     Ok((positions, values))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Cut {
-    joint: &'static str,
+    joint: String,
     status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     flange_status: Option<String>,
@@ -206,7 +206,7 @@ struct Cut {
 }
 
 impl Cut {
-    fn modeled(joint: &'static str, report: &Value) -> CoreResult<Self> {
+    fn modeled(joint: &str, report: &Value) -> CoreResult<Self> {
         let max_entry_mm = report["samples"]
             .as_array()
             .ok_or_else(|| CoreError::geometry("Missing miter samples"))?
@@ -224,7 +224,7 @@ impl Cut {
                 .map_err(|_| CoreError::geometry("Invalid miter depth range"))
         };
         Ok(Self {
-            joint,
+            joint: joint.into(),
             status: report["status"].as_str().unwrap_or("incomplete").into(),
             flange_status: report["target"]["flange_sector"]["status"]
                 .as_str()
@@ -237,7 +237,7 @@ impl Cut {
 
     fn unsupported(joint: &'static str) -> Self {
         Self {
-            joint,
+            joint: joint.into(),
             status: "unsupported_profile".into(),
             flange_status: None,
             outer_depth_mm: None,
@@ -247,7 +247,7 @@ impl Cut {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Finished {
     pointwise_span_mm: [f64; 2],
     axial_envelope_mm: f64,
@@ -461,16 +461,186 @@ fn front_members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
     Ok(members)
 }
 
+fn fitted_ends(
+    spec: &FrameSpec,
+    frame: &Value,
+    id: &str,
+    length: f64,
+) -> CoreResult<(Vec<Cut>, Finished, f64)> {
+    let mut cuts = Vec::new();
+    let mut reports = Vec::new();
+    for end in ["start", "end"] {
+        let joint = format!("extra:{id}:{end}");
+        let report =
+            miters::study_resolved(spec, frame, &joint, None, false, Default::default(), false)?;
+        cuts.push(Cut::modeled(&joint, &report)?);
+        reports.push(report);
+    }
+    let span = finished(length, &cuts, &reports[0], &reports[1]).ok_or_else(|| {
+        CoreError::geometry(format!(
+            "{id}: incomplete or intersecting miters; move the attachment farther inside the host"
+        ))
+    })?;
+    // Independent end cuts must leave an intact cross-section between them.
+    if cuts
+        .iter()
+        .map(|c| c.outer_depth_mm.unwrap()[1].max(c.inner_depth_mm.unwrap()[1]))
+        .sum::<f64>()
+        >= length
+    {
+        return Err(CoreError::geometry(format!("{id}: overlapping end cuts")));
+    }
+    let removed = reports
+        .iter()
+        .map(|r| r["estimated_removed_mm3"].as_f64().unwrap())
+        .sum();
+    Ok((cuts, span, removed))
+}
+
+/// Lower clearance bound from the straight stock to other modeled straight members.
+fn member_clearances(spec: &FrameSpec, frame: &Value, tube: &Value) -> Vec<Value> {
+    let a = vector(&tube["start"]).expect("resolved start");
+    let v = sub(vector(&tube["end"]).expect("resolved end"), a);
+    let radius = tube["diameter_mm"].as_f64().unwrap() / 2.;
+    let mut rows = vec![];
+    for host in [
+        "top_tube",
+        "down_tube",
+        "seat_tube",
+        "bb_shell",
+        "head_tube",
+        "rear_chain_left",
+        "rear_chain_drive",
+        "rear_seat_left",
+        "rear_seat_drive",
+    ]
+    .into_iter()
+    .chain(
+        frame["extra_tubes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t["id"].as_str()),
+    ) {
+        if ["id", "start_host", "end_host"]
+            .iter()
+            .any(|key| tube[key] == host)
+        {
+            continue;
+        }
+        let Some((b, end, diameters)) = miters::extra_host_envelope(spec, frame, host) else {
+            continue;
+        };
+        let w = sub(end, b);
+        // Closest points on two finite segments are either at an endpoint or at the
+        // common perpendicular of their infinite lines when both stations lie inside.
+        let to_segment = |point, start, direction| {
+            let delta = sub(point, start);
+            norm(sub(
+                delta,
+                scale(
+                    direction,
+                    (dot(delta, direction) / dot(direction, direction)).clamp(0., 1.),
+                ),
+            ))
+        };
+        let mut distance = to_segment(a, b, w)
+            .min(to_segment(add(a, v), b, w))
+            .min(to_segment(b, a, v))
+            .min(to_segment(end, a, v));
+        let normal = geometry::cross(v, w);
+        let denom = dot(normal, normal);
+        if denom > 1e-12 {
+            let delta = sub(b, a);
+            let s = dot(geometry::cross(delta, w), normal) / denom;
+            let t = dot(geometry::cross(delta, v), normal) / denom;
+            if (0. ..=1.).contains(&s) && (0. ..=1.).contains(&t) {
+                distance = distance.min(norm(sub(add(a, scale(v, s)), add(b, scale(w, t)))));
+            }
+        }
+        let clearance = distance - radius - diameters[0].max(diameters[1]) / 2.;
+        rows.push(json!({"target_id":host,"lower_mm":clearance,"status":if clearance>EPS {"clear"}else{"possible_contact"}}));
+    }
+    rows
+}
+
+pub(crate) fn finish_members(spec: &FrameSpec, frame: &mut Value) -> CoreResult<()> {
+    for i in 0..frame["extra_tubes"].as_array().map_or(0, Vec::len) {
+        let t = &frame["extra_tubes"][i];
+        let density = match t["material"].as_str() {
+            Some("steel") => 7.85,
+            Some("aluminium") => 2.70,
+            Some("titanium") => 4.51,
+            _ => continue,
+        };
+        let (cuts, span, removed) = fitted_ends(
+            spec,
+            frame,
+            t["id"].as_str().unwrap(),
+            t["length_mm"].as_f64().unwrap(),
+        )?;
+        let volume = t["volume_mm3"].as_f64().unwrap() - removed;
+        let clearances = member_clearances(spec, frame, t);
+        frame["extra_tubes"][i]["member_clearances"] = json!(clearances);
+        frame["extra_tubes"][i]["fabrication"] = json!({"cuts":cuts,"finished":span,
+            "estimated_mass_g":volume*density/1000., "assumed_density_g_cm3":density});
+    }
+    // A previously fitted host has no complete cylindrical surface inside its end cuts.
+    // Bound the new joint footprint on that host before accepting either tube.
+    let tubes = frame["extra_tubes"].as_array().expect("resolved members");
+    for tube in tubes.iter().filter(|t| t["fabrication"].is_object()) {
+        let axis = unit(sub(vector(&tube["end"])?, vector(&tube["start"])?))?;
+        for end in ["start", "end"] {
+            let host_id = &tube[format!("{end}_host")];
+            let Some(host) = tubes
+                .iter()
+                .find(|h| h["id"] == *host_id && h["fabrication"].is_object())
+            else {
+                continue;
+            };
+            let origin = vector(&host["start"])?;
+            let host_axis = unit(sub(vector(&host["end"])?, origin))?;
+            let sine = norm(geometry::cross(axis, host_axis));
+            let radius_sum = (tube["diameter_mm"].as_f64().unwrap()
+                + host["diameter_mm"].as_f64().unwrap())
+                / 2.;
+            let margin = radius_sum / sine;
+            let station = dot(sub(vector(&tube[end])?, origin), host_axis);
+            let depth = |i: usize| {
+                let c = &host["fabrication"]["cuts"][i];
+                c["outer_depth_mm"][1]
+                    .as_f64()
+                    .unwrap()
+                    .max(c["inner_depth_mm"][1].as_f64().unwrap())
+            };
+            if station - margin <= depth(0)
+                || station + margin >= host["length_mm"].as_f64().unwrap() - depth(1)
+            {
+                return Err(CoreError::geometry(format!(
+                    "Attachment overlaps the fitted end of {host_id}"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
     let mut rows = front_members(spec, frame)?;
     for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
         let length = tube["length_mm"].as_f64().unwrap();
-        rows.push(Member::new(
-            format!("extra_tube_{}", tube["id"].as_str().unwrap()),
-            "study_geometry",
-            length,
-            length,
-        ));
+        let id = tube["id"].as_str().unwrap();
+        let mut row = Member::new(format!("extra_tube_{id}"), "study_geometry", length, length);
+        if !tube["material"].is_null() {
+            row.stock.code = tube["material"].as_str().map(str::to_owned);
+            row.cuts =
+                serde_json::from_value(tube["fabrication"]["cuts"].clone()).expect("resolved cuts");
+            row.finished = Some(
+                serde_json::from_value(tube["fabrication"]["finished"].clone())
+                    .expect("resolved finished length"),
+            );
+        }
+        rows.push(row);
     }
     let seat = &frame["tubing"]["seat_tube"];
     let seat_row = if spec.tube_overrides.contains_key("seat_tube") {

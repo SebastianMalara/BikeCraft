@@ -25,6 +25,9 @@ def selection(value):
 
 
 def apply_to_plan(plan, document, joints, command):
+    fitted = [f"extra:{tube['id']}:{end}" for tube in plan['geometry'].get('extra_tubes', ())
+              if tube.get('material') for end in ('start', 'end')]
+    joints = [*joints, *fitted]
     if not joints:
         return
     cuts = {}
@@ -45,6 +48,8 @@ def apply_to_plan(plan, document, joints, command):
         bridge = scope in ('bridge_start', 'bridge_end')
         rear = bridge or scope in ('start_segment','end_segment')
         role = 'rear_' + source['role'] if rear else source['role']
+        if joint.startswith('extra:'):
+            role = role.replace('-', '_')
         station = 0.
         if bridge:
             rear_geometry = plan['geometry']['rear_triangle']
@@ -89,7 +94,7 @@ def apply_to_plan(plan, document, joints, command):
         targets = overlap.get('active_targets', ['target'])
         cutters = []
         for key in targets:
-            name = 'miter_' + joint
+            name = 'miter_' + joint.replace(':', '_').replace('-', '_')
             if key == 'additional_target':
                 name += '_seat'
             cutters.append(append_cutter(plan, command, name, {**source, "role":role}, report[key]))

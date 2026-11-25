@@ -1,4 +1,4 @@
-import {bindMessage,bindAriaLabel,text} from './i18n.js';
+import {bindMessage,bindAriaLabel} from './i18n.js';
 
 // Both entry points consume project.special_frame.catalog; no family/variant
 // templates or capability decisions are duplicated in this UI.
@@ -6,13 +6,13 @@ export function bindSpecialFrames({root,current,load,commit,edit,openCargo}) {
   let catalog=null,ready=false,busy=false,loading=false;
   const cards=[];
   const heading=document.createElement('h3');bindMessage(heading,'special.catalog.title');
-  const help=document.createElement('p');bindMessage(help,'special.catalog.replace');
+  const help=document.createElement('p');bindMessage(help,'frame.typeHelp');
   const status=document.createElement('p');status.setAttribute('role','status');
   root.append(heading,help,status);
   function sync(){
-    const doc=current(),locked=doc?.constraints?.frame_locked || doc?.constraints?.locked_fields?.length;
+    const doc=current();
     for(const card of cards){
-      const reason=!card.family.apply ? card.family.description_key : doc?.assembly_version ? 'special.catalog.assembly' : locked ? 'special.catalog.locked' : null;
+      const reason=!card.family.apply ? card.family.description_key : null;
       card.open.disabled=!ready||busy||Boolean(doc?.special_frame && doc.special_frame.family!==card.family.id);
       card.apply.disabled=!ready||busy||Boolean(reason);card.select.disabled=!ready||busy||!card.family.apply;
       card.reason.hidden=!reason;if(reason)bindMessage(card.reason,reason);
@@ -40,13 +40,13 @@ export function bindSpecialFrames({root,current,load,commit,edit,openCargo}) {
       open.addEventListener('click',()=>edit(family.id));
       apply.addEventListener('click',async()=>{if(!ready||busy||apply.disabled)return;const snapshot=current(),variant=select.value;
         if(family.cargo_presets||family.launch_fields){
-          openCargo(family,variant,(configuration,report)=>commit({family:family.id,variant,configuration,name:text(family.label_key)},snapshot,report));
+          openCargo(family,variant,(configuration,report)=>commit({family:family.id,variant,configuration},snapshot,report));
           return;
         }
         busy=true;sync();try{
         const ok=await commit({family:family.id,variant},snapshot,error=>{status.textContent=error.message;});
         if(ok)bindMessage(status,'special.catalog.applied');
-      }finally{busy=false;sync();}});
+      }catch(error){status.textContent=error.message;}finally{busy=false;sync();if(document.activeElement===document.body)apply.focus();}});
       card.append(h,select,apply,open,reason);root.append(card);cards.push({family,select,apply,reason,open});
     }
     sync();

@@ -122,6 +122,86 @@ pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
     Ok(sub(cap, scale(unit(tangent)?, spec.seat_joint_inset)))
 }
 
+/// The cargo rider member is material topology. Keep its saved attachment below
+/// the collar, preserving lower or manually repositioned attachment stations.
+pub(crate) fn follow_cargo_clamp(g: &mut Value, previous: Option<&Value>) {
+    if !g["front_cargo"].is_object() && !g["longtail"].is_object() {
+        return;
+    }
+    let station = |g: &Value| -> Option<f64> {
+        Some(1. - g["seat_joint_inset"].as_f64()? / g["seat_length"].as_f64()?)
+    };
+    let Some(limit) = station(g) else {
+        return;
+    };
+    if let Some(stays) = g
+        .get_mut("rear_triangle")
+        .and_then(|r| r.get_mut("stays"))
+        .and_then(Value::as_object_mut)
+    {
+        for (key, stay) in stays {
+            let host = &mut stay["start_host"];
+            if key.starts_with("seat_")
+                && host["tube"] == "seat_tube"
+                && host["fraction"].as_f64().is_some_and(|v| v > limit)
+            {
+                host["fraction"] = json!(limit);
+            }
+        }
+    }
+    let old = previous.and_then(station);
+    if let Some(tubes) = g
+        .get_mut("topology")
+        .and_then(|t| t.get_mut("extra_tubes"))
+        .and_then(Value::as_array_mut)
+    {
+        for tube in tubes {
+            for end in ["start", "end"] {
+                if tube[end]["tube"] != "seat_tube" {
+                    continue;
+                }
+                if let Some(fraction) = tube[end]["fraction"].as_f64() {
+                    if fraction > limit || old.is_some_and(|v| (fraction - v).abs() < 1e-9) {
+                        tube[end]["fraction"] = json!(limit);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// When a clamp allowance is introduced or edited, move only conflicting
+/// seatstay attachments. Store the adjusted attachment in the document so CAD,
+/// host fractions, the drawing and subsequent edits all see the same joint.
+pub(crate) fn reserve_seat_stays(spec: &mut FrameSpec) -> CoreResult<()> {
+    if spec.rear_triangle.is_none()
+        || spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube)
+        || spec.seat_joint_inset == 0.
+    {
+        return Ok(());
+    }
+    let (_, axis) = seat_fit_datum(spec)?;
+    for (key, stay) in &mut spec.rear_triangle.as_mut().unwrap().stays {
+        if !key.starts_with("seat_") {
+            continue;
+        }
+        if let Some(host) = &mut stay.start_host {
+            if host.tube == "seat_tube" {
+                // The chord is a lower bound on developed length for a bent host.
+                host.fraction = host
+                    .fraction
+                    .min(1. - spec.seat_joint_inset / spec.seat_length);
+            }
+        } else {
+            let excess = spec.seat_joint_inset + dot(stay.start_offset_mm, axis);
+            if excess > 1e-8 {
+                stay.start_offset_mm = sub(stay.start_offset_mm, scale(axis, excess));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     solve_with_seat_policy(spec, resources, false)
 }
@@ -315,7 +395,7 @@ fn solve_with_seat_policy(
     for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
         seatstays.insert(
             side.into(),
-            json!({"start": [st[0]+5., sign*spec.seat_od/2., st[2]-20.],
+            json!({"start": [top_seat[0], sign*spec.seat_od/2., top_seat[2]],
             "end": [rear[0], sign*spec.rear_old/2., rear[2]], "od":16., "wall":0.8}),
         );
     }
@@ -383,8 +463,65 @@ fn solve_with_seat_policy(
     if let Some(topology) = &spec.topology {
         if !topology.extra_tubes.is_empty() {
             result["extra_tubes"] = json!(topology.resolve(&result, spec)?);
+            crate::workshop::finish_members(spec, &mut result)?;
         }
     }
+    // Estimate exposed shaft above the outer envelope where each member meets
+    // the seat axis. Include both sides: declared stays may be asymmetric.
+    let mut clearance = f64::INFINITY;
+    let mut measure = |start: P, tangent: P, diameter: f64| -> CoreResult<()> {
+        let sine = norm(cross(fit_axis, unit(tangent)?));
+        let envelope = diameter / (2. * sine.max(1e-9));
+        clearance = clearance.min(dot(sub(st, start), fit_axis) - envelope);
+        Ok(())
+    };
+    if spec.has_top_tube() {
+        let tube = &result["tubes"]["top_tube"];
+        let custom = &result["tubing"]["top_tube"]["sections"][0];
+        let tangent = if custom.is_object() {
+            crate::interfaces::vector(&custom["tangent"])?
+        } else {
+            sub(top, top_seat)
+        };
+        measure(top_seat, tangent, tube["stock"]["od"].as_f64().unwrap())?;
+    }
+    for (role, side) in [("seat_left", "Left"), ("seat_drive", "Drive")] {
+        let stay = &result["rear_triangle"]["stays"][role];
+        if stay.is_object() {
+            let start = crate::interfaces::vector(&stay["start_mm"])?;
+            let section = &stay["sections"][0];
+            measure(
+                start,
+                crate::interfaces::vector(&section["tangent"])?,
+                stay["diameter_mm"].as_f64().unwrap(),
+            )?;
+        } else {
+            let stay = &result["study_proxies"]["seatstays"][side];
+            let start = crate::interfaces::vector(&stay["start"])?;
+            measure(
+                start,
+                sub(crate::interfaces::vector(&stay["end"])?, start),
+                16.,
+            )?;
+        }
+    }
+    if let Some(topology) = spec
+        .topology
+        .as_ref()
+        .filter(|_| spec.front_cargo.is_some() || spec.longtail.is_some())
+    {
+        for (i, a, b) in topology.seat_connections() {
+            let member = &result["extra_tubes"][i];
+            let start = crate::interfaces::vector(&member[a])?;
+            measure(
+                start,
+                sub(crate::interfaces::vector(&member[b])?, start),
+                member["diameter_mm"].as_f64().unwrap(),
+            )?;
+        }
+    }
+    result["seat_clamp"] = json!({"clearance_mm":clearance,"minimum_mm":15.,
+        "insufficient":clearance < 15.});
     crate::longtail::validate_project_clearance(spec, &result)?;
     result["ground_points"] = Value::Object(
         result["points"]

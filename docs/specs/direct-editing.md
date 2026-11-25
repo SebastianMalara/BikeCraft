@@ -64,3 +64,25 @@ Il core assegna a ogni parte disegnata un ID e aggiunge `component: true` alla s
 La maniglia `component/<parte>/<campo>` contiene il punto risolto, la chiave e l’ID della parte. Per esempio, la lunghezza dell’attacco si trascina dal morsetto, il diametro del cerchio dal bordo e l’interasse della borraccia dal secondo attacco. La larghezza del manubrio si trascina nella vista cockpit. Le quote che si sovrappongono hanno bersagli distinti collegati al riferimento. Le frecce variano di un millimetro, un grado o un dente. Il campo numerico permette anche i decimali. In ogni proiezione la scheda conserva i campi utilizzabili anche quando manca una direzione naturale per trascinarli.
 
 Il worker inoltra i valori esatti a `studio.component_edit` e i gesti a `studio.move_node`. Entrambi risolvono il documento con le transazioni dei pannelli. Ogni movimento riparte dal documento iniziale del gesto. Al rilascio Studio memorizza un solo passo. Gli ID di attacchi, guide e percorsi individuano l’istanza. Gli indici di corone e pignoni individuano la riga della trasmissione anche quando si modifica un rapporto diverso da quello innestato. Il test Rust `component_edit::tests` e lo smoke Playwright `scripts/studio_component_edit_smoke.cjs` esercitano questo contratto.
+
+## Aggiunta ed eliminazione dei tubi dal disegno (incremento d)
+
+In modalità di modifica, **Aggiungi tubo** accetta due estremi in successione. Avvicinando il puntatore a una guida si vede l’aggancio; dopo il primo estremo si vede anche il segmento provvisorio. Con il tocco si indica direttamente il punto. Da tastiera si può scegliere un nodo, oppure un membro e la sua percentuale, e confermare ciascun estremo. Esc annulla la scelta in corso. Il core proietta le guide nella posa a terra della vista laterale o nel piano dei foderi attivo e conserva gli estremi nel riferimento locale del telaio.
+
+Il tubo compare nella scheda della parte con i dati di fabbricazione. **Modifica nella scheda** porta al membro selezionato in Topologia, dove si cambiano diametro, parete e materiale. Le maniglie dei suoi estremi seguono il contratto della parte. Il tubo nasce in acciaio, tondo diritto, Ø 16 × 0,9 mm oppure Ø 12 × 0,8 mm per un rinforzo sul carro. La stazione rimane associata all’ospite anche dopo una modifica della geometria.
+
+**Elimina tubo** e il tasto Canc operano sulla selezione. Per un membro strutturale Studio chiede conferma e indica i riferimenti che ne dipendono. Il core rifiuta la rimozione di un membro obbligatorio, generato dalla famiglia o ancora referenziato. Per rimuovere un ospite occorre prima spostare o rimuovere i suoi dipendenti. Ogni operazione accettata produce un solo passo in Annulla/Ripristina; una scelta incompleta, un blocco o una giunzione impossibile conserva il progetto precedente.
+
+| Dove | Disponibilità |
+|---|---|
+| Telaio ordinario, aperto, mixte, ramificato e longtail | Laterale e pianta. Agganci su ospiti fisici tondi rettilinei a diametro costante o a conicità lineare supportata, compresi i foderi dichiarati compatibili. Un nodo condiviso richiede una superficie reale sulla quale completare la sgolatura. |
+| Stazione vicina a una testa o su un tubo già sgolato | Il core controlla che l’impronta completa ricada sul materiale disponibile e rifiuta un taglio parziale. |
+| Riferimenti d’asse isolati, tratti curvi, sezioni ovali | Il disegno offre i soli agganci per cui il core può costruire entrambe le sgolature. |
+| Cargo anteriore long-john e wheel-deck | Comando disabilitato. Il modello di fabbricazione dell’editor non risolve gli innesti del rinvio di sterzo. |
+| Studio tandem, altri grafi di studio e vista cockpit | Comando disabilitato quando il disegno non offre la topologia fabbricabile del progetto. |
+
+Il controllo di fabbricazione campiona 720 generatrici. In scheda la lunghezza finita è l’estensione lungo l’asse dopo entrambe le sgolature. La distanza fra i punti d’innesto è una misura distinta. Il documento alimenta disegno, massa, distinta e percorsi di sgolatura, controlli geometrici, SolidCraft e STEP. Le luci e le interferenze riportate sono controlli sugli inviluppi dei componenti modellati. La massa è calcolata dalla geometria e dalla densità nominale del materiale.
+
+La prova dei gesti è in `scripts/studio_drawing_tubes_smoke.cjs`. Le transazioni sono esercitate in `crates/bikecraft-presentation/src/tube_editor.rs`; la riapertura degli output è provata in `tests/test_drawing_tubes_cad.py`.
+
+Per il modello 3D, il percorso verificato è **Risultati 3D → SolidCraft** con riapertura del nativo e dello STEP, oppure STEP diretto OCP sugli assiemi supportati da quel backend. Il nativo FreeCAD comprende il tubo. Con FreeCAD 1.1.4 il suo esportatore STEP separato può rifiutare la riapertura del profilo di sgolatura al controllo avanzato delle curve sulle superfici. In quel caso l’esportatore termina con errore; il progetto può produrre lo STEP dal percorso SolidCraft.

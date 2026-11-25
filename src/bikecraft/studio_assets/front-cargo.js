@@ -5,7 +5,7 @@ const fields = ['deck_length_mm', 'deck_height_mm', 'front_bsd', 'head_angle', '
 
 // Render silhouettes from the very same solved member ends used by the main drawing.
 function draw(svg, result) {
-  const {points, members, inputs} = result.front_cargo;
+  const {points, members, inputs, seat_stay} = result.front_cargo;
   const g = result.document.geometry;
   const rear = points.rear_axle, front = points.front_axle;
   const rr = g.rear_bsd / 2 + g.rear_tire_height, rf = g.front_bsd / 2 + g.front_tire_height;
@@ -29,7 +29,7 @@ function draw(svg, result) {
   frame.classList.add('cargo-frame');
   wheels.setAttribute('fill-rule','evenodd');
   wheels.setAttribute('d',ring(rear,rr,2.6)+ring(front,rf,2.6));
-  const standard=[[rear,points.seat_top,18],[rear,points.bb,22],[points.bb,points.seat_top,g.seat_od],
+  const standard=[[seat_stay.end_mm,seat_stay.start_mm,seat_stay.diameter_mm],[rear,points.bb,22],[points.bb,points.seat_top,g.seat_od],
     [points.head_top,points.head_bottom,g.head_od],[points.fork_crown,front,25]];
   frame.setAttribute('d',[...standard,...members.map(m=>[m.start,m.end,m.diameter_mm])].map(args=>tube(...args)).join(' '));
   const rail=members.find(m=>m.id==='deck-rail-left'), left=x(rail.start)-15*scale, right=x(rail.end)+15*scale;

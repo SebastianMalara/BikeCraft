@@ -208,6 +208,12 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     original = document.geometry.model_dump()
     geometry = data['geometry']
     geometry.update(changes)
+    if {'seat_joint_inset', 'seat_length'} & changes.keys() and 'topology' not in changes:
+        from .geometry import follow_cargo_clamp
+        follow_cargo_clamp(geometry, original)
+    if 'seat_joint_inset' in changes and 'rear_triangle' not in changes and geometry.get('rear_triangle'):
+        from .geometry import reserve_seat_stays
+        geometry['rear_triangle'] = reserve_seat_stays(FrameSpec.model_validate(geometry)).model_dump(mode='json')
     if 'rear_triangle' in changes:
         geometry['rear_triangle'] = deepcopy(changes['rear_triangle'])
     slider_only_locked=False
@@ -345,8 +351,6 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     # Canonicalize numerical roundoff so reopening and changing modes preserves evidence.
     if geometry.get('tube_overrides') == {}:
         geometry.pop('tube_overrides', None)
-    if geometry.get('seat_joint_inset') == 0:
-        geometry.pop('seat_joint_inset')
     if geometry.get('topology') is None:
         geometry.pop('topology', None)
     for key in ('seat_sleeve', 'seat_sleeve_lower'):

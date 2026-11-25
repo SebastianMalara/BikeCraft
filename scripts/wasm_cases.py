@@ -75,6 +75,12 @@ def main():
             add(label+'-reopen','document.normalize',{'document':doc})
             add(label+'-resolve','project.special_frame.resolve',{'document':doc})
             if family['id'] in ('long_john', 'wheel_deck'):
+                add(label+'-cargo-reference-edit', 'project.geometry', {'document':doc,'changes':{'reach':420}})
+                add(label+'-cargo-reference-solve', 'frame.solve', {'document':doc})
+            elif family['id'] != 'longtail':
+                add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+                add(label+'-no-reference-solve','frame.solve',{'document':doc})
+            if family['id'] in ('long_john', 'wheel_deck'):
                 if doc['geometry']['front_cargo']['family'] != family['id']:
                     raise RuntimeError('Expected a material front cargo frame: ' + label)
                 add(label+'-reach-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
@@ -1937,7 +1943,7 @@ def main():
         raise RuntimeError('Suspension axial compression, ground contact or validation witness failed')
     for label, compression in [('extension', 0), ('bottom-out', 100)]:
         edited_suspension = by_label['suspension-' + label]['result']['document']
-        if (edited_suspension['frame'] != suspension['frame']
+        if (edited_suspension['frame'] != load_project(suspension).model_dump(mode='json')['frame']
                 or edited_suspension['front_end']['suspension']['compression_mm'] != compression):
             raise RuntimeError('Suspension endpoint edits must preserve the extended frame')
     if 'suspension' in by_label['suspension-rigid']['result']['document']['front_end']:
@@ -2021,7 +2027,7 @@ def main():
             if not native:
                 # Direct-edit metadata and the review report are produced by the Rust presenter.
                 # Keep the independent Python reference for geometry and SVG.
-                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'project_review'):
+                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review'):
                     expected[key] = production[key]
                 if view == 'top':
                     for key in ('chain_bends_matched', 'chain_out_of_plane'):
@@ -2031,6 +2037,11 @@ def main():
                         expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
+    fitted = json.loads((ROOT / 'examples/braced-diamond-study.json').read_text())
+    fitted['topology']['extra_tubes'][0]['material'] = 'steel'
+    for view in ('side', 'top'):
+        previews.append({'label':'drawing-fitted-tube-'+view,'document':fitted,'view':view,
+                         'reference':native_preview(fitted,view),'reference_engine':'rust-native'})
     for label,document in special_documents.items():
         previews.append({'label':label+'-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'),'reference_engine':'rust-native'})

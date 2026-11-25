@@ -212,7 +212,7 @@ def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, 
     if 'down_tube' in geometry['tubes']:
         paths.insert(1, ('down',[p['bb'],p['down_head_joint']]))
     if include_rear:
-        paths.extend([('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[p['seat_top'],p['rear_axle']])])
+        paths.extend([('chainstay',[p['bb'],p['rear_axle']]),('seatstay',[proxies['seatstays']['Drive'][key] for key in ('start','end')])])
     if 'top_tube' in geometry['tubes']:
         paths.insert(1, ('top', [geometry['tubes']['top_tube']['start'], p['top_head_joint']]))
     paths.extend((extra_tube_name(tube), [tube['start'], tube['end']]) for tube in geometry.get('extra_tubes', []))

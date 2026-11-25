@@ -547,7 +547,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             tube_extents.extend(rear_projection())
         else:
             markup.append('<g data-view-part="seat_stays">')
-            polyline([points["seat_top"], rear], "#54735e", 16)
+            polyline([geometry["study_proxies"]["seatstays"]["Drive"]["start"], rear], "#54735e", 16)
             markup.append('</g><g data-view-part="chain_stays">')
             polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
             markup.append("</g>")
@@ -663,8 +663,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             '<defs><pattern id="bike-grid" width="25" height="25" patternUnits="userSpaceOnUse">'
             '<path d="M25 0H0V25" fill="none" stroke="#dce6dc" stroke-width="1.5"/>'
             '</pattern></defs>'
-            f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="#f7faf6"/>'
-            f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="url(#bike-grid)"/>'
+            f'<rect x="{bounds[0]:.3f}" y="{bounds[1]:.3f}" width="{bounds[2]:.3f}" height="{bounds[3]:.3f}" fill="#f7faf6"/>'
+            f'<rect x="{bounds[0]:.3f}" y="{bounds[1]:.3f}" width="{bounds[2]:.3f}" height="{bounds[3]:.3f}" fill="url(#bike-grid)"/>'
             + "".join(markup) + '</svg>')
 
 

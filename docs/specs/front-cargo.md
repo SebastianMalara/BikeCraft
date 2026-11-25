@@ -24,6 +24,8 @@ Nel documento, `geometry.front_cargo` identifica famiglia e variante iniziale. I
 | Power unit | Studio di carcassa, attacchi e uscita motrice. | Sottogruppo meccanico. |
 | Pieghevole | Voce disabilitata nel wizard. | Manca un modello delle cerniere e della piega. |
 
+In Topologia le due famiglie materiali usano la stessa conferma di sostituzione e lo stesso Annulla dei telai ordinari. Le quote dell’avantreno provengono dalla maschera cargo. La quota C del tubo sella riserva il tratto per il collarino anche sopra i membri del triangolo del ciclista. Gli innesti già più bassi conservano la loro posizione.
+
 ### Passaggio dal rinvio neutro al CAD
 
 Le aste e le leve dei due cargo hanno estremi di mezzeria in posa neutra. Per la build servono l’asse di rotazione del piantone di comando e quello della forcella, la posizione e l’orientamento dei perni a entrambe le estremità del tirante, il tipo di articolazione e i suoi limiti angolari. Occorre distinguere i corpi fissi dalle leve solidali ai due alberi e dal tirante mobile. Restano da definire sedi, boccole e giochi assiali e radiali. Con questi dati si potranno chiudere la catena cinematica e verificare corsa e interferenze con trave, pianale e pneumatico prima del confronto fra CAD, STEP e disegno.
