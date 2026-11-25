@@ -342,7 +342,7 @@ async function waitProjectOpened(page, count) {
     if (window.__projectPreviews.length <= previous) return false;
     const pitch = window.__projectPreviews.at(-1).metrics.pitch;
     const angle = new Intl.NumberFormat('it-IT', {maximumFractionDigits:1}).format(pitch);
-    const expected = Math.abs(pitch) > 0.001
+    const expected = Math.abs(pitch) >= 0.05
       ? `Progetto aperto. Posa su entrambe le ruote, inclinazione ${angle}°.` : 'Progetto aperto.';
     const status = document.querySelector('#status');
     return !status.classList.contains('error') && status.textContent === expected;
