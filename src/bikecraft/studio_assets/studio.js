@@ -3972,7 +3972,7 @@ function syncProjectChecks(result, reset) {
   }));
 }
 
-function render(result, resetInputs) {
+function render(result, resetInputs, originalDrawing) {
   const previousControls = lastResult && {...lastResult.controls, ...lastResult.ground_controls};
   clearInvalidControls();
   documentState = result.document;
@@ -3999,10 +3999,16 @@ function render(result, resetInputs) {
     height:decimal(result.ground.bb_height_mm),
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
-  drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
-  drawingHandles.mount(result);
-  translateDrawing(drawing.querySelector("svg"));
-  drawingView.render(renderedView, resetInputs);
+  if (originalDrawing) {
+    // The camera and handle layout still belong to this last committed SVG.
+    // A drag preview only replaced the visible element.
+    drawing.replaceChildren(originalDrawing);
+  } else {
+    drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+    drawingHandles.mount(result);
+    translateDrawing(drawing.querySelector("svg"));
+    drawingView.render(renderedView, resetInputs);
+  }
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
@@ -5654,7 +5660,7 @@ const drawingHandles = bindDrawingHandles({
     syncControls(); status({id:"geometry.edited"});
     if (anchor) drawingView.placeOriginAt(anchor,scale);
   },
-  restore(result) { render(result,false); syncControls(); },
+  restore(result, originalDrawing) { render(result,false,originalDrawing); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
   status, label:fieldLabel,
 });

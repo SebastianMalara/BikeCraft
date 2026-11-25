@@ -106,7 +106,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       const original = g.transform.inverse();
       const anchor = g.side ? new DOMPoint(...originOffset(g,result)).matrixTransform(original) : null;
       commit(result,anchor,original.a);
-    } else restore(g.base);
+    } else restore(g.base, g.originalDrawing);
     if (message) status(message,true);
     if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
   }
@@ -173,7 +173,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (!info) return;
     const svg=node.ownerSVGElement;
     const transform=svg.getScreenCTM().inverse(), box=svg.viewBox.baseVal;
-    const g={base,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy,motionNode:info.motion_node ?? node.dataset.drag};
+    const g={base,originalDrawing:svg,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy,motionNode:info.motion_node ?? node.dataset.drag};
     gesture=g; busy(true);
     if (event.pointerId != null) {
       g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);
