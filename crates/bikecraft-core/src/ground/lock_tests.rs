@@ -261,6 +261,15 @@ fn locked_head_coordinates_with_alternate_front_drivers() {
                 let out = assembly::apply_geometry(&doc, &tx, &res).unwrap_or_else(|e| {
                     panic!("{mode}, lock {lock}, edit {edited}: {}", e.message)
                 });
+                assert_eq!(out["wheels"], doc["wheels"]);
+                assert_eq!(out["front_end"], doc["front_end"]);
+                for key in ["fork_length", "fork_offset", "lower_headset_stack"] {
+                    assert_eq!(
+                        frame(&out)["geometry"][key],
+                        frame(&doc)["geometry"][key],
+                        "{mode}: {key}"
+                    );
+                }
                 let actual = measure(&out, &res).unwrap();
                 assert!(
                     (reading(&out, &actual, edited) - target).abs() < 1e-7,

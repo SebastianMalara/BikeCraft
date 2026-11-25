@@ -31,7 +31,15 @@ def test_all_project_factories_start_level():
         stock = core.run('project.new', {'preset': preset['id']})['document']
         python_stock = create_project(preset['id']).model_dump(mode='json')
         assert python_stock['geometry'] == stock['geometry']
-        assert abs(frame_pitch(stock)) < MAX_STOCK_PITCH, preset['id']
+        solved = core.run('frame.solve', {'document': stock})
+        assert abs(solved['ground_pitch_deg']) < MAX_STOCK_PITCH, preset['id']
+        g = stock['geometry']
+        top = solved['ground_points']['head_top']
+        for value, key in ((top[0], 'reach'), (top[2], 'stack'),
+                           (solved['ground_points']['rear_axle'][2], 'bb_drop')):
+            assert round(value, 1) == g[key], (preset['id'], key)
+        for key in ('head_angle', 'seat_angle'):
+            assert round((g[key] - solved['ground_pitch_deg']) * 2) / 2 == g[key]
 
 
 def test_every_applicable_family_and_variant_starts_level():
@@ -41,6 +49,12 @@ def test_every_applicable_family_and_variant_starts_level():
             continue
         for variant in family['variants']:
             result = core.run('project.special_frame.apply', {'family': family['id'], 'variant': variant})
+            if family.get('cargo_presets'):
+                for preset in family['cargo_presets']:
+                    cargo = core.run('project.special_frame.apply', {
+                        'family': family['id'], 'variant': variant, 'configuration': preset['inputs']})
+                    assert abs(frame_pitch(cargo['document'])) < 1e-9, (family['id'], variant, preset)
+                continue
             if family['id'] == 'longtail':
                 assert abs(frame_pitch(result['document'])) < MAX_STOCK_PITCH, variant
                 continue

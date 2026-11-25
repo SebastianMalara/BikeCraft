@@ -50,8 +50,8 @@ def test_every_minivelo_default_passes_full_crank_and_pedal_sweep(wheel, topolog
 @pytest.mark.parametrize('wheel,old_height,old_pedal', [(406,165.016905008,-14.299461009), (451,187.516905008,8.200538991)])
 def test_old_wheel_only_defaults_fail_the_offering_floor(wheel, old_height, old_pedal):
     old = core.run('project.new', {'preset':'blank'})['document']
-    # The original wheel-only preset used the 400 mm fork from the historical blank.
-    old = core.run('project.geometry', {'document':old,'changes':{'fork_length':400,'front_bsd':wheel,'rear_bsd':wheel}})['document']
+    # Recreate the historical blank (140 mm head tube and 400 mm fork) before fitting the small wheels.
+    old = core.run('project.geometry', {'document':old,'changes':{'head_length':140,'fork_length':400,'front_bsd':wheel,'rear_bsd':wheel}})['document']
     result = sweep(old)
     assert result['bb_height_mm'] == pytest.approx(old_height)
     assert result['spindle_min_clearance_mm'] == pytest.approx(old_height-170)

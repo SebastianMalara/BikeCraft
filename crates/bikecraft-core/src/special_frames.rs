@@ -245,14 +245,6 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     if let Some(config) = payload.get("configuration") {
         p["configuration"] = config.clone();
     }
-    if family == "long_john"
-        && p.get("configuration")
-            .is_none_or(|config| config.is_object() && config.get("front_offset_z_mm").is_none())
-    {
-        // Stock cargo fork and wheel at the Gravel head datum. Saved studies
-        // keep their own configuration, including the original v1 defaults.
-        p["configuration"]["front_offset_z_mm"] = json!(-137.8);
-    }
     let study = if family == "tandem" {
         crate::tandem::study(&p, resources)?
     } else {
