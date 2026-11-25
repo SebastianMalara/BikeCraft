@@ -87,7 +87,9 @@ async def test_relative_joint_fixture_cli_mcp_roundtrip(tmp_path):
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
 async def test_relative_joints_cad_native_step_after_frame_edit(tmp_path):
     raw=json.loads(FIXTURE.read_text());raw['reach']+=35
-    spec=FrameSpec.model_validate(raw);frame=solve(spec)
+    spec=FrameSpec.model_validate(raw)
+    document = from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')
+    frame = native_runtime.run('frame.solve', {'document': document, 'space': 'ground'})
     result=await build_frame(spec,root=tmp_path);folder=Path(result['directory'])
     for tube in frame['extra_tubes']:
         name='extra_tube_'+tube['id'];measure=json.loads((folder/(name+'-measure.json')).read_text())

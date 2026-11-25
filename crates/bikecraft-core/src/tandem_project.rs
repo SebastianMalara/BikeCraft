@@ -65,6 +65,9 @@ pub(crate) fn apply(
     let captain = at("captain-bb", 0.5);
     let rear = at("bb_shell", 0.5);
     let seat = at("captain-seat", 0.96);
+    let stoker_seat_length = inputs["stoker_seat_length_mm"].as_f64().unwrap();
+    let stoker_seat_inset = g["seat_joint_inset"].as_f64().unwrap();
+    let stoker_upper_joint = 0.96_f64.min(1. - stoker_seat_inset / stoker_seat_length);
     let mut tubes = vec![
         tube(
             "captain-bb",
@@ -83,7 +86,7 @@ pub(crate) fn apply(
         tube("timing-boom", rear.clone(), captain.clone(), 50., 1.8),
         tube(
             "stoker-upper",
-            at("seat_tube", 0.96),
+            at("seat_tube", stoker_upper_joint),
             seat.clone(),
             35.,
             1.3,

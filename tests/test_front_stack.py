@@ -107,7 +107,7 @@ async def test_nominal_spacer_below_stem_reopens_at_measured_axial_positions(tmp
     result = await build_assembly(AssemblyDocument.model_validate(project), root=tmp_path)
     output = Path(result['directory'])
     evidence = json.loads((output / 'validation.json').read_text())
-    geometry = native_runtime.run('assembly.solve', {'document': project})['geometry']
+    geometry = native_runtime.run('assembly.solve', {'document': project, 'space': 'ground'})['geometry']
     axis = geometry['steering_axis']
     head_top = geometry['points']['head_top']
 

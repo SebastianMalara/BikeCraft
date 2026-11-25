@@ -2,8 +2,13 @@
 
 ## 1.0.0
 
-- Progetta il telaio nel browser o usa la stessa Studio sul tuo computer. Il progetto JSON passa da un’edizione all’altra.
-- Apri una delle 18 schede dalla barra. Le lettere collegano le quote sullo schema ai campi da modificare. Nelle schede trovi anche componenti montati, equipaggiamento e misure del ciclista.
-- Seleziona un tubo per leggerne le misure. Sposta i nodi o modifica una piega direttamente nel disegno, anche da tastiera. Annulla un gesto con Esc.
+- Progetta in Studio Online nel browser oppure installa Studio Self-hosted da archivio o con Docker Compose. Lo stesso file JSON si apre in entrambe le edizioni.
+- La barra compatta raccoglie 18 schede con schemi quotati. Seleziona una lettera nello schema per raggiungere il campo. Trasmissione ha la sua scheda con corone, pignoni e pedivelle.
+- I preset partono in piano e le due ruote poggiano sempre sulla stessa linea di terra, anche con diametri diversi. I lucchetti conservano il valore delle quote a terra durante le modifiche compatibili.
+- Modifica ogni telaio con le maniglie e regola tubi e componenti montati nella stessa scheda compatta. Le quote contestuali mostrano distanze e angoli vicino alla parte scelta. Puoi inserire i valori sul disegno, aggiungere tubi con due agganci ed eliminare quelli aggiunti.
+- Tieni premuto Alt per ingrandire con la rotella o spostare il disegno trascinandolo. Usa Tab e le frecce per muovere una maniglia da tastiera ed Esc per annullare il gesto.
+- Crea tandem, longtail, long-john a pianale basso e cargo con pianale sopra la ruota come telai modificabili nel disegno. Cambia famiglia da Topologia e controlla quali dati conserverai prima di confermare.
+- Apri i piani dei foderi orizzontali e verticali per inserire e regolare le pieghe. Regola la sporgenza del tubo sella e il nodo di attacco dei foderi verticali, ribassato nel preset Gravel.
 - Configura il passaggio interno, esterno o a clip dei cavi e conserva la scelta nel progetto.
-- Installa la Self-hosted da archivio o con Docker Compose. Genera STEP con OCP oppure un nativo con SolidCraft 0.48.1 e aprilo in SolidCraft web dai risultati 3D.
+- Con la Self-hosted genera STEP con OCP o un file nativo con SolidCraft 0.48.1. Puoi aprire il file nativo in SolidCraft web dai risultati 3D.
+- Per i due cargo anteriori CAD e STEP sono indisponibili perché mancano i perni del rinvio dello sterzo. Su questi telai «Aggiungi tubo» è disattivato. Il pieghevole, il telaio a trave e il gruppo motore e batteria restano studi.

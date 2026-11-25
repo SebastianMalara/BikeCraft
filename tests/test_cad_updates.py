@@ -17,7 +17,9 @@ def test_incomplete_revision_bundle_is_rejected(tmp_path):
 @pytest.mark.asyncio
 @pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
 async def test_frame_revision_reopen_repeat_and_topology_transition(tmp_path):
-    original = await build_frame(FrameSpec(), root=tmp_path)
+    # Start beyond the last stock transition so reach changes keep the
+    # topology of the top-tube producer while moving its stations.
+    original = await build_frame(FrameSpec(reach=395), root=tmp_path)
     def mapping(result):
         return json.loads((Path(result['directory']) / 'semantic-map.json').read_text())['bodies']
     before = mapping(original)
@@ -69,7 +71,8 @@ integration = pytest.mark.skipif(__import__('os').environ.get('BIKECRAFT_INTEGRA
 @integration
 async def test_butting_station_change_replaces_native_producer(tmp_path):
     a = await build_frame(FrameSpec(top_tube={'code': 'ZONL12670', 'trim_start': 0}), root=tmp_path)
-    b = await build_frame(FrameSpec(top_tube={'code': 'ZONL12670', 'trim_start': 15}), root=tmp_path, source_bundle=Path(a['directory']))
+    # This trim brings an additional butt transition inside the finished tube.
+    b = await build_frame(FrameSpec(top_tube={'code': 'ZONL12670', 'trim_start': 45}), root=tmp_path, source_bundle=Path(a['directory']))
     assert 'top_tube' in b['update_summary']['replaced']
     evidence = b['update_summary']['identity_evidence']['top_tube']
     assert evidence['before_producer_id'] != evidence['after_producer_id']

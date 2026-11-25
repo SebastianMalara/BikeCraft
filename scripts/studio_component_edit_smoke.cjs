@@ -176,7 +176,9 @@ async function run(browser,width,height) {
     await next(()=>page.locator('#lock-frame').press('Enter'));
     await next(()=>page.locator('[data-view="cockpit"]').click());
     await drag('handlebar','handlebar_width_mm',0,-4);
-    await next(()=>page.locator('[data-view="side"]').click());
+    const sideView = page.locator('[data-view="side"]');
+    await next(()=>width===390 ? sideView.tap() : sideView.click());
+    assert.equal(await page.locator('#drawing').getAttribute('data-projection'),'side');
     for(const [config,records] of equipment) {
       await open({...base,...config},records[0][0]+'-montato');
       for(const record of records) await drag(...record);

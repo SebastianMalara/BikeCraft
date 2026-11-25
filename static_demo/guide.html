@@ -144,7 +144,7 @@
           <li><strong>Preferenze</strong> apre lingua, vista iniziale, unità, font e altre opzioni locali.</li>
           <li><strong>Aiuto</strong> apre questa guida; <strong>Privacy e dati locali</strong> apre l’informativa del bundle.</li>
         </ul>
-        <p>L’interfaccia segue la lingua del browser o la preferenza salvata. Questa guida resta in italiano.</p>
+        <p>L’interfaccia segue la lingua del browser o la preferenza salvata. Usa il selettore delle lingue della guida per aprirla in un’altra lingua.</p>
 
         <h3>Testata del progetto</h3>
         <div class="table-wrap">
@@ -169,13 +169,17 @@
         </div>
 
         <h3>Area di lavoro</h3>
-        <p>I comandi del disegno comprendono le viste <strong>Laterale</strong>, <strong>Pianta carro</strong>, <strong>Pianta cockpit</strong> e <strong>Ciclista</strong>. Le azioni <strong>Quote e note</strong>, <strong>Confronta</strong>, <strong>Tavola in scala</strong> ed <strong>Esporta disegno</strong> lavorano sulla revisione corrente. <strong>Altro</strong> raccoglie la vista separata, i controlli UCI, lo studio dell’inclinazione e il ritorno all’editor. Alcune azioni sono disponibili solo nella vista laterale.</p>
+        <p>I comandi del disegno comprendono le viste <strong>Laterale</strong>, <strong>Piano foderi orizzontali</strong>, <strong>Piano foderi verticali</strong>, <strong>Pianta cockpit</strong> e <strong>Ciclista</strong>. Le azioni <strong>Quote e note</strong>, <strong>Confronta</strong>, <strong>Tavola in scala</strong> ed <strong>Esporta disegno</strong> lavorano sulla revisione corrente. <strong>Altro</strong> raccoglie la vista separata, i controlli UCI, lo studio dell’inclinazione e il ritorno all’editor. Alcune azioni sono disponibili solo nella vista laterale.</p>
         <p>Sotto il disegno trovi le quote principali e le quote a terra. La <a href="#trasmissione">trasmissione</a> si apre dalla barra componenti. Lo stato del progetto e del motore è nella riga sotto la testata: se il calcolo non è pronto, il disegno mostra l’ultima geometria valida.</p>
 
         <h3>Barra componenti</h3>
-        <p>Le 18 schede sono raccolte in quattro gruppi: Telaio, Guida e seduta, Ruote e trasmissione, Equipaggiamento e progetto. Scegli un componente per aprirne la scheda. Le lettere sullo schema identificano i campi. Seleziona una lettera per raggiungere la misura, oppure entra nel campo per evidenziare la quota. Apri <strong>Avanzate</strong> per le regolazioni secondarie.</p>
+        <p>La barra compatta raccoglie 18 schede in quattro gruppi, da Telaio a Equipaggiamento e progetto. Scegli un componente per aprirne la scheda. Le lettere sullo schema identificano i campi. Seleziona una lettera per raggiungere la misura, oppure entra nel campo per evidenziare la quota. Apri <strong>Avanzate</strong> per le regolazioni secondarie.</p>
         <h3>Modifica sul disegno</h3>
-        <p>Trascina un nodo o raggiungilo con Tab e spostalo con le frecce. Esc annulla il gesto. Passa sul tubo per leggerne le misure, poi fai clic o tocca per fissare la scheda. Da qui puoi modificare il componente e, nei profili che lo consentono, aggiungere o rimuovere un punto di curvatura.</p>
+        <p>Seleziona un tubo o un componente montato per aprire la stessa scheda compatta accanto al disegno. Modifica lì le quote disponibili oppure apri la scheda completa. Le quote contestuali mostrano, per esempio, la luce fra ruota e telaio o l’angolo fra due tubi. Fai clic sulla quota o raggiungila con <kbd>Tab</kbd> e premi <kbd>Invio</kbd> per inserire un valore.
+        </p>
+        <p>Trascina le maniglie dei nodi, presenti su ogni tipo di telaio, oppure raggiungile con <kbd>Tab</kbd> e usa le frecce. <kbd>Esc</kbd> annulla il gesto. Tieni premuto <kbd>Alt</kbd> e usa la rotella per ingrandire o ridurre. Tieni premuto <kbd>Alt</kbd> e trascina per spostare la vista.
+        </p>
+        <p>In <strong>Altro</strong> scegli <strong>Aggiungi tubo</strong> e indica due agganci nel disegno. Per eliminare un tubo aggiunto, selezionalo e usa il comando nella scheda compatta o premi <kbd>Canc</kbd>.</p>
         <h3>Passaggio cavi e tubi</h3>
         <p>Da <strong>Borracce e accessori</strong> apri <strong>Passaggio cavi e tubi</strong>. Scegli il percorso e la posa interna, esterna o mista. Per ogni tratto interno indica le asole di ingresso e uscita. Per il tratto esterno aggiungi guide, fermaguaina o clip aperte e selezionale lungo il percorso. Salva il JSON per conservare la configurazione.</p>
 
@@ -205,8 +209,8 @@
             <tbody>
               <tr>
                 <td data-label="Passaggio">1. Uso</td>
-                <td data-label="Scelta">Strada, gravel, MTB rigida, city, minivelo, tandem o long-john; nome del progetto.</td>
-                <td data-label="Cosa sapere">Longtail e pieghevole sono elencati ma disattivati: BikeCraft non ne modella il telaio. Il minivelo usa ruote 406 o 451&nbsp;mm ed è rigido, non pieghevole.</td>
+                <td data-label="Scelta">Strada, gravel, MTB rigida, city, minivelo, tandem, longtail, long-john a pianale basso o cargo con pianale sopra la ruota. Qui scegli anche il nome del progetto.</td>
+                <td data-label="Cosa sapere">Il pieghevole resta uno studio. Per una bici compatta a telaio rigido scegli Minivelo, con ruote da 406 o 451&nbsp;mm.</td>
               </tr>
               <tr>
                 <td data-label="Passaggio">2. Topologia</td>
@@ -348,23 +352,13 @@
         </ul>
         <p>Su schermi stretti resta visibile una palette per volta, ancorata in basso. Le altre restano aperte e si richiamano dal selettore <strong>Palette aperte</strong>. La pagina non deve scorrere in orizzontale.</p>
 
-        <h3>Preset di topologia</h3>
-        <p>Nella palette <strong>Topologia del telaio</strong> trovi quattro preset: <strong>Diamante</strong>, <strong>Step-through</strong>, <strong>Mixte</strong> e <strong>Ramificato</strong>. Ogni preset applica una sola transazione alla topologia; un solo <strong>Annulla</strong> ripristina il documento precedente e <strong>Ripeti</strong> riapplica il risultato.</p>
-        <ul>
-          <li>Se il preset coincide con il progetto, mostra <strong>Già applicato</strong> e l’azione è disabilitata: non viene aggiunta una voce alla cronologia.</li>
-          <li>Un preset non disponibile resta elencato con il motivo (telaio bloccato, topologia senza piantone, ospiti sui tubi rimossi, borsa con contorno automatico, sezioni personalizzate).</li>
-          <li>Il pulsante informativo mostra la descrizione anche con il touch; un secondo tocco o <kbd>Esc</kbd> la chiude.</li>
-          <li>I preset non introducono un piantone materiale e non sostituiscono gli studi tandem, cargo, beam o grafo.</li>
-        </ul>
-        <p>Per una modifica più fine apri <strong>Configura topologia</strong>: puoi rimuovere tubo orizzontale o obliquo, aggiungere tubi e nodi, dichiarare i collegamenti. <strong>Collegamenti nominali</strong> considera solo i collegamenti dichiarati tra membri del telaio: non verifica saldature, contatto fisico o resistenza.</p>
+        <h3>Cambiare tipo di telaio</h3>
+        <p>Da <strong>Topologia del telaio</strong> puoi passare a Diamante, Step-through, Mixte o Ramificato, oppure a una famiglia speciale. Prima di confermare leggi quali quote e componenti vengono mantenuti e quali dati devono cambiare. Un solo <strong>Annulla</strong> ripristina il progetto precedente.</p>
+        <p>In <strong>Configura topologia</strong> puoi gestire i tubi, i nodi e i collegamenti nominali. La verifica dei collegamenti riguarda la geometria dichiarata. Per saldature e resistenza serve una verifica distinta.</p>
 
-        <h3>Studi di telai speciali</h3>
-        <p>Sotto i preset, il gruppo <strong>Studi di telai speciali</strong> elenca <strong>Tandem</strong>, <strong>Long John · cargo anteriore</strong> e <strong>Longtail · cargo posteriore</strong>. Non sono preset: aprono uno studio su una copia o su un proprio documento e il progetto non cambia.</p>
-        <ul>
-          <li><strong>Longtail</strong> funziona anche qui, nel motore WebAssembly del browser. Parte dal preset 26″ anteriore / 20″ posteriore (cerchi 559/406) o da una copia del telaio aperto. Modifica ruote, piano posteriore e geometria dello studio, poi <strong>Calcola longtail</strong>: vedi vista laterale, interasse, quota del piano, sbalzo e distanza ruota–piano. <strong>Salva studio longtail</strong> e <strong>Apri studio longtail</strong> gestiscono il file JSON dello studio.</li>
-          <li>È solo geometria 2D: nessun CAD e nessuna verifica strutturale. Il piano non è un tubo del telaio. Se comincia davanti al movimento centrale, lo studio lo segnala come long john.</li>
-          <li><strong>Tandem</strong> e <strong>Long John</strong> si aprono su un documento telaio: calcolano nel browser, salvano e riaprono il documento dello studio. La generazione CAD dello studio è nell’edizione self-hosted, che riapre lo stesso file.</li>
-        </ul>
+        <h3>Telai speciali</h3>
+        <p><strong>Tandem</strong>, <strong>Longtail</strong>, <strong>Long-john a pianale basso</strong> e <strong>Cargo con pianale sopra la ruota</strong> si scelgono nel Wizard o in Topologia. Il telaio si apre nel disegno attivo. Usa le maniglie per modificare nodi e parti specifiche, come il piano posteriore del longtail. Salva il progetto con <strong>Salva JSON</strong>.</p>
+        <p>Sui due cargo anteriori <strong>Aggiungi tubo</strong> è disattivato. CAD e STEP sono indisponibili per entrambi, anche nella Self-hosted, perché il modello deve ancora includere i perni del rinvio dello sterzo. Pieghevole, telaio a trave e gruppo motore e batteria restano studi.</p>
 
         <h3>Colori e decal</h3>
         <p>La palette <strong>Progetto</strong> contiene anche <strong>Colori e decal</strong>: colore base, colori per parte, scritte e loghi. La livrea si vede nella vista laterale e viene applicata solo confermando il dialogo. Non è la posizione delle palette e non entra nella topologia.</p>
@@ -375,10 +369,10 @@
         <p>La palette <strong>Dimensioni primarie</strong> modifica le quote che governano il disegno. I valori sono in millimetri e gli angoli in gradi; non ci sono conversioni automatiche da pollici o gradi decimali.</p>
 
         <h3>Schemi della geometria</h3>
-        <p>Il selettore Schema richiama il triangolo del telaio, le quote di posizione, i contatti e il carro. Apri Tubi e costruzione per le sezioni dei tubi, Ruote per cerchi e gomme, Forcella per asse-corona e offset.</p>
+        <p>Il selettore <strong>Schema</strong> richiama il triangolo del telaio, le quote di posizione, i contatti e il carro. In <strong>Tubi e costruzione</strong> regola sezioni e sporgenza del tubo sella sopra il giunto. I foderi verticali hanno il proprio nodo di attacco al piantone. Sul preset Gravel l’attacco è ribassato.</p>
 
         <h3>Modalità di riferimento</h3>
-        <p>Il selettore in alto nel gruppo decide quali quote sono <strong>impostate</strong> e quali <strong>calcolate</strong>. Le modalità anteriori includono:</p>
+        <p>I due pneumatici poggiano sulla stessa linea di terra, anche con ruote di diametro diverso. I preset partono in piano. Le quote come reach, stack e drop seguono la posa a terra. Il selettore in alto nel gruppo decide quali quote sono <strong>impostate</strong> e quali <strong>calcolate</strong>. Puoi scegliere fra queste modalità anteriori.</p>
         <ul class="compact">
           <li>Reach + stack</li>
           <li>Orizzontale effettivo + stack</li>
@@ -394,7 +388,7 @@
         <ol class="steps">
           <li>Apri <strong>Dimensioni primarie</strong> dalla barra componenti.</li>
           <li>Scegli la modalità di riferimento, se necessario.</li>
-          <li>Modifica un campo. Il campo può avere un lucchetto: <strong>bloccato</strong> significa che il valore è calcolato o protetto; <strong>sbloccato</strong> significa che è una quota impostata.</li>
+          <li>Modifica un campo. Usa il lucchetto di una quota impostata per conservarne il valore a terra mentre cambi le altre misure. Se due valori sono incompatibili, Studio segnala il conflitto e conserva l’ultima geometria valida.</li>
           <li>Conferma con <kbd>Invio</kbd> o esci dal campo. L’anteprima si aggiorna con l’ultima risposta valida del motore.</li>
           <li>Se il valore non è valido, il disegno resta sull’ultima geometria valida e compare il recupero; <strong>Ripristina quote valide</strong> torna all’ultimo stato coerente.</li>
         </ol>
@@ -408,7 +402,8 @@
         </ul>
 
         <h3>Viste, quote ed export</h3>
-        <p>Le viste <strong>Laterale</strong>, <strong>Pianta carro</strong> e <strong>Pianta cockpit</strong> usano la stessa revisione. <strong>Quote e note</strong> e <strong>Confronta</strong> sono disponibili nella vista laterale; <strong>Tavola in scala</strong> prepara il foglio; <strong>Esporta disegno</strong> produce SVG, PDF, DXF o immagini secondo il dialogo. <strong>Altro → Apri vista separata</strong> apre una finestra dedicata senza perdere il progetto.</p>
+        <p>Apri <strong>Piano foderi orizzontali</strong> o <strong>Piano foderi verticali</strong> nella barra delle viste. Seleziona un fodero e scegli <strong>Aggiungi piega</strong>. Trascina il punto sul raccordo o modifica posizione e scostamento nella scheda del fodero. L’altra coppia compare in chiaro come riferimento.</p>
+        <p>Le viste <strong>Laterale</strong>, <strong>Piano foderi orizzontali</strong>, <strong>Piano foderi verticali</strong> e <strong>Pianta cockpit</strong> usano la stessa revisione. <strong>Quote e note</strong> e <strong>Confronta</strong> sono disponibili nella vista laterale; <strong>Tavola in scala</strong> prepara il foglio; <strong>Esporta disegno</strong> produce SVG, PDF, DXF o immagini secondo il dialogo. <strong>Altro → Apri vista separata</strong> apre una finestra dedicata senza perdere il progetto.</p>
         <p>Le quote a terra (avancorsa, scavalco, angolo sterzo effettivo, avantreno e carro a terra) sono in un dettaglio sotto il disegno. I controlli UCI e lo studio dell’inclinazione sono percorsi separati e non modificano il progetto.</p>
       </section>
 
@@ -461,7 +456,7 @@
 
       <section id="trasmissione" aria-labelledby="trasmissione-title">
         <h2 id="trasmissione-title" tabindex="-1">Trasmissione</h2>
-        <p>Dalla barra componenti apri <strong>Pedivelle e trasmissione</strong>, poi <strong>Corone e pacco pignoni</strong>. Puoi lavorare sul montaggio tenendo il disegno in vista. Per chiudere la scheda premi Esc.</p>
+        <p>Dalla barra componenti apri <strong>Trasmissione</strong>, poi <strong>Corone e pacco pignoni</strong>. Puoi lavorare sul montaggio tenendo il disegno in vista. Per chiudere la scheda premi Esc.</p>
 
         <h3>Aggiungere la trasmissione</h3>
         <ol class="steps">
@@ -503,7 +498,7 @@
               <tr><td data-label="Funzione">Generazione 3D, SolidCraft, STEP, FreeCAD, anteprima CAD</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Controlli assenti. Usa l’edizione self-hosted.</td></tr>
               <tr><td data-label="Funzione">Import BCAD e CSV</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">File letti nel browser; quote calcolate con WebAssembly; anteprima prima di applicare.</td></tr>
               <tr><td data-label="Funzione">Archivi condivisi, pubblici, relay</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Richiedono un servizio relay, che questa edizione non ha: controlli assenti. Archivio locale e copia cifrata restano disponibili.</td></tr>
-              <tr><td data-label="Funzione">Studi tandem, long-john, longtail, motore/batteria</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Calcolo 2D nel browser; documento dello studio salvato e riaperto. Nessun CAD.</td></tr>
+              <tr><td data-label="Funzione">Tandem, longtail e due cargo anteriori</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Geometria modificabile nel disegno e salvata nel JSON del progetto.</td></tr>
               <tr><td data-label="Funzione">Studio beam</td><td data-label="Stato">Disponibile</td><td data-label="Comportamento">Apre e verifica il documento: corpi dichiarati, riferimenti, attacchi nominali. Nessun CAD.</td></tr>
               <tr><td data-label="Funzione">Archivio progetti remoto</td><td data-label="Stato">Non disponibile</td><td data-label="Comportamento">Sostituito dall’archivio locale (24 revisioni, 4&nbsp;MB).</td></tr>
             </tbody>
@@ -512,7 +507,7 @@
 
         <h3>Perché il 3D non è qui</h3>
         <p>Per esportare in 3D usa l’edizione self-hosted di Studio. Lì il menu Genera 3D offre SolidCraft, FreeCAD e un export STEP diretto con l’estensione facoltativa OCP, senza aprire altre applicazioni. Nell’edizione online i controlli 3D non ci sono e gli export CAD non sono disponibili. Per portare il telaio in SolidCraft web, salva il JSON, aprilo nella Self-hosted e genera il progetto SolidCraft. Nei risultati scegli «Apri in SolidCraft web», poi File → Open from computer per aprire il file scaricato. BikeCraft non invia il file a SolidCraft.</p>
-        <p>Gli studi tandem, long-john, motore/batteria e beam funzionano qui per calcolo e verifica; il loro CAD si genera nell’edizione self-hosted dallo stesso documento dello studio.</p>
+        <p>Per i due cargo anteriori vale il limite descritto in <a href="#topologia-palette">Topologia e schede</a>.</p>
 
         <h3>Come aprire il bundle</h3>
         <p>Il bundle deve essere servito via HTTP, non aperto con <code>file://</code>: moduli, Worker e WebAssembly richiedono un’origine HTTP. Il server incluso serve i file con i MIME corretti:</p>
@@ -567,7 +562,7 @@
         <p>Questa guida non aggiunge chiavi: <code>guide.js</code> non usa storage, cookie o richieste di rete. Per eliminare i dati usa i pulsanti della pagina Privacy o i controlli del browser (Impostazioni → Privacy e sicurezza → Cookie e dati dei siti). Prima di cancellare, esporta i JSON che vuoi conservare.</p>
 
         <h3>Stato della policy</h3>
-        <p>La policy inclusa è <strong>provvisoria</strong>: titolare del trattamento e fornitore di hosting sono “Da definire” in <code>privacy-config.json</code>. La pagina non inventa nomi, email, sedi o durate. La presenza dei campi non sostituisce una verifica legale.</p>
+        <p>L’informativa inclusa nella versione Online indica lo stato della policy, il titolare, il fornitore dell’hosting e i recapiti applicabili.</p>
         <p>La copia cifrata è un file locale: chi riceve file e chiave può aprirla, e una chiave già condivisa non si revoca. I log di un hosting esterno sono distinti dai dati del browser e vanno descritti dal fornitore scelto.</p>
       </section>
 

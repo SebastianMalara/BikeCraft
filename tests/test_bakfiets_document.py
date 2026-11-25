@@ -101,7 +101,7 @@ def test_cargo_document_real_verified_job_and_step(tmp_path):
     assert state['status']=='complete', state
     folder = Path(state['result']['directory']); manifest=json.loads((folder/'manifest.json').read_text())
     assert manifest['study'] == {'kind':'bakfiets','configuration':study['configuration'],'handlebar_deg':32}
-    assert json.loads((folder/'document.json').read_text()) == study['document']
+    assert json.loads((folder/'document.json').read_text()) == with_study_seat_inset(study)['document']
     validation = json.loads((folder/'validation.json').read_text())
     for mode in ('native_roundtrip','step_roundtrip'):
         assert validation[mode]['body_checks'] and all(row['passed'] for row in validation[mode]['body_checks'])

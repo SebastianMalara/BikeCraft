@@ -59,6 +59,9 @@ async function exercise(browser, width, height) {
   for (const [name, field] of Object.entries(cards)) {
     const card = page.locator("#panel-" + name);
     await open(name);
+    if (name.endsWith("-stays")) {
+      await card.locator(".diagram-selector select").selectOption({index:0});
+    }
     await shot(name);
     assert.ok((await card.boundingBox()).width <= 420, name + " card width");
     const measure = card.locator('[data-for="' + field + '"]:visible');

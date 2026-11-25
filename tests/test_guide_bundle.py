@@ -170,8 +170,10 @@ def test_build_injects_help_link_without_touching_shared_sources():
 
     module = load_build_module()
     generated = module.rewrite_index(source_index)
-    assert generated.count('class="static-demo-help-link" href="guide.html">Aiuto</a>') == 1
-    assert generated.count('class="static-demo-privacy-link" href="privacy.html">Privacy e dati locali</a>') == 1
+    assert generated.count('class="static-demo-help-link" href="guide.html" data-l10n="online.help">Aiuto</a>') == 1
+    assert generated.count(
+        'class="static-demo-privacy-link" href="privacy.html" data-l10n="online.privacy">Privacy e dati locali</a>'
+    ) == 1
     assert generated.index("static-demo-help-link") < generated.index("static-demo-privacy-link")
     assert generated.index("static-demo-adapter.js") < generated.index("studio.js")
     assert generated.count('href="guide.html"') == 1

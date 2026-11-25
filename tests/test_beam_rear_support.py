@@ -85,7 +85,7 @@ async def test_physical_beam_cli_and_mcp_roundtrip(tmp_path):
 
 def check_artifacts(result,raw):
     folder=Path(result['directory']); assert result['body_count']==11
-    assert json.loads((folder/'document.json').read_text())==raw
+    assert json.loads((folder/'document.json').read_text())==with_study_seat_inset(raw)
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
     assert {'rear_dropout_left','rear_dropout_drive','beam_rear_axle'} <= bodies.keys()
     assert not any('seat_tube' in name.lower() or 'seatpost' in name.lower() or 'wheel' in name.lower() for name in bodies)

@@ -21,6 +21,12 @@ def test_longtail_project_members_and_roundtrip():
     result = make()
     document = result['document']
     historical = json.loads(Path('examples/longtail-wizard-project.json').read_text())
+    for role, old, current in (
+        ('top_tube', 'ZONL12670', 'ZONL12750001'),
+        ('down_tube', 'ZONA12750', 'MTQ380B806'),
+    ):
+        assert historical['geometry'][role]['code'] == old
+        historical['geometry'][role]['code'] = current
     assert document == historical
     spec = document['geometry']
     assert spec['front_bsd'] == 559 and spec['rear_bsd'] == 406

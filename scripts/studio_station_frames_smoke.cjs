@@ -11,7 +11,10 @@ async function exercise(browser,family,width,height,wizard,locale){
   const dir=path.join(out,family,String(width),locale);await fs.mkdir(dir,{recursive:true});let seq=0;
   const capture=label=>page.screenshot({path:path.join(dir,String(++seq).padStart(2,'0')+'-'+label+'.png')});
   try{
-    await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>window.stationDoc=e.detail.document));
+    await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{
+      window.stationDoc=e.detail.document;
+      window.stationRevision=(window.stationRevision || 0)+1;
+    }));
     await page.goto(url);await page.locator('#save:enabled').waitFor();assert.equal(await page.locator('html').getAttribute('lang'),locale==='pt'?'pt-PT':locale);await capture('inizio');
     if(wizard){
       await page.locator('#open-bike-wizard').press('Enter');await page.locator('#bike-wizard-use').waitFor();await capture('wizard');
@@ -39,15 +42,25 @@ async function exercise(browser,family,width,height,wizard,locale){
     await form.locator('[data-for="'+root+'-'+first+'"]').press('Enter');assert.ok(await field(first).evaluate(e=>e===document.activeElement));await capture('lettera-A');
     await field(first).fill('0');await form.getByRole('status').waitFor();await capture('errore-quota');
     await field(first).fill(String(initial+25));await ready();await capture('quota-modificata');
+    const revision=await page.evaluate(()=>window.stationRevision);
     if(wizard){
       for(const step of (family==='longtail'?['topology','rider','posture','review']:['topology','review'])){
         await page.locator('#bike-wizard-next').press('Enter');await page.locator('#bike-wizard-'+step).waitFor();await capture(step);
       }
       await page.locator('#bike-wizard-confirm').press('Enter');await page.locator('#bike-wizard').waitFor({state:'hidden'});
     }else{
-      await page.locator('#front-cargo-apply').press('Enter');await page.locator('#front-cargo-dialog').waitFor({state:'hidden'});await capture('applicato');
+      await page.locator('#front-cargo-apply').press('Enter');
+      await page.waitForFunction(old=>window.stationRevision>old || document.querySelector('#frame-type-confirm')?.open,revision);
+      const confirm=page.locator('#frame-type-confirm[open]');
+      if(await confirm.count()){
+        await capture('conferma');
+        await confirm.locator('[value="apply"]').press('Enter');
+      }
+      await page.locator('#front-cargo-dialog').waitFor({state:'hidden'});
+      await capture('applicato');
       await page.locator('#panel-topology > summary').press('Enter');
     }
+    await page.waitForFunction(old=>window.stationRevision>old,revision);
     const key=family==='tandem'?'captain-seat-top':'longtail-front-left';
     const joint=page.locator('#drawing [data-drag="joint:'+key+'"]');await joint.waitFor();await capture('disegno');
     const old=await page.evaluate(k=>window.stationDoc.geometry.topology.joints.find(j=>j.id===k).position_mm[0],key);

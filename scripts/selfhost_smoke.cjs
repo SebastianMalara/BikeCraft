@@ -27,7 +27,7 @@ async function main() {
       await action();
       await page.waitForFunction(n => window.__previewCount > n, previous, {timeout: 60000});
       await page.locator('#save:enabled').waitFor();
-      return page.evaluate(() => window.__packagePreview.document);
+      return page.evaluate(() => window.__packagePreview);
     };
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -45,17 +45,22 @@ async function main() {
     if (!(await reach.isVisible())) await page.locator('#panel-geometry > summary').click();
     await shot('03-geometry');
     const before = Number(await reach.inputValue());
+    const assertGroundReach = (preview, expected) =>
+      assert.ok(Math.abs(preview.ground_controls.reach - expected) < 1e-6,
+        `Ground reach ${preview.ground_controls.reach} mm, expected ${expected} mm`);
     async function changeReach(value) {
-      await preview(async () => {
+      const edited = await preview(async () => {
         await reach.fill(String(value));
         await reach.press('Enter');
       });
+      assertGroundReach(edited, value);
+      return edited.document;
     }
-    await changeReach(before + 5);
+    const edited = await changeReach(before + 5);
     await shot('04-reach-edited');
     const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
     const document = JSON.parse(fs.readFileSync(await saved.path(), 'utf8'));
-    assert.equal(document.geometry.reach, before + 5);
+    assert.deepEqual(document, edited);
     await saved.saveAs(path.join(output, 'edited.json'));
     await page.screenshot({path: path.join(output, 'studio-package.png')});
     await changeReach(before + 10);
@@ -63,8 +68,9 @@ async function main() {
     // Reopening replaces the second unsaved edit. Confirm that specific prompt.
     page.once('dialog', dialog => dialog.accept());
     const reopened = await preview(() => page.locator('#file').setInputFiles(path.join(output, 'edited.json')));
-    assert.deepEqual(reopened, document);
-    assert.equal(await reach.inputValue(), String(before + 5));
+    assert.deepEqual(reopened.document, document);
+    assertGroundReach(reopened, before + 5);
+    assert.equal(Number(await reach.inputValue()), before + 5);
     await shot('07-reopened');
     await page.locator('#open-drawing-export').click();
     await shot('08-drawing-export');
@@ -87,6 +93,7 @@ async function main() {
     await page.screenshot({path: path.join(output, 'studio-step-package.png')});
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({base, reachBefore: before, reachAfter: before + 5,
+      constructionReach: document.geometry.reach,
       reopened: true, svg: true, stepSolids: 9, browserErrors: errors, authenticated: !!httpCredentials}, null, 2));
     await context.close();
   } finally {

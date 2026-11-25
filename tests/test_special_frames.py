@@ -50,7 +50,10 @@ def test_wizard_and_topology_apply_identical_complete_projects(family,variant):
         assert actual['geometry']['tandem_variant']==variant
         assert core.run('frame.connectivity',{'document':actual})['status']=='nominal_connected'
         stoker_upper = next(tube for tube in solved['extra_tubes'] if tube['id'] == 'stoker-upper')
-        assert stoker_upper['start'] == pytest.approx([0.96 * coordinate for coordinate in seat_top])
+        # The preset reserves 40 mm above the stoker's upper attachment.
+        seat_length = actual['geometry']['seat_length']
+        assert stoker_upper['start'] == pytest.approx(
+            [(1 - 40 / seat_length) * coordinate for coordinate in seat_top])
         assert core.run('project.special_frame.resolve',{'document':actual})['geometry']==solved
         assert 'joint:captain-seat-top' in core.preview(actual)['drawing_nodes']
         assert all(m['length_mm']==pytest.approx(math.dist(m['start'],m['end'])) for m in solved['extra_tubes'])

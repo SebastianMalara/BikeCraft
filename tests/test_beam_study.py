@@ -92,7 +92,7 @@ async def test_beam_cli_and_mcp_use_same_portable_document(tmp_path):
 
 def _check_real_artifacts(result, study):
     folder=Path(result['directory']); assert result['body_count']==8
-    assert json.loads((folder/'document.json').read_text())==study
+    assert json.loads((folder/'document.json').read_text())==with_study_seat_inset(study)
     interfaces=json.loads((folder/'interfaces.json').read_text())
     assert interfaces['kind']=='beam-study-datums' and 'seatpost_axis' not in interfaces
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']

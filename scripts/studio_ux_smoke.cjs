@@ -874,7 +874,7 @@ async function exerciseSeating(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Space'));
   await openPanel(page, 'panel-seating', 'Enter');
   const attached = await editAndReadPreview(page, () => page.getByRole('button', { name: 'Aggiungi sella e reggisella' }).press('Enter'));
-  const kind = page.getByLabel('Tipo di reggisella');
+  const kind = page.locator('#seating-post_kind');
   const compression = page.getByLabel('Compressione (mm)', { exact: true });
   const sideSaddle = page.locator('#drawing [data-seating="saddle"] path[data-saddle-shell]');
   assert.equal(attached.document.seating.post_kind, 'rigid');
@@ -11865,7 +11865,7 @@ async function exerciseSeatingPosition(page) {
   await page.locator('#seating-reference-details > summary').press('Enter');
 
   await openPanel(page, 'panel-seatpost', 'Enter');
-  await edit(() => page.getByLabel('Tipo di reggisella').selectOption('dropper'));
+  await edit(() => page.locator('#seating-post_kind').selectOption('dropper'));
   const compressed = await edit(() => compression.fill('40'));
   const initialHeight = Math.hypot(...compressed.seating.datums.extended_saddle_reference);
   assert.ok(compressed.seating.metrics.saddle_height_mm < initialHeight);
@@ -12550,7 +12550,7 @@ async function run() {
     await page.getByLabel('Elemento della distinta').selectOption('inventory:rear_wheel');
     assert.match(await page.locator('#mass-item-status').innerText(), /Calcolata/);
     await openPanel(page, 'panel-seatpost', 'Enter');
-    assert.equal(await page.getByLabel('Tipo di reggisella').inputValue(), 'dropper');
+    assert.equal(await page.locator('#seating-post_kind').inputValue(), 'dropper');
     assert.equal(await page.getByLabel('Compressione (mm)', { exact: true }).inputValue(), '100');
     await openPanel(page, 'panel-seating', 'Space');
     assert.equal(await page.getByLabel('Inclinazione (°)', { exact: true }).inputValue(), '-8');
@@ -12587,7 +12587,7 @@ async function run() {
     await waitUntilReady(mobile);
     await assertNoOpenPanels(mobile);
     await openPanel(mobile, 'panel-seatpost', 'Space');
-    const mobilePostKind = mobile.getByLabel('Tipo di reggisella');
+    const mobilePostKind = mobile.locator('#seating-post_kind');
     const exposureMark = mobile.locator('[data-for="seating-exposed_length_mm"]:visible');
     await exposureMark.press('Space');
     assert.equal(await mobile.locator('#seating-exposed_length_mm').evaluate(el => el === document.activeElement), true);

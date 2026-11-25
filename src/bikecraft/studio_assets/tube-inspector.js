@@ -281,7 +281,9 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   }
   document.addEventListener("bikecraft:preview",refresh);
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
-  document.addEventListener("pointerdown",event => {
+  // Dismissing a docked card moves the controls below the drawing. Wait
+  // until the click has a target so the first tap still reaches its control.
+  document.addEventListener("click",event => {
     if (!card.contains(event.target) && !drawing.contains(event.target) &&
         !event.target.closest("#drawing-side-dimensions,#drawing-view-tools")) close();
   },true);

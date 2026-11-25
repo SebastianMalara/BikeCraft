@@ -443,7 +443,7 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
             if check_rear_tire:
                 raise ValueError('A rear tire clearance check requires an assembly.')
             raise ValueError('A crank arm clearance check requires an assembly.')
-        solved = native_runtime.run('assembly.solve', {'document': original})
+        solved = native_runtime.run('assembly.solve', {'document': original, 'space': 'ground'})
         if check_rear_tire:
             rear = solved['wheels']['rear']
             rear_tire = {field: rear[field] for field in ('id', 'center_mm', 'axis', 'parameters')}
