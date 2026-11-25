@@ -33,6 +33,12 @@ def test_wizard_and_topology_apply_identical_complete_projects(family,variant):
         assert actual['geometry']['longtail']
         assert core.run('project.special_frame.resolve',{'document':actual})['variant']==variant
         assert core.run('frame.connectivity',{'document':actual})['status']=='nominal_connected'
+    elif family in ('long_john','wheel_deck'):
+        assert actual['geometry']['front_cargo']=={'family':family,'variant':variant}
+        special=core.run('project.special_frame.resolve',{'document':actual})
+        assert special['geometry']==core.run('frame.solve',{'document':actual})
+        svg=core.preview(actual)['svg']
+        assert all('data-extra-tube="'+m['id']+'"' in svg for m in special['geometry']['extra_tubes'])
     else:
         special=core.run('project.special_frame.resolve',{'document':actual})
         assert special['family']==family and special['variant']==variant
@@ -117,7 +123,8 @@ def test_configuration_reapply_and_save_preserve_the_actual_model(family):
 def test_applied_project_uses_the_same_family_cad_plan(family):
     from bikecraft.solidcraft import compile_tandem,compile_bakfiets,compile_frame
     from bikecraft.freecad_plan import make_freecad_plan
-    doc=core.run('project.special_frame.apply',{'family':family,'variant':'mixte'})['document']
+    config={'front_offset_x_mm':720} if family=='long_john' else {}
+    doc=core.run('project.special_frame.apply',{'family':family,'variant':'mixte','configuration':config})['document']
     bare=copy.deepcopy(doc);m=bare.pop('special_frame')
     compile=compile_tandem if family=='tandem' else compile_bakfiets
     assert compile(doc)['commands']==compile(bare,m['configuration'])['commands']

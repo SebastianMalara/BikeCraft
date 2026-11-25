@@ -246,3 +246,33 @@ def test_unsafe_saved_longtail_cannot_enter_either_cad_backend():
         make_freecad_plan(document)
     with pytest.raises(NativeCoreError, match='rear tyre clearance'):
         compile_frame(load_project(document).geometry)
+
+
+def test_resize_material_deck_preserves_hosts_and_rejects_an_invalid_height():
+    document = make('branched')['document']
+    geometry = document['geometry']
+    topology = copy.deepcopy(geometry['topology'])
+    brace = next(t for t in topology['extra_tubes'] if t['id'] == 'longtail-brace-left')
+    brace['end']['fraction'] = .4
+    document = run('project.geometry', {'document': document, 'changes': {'topology': topology}})['document']
+    config = {**geometry['longtail'], 'deck_length_mm': 875, 'deck_width_mm': 180}
+    changed = run('project.geometry', {'document': document, 'changes': {'longtail': config}})['document']
+    assert changed['geometry']['rear_triangle'] == geometry['rear_triangle']
+    assert changed['geometry']['topology']['extra_tubes'] == topology['extra_tubes']
+    joints = {j['id']: j['position_mm'] for j in changed['geometry']['topology']['joints']}
+    assert joints['longtail-back-left'][0] == joints['longtail-front-left'][0] - 875
+    assert joints['longtail-front-left'][1] - joints['longtail-front-drive'][1] == 180
+    assert run('frame.connectivity', {'document': changed})['status'] == 'nominal_connected'
+    nodes = preview(changed)['drawing_nodes']
+    cuts = run('frame.workshop', {'document': changed})['cutlist']['members']
+    for tube in changed['geometry']['topology']['extra_tubes']:
+        ends = []
+        for end in ('start', 'end'):
+            host = tube[end]['tube']
+            node = host if host.startswith('joint:') else f'extra:{tube["id"]}:{end}'
+            ends.append(nodes[node]['point'])
+        row = next(row for row in cuts if row['id'] == 'extra_tube_' + tube['id'])
+        assert row['developed_length_mm'] == pytest.approx(math.dist(*ends))
+    with pytest.raises(NativeCoreError, match='rear tyre clearance'):
+        run('project.geometry', {'document': changed, 'changes': {'longtail': {**config, 'deck_top_from_axle_mm': 240}}})
+    assert run('document.normalize', {'document': changed})['document'] == changed

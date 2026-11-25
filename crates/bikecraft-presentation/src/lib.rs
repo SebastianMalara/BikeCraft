@@ -5,6 +5,7 @@ mod cable_drawing;
 pub mod comparison;
 pub mod construction;
 pub mod direct_edit;
+mod editable_parts;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
@@ -1995,6 +1996,9 @@ fn preview_inner(
         preview["document"] = normalized;
         preview["svg"] = json!(svg);
         preview["special_frame"] = resolved;
+        // The family SVG replaces the reference drawing in this document format.
+        preview["drawing_nodes"] = json!({});
+        preview["editable_parts"] = json!({});
         preview["drawing"] = Value::Null;
         preview["metrics"] = metrics;
         preview["reference_frame_controls"] = json!(true);
@@ -2141,7 +2145,7 @@ fn preview_inner(
     }
     let geometry = pose.geometry(geometry);
     let draw = |style: Style| {
-        let layer = if view == "side" {
+        let mut layer = if view == "side" {
             annotations::build(
                 if style.overlay { &[] } else { &rows },
                 &geometry,
@@ -2151,6 +2155,15 @@ fn preview_inner(
         } else {
             annotations::Layer::default()
         };
+        if style.interactive() {
+            // A free joint need not have incident tubes yet. It must still be
+            // visible on first fit, even outside the extent of the material.
+            for (id, node) in nodes.as_object().into_iter().flatten() {
+                if id.starts_with("joint:") {
+                    layer.include([n(&node["xy"][0]), n(&node["xy"][1])]);
+                }
+            }
+        }
         let component = |key: &str, ground| match &plane_scene {
             Some((_, scene)) => scene
                 .as_ref()
@@ -2212,6 +2225,7 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["editable_parts"] = editable_parts::index(&doc, &nodes);
     if view == "top" {
         let rear = &effective["rear_triangle"];
         result["chain_bends_matched"] = json!(stay_plane::matched(rear));

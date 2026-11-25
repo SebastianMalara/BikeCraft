@@ -214,16 +214,18 @@ async function exercise(page, label) {
   assert.equal(city.seating, null); assert.equal(city.front_end, null); assert.equal(city.drivetrain, null);
 
   // 5. Tandem and long-john: base frame, then the separate study opens; rider steps are skipped.
-  for (const [use, study] of [['tandem', '#tandem-dialog'], ['long_john', '#bakfiets-dialog']]) {
+  for (const [use, study] of [['tandem', '#tandem-dialog'], ['long_john', null],['wheel_deck',null]]) {
     await page.locator('#open-bike-wizard').click(); await step(page, 'use');
     await page.locator(`input[name="bike-use"][value="${use}"]`).check();
-    await page.locator('#bike-wizard-special').waitFor({state: 'visible'});
+    await page.locator(study?'#bike-wizard-special':'#bike-wizard-cargo').waitFor({state: 'visible'});
+    if(!study)await page.waitForFunction(()=>!!document.querySelector('#bike-wizard-cargo-wheelbase_mm').value);
     await next(page, 'topology');
     await next(page, 'review');
     assert.equal(await page.locator('#bike-wizard-progress li').count(), 3, use + ' skips rider and posture');
-    assert.equal(await page.locator('#bike-wizard-review-study').isVisible(), true);
+    assert.equal(await page.locator('#bike-wizard-review-study').isVisible(), Boolean(study));
     const frame = await edit(page, () => page.locator('#bike-wizard-confirm').click());
     assert.equal(frame.assembly_version, undefined, use + ' base is a frame');
+    if(!study){assert.equal(frame.geometry.front_cargo.family,use);await capture(page,label,use);continue;}
     await page.locator(study).waitFor({state: 'visible'});
     await capture(page, label, use);
     await page.keyboard.press('Escape');

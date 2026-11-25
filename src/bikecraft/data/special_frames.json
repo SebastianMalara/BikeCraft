@@ -200,12 +200,11 @@
     },
     {
       "id": "long_john",
-      "label_key": "bikeWizard.use.long_john",
-      "description_key": "special.catalog.replace",
+      "label_key": "cargo.family.long_john",
+      "description_key": "cargo.help.long_john",
       "apply": true,
       "base_preset": "gravel",
-      "study_operation": "project.bakfiets",
-      "default_variant": "step-through",
+      "default_variant": "diamond",
       "variants": [
         "diamond",
         "step-through",
@@ -214,18 +213,88 @@
       ],
       "topology_overrides": {},
       "capabilities": {
-        "study": true,
+        "study": false,
         "save_project": true,
-        "save_study": true,
-        "cad_study": true,
+        "save_study": false,
+        "cad_study": false,
         "cad_frame": false,
         "complete_frame_preset": true,
         "supports_rider": false,
-        "ordinary_frame_tools": false,
+        "ordinary_frame_tools": true,
         "views": [
-          "side"
+          "side",
+          "top"
         ]
-      }
+      },
+      "cargo_presets": [
+        {
+          "label_key": "cargo.preset.standard",
+          "inputs": {
+            "deck_length_mm": 710,
+            "deck_height_mm": 285,
+            "front_bsd": 406,
+            "head_angle": 72
+          }
+        },
+        {
+          "label_key": "cargo.preset.long",
+          "inputs": {
+            "deck_length_mm": 920,
+            "deck_height_mm": 295,
+            "front_bsd": 406,
+            "head_angle": 72
+          }
+        }
+      ]
+    },
+    {
+      "id": "wheel_deck",
+      "label_key": "cargo.family.wheel_deck",
+      "description_key": "cargo.help.wheel_deck",
+      "apply": true,
+      "base_preset": "gravel",
+      "default_variant": "diamond",
+      "variants": [
+        "diamond",
+        "step-through",
+        "mixte",
+        "branched"
+      ],
+      "topology_overrides": {},
+      "capabilities": {
+        "study": false,
+        "save_project": true,
+        "save_study": false,
+        "cad_study": false,
+        "cad_frame": false,
+        "complete_frame_preset": true,
+        "supports_rider": false,
+        "ordinary_frame_tools": true,
+        "views": [
+          "side",
+          "top"
+        ]
+      },
+      "cargo_presets": [
+        {
+          "label_key": "cargo.preset.standard",
+          "inputs": {
+            "deck_length_mm": 830,
+            "deck_height_mm": 605,
+            "front_bsd": 406,
+            "head_angle": 74.9
+          }
+        },
+        {
+          "label_key": "cargo.preset.compact",
+          "inputs": {
+            "deck_length_mm": 710,
+            "deck_height_mm": 595,
+            "front_bsd": 406,
+            "head_angle": 74.5
+          }
+        }
+      ]
     },
     {
       "id": "longtail",

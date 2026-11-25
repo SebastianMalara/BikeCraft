@@ -116,7 +116,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
     const result = unwrap(engine.execute(JSON.stringify({
       contract_version: contractVersion, operation, payload, request_id: requestId,
     })), requestId);
-    if (resultOnly && readOnlyOperations.includes(operation)) return result;
+    if (resultOnly && (readOnlyOperations.includes(operation) || operation === "project.special_frame.apply")) return result;
     document = result.document;
     if (operation === "project.special_frame.apply") view = "side";
     if (operation === "project.template.apply" && view === "cockpit" && !document.front_end) view = "side";

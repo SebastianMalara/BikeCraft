@@ -18,6 +18,9 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const key=path.replace(/^v\//,"");
     if (!key.includes("/")) return label(key) || text("geometry.field."+key);
     const last=key.split("/").at(-1);
+    if (key.startsWith("longtail/")) return text("longtail.field."+last).replace(/\s*\(mm.*?\)$/, "");
+    const dropoutFields={left_reference_y_mm:"rear.field.leftY",drive_reference_y_mm:"rear.field.driveY",slider_position_mm:"rear.slider.position"};
+    if (dropoutFields[last]) return text(dropoutFields[last]);
     if (last==="fraction") return directText("station");
     if (last==="from_dropout_mm" || last.startsWith("axle_to_")) return directText("station");
     if (last==="rise_mm") return directText("rise");
@@ -42,20 +45,24 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
 
   function nodeName(id) {
     if (names[id]) return text("shop.pointLabels."+names[id]);
+    if (id==="front_axle" || id==="fork_crown") return text("annotation.datum."+id);
+    if (id.startsWith("dropout:")) return text("shop.pointLabels.dropout_"+id.split(":")[1]+"_reference");
     if (id==="down_head_joint") return label("down_joint_inset");
     const [type,part,end]=id.split(":");
     if (type==="bend") return directText("bend")+" "+(Number(end)+1)+" · "+text("shop.memberLabels."+part);
     if (type==="joint") return part;
-    const memberName=["stay","bridge"].includes(type) ? text("rear.part."+part) : part;
+    const memberName=["proxy","stay","bridge"].includes(type) ? text("rear.part."+part) : part;
     return memberName+" · "+text("cables.guide."+end);
   }
 
   function mount(result) {
     const svg = drawing.querySelector("svg");
-    if (!svg || result.special_frame) return;
+    if (!svg || !Object.keys(result.drawing_nodes ?? {}).length) return;
     svg.setAttribute("role","group");
     for (const line of svg.querySelectorAll("[data-handle-leader]")) line.remove();
     const placed = [];
+    const scale = svg.getScreenCTM()?.a || 1;
+    const spacing = Math.max(10, 11 / scale);
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
     for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
       const el = existing.get(id) ?? document.createElementNS(ns,"circle");
@@ -63,8 +70,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       let [cx,cy]=xy;
       // Keep the dropout plate available for component selection in plan view.
       if (result.rear_triangle && id.startsWith("axle:")) cy += id==="axle:left" ? 16 : -16;
-      for (let n=0; placed.some(p=>Math.hypot(cx-p[0],cy-p[1])<10); n++) {
-        const angle=n*Math.PI/3, distance=20*(1+Math.floor(n/6));
+      for (let n=0; placed.some(p=>Math.hypot(cx-p[0],cy-p[1])<spacing); n++) {
+        const angle=n*Math.PI/3, distance=Math.max(20,spacing)*(1+Math.floor(n/6));
         cx=xy[0]+distance*Math.cos(angle); cy=xy[1]+distance*Math.sin(angle);
       }
       placed.push([cx,cy]);
@@ -75,7 +82,9 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
         svg.append(leader);
       }
       el.setAttribute("cx",cx); el.setAttribute("cy",cy);
-      if (!existing.has(id)) el.setAttribute("r",id.includes("joint") || id.includes(":") ? 6 : 10);
+      const nominal = Number(el.dataset.nominalRadius ?? el.getAttribute("r")) || (id.includes("joint") || id.includes(":") ? 6 : 10);
+      el.dataset.nominalRadius = nominal;
+      el.setAttribute("r", Math.max(nominal, 3.5 / scale));
       el.dataset.drag=id;
       el.setAttribute("tabindex","0"); el.setAttribute("role","button");
       el.setAttribute("aria-label",nodeName(id) + " · " + drivers.map(dimensionName).join(" / "));
@@ -83,7 +92,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     }
   }
   function originOffset(g, result) {
-    const dx = g.node === "bb" ? result.handle_position[0] : 0;
+    const dx = g.motionNode === "bb" ? result.handle_position[0] : 0;
     const dy = g.side ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
     return [dx, dy];
   }
@@ -164,7 +173,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (!info) return;
     const svg=node.ownerSVGElement;
     const transform=svg.getScreenCTM().inverse(), box=svg.viewBox.baseVal;
-    const g={base,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy};
+    const g={base,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy,motionNode:info.motion_node ?? node.dataset.drag};
     gesture=g; busy(true);
     if (event.pointerId != null) {
       g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);
@@ -181,8 +190,23 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     g.key=key;g.next={target,snap:event.shiftKey};
     pump(g);
   }
+  function touchedHandle(event) {
+    const direct = event.target.closest("[data-drag]");
+    if (direct || event.pointerType !== "touch") return direct;
+    // Extend a finger target into empty canvas. Keep tube, wheel and component
+    // taps available immediately beside a node.
+    if (!event.target.matches("svg, svg > rect")) return;
+    let nearest, distance = 12;
+    for (const handle of drawing.querySelectorAll("[data-drag]")) {
+      const box = handle.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const d = Math.hypot(event.clientX - box.x - box.width / 2, event.clientY - box.y - box.height / 2);
+      if (d < distance) {nearest=handle; distance=d;}
+    }
+    return nearest;
+  }
   drawing.addEventListener("pointerdown",event => {
-    const node=event.target.closest("[data-drag]");
+    const node=touchedHandle(event);
     if (!node || event.button!==0) return;
     event.preventDefault();begin(node,event);
   });

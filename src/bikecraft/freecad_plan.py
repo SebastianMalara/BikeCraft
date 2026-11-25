@@ -577,6 +577,8 @@ def make_freecad_plan(document, *, space="ground"):
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized
+    if frame['geometry'].get('front_cargo'):
+        raise ValueError('Front cargo CAD requires modeled steering linkage pivots')
     if assembly and any(assembly.get(key) for key in (
         'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
     )):

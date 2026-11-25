@@ -278,6 +278,7 @@ class BuildJobs:
         joints = miters_cad.selection(miter_joints)
         digest = _digest_json(document)
         model = load_project(document)
+        (model if isinstance(model, SpecDocument) else model.frame).geometry.require_cad()
         normalized_digest = _digest_json(model.model_dump(mode='json'))
         if study is not None:
             if joints or source_job_id is not None:

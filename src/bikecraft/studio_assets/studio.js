@@ -56,6 +56,7 @@ import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindFrontCargo} from "./front-cargo.js";
 import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
@@ -63,7 +64,7 @@ import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
-const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"));
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel());
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing});
 const fields = $("#fields");
 const preferences = bindPreferences({
@@ -329,9 +330,7 @@ const steering = bindSteering({
       openInspector("panel-rider");
       pedalFit.select("left");
     } else {
-      openInspector("panel-drivetrain");
-      attachDrivetrain.scrollIntoView({block: "nearest"});
-      attachDrivetrain.focus();
+      openDriveGrid();
     }
   },
 });
@@ -456,7 +455,7 @@ const bakfietsEntry = document.createElement("details");
 bakfietsEntry.className = "advanced-controls";
 bakfietsEntry.innerHTML = '<summary data-l10n="special.bakfiets.entry">Cargo a passo lungo</summary><button type="button" id="open-bakfiets" data-l10n="special.bakfiets.open" disabled>Studia lo sterzo remoto</button>';
 cockpitPanel.append(bakfietsEntry);
-bindMessage(bakfietsEntry.querySelector("summary"), "special.bakfiets.entry");
+bindMessage(bakfietsEntry.querySelector("summary"), "cargo.linkage");
 bindMessage(bakfietsEntry.querySelector("button"), "special.bakfiets.open");
 const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
@@ -598,9 +597,7 @@ const lean = bindLean({
     }
   },
   openDrivetrain: () => {
-    openInspector("panel-drivetrain");
-    attachDrivetrain.scrollIntoView({block: "nearest"});
-    attachDrivetrain.focus();
+    openDriveGrid();
   },
 });
 const seatingInspector = inspectorPanels.get("panel-seating").content;
@@ -762,7 +759,39 @@ const topologyPresetUI = bindTopologyPresets({
   commit: (payload, snapshot, onError) => commitProjectEdit(
     payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
 });
+const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
+const cargoDialog = $("#front-cargo-dialog");
+const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
+let cargoLaunch;
+function openCargo(family, variant, apply) {
+  cargoLaunch={apply};
+  $("#front-cargo-error").hidden=true;
+  bindMessage($("#front-cargo-title"),family.label_key);
+  cargoDialog.showModal();
+  cargoFields.show(family,variant);
+  $("#front-cargo-fields select").focus();
+}
+cargoDialog.querySelector("form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const launch=cargoLaunch, submit=$("#front-cargo-apply");
+  if(!launch || submit.disabled) return;
+  submit.disabled=true;
+  try {
+    if(!(await cargoFields.valid()) || cargoLaunch!==launch) return;
+    const applied=await launch.apply(cargoFields.read(),error=>{
+      const alert=$("#front-cargo-error");
+      alert.textContent=error.message;
+      alert.hidden=false;
+      alert.focus();
+    });
+    if(applied && cargoLaunch===launch) cargoDialog.close();
+  }
+  finally { submit.disabled=false; }
+});
+$("#front-cargo-cancel").addEventListener("click",()=>cargoDialog.close());
+cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);});
 const specialFrames = bindSpecialFrames({
+  openCargo,
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
   commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
@@ -1021,10 +1050,19 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
+function openDriveGrid(part = "chainrings") {
+  openInspector("panel-drivetrain");
+  $("#drive-grid").open = true;
+  if (documentState?.drivetrain) driveGrid.focusBar(part);
+  else driveGrid.focusAttach();
+}
 const driveGrid = bindDrivetrainGrid({
   root: $("#drive-grid"),
   commit: (changes) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}),
-  advanced: () => { openInspector("panel-drivetrain"); $("#drivetrain-panel").focus(); },
+  advanced: () => {
+    $("#drive-grid").open = false;
+    revealControl($("#drivetrain-crank_length_mm"), true);
+  },
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
@@ -2057,7 +2095,7 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (!reveal) return;
   if (component === "crankset" || component === "cassette") {
-    driveGrid.focusBar(component === "crankset" ? "chainrings" : "cassette");
+    openDriveGrid(component === "crankset" ? "chainrings" : "cassette");
     return;
   }
   openInspector("panel-drivetrain");
@@ -2609,6 +2647,8 @@ for (const position of ["front", "rear"]) {
   select.addEventListener("click", () => {
     selectedWheel = position;
     applyWheelView();
+    const first = documentState?.wheels ? wheelInputs[position].rim_bsd_mm : inputs.get(position + "_bsd");
+    first.focus();
   });
   wheelPanel.append(select);
 }
@@ -3071,15 +3111,6 @@ for (const [ids, canonical] of [[["panel-fork", "panel-stem", "panel-headset"], 
   }
 }
 $("#drivetrain-advanced").append($("#drivetrain-details > p[data-l10n='drive.intro']"));
-const gridEntry = document.createElement("button");
-gridEntry.type = "button";
-bindMessage(gridEntry, "mounted.driveGrid");
-gridEntry.addEventListener("click", () => {
-  palettes.close(inspectorPanels.get("panel-drivetrain").panel);
-  if (documentState.drivetrain) driveGrid.focusBar("chainrings");
-  else driveGrid.focusAttach();
-});
-drivetrainPanel.prepend(gridEntry);
 const panelControllers = new Map();
 for (const panel of panels) {
   const controller = panel.prepare?.({
@@ -3556,7 +3587,9 @@ function syncControls() {
     link.hidden = canonical.hidden;
     link.disabled = canonical.disabled;
   }
-  attachDrivetrain.disabled = !ready || appliedSpecial;
+  $("#drive-attach-reason").hidden = !appliedSpecial;
+  if (appliedSpecial) attachDrivetrain.setAttribute("aria-describedby", "drive-attach-reason");
+  else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
@@ -3569,6 +3602,8 @@ function syncControls() {
   cargo.setReady(ready && !appliedSpecial);
   steering.setReady(ready && !appliedSpecial);
   forkTravel.setReady(ready && !appliedSpecial);
+  bakfietsEntry.hidden = Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
+  $("#topology-study-longjohn").parentElement.hidden=bakfietsEntry.hidden;
   bakfiets.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "long_john"));
   tandem.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "tandem"));
   longtail.setReady(ready && !appliedSpecial);
@@ -3638,11 +3673,11 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial;
+  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial || Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
   const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
-  bindMessage($("#freecad-status"), freecadBusy ? exportStatus(outputFormat, "pending")
+  bindMessage($("#freecad-status"), (documentState?.frame??documentState)?.geometry?.front_cargo ? "cargo.cad" : freecadBusy ? exportStatus(outputFormat, "pending")
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
     file ? exportStatusValues(outputFormat, file.result) : undefined);
   miterEntry.disabled = !ready || appliedSpecial || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
@@ -3655,9 +3690,9 @@ function syncControls() {
   for (const handle of handles) {
     const blocked = renderedView === "top" && handle.dataset.drag.startsWith("bend:chainstay_") &&
       constraints.locked_fields.includes("rear_triangle");
-    handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial || blocked));
+    handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || blocked));
   }
-  const sideCaption = !constraints.frame_locked && !appliedSpecial
+  const sideCaption = !constraints.frame_locked && handles.length
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
   const topCaption = !lastResult?.rear_triangle ? "drawing.topDefault"
@@ -4171,6 +4206,7 @@ function recordEdit(document) {
 async function restoreHistory(from, to, message, trigger) {
   const target = from.at(-1);
   const active = document.activeElement;
+  if (!trigger) driveGrid.rememberFocus(active);
   const reviewHadFocus = !trigger && (active === reviewProjectChecks || projectChecks.contains(active));
   replacing++;
   syncControls();
@@ -4503,7 +4539,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest(".drive-place, #plan-chainline, #rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === handlebarType || event.target === forkType) syncDiagrams(handlebarType.value);
@@ -4522,7 +4558,7 @@ function onFieldInput(event) {
   }
 }
 fields.addEventListener("input", onFieldInput);
-driveDimensions.addEventListener("input", onFieldInput);
+
 drawing.addEventListener("click", event => {
   const load = event.target.closest("[data-cargo]");
   if (load) {
@@ -4863,6 +4899,7 @@ bindProjectWizard({
 });
 
 bindBikeWizard({
+  cargoPreview,
   entries: [$("#open-bike-wizard")], dialog: $("#bike-wizard"),
   request: payload => api('/api/project-wizard', payload),
   current: () => documentState, isDirty: () => dirty,
@@ -5254,8 +5291,10 @@ function studyBuildLabel(study) {
 function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
-  const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
-  $("#build").disabled = !ready || Boolean(documentState?.special_frame);
+  const cargoFrame = (documentState?.frame??documentState)?.geometry?.front_cargo;
+  const canStart = ready && !cargoFrame && !buildRequestInFlight && !active && (!buildJob || record);
+  $("#build").disabled = !ready || Boolean(cargoFrame || documentState?.special_frame);
+  $("#front-cargo-cad-limit").hidden = !cargoFrame;
   $("#build-solidcraft").disabled = !canStart;
   bindMessage($("#build-solidcraft"), updateSource() ? "build.dialog.solidcraftUpdate" : "build.dialog.solidcraftAction");
   tandem.setBuildReady(canStart);
@@ -5555,22 +5594,20 @@ $("#retry-build").addEventListener("click", () => {
 const tubeCard = bindTubeInspector({
   drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
-    if (id.startsWith("extra_tube_")) return frameTopology.open(id.slice(11));
-    if (["top_tube","down_tube","seat_tube"].includes(id)) {
+    const route = lastResult?.editable_parts?.[id]?.destination;
+    if (!route) return;
+    if (route.field === "open-topology") return frameTopology.open(id.slice("extra_tube_".length));
+    if (route.field === "edit-tube") {
       tubeMember.value = id;
       rearContext = false;
       syncTubeInspector();
-      return revealControl(tubeEditButton, true);
     }
-    if (id === "head_tube" || id === "bb_shell") return revealControl(inputs.get(id === "head_tube" ? "head_length" : "bb_width"), true);
-    const match = /^(seat|chain)(?:stay_(left|drive)|_(bridge))$/.exec(id);
-    if (match) {
-      const [, family, side, bridge] = match;
-      selectRearPart(family + "_" + (side ?? bridge));
-      const target = $("#" + family + "-stay-" + (bridge ? "bridge" : "side"));
-      if (target.disabled) inspectorPanels.get("panel-" + family + "-stays").summary.focus();
-      else revealControl(target, true);
+    if (route.panel === "seat-stays" || route.panel === "chain-stays") {
+      selectRearPart(id.replace("stay_", "_"));
     }
+    const target = document.getElementById(route.field);
+    if (target?.disabled) inspectorPanels.get("panel-" + route.panel).summary.focus();
+    else if (target) revealControl(target, true);
   },
 });
 

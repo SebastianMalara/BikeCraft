@@ -60,6 +60,15 @@ async function exercise(browser,width,height) {
     await member.press("Enter");
     await change(() => card.locator("[data-bend-add]").click());
     const baseline=await preview();
+    for (const side of ["drive","left"]) {
+      const memberId = "chainstay_"+side;
+      const part = baseline.editable_parts[memberId];
+      for (const index of [0,1]) {
+        const id = "bend:"+memberId+":"+index;
+        assert.ok(part.nodes.includes(id));
+        assert.ok(baseline.drawing_nodes[id].drivers.every(key => part.dimensions.includes(key)));
+      }
+    }
     const before=config(baseline).stays.chain_drive.bends;
     assert.equal(before.length,2);
     assert.ok(before[0].offset_y_mm*before[1].offset_y_mm<0);
@@ -68,6 +77,27 @@ async function exercise(browser,width,height) {
     const readings=page.locator('#chain-plane-readings [data-stay-reading="chain_drive"]');
     const summary=await readings.textContent();
     await shot("curva-s");
+    if (width === 1366) {
+      const svg = page.locator("#drawing > svg");
+      const fit = await svg.getAttribute("viewBox");
+      await bend.hover();
+      await page.keyboard.down("Alt");
+      await page.mouse.wheel(0,-120);
+      await page.waitForFunction(box => document.querySelector("#drawing > svg").getAttribute("viewBox") !== box, fit);
+      const zoom = await svg.getAttribute("viewBox");
+      await shot("zoom-alt");
+      await bend.hover();
+      const bounds = await bend.boundingBox();
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + bounds.width/2 + 18, bounds.y + bounds.height/2 + 12, {steps:3});
+      await page.mouse.up();
+      await page.keyboard.up("Alt");
+      assert.notEqual(await svg.getAttribute("viewBox"),zoom);
+      assert.deepEqual((await preview()).document,baseline.document);
+      await shot("pan-alt");
+      await page.locator("#drawing").press("0");
+      await bend.scrollIntoViewIfNeeded();
+    }
     const point=await bend.evaluate(e=>{
       const center=new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value).matrixTransform(e.getScreenCTM());
       return {x:center.x,y:center.y,scale:e.getScreenCTM().a};
