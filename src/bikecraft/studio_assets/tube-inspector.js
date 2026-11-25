@@ -354,7 +354,12 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   document.addEventListener("scroll",event => {
     if (!card.hidden && event.target !== card) position();
   },true);
-  return {card, selection:() => active, close, pinExtra(id) {
+  return {card, selection:() => active,
+    close() {
+      close();
+      finishSelection();
+    },
+    pinExtra(id) {
     const el=drawing.querySelector('[data-extra-tube="'+CSS.escape(id)+'"]');
     if(el){select(el,null,true);button.focus({preventScroll:true});}
   }};
