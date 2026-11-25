@@ -408,6 +408,8 @@ def test_cli_returns_json_and_refuses_the_second_write(tmp_path):
 def test_fixture_is_the_existing_resolved_plan():
     from bikecraft.freecad_plan import make_freecad_plan
 
+    # The level source frame uses a 109.6 mm head tube (quote-telaio-1.0.md).
+    # Its 0.8 attachment sets the main beam end, which sets the 0.45 branch end.
     document = json.loads(GRAPH.read_text(encoding='utf-8'))
     assert make_freecad_plan(document) == plan()
 

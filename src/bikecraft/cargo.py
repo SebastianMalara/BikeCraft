@@ -169,8 +169,10 @@ def polygon_area(outline):
 
 def resolve_bag(bag, geometry, spec, accessories):
     points = geometry['points']
-    reference = [[points[name][0], points[name][2]] for name in
-                 ('bb', 'down_head_joint', 'top_head_joint', 'seat_top')]
+    seat = (geometry['tubes'].get('top_tube') or {}).get(
+        'start', points.get('top_seat_joint', points['seat_top']))
+    reference = [[x, z] for x, _, z in (points['bb'], points['down_head_joint'],
+                                       points['top_head_joint'], seat)]
     auto = bag.outline_mm is None
     if auto and (not spec.has_top_tube or not spec.has_down_tube):
         raise ValueError('An open frame requires a custom frame bag outline.')

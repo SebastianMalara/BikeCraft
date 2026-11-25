@@ -34,20 +34,17 @@ def witness(spec):
     axis=rotate(-math.cos(h),math.sin(h))
     ht=rotate(spec.reach,spec.stack)
     axis_ground=ht[0]+axis[0]*(ground_z-ht[1])/axis[1]
-    # The rear end of the top tube is below the seat tube cap, measured along
-    # the upper straight leg (cap minus bend). For this fixture a 40 mm inset
-    # gives 805.112876 mm of standover. Zero inset gives the old 824.274511 mm.
-    cap_x = -spec.seat_length * math.cos(sa)
-    cap_z = spec.seat_length * math.sin(sa)
+    # The rear station of the top tube lies along the seat tube's upper leg
+    # below the cap (miter-templates.md). The mixed-wheel fixture reads
+    # 805.113 mm with the 40 mm inset and 824.275 mm at the cap.
+    cap_x, cap_z = -spec.seat_length * math.cos(sa), spec.seat_length * math.sin(sa)
     bend_x = -spec.seat_bend_height / math.tan(sa) + spec.seat_bend_offset
-    upper_x = cap_x - bend_x
-    upper_z = cap_z - spec.seat_bend_height
-    upper_length = math.hypot(upper_x, upper_z)
-    inset = spec.seat_joint_inset / upper_length
-    start = rotate(cap_x - inset * upper_x, cap_z - inset * upper_z)
+    upper_x, upper_z = cap_x - bend_x, cap_z - spec.seat_bend_height
+    fraction = spec.seat_joint_inset / math.hypot(upper_x, upper_z)
+    start = rotate(cap_x - fraction * upper_x, cap_z - fraction * upper_z)
     end=rotate(spec.reach+spec.top_joint_inset*math.cos(h), spec.stack-spec.top_joint_inset*math.sin(h))
     dx,dz=end[0]-start[0],end[1]-start[1]
-    return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,
+    return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,'head_top':ht,
             'trail':axis_ground-front[0], 'head_angle':math.degrees(math.atan2(axis[1],-axis[0])),
             'top_mid_z':(start[1]+end[1])/2,'top_vertical_factor':abs(dx)/math.hypot(dx,dz)}
 

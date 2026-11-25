@@ -66,6 +66,8 @@ con le mezzerie dei tubi e, per le due scatole del movimento, con il centro
 assiale del corpo. I foderi condividono il riferimento astratto
 `rear_axle`, senza un corpo asse o forcellino. I nomi dei corpi in
 `members` corrispondono alle verifiche di riapertura in `validation.json`.
+Gli innesti ribassati lungo i due piantoni sono indicati in `interior_anchors`
+e partecipano al grafo nominale. Gli estremi dei corpi restano in `members`.
 Il sottografo di postazioni non estende la prova ai giunti fisici.
 
 Il campo **additivo** `front_frame` (con `front_frame_shared_cad_bodies`) è il grafo

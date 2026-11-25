@@ -10,6 +10,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft.native_runtime import execute, run
 from bikecraft.solidcraft import build_power_unit, decode_result
 
@@ -121,16 +123,21 @@ async def test_power_unit_cli_and_mcp(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_named_power_unit_fixture_replays_in_cli_and_mcp():
+async def test_named_power_unit_fixture_replays_in_cli_and_mcp(tmp_path):
     fixture = json.loads(PORTABLE.read_text())
+    expected_study = with_study_seat_inset(fixture)
     env = {**os.environ,'PYTHONPATH':str(ROOT/'src')}
 
     def cli(*arguments):
         return json.loads(subprocess.check_output(
             [sys.executable,'-m','bikecraft.cli',*map(str,arguments)], env=env, text=True))
 
-    assert cli('power-unit-document-create',ROAD,'--configuration',PARAMETERS) == fixture
-    assert cli('power-unit-document-load',PORTABLE) == fixture
+    # The portable example uses the level Road frame with a 141.7 mm head tube.
+    # Keep the separate 140 mm Road fixture used by the analytic unit tests.
+    level_road = tmp_path / 'road.json'
+    level_road.write_text(json.dumps(fixture['document']))
+    assert cli('power-unit-document-create',level_road,'--configuration',PARAMETERS) == expected_study
+    assert cli('power-unit-document-load',PORTABLE) == expected_study
     solved = cli('power-unit-document-solve',PORTABLE)
     assert solved['crank_axis'] == {'origin_mm':[0,0,0], 'axis':[0,1,0]}
     assert solved['output_mm'] == [-38,-52,8]
@@ -145,7 +152,7 @@ async def test_named_power_unit_fixture_replays_in_cli_and_mcp():
     async with stdio_client(params) as (reader,writer):
         async with ClientSession(reader,writer) as session:
             await session.initialize()
-            for tool, expected in [('power_unit_document_load',fixture), ('power_unit_document_solve',solved)]:
+            for tool, expected in [('power_unit_document_load',expected_study), ('power_unit_document_solve',solved)]:
                 result = await session.call_tool(tool,{'study':fixture})
                 assert not result.isError
                 assert decode_result(result) == expected

@@ -21,10 +21,7 @@ def test_longtail_project_members_and_roundtrip():
     result = make()
     document = result['document']
     historical = json.loads(Path('examples/longtail-wizard-project.json').read_text())
-    comparable = copy.deepcopy(document)
-    for side in ('left', 'drive'):
-        assert comparable['geometry']['rear_triangle']['stays'][f'seat_{side}'].pop('start_at_seat_stay_joint')
-    assert comparable == historical
+    assert document == historical
     spec = document['geometry']
     assert spec['front_bsd'] == 559 and spec['rear_bsd'] == 406
     assert spec['longtail']['deck_length_mm'] == 800
@@ -34,9 +31,15 @@ def test_longtail_project_members_and_roundtrip():
     assert normalized == document
     assert load_project(document).model_dump(mode='json') == document
     solved = run('frame.solve', {'document': document})
+    # A missing drop preserves the hosted 90% attachment of the material stays.
+    seat_top = solved['points']['seat_top']
+    lowered = run('project.geometry', {'document': document, 'changes': {'seat_stay_drop': 20}})['document']
+    moved = run('frame.solve', {'document': lowered})
     for side in ('left', 'drive'):
         assert solved['rear_triangle']['stays'][f'seat_{side}']['start_mm'] == pytest.approx(
-            solved['points']['seat_stay_joint'])
+            [0.9 * coordinate for coordinate in seat_top])
+        assert moved['rear_triangle']['stays'][f'seat_{side}']['start_mm'] == pytest.approx(
+            [(0.9 - 20 / spec['seat_length']) * coordinate for coordinate in seat_top])
     assert solved['points']['seat_stay_joint'] == pytest.approx(solved['tubes']['top_tube']['start'])
     rear = solved['points']['rear_axle']
     tubes = {t['id']: t for t in solved['extra_tubes']}

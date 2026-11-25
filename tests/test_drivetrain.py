@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 import json
 import pytest
 from pydantic import ValidationError
+from stay_plane_expectations import chainstay_pitch, rotate_in_xz
 from bikecraft.assembly import add_drivetrain, add_front_end, add_seating, load_project, resolve_assembly
 from bikecraft.drawing import draw_assembly
 from bikecraft.drivetrain import DrivetrainSpec
@@ -53,7 +54,8 @@ def test_drivetrain_gearing_and_datums():
 def test_plan_chainline_projects_lateral_distances_at_axles():
     assembly = add_drivetrain(sample())
     edited = apply_project_changes(assembly, {}, {}, drivetrain_changes={"selected_cog": 0})
-    rear_x = resolve_assembly(assembly)["geometry"]["ground_points"]["rear_axle"][0]
+    geometry = resolve_assembly(assembly)["geometry"]
+    rear_x, _, _ = rotate_in_xz(geometry["points"]["rear_axle"], chainstay_pitch(geometry))
     for model, rear_distance, offset in ((assembly, 42.0, "+5.5"), (edited, 58.0, "-10.5")):
         top = ElementTree.fromstring(draw_assembly(model, "top"))
         active = top.find('.//*[@data-plan-chainline="active"]')

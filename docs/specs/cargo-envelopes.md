@@ -4,7 +4,7 @@ In **Tubi e costruzione → Attacchi e accessori → Borse e carichi**, configur
 
 ## Borsa nel triangolo
 
-La sagoma automatica arretra dai quattro lati del riferimento formato da movimento centrale, giunzioni allo sterzo e sommità del piantone. Ogni lato usa il raggio esterno nominale o l’ingombro della sezione sagomata, più il margine impostato. La sagoma si rigenera quando cambia il telaio. Il piantone curvo e le sezioni variabili vengono verificati separatamente dalla generazione del contorno.
+La sagoma automatica arretra dai quattro lati del riferimento formato da movimento centrale, giunzioni allo sterzo e innesto dell’orizzontale sul piantone. Ogni lato usa il raggio esterno nominale o l’ingombro della sezione sagomata, più il margine impostato. La sagoma si rigenera quando cambia il telaio. Il piantone curvo e le sezioni variabili vengono verificati separatamente dalla generazione del contorno.
 
 Per una borsa già definita, si può usare un poligono convesso da 3 a 12 vertici in coordinate del telaio `[X,Z]` rispetto al movimento centrale. Il contorno si estrude simmetricamente a sinistra e a destra. Gli spostamenti avanti e in alto si applicano a entrambe le modalità. Il rapporto segnala anche una sagoma che esce dal riferimento del triangolo.
 

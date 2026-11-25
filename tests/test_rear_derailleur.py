@@ -5,6 +5,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
+from stay_plane_expectations import chainstay_pitch, rotate_in_xz
 
 from bikecraft import native_runtime, reference_engine
 from bikecraft.assembly import AssemblyDocument
@@ -55,7 +56,7 @@ def test_pose_follows_gear_and_axle(core):
 
 def test_chain_tangents_and_svg(core):
     document = mounted(core, {})
-    solved = core('assembly.solve', {'document': document, 'space':'ground'})
+    solved = core('assembly.solve', {'document': document, 'space':'frame'})
     drive = solved['drivetrain']
     route = drive['rear_derailleur']['route']
     assert route['status'] == 'resolved'
@@ -82,7 +83,10 @@ def test_chain_tangents_and_svg(core):
         root = ElementTree.fromstring(svg)
         line = root.find('.//{*}g[@data-drivetrain-part="chain_route"]/{*}polyline')
         first = [float(value) for value in line.get('points').split()[0].split(',')]
-        assert first == pytest.approx([points[0][0], -points[0][2 if view == 'side' else 1]], abs=.00051)
+        pitch = (math.radians(solved['ground']['pitch_deg']) if view == 'side'
+                 else chainstay_pitch(solved['geometry']))
+        x, y, z = rotate_in_xz(points[0], pitch)
+        assert first == pytest.approx([x, -z if view == 'side' else -y], abs=.00051)
         assert line.get('stroke-dasharray')
     assert 'rear_derailleur' in {row['id'] for row in solved['mass_properties']['inventory']}
 

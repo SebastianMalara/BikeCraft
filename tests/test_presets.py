@@ -21,6 +21,8 @@ def test_registry_covers_current_numeric_dimensions():
     assert ANGLE_FIELDS|LENGTH_FIELDS==set(FrameSpec.model_fields)-{
         'name','source_id','top_tube','down_tube','tube_overrides','chainstay_layout',
         'rear_triangle','topology','seat_sleeve','seat_sleeve_lower','longtail',
+        # Family and variant declarations (front-cargo.md and special-frames.md).
+        'front_cargo','tandem_variant',
     }
 
 

@@ -249,15 +249,7 @@ pub fn apply(
         } else {
             "Cargo · low bed"
         });
-    let mut document = projects::new("gravel", Some(name), resources)?;
-    document["geometry"]
-        .as_object_mut()
-        .unwrap()
-        .remove("seat_stay_drop");
-    document["evidence"]
-        .as_object_mut()
-        .unwrap()
-        .remove("seat_stay_drop");
+    let mut document = projects::new_family_base("gravel", Some(name), resources)?;
     let g = &mut document["geometry"];
     let rear_bsd = if high { 622. } else { 559. };
     let values = json!({"front_cargo":{"family":family["id"],"variant":variant},"reach":reach,"stack":stack,

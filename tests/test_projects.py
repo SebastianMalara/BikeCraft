@@ -76,8 +76,11 @@ def test_angle_and_front_center_roundtrips_with_bent_seat_and_unequal_tires():
     doc = apply_geometry_transaction(create_project('gravel'), changes={
         'seat_bend_offset': 18, 'front_tire_height': 51, 'rear_tire_height': 37})
     controls = geometry_controls(doc)
-    points = solve(doc.geometry)['points']
-    a, b = points['seat_top'], points['top_head_joint']
+    solved = solve(doc.geometry)
+    points = solved['points']
+    # Construction controls follow the top tube chord from the inset joint
+    # (docs/specs/miter-templates.md) in the frame reference.
+    a, b = solved['tubes']['top_tube']['start'], points['top_head_joint']
     assert controls['top_tube_angle'] == pytest.approx(math.degrees(math.atan2(b[2]-a[2], b[0]-a[0])))
     assert controls['front_center'] == pytest.approx(points['front_axle'][0])
     for mode, keys in [('effective_top_tube_angle', ('effective_top_tube','top_tube_angle')),

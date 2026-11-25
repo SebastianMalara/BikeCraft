@@ -11,6 +11,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_default_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
@@ -111,7 +113,26 @@ def test_saved_assembly_bounds_phase_and_reopening(tmp_path):
     reopened = json.loads(path.read_text(encoding='utf-8'))
     assert reopened == document
     normalized = native_runtime.run('document.normalize', {'document':reopened})['document']
-    assert normalized == document
+    frame = with_default_seat_inset(document['frame'])
+    # In this fixture the two explicit starts intrude into the collar space.
+    # Normalization moves each along the straight upper seat axis to -40 mm.
+    geometry = frame['geometry']
+    angle = math.radians(geometry['seat_angle'])
+    top = (-geometry['seat_length'] * math.cos(angle), geometry['seat_length'] * math.sin(angle))
+    bend = (-geometry['seat_bend_height'] / math.tan(angle) + geometry['seat_bend_offset'],
+            geometry['seat_bend_height'])
+    length = math.dist(top, bend)
+    axis = [(top[0] - bend[0]) / length, 0, (top[1] - bend[1]) / length]
+    actual_stays = normalized['frame']['geometry']['rear_triangle']['stays']
+    for role in ('seat_left', 'seat_drive'):
+        stay = geometry['rear_triangle']['stays'][role]
+        vector = stay['start_offset_mm']
+        excess = 40 + sum(a*b for a,b in zip(vector, axis))
+        assert excess > 0
+        actual = actual_stays[role]['start_offset_mm']
+        assert actual == pytest.approx([x - excess*a for x,a in zip(vector, axis)])
+        stay['start_offset_mm'] = actual
+    assert normalized == {**document, 'frame': frame}
     assert rows(native_runtime.run('assembly.solve', {'document':normalized})) == rowset
 
 

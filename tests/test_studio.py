@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from seat_inset_expectations import with_default_seat_inset, with_study_seat_inset
+
 from bikecraft import __version__
 from bikecraft.models import FrameSpec
 from bikecraft.specifications import from_geometry
@@ -192,7 +194,9 @@ def test_assembly_ground_controls_use_mounted_tires_and_locks(studio):
         'document': locked['document'], 'wheel_changes': {'rear': {'tire_height_mm': 48}},
     }, token)
     assert status == 200, changed
-    assert changed['document']['frame']['geometry'] == document['frame']['geometry']
+    expected = with_default_seat_inset(document['frame'])
+    assert changed['document']['frame']['geometry'] == expected['geometry']
+    assert changed['document']['frame']['evidence'] == expected['evidence']
     assert changed['controls']['bb_height'] != pytest.approx(locked['controls']['bb_height'])
 
 
@@ -629,10 +633,10 @@ def test_tandem_document_endpoint_validates_atomically_and_requires_session(stud
     study = json.loads(Path('examples/tandem-study-document.json').read_text())
     assert request(studio, 'POST', '/api/tandem-document', {'study':study})[0] == 403
     status, loaded = request(studio, 'POST', '/api/tandem-document', {'study':study}, token)
-    assert status == 200 and loaded['study'] == study
+    assert status == 200 and loaded['study'] == with_study_seat_inset(study)
     status, made = request(studio, 'POST', '/api/tandem-document',
                            {'document':study['document'],'configuration':study['configuration']}, token)
-    assert status == 200 and made['study'] == study
+    assert status == 200 and made['study'] == with_study_seat_inset(study)
     invalid = json.loads(json.dumps(study)); invalid['configuration'].pop('boom_x_mm')
     assert request(studio, 'POST', '/api/tandem-document', {'study':invalid}, token)[0] == 422
     assert request(studio, 'POST', '/api/tandem-document', {'study':study,'extra':True}, token)[0] == 422
@@ -645,10 +649,10 @@ def test_bakfiets_document_endpoint_validates_pose_and_requires_session(studio):
     study = json.loads(Path('examples/bakfiets-study-document.json').read_text())
     assert request(studio, 'POST', '/api/bakfiets-document', {'study':study})[0] == 403
     status, loaded = request(studio, 'POST', '/api/bakfiets-document', {'study':study}, token)
-    assert status == 200 and loaded['study'] == study
+    assert status == 200 and loaded['study'] == with_study_seat_inset(study)
     status, made = request(studio, 'POST', '/api/bakfiets-document',
         {'document':study['document'],'configuration':study['configuration'],'handlebar_deg':32}, token)
-    assert status == 200 and made['study'] == study
+    assert status == 200 and made['study'] == with_study_seat_inset(study)
     invalid = json.loads(json.dumps(study)); invalid.pop('handlebar_deg')
     assert request(studio, 'POST', '/api/bakfiets-document', {'study':invalid}, token)[0] == 422
     assert request(studio, 'POST', '/api/bakfiets-document', {'study':study,'extra':True}, token)[0] == 422
@@ -661,7 +665,7 @@ def test_beam_endpoints_guard_session_and_verify_artifacts(studio,tmp_path,monke
     study=json.loads(Path('examples/explicit-beam-study.json').read_text())
     assert request(studio,'POST','/api/beam-document',{'study':study})[0]==403
     status,loaded=request(studio,'POST','/api/beam-document',{'study':study},token)
-    assert status==200 and loaded['study']==study and len(loaded['beam']['modeled_bodies'])==8
+    assert status==200 and loaded['study']==with_study_seat_inset(study) and len(loaded['beam']['modeled_bodies'])==8
     invalid=json.loads(json.dumps(study));invalid['reference_assembly']['seating']['independent_fit_datum']=None
     assert request(studio,'POST','/api/beam-document',{'study':invalid},token)[0]==422
     assert request(studio,'POST','/api/beam-document',{'study':study,'extra':True},token)[0]==422
@@ -670,7 +674,7 @@ def test_beam_endpoints_guard_session_and_verify_artifacts(studio,tmp_path,monke
     files={'frame.solidcraft':b'native-model','frame.step':b'step-model'}
     for name,data in files.items(): (tmp_path/name).write_bytes(data)
     manifest={'artifacts':{name:{'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)} for name,data in files.items()}}
-    document_bytes=(json.dumps(study,indent=2)+'\n').encode()
+    document_bytes=(json.dumps(with_study_seat_inset(study),indent=2)+'\n').encode()
     (tmp_path/'document.json').write_bytes(document_bytes)
     manifest['document_sha256']=hashlib.sha256(document_bytes).hexdigest()
     (tmp_path/'manifest.json').write_text(json.dumps(manifest))
@@ -701,10 +705,10 @@ def test_beam_rear_support_endpoint_and_previous_profile(studio):
     physical=json.loads(Path('examples/beam-rear-support-study.json').read_text())
     abstract=json.loads(Path('examples/explicit-beam-study.json').read_text())
     code,new=request(studio,'POST','/api/beam-document',{'study':physical},token)
-    assert code==200 and new['study']==physical and len(new['beam']['modeled_bodies'])==11
+    assert code==200 and new['study']==with_study_seat_inset(physical) and len(new['beam']['modeled_bodies'])==11
     assert len(new['beam']['rear_support']['connections'])==4
     code,old=request(studio,'POST','/api/beam-document',{'study':abstract},token)
-    assert code==200 and old['study']==abstract and len(old['beam']['modeled_bodies'])==8
+    assert code==200 and old['study']==with_study_seat_inset(abstract) and len(old['beam']['modeled_bodies'])==8
     assert 'rear_support' not in old['beam']
     invalid=json.loads(json.dumps(physical));invalid['rear_support']['axle_diameter_mm']=12
     assert request(studio,'POST','/api/beam-document',{'study':invalid},token)[0]==422

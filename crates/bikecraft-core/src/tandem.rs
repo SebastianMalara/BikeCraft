@@ -706,6 +706,10 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
                 "tandem_seat_stay": ["stoker_seat_joint", "rear_axle"],
                 "tandem_chain_stay": ["stoker_bb", "rear_axle"],
             },
+            "interior_anchors": {
+                "Bent_seat_tube_PROXY": ["captain_seat_joint"],
+                "tandem_stoker_seat": ["stoker_seat_joint"],
+            },
             "front_frame": front_graph,
             "front_frame_shared_cad_bodies": ["BB_shell_PROXY", "Bent_seat_tube_PROXY"],
             "spatial_connections":checks,

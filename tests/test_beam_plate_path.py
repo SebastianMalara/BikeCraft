@@ -9,6 +9,8 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft.beam_study import load_beam_document, build_beam
 from bikecraft.solidcraft import decode_result
 
@@ -21,7 +23,9 @@ def fixture(): return json.loads(FIXTURE.read_text())
 
 def test_plate_connections_drive_the_validated_nominal_path():
     source=fixture(); loaded,result=load_beam_document(source)
-    assert loaded.model_dump(mode='json',exclude_none=True)==source
+    expected = with_study_seat_inset(source)
+    del expected['reference_assembly']['frame']['evidence']['seat_joint_inset']['reference']
+    assert loaded.model_dump(mode='json',exclude_none=True)==expected
     path=result['connectivity']['head_to_bb_path']
     assert path[0]=='head_tube' and path[-1]=='bb_shell'
     assert any(node in path for node in ('dropout:left','dropout:drive'))

@@ -152,7 +152,7 @@ pub(crate) fn material_rear(g: &mut serde_json::Map<String, Value>) {
         ("seat_drive", "seat_tube", 0.9, 16., 0.8),
     ] {
         stays.insert(role.into(),json!({"diameter_mm":diameter,"wall_mm":wall,"start_offset_mm":[0.,0.,0.],
-            "start_host":{"tube":tube,"fraction":fraction},"start_at_seat_stay_joint":role.starts_with("seat_"),"end_offset_mm":[18.,0.,0.],"end_on_dropout":true,"bends":[]}));
+            "start_host":{"tube":tube,"fraction":fraction},"end_offset_mm":[18.,0.,0.],"end_on_dropout":true,"bends":[]}));
     }
     g.insert("rear_triangle".into(),json!({"dropouts":{"left_reference_y_mm":old/2.,"drive_reference_y_mm":-old/2.},"stays":stays}));
 }

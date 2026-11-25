@@ -11,6 +11,8 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
+from seat_inset_expectations import with_study_seat_inset
+
 from bikecraft import native_runtime
 from bikecraft.freecad_plan import make_freecad_plan
 from bikecraft.solidcraft import compile_tandem, decode_result
@@ -28,7 +30,7 @@ def fixture():
 def test_step_through_portable_inventory_and_graph():
     raw=fixture(); before=copy.deepcopy(raw)
     made=create_tandem_document(json.loads(FRAME.read_text()),json.loads(CONFIG.read_text())).model_dump(mode='json')
-    assert made==raw
+    assert made==with_study_seat_inset(raw)
     study,solved=load_tandem_document(raw)
     assert raw==before and study.cad_profile=='nominal-planar-v1'
     graph=solved['frame_connectivity']
@@ -62,15 +64,16 @@ def test_step_through_rejects_unsafe_host_without_mutation(host,tmp_path):
 async def test_step_through_document_cli_and_mcp(tmp_path):
     source=fixture();env={**os.environ,'PYTHONPATH':str(Path('src').resolve())}
     created=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','tandem-document-create',str(FRAME),'--configuration',str(CONFIG)],env=env,text=True))
-    assert created==source
+    expected=with_study_seat_inset(source)
+    assert created==expected
     saved=tmp_path/'study.json';saved.write_text(json.dumps(source))
     loaded=json.loads(subprocess.check_output([sys.executable,'-m','bikecraft.cli','tandem-document-load',str(saved)],env=env,text=True))
-    assert loaded==source
+    assert loaded==expected
     async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (reader,writer):
         async with ClientSession(reader,writer) as session:
             await session.initialize()
             result=await session.call_tool('tandem_document_load',{'study':source})
-            assert not result.isError and decode_result(result)==source
+            assert not result.isError and decode_result(result)==expected
             report=await session.call_tool('tandem_document_solve',{'study':source})
             assert not report.isError and decode_result(report)['frame_connectivity'] is not None
 

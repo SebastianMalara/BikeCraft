@@ -300,6 +300,14 @@ const wizards = [
     { action: "update", answers: { posture: "endurance" }, move: "next" },
     { action: "confirm" },
   ]],
+  ["bike wizard: city with its original stays", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "city" }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", move: "next" },
+    { action: "confirm" },
+  ]],
   ...["406", "451"].flatMap(wheel => ["diamond", "step-through", "mixte", "branched"].map(topology => ["minivelo default sweep " + wheel + " " + topology, [
     {action: "start", version: 2},
     {action: "update", answers: {use: "minivelo", wheel_format: wheel}, move: "next"},
