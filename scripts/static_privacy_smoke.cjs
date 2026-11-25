@@ -185,6 +185,15 @@ async function storageSnapshot(page) {
   });
 }
 
+async function checkPreparationNotes(page, draft) {
+  const visibleText = await page.locator("body").innerText();
+  assert.equal(visibleText.includes("privacy-config.json"), draft);
+  assert.equal(/(?:verifica|revisione) legale|legal review|revue juridique|rechtliche Prüfung|revisión legal|revisão jurídica/i.test(visibleText), draft);
+  for (const key of ["controllerConfigNote", "rightsFuture", "statusNote", "missingIntro"]) {
+    assert.equal(await page.locator(`[data-i18n="${key}"]`).isVisible(), draft, key);
+  }
+}
+
 async function main() {
   if (!existsSync(bundle)) throw new Error(`Bundle not found: ${bundle}`);
   const port = await freePort();
@@ -333,10 +342,12 @@ async function main() {
     await noJsPage.waitForLoadState("domcontentloaded");
     if (!noJsPage.url().endsWith("/privacy.html")) throw new Error("No-JS privacy link failed");
     if (!(await noJsPage.locator("h1").innerText()).includes("Privacy")) throw new Error("No-JS privacy page did not render");
+    await checkPreparationNotes(noJsPage, false);
     await noJsContext.close();
 
     const completeContext = await browser.newContext({ locale: "it-IT" });
     const completePage = await completeContext.newPage();
+    let policyStatus = "final";
     let logsEnabled = false;
     const controller = { name: "Test controller", email: "privacy@test.invalid", pec: null, privacy_contact: "  " };
     await completePage.route("**/privacy-config.json", (route) => route.fulfill({
@@ -344,13 +355,14 @@ async function main() {
       contentType: "application/json",
       body: JSON.stringify({
         format: "bikecraft-privacy-config-v1",
-        policy: { status: "final", version: "test-1", updated_at: "2026-01-01", effective_at: "2026-01-01" },
+        policy: { status: policyStatus, version: "test-1", updated_at: "2026-01-01", effective_at: "2026-01-01" },
         controller,
         hosting: { provider: "Test hosting", role: "Processor", server_location: "Test region", logs_enabled: logsEnabled, logs_fields: null, logs_retention: null, privacy_url: "https://hosting.test.invalid/privacy", dpa: true },
         notes: null,
       }),
     }));
     for (const lang of ["it", "en", "de", "es", "fr", "pt"]) {
+      policyStatus = "final";
       await completePage.goto(`${base}privacy.html?lang=${lang}`);
       await completePage.locator("#policy-state.notice-complete").waitFor();
       assert.equal(await completePage.locator("#missing-fields li").count(), 0);
@@ -360,7 +372,15 @@ async function main() {
       assert.equal(await completePage.locator('#controller a').getAttribute('href'), "mailto:" + controller.email);
       assert.equal(await completePage.locator("#hosting dd:visible").count(), 6);
       assert.equal(await completePage.locator("#hosting dt:visible").count(), 6);
+      await checkPreparationNotes(completePage, false);
+
+      policyStatus = "draft";
+      await completePage.reload();
+      await completePage.locator("#missing-fields li:only-child").waitFor();
+      await checkPreparationNotes(completePage, true);
     }
+    policyStatus = "final";
+
 
     Object.assign(controller, { address: "Test address", pec: "pec@test.invalid", privacy_contact: "Test contact" });
     await completePage.reload();
@@ -373,17 +393,18 @@ async function main() {
       const previous = controller[field];
       controller[field] = "";
       await completePage.reload();
-      await completePage.locator("#missing-fields li:only-child").waitFor();
-      assert.equal(await completePage.locator("#policy-state.notice-complete").count(), 0);
+      await completePage.locator("#policy-state.notice-draft").waitFor();
+      await checkPreparationNotes(completePage, false);
       controller[field] = previous;
     }
     logsEnabled = true;
     await completePage.reload();
-    await completePage.locator("#missing-fields li:nth-child(2)").waitFor();
+    await completePage.locator("#policy-state.notice-draft").waitFor();
+    await checkPreparationNotes(completePage, false);
     assert.equal(await completePage.locator("#hosting dd:visible").count(), 8);
     logsEnabled = 1;
     await completePage.reload();
-    await completePage.waitForFunction(() => document.querySelectorAll("#missing-fields li").length === 1);
+    await completePage.locator("#policy-state.notice-draft").waitFor();
     if (await completePage.locator("#policy-state.notice-complete").count()) throw new Error("Numeric log setting accepted as final");
     await completeContext.close();
 

@@ -53,9 +53,9 @@ Il 24 novembre il sito serviva il commit `515c229b915adf15078690bfd555a5e7c3adae
 - **Integrità della versione in servizio, verificata.** Il comando `scripts/release_online.py --live-only` della base ha passato in 52,72 s usando, in una copia isolata, il manifest conservato localmente dalla pubblicazione di `515c229`. Home 200 con i sette header attesi, SHA-256 dei due WASM identici al riferimento indipendente e MIME `application/wasm`, 404 per `/_headers` e `/api/project`, redirect privacy 307 con lingua conservata. Lo smoke ha completato wizard, JSON, archivio, import e studi, senza richieste browser ad altri domini o ad API di rete.
 - La verifica ha usato richieste pubbliche in sola lettura. L’unico passaggio di packaging Wrangler del flusso di rilascio locale è il dry run.
 
-## Privacy — P0, approvazione del testo da parte del titolare
+## Privacy — P0 risolta, testo 1.0 approvato
 
-La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Per dichiarare definitiva l’informativa occorrono i dati reali sotto elencati e la revisione del titolare. [Configurazione](../../static_demo/privacy-config.json) · [Procedura](privacy.md)
+La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Il 25 novembre 2026 il titolare ha approvato il testo 1.0 per i visitatori, con le note per chi prepara il sito riservate alla bozza. [Configurazione](../../static_demo/privacy-config.json) · [Procedura](privacy.md)
 
 ### Proposta per BikeCraft Online · 24 novembre 2026
 
@@ -75,7 +75,7 @@ La [proposta JSON](privacy-config.proposta.json) riguarda `bikecraft-online.jeby
 | `hosting.logs_enabled` | `false` per i log delle richieste disponibili al titolare su questo Worker di soli asset. | Controllo del titolare del 24 novembre 2026, riportato sotto, e [routing degli asset](https://developers.cloudflare.com/workers/static-assets/#routing-behavior). | Riesaminare se cambia il servizio, il dominio o viene aggiunto uno script Worker. |
 | `hosting.logs_fields` | `null`, non applicabile. | [Workers Logs, log di invocazione](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) | Nessun campo da elencare. |
 | `hosting.logs_retention` | `null`, non applicabile. | Stessa verifica sul Worker. | Nessuna durata da indicare per log delle richieste del titolare. |
-| `policy.status`, `policy.version` | `draft`, versione proposta `1.0`. | [Proposta](privacy-config.proposta.json) | Approvare il testo prima di passare a `final`. |
+| `policy.status`, `policy.version` | `draft`, versione proposta `1.0`. | [Proposta](privacy-config.proposta.json) | Testo approvato il 25 novembre 2026. Usare `--privacy-final` per il rilascio. |
 | `policy.updated_at`, `policy.effective_at` | Entrambe a `null` nel sorgente. Con `--privacy-release-date` il comando scrive in entrambe il giorno UTC di avvio del rilascio. È possibile specificare il giorno in formato `YYYY-MM-DD`. | [Comando di rilascio](online.md#rilascio) | Usare il giorno di pubblicazione per la build destinata al rilascio. |
 
 #### Riscontro sui log del Worker di produzione
@@ -93,7 +93,7 @@ La conclusione si basa sull’architettura e sul controllo del titolare. Un depl
 
 **Persona fisica.** La pagina presenta il nome del titolare e il collegamento alla sua email. Indirizzo, PEC e contatto aggiuntivo compaiono solo se valorizzati. Questa regola vale anche quando l’informativa è definitiva e per tutte e sei le lingue. [Pagina](../../static_demo/privacy.html#L160) · [Visualizzazione e campi obbligatori](../../static_demo/privacy.js)
 
-Con le date del rilascio la proposta 1.0 ha tutti i campi obbligatori. Il titolare approva il testo prima della pubblicazione con `--privacy-final`. Lo stesso parametro insieme a `--no-deploy` permette di revisionare in locale la pagina esattamente nello stato finale. [Comandi di rilascio](online.md#rilascio)
+Con le date del rilascio la proposta 1.0 ha tutti i campi obbligatori. Al momento della pubblicazione `--privacy-final` imposta lo stato definitivo e scrive in entrambe le date il giorno UTC del rilascio. L’approvazione del titolare è registrata separatamente in `notes`. Per verificare localmente la stessa pagina si usa `--no-deploy --privacy-final`. [Comandi di rilascio](online.md#rilascio)
 
 Una prova sulla base con un file di test ha restituito `complete: True, missing_fields: 0` anche per `logs_enabled: 1` e dettagli dei log assenti. Il commit `25f212e` controlla il tipo per `logs_enabled` e `dpa` sia alla build sia nella pagina, con una prova dedicata per il falso stato finale.
 

@@ -90,7 +90,8 @@
       requestsThirdParty: "Questa pagina non carica risorse da terze parti. I link alle fonti si aprono solo se li clicchi.",
       requestsSolidCraft: "BikeCraft Online non contatta SolidCraft. Nella Self-hosted il comando «Apri in SolidCraft web» apre il sito su richiesta e lascia a te la scelta del file dal computer.",
       controllerTitle: "Titolare del trattamento e contatti",
-      controllerIntro: "Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.",
+      controllerIntro: "Il titolare è il soggetto che pubblica questa copia.",
+      controllerConfigNote: "I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.",
       controllerName: "Titolare",
       controllerAddress: "Indirizzo",
       controllerEmail: "Email privacy",
@@ -110,11 +111,9 @@
       rightsBody: "L'archiviazione locale è usata per fornire le funzioni richieste (preferenze, archivio, libreria e layout di sessione) o per conservare dati che restano sul tuo dispositivo. Non viene usata per analytics, profilazione o pubblicità.",
       rightsNoBanner: "Poiché non ci sono cookie di profilazione, tracker o altri strumenti di tracciamento, questa modalità non mostra un banner di consenso. L'informativa è questa pagina, raggiungibile anche dal link fisso in Studio.",
       rightsFuture: "Qualsiasi futura introduzione di analytics o tracciamento non sarebbe coperta da questa modalità e richiederebbe una valutazione e, se necessario, un consenso preventivo.",
-      rightsContact: "Per esercitare i diritti previsti dagli articoli 15-22 del GDPR, usa i contatti del titolare quando configurati. Puoi anche rivolgerti al Garante per la protezione dei dati personali.",
+      rightsContact: "Per esercitare i diritti previsti dagli articoli 15-22 del GDPR, usa i contatti del titolare. Puoi anche rivolgerti al Garante per la protezione dei dati personali.",
       statusTitle: "Stato di questa informativa",
       statusDraft: "Stato: provvisoria. Titolare, hosting o versione non sono definiti.",
-      statusIncomplete: "Configurazione incompleta: la policy resta provvisoria.",
-      statusConfigured: "Dati del titolare e dell'hosting definiti. La policy è configurata; resta consigliata una verifica legale.",
       statusVersion: "Versione",
       statusUpdated: "Ultimo aggiornamento",
       statusEffective: "Decorrenza",
@@ -127,8 +126,7 @@
       toDefine: "Da definire",
       yes: "Sì",
       no: "No",
-      completeTitle: "Informativa configurata",
-      completeBody: "I campi richiesti di titolare, hosting, versione e date sono definiti. Verifica comunque la revisione legale prima della pubblicazione.",
+      completeTitle: "Informativa definitiva",
       missingStatus: "Approvazione finale della policy",
       missingControllerName: "Nome del titolare",
       missingControllerEmail: "Email o contatto privacy",
@@ -144,7 +142,6 @@
       missingPolicyUpdated: "Data di aggiornamento",
       missingPolicyEffective: "Data di decorrenza",
       configUnavailable: "Configurazione privacy non disponibile: l'informativa resta provvisoria.",
-      configMissing: "File privacy-config.json non trovato o non leggibile.",
       otherNone: "Nessuna cache, Service Worker o IndexedDB rilevati.",
       otherCaches: "Cache Storage: {count}.",
       otherWorkers: "Service Worker: {count}.",
@@ -223,7 +220,8 @@
       requestsThirdParty: "This page loads no third-party resources. Source links open only when you click them.",
       requestsSolidCraft: "BikeCraft Online does not contact SolidCraft. In the self-hosted edition, “Open in SolidCraft web” opens the site on request and lets you choose the file from your computer.",
       controllerTitle: "Data controller and contacts",
-      controllerIntro: "The controller is the subject publishing this copy. Values are read from privacy-config.json and are not invented by BikeCraft online.",
+      controllerIntro: "The controller is the subject publishing this copy.",
+      controllerConfigNote: "Values are read from privacy-config.json and are not invented by BikeCraft online.",
       controllerName: "Controller",
       controllerAddress: "Address",
       controllerEmail: "Privacy email",
@@ -243,11 +241,9 @@
       rightsBody: "Local storage is used to provide requested features (preferences, archive, library and session layout) or to keep data on your device. It is not used for analytics, profiling or advertising.",
       rightsNoBanner: "Because there are no profiling cookies, trackers or other tracking tools, this mode shows no consent banner. This page is the notice, also reachable from the fixed link in Studio.",
       rightsFuture: "Any future analytics or tracking would not be covered by this mode and would require an assessment and, where necessary, prior consent.",
-      rightsContact: "To exercise the rights under Articles 15-22 GDPR, use the controller's contacts when configured. You may also contact the Italian data protection authority (Garante).",
+      rightsContact: "To exercise the rights under Articles 15-22 GDPR, use the controller's contacts. You may also contact the Italian data protection authority (Garante).",
       statusTitle: "Status of this notice",
       statusDraft: "Status: provisional. Controller, hosting or version are not defined.",
-      statusIncomplete: "Incomplete configuration: the policy remains provisional.",
-      statusConfigured: "Controller and hosting details are defined. The policy is configured; legal review is still recommended.",
       statusVersion: "Version",
       statusUpdated: "Last updated",
       statusEffective: "Effective date",
@@ -260,8 +256,7 @@
       toDefine: "Not defined",
       yes: "Yes",
       no: "No",
-      completeTitle: "Notice configured",
-      completeBody: "The required controller, hosting, version and date fields are defined. Legal review is still recommended before publication.",
+      completeTitle: "Final privacy notice",
       missingStatus: "Final approval of the policy",
       missingControllerName: "Controller name",
       missingControllerEmail: "Privacy email or contact",
@@ -277,7 +272,6 @@
       missingPolicyUpdated: "Last updated date",
       missingPolicyEffective: "Effective date",
       configUnavailable: "Privacy configuration unavailable: the notice remains provisional.",
-      configMissing: "privacy-config.json is missing or unreadable.",
       otherNone: "No cache, Service Worker or IndexedDB detected.",
       otherCaches: "Cache Storage: {count}.",
       otherWorkers: "Service Worker: {count}.",
@@ -356,7 +350,8 @@
       requestsThirdParty: "Cette page ne charge aucune ressource tierce. Les liens vers les sources ne s'ouvrent qu'au clic.",
       requestsSolidCraft: "BikeCraft Online ne contacte pas SolidCraft. Dans l’édition auto-hébergée, « Ouvrir dans SolidCraft web » ouvre le site à votre demande et vous laisse choisir le fichier sur votre ordinateur.",
       controllerTitle: "Responsable du traitement et contacts",
-      controllerIntro: "Le responsable est le sujet qui publie cette copie. Les valeurs sont lues dans privacy-config.json et ne sont pas inventées par BikeCraft online.",
+      controllerIntro: "Le responsable est le sujet qui publie cette copie.",
+      controllerConfigNote: "Les valeurs sont lues dans privacy-config.json et ne sont pas inventées par BikeCraft online.",
       controllerName: "Responsable",
       controllerAddress: "Adresse",
       controllerEmail: "E-mail confidentialité",
@@ -376,11 +371,9 @@
       rightsBody: "Le stockage local sert à fournir les fonctions demandées (préférences, archive, bibliothèque et disposition de session) ou à conserver des données sur votre appareil. Il n'est pas utilisé pour l'analytics, le profilage ou la publicité.",
       rightsNoBanner: "Comme il n'y a pas de cookies de profilage, de traceurs ou d'autres outils de traçage, ce mode n'affiche pas de bannière de consentement. Cette page constitue l'information, également accessible depuis le lien fixe dans Studio.",
       rightsFuture: "Toute introduction future d'analytics ou de traçage ne serait pas couverte par ce mode et exigerait une évaluation et, si nécessaire, un consentement préalable.",
-      rightsContact: "Pour exercer les droits prévus aux articles 15-22 du RGPD, utilisez les contacts du responsable lorsqu'ils sont configurés. Vous pouvez aussi saisir le Garante italien.",
+      rightsContact: "Pour exercer les droits prévus aux articles 15-22 du RGPD, utilisez les contacts du responsable. Vous pouvez aussi saisir le Garante italien.",
       statusTitle: "État de cette information",
       statusDraft: "État : provisoire. Responsable, hébergeur ou version ne sont pas définis.",
-      statusIncomplete: "Configuration incomplète : la politique reste provisoire.",
-      statusConfigured: "Les données du responsable et de l'hébergeur sont définies. La politique est configurée ; une revue juridique reste recommandée.",
       statusVersion: "Version",
       statusUpdated: "Dernière mise à jour",
       statusEffective: "Date d'effet",
@@ -393,8 +386,7 @@
       toDefine: "Non défini",
       yes: "Oui",
       no: "Non",
-      completeTitle: "Information configurée",
-      completeBody: "Les champs requis du responsable, de l'hébergeur, de la version et des dates sont définis. Une revue juridique reste recommandée avant publication.",
+      completeTitle: "Notice de confidentialité définitive",
       missingStatus: "Approbation finale de la politique",
       missingControllerName: "Nom du responsable",
       missingControllerEmail: "E-mail ou contact confidentialité",
@@ -410,7 +402,6 @@
       missingPolicyUpdated: "Date de mise à jour",
       missingPolicyEffective: "Date d'effet",
       configUnavailable: "Configuration de confidentialité indisponible : l'information reste provisoire.",
-      configMissing: "privacy-config.json est absent ou illisible.",
       otherNone: "Aucun cache, Service Worker ou IndexedDB détecté.",
       otherCaches: "Cache Storage : {count}.",
       otherWorkers: "Service Worker : {count}.",
@@ -489,7 +480,8 @@
       requestsThirdParty: "Diese Seite lädt keine Ressourcen Dritter. Quellenlinks öffnen sich nur beim Anklicken.",
       requestsSolidCraft: "BikeCraft Online stellt keine Verbindung zu SolidCraft her. In der selbst gehosteten Edition öffnet „In SolidCraft web öffnen“ die Website auf Ihren Wunsch. Sie wählen die Datei auf Ihrem Computer aus.",
       controllerTitle: "Verantwortlicher und Kontakte",
-      controllerIntro: "Verantwortlicher ist die Person oder Stelle, die diese Kopie veröffentlicht. Die Werte werden aus privacy-config.json gelesen und nicht von BikeCraft online erfunden.",
+      controllerIntro: "Verantwortlicher ist die Person oder Stelle, die diese Kopie veröffentlicht.",
+      controllerConfigNote: "Die Werte werden aus privacy-config.json gelesen und nicht von BikeCraft online erfunden.",
       controllerName: "Verantwortlicher",
       controllerAddress: "Anschrift",
       controllerEmail: "Datenschutz-E-Mail",
@@ -509,11 +501,9 @@
       rightsBody: "Der lokale Speicher dient den angeforderten Funktionen (Einstellungen, Archiv, Bibliothek und Sitzungslayout) oder der Aufbewahrung von Daten auf Ihrem Gerät. Er wird nicht für Analytics, Profilbildung oder Werbung verwendet.",
       rightsNoBanner: "Da es keine Profiling-Cookies, Tracker oder anderen Tracking-Tools gibt, zeigt dieser Modus kein Consent-Banner. Diese Seite ist die Information und über den festen Link in Studio erreichbar.",
       rightsFuture: "Jede künftige Einführung von Analytics oder Tracking wäre von diesem Modus nicht abgedeckt und würde eine Prüfung und gegebenenfalls vorherige Einwilligung erfordern.",
-      rightsContact: "Zur Ausübung der Rechte nach Artikel 15-22 DSGVO nutzen Sie die Kontakte des Verantwortlichen, sofern konfiguriert. Sie können sich auch an den italienischen Garante wenden.",
+      rightsContact: "Zur Ausübung der Rechte nach Artikel 15-22 DSGVO nutzen Sie die Kontakte des Verantwortlichen. Sie können sich auch an den italienischen Garante wenden.",
       statusTitle: "Status dieser Information",
       statusDraft: "Status: vorläufig. Verantwortlicher, Hosting oder Version sind nicht definiert.",
-      statusIncomplete: "Unvollständige Konfiguration: Die Erklärung bleibt vorläufig.",
-      statusConfigured: "Angaben zu Verantwortlichem und Hosting sind definiert. Die Erklärung ist konfiguriert; eine rechtliche Prüfung bleibt empfohlen.",
       statusVersion: "Version",
       statusUpdated: "Letzte Aktualisierung",
       statusEffective: "Gültig ab",
@@ -526,8 +516,7 @@
       toDefine: "Nicht definiert",
       yes: "Ja",
       no: "Nein",
-      completeTitle: "Information konfiguriert",
-      completeBody: "Die erforderlichen Felder zu Verantwortlichem, Hosting, Version und Daten sind definiert. Eine rechtliche Prüfung vor der Veröffentlichung bleibt empfohlen.",
+      completeTitle: "Endgültige Datenschutzerklärung",
       missingStatus: "Abschließende Freigabe der Erklärung",
       missingControllerName: "Name des Verantwortlichen",
       missingControllerEmail: "Datenschutz-E-Mail oder Kontakt",
@@ -543,7 +532,6 @@
       missingPolicyUpdated: "Datum der Aktualisierung",
       missingPolicyEffective: "Gültigkeitsdatum",
       configUnavailable: "Datenschutzkonfiguration nicht verfügbar: Die Information bleibt vorläufig.",
-      configMissing: "privacy-config.json fehlt oder ist nicht lesbar.",
       otherNone: "Kein Cache, Service Worker oder IndexedDB erkannt.",
       otherCaches: "Cache Storage: {count}.",
       otherWorkers: "Service Worker: {count}.",
@@ -622,7 +610,8 @@
       requestsThirdParty: "Esta página no carga recursos de terceros. Los enlaces a las fuentes solo se abren al hacer clic.",
       requestsSolidCraft: "BikeCraft Online no se conecta a SolidCraft. En la edición autoalojada, «Abrir en SolidCraft web» abre el sitio cuando lo solicitas y te permite elegir el archivo en tu equipo.",
       controllerTitle: "Responsable del tratamiento y contactos",
-      controllerIntro: "El responsable es el sujeto que publica esta copia. Los valores se leen de privacy-config.json y BikeCraft online no los inventa.",
+      controllerIntro: "El responsable es el sujeto que publica esta copia.",
+      controllerConfigNote: "Los valores se leen de privacy-config.json y BikeCraft online no los inventa.",
       controllerName: "Responsable",
       controllerAddress: "Dirección",
       controllerEmail: "Email de privacidad",
@@ -642,11 +631,9 @@
       rightsBody: "El almacenamiento local se usa para prestar las funciones solicitadas (preferencias, archivo, biblioteca y diseño de sesión) o para conservar datos en tu dispositivo. No se usa para analítica, perfilado ni publicidad.",
       rightsNoBanner: "Como no hay cookies de perfilado, rastreadores ni otras herramientas de seguimiento, este modo no muestra un banner de consentimiento. Esta página es la información, también accesible desde el enlace fijo de Studio.",
       rightsFuture: "Cualquier introducción futura de analítica o seguimiento no estaría cubierta por este modo y requeriría una evaluación y, si procede, consentimiento previo.",
-      rightsContact: "Para ejercer los derechos de los artículos 15-22 del RGPD, usa los contactos del responsable cuando estén configurados. También puedes dirigirte al Garante italiano.",
+      rightsContact: "Para ejercer los derechos de los artículos 15-22 del RGPD, usa los contactos del responsable. También puedes dirigirte al Garante italiano.",
       statusTitle: "Estado de esta información",
       statusDraft: "Estado: provisional. Responsable, alojamiento o versión no están definidos.",
-      statusIncomplete: "Configuración incompleta: la política sigue siendo provisional.",
-      statusConfigured: "Los datos del responsable y del alojamiento están definidos. La política está configurada; se recomienda una revisión legal.",
       statusVersion: "Versión",
       statusUpdated: "Última actualización",
       statusEffective: "Fecha de entrada en vigor",
@@ -659,8 +646,7 @@
       toDefine: "Por definir",
       yes: "Sí",
       no: "No",
-      completeTitle: "Información configurada",
-      completeBody: "Los campos requeridos de responsable, alojamiento, versión y fechas están definidos. Se recomienda una revisión legal antes de publicar.",
+      completeTitle: "Aviso de privacidad definitivo",
       missingStatus: "Aprobación final de la política",
       missingControllerName: "Nombre del responsable",
       missingControllerEmail: "Email o contacto de privacidad",
@@ -676,7 +662,6 @@
       missingPolicyUpdated: "Fecha de actualización",
       missingPolicyEffective: "Fecha de entrada en vigor",
       configUnavailable: "Configuración de privacidad no disponible: la información sigue siendo provisional.",
-      configMissing: "privacy-config.json no está o no se puede leer.",
       otherNone: "No se han detectado caché, Service Worker o IndexedDB.",
       otherCaches: "Cache Storage: {count}.",
       otherWorkers: "Service Worker: {count}.",
@@ -755,7 +740,8 @@
       requestsThirdParty: "Esta página não carrega recursos de terceiros. Os links para as fontes só abrem ao clicar.",
       requestsSolidCraft: "O BikeCraft Online não contacta o SolidCraft. Na edição auto-hospedada, «Abrir no SolidCraft web» abre o site a seu pedido e permite-lhe escolher o ficheiro no seu computador.",
       controllerTitle: "Responsável pelo tratamento e contactos",
-      controllerIntro: "O responsável é o sujeito que publica esta cópia. Os valores são lidos de privacy-config.json e não são inventados pelo BikeCraft online.",
+      controllerIntro: "O responsável é o sujeito que publica esta cópia.",
+      controllerConfigNote: "Os valores são lidos de privacy-config.json e não são inventados pelo BikeCraft online.",
       controllerName: "Responsável",
       controllerAddress: "Endereço",
       controllerEmail: "Email de privacidade",
@@ -775,11 +761,9 @@
       rightsBody: "O armazenamento local é usado para fornecer as funções pedidas (preferências, arquivo, biblioteca e layout de sessão) ou para conservar dados no dispositivo. Não é usado para analítica, perfilagem ou publicidade.",
       rightsNoBanner: "Como não há cookies de perfilagem, rastreadores ou outras ferramentas de rastreamento, este modo não mostra banner de consentimento. Esta página é a informação, também acessível pelo link fixo no Studio.",
       rightsFuture: "Qualquer introdução futura de analítica ou rastreamento não estaria coberta por este modo e exigiria avaliação e, se necessário, consentimento prévio.",
-      rightsContact: "Para exercer os direitos dos artigos 15-22 do RGPD, use os contactos do responsável quando configurados. Também pode dirigir-se ao Garante italiano.",
+      rightsContact: "Para exercer os direitos dos artigos 15-22 do RGPD, use os contactos do responsável. Também pode dirigir-se ao Garante italiano.",
       statusTitle: "Estado desta informação",
       statusDraft: "Estado: provisória. Responsável, alojamento ou versão não estão definidos.",
-      statusIncomplete: "Configuração incompleta: a política continua provisória.",
-      statusConfigured: "Os dados do responsável e do alojamento estão definidos. A política está configurada; recomenda-se revisão jurídica.",
       statusVersion: "Versão",
       statusUpdated: "Última atualização",
       statusEffective: "Data de entrada em vigor",
@@ -792,8 +776,7 @@
       toDefine: "Por definir",
       yes: "Sim",
       no: "Não",
-      completeTitle: "Informação configurada",
-      completeBody: "Os campos exigidos de responsável, alojamento, versão e datas estão definidos. Recomenda-se revisão jurídica antes da publicação.",
+      completeTitle: "Aviso de privacidade definitivo",
       missingStatus: "Aprovação final da política",
       missingControllerName: "Nome do responsável",
       missingControllerEmail: "Email ou contacto de privacidade",
@@ -809,7 +792,6 @@
       missingPolicyUpdated: "Data de atualização",
       missingPolicyEffective: "Data de entrada em vigor",
       configUnavailable: "Configuração de privacidade indisponível: a informação continua provisória.",
-      configMissing: "privacy-config.json está ausente ou ilegível.",
       otherNone: "Nenhuma cache, Service Worker ou IndexedDB detetados.",
       otherCaches: "Cache Storage: {count}.",
       otherWorkers: "Service Worker: {count}.",
@@ -1093,39 +1075,30 @@
 
   function evaluateCompleteness() {
     const status = get("policy.status");
-    const missing = [];
-    if (status !== "final") missing.push("missingStatus");
-    for (const [, label] of requiredFields()) missing.push(label);
+    const missing = requiredFields().map(([, label]) => label);
+    const draft = status === "draft";
     const complete = status === "final" && missing.length === 0;
     const notice = document.getElementById("policy-state");
-    const title = notice?.querySelector("strong");
-    const body = notice?.querySelector("p[data-i18n]");
-    const missingList = document.getElementById("missing-fields");
-    const missingIntro = document.getElementById("missing-intro");
-    const statusLine = document.getElementById("status-line");
-    if (notice) {
-      notice.classList.toggle("notice-complete", complete);
-      notice.classList.toggle("notice-draft", !complete);
-    }
-    if (title) title.textContent = t(complete ? "completeTitle" : "draftTitle");
-    if (body) body.textContent = t(complete ? "completeBody" : (state.configError ? "configUnavailable" : "draftBody"));
-    if (missingList) {
-      missingList.replaceChildren();
+    notice.classList.toggle("notice-complete", complete);
+    notice.classList.toggle("notice-draft", !complete);
+    notice.querySelector("strong").textContent = t(complete ? "completeTitle" : "draftTitle");
+    const body = document.getElementById("notice-body");
+    body.hidden = complete;
+    body.textContent = t(state.configError ? "configUnavailable" : "draftBody");
+    for (const node of document.querySelectorAll("[data-draft-only]")) node.hidden = !draft;
+    const list = document.getElementById("missing-fields");
+    list.replaceChildren();
+    if (draft) {
+      missing.unshift("missingStatus");
+      document.getElementById("missing-intro").textContent =
+        `${t("missingIntro")} ${t("missingCount", { count: missing.length })}`;
       for (const label of missing) {
         const item = document.createElement("li");
         item.textContent = t(label);
-        missingList.append(item);
+        list.append(item);
       }
     }
-    if (missingIntro) {
-      missingIntro.hidden = complete || missing.length === 0;
-      missingIntro.textContent = `${t("missingIntro")} ${t("missingCount", { count: missing.length })}`;
-    }
-    if (statusLine) statusLine.textContent = t(complete ? "statusConfigured" : (state.configError ? "configUnavailable" : "statusIncomplete"));
-    if (!complete && status !== "final" && !state.configError) {
-      // Keep the short draft sentence when the only missing item is final approval.
-      if (statusLine) statusLine.textContent = t("statusDraft");
-    }
+    notice.hidden = false;
   }
 
   async function loadConfig() {
@@ -1140,8 +1113,6 @@
       state.config = null;
       state.configError = "config";
     }
-    setConfigValues();
-    evaluateCompleteness();
   }
 
   function clearKeys(keys) {
@@ -1188,7 +1159,6 @@
     refreshInventory();
     refreshOtherStorage();
     await loadConfig();
-    applyLanguage(state.language);
     setConfigValues();
     evaluateCompleteness();
   }

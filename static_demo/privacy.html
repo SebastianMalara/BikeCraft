@@ -28,10 +28,10 @@
       <p id="language-note" class="language-note" hidden></p>
     </header>
 
-    <div id="policy-state" class="notice notice-draft" role="status">
-      <strong data-i18n="draftTitle">Informativa provvisoria</strong>
-      <p data-i18n="draftBody">Il titolare sta completando questa informativa. I dati disponibili compaiono nelle sezioni seguenti.</p>
-      <p id="missing-intro" class="missing-intro" data-i18n="missingIntro">Campi da definire prima di considerare completa l'informativa:</p>
+    <div id="policy-state" class="notice" role="status" hidden>
+      <strong></strong>
+      <p id="notice-body"></p>
+      <p id="missing-intro" data-draft-only hidden class="missing-intro" data-i18n="missingIntro">Campi da definire prima di considerare completa l'informativa:</p>
       <ul id="missing-fields" class="missing-fields"></ul>
     </div>
 
@@ -160,7 +160,7 @@
 
     <section id="controller" aria-labelledby="controller-title">
       <h2 id="controller-title" data-i18n="controllerTitle">Titolare del trattamento e contatti</h2>
-      <p data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia. I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.</p>
+      <p><span data-i18n="controllerIntro">Il titolare è il soggetto che pubblica questa copia.</span> <span data-draft-only hidden data-i18n="controllerConfigNote">I valori sono letti da privacy-config.json e non vengono inventati da BikeCraft online.</span></p>
       <dl class="details">
         <dt data-i18n="controllerName">Titolare</dt><dd><span data-config="controller.name">Da definire</span></dd>
         <dt hidden data-i18n="controllerAddress">Indirizzo</dt><dd hidden data-optional><span data-config="controller.address"></span></dd>
@@ -189,19 +189,19 @@
       <h2 id="rights-title" data-i18n="rightsTitle">Perché, consenso e diritti</h2>
       <p data-i18n="rightsBody">L'archiviazione locale è usata per fornire le funzioni richieste (preferenze, archivio, libreria e layout di sessione) o per conservare dati che restano sul tuo dispositivo. Non viene usata per analytics, profilazione o pubblicità.</p>
       <p data-i18n="rightsNoBanner">Poiché non ci sono cookie di profilazione, tracker o altri strumenti di tracciamento, questa modalità non mostra un banner di consenso. L'informativa è questa pagina, raggiungibile anche dal link fisso in Studio.</p>
-      <p data-i18n="rightsFuture">Qualsiasi futura introduzione di analytics o tracciamento non sarebbe coperta da questa modalità e richiederebbe una valutazione e, se necessario, un consenso preventivo.</p>
-      <p data-i18n="rightsContact">Per esercitare i diritti previsti dagli articoli 15-22 del GDPR, usa i contatti del titolare quando configurati. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</p>
+      <p data-draft-only hidden data-i18n="rightsFuture">Qualsiasi futura introduzione di analytics o tracciamento non sarebbe coperta da questa modalità e richiederebbe una valutazione e, se necessario, un consenso preventivo.</p>
+      <p data-i18n="rightsContact">Per esercitare i diritti previsti dagli articoli 15-22 del GDPR, usa i contatti del titolare. Puoi anche rivolgerti al Garante per la protezione dei dati personali.</p>
     </section>
 
     <section id="status" aria-labelledby="status-title">
       <h2 id="status-title" data-i18n="statusTitle">Stato di questa informativa</h2>
-      <p id="status-line" data-i18n="statusDraft">Stato: provvisoria. Titolare, hosting o versione non sono definiti.</p>
+      <p data-draft-only hidden data-i18n="statusDraft">Stato: provvisoria. Titolare, hosting o versione non sono definiti.</p>
       <dl class="details">
         <dt data-i18n="statusVersion">Versione</dt><dd><span id="policy-version">Da definire</span></dd>
         <dt data-i18n="statusUpdated">Ultimo aggiornamento</dt><dd><span id="policy-updated">Da definire</span></dd>
         <dt data-i18n="statusEffective">Decorrenza</dt><dd><span id="policy-effective">Da definire</span></dd>
       </dl>
-      <p class="muted" data-i18n="statusNote">La presenza dei campi non sostituisce una verifica legale. La policy è completa solo quando titolare, hosting e date sono definiti e la versione è approvata.</p>
+      <p class="muted" data-draft-only hidden data-i18n="statusNote">La presenza dei campi non sostituisce una verifica legale. La policy è completa solo quando titolare, hosting e date sono definiti e la versione è approvata.</p>
     </section>
 
     <section id="sources" aria-labelledby="sources-title">
