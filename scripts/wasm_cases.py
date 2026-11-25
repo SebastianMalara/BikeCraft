@@ -66,9 +66,20 @@ def main():
             special_documents[label]=doc
             add(label+'-reopen','document.normalize',{'document':doc})
             add(label+'-resolve','project.special_frame.resolve',{'document':doc})
-            if family['id']!='longtail':
-                add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
-                add(label+'-no-reference-solve','frame.solve',{'document':doc})
+            if family['id'] in ('long_john', 'wheel_deck'):
+                if doc['geometry']['front_cargo']['family'] != family['id']:
+                    raise RuntimeError('Expected a material front cargo frame: ' + label)
+            if family['id'] == 'longtail':
+                deck = copy.deepcopy(doc['geometry']['longtail'])
+                deck['deck_length_mm'] += 12
+                changes = {'longtail': deck}
+            else:
+                topology = copy.deepcopy(doc['geometry']['topology'])
+                joint = next(j for j in topology['joints'] if 'position_mm' in j)
+                joint['position_mm'][0] += 12
+                changes = {'topology': topology}
+            add(label+'-frame-edit','project.geometry',{'document':doc,'changes':changes})
+            add(label+'-frame-solve','frame.solve',{'document':doc})
         for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
             doc=native_execute({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}})['result']['document']
             doc['constraints'].update(constraints)
@@ -1681,7 +1692,7 @@ def main():
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
         elif case['label'].startswith('special-'):
             label=case['label']
-            refused=any(part in label for part in ('refuse','no-reference','locked','assembly','unknown-variant','malformed'))
+            refused=any(part in label for part in ('refuse','locked','assembly','unknown-variant','malformed'))
             if response['ok']==refused:raise RuntimeError('Unexpected special-frame result: '+label+' '+str(response))
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
@@ -1993,8 +2004,11 @@ def main():
             if not native:
                 # Direct-edit metadata and the review report are produced by the Rust presenter.
                 # Keep the independent Python reference for geometry and SVG.
-                for key in ('drawing_nodes', 'tube_details', 'project_review'):
+                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'project_review'):
                     expected[key] = production[key]
+                if view == 'top':
+                    for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     for label,document in special_documents.items():

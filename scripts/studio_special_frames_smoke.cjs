@@ -18,9 +18,16 @@ async function exercise(page,label){
   await locator.press((await option.textContent()).trim()[0]);
   assert.equal(await locator.inputValue(),value,'Keyboard selects requested variant');};
  page.setDefaultTimeout(90000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};});});
+ await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};window.specialNodes=e.detail.drawing_nodes;window.specialParts=e.detail.editable_parts;});});
  await page.goto(url);await page.locator('#save:enabled').waitFor();
  const read=()=>page.evaluate(()=>structuredClone(window.specialQA));
+ // Leader offsets and hit radii are in screen pixels and depend on the open palettes.
+ const drawing=()=>page.locator('#drawing').evaluate(el=>{
+  const svg=el.querySelector('svg').cloneNode(true);
+  const handles=[...svg.querySelectorAll('[data-drag]')].map(node=>[node.dataset.drag,node.getAttribute('aria-label')]);
+  svg.querySelectorAll('[data-drag],[data-handle-leader]').forEach(node=>node.remove());
+  return {svg:svg.outerHTML,handles,nodes:window.specialNodes,parts:window.specialParts};
+ });
  const initial=(await read()).document;
  const openTopology=async()=>{
   const panel=page.locator('#panel-topology');
@@ -51,12 +58,12 @@ async function exercise(page,label){
   }
   await changed(before);
   const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
-  const svg=await page.locator('#drawing').innerHTML();
+  const rendered=await drawing();const svg=rendered.svg;
   if(family.cargo_presets)assert.ok(svg.includes('steering-rod'));
   if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
   else if(family.id==='tandem') {
     assert.equal(topology.geometry.tandem_variant,variant);
-    assert.ok(svg.includes('joint:captain-seat-top')&&svg.includes('timing-boom'));
+    assert.ok(rendered.nodes['joint:captain-seat-top']&&svg.includes('timing-boom'));
   }
   const prefix=path.join(artifacts,`${family.id}-${variant}-${label}`);
   await fs.writeFile(prefix+'.json',JSON.stringify(topology,null,2));
@@ -65,7 +72,7 @@ async function exercise(page,label){
   const [download]=await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);await download.saveAs(prefix+'-saved.json');
   const n=(await read()).sequence;await page.locator('#file').setInputFiles(path.resolve(prefix+'-saved.json'));await changed(n);
   assert.deepEqual((await read()).document,topology,'Actual file download/reopen');
-  assert.equal(await page.locator('#drawing').innerHTML(),svg,'Reopened drawing exact');
+  assert.deepEqual(await drawing(),rendered,'Reopened frame, members and drawing handles');
   console.log(`PASS ${label} ${family.id}/${variant}: wizard = Topology = reopened`);
  }
  await openTopology();

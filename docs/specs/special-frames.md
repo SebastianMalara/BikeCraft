@@ -28,8 +28,8 @@ and seat tube are material topology members. Reach and stack are referenced to
 the rear BB. Historical drivetrain studies open from their own document.
 
 The longtail starts with deck length, height above the axle, forward projection
-from the axle and width. Moving a front or rear corner changes the respective
-crossbar station. Moving it sideways changes the width about the centre plane,
+from the axle and width. Moving a front corner lengthwise translates the deck relative to the axle.
+Moving a rear corner lengthwise changes the deck length at a fixed front station. Moving it sideways changes the width about the centre plane,
 and moving it vertically changes the height of the whole platform. These changes
 update the deck declaration and the four joints together, including in mounted
 projects. The rear wheel clearance check uses the resulting envelope. The brace

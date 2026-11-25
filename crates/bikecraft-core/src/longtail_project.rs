@@ -51,68 +51,57 @@ fn layout(configuration: &Value) -> CoreResult<Value> {
     ]}))
 }
 
-/// Move a deck corner through the ordinary topology transaction. Crossbars stay
-/// square and the two rails share a plane so the load and tyre envelope stays valid.
-pub(crate) fn edit_deck(original: &Value, edited: &mut Value) -> CoreResult<()> {
-    if original["longtail"].is_null() || edited["longtail"] != original["longtail"] {
-        return Ok(());
-    }
-    let config = &original["longtail"];
-    let mut coordinates: [Option<f64>; 4] = [None; 4]; // front, back, half width, rail height
-    let Some(joints) = edited["topology"]["joints"].as_array() else {
-        return Ok(());
-    };
-    for point in layout(config)?["joints"].as_array().unwrap() {
-        let Some(new) = joints.iter().find(|j| j["id"] == point["id"]) else {
-            continue;
+/// The four corners share a rectangular deck. Moving its trailing edge changes
+/// length, moving its leading edge translates the deck relative to the axle.
+impl longtail::Configuration {
+    pub fn joint_drivers(&self, id: &str, side_view: bool) -> Option<Vec<String>> {
+        let x = match id {
+            "longtail-front-left" | "longtail-front-drive" => "deck_front_from_axle_mm",
+            "longtail-back-left" | "longtail-back-drive" => "deck_length_mm",
+            _ => return None,
         };
-        let id = point["id"].as_str().unwrap();
-        for (axis, index) in [(0, usize::from(id.contains("-back-"))), (1, 2), (2, 3)] {
-            let old = point["position_mm"][axis].as_f64().unwrap();
-            let Some(n) = new["position_mm"][axis].as_f64() else {
-                continue;
-            };
-            if (n - old).abs() < 1e-8 {
-                continue;
-            }
-            let value = if axis == 1 && id.ends_with("-drive") {
-                -n
-            } else {
-                n
-            };
-            if coordinates[index].is_some_and(|other| (other - value).abs() > 1e-8) {
-                return Err(CoreError::validation(
-                    "Longtail deck corners must define a rectangular platform",
-                ));
-            }
-            coordinates[index] = Some(value);
+        let other = if side_view {
+            "deck_top_from_axle_mm"
+        } else {
+            "deck_width_mm"
+        };
+        Some(vec![format!("longtail/{x}"), format!("longtail/{other}")])
+    }
+}
+
+// Wall gauges and the stations of the two sliding braces belong to the saved
+// members. Deck geometry determines the outside diameters and the brace hosts.
+fn preserve_member_settings(expected: &mut Value, saved: &Value) {
+    if let Some(wall) = saved.get("wall_mm") {
+        expected["wall_mm"] = wall.clone();
+    }
+    if matches!(
+        expected["id"].as_str(),
+        Some("longtail-brace-left" | "longtail-brace-drive")
+    ) {
+        for end in ["start", "end"] {
+            expected[end]["fraction"] = saved[end]["fraction"].clone();
         }
     }
-    if coordinates.iter().all(Option::is_none) {
-        return Ok(());
-    }
-    let old_front = config["deck_front_from_axle_mm"].as_f64().unwrap();
-    let front = coordinates[0].unwrap_or(old_front);
-    let back = coordinates[1].unwrap_or(old_front - config["deck_length_mm"].as_f64().unwrap());
-    let config = &mut edited["longtail"];
-    config["deck_front_from_axle_mm"] = json!(front);
-    config["deck_length_mm"] = json!(front - back);
-    if let Some(half) = coordinates[2] {
-        config["deck_width_mm"] = json!(2. * half);
-    }
-    if let Some(z) = coordinates[3] {
-        config["deck_top_from_axle_mm"] =
-            json!(z + config["deck_thickness_mm"].as_f64().unwrap().min(25.) / 2.);
-    }
-    let shape = layout(config)?;
-    for joint in edited["topology"]["joints"].as_array_mut().unwrap() {
-        if let Some(new) = shape["joints"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|p| p["id"] == joint["id"])
-        {
-            joint["position_mm"] = new["position_mm"].clone();
+}
+
+pub(crate) fn resize(geometry: &mut Value) -> CoreResult<()> {
+    let config: longtail::Configuration = serde_json::from_value(geometry["longtail"].clone())
+        .map_err(|e| CoreError::validation(e.to_string()))?;
+    config.validate()?;
+    let wanted = layout(&serde_json::to_value(config).unwrap())?;
+    for field in ["joints", "extra_tubes"] {
+        let members = geometry["topology"][field]
+            .as_array_mut()
+            .ok_or_else(|| CoreError::validation("Longtail project requires its tail topology"))?;
+        for generated in wanted[field].as_array().unwrap() {
+            let saved = members
+                .iter_mut()
+                .find(|m| m["id"] == generated["id"])
+                .ok_or_else(|| CoreError::validation("Missing generated longtail member"))?;
+            let mut next = generated.clone();
+            preserve_member_settings(&mut next, saved);
+            *saved = next;
         }
     }
     Ok(())
@@ -131,30 +120,13 @@ pub(crate) fn validate(spec: &models::FrameSpec) -> CoreResult<()> {
             .as_array()
             .ok_or_else(|| CoreError::validation("Longtail project requires its tail topology"))?;
         for member in wanted[field].as_array().unwrap() {
-            let valid = actual
-                .iter()
-                .find(|item| item["id"] == member["id"])
-                .is_some_and(|item| {
-                    if field == "joints" {
-                        return item == member;
-                    }
-                    // Section walls and brace stations may change independently.
-                    // The platform OD sets its outer height; the support stays on its side.
-                    let brace = member["id"]
-                        .as_str()
-                        .unwrap()
-                        .starts_with("longtail-brace-");
-                    item["diameter_mm"] == member["diameter_mm"]
-                        && ["start", "end"].iter().all(|end| {
-                            item[*end]["tube"] == member[*end]["tube"]
-                                && (brace || item[*end]["fraction"] == member[*end]["fraction"])
-                        })
-                });
-            if !valid {
-                return Err(CoreError::validation(format!(
-                    "Longtail member {} is missing or no longer supports its declared platform",
-                    member["id"]
-                )));
+            let saved = actual.iter().find(|item| item["id"] == member["id"]);
+            if !saved.is_some_and(|item| {
+                let mut expected = member.clone();
+                preserve_member_settings(&mut expected, item);
+                *item == expected
+            }) {
+                return Err(CoreError::validation(format!("Longtail member {} is missing or changed; regenerate with project.longtail.apply",member["id"])));
             }
         }
     }

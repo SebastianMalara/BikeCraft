@@ -5,6 +5,19 @@ import pytest
 from bikecraft import native_runtime as core
 
 
+def move_joint_x(doc, node, delta):
+    """Apply the same longitudinal driver advertised to the drawing handle."""
+    driver = core.preview(doc)['drawing_nodes']['joint:' + node]['drivers'][0]
+    root, *path = driver.split('/')
+    changes = {root: deepcopy(doc['geometry'][root])}
+    target = changes[root]
+    for key in path[:-1]:
+        target = target[int(key) if isinstance(target, list) else key]
+    key = int(path[-1]) if isinstance(target, list) else path[-1]
+    target[key] += delta
+    return core.run('project.geometry', {'document': doc, 'changes': changes})['document']
+
+
 @pytest.mark.parametrize('family,node', [('tandem','captain-seat-top'), ('longtail','longtail-front-left')])
 def test_node_moves_in_project_exports(family,node):
     applied=core.run('project.special_frame.apply',{'family':family})
@@ -13,10 +26,7 @@ def test_node_moves_in_project_exports(family,node):
     ground=core.run('frame.solve',{'document':doc,'space':'ground'})
     assert launch['points']==ground['points']
     assert launch['members']==ground['extra_tubes']
-    topology=deepcopy(doc['geometry']['topology'])
-    joint=next(j for j in topology['joints'] if j['id']==node)
-    joint['position_mm'][0]+=24
-    doc=core.run('project.geometry',{'document':doc,'changes':{'topology':topology}})['document']
+    doc=move_joint_x(doc,node,24)
     assert core.run('document.normalize',{'document':doc})['document']==doc
     solved=core.run('frame.solve',{'document':doc})
     shape=doc['geometry']
@@ -24,7 +34,7 @@ def test_node_moves_in_project_exports(family,node):
         elevation=solved['ground_points'][side+'_axle'][2]+solved['ground_metrics']['bb_height_mm']
         assert elevation==pytest.approx(shape[side+'_bsd']/2+shape[side+'_tire_height'])
     if family=='longtail':
-        assert shape['longtail']['deck_length_mm']==824
+        assert shape['longtail']['deck_length_mm']==800
         assert shape['longtail']['deck_front_from_axle_mm']==539
         assert next(j for j in shape['topology']['joints'] if j['id']=='longtail-front-drive')['position_mm'][0]==539
     assert core.run('frame.connectivity',{'document':doc})['status']=='nominal_connected'
@@ -42,27 +52,31 @@ def test_node_moves_in_project_exports(family,node):
         assert core.drawing_dxf(doc,view)['units']=='mm'
 
 
-def test_moving_one_tail_corner_updates_width_and_height_together():
-    doc=core.run('project.special_frame.apply',{'family':'longtail'})['document']
-    topology=deepcopy(doc['geometry']['topology'])
-    corner=next(j for j in topology['joints'] if j['id']=='longtail-back-drive')
-    corner['position_mm'][1]-=20.
-    corner['position_mm'][2]+=15.
-    updated=core.run('project.geometry',{'document':doc,'changes':{'topology':topology}})['document']
-    layout=updated['geometry']['longtail']
-    assert layout['deck_width_mm']==190. and layout['deck_top_from_axle_mm']==312.
-    assert layout['deck_length_mm']==doc['geometry']['longtail']['deck_length_mm']
-    corners=updated['geometry']['topology']['joints']
-    assert {j['position_mm'][1] for j in corners}=={-95.,95.}
-    assert {j['position_mm'][2] for j in corners}=={corner['position_mm'][2]}
+def test_deck_drivers_resize_all_corners_and_keep_platform_rectangular():
+    doc = core.run('project.special_frame.apply', {'family': 'longtail'})['document']
+    node = 'joint:longtail-back-drive'
+    for view, driver in [('side', 'deck_top_from_axle_mm'), ('top', 'deck_width_mm')]:
+        assert core.preview(doc, view)['drawing_nodes'][node]['drivers'] == [
+            'longtail/deck_length_mm', 'longtail/' + driver]
+    config = {**doc['geometry']['longtail'], 'deck_width_mm': 190., 'deck_top_from_axle_mm': 312.}
+    updated = core.run('project.geometry', {'document': doc, 'changes': {'longtail': config}})['document']
+    corners = updated['geometry']['topology']['joints']
+    rail_z = 312. - min(config['deck_thickness_mm'], 25.) / 2.
+    assert {tuple(j['position_mm']) for j in corners} == {
+        (x, y, rail_z) for x in [config['deck_front_from_axle_mm'],
+                                config['deck_front_from_axle_mm'] - config['deck_length_mm']]
+                       for y in [-95., 95.]}
 
 
-def test_lowering_tail_into_tyre_is_rejected():
-    doc=core.run('project.special_frame.apply',{'family':'longtail'})['document']
-    topology=deepcopy(doc['geometry']['topology'])
-    topology['joints'][0]['position_mm'][2]-=100
-    with pytest.raises(core.NativeCoreError,match='rear tyre clearance'):
-        core.run('project.geometry',{'document':doc,'changes':{'topology':topology}})
+def test_generated_corner_has_one_edit_path():
+    doc = core.run('project.special_frame.apply', {'family': 'longtail'})['document']
+    topology = deepcopy(doc['geometry']['topology'])
+    topology['joints'][0]['position_mm'][2] += 12
+    with pytest.raises(core.NativeCoreError, match='Longtail member'):
+        core.run('project.geometry', {'document': doc, 'changes': {'topology': topology}})
+    config = {**doc['geometry']['longtail'], 'deck_top_from_axle_mm': 200.}
+    with pytest.raises(core.NativeCoreError, match='rear tyre clearance'):
+        core.run('project.geometry', {'document': doc, 'changes': {'longtail': config}})
 
 
 def test_longtail_brace_can_slide_on_its_material_hosts():
@@ -88,9 +102,7 @@ async def test_material_frame_step_matches_edited_drawing(tmp_path,family,node):
     from bikecraft.solidcraft import build_frame, extra_tube_name
 
     doc=core.run('project.special_frame.apply',{'family':family})['document']
-    topology=deepcopy(doc['geometry']['topology'])
-    next(j for j in topology['joints'] if j['id']==node)['position_mm'][0]+=12.
-    doc=core.run('project.geometry',{'document':doc,'changes':{'topology':topology}})['document']
+    doc=move_joint_x(doc,node,12.)
     drawing=core.run('frame.solve',{'document':doc,'space':'ground'})
     model=load_project(doc)
     build=await build_frame(model.geometry,document=model,root=tmp_path)

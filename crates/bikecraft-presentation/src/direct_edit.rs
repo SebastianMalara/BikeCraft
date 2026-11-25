@@ -41,9 +41,14 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         format!("v/{}", c["bb_mode"].as_str().unwrap_or("bb_drop")),
     ];
     let pose = bikecraft_core::ground::GroundPose::for_geometry(g);
+    let mut aliases = Vec::new();
+    let drawing_pose = if side {
+        pose
+    } else {
+        super::stay_plane::pose(g)
+    };
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
-        let point = pose.place(point);
-        nodes[id] = json!({"xy":project(point,side),"point":point,"drivers":drivers});
+        nodes[id] = json!({"xy":project(drawing_pose.place(point),side),"point":pose.place(point),"drivers":drivers});
     };
     let pts = &g["points"];
     if side {
@@ -66,6 +71,16 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                 "seat_top",
                 "seat_top",
                 vec!["seat_angle".into(), "seat_length".into()],
+            ),
+            (
+                "fork_crown",
+                "fork_crown",
+                vec!["lower_headset_stack".into()],
+            ),
+            (
+                "front_axle",
+                "front_axle",
+                vec!["fork_length".into(), "fork_offset".into()],
             ),
             ("bb", "bb", rear.clone()),
             ("rear", "rear_axle", rear.clone()),
@@ -110,6 +125,50 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         }
     }
     let geometry = &frame(doc)["geometry"];
+    if spec.rear_triangle.is_none() {
+        // In elevation the two implicit stays share a projected start. In plan
+        // their lateral positions follow the two faces of the BB shell.
+        for (key, name) in [("Drive", "drive"), ("Left", "left")] {
+            if side && name == "left" {
+                continue;
+            }
+            let id = format!("proxy:chain_{name}:start");
+            let point = p(&g["chainstay_paths"][key]["samples"][0]);
+            if side {
+                aliases.push((id.clone(), "bb"));
+            }
+            add(id, point, vec!["bb_width".into()]);
+        }
+    }
+    let dropouts = &g["rear_triangle"]["dropouts"];
+    if let Some(origin) = dropouts.get("carrier_origin_mm") {
+        for name in ["drive", "left"] {
+            let mut drivers = Vec::new();
+            if dropouts["mode"] == "slider" {
+                drivers.push("rear_triangle/dropouts/slider_position_mm".into());
+            }
+            if !side {
+                drivers.push(format!("rear_triangle/dropouts/{name}_reference_y_mm"));
+            }
+            if !drivers.is_empty() {
+                let mut point = p(origin);
+                point[1] = dropouts[format!("{name}_reference_y_mm")].as_f64().unwrap();
+                add(format!("dropout:{name}"), point, drivers);
+            }
+        }
+    }
+    // A transverse host projects to a single point in side view. Move the
+    // underlying frame datum there; the transverse station stays editable in plan.
+    let mut alias_host = |node: String, host: &Value| {
+        if side {
+            let alias = match host["tube"].as_str() {
+                Some("bb_shell") => "bb",
+                Some("rear_axle") => "rear",
+                _ => return,
+            };
+            aliases.push((node, alias));
+        }
+    };
     if let Some(topology) = &spec.topology {
         let joints = topology.drawing_joints(g, spec)?;
         for (i, joint) in geometry["topology"]["joints"]
@@ -120,7 +179,13 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         {
             let id = joint["id"].as_str().unwrap();
             let path = format!("topology/joints/{i}");
-            let drivers = if joint["host"].is_object() {
+            let drivers = if let Some(deck) = spec
+                .longtail
+                .as_ref()
+                .and_then(|t| t.joint_drivers(id, side))
+            {
+                deck
+            } else if joint["host"].is_object() {
                 vec![format!("{path}/host/fraction")]
             } else {
                 vec![
@@ -128,6 +193,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                     format!("{path}/position_mm/{dim}"),
                 ]
             };
+            alias_host(format!("joint:{id}"), &joint["host"]);
             add(format!("joint:{id}"), joints[id], drivers);
         }
         for (i, tube) in g["extra_tubes"]
@@ -141,8 +207,10 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                 if host["tube"].as_str().unwrap().starts_with("joint:") {
                     continue;
                 }
+                let node = format!("extra:{}:{end}", tube["id"].as_str().unwrap());
+                alias_host(node.clone(), host);
                 add(
-                    format!("extra:{}:{end}", tube["id"].as_str().unwrap()),
+                    node,
                     p(&tube[end]),
                     vec![format!("topology/extra_tubes/{i}/{end}/fraction")],
                 );
@@ -166,6 +234,12 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                     format!("{base}/{end}_offset_mm/{dim}"),
                 ]
             };
+            if end == "start" {
+                alias_host(
+                    format!("stay:{id}:start"),
+                    &geometry["rear_triangle"]["stays"][id]["start_host"],
+                );
+            }
             add(
                 format!("stay:{id}:{end}"),
                 p(&stay[format!("{end}_mm")]),
@@ -199,6 +273,10 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         }
     }
     super::tube_bend::handles(spec, g, side, &mut add);
+    for (id, alias) in aliases {
+        nodes[&id]["drivers"] = nodes[alias]["drivers"].clone();
+        nodes[&id]["motion_node"] = json!(alias);
+    }
     Ok(nodes)
 }
 
@@ -402,10 +480,23 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             "Locked geometry fields cannot change: frame",
         ));
     }
-    if let Some(result) = coupled_lock_target(input, &base, resources)? {
+    let all = nodes(&base.doc, &base.spec, &base.geometry, view)?;
+    // Use the canonical datum for coupled locks, BB-relative motion and snap.
+    let original_id = id;
+    let id = all[id]["motion_node"].as_str().unwrap_or(id);
+    let mut target = target;
+    if id != original_id {
+        for (axis, value) in target.iter_mut().enumerate() {
+            *value += all[id]["xy"][axis].as_f64().unwrap()
+                - all[original_id]["xy"][axis].as_f64().unwrap();
+        }
+    }
+    let mut input = input.clone();
+    input["target"] = json!(target);
+    input["node"] = json!(id);
+    if let Some(result) = coupled_lock_target(&input, &base, resources)? {
         return Ok(result);
     }
-    let all = nodes(&base.doc, &base.spec, &base.geometry, view)?;
     let entry = &all[id];
     let drivers: Vec<String> = serde_json::from_value(entry["drivers"].clone())
         .map_err(|_| CoreError::validation("Unknown drawing node"))?;
@@ -444,6 +535,17 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                     }
                 }
                 put(&mut changes, key, value)?;
+            }
+        }
+        if view == "top" && input["link_stays"] == true {
+            if let Some(role) = id
+                .strip_prefix("bend:chainstay_")
+                .and_then(|s| s.split_once(':'))
+            {
+                super::stay_plane::mirror(
+                    &mut changes["rear_triangle"],
+                    &format!("chain_{}", role.0),
+                );
             }
         }
         let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});
@@ -531,7 +633,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             if (q[i] - original[i]).abs() < 1e-8 {
                 continue;
             }
-            let step = if d.contains("angle") {
+            let step = if d.rsplit('/').next().unwrap().contains("angle") {
                 0.5
             } else {
                 1. / scales[i]
@@ -609,6 +711,113 @@ mod tests {
             resources,
         )
     }
+    #[test]
+    fn material_deck_gesture_resizes_all_incident_members_and_keeps_brace_stations() {
+        let r = resources();
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-wizard-project.json"
+        ))
+        .unwrap();
+        let moved = move_by(&doc, "extra:longtail-brace-left:end", [4., 0.], &r).unwrap();
+        let brace = |doc: &Value| {
+            doc["geometry"]["topology"]["extra_tubes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m["id"] == "longtail-brace-left")
+                .unwrap()["end"]["fraction"]
+                .as_f64()
+                .unwrap()
+        };
+        assert_ne!(brace(&doc), brace(&moved["document"]));
+        let resized = move_by(
+            &moved["document"],
+            "joint:longtail-back-left",
+            [-9., -4.],
+            &r,
+        )
+        .unwrap();
+        let next = &resized["document"];
+        let deck = &next["geometry"]["longtail"];
+        assert!(deck["deck_length_mm"].as_f64().unwrap() > 800.);
+        assert_eq!(brace(next), brace(&moved["document"]));
+        assert_eq!(
+            next["geometry"]["rear_triangle"],
+            doc["geometry"]["rear_triangle"]
+        );
+        assert_eq!(next["evidence"]["longtail"]["basis"], "declared");
+        assert_eq!(next["evidence"]["topology"]["basis"], "declared");
+        let parts = &resized["editable_parts"];
+        for id in [
+            "extra_tube_longtail-rail-left",
+            "extra_tube_longtail-cross-back",
+        ] {
+            assert!(parts[id]["nodes"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("joint:longtail-back-left")));
+        }
+        let reopened = super::super::preview(next, "side", &r).unwrap();
+        assert_eq!(reopened["drawing_nodes"], resized["drawing_nodes"]);
+        assert!(move_by(next, "joint:longtail-front-left", [0., 150.], &r).is_err());
+        let mut locked = next.clone();
+        locked["constraints"]["frame_locked"] = json!(true);
+        assert!(move_by(&locked, "joint:longtail-back-left", [1., -2.], &r).is_err());
+    }
+
+    #[test]
+    fn an_unconnected_joint_can_be_reached_from_initial_fit() {
+        let r = resources();
+        let doc = json!({"topology":{"extra_tubes":[], "joints":[{"id":"datum","position_mm":[1800.,150.,950.]}]}});
+        for view in ["side", "top"] {
+            let out = super::super::preview(&doc, view, &r).unwrap();
+            let svg = out["svg"].as_str().unwrap();
+            let box_values: Vec<f64> = svg
+                .split("viewBox=\"")
+                .nth(1)
+                .unwrap()
+                .split('"')
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .map(|s| s.parse().unwrap())
+                .collect();
+            for axis in 0..2 {
+                let at = out["drawing_nodes"]["joint:datum"]["xy"][axis]
+                    .as_f64()
+                    .unwrap();
+                assert!(at > box_values[axis] && at < box_values[axis] + box_values[axis + 2]);
+            }
+            assert_eq!(
+                out["editable_parts"]["joint:datum"]["nodes"],
+                json!(["joint:datum"])
+            );
+        }
+    }
+
+    #[test]
+    fn transverse_attachments_move_the_datum_in_side_view_and_station_in_plan() {
+        let r = resources();
+        let doc: Value =
+            serde_json::from_str(include_str!("../../../examples/mixte-study.json")).unwrap();
+        let id = format!(
+            "extra:{}:end",
+            doc["topology"]["extra_tubes"][0]["id"].as_str().unwrap()
+        );
+        let side = move_by(&doc, &id, [3., -1.], &r).unwrap();
+        assert_eq!(side["drawing_nodes"][&id]["motion_node"], "rear");
+        assert_eq!(
+            side["document"]["geometry"]["topology"]["extra_tubes"][0]["end"],
+            doc["topology"]["extra_tubes"][0]["end"]
+        );
+        let top = super::super::preview(&side["document"], "top", &r).unwrap();
+        assert!(top["drawing_nodes"][&id]["motion_node"].is_null());
+        assert!(top["drawing_nodes"][&id]["drivers"][0]
+            .as_str()
+            .unwrap()
+            .ends_with("fraction"));
+    }
+
     #[test]
     fn ground_contacts_follow_every_active_driver_pair() {
         let r = resources();

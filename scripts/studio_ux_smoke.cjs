@@ -66,20 +66,20 @@ async function observePreview(page) {
     });
 }
 
-const gearChip = (page, part, index) => {
-  const chip = page.locator(`[data-drive-bar="${part}"] .drive-chip[data-index="${index}"]`);
-  // The chips sit under the drawing. A floating panel can cover them, so, as a user would, close it with its
-  // own header, press the chip, and reopen the same category from its launcher; every step is a real click.
-  const click = chip.click.bind(chip);
-  chip.click = async (...args) => {
-    const open = await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id }) => id));
-    await closeOpenPanels(page);
-    const result = await click(...args);
-    for (const id of open) await page.locator(`#${id} > summary`).click();
-    return result;
-  };
-  return chip;
-};
+async function openDriveEditor(page) {
+  if (!await page.locator('#panel-drivetrain.palette-front[open]').count()) {
+    await openPanel(page, 'panel-drivetrain', 'Enter');
+  }
+  await expand(page, '#drive-grid');
+}
+async function mountDrivetrain(page) {
+  await openDriveEditor(page);
+  await page.locator('#attach-drivetrain').press('Enter');
+}
+async function selectGear(page, part, index) {
+  await openDriveEditor(page);
+  await page.locator(`[data-drive-bar="${part}"] .drive-chip[data-index="${index}"]`).click();
+}
 const activeGear = (page, part) => page.locator(`[data-drive-bar="${part}"] .drive-chip[aria-pressed="true"]`).getAttribute('data-index');
 
 async function editAndReadPreview(page, edit) {
@@ -356,7 +356,7 @@ async function exerciseRiderPanel(page, label) {
   await closeOpenPanels(page);
   await page.locator('#panel-drivetrain > summary').click();
   assert.equal(await page.locator('#panel-drivetrain [id^="shoe-"]').count(), 0, 'Trasmissione no longer holds the shoe editors');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').click());
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   await closeOpenPanels(page);
 
   await page.locator('#panel-rider > summary').click();
@@ -765,7 +765,7 @@ async function exerciseForkTravel(page, capture) {
 }
 
 async function assertLabeledIcons(page) {
-  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta disegno'];
+  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Piano foderi orizzontali', 'Pianta cockpit', 'Esporta disegno'];
   for (const name of labels) {
     const button = page.getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
@@ -974,14 +974,14 @@ async function exerciseDrivetrain(page) {
   const ringBar = page.locator('[data-drive-bar="chainrings"]');
   const cogBar = page.locator('[data-drive-bar="cassette"]');
   const table = page.locator('#drivetrain-gears');
-  // Tooth counts are placed on the grids below the drawing; the keyboard path types the count.
+  // Tooth counts are placed in the drivetrain card; the keyboard path types the count.
   const place = async (bar, teeth) => {
     await bar.locator('.drive-source').press('Enter');
     await bar.locator('.drive-place input').fill(String(teeth));
     return editAndReadPreview(page, () => bar.locator('.drive-place input').press('Enter'));
   };
   await editAndReadPreview(page, () => page.locator('[data-view="side"]').press('Space'));
-  const mounted = await editAndReadPreview(page, () => attach.press('Enter'));
+  const mounted = await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.deepEqual(mounted.document.drivetrain.chainrings.map(({teeth}) => teeth), [40, 24]);
   assert.equal(mounted.document.drivetrain.cassette.length, 10);
   assert.equal(await ringBar.locator('.drive-chip[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
@@ -990,9 +990,9 @@ async function exerciseDrivetrain(page) {
   assert.equal(await attach.isVisible(), true);
   await editAndReadPreview(page, () => redo.press('Enter'));
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  assert.equal(await page.locator('#panel-drivetrain .drive-bar, #panel-drivetrain [data-add-drivetrain]').count(), 0);
+  assert.equal(await page.locator('#panel-drivetrain .drive-bar').count(), 2);
 
-  const chosen = await editAndReadPreview(page, () => gearChip(page, 'cassette', 6).click());
+  const chosen = await editAndReadPreview(page, () => selectGear(page, 'cassette', 6));
   assert.equal(chosen.drivetrain.metrics.selected.ratio, 40 / 24);
   assert.equal(await page.locator('#drivetrain-ratio').innerText(), (40 / 24).toFixed(2).replace('.', ','));
   const cadence = page.getByLabel('Cadenza (giri/min)');
@@ -1006,7 +1006,8 @@ async function exerciseDrivetrain(page) {
 
   assert.equal((await place(ringBar, 30)).document.drivetrain.chainrings.length, 3);
   assert.equal(await ringBar.locator('.drive-source').isDisabled(), true);
-  await editAndReadPreview(page, () => gearChip(page, 'chainrings', 2).click());
+  await editAndReadPreview(page, () => selectGear(page, 'chainrings', 2));
+  await expand(page, '[data-drive-bar=chainrings] details');
   const removed = await editAndReadPreview(page, () => ringBar.getByRole('button', {name: 'Rimuovi la corona da 24 denti'}).press('Enter'));
   assert.deepEqual(removed.document.drivetrain.chainrings.map(({teeth}) => teeth), [40, 30]);
   assert.equal(removed.document.drivetrain.selected_chainring, 1);
@@ -1018,7 +1019,7 @@ async function exerciseDrivetrain(page) {
   assert.equal(await cogBar.locator('.drive-chip[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
   const added = await place(cogBar, 42);
   assert.equal(added.document.drivetrain.cassette.length, 11);
-  await editAndReadPreview(page, () => gearChip(page, 'cassette', 10).click());
+  await editAndReadPreview(page, () => selectGear(page, 'cassette', 10));
   await page.locator('#drive-grid .drive-dimensions > summary').press('Enter');
   const line = page.locator('#drivetrain-cassette-10-chainline_mm');
   await page.evaluate(() => { window.__holdCore = true; });
@@ -1028,6 +1029,7 @@ async function exerciseDrivetrain(page) {
   } finally {
     await page.evaluate(() => { window.__holdCore = false; window.__releaseCore(); });
   }
+  await page.locator('#focus-invalid-geometry').press('Enter');
   await page.locator('#drivetrain-cassette-10-chainline_mm[aria-invalid="true"]').waitFor();
   assert.equal(await page.locator('#drivetrain-error').isVisible(), true);
   assert.equal(await page.locator('#save').isDisabled(), true);
@@ -1040,7 +1042,7 @@ async function exerciseDrivetrain(page) {
   await page.locator('#drive-grid').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-drivetrain-desktop.png') });
 
-  await assertOpenPanel(page, 'panel-geometry'); // Opened while the invalid edit was pending.
+  await openPanel(page, 'panel-geometry', 'Enter');
   const bbMode = page.getByLabel('Quota di riferimento del BB');
   const bbDetails = bbMode.locator('xpath=ancestor::details[1]');
   if (await bbDetails.getAttribute('open') === null) await bbDetails.locator('summary').press('Space');
@@ -1074,7 +1076,7 @@ async function exerciseDrivetrain(page) {
 
 async function exercisePedalFit(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   const panel = page.locator('#drivetrain-pedals');
   assert.equal(await panel.getAttribute('open'), null);
   await page.getByRole('button', {name: 'Pedali', exact: true}).press('Space');
@@ -1140,7 +1142,7 @@ async function exerciseSteering(page) {
   await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
   await dialog.getByRole('button', {name: 'Configura scarpe'}).press('Enter');
   await assertOpenPanel(page, 'panel-drivetrain');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   await openPanel(page, 'panel-rider', 'Enter');
   const foot = page.locator('#shoe-right');
   await foot.locator(':scope > summary').press('Enter');
@@ -1659,7 +1661,7 @@ async function exercisePanniers(page) {
   assert.deepEqual(pair.document.cargo.pannier_left, pair.document.cargo.pannier_right);
 
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   await openPanel(page, 'panel-rider', 'Enter');
   const shoe = page.locator('#shoe-right');
   await shoe.locator(':scope > summary').press('Enter');
@@ -2590,7 +2592,7 @@ async function exerciseRiderGif(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
-  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const bike = await editAndReadPreview(page, () => mountDrivetrain(page));
   await openPanel(page,'panel-rider','Enter');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
   await dialog.getByRole('status').filter({hasText:'Destra a 0°'}).waitFor();
@@ -2632,7 +2634,7 @@ async function exerciseRiderPlayback(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
-  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const bike = await editAndReadPreview(page, () => mountDrivetrain(page));
   const entry = page.locator('#panel-rider > summary');
   const dialog = page.getByRole('dialog',{name:'Postura e pedalata'});
   const play = dialog.getByRole('button',{name:'Riproduci un giro'});
@@ -2705,7 +2707,7 @@ async function exerciseRiderView(page, label = "mobile") {
   assert.equal(await panel.getAttribute('open'), null);
 
   await openPanel(page,'panel-drivetrain','Enter');
-  const original = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const original = await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.equal(await page.locator('#drivetrain-pedals #shoe-left').count(), 0, 'Shoes no longer live under the drivetrain');
   await entry.press('Enter');
   await dialog.getByRole('img',{name:'Manichino sulla bici in vista laterale'}).waitFor();
@@ -2767,7 +2769,7 @@ async function exerciseRider(page) {
   await close.press('Enter');
   await page.waitForFunction(() => document.activeElement === document.querySelector('#panel-rider > summary'));
   await openPanel(page,'panel-drivetrain','Enter');
-  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const bike = await editAndReadPreview(page, () => mountDrivetrain(page));
   await page.locator('#open-rider-view').press('Enter');
   const phase = dialog.getByRole('slider',{name:'Fase pedivella destra'});
   const torso = dialog.getByRole('slider',{name:'Inclinazione busto'});
@@ -2872,7 +2874,7 @@ async function exerciseFitEnglish(page) {
   assert.equal(await surveyEntry.evaluate(button => document.activeElement === button),true);
 
   await openPanel(page,'panel-drivetrain','Enter');
-  const mounted = await editAndReadPreview(page,() => page.locator('#attach-drivetrain').press('Enter'));
+  const mounted = await editAndReadPreview(page,() => mountDrivetrain(page));
   await openPanel(page,'panel-rider','Enter');
   const rider = page.getByRole('dialog',{name:'Rider posture and pedal stroke'});
   await rider.getByRole('img',{name:'Side view of the mannequin on the bike'}).waitFor();
@@ -2896,7 +2898,7 @@ async function exerciseFitAnatomy(page) {
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname, '../examples/gravel-seating.json')));
   await openPanel(page,'panel-drivetrain','Enter');
-  const bike = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const bike = await editAndReadPreview(page, () => mountDrivetrain(page));
   await openPanel(page,'panel-rider','Enter');
   // The survey belongs to Ciclista: same panel, one saved state.
   await page.getByRole('button',{name:'Avatar: rilievo articolare'}).press('Enter');
@@ -3791,7 +3793,7 @@ async function exerciseDriveEnglish(page) {
   };
   await switchLanguage('en');
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.equal(await page.locator('#attach-drivetrain').isHidden(), true);
   const rings = page.locator('[data-drive-bar="chainrings"]');
   await rings.getByRole('heading',{name:'Chainrings',exact:true}).waitFor();
@@ -3799,8 +3801,9 @@ async function exerciseDriveEnglish(page) {
   await rings.getByLabel('Teeth of the new chainring').fill('30');
   const added = await editAndReadPreview(page, () => rings.getByLabel('Teeth of the new chainring').press('Enter'));
   assert.equal(added.document.drivetrain.chainrings.length,3);
+  await expand(page, '[data-drive-bar=chainrings] details');
   await rings.getByRole('button',{name:'Remove the 40-tooth chainring',exact:true}).waitFor();
-  const gear = await editAndReadPreview(page, () => gearChip(page, 'cassette', 6).click());
+  const gear = await editAndReadPreview(page, () => selectGear(page, 'cassette', 6));
   assert.equal(await page.locator('#drivetrain-ratio').textContent(),gear.drivetrain.metrics.selected.ratio.toFixed(2));
   await page.getByText('Gear ratio and rollout table',{exact:true}).press('Enter');
   assert.equal(await page.locator('#drivetrain-gears [aria-current=true]').count(),1);
@@ -5559,7 +5562,7 @@ async function exerciseSpecialStudiesEnglish(page) {
 async function exerciseLean(page) {
   const ground = page.locator('#ground-metrics');
   await ground.locator('summary').press('Enter');
-  const entry = ground.getByRole('button', {name: 'Studia l’inclinazione'});
+  const entry = page.locator('#open-lean');
   const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
   await entry.press('Enter');
   await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
@@ -5598,7 +5601,7 @@ async function exerciseLean(page) {
 
 async function exerciseDriveSizing(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  const mounted = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const mounted = await editAndReadPreview(page, () => mountDrivetrain(page));
   const panel = page.locator('#drive-sizing');
   assert.equal(await panel.getAttribute('open'), null);
   await panel.locator(':scope > summary').press('Enter');
@@ -5622,7 +5625,7 @@ async function exerciseDriveSizing(page) {
 
   await page.locator('#drive-grid .drive-dimensions > summary').press('Enter');
   await editAndReadPreview(page, () => page.locator('#drivetrain-chainrings-0-chainline_mm').fill('54'));
-  const aligned = await editAndReadPreview(page, () => gearChip(page, 'cassette', 1).click());
+  const aligned = await editAndReadPreview(page, () => selectGear(page, 'cassette', 1));
   assert.equal(aligned.drivetrain.metrics.sizing.status, 'estimate');
   assert.equal(aligned.drivetrain.metrics.sizing.candidate_basis, 'theoretical');
   const supplied = await editAndReadPreview(page, () => counts.fill('104, 110'));
@@ -5645,7 +5648,7 @@ async function exerciseDriveSizing(page) {
 
 async function exerciseRearDerailleur(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   const panel = page.locator('#drivetrain-rear-derailleur');
   assert.equal(await panel.getAttribute('open'), null);
   const select = page.getByRole('button', {name: 'Cambio posteriore', exact: true});
@@ -5679,7 +5682,7 @@ async function exerciseRearDerailleur(page) {
   await page.locator('#drawing [data-drivetrain-part="derailleur_guide"] circle').first().dispatchEvent('click');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await cage.inputValue(), '85');
-  const shifted = await editAndReadPreview(page, () => gearChip(page, 'cassette', 9).click());
+  const shifted = await editAndReadPreview(page, () => selectGear(page, 'cassette', 9));
   assert.match(await page.locator('#rear-derailleur-metrics').innerText(), /Pignone 36 denti/);
   assert.notDeepEqual(shifted.drivetrain.rear_derailleur.guide_center_mm, revised.drivetrain.rear_derailleur.guide_center_mm);
   await assertNoHorizontalOverflow(page);
@@ -5703,7 +5706,7 @@ async function exerciseRearDerailleur(page) {
 
 async function exerciseFrontDerailleur(page) {
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   const panel = page.locator('#drivetrain-front-derailleur');
   assert.equal(await panel.getAttribute('open'), null);
   const select = page.getByRole('button', {name: 'Cambio anteriore', exact: true});
@@ -5735,7 +5738,7 @@ async function exerciseFrontDerailleur(page) {
   assert.equal(await width.inputValue(), '12');
   const swing = page.getByLabel('Movimento fra corone', {exact: true});
   const lateral = await editAndReadPreview(page, () => swing.selectOption('lateral'));
-  const shifted = await editAndReadPreview(page, () => gearChip(page, 'chainrings', 1).click());
+  const shifted = await editAndReadPreview(page, () => selectGear(page, 'chainrings', 1));
   assert.deepEqual(front(lateral).mount, front(shifted).mount);
   assert.ok(front(shifted).active_pitch_gap_mm > front(lateral).active_pitch_gap_mm);
   assert.match(await page.locator('#front-derailleur-cage-status').innerText(), /Corona 24 denti/);
@@ -7364,7 +7367,7 @@ async function exerciseGeometryReviewEnglish(page) {
   const preview = () => page.evaluate(()=>window.__lastPreview);
   await selectView('top');
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page,()=>page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page,()=>mountDrivetrain(page));
   const chainline = page.locator('#plan-chainline');
   const mode = chainline.getByLabel('Riferimento');
   const offset = chainline.locator('#plan-chainline-offset');
@@ -7677,7 +7680,7 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await rear.isChecked(),false);
 
   await openPanel(page,'panel-drivetrain','Enter');
-  await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  await editAndReadPreview(page, () => mountDrivetrain(page));
   assert.equal(await chainline.evaluate(el=>el.open),false);
   const active = page.locator('#drawing [data-plan-chainline="active"]');
   const mean = page.locator('#drawing [data-plan-chainline="mean"]');
@@ -7692,7 +7695,7 @@ async function exerciseRearAuxiliary(page) {
   assert.equal(await page.locator('#plan-chainline-front').innerText(),'47,5 mm');
   assert.equal(await page.locator('#plan-chainline-rear').innerText(),'42,0 mm');
   assert.equal(await page.locator('#plan-chainline-offset').innerText(),'+5,5 mm');
-  await editAndReadPreview(page, () => gearChip(page, 'cassette', 0).click());
+  await editAndReadPreview(page, () => selectGear(page, 'cassette', 0));
   assert.equal(await page.locator('#plan-chainline-rear').innerText(),'58,0 mm');
   assert.equal(await page.locator('#plan-chainline-offset').innerText(),'-10,5 mm');
   assert.match(await active.textContent(),/Pignone 58.0 mm.*Δ -10.5 mm/);
@@ -11294,7 +11297,7 @@ async function exerciseComponentLibrary(page) {
   await close.press('Enter');
 
   await openPanel(page, 'panel-drivetrain', 'Enter');
-  const drivetrain = await editAndReadPreview(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const drivetrain = await editAndReadPreview(page, () => mountDrivetrain(page));
   const cassette = catalog.presets.find(({family}) => family === 'cassette');
   const differentPitch = {...cassette, id: 'cassetta-passo-diverso', name: 'Cassetta con passo diverso',
     parameters: {...cassette.parameters, chain_pitch_mm: drivetrain.document.drivetrain.chain_pitch_mm + 1}};
@@ -11381,6 +11384,7 @@ async function exerciseRearEnvelope(page) {
 
   await openPanel(page,'panel-drivetrain','Enter');
   const rings = page.locator('#drivetrain-chainrings');
+  await openDriveEditor(page);
   const dimensions = page.locator('#drive-grid .drive-dimensions');
   if (await dimensions.getAttribute('open') === null) await dimensions.locator(':scope > summary').press('Enter');
   const ringEnvelope = rings.getByRole('group',{name:/^Corona attiva · \d+ denti$/}).locator('details')
@@ -12212,7 +12216,9 @@ async function run() {
       console.log('Studio rear chain host passed at 390, 720 and 1366 px.'); return;
     }
 
-    const focusedStudy = process.argv.includes('--component-panels-only') ? exerciseDimensionCards
+    const focusedStudy = process.argv.includes('--lean-only') ? exerciseLean
+      : process.argv.includes('--drivetrain-editor-only') ? exerciseDrivetrain
+      : process.argv.includes('--component-panels-only') ? exerciseDimensionCards
       : process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit
