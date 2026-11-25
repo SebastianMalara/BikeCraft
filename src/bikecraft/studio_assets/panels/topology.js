@@ -94,8 +94,8 @@ export const topology = {
         if (!paths[i]) svg.insertBefore(path, svg.querySelector(".diagram-measure"));
       });
       for (const path of paths.slice(parts.length)) path.remove();
-      reach.value = geometry.reach;
-      stack.value = geometry.stack;
+      reach.value = Number(result.ground_controls.reach.toFixed(1));
+      stack.value = Number(result.ground_controls.stack.toFixed(1));
     }};
   },
   diagrams: [{mount, description:"frame.topology", parts:frameParts(),

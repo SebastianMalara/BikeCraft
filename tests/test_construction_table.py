@@ -24,16 +24,16 @@ def read(result):
 def test_geometry_revisions_and_explicit_field_order():
     documents = [fixture('road'), fixture('gravel')]
     fields = ['wheelbase_ground_mm', 'wheelbase_frame_mm', 'bb_drop_mm',
-              'rear_center_frame_mm', 'chainstay_direct_mm', 'head_angle_ground_deg', 'head_angle_deg']
+              'rear_center_ground_mm', 'chainstay_direct_mm', 'head_angle_ground_deg', 'head_angle_deg']
     result = native_runtime.construction_table(documents, fields)
     rows = read(result)
     assert list(rows[0]) == ['project', 'revision', *fields]
     assert [row['project'] for row in rows] == ['Strada', 'Gravel']
-    assert [float(row['bb_drop_mm']) for row in rows] == [70, 75]
+    assert [float(row['bb_drop_mm']) for row in rows] == pytest.approx([70.653742, 76.165190], abs=1e-6)
     for document, row in zip(documents, rows):
         assert row['revision'] == native_runtime.drawing_sheet(document)['sheet']['revision']
         measures = {key: float(row[key]) for key in fields}
-        rear = measures['rear_center_frame_mm']
+        rear = measures['rear_center_ground_mm']
         drop = measures['bb_drop_mm']
         assert rear ** 2 + drop ** 2 == pytest.approx(measures['chainstay_direct_mm'] ** 2, abs=.001)
         assert measures['wheelbase_ground_mm'] > measures['wheelbase_frame_mm']
@@ -47,7 +47,7 @@ def test_legacy_document_unknown_measure_and_safe_project_name():
     [row] = read(result)
     assert row['project'] == "'" + legacy['name']
     assert row['rear_tire_width_mm'] == ''
-    assert result['rows'][0]['values'] == [None, legacy['stack']]
+    assert result['rows'][0]['values'] == [None, round(native_runtime.preview(legacy)['ground_controls']['stack'],6)]
 
 
 def test_assembly_ground_wheelbase_matches_contact_projection():

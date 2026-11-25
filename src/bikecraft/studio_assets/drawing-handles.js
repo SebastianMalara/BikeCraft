@@ -82,6 +82,11 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       svg.append(el);
     }
   }
+  function originOffset(g, result) {
+    const dx = g.node === "bb" ? result.handle_position[0] : 0;
+    const dy = g.side ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
+    return [dx, dy];
+  }
   function finish(g, result, message) {
     if (gesture !== g) return;
     gesture=null;
@@ -89,16 +94,17 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.hidden=true;
     busy(false);
     if (result) {
-      const anchor = g.node === "bb" ? new DOMPoint(...result.handle_position).matrixTransform(g.transform.inverse()) : null;
-      commit(result,anchor);
+      const original = g.transform.inverse();
+      const anchor = g.side ? new DOMPoint(...originOffset(g,result)).matrixTransform(original) : null;
+      commit(result,anchor,original.a);
     } else restore(g.base);
     if (message) status(message,true);
     if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
   }
   function preview(g,result) {
-    // Geometry remains in BB coordinates. Holding the axle in screen space
-    // makes moving the BB show the change relative to the rear wheel.
-    const [dx,dy] = g.node==="bb" ? result.handle_position : [0,0];
+    // The solver keeps the BB as origin. Track the solved ground height with
+    // the camera so moving the frame leaves the contact line steady on screen.
+    const [dx,dy] = originOffset(g,result);
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
     fields(result);
@@ -108,7 +114,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
-      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,1)
+      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,key.includes("angle") ? 2 : 1)
         +(key.includes("angle") ? "°" : " mm");
     }).join(" · ");
     tip.hidden=!tip.textContent;
@@ -144,7 +150,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (!info) return;
     const svg=node.ownerSVGElement;
     const transform=svg.getScreenCTM().inverse(), box=svg.viewBox.baseVal;
-    const g={base,node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy};
+    const g={base,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy};
     gesture=g; busy(true);
     if (event.pointerId != null) {
       g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);

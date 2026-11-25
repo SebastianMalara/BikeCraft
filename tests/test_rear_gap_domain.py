@@ -573,7 +573,7 @@ def test_native_combined_axle_and_xy_recover_known_pose(saddle_mode,datum,rear):
     witness = {**doc,'frame':{**doc['frame'],'geometry':{**doc['frame']['geometry'],
         'seat_angle':75,'seat_bend_offset':-25}},'seating':{**doc['seating'],'exposed_length_mm':230}}
     known = preview(witness)
-    x,_,z = known['seating']['datums'][datum]
+    x,_,z = run('assembly.solve',{'document':witness})['seating']['datums'][datum]
     values = {k:known['controls'][k] for k in ('reach','stack',rear,'rear_axle_to_seat_tube')}
     target = {'mode':saddle_mode,'x_mm':x,'z_mm':z}
     result = run('project.geometry',{'document':doc,'mode':'reach_stack','values':values,
@@ -589,7 +589,7 @@ def test_native_combined_axle_and_xy_recover_known_pose(saddle_mode,datum,rear):
     solved = preview(revised)
     assert solved['controls'][rear] == pytest.approx(values[rear],abs=1e-7)
     assert solved['controls']['rear_axle_to_seat_tube'] == pytest.approx(values['rear_axle_to_seat_tube'],abs=1e-7)
-    assert solved['seating']['datums'][datum] == pytest.approx((x,0,z),abs=1e-7)
+    assert run('assembly.solve', {'document':revised})['seating']['datums'][datum] == pytest.approx((x,0,z),abs=1e-7)
     assert revised['frame']['geometry']['seat_angle'] != pytest.approx(geometry['seat_angle'],abs=1e-6)
     locked = run('project.geometry',{'document':result,'constraints':{'locked_fields':['seat_angle']}})['document']
     with pytest.raises(NativeCoreError,match='Locked geometry fields cannot change: .*seat_angle'):

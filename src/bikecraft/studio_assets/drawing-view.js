@@ -159,7 +159,8 @@ export function bindDrawingView(board, tools) {
       view = nextView;
       apply();
     },
-    placeOriginAt(screenPoint) {
+    placeOriginAt(screenPoint, scale) {
+      setCamera({...state(),scale});
       const position = screenPoint.matrixTransform(svg.getScreenCTM().inverse());
       const camera = state();
       setCamera({...camera,cx:camera.cx-position.x,cy:camera.cy-position.y});

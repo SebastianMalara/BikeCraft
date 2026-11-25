@@ -71,6 +71,9 @@ def solve(spec: FrameSpec):
             standover=vertical(section['origin_mm'])-ground_z+max(
                 x*vertical(section['axis_u'])+y*vertical(section['axis_v']) for x,y in section['section']['outer'])
     ground_metrics = {'bb_height_mm': -ground_z, 'standover_mm':standover,
+                      'reach_mm':head_ground[0], 'stack_mm':head_ground[1], 'bb_drop_mm':rear_ground[1],
+                      'effective_seat_angle_deg':spec.seat_angle-math.degrees(theta),
+                      'wheelbase_mm':front_ground[0]-rear_ground[0],
                       'trail_mm':trail, 'effective_head_angle_deg':math.degrees(math.atan2(steering_z,-steering_x)),
                       'front_center_ground_mm':front_ground[0], 'rear_center_ground_mm':-rear_ground[0]}
     seat = rounded_path([points["bb"], bend, st], 80)
@@ -133,4 +136,71 @@ def solve(spec: FrameSpec):
     if spec.topology and spec.topology.extra_tubes:
         from .frame_topology import resolve_extra_tubes
         result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)
+    result['ground_points'] = {key: [ground_xz(p)[0], p[1], ground_xz(p)[1]]
+                               for key, p in result['points'].items()}
     return result
+
+
+def ground_scene(geometry, assembly=None):
+    """Independent reference projection for the browser parity fixtures."""
+    import json
+    pitch = geometry['ground_pitch_deg']
+    sine, cosine = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
+
+    def rotate(v):
+        x, y, z = v
+        return [cosine*x-sine*z, y, sine*x+cosine*z]
+
+    vectors = {'start','end','origin_mm','start_mm','end_mm','center_mm','carrier_origin_mm',
+               'rear_axle_mm','surface_mm','start_face_mm','end_face_mm','mouth_center_mm',
+               'floor_center_mm','axis_origin_mm','axis','axis_u','axis_v','x_axis','y_axis',
+               'z_axis','normal','tangent','deck_center_mm','upper_mm','lower_mm','upper_deck_mm','lower_deck_mm','base_mm','face_mm',
+               'eyelet_mm','shell_contact_mm','surface_anchor_mm','witness_mm','witness_center_mm',
+               'point_mm','seam_direction','quarter_turn_direction','rotor_center_mm','mount_center_mm',
+               'host_center_mm','mount_axis','inward_axis','outward','steering_axis','pedal_axis_point_mm','sole_reference_mm','guide_center_mm','tension_center_mm',
+               'cage_center_mm','heel_mm','toe_mm','pedal_contact_mm'}
+    def spatial(node):
+        if isinstance(node, list):
+            for value in node:
+                spatial(value)
+        if not isinstance(node, dict):
+            return
+        if node.get('kind') == 'fender_shell':
+            node['start_deg'] += pitch
+        if 'center_angle_deg' in node:
+            node['center_angle_deg'] += pitch
+        for key, value in node.items():
+            if key in vectors and isinstance(value, (list,tuple)) and len(value)==3 and all(isinstance(x,(int,float)) for x in value):
+                node[key] = rotate(value)
+            elif key in ('pad_centers_mm','axis_mm','bolt_centers_mm','points','samples','points_mm','seat_path') and isinstance(value,(list,tuple)):
+                node[key] = [rotate(p) for p in value]
+            elif key=='outline_xz_mm':
+                node[key] = [rotate((x,0,z))[::2] for x,z in value]
+            elif key=='datums':
+                for datum, point in value.items():
+                    if isinstance(point,(list,tuple)) and point and isinstance(point[0],(list,tuple)):
+                        value[datum] = [rotate(p) for p in point]
+                    elif isinstance(point,(list,tuple)) and len(point)==3:
+                        value[datum] = rotate(point)
+                    elif isinstance(point,dict):
+                        spatial(point)
+            elif key not in ('ground_points','ground_metrics','stock','configuration','parameters',
+                             'section','profiles','profile','clearance','mass_properties'):
+                spatial(value)
+    # Cross the JSON boundary just as a client does, so reused Python objects
+    # in a component and its primitive inventory have independent placements.
+    placed = json.loads(json.dumps(geometry))
+    spatial(placed)
+    placed['points'] = placed['ground_points']
+    placed['coordinates'] = 'BB origin; X horizontal forward, Y left, Z vertical; millimetres'
+    if rear := placed.get('rear_triangle'):
+        rear['dropouts'].update(plate_x_axis=rotate([1,0,0]),plate_z_axis=rotate([0,0,1]))
+    if assembly:
+        assembly = json.loads(json.dumps(assembly))
+        assembly['geometry'] = placed
+        for key in ('wheels','front_end','seating','drivetrain','brakes','accessories','cables','fenders','rack','pump','cargo'):
+            spatial(assembly.get(key))
+        if seat := assembly.get("seating"):
+            x, _, z = seat["datums"]["saddle_reference"]
+            seat["metrics"].update(saddle_vertical_mm=z, saddle_setback_mm=-x)
+    return placed, assembly

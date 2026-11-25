@@ -164,7 +164,8 @@ def dropout_commands(side, data):
     name = 'rear_dropout_' + side
     ref = data[side + '_reference_y_mm']
     carrier = data['carrier_origin_mm']
-    plane = {'origin': [carrier[0], ref, carrier[2]], 'x_dir': [1, 0, 0], 'y_dir': [0, 0, -sign]}
+    plane = {'origin': [carrier[0], ref, carrier[2]], 'x_dir': data.get('plate_x_axis', [1, 0, 0]),
+             'y_dir': scale(data.get('plate_z_axis', [0, 0, 1]), -sign)}
     length, height = data['plate_length_mm'], data['plate_height_mm']
     opening, entities = _opening(data, data['axle_diameter_mm'])
     sketch = name + '_profile'
@@ -522,9 +523,11 @@ def expected_bodies(rear):
         depth = d['hub_seat_recess_depth_mm'][side]
         if depth and d['hub_seat_diameter_mm'] is not None:
             volume -= depth*(area(d['hub_seat_diameter_mm'])-area(d['axle_diameter_mm']))
+        along, up = d.get('plate_x_axis', [1, 0, 0]), d.get('plate_z_axis', [0, 0, 1])
+        half = [(abs(u)*d['plate_length_mm'] + abs(v)*d['plate_height_mm'])/2 for u,v in zip(along,up)]
         result['rear_dropout_'+side] = {'volume_mm3': volume, 'bbox': {
-            'min': [origin[0]-d['plate_length_mm']/2, min(ref, ref+sign*thickness), origin[2]-d['plate_height_mm']/2],
-            'max': [origin[0]+d['plate_length_mm']/2, max(ref, ref+sign*thickness), origin[2]+d['plate_height_mm']/2]}}
+            'min': [origin[0]-half[0], min(ref, ref+sign*thickness), origin[2]-half[2]],
+            'max': [origin[0]+half[0], max(ref, ref+sign*thickness), origin[2]+half[2]]}}
     return result
 
 

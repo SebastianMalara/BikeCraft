@@ -36,7 +36,7 @@ def apply_to_plan(plan, document, joints, command):
             if 'wall_mm' not in flange:
                 raise ValueError(f'{joint}: dichiara lo spessore radiale 3D della flangia.')
         report = native_runtime.run('frame.miter', {
-            'document': document, 'joint': joint, 'measure_volume': True,
+            'document': document, 'joint': joint, 'measure_volume': True, 'space': 'ground',
         })
         if report['status'] == 'incomplete':
             raise ValueError(f'{joint}: sgolatura incompleta. Controlla il tubo e la posizione della giunzione.')

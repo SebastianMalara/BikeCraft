@@ -170,7 +170,7 @@ def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, mite
     if document.special_frame is not None:
         raise ValueError('Use the applied special frame family study CAD exporter')
     raw = document.model_dump(mode='json')
-    response, binary_sha256 = _native_resolve('frame.solve', raw)
+    response, binary_sha256 = _native_resolve('frame.solve', raw, space='ground')
     plan = _compile_frame(spec, response['result'], response, binary_sha256, look=raw.get('appearance'))
     miters_cad.apply_to_plan(plan, raw, miters_cad.selection(miter_joints), command)
     return plan
@@ -615,7 +615,7 @@ def _wheel_body_name(wheel, role):
 
 def compile_assembly(document, *, miter_joints=None):
     raw = document.model_dump(mode='json')
-    response, binary_sha256 = _native_resolve('assembly.solve', raw)
+    response, binary_sha256 = _native_resolve('assembly.solve', raw, space='ground')
     assembly = response['result']
     spec = FrameSpec.model_validate(native_runtime.preview(raw, 'side')['effective_geometry'])
     look = raw['frame'].get('appearance') or {}
@@ -859,7 +859,8 @@ def validate_dropout_openings(rear, topologies):
         for feature, radius, begin, end in regions:
             ys = sorted((reference+sign*begin, reference+sign*end))
             for position in sorted(set((d['slider_min_mm'], d['slider_max_mm']))):
-                x, z = carrier[0]-position, carrier[2]
+                along = d.get('plate_x_axis', [1, 0, 0])
+                x, z = carrier[0]-position*along[0], carrier[2]-position*along[2]
                 matches = []
                 for cylinder in cylinders:
                     axis, origin = cylinder['axis'], cylinder['origin']
@@ -1196,7 +1197,8 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
     write('document.json',document.model_dump(mode='json'))
-    interfaces = interfaces_override if interfaces_override is not None else native_runtime.run('frame.interfaces', {'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')})
+    space = 'ground' if 'horizontal forward' in plan['geometry'].get('coordinates', '') else 'frame'
+    interfaces = interfaces_override if interfaces_override is not None else native_runtime.run('frame.interfaces', {'space': space, 'document': from_geometry(spec, origin_format='legacy_v0.1').model_dump(mode='json')})
     write('interfaces.json',interfaces)
     if _binary_identity() != plan['engine_metadata']['binary_sha256']:
         raise native_runtime.NativeCoreUnavailable('Il binario del motore è cambiato durante la preparazione CAD.')

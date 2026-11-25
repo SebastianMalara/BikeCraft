@@ -52,8 +52,8 @@ def test_annotations_use_projected_references_and_fixed_coordinates():
     changed = native_runtime.run('project.geometry', {'document':document,'changes':{'reach':400}})['document']
     after = native_runtime.preview(changed,'side')
     values = lambda result: {row['id']:row['value'] for row in result['drawing']['annotations']}
-    assert values(before) == pytest.approx({'linked':385,'fixed':50,'angle':90,'slope':-45,'note':None})
-    assert values(after)['linked'] == 400 and values(after)['fixed'] == 50
+    assert values(before) == pytest.approx({'linked':before['ground_controls']['reach'],'fixed':50,'angle':90,'slope':-45,'note':None})
+    assert values(after)['linked'] == after['ground_controls']['reach'] and values(after)['fixed'] == 50
     svg = ElementTree.fromstring(after['svg'])
     assert note in list(svg.itertext())
     assert svg.find('.//{*}img') is None
@@ -84,4 +84,4 @@ def test_cli_edits_saved_document_and_draws_annotated_svg(tmp_path):
     cli = [sys.executable,'-m','bikecraft.cli']
     project.write_bytes(subprocess.check_output([*cli,'annotations',str(FIXTURES/'road.json'),str(data)]))
     svg = subprocess.check_output([*cli,'draw',str(project)])
-    assert b'data-annotation="cli"' in svg and b'555.00 mm' in svg
+    assert b'data-annotation="cli"' in svg and b'554.38 mm' in svg

@@ -43,7 +43,9 @@ async def test_actual_solidcraft_build(tmp_path,spec):
     assert manifest['artifacts']['frame.step']['sha256'] == hashlib.sha256((folder/'frame.step').read_bytes()).hexdigest()
     assert all(c['passed'] and c['closed'] for c in checks)
     interfaces=json.loads((folder/'interfaces.json').read_text())
-    assert interfaces['datums']['head_top']['origin_mm']==[spec.reach,0,spec.stack]
+    from bikecraft.native_runtime import run
+    solved = run('frame.solve', {'document':document.model_dump(mode='json')})
+    assert interfaces['datums']['head_top']['origin_mm'] == solved['ground_points']['head_top']
     native=Path(result['native'])
     assert native.stat().st_size>1000
     assert Path(result['step']).stat().st_size>1000

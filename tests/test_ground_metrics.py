@@ -102,3 +102,24 @@ def test_fork_axle_unknown_known_and_mismatch_are_explicit():
     with pytest.raises(ValueError,match='axle diameter'):
         apply_project_changes(matched,{}, {},front_end_changes={'fork_axle_diameter_mm':15})
     assert matched.model_dump(mode='json') == before
+
+
+@pytest.mark.parametrize(('mode','datum','prefix'), [
+    ('saddle_xy','extended_saddle_reference','saddle'),
+    ('clamp_xy','extended_clamp','clamp'),
+])
+def test_edit_seating_in_ground_coordinates_survives_reopen(mode, datum, prefix):
+    from bikecraft.native_runtime import NativeCoreError, preview, run
+    doc = run('assembly.seating', {'document':mixed_assembly().model_dump(mode='json')})['document']
+    original = preview(doc)
+    local_x, _, local_z = original['seating_setup_datums'][datum]
+    x, _, z = original['seating']['datums'][datum]
+    payload = {'document':doc,
+               'seating_changes':{'position_control':{'mode':mode,'x_mm':local_x,'z_mm':local_z}},
+               'ground_targets':{prefix+'_x':x+2,prefix+'_z':z}}
+    changed = run('project.geometry', payload)['document']
+    reopened = preview(json.loads(json.dumps(changed)))
+    assert reopened['seating']['datums'][datum] == pytest.approx([x+2, 0, z], abs=1e-6)
+    with pytest.raises(NativeCoreError):
+        run('project.geometry', {**payload,'ground_targets':{prefix+'_x':10000}})
+    assert preview(doc)['seating']['datums'][datum] == original['seating']['datums'][datum]

@@ -107,7 +107,7 @@ def _tandem_freecad_plan(document):
     solidcraft = compile_tandem(frame, source.configuration)
     if solidcraft['tandem'] != solved:
         raise ValueError('Tandem study changed between geometry resolutions.')
-    plan = make_freecad_plan(frame)
+    plan = make_freecad_plan(frame, space="frame")
     # The tandem rear end is formed by the two nominal centre-plane stays.
     removed = {'chainstay_left', 'chainstay_drive', 'seatstay_left', 'seatstay_drive'}
     plan['bodies'] = [body for body in plan['bodies'] if body['name'] not in removed
@@ -195,7 +195,7 @@ def _bakfiets_freecad_plan(document):
                                   source.bucket_wall_mm)
     if solidcraft['bakfiets'] != solved:
         raise ValueError('Long-john study changed between geometry resolutions.')
-    plan = make_freecad_plan(frame)
+    plan = make_freecad_plan(frame, space="frame")
     roles = ('front_head', 'upper_boom', 'lower_boom', 'input_arm',
              'output_arm', 'tie_rod', 'fork_proxy')
     _add_study_tubes(plan, solidcraft, ('bakfiets_' + role for role in roles))
@@ -354,7 +354,8 @@ def _explicit_rear_bodies(rear):
         bodies.append({
             'name': 'rear_dropout_' + side, 'kind': 'dropout_plate',
             'origin': [carrier[0], dropouts[side + '_reference_y_mm'], carrier[2]],
-            'x_axis': [1, 0, 0], 'y_axis': [0, 0, -sign],
+            'x_axis': dropouts.get('plate_x_axis', [1,0,0]),
+            'y_axis': [-sign*v for v in dropouts.get('plate_z_axis', [0,0,1])],
             'length': dropouts['plate_length_mm'], 'height': dropouts['plate_height_mm'],
             'thickness': dropouts['plate_thickness_mm'],
             'hole_diameter': dropouts['axle_diameter_mm'],
@@ -540,7 +541,7 @@ def _seatless_frame_freecad_plan(document):
     }
 
 
-def make_freecad_plan(document):
+def make_freecad_plan(document, *, space="ground"):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document,dict) and document.get('special_frame'):
         raise ValueError('Use the applied special frame family study CAD exporter')
@@ -567,15 +568,15 @@ def make_freecad_plan(document):
         'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
     )):
         raise ValueError('FreeCAD currently supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy.')
-    solved_assembly = native_runtime.run('assembly.solve', {'document': assembly}) if assembly else None
+    solved_assembly = native_runtime.run('assembly.solve', {'document': assembly, 'space':space}) if assembly else None
     geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
     if (geometry['chainstay_layout'] != 'tubular' or
             (assembly and geometry.get('rear_triangle')) or
             any(geometry.get(key) for key in ('seat_sleeve', 'seat_sleeve_lower'))):
         raise ValueError(_FRAME_SCOPE)
-    resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame})
+    resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame, 'space':space})
     points, proxies = resolved['points'], resolved['study_proxies']
-    datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}})['datums']
+    datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}, 'space':space})['datums']
     custom = resolved.get('tubing') or {}
     bodies = [
         _revolution(name, tube['start'], tube['end'],

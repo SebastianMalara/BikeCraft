@@ -40,7 +40,9 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         format!("v/{}", rear(c)),
         format!("v/{}", c["bb_mode"].as_str().unwrap_or("bb_drop")),
     ];
+    let pose = bikecraft_core::ground::GroundPose::for_geometry(g);
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
+        let point = pose.place(point);
         nodes[id] = json!({"xy":project(point,side),"point":point,"drivers":drivers});
     };
     let pts = &g["points"];
@@ -93,7 +95,11 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         for (name, sign) in [("left", 1.), ("drive", -1.)] {
             add(
                 format!("axle:{name}"),
-                [p(&pts["rear_axle"])[0], sign * spec.rear_old / 2., 0.],
+                [
+                    p(&pts["rear_axle"])[0],
+                    sign * spec.rear_old / 2.,
+                    p(&pts["rear_axle"])[2],
+                ],
                 vec![rear[0].clone(), "rear_old".into()],
             );
             add(
@@ -262,7 +268,7 @@ fn coupled_lock_target(
     let original = &frame(&base.doc)["geometry"];
     let x = input["target"][0].as_f64().unwrap();
     let z = -input["target"][1].as_f64().unwrap();
-    let rear_pt = p(&base.geometry["points"]["rear_axle"]);
+    let rear_pt = p(&base.geometry["ground_points"]["rear_axle"]);
     let (x, z) = if id == "bb" {
         (rear_pt[0] - x, rear_pt[2] - z)
     } else {
@@ -273,35 +279,68 @@ fn coupled_lock_target(
             "Rear axle must remain behind the bottom bracket",
         ));
     }
+    let head = p(&base.geometry["ground_points"]["head_top"]);
+    let previous = if is_head {
+        [head[0], head[2]]
+    } else {
+        [base.spec.chainstay, rear_pt[2]]
+    };
     let mut desired = if is_head {
         [x, z]
     } else if locked[0] && !locked[1] {
-        let length = base.spec.chainstay;
-        [length, z * length / x.hypot(z)]
+        [previous[0], z * previous[0] / x.hypot(z)]
     } else {
-        [x.hypot(if locked[1] { base.spec.bb_drop } else { z }), z]
+        [x.hypot(if locked[1] { previous[1] } else { z }), z]
     };
-    let mut candidate = base.doc.clone();
-    let g = if candidate.get("frame").is_some() {
-        &mut candidate["frame"]["geometry"]
-    } else {
-        &mut candidate["geometry"]
-    };
-    for (i, k) in fields.iter().enumerate() {
+    for i in 0..2 {
         if locked[i] {
-            continue;
-        }
-        if input["snap"] == true {
+            desired[i] = previous[i];
+        } else if input["snap"] == true {
             desired[i] = desired[i].round();
         }
-        g[*k] = json!(desired[i]);
     }
-    if fields
-        .iter()
-        .all(|k| (g[*k].as_f64().unwrap() - original[*k].as_f64().unwrap()).abs() < 1e-8)
-    {
+    if (0..2).all(|i| (desired[i] - previous[i]).abs() < 1e-8) {
         return Err(locked_error());
     }
+
+    // Fit the two physical coordinates first. Then replay the corresponding
+    // driving values in the project's own front/rear mode. A ground lock can
+    // require a change of construction coordinates as the frame pitches.
+    let mut source = base.doc.clone();
+    let frame = if source.get("frame").is_some() {
+        &mut source["frame"]
+    } else {
+        &mut source
+    };
+    let locks = frame["constraints"]["locked_fields"].clone();
+    frame["constraints"]["locked_fields"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|k| !fields.iter().any(|f| k == f));
+    let mut fit = source.clone();
+    let fit_frame = if fit.get("frame").is_some() {
+        &mut fit["frame"]
+    } else {
+        &mut fit
+    };
+    fit_frame["constraints"]["mode"] = json!("reach_stack");
+    fit_frame["constraints"]["rear_mode"] = json!("chainstay");
+    fit_frame["constraints"]["bb_mode"] = json!("bb_drop");
+    let mut targets = json!({});
+    let mut changes = json!({});
+    for (i, key) in fields.iter().enumerate() {
+        if !is_head && i == 0 {
+            changes[*key] = json!(desired[i]);
+        } else {
+            targets[*key] = json!(desired[i]);
+            changes[*key] = original[*key].clone();
+        }
+    }
+    let candidate = assembly::apply_geometry(
+        &fit,
+        &json!({"changes":changes,"ground_targets":targets}),
+        res,
+    )?;
     let view = input["view"].as_str().unwrap_or("side");
     let measured = super::preview(&candidate, view, res)?;
     let mut values = input["values"].clone();
@@ -313,7 +352,15 @@ fn coupled_lock_target(
     for key in drivers {
         values[key] = measured["controls"][key].clone();
     }
-    let doc = assembly::apply_geometry(&base.doc, &json!({"mode":c["mode"],"values":values}), res)?;
+    let mut doc =
+        assembly::apply_geometry(&source, &json!({"mode":c["mode"],"values":values}), res)?;
+    let frame = if doc.get("frame").is_some() {
+        &mut doc["frame"]
+    } else {
+        &mut doc
+    };
+    frame["constraints"]["locked_fields"] = locks;
+    bikecraft_core::ground::check_locks(&base.doc, &doc, res)?;
     let mut result = super::preview_switchable(&doc, view, res)?;
     let mut changed = json!({});
     for key in drivers {
@@ -338,6 +385,7 @@ fn coupled_lock_target(
         json!(xy)
     };
     result["handle_values"] = changed;
+    ground_readouts(&mut result);
     Ok(Some(result))
 }
 
@@ -383,7 +431,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         }
         Ok(value)
     };
-    let trial = |q: &[f64]| -> CoreResult<(Value, [f64; 2], [f64; 3])> {
+    let trial = |q: &[f64], targets: Option<&Value>| -> CoreResult<(Value, [f64; 2], [f64; 3])> {
         let mut changes = json!({});
         let mut values = active.clone();
         for (key, &value) in drivers.iter().zip(q) {
@@ -398,7 +446,10 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
-        let payload = json!({"changes":changes,"mode":c["mode"],"values":values});
+        let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});
+        if let Some(targets) = targets {
+            payload["ground_targets"] = targets.clone();
+        }
         let updated = assembly::apply_geometry(&base.doc, &payload, resources)?;
         let resolved = solve_drawing(&updated, resources)?;
         let pos = nodes(&resolved.doc, &resolved.spec, &resolved.geometry, view)?;
@@ -424,7 +475,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             for step in [h, -h] {
                 let mut probe = q.clone();
                 probe[i] += step;
-                match trial(&probe) {
+                match trial(&probe, None) {
                     Ok((_, point, next3)) => {
                         if d.ends_with("fraction") {
                             scales[i] = ((next3[0] - point3[0])
@@ -471,9 +522,11 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
         for (i, value) in q.iter_mut().enumerate() {
             *value += delta[i];
         }
-        (updated, pos, point3) = trial(&q)?;
+        (updated, pos, point3) = trial(&q, None)?;
     }
     if input["snap"] == true {
+        let measured = super::preview(&updated, view, resources)?;
+        let mut targets = json!({});
         for (i, d) in drivers.iter().enumerate() {
             if (q[i] - original[i]).abs() < 1e-8 {
                 continue;
@@ -483,10 +536,16 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             } else {
                 1. / scales[i]
             };
-            q[i] = (q[i] / step).round() * step;
+            let field = d.strip_prefix("v/").unwrap_or(d);
+            if let Some(value) = measured["ground_controls"][field].as_f64() {
+                targets[field] = json!((value / step).round() * step);
+            } else {
+                q[i] = (q[i] / step).round() * step;
+            }
         }
-        (updated, pos, _) = trial(&q)?;
+        (updated, pos, _) = trial(&q, Some(&targets))?;
     }
+    bikecraft_core::ground::check_locks(&base.doc, &updated, resources)?;
     let mut result = super::preview_switchable(&updated, view, resources)?;
     result["handle_scales"] = json!(drivers.iter().zip(scales).collect::<BTreeMap<_, _>>());
     result["handle_position"] = json!(pos);
@@ -501,7 +560,19 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             (*v - old).abs() > 1e-7
         })
         .collect::<BTreeMap<_, _>>());
+    ground_readouts(&mut result);
     Ok(result)
+}
+
+fn ground_readouts(result: &mut Value) {
+    let controls = &result["ground_controls"];
+    let mut readouts = result["handle_values"].clone();
+    for (driver, value) in readouts.as_object_mut().unwrap() {
+        if let Some(placed) = controls.get(driver.strip_prefix("v/").unwrap_or(driver)) {
+            *value = placed.clone();
+        }
+    }
+    result["handle_values"] = readouts;
 }
 
 #[cfg(test)]
@@ -539,6 +610,83 @@ mod tests {
         )
     }
     #[test]
+    fn ground_contacts_follow_every_active_driver_pair() {
+        let r = resources();
+        for rear_height in [35., 54.] {
+            let mut doc = bikecraft_core::documents::load_document(&json!({
+                "front_tire_height":35.,"rear_tire_height":rear_height,"seat_joint_inset":20.
+            }))
+            .unwrap();
+            for front in [
+                "reach_stack",
+                "effective_top_tube_stack",
+                "effective_top_tube_angle",
+                "front_center_head_length",
+            ] {
+                doc["constraints"]["mode"] = json!(front);
+                for rear in ["chainstay", "rear_horizontal"] {
+                    doc["constraints"]["rear_mode"] = json!(rear);
+                    for bottom in ["bb_drop", "bb_height"] {
+                        doc["constraints"]["bb_mode"] = json!(bottom);
+                        for node in [
+                            "head",
+                            "head_bottom",
+                            "seat_top",
+                            "bb",
+                            "rear",
+                            "top_head_joint",
+                            "down_head_joint",
+                            "top_seat_joint",
+                        ] {
+                            let out = move_by(&doc, node, [1., -1.], &r).unwrap_or_else(|e| {
+                                panic!("{front}/{rear}/{bottom}/{node}: {e:?}")
+                            });
+                            let pts = &out["ground_points"];
+                            let gap = pts["front_axle"][2].as_f64().unwrap()
+                                - 35.
+                                - pts["rear_axle"][2].as_f64().unwrap()
+                                + rear_height;
+                            assert!(gap.abs() < 1e-8, "{front}/{rear}/{bottom}/{node}: {gap}");
+                            let reopened =
+                                super::super::preview(&out["document"], "side", &r).unwrap();
+                            assert_eq!(pts, &reopened["ground_points"]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn mounted_driver_modes_share_ground_with_mixed_wheels() {
+        let resources = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-mounted-assembly-study.json"
+        ))
+        .unwrap();
+        for (front, rear, bb) in [
+            ("handlebar_xy", "rear_axle_seat_direct", "bb_drop"),
+            ("hand_polar", "rear_axle_seat_horizontal", "bb_height"),
+            ("handlebar_distances", "rear_wheel_gap", "pedal_axle_height"),
+        ] {
+            let c = &mut doc["frame"]["constraints"];
+            c["mode"] = json!(front);
+            c["rear_mode"] = json!(rear);
+            c["bb_mode"] = json!(bb);
+            let moved = move_by(&doc, "rear", [1., -1.], &resources).unwrap();
+            let rebuilt = super::super::preview(&moved["document"], "side", &resources).unwrap();
+            assert_eq!(moved["ground_points"], rebuilt["ground_points"]);
+            let contact = |side: &str| {
+                let wheel = &doc["wheels"][side];
+                moved["ground_points"][format!("{side}_axle")][2]
+                    .as_f64()
+                    .unwrap()
+                    - wheel["tire_bsd_mm"].as_f64().unwrap() / 2.
+                    - wheel["tire_height_mm"].as_f64().unwrap()
+            };
+            assert!((contact("front") - contact("rear")).abs() < 1e-8);
+        }
+    }
+    #[test]
     fn primary_nodes_obey_drivers_and_keep_document_valid() {
         let r = resources();
         let doc = bikecraft_core::documents::load_document(&json!({})).unwrap();
@@ -553,9 +701,12 @@ mod tests {
         let mut locked = doc.clone();
         locked["constraints"]["locked_fields"] = json!(["reach"]);
         let next = move_by(&locked, "head", [2., -1.], &r).unwrap();
-        assert_eq!(
-            next["document"]["geometry"]["reach"],
-            locked["geometry"]["reach"]
+        let initial = super::super::preview(&locked, "side", &r).unwrap();
+        assert!(
+            (next["ground_controls"]["reach"].as_f64().unwrap()
+                - initial["ground_controls"]["reach"].as_f64().unwrap())
+            .abs()
+                < 1e-5
         );
         assert!(move_by(&locked, "head", [2., 0.], &r)
             .unwrap_err()
@@ -564,16 +715,18 @@ mod tests {
         assert!(move_by(&doc, "head_bottom", [0., -1000.], &r).is_err());
         locked["constraints"]["mode"] = json!("effective_top_tube_stack");
         let coupled = move_by(&locked, "head", [2., -3.], &r).unwrap();
-        assert_eq!(
-            coupled["document"]["geometry"]["reach"],
-            locked["geometry"]["reach"]
+        assert!(
+            (coupled["ground_controls"]["reach"].as_f64().unwrap()
+                - initial["ground_controls"]["reach"].as_f64().unwrap())
+            .abs()
+                < 1e-5
         );
         assert!(
-            (coupled["controls"]["stack"].as_f64().unwrap()
-                - locked["geometry"]["stack"].as_f64().unwrap()
+            (coupled["ground_controls"]["stack"].as_f64().unwrap()
+                - initial["ground_controls"]["stack"].as_f64().unwrap()
                 - 3.)
                 .abs()
-                < 1e-7
+                < 1e-5
         );
         locked["constraints"]["frame_locked"] = json!(true);
         assert!(move_by(&locked, "bb", [1., 0.], &r).is_err());

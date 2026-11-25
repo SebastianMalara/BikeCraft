@@ -65,7 +65,8 @@ def gif_blocks(data):
 def test_solved_intermediates_and_fixed_view_box():
     road, gravel = project('road'), project('gravel')
     result = native_runtime.run('studio.morph', {'from':road,'to':gravel,'frame_count':5})
-    assert [sample['bb_drop_mm'] for sample in result['samples']] == [70,71.25,72.5,73.75,75]
+    assert [sample['bb_drop_mm'] for sample in result['samples']] == pytest.approx(
+        [70.653742,71.963908,73.318901,74.719183,76.165190], abs=1e-6)
     assert result['from_revision'] == native_runtime.drawing_sheet(road)['sheet']['revision']
     assert result['to_revision'] == native_runtime.drawing_sheet(gravel)['sheet']['revision']
     roots = [frame.split('><svg ',1)[0] for frame in result['frames']]
@@ -100,7 +101,12 @@ def test_assembly_with_same_mounted_components_solves_in_between():
     end['frame']['geometry']['reach'] += 8
     result = native_runtime.run('studio.morph', {'from':start,'to':end,'frame_count':3})
     reach = start['frame']['geometry']['reach']
-    assert [sample['reach_mm'] for sample in result['samples']] == [reach,reach+4,reach+8]
+    expected = []
+    for value in (reach, reach+4, reach+8):
+        start['frame']['geometry']['reach'] = value
+        geometry = native_runtime.run('assembly.solve', {'document':start})['geometry']
+        expected.append(geometry['ground_points']['head_top'][0])
+    assert [sample['reach_mm'] for sample in result['samples']] == expected
 
 
 def test_incompatible_inputs_are_rejected():

@@ -117,7 +117,7 @@ def test_rider_template_changes_only_configuration():
     updated = apply(target, template)
     assert updated == {**target, 'rider': source['rider']}
     study = run('project.rider', document=updated)
-    solved = run('assembly.solve', document=target)
+    solved = run('assembly.solve', document=target, space='ground')
     assert study['status'] == 'ready'
     assert study['configuration'] == source['rider']
     for key, part, datum in (

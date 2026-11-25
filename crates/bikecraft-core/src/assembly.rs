@@ -495,8 +495,11 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
         .as_f64()
         .filter(|value| value.is_finite())
         .ok_or_else(|| CoreError::geometry("Expected a finite ground pitch"))?;
-    let (sin, cos) = pitch.to_radians().sin_cos();
-    let contact = |[x, _, z]: Vector, radius| [x * cos - z * sin, x * sin + z * cos - radius];
+    let pose = crate::ground::GroundPose::for_geometry(&geometry);
+    let contact = |point: Vector, radius| {
+        let [x, _, z] = pose.place(point);
+        [x, z - radius]
+    };
     let front_contact = contact(front_axle, assembly.wheels.front.radius());
     let rear_contact = contact(rear_axle, assembly.wheels.rear.radius());
     let ground_z = rear_contact[1];
@@ -912,6 +915,9 @@ pub fn apply_geometry(
     payload: &Value,
     resources: &Resources,
 ) -> CoreResult<Value> {
+    if payload.get("ground_targets").is_some() {
+        return crate::ground::edit(document, payload, resources);
+    }
     if document.get("assembly_version").is_some() {
         return apply_assembly_changes(Assembly::parse(document)?, payload, resources);
     }

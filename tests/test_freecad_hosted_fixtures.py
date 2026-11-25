@@ -55,7 +55,7 @@ def test_mixte_hosted_inventory_and_resolved_endpoints():
                 'extra_longherone-left', 'extra_longherone-drive', 'extra_cross-left',
                 'rear_chain_left', 'rear_chain_drive', 'rear_seat_left', 'rear_seat_drive',
                 'rear_dropout_left', 'rear_dropout_drive'}
-    solved = native_runtime.run('frame.solve', {'document': doc})
+    solved = native_runtime.run('frame.solve', {'document': doc, 'space':'ground'})
     by_name = {body['name']: body for body in plan['bodies']}
     for member in solved['extra_tubes']:
         body = by_name['extra_' + member['id']]
@@ -70,7 +70,7 @@ def test_mixte_hosted_inventory_and_resolved_endpoints():
 
 def test_curved_rear_host_keeps_the_exact_declared_arc_sweep():
     doc = document(CURVED)
-    solved = native_runtime.run('frame.solve', {'document': doc})
+    solved = native_runtime.run('frame.solve', {'document': doc, 'space':'ground'})
     stay = solved['rear_triangle']['stays']['chain_left']
     arc = stay['segments'][1]
     plan = make_freecad_plan(doc)

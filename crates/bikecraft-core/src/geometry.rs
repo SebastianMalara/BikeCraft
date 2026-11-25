@@ -209,29 +209,16 @@ fn solve_with_seat_policy(
     }
     let rf = spec.front_bsd / 2. + spec.front_tire_height;
     let rr = spec.rear_bsd / 2. + spec.rear_tire_height;
-    let d = sub(axle, rear);
-    let distance = d[0].hypot(d[2]);
-    let ratio = (rf - rr) / distance;
-    if !ratio.is_finite() || ratio.abs() > 1. {
-        return Err(CoreError::geometry(
-            "Wheel envelopes cannot share a ground plane",
-        ));
-    }
-    let theta = ratio.asin() - d[2].atan2(d[0]);
-    // Ground frame: rear tire contact is z=0. Positive trail means the
-    // steering-axis intersection is ahead of the front tire contact.
-    let (sin, cos) = theta.sin_cos();
-    let ground_xz = |point: P| {
-        [
-            point[0] * cos - point[2] * sin,
-            point[0] * sin + point[2] * cos,
-        ]
+    let pose = crate::ground::GroundPose::solve(axle, rear, rf, rr)?;
+    let theta = pose.pitch;
+    let ground_xz = |point| {
+        let [x, _, z] = pose.place(point);
+        [x, z]
     };
     let rear_ground = ground_xz(rear);
     let front_ground = ground_xz(axle);
     let ground_z = rear_ground[1] - rr;
-    let steering_x = u[0] * cos - u[2] * sin;
-    let steering_z = u[0] * sin + u[2] * cos;
+    let [steering_x, _, steering_z] = pose.place(u);
     let head_ground = ground_xz(ht);
     let trail = if steering_z.abs() < 1e-12 {
         None
@@ -270,7 +257,7 @@ fn solve_with_seat_policy(
                     v[2].as_f64().unwrap(),
                 ]
             };
-            let vertical = |p: P| p[0] * sin + p[2] * cos;
+            let vertical = |p: P| pose.place(p)[2];
             let u = vertical(vector(&section["axis_u"]));
             let v = vertical(vector(&section["axis_v"]));
             let support = section["section"]["outer"]
@@ -286,6 +273,9 @@ fn solve_with_seat_policy(
         None
     };
     let ground_metrics = json!({"bb_height_mm":-ground_z,"standover_mm":standover,"trail_mm":trail,
+        "effective_seat_angle_deg":spec.seat_angle-theta.to_degrees(),
+        "reach_mm":head_ground[0], "stack_mm":head_ground[1], "bb_drop_mm":rear_ground[1],
+        "wheelbase_mm":front_ground[0]-rear_ground[0],
         "effective_head_angle_deg":steering_z.atan2(-steering_x).to_degrees(),
         "front_center_ground_mm":front_ground[0],"rear_center_ground_mm":-rear_ground[0]});
     let mut seat = rounded_path([bb, bend, st], 80.)?;
@@ -396,6 +386,17 @@ fn solve_with_seat_policy(
         }
     }
     crate::longtail::validate_project_clearance(spec, &result)?;
+    result["ground_points"] = Value::Object(
+        result["points"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(name, point)| {
+                let point: P = serde_json::from_value(point.clone()).expect("frame datum");
+                (name.clone(), json!(pose.place(point)))
+            })
+            .collect(),
+    );
     Ok(result)
 }
 #[cfg(test)]

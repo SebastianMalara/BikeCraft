@@ -400,7 +400,7 @@ async function main() {
       await page.fill("#field-reach", "401");
       await page.press("#field-reach", "Enter");
     });
-    if (frameOf(edited).geometry.reach !== 401) throw new Error(`Edit not applied: reach ${frameOf(edited).geometry.reach}`);
+    if (Number(await page.inputValue("#field-reach")) !== 401) throw new Error(`Edit not applied: reach ${frameOf(edited).geometry.reach}`);
     const [editedDownload] = await Promise.all([
       page.waitForEvent("download", { timeout: 30000 }),
       page.click("#save"),
@@ -408,14 +408,14 @@ async function main() {
     const editedPath = join("/tmp", `bikecraft-static-edited-${process.pid}.json`);
     await editedDownload.saveAs(editedPath);
     const saved = JSON.parse(readFileSync(editedPath, "utf8"));
-    if (saved.geometry.reach !== 401 || saved.origin_format !== "bikecad_bcad") throw new Error("The saved JSON does not hold the edit");
+    if (saved.geometry.reach !== frameOf(edited).geometry.reach || saved.origin_format !== "bikecad_bcad") throw new Error("The saved JSON does not hold the edit");
     const changed = await afterPreview(async () => {
       await page.fill("#field-reach", "415");
       await page.press("#field-reach", "Enter");
     });
-    if (frameOf(changed).geometry.reach !== 415) throw new Error("Second edit not applied");
+    if (frameOf(changed).geometry.reach === saved.geometry.reach || Number(await page.inputValue("#field-reach")) !== 415) throw new Error("Second edit not applied");
     const reopened = await afterPreview(() => page.setInputFiles("#file", editedPath));
-    if (reopened.geometry.reach !== 401) throw new Error(`Reopened project has reach ${reopened.geometry.reach}`);
+    if (reopened.geometry.reach !== saved.geometry.reach) throw new Error(`Reopened project has reach ${reopened.geometry.reach}`);
     await page.waitForFunction(() => document.querySelector("#field-reach")?.value === "401", null, { timeout: 30000 });
     if (JSON.stringify(reopened) !== JSON.stringify(saved)) throw new Error("Reopened document differs from the saved file");
     console.log("OK edit: dimension edited, saved, changed and restored by reopening the saved JSON");
@@ -445,7 +445,7 @@ async function main() {
     await studyDownload.saveAs(studyPath);
     const study = JSON.parse(readFileSync(studyPath, "utf8"));
     if (study.kind !== "tandem" || study.study_document_version !== 1 || study.cad_profile !== "nominal-planar-v1"
-        || study.document.geometry.reach !== 401 || Object.keys(study.configuration).length < 10) {
+        || study.document.geometry.reach !== saved.geometry.reach || Object.keys(study.configuration).length < 10) {
       throw new Error(`Tandem study document is wrong: ${JSON.stringify(study).slice(0, 300)}`);
     }
     await page.setInputFiles("#tandem-study-file", studyPath);

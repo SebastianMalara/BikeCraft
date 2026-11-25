@@ -280,8 +280,8 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         bounds = Some(bounds.map_or(current_box, |previous| union(previous, current_box)));
         rendered.push(nested(&drawing, [dx, 0.]));
         samples.push(
-            json!({"progress":progress,"reach_mm":drawing["controls"]["reach"],
-            "stack_mm":drawing["controls"]["stack"],"bb_drop_mm":drawing["controls"]["bb_drop"]}),
+            json!({"progress":progress,"reach_mm":drawing["ground_controls"]["reach"],
+            "stack_mm":drawing["ground_controls"]["stack"],"bb_drop_mm":drawing["ground_controls"]["bb_drop"]}),
         );
     }
     let bounds @ [x, y, w, h] = bounds.expect("at least two frames");

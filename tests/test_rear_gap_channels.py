@@ -189,7 +189,7 @@ async def test_axle_seat_and_clamp_xy_preserve_both_targets_via_cli_and_mcp(tmp_
     frame = run('project.new',{'preset':'gravel'})['document']
     seated = run('assembly.seating',{'document':frame})['document']
     initial = preview(seated)
-    x,_,z = initial['seating']['datums']['extended_clamp']
+    x,_,z = run('assembly.solve',{'document':seated})['seating']['datums']['extended_clamp']
     seated = run('assembly.seating',{'document':seated,
         'changes':{'position_control':{'mode':'clamp_xy','x_mm':x,'z_mm':z}}})['document']
     controls = initial['controls']
@@ -210,4 +210,4 @@ async def test_axle_seat_and_clamp_xy_preserve_both_targets_via_cli_and_mcp(tmp_
         result = decode_result(response)
     assert result['controls']['rear_axle_to_seat_tube'] == pytest.approx(target,abs=1e-7)
     assert result['controls']['rear_horizontal'] == pytest.approx(controls['rear_horizontal'],abs=1e-7)
-    assert preview(result['document'])['seating']['datums']['extended_clamp'] == pytest.approx((x,0,z),abs=1e-7)
+    assert run('assembly.solve',{'document':result['document']})['seating']['datums']['extended_clamp'] == pytest.approx((x,0,z),abs=1e-7)

@@ -559,14 +559,30 @@ fn rear_projection(
     let radius = n(&d["axle_diameter_mm"]) / 2.;
     let left = n(&d["left_reference_y_mm"]);
     let drive = n(&d["drive_reference_y_mm"]);
-    let xmin = carrier_x - length / 2.;
-    let xmax = carrier_x + length / 2.;
+    let along = p(&d["plate_x_axis"]);
+    let projected_length = if side {
+        length
+    } else {
+        length * along[0].abs() + height * along[2].abs()
+    };
+    let xmin = carrier_x - projected_length / 2.;
+    let xmax = carrier_x + projected_length / 2.;
     let old = n(&d["old_mm"]);
     for (role, reference, sign, color) in [
         ("dropout_left", left, 1., "#869e90"),
         ("dropout_drive", drive, -1., "#506c5e"),
     ] {
-        write!(markup, "<g data-rear-part=\"{role}\">").unwrap();
+        let rotation = if side {
+            format!(
+                " transform=\"rotate({:.6} {:.3} {:.3})\"",
+                -along[2].atan2(along[0]).to_degrees(),
+                carrier_x,
+                -carrier_z
+            )
+        } else {
+            String::new()
+        };
+        write!(markup, "<g data-rear-part=\"{role}\"{rotation}>").unwrap();
         if side {
             let y = -carrier_z;
             let top = y - height / 2.;
@@ -578,7 +594,7 @@ fn rear_projection(
             extents.extend([(xmin, top), (xmax, bottom)]);
         } else {
             let y = (-reference).min(-(reference + sign * thickness));
-            write!(markup,"<rect x=\"{xmin:.3}\" y=\"{y:.3}\" width=\"{length:.3}\" height=\"{thickness:.3}\" fill=\"{color}\"/>").unwrap();
+            write!(markup,"<rect x=\"{xmin:.3}\" y=\"{y:.3}\" width=\"{projected_length:.3}\" height=\"{thickness:.3}\" fill=\"{color}\"/>").unwrap();
             extents.extend([(xmin, y), (xmax, y + thickness)]);
         }
         markup.push_str("</g>");
@@ -1424,10 +1440,10 @@ fn render(
         m.push_str("</g>");
         tube_extents.extend(appearance::artwork(&mut m, marks));
         let drop_label = if style.scale.is_none() {
-            let drop = format!("{:.3}", spec.bb_drop);
+            let drop = format!("{:.1}", rear[2]);
             format!("{} mm", drop.trim_end_matches('0').trim_end_matches('.'))
         } else {
-            style.length(spec.bb_drop, 2)
+            style.length(rear[2], 1)
         };
         let font = style.font(26.);
         if !style.overlay {
@@ -1465,7 +1481,7 @@ fn render(
             (rear[2] - rr).min(front_ax[2] - fr) - 55.,
             (rear[2] + rr)
                 .max(front_ax[2] + fr)
-                .max(spec.stack)
+                .max(n(&pts["head_top"][2]))
                 .max(n(&pts["seat_top"][2]))
                 + 65.,
         );
@@ -2019,12 +2035,24 @@ fn preview_inner(
             controls["pedal_axle_height"] = json!(nominal_height - crank);
         }
     }
+    let pose = bikecraft_core::ground::GroundPose::for_geometry(&geometry);
+    let nodes = direct_edit::nodes(&doc, &spec, &geometry, view)?;
+    let mut placed_assembly = resolved.clone();
+    if let Some(assembly) = &mut placed_assembly {
+        pose.components(assembly);
+    }
+    let local_assembly = resolved;
+    let resolved = placed_assembly;
     let wheels = resolved.as_ref().map(|r| &r["wheels"]);
     let front_end = resolved
         .as_ref()
         .map(|r| &r["front_end"])
         .filter(|v| !v.is_null());
-    if let Some(front) = front_end {
+    if let Some(front) = local_assembly
+        .as_ref()
+        .and_then(|r| r.get("front_end"))
+        .filter(|v| !v.is_null())
+    {
         let bar = &front["datums"]["handlebar_center"];
         controls["handlebar_x"] = bar[0].clone();
         controls["handlebar_z"] = bar[2].clone();
@@ -2081,11 +2109,16 @@ fn preview_inner(
         .transpose()?
         .unwrap_or_default();
     let neutral = Appearance::default();
-    let marks = if view == "side" {
+    let mut marks = if view == "side" {
         look.resolve_marks(&geometry, &spec)?
     } else {
         Vec::new()
     };
+    for mark in &mut marks {
+        mark.origin = pose.place(mark.origin);
+        mark.tangent = pose.place(mark.tangent);
+    }
+    let geometry = pose.geometry(geometry);
     let draw = |style: Style| {
         let layer = if view == "side" {
             annotations::build(
@@ -2131,7 +2164,7 @@ fn preview_inner(
     let fields = metrics.as_object_mut().expect("ground metrics object");
     fields.insert(
         "wheelbase".into(),
-        geometry["wheelbase_frame_coordinates"].clone(),
+        geometry["ground_metrics"]["wheelbase_mm"].clone(),
     );
     fields.insert("pitch".into(), geometry["ground_pitch_deg"].clone());
     if suspension_active {
@@ -2151,7 +2184,25 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
-    result["drawing_nodes"] = direct_edit::nodes(&doc, &spec, &geometry, view)?;
+    result["drawing_nodes"] = nodes;
+    result["ground_points"] = geometry["points"].clone();
+    if let Some(seat) = local_assembly
+        .as_ref()
+        .and_then(|a| a["seating"]["datums"].as_object())
+    {
+        let mut setup = json!({});
+        for key in [
+            "extended_saddle_reference",
+            "extended_clamp",
+            "seat_axis_origin",
+            "seat_axis",
+        ] {
+            setup[key] = seat[key].clone();
+        }
+        result["seating_setup_datums"] = setup;
+    }
+    result["ground_controls"] =
+        bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
     result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)

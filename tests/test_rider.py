@@ -36,7 +36,7 @@ def test_rider_contacts_and_linkage_close_against_resolved_bicycle():
         'right': {'pitch_deg': 12, 'yaw_deg': 8, 'cleat_stack_mm': 7},
         'left': {'mounting': 'platform', 'pitch_deg': -5, 'yaw_deg': 9},
     })
-    bike = run('assembly.solve', document)
+    bike = run('assembly.solve', document, space='ground')
     report = run('project.rider', document)
     pose, config = report['pose'], report['configuration']
     assert report['phase_deg'] == 35
@@ -165,7 +165,7 @@ def test_playback_context_uses_the_actual_frame_topology():
 def test_playback_does_not_draw_a_removed_down_tube():
     document = mounted()
     revised = run('project.geometry', document, changes={'topology':{'omit_down_tube':True}})['document']
-    solved = run('assembly.solve', revised)['geometry']
+    solved = run('assembly.solve', revised, space='ground')['geometry']
     result = run('project.rider', revised, include_frames=True)
     points = solved['points']
     head = [points['head_bottom'][0], points['head_bottom'][2]]

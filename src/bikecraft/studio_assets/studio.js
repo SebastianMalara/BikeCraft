@@ -1856,8 +1856,10 @@ function seatingErrorMessage(error) {
     return constraints.frame_locked ? text("seat.frameLocked")
       : text("seat.angleLocked");
   }
+  if (/ground dimension (saddle|clamp)_[xz]/i.test(error.message))
+    return constraints.frame_locked ? text("seat.frameLocked") : text("seat.noSolution");
   const copy = seatingPositionErrors.get(error.message);
-  return copy ? text(copy) : error.message;
+  return copy ? text(copy) : geometryErrorMessage(error);
 }
 
 function setSeatingError(message = "") {
@@ -1884,6 +1886,13 @@ function seatingTargetValue(value) {
   return Number(value.toFixed(3));
 }
 
+function seatingTargetReadings(control) {
+  if (!control || control.mode === "height") return control;
+  const prefix = control.mode === "clamp_xy" ? "clamp" : "saddle";
+  const values = lastResult.ground_controls;
+  return {...control, x_mm:values[prefix + "_x"], z_mm:values[prefix + "_z"]};
+}
+
 function syncSeatingPosition(seating) {
   const control = seating?.position_control;
   seatingPositionMode.value = control?.mode ?? "manual";
@@ -1892,7 +1901,7 @@ function syncSeatingPosition(seating) {
     const active = control && Object.hasOwn(control, key);
     input.disabled = !active;
     input.parentElement.hidden = !active;
-    const value = active ? seatingTargetValue(control[key]) : "";
+    const value = active ? seatingTargetValue(seatingTargetReadings(control)[key]) : "";
     if (input.valueAsNumber !== value || input.validity.badInput) input.value = value;
   }
   bindMessage($("#seating-position-help"), {
@@ -1910,7 +1919,7 @@ function syncSeatingPosition(seating) {
 seatingPositionMode.addEventListener("change", () => {
   const mode = seatingPositionMode.value;
   seatingPositionMode.value = documentState.seating.position_control?.mode ?? "manual";
-  const {extended_saddle_reference, extended_clamp} = lastResult.seating.datums;
+  const {extended_saddle_reference, extended_clamp} = lastResult.seating_setup_datums;
   const [x, , z] = mode === "clamp_xy" ? extended_clamp : extended_saddle_reference;
   const position_control = mode === "manual" ? null
     : mode === "height" ? {mode, height_mm: Math.hypot(...extended_saddle_reference)}
@@ -1973,8 +1982,8 @@ independentDetails.addEventListener("toggle", () => {
   syncDiagrams(handlebarType.value);
   if (!independentDetails.open || !documentState?.seating || !lastResult?.seating) return;
   const saved = documentState.seating.independent_fit_datum;
-  const origin = saved?.origin_mm ?? lastResult.seating.datums.seat_axis_origin;
-  const axis = saved?.axis ?? lastResult.seating.datums.seat_axis;
+  const origin = saved?.origin_mm ?? lastResult.seating_setup_datums.seat_axis_origin;
+  const axis = saved?.axis ?? lastResult.seating_setup_datums.seat_axis;
   [origin[0], origin[1], origin[2], axis[0], axis[2]].forEach((value, i) => {
     independentInputs[i].value = value;
     independentInputs[i].setCustomValidity("");
@@ -2761,6 +2770,14 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  const groundFailure = /^(?:Cannot satisfy ground dimension|Ground dimension) (\w+)/.exec(message);
+  if (groundFailure) {
+    const key = groundFailure[1];
+    if (constraints.rear_mode === rearGapKey && ["bb_height", "pedal_axle_height"].includes(key))
+      return text("geometry.clearance.noUniqueGap");
+    return directText("groundLimit") + " · " + (fieldLabel(key) || key);
+  }
+  if (message === "Ground dimensions conflict with the active driving mode or locks") return directText("groundLimit");
   if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
   if (message === "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets") return text("longtail.edit.position");
   if (message === "The deck underside must stay above the frame origin") return text("longtail.edit.position");
@@ -3793,8 +3810,9 @@ function syncGeometry(spec, wheels) {
     bindMessage($("#label-" + key), annotated ? "diagram.dimension" : "geometry.dimension", names);
     if (annotated) bindAriaLabel(input, "geometry.dimension", names);
     input.readOnly = locked || derived || mountedWheel || seatDriven;
-    const value = geometryControls[key] ?? nominalForkLength ?? geometryFieldValue(spec, key);
-    const displayed = value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
+    const value = lastResult.ground_controls?.[key] ?? geometryControls[key] ?? nominalForkLength ?? geometryFieldValue(spec, key);
+    const displayed = lastResult.ground_controls?.[key] != null ? Number(value.toFixed(angleFields.has(key) ? 2 : 1))
+      : value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
     displayedGeometryValues.set(key, displayed);
     input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
     if (input.valueAsNumber !== displayed || input.validity.badInput) input.value = displayed ?? "";
@@ -3808,7 +3826,7 @@ function syncDerivedDeltas(previous, reset) {
   else if (previous) {
     const changed = [...pairedFields].flatMap((key) => {
       const before = previous[key];
-      const after = geometryControls[key];
+      const after = lastResult.ground_controls?.[key] ?? geometryControls[key];
       return Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) >= .0005
         ? [[key, after - before]] : [];
     });
@@ -3833,11 +3851,11 @@ function syncDerivedDeltas(previous, reset) {
 function syncBoardMetrics(result) {
   const spec = result.effective_geometry;
   $("#wheelbase").textContent = decimal(result.metrics.wheelbase) + " mm";
-  $("#drop").textContent = decimal(spec.bb_drop) + " mm";
+  $("#drop").textContent = decimal(result.ground_controls?.bb_drop ?? spec.bb_drop) + " mm";
   $("#stay").textContent = decimal(spec.chainstay) + " mm";
   for (const [id, key] of [["front-center", "front_center"], ["rear-horizontal", "rear_horizontal"], ["bb-height", "bb_height"]]) {
     const value = key === "bb_height" ? result.metrics.bb_height_mm ?? geometryControls[key]
-      : key === "front_center" ? result.metrics.front_center_frame_mm ?? geometryControls[key] : geometryControls[key];
+      : result.ground_controls?.[key] ?? geometryControls[key];
     $("#" + id).textContent = decimal(value) + " mm";
   }
   for (const [id, key, unit] of [
@@ -3915,7 +3933,7 @@ function syncProjectChecks(result, reset) {
 }
 
 function render(result, resetInputs) {
-  const previousControls = lastResult?.controls;
+  const previousControls = lastResult && {...lastResult.controls, ...lastResult.ground_controls};
   clearInvalidControls();
   documentState = result.document;
   lastResult = result;
@@ -4035,7 +4053,8 @@ function previewPayload() {
       if (input.value !== frame[key].code) changes[key] = {code: input.value, trim_start: 0, reverse: false};
     } else {
       const value = editValue(input);
-      if (value !== geometryFieldValue(frame, key)) changes[key] = value;
+      if (lastResult.ground_controls?.[key] != null && input.valueAsNumber === displayedGeometryValues.get(key)) continue;
+      if (value !== geometryFieldValue(frame, key) || lastResult.ground_controls?.[key] != null) changes[key] = value;
     }
   }
   const controls = Object.fromEntries([...active].map((key) => {
@@ -4043,6 +4062,14 @@ function previewPayload() {
     const unchanged = input.valueAsNumber === displayedGeometryValues.get(key);
     return [key, input.readOnly || unchanged ? geometryControls[key] : input.valueAsNumber];
   }));
+  const groundTargets = {};
+  for (const key of Object.keys(lastResult.ground_controls ?? {})) {
+    const input = inputs.get(key);
+    if (!input || input.disabled || input.readOnly || input.valueAsNumber === displayedGeometryValues.get(key)) continue;
+    groundTargets[key] = input.valueAsNumber;
+    if (active.has(key)) controls[key] = geometryControls[key];
+    else changes[key] = geometryFieldValue(frame, key);
+  }
   const wheelChanges = {};
   if (documentState.wheels) {
     for (const [position, inputs] of Object.entries(wheelInputs)) {
@@ -4050,8 +4077,17 @@ function previewPayload() {
       if (Object.keys(edits).length) wheelChanges[position] = edits;
     }
   }
+  const frontChanges = documentState.front_end ? frontEndChanges(documentState.front_end) : {};
+  if (!constraints.frame_locked && [handlebarMode, handMode].includes(constraints.mode) &&
+      (Object.keys(frontChanges).length || Object.keys(groundTargets).length || Object.keys(wheelChanges).length ||
+       Object.entries(controls).some(([key, value]) => value !== geometryControls[key]))) {
+    for (const key of active) {
+      if (["handlebar_x", "handlebar_z", "bb_to_hands_angle"].includes(key))
+        groundTargets[key] ??= lastResult.ground_controls[key];
+    }
+  }
   const solveControls = !constraints.frame_locked && (
-    Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
+    Object.keys(groundTargets).length || Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
     Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
   );
   const seating = documentState.seating;
@@ -4059,11 +4095,20 @@ function previewPayload() {
   if (seating?.position_control) {
     delete seatingChanges.exposed_length_mm;
     const control = seating.position_control;
-    const target = {...control};
+    const readings = seatingTargetReadings(control);
+    const target = {...readings};
     for (const [key, input] of Object.entries(seatingPositionTargets)) {
-      if (!input.disabled && input.valueAsNumber !== seatingTargetValue(control[key])) target[key] = input.valueAsNumber;
+      if (!input.disabled && input.valueAsNumber !== seatingTargetValue(readings[key])) target[key] = input.valueAsNumber;
     }
-    if (Object.keys(target).some((key) => target[key] !== control[key])) seatingChanges.position_control = target;
+    if (Object.keys(target).some((key) => target[key] !== readings[key])) {
+      if (control.mode === "height") seatingChanges.position_control = target;
+      else {
+        const prefix = control.mode === "clamp_xy" ? "clamp" : "saddle";
+        seatingChanges.position_control = {...control};
+        groundTargets[prefix + "_x"] = target.x_mm;
+        groundTargets[prefix + "_z"] = target.z_mm;
+      }
+    }
   }
   if (seatingChanges.post_kind === "rigid") {
     Object.assign(seatingChanges, {dropper_travel_mm: 0, dropper_compression_mm: 0});
@@ -4073,10 +4118,11 @@ function previewPayload() {
   return {
     document: documentState,
     changes,
+    ...((Object.keys(groundTargets).length || (solveControls && constraints.locked_fields.length)) && {ground_targets: groundTargets}),
     ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
-      front_end_changes: frontEndChanges(documentState.front_end),
+      front_end_changes: frontChanges,
     }),
     ...(Object.keys(seatingChanges).length && {seating_changes: seatingChanges}),
     ...(Object.keys(gearChanges).length && {drivetrain_changes: gearChanges}),
@@ -4601,7 +4647,9 @@ async function replaceProject(load, options) {
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
-    status(message);
+    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) > 0.001
+      ? text("project.opened") + " " + directText("grounded") + " " + number(result.metrics.pitch, 1) + "°."
+      : message);
   } catch (error) {
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => replaceProject(load, options));
@@ -5532,9 +5580,12 @@ const drawingHandles = bindDrawingHandles({
   request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
     payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result) {
+    syncBoardMetrics(result);
+    for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
+      panelControllers.get(id)?.update(result, false);
     for (const [k, input] of inputs) {
-      const value = result.controls[k] ?? result.effective_geometry[k];
-      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(3));
+      const value = result.ground_controls?.[k] ?? result.controls[k] ?? result.effective_geometry[k];
+      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
     }
   },
   paint(result, mount) {
@@ -5543,11 +5594,11 @@ const drawingHandles = bindDrawingHandles({
     translateDrawing(drawing.querySelector("svg"));
     drawingParts.render(view,false);
   },
-  commit(result,anchor) {
+  commit(result,anchor,scale) {
     recordEdit(result.document);
     render(result,false);
-    if (anchor) drawingView.placeOriginAt(anchor);
     syncControls(); status({id:"geometry.edited"});
+    if (anchor) drawingView.placeOriginAt(anchor,scale);
   },
   restore(result) { render(result,false); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },

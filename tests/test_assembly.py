@@ -44,7 +44,7 @@ def test_top_view_tire_outline_hides_inner_bead(assembly):
     drawing = ElementTree.fromstring(draw_assembly(assembly, "top"))
     tire = drawing.find('.//*[@data-wheel="wheel.rear"]/*[@data-wheel-part="tire"]')
     points = [tuple(map(float, point.split(","))) for point in tire[0].attrib["points"].split()]
-    tread_front = resolve_assembly(assembly)["geometry"]["points"]["rear_axle"][0] + 366.88
+    tread_front = resolve_assembly(assembly)["geometry"]["ground_points"]["rear_axle"][0] + 366.88
     for station in (-12.5, 12.5):
         assert max(x for x, y in points if y == station) == pytest.approx(tread_front, abs=0.001)
 

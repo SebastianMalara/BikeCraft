@@ -54,8 +54,8 @@ def test_dxf_preserves_model_origin_orientation_scale_and_revision():
                      max(path["x"]) < 0 and max(path["y"]) - min(path["y"]) > 670)
     assert rear_tire["70"] == "1"
     assert max(rear_tire["y"]) - min(rear_tire["y"]) == pytest.approx(678, abs=0.001)
-    assert (max(rear_tire["y"]) + min(rear_tire["y"])) / 2 == pytest.approx(70, abs=0.001)
-    rear_x = -(410**2 - 70**2)**0.5
+    assert (max(rear_tire["y"]) + min(rear_tire["y"])) / 2 == pytest.approx(70.653742, abs=0.001)
+    rear_x = -(410**2 - 70.653742**2)**0.5
     assert (max(rear_tire["x"]) + min(rear_tire["x"])) / 2 == pytest.approx(rear_x, abs=0.001)
 
 

@@ -55,7 +55,7 @@ def test_pose_follows_gear_and_axle(core):
 
 def test_chain_tangents_and_svg(core):
     document = mounted(core, {})
-    solved = core('assembly.solve', {'document': document})
+    solved = core('assembly.solve', {'document': document, 'space':'ground'})
     drive = solved['drivetrain']
     route = drive['rear_derailleur']['route']
     assert route['status'] == 'resolved'

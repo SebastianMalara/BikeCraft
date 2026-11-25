@@ -80,7 +80,7 @@ export function prepareStayCard({content, rearTriangle, applySection, advanced, 
     apply.hidden = !stay;
     apply.disabled = diameter.readOnly = wall.readOnly = locked;
     bridge.disabled = edit.disabled = document.getElementById("configure-rear-triangle").disabled;
-    drop.value = current.effective_geometry.bb_drop;
+    drop.value = Number(current.ground_controls.bb_drop.toFixed(1));
     if (spacing) spacing.value = current.effective_geometry.rear_old;
     if (stay) {
       const projections = stay.end_mm.map((v, i) => Math.abs(v - stay.start_mm[i]));
