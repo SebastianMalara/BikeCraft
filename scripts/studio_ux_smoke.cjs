@@ -1717,7 +1717,7 @@ async function exerciseCargo(page) {
   await page.locator('[data-cargo="frame_bag"] polygon').click();
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await bag.waitFor();
-  await bag.locator('summary').press('Enter');
+  await expand(page, '#frame-bag-dialog details');
   const area = bag.getByLabel('Area della sagoma utile (%)');
   await area.fill('101');
   await save.press('Enter');
@@ -2264,6 +2264,7 @@ async function exerciseFenders(page) {
     return {x: point.x, y: point.y};
   });
   await page.mouse.click(target.x, target.y);
+  await page.locator('#drawing-tube-card[data-component="fender:rear"] .tube-actions > button').press('Enter');
   await editor.getByRole('heading', {name: 'Parafango posteriore'}).waitFor();
   await assertNoHorizontalOverflow(page);
   await editor.screenshot({path: path.join(artifacts, 'bikecraft-ux-fenders-mobile.png')});
@@ -5782,6 +5783,7 @@ async function exerciseFrontDerailleur(page) {
   assert.equal(await width.isVisible(), false);
   await panel.locator(':scope > summary').press('Enter'); // Collapse the detail; selecting from the drawing must reopen it.
   await mounts.first().locator('polygon').dispatchEvent('click');
+  await page.locator('#drawing-tube-card[data-component="front-derailleur"] .tube-actions > button').press('Enter');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await visibility.inputValue(), 'hide');
   await assertNoHorizontalOverflow(page);
@@ -11874,7 +11876,7 @@ async function exerciseSeatingPosition(page) {
   const targetX = Math.round(initialX + 5);
   await x.fill(String(targetX));
   await page.locator('#seating-position-x[aria-invalid="true"]').waitFor();
-  assert.match(await page.locator('#seating-error').textContent(), /bloccat/i);
+  assert.match(await page.locator('#seating-error').textContent(), /Le quote pilotanti o i blocchi impediscono questa misura a terra/);
   assert.equal((await preview()).document.seating.position_control.x_mm, saddleXY.document.seating.position_control.x_mm);
   await restore.press('Enter');
   await waitUntilReady(page);
@@ -12069,7 +12071,7 @@ async function exerciseRearWheelGap(page) {
   await edit(() => lock.press('Enter'));
   await input.fill(String(target + 5));
   await page.locator('#field-rear_wheel_gap[aria-invalid="true"]').waitFor();
-  assert.match(await page.locator('#status').textContent(), /carro diretto è bloccato/);
+  assert.match(await page.locator('#status').textContent(), /Le quote pilotanti o i blocchi impediscono questa misura a terra\. · Carro diretto/);
   assert.equal((await preview()).controls.chainstay, changed.controls.chainstay);
   await restore.press('Enter');
   await waitUntilReady(page);
