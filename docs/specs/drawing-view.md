@@ -1,6 +1,6 @@
 # Inquadratura e scala della vista
 
-Apri **Inquadratura** sopra il disegno. **+** e **−** cambiano l’ingrandimento dal centro. Sul disegno, Alt + rotella o scorrimento del trackpad cambia lo zoom intorno al puntatore. Alt + trascinamento sposta subito la vista anche da una maniglia o da un tubo. Sul touch, pizzica per lo zoom o trascina con due dita. La riga accanto al disegno mostra i gesti disponibili. Con **Sposta vista** attivo, trascina il disegno con mouse o tocco. Quando il disegno ha il focus, usa **+**, **−**, le frecce, **0** per adattare o **Esc** per terminare lo spostamento.
+Apri **Inquadratura** nella barra delle viste. **+** e **−** cambiano l’ingrandimento dal centro. Sul disegno, Alt + rotella o scorrimento del trackpad cambia lo zoom intorno al puntatore. Alt + trascinamento sposta subito la vista anche da una maniglia o da un tubo. Sul touch, pizzica per lo zoom o trascina con due dita. Nell’angolo superiore del disegno un promemoria indica i gesti disponibili. Con **Sposta vista** attivo, trascina il disegno con mouse o tocco. Quando il disegno ha il focus, usa **+**, **−**, le frecce, **0** per adattare o **Esc** per terminare lo spostamento.
 
 Gli stessi gesti e tasti funzionano nelle piante, nel disegno del ciclista, nella finestra separata e nell’anteprima della tavola. La finestra separata segue un nuovo inquadramento dalla finestra di origine. Puoi esplorare localmente la tavola mantenendo la scala impostata per la stampa.
 
@@ -14,7 +14,7 @@ Prova browser: `node scripts/studio_zoom_pan_smoke.cjs`, con `BIKECRAFT_STUDIO_U
 
 ## Parti visibili
 
-Apri **Parti visibili** sopra il disegno. Le spunte sono raggruppate per famiglia e disponibili per gli elementi presenti nella proiezione corrente. Per le ruote la spunta coincide con **Mostra nel disegno** nell’ispettore. In pianta, l’opzione del carro **Mostra sella e trasmissione in pianta** abilita anche i relativi controlli individuali.
+Apri **Parti visibili** nella barra delle viste. Le spunte sono raggruppate per famiglia e disponibili per gli elementi presenti nella proiezione corrente. Per le ruote la spunta coincide con **Mostra nel disegno** nell’ispettore. In pianta, l’opzione del carro **Mostra sella e trasmissione in pianta** abilita anche i relativi controlli individuali.
 
 **Telaio e forcella** mostra i tubi e la forcella, nasconde le altre famiglie di componenti e conserva le scelte per griglia, quote, note e maniglie. Compare dove la proiezione contiene parti del telaio o della forcella. Le spunte rimangono modificabili dopo l’applicazione.
 

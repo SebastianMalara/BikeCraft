@@ -65,6 +65,7 @@
 #drawing-side-dimensions .part-dimension + .part-dimension { margin-inline-start:4px; }
 
 @media(max-width:760px) {
+  .drawing-part-card.pinned:not([data-component]) { max-height: min(25dvh, 14rem); }
   #drawing-side-dimensions { max-width:min(12rem,56vw); }
   #drawing-side-dimensions.tube-labelled .dimension-member { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 }

@@ -1,6 +1,6 @@
 # Controlli geometrici UCI
 
-In Studio, apri **Controlli UCI** dalla barra delle viste. Il profilo predefinito `uci-road-mass-2026-02` usa l’edizione E0226 del 1° febbraio 2026 per una bici singola su strada con partenza in gruppo. Ogni riga riporta articolo, limiti, misura e origine. Il rapporto indica quali quote sono entro i limiti, fuori limite o ancora da misurare. Il profilo resta legato all’edizione dichiarata. [Regolamento UCI E0226](https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf)
+In Studio, apri **Altro → Controlli UCI** dalla barra delle viste. Il profilo predefinito `uci-road-mass-2026-02` usa l’edizione E0226 del 1° febbraio 2026 per una bici singola su strada con partenza in gruppo. Ogni riga riporta articolo, limiti, misura e origine. Il rapporto indica quali quote sono entro i limiti, fuori limite o ancora da misurare. Il profilo resta legato all’edizione dichiarata. [Regolamento UCI E0226](https://assets.ctfassets.net/761l7gh5x5an/MiBPXV3F9Y4jGKqffTUNr/5aae17c36c642105a2806a1e3011f93f/1-GEN-20260201-E.pdf)
 
 ## Edizioni, fonti e perimetro
 

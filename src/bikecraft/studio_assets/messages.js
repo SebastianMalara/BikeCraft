@@ -183,6 +183,7 @@ export const messages = {
   "frame.rearBrake": {"it": "Freno posteriore", "en": "Rear brake"},
   "common.rearPlan": {"it": "Piano foderi orizzontali", "en": "Chainstay plane"},
   "common.cockpitPlan": {"it": "Pianta cockpit", "en": "Cockpit plan"},
+  "drawing.more": {"it": "Altro", "en": "More"},
   "common.sideOnly": {"it": "Disponibile nella vista laterale", "en": "Available in the side view"},
   "core.loading": {"it": "Caricamento del motore di calcolo…", "en": "Loading the calculation engine…"},
   "core.recovery": {"it": "{reason} Seleziona Riprova per riavviare il calcolo.", "en": "{reason} Select Retry to restart the calculation."},

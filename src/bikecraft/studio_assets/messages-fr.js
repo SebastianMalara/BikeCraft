@@ -189,6 +189,7 @@ export const french = {
   "frame.rearBrake": "Frein arrière",
   "common.rearPlan": "Plan des bases",
   "common.cockpitPlan": "Vue en plan du poste de pilotage",
+  "drawing.more": "Plus",
   "common.sideOnly": "Disponible en vue latérale",
   "core.loading": "Chargement du moteur de calcul…",
   "core.recovery": "{reason} Sélectionner Réessayer pour relancer le calcul.",

@@ -146,7 +146,7 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
         })
         .join(" "),
     );
-    const area = drawing.getBoundingClientRect();
+    const area = svg.getBoundingClientRect();
     const left = Math.max(3, area.left),
       top = Math.max(3, area.top);
     const right = Math.min(innerWidth - 3, area.right),

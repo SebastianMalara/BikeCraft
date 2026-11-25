@@ -85,14 +85,22 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     const rect = el.getBoundingClientRect();
     const {width,height} = card.getBoundingClientRect();
     const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
+    const visibleBoxes = selector => [...document.querySelectorAll(selector)]
+      .map(node => node.getBoundingClientRect())
+      .filter(box => box.width && box.height && box.bottom > 0 && box.top < innerHeight);
+    const reserved = visibleBoxes(".inspector, .board-header, #drawing-gestures, #drawing-side-dimensions");
+    const projectControls = visibleBoxes(".topbar, main > .project");
+    const preferredClearance = [...reserved,...projectControls];
+    const clear = (boxes,left,top) => boxes.every(box => !overlapArea(left,top,width,height,box));
     // On a phone prefer the space beside the drawing toolbar or just below
     // the board. Keep both endpoints and the editable chord inside the board.
     if (pinned && !el.dataset.drawingComponent && innerWidth <= 760 && drawing.dataset.projection==="side") {
       const board=drawing.getBoundingClientRect();
-      const top=board.bottom+4+height<=innerHeight-4 ? board.bottom+4 : board.top-height-4;
-      if(top>=4 && top+height<=innerHeight-4){
-        card.style.top=top+"px";
-        card.style.left=Math.max(4,Math.min(innerWidth-width-4,x-width/2))+"px";
+      const left = Math.max(4,Math.min(innerWidth-width-4,x-width/2));
+      for (const top of [board.bottom+4, board.top-height-4]) {
+        if (top < 4 || top + height > innerHeight-4 || !clear(preferredClearance,left,top)) continue;
+        card.style.top = top+"px";
+        card.style.left = left+"px";
         return;
       }
     }
@@ -117,7 +125,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     candidate(innerWidth,innerHeight);
     candidate(x+8,y+8);
     candidate(x-width-8,y-height-8);
-    for (const box of obstacles) {
+    for (const box of [...obstacles,...preferredClearance]) {
       candidate(box.right+4,box.bottom+4);
       candidate(box.left-width-4,box.top-height-4);
     }
@@ -126,14 +134,22 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       places.push({left,top,distance:Math.hypot(left+width/2-x,top+height/2-y)});
     }
     places.sort((a,b)=>a.distance-b.distance);
+    const clearPlaces = places.filter(({left,top}) => clear(reserved,left,top));
+    const preferred = clearPlaces.find(({left,top}) => clear([...projectControls,...obstacles],left,top));
+    if (preferred) {
+      card.style.left = preferred.left+"px";
+      card.style.top = preferred.top+"px";
+      return;
+    }
+    const candidates = clearPlaces.length ? clearPlaces : places;
     let bestArea = Infinity, best;
-    for (const place of places) {
+    for (const place of candidates) {
       const area = obstacles.reduce((sum,box)=>sum+overlapArea(place.left,place.top,width,height,box),0);
       if (area < bestArea) {best=place; bestArea=area;}
       if (area === 0) break;
     }
     if (bestArea > 0) {
-      best = places.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
+      best = candidates.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
         && clearsPaintedTube(el,left,top,width,height)) ?? best;
     }
     card.style.left=best.left+"px"; card.style.top=best.top+"px";
@@ -342,6 +358,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (!card.contains(event.target) && !drawing.contains(event.target) && !event.target.closest("#drawing-side-dimensions")) close();
   },true);
   new MutationObserver(position).observe(drawing,{subtree:true,attributes:true,attributeFilter:["viewBox"]});
+  new ResizeObserver(position).observe(card);
   window.addEventListener("resize",position);
   document.addEventListener("scroll",event => {
     if (!card.hidden && event.target !== card) position();

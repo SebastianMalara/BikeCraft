@@ -52,9 +52,10 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
     const tube=drawing.querySelector(selector);
     const obstacles=[tube,...drawing.querySelectorAll("[data-drag]")];
     return {
-      height:box.height,width:box.width,drawingHeight:drawing.getBoundingClientRect().height,
+      height:box.height,width:box.width,
       pinned:el.classList.contains("pinned"),
       clipped:el.scrollHeight-el.clientHeight,
+      overflowY:getComputedStyle(el).overflowY,
       withinViewport:box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight,
       covered:obstacles.filter(node=>{
         const r=node.getBoundingClientRect();
@@ -65,10 +66,12 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
     };
   },selector);
   assert.deepEqual(metrics.covered,[]);
-  assert.ok(metrics.withinViewport && metrics.width<=312 && metrics.clipped<=1,JSON.stringify(metrics));
+  assert.ok(metrics.withinViewport && metrics.width<=312,JSON.stringify(metrics));
+  if (width===1366 || !metrics.pinned) assert.ok(metrics.clipped<=1,JSON.stringify(metrics));
+  else assert.equal(metrics.overflowY,"auto");
   assert.equal(metrics.valueSize,metrics.labelSize);
   if (width===1366) {
-    const heightLimit = metrics.pinned ? 228 : metrics.drawingHeight/4;
+    const heightLimit = metrics.pinned ? 228 : 140;
     assert.ok(metrics.height<=heightLimit,JSON.stringify(metrics));
   }
   return metrics;
