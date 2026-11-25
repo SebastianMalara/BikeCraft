@@ -225,6 +225,8 @@ pub struct Stay {
     pub start_offset_mm: P,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_host: Option<StayHost>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_at_seat_stay_joint: bool,
     pub end_offset_mm: P,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub end_on_dropout: bool,
@@ -250,6 +252,14 @@ impl Stay {
             || self.bends.len() > 3
         {
             return invalid("Invalid stay dimensions");
+        }
+        if self.start_at_seat_stay_joint
+            && self
+                .start_host
+                .as_ref()
+                .is_some_and(|host| host.tube != "seat_tube")
+        {
+            return invalid("A seat stay joint requires the seat tube as its host");
         }
         if let Some(host) = &self.start_host {
             if host.tube.is_empty()
@@ -401,6 +411,9 @@ impl RearTriangle {
         let d = &self.dropouts;
         for (role, s) in &self.stays {
             s.validate()?;
+            if role.starts_with("chain_") && s.start_at_seat_stay_joint {
+                return invalid("Chainstays cannot attach to the seat stay joint");
+            }
             if let Some(host) = &s.start_host {
                 if role.starts_with("chain_") && host.tube != "bb_shell" {
                     return invalid(&format!(
@@ -466,10 +479,14 @@ impl RearTriangle {
     }
 }
 pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
-    let offset = crate::geometry::sub(
-        crate::geometry::top_seat_joint(spec)?,
-        crate::geometry::seat_points(spec).0,
-    );
+    let offset = if spec.seat_stay_drop == 0. {
+        sub(
+            crate::geometry::top_seat_joint(spec)?,
+            crate::geometry::seat_points(spec).0,
+        )
+    } else {
+        [0.; 3]
+    };
     let refy = spec.rear_old / 2.;
     let d = Dropouts {
         left_reference_y_mm: refy,
@@ -505,6 +522,7 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
                 wall_mm: wall,
                 start_offset_mm: start,
                 start_host: None,
+                start_at_seat_stay_joint: role.starts_with("seat_") && spec.seat_stay_drop > 0.,
                 end_offset_mm: [18., 0., 0.],
                 end_on_dropout: false,
                 bends: vec![],
@@ -517,6 +535,27 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
         stays,
         bridges: BTreeMap::new(),
     })
+}
+
+pub(crate) fn proxy_seat_stays(frame: &Value) -> CoreResult<Value> {
+    let mut stays = json!({});
+    for (role, side) in [("seat_left", "Left"), ("seat_drive", "Drive")] {
+        let tube = &frame["study_proxies"]["seatstays"][side];
+        let stay = Stay {
+            diameter_mm: tube["od"].as_f64().unwrap(),
+            wall_mm: tube["wall"].as_f64().unwrap(),
+            start_offset_mm: [0.; 3],
+            start_host: None,
+            start_at_seat_stay_joint: true,
+            end_offset_mm: [0.; 3],
+            end_on_dropout: false,
+            bends: Vec::new(),
+            dropout_flange: None,
+        };
+        let point = crate::interfaces::vector;
+        stays[role] = resolve_stay(&stay, point(&tube["start"])?, point(&tube["end"])?)?.0;
+    }
+    Ok(stays)
 }
 
 #[derive(Clone)]
@@ -1155,7 +1194,8 @@ pub type StartHosts<'a> = &'a dyn Fn(&str, f64) -> CoreResult<P>;
 pub fn resolve(
     spec: &RearTriangle,
     bb: P,
-    seat_top: P,
+    seat_base: P,
+    seat_stay_joint: P,
     rear: P,
     old: f64,
     hosts: StartHosts,
@@ -1196,15 +1236,19 @@ pub fn resolve(
         let base = if role.starts_with("chain_") {
             bb
         } else {
-            seat_top
+            seat_base
         };
         let reference = [carrier[0], ref_y, carrier[2]];
-        let start = match &stay.start_host {
-            Some(host) => hosts(&host.tube, host.fraction).map_err(|mut e| {
-                e.message = format!("{role}: {}", e.message);
-                e
-            })?,
-            None => add(base, stay.start_offset_mm),
+        let start = if stay.start_at_seat_stay_joint {
+            add(seat_stay_joint, stay.start_offset_mm)
+        } else {
+            match &stay.start_host {
+                Some(host) => hosts(&host.tube, host.fraction).map_err(|mut e| {
+                    e.message = format!("{role}: {}", e.message);
+                    e
+                })?,
+                None => add(base, stay.start_offset_mm),
+            }
         };
         let (mut resolved, segments) =
             resolve_stay(stay, start, add(reference, stay.end_offset_mm)).map_err(|mut e| {

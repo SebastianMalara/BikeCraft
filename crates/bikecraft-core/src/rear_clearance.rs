@@ -246,6 +246,23 @@ pub fn seat_brake(rear: &Value, brakes: Option<&Value>) -> Value {
     result
 }
 
+pub(crate) fn seat_tire(stays: &Value, wheel: &Value) -> Value {
+    let tire =
+        json!({"kind":"tire","center_mm":wheel["center_mm"],"profile":wheel["profiles"]["tire"]});
+    let rows = ["seat_left", "seat_drive"].map(|role| {
+        row(
+            &stays[role],
+            role,
+            "rear_tire",
+            "tire",
+            Some(&tire),
+            "Nominal seat stay and tire envelopes.",
+            "current rear wheel pose",
+        )
+    });
+    json!({"rows":rows})
+}
+
 fn crank_sweep(target: &Value) -> Value {
     let center = vec3(&target["center_mm"]);
     let [length, thickness, width] = vec3(&target["dimensions_mm"]);

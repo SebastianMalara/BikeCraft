@@ -13,7 +13,8 @@ const view = vertical ? "seat_plan" : "top";
 const drive = family + "_drive", left = family + "_left";
 const matchedKey = family + "_bends_matched";
 if (vertical) fixture.brakes = {rear:{}};
-const config = ({document}) => (document.frame ?? document).geometry.rear_triangle;
+const geometry = ({document}) => (document.frame ?? document).geometry;
+const config = result => geometry(result).rear_triangle;
 
 async function exercise(browser,width,height) {
   const context = await browser.newContext({viewport:{width,height}, locale:"it-IT",
@@ -61,6 +62,14 @@ async function exercise(browser,width,height) {
     await shape.press("Enter");
     await add.waitFor();
     assert.ok(await add.isEnabled(),label);
+    const loweredGravel = label === "gravel-seat_plan-seat_drive";
+    const dropField = card.locator('[data-dimension="seat_stay_drop"] button');
+    if (loweredGravel) {
+      assert.equal(config(baseline) ?? null,null,label);
+      assert.equal(geometry(baseline).seat_stay_drop,75,label);
+      assert.equal(await dropField.textContent(),"75 mm",label);
+      assert.ok(await dropField.isEnabled(),label);
+    }
     await shot(label+"-scheda");
     await change(() => add.press("Enter"));
     const edited = await preview();
@@ -79,7 +88,27 @@ async function exercise(browser,width,height) {
         assert.ok(Math.abs(prior-next)<1e-6,label);
       }
     }
-    await shot(label+"-piega");
+    if (loweredGravel) {
+      const checkAttachment = result => {
+        assert.equal(geometry(result).seat_stay_drop,75,label);
+        assert.deepEqual(result.ground_points.seat_stay_joint,baseline.ground_points.seat_stay_joint,label);
+        for (const role of ["seat_drive","seat_left"]) {
+          assert.equal(config(result).stays[role].start_at_seat_stay_joint,true,label);
+          const before = baseline.proxy_seat_stays.stays[role].start_mm;
+          const after = result.rear_triangle.stays[role].start_mm;
+          assert.ok(before.every((coordinate,i)=>Math.abs(coordinate-after[i])<1e-8),`${label}/${role}: ${before} → ${after}`);
+        }
+      };
+      checkAttachment(edited);
+      await shot(label+"-piega");
+      const [download] = await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
+      await open(JSON.parse(await fs.readFile(await download.path(),"utf8")));
+      checkAttachment(await preview());
+      assert.deepEqual(config(await preview()),config(edited),label);
+      await shot(label+"-riaperta");
+    } else {
+      await shot(label+"-piega");
+    }
     if (label==="blank-top-chain_drive") {
       await change(()=>page.locator("#undo-edit").press("Enter"));
       assert.deepEqual((await preview()).document,baseline.document);
@@ -271,6 +300,9 @@ async function exercise(browser,width,height) {
 
 (async()=>{
   const browser=await chromium.launch();
-  try {for(const [w,h] of [[1366,768],[390,844]]) await exercise(browser,w,h);}
+  try {
+    for(const [w,h] of [[1366,768],[390,844]])
+      if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await exercise(browser,w,h);
+  }
   finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

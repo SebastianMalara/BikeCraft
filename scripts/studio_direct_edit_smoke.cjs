@@ -140,6 +140,12 @@ async function run(browser,width,height,existingContext) {
     const scale=await handle(id).evaluate(e=>e.getScreenCTM().a);
     const n=await page.evaluate(()=>window.generation);
     const sequenceDrag=snap && id==="head";
+    const gif = width === 1366 && !reject && id === "seat_stay_joint" &&
+      frame(start.document).seat_stay_drop === 75 && process.argv.includes("--seat-joints-only");
+    const record = index => gif && page.screenshot({
+      path:path.join(output,"gesto-"+String(index).padStart(2,"0")+".png"), scale:"css"
+    });
+    await record(0);
     await shot("prima-"+id.replaceAll(":","-"));
     const travel=(x,y)=>touch ? touchEvent("touchMove",x,y,snap) : page.mouse.move(x,y);
     if (touch) await touchEvent("touchStart",p.x,p.y,snap);
@@ -150,10 +156,30 @@ async function run(browser,width,height,existingContext) {
       await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)!==v,Number(start.ground_controls.reach.toFixed(1)));
       await shot("gesto-intermedio");
     }
+    if (gif) {
+      for (const i of [1,2,3,4,5]) {
+        const old = await page.locator("#drawing-handle-values").textContent();
+        await travel(p.x+dx*scale*i/6,p.y+dy*scale*i/6);
+        await page.waitForFunction(value => {
+          const tip = document.querySelector("#drawing-handle-values");
+          return !tip.hidden && tip.textContent !== value;
+        }, old);
+        await record(i);
+      }
+    }
     await travel(p.x+dx*scale,p.y+dy*scale);
     if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.ground_controls.reach+dx));
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:45000});
+    if (id === "seat_stay_joint" && !reject) {
+      const context = page.locator("#drawing-side-dimensions .relative-dimensions");
+      const reading = /Ribassamento foderi verticali ([\d,]+) mm/.exec(await context.innerText());
+      assert.ok(reading, "Missing contextual seatstay drop");
+      const drop = Number(await page.locator("#field-seat_stay_drop").inputValue());
+      assert.ok(Math.abs(Number(reading[1].replace(",", ".")) - drop) <= 0.051);
+      assert.notEqual(drop, frame(start.document).seat_stay_drop ?? 0);
+    }
+    await record(6);
     const groundDuring=await checkDrawing();
     if (groundBefore !== null) assert.ok(Math.abs(groundDuring-groundBefore)<0.75,id+" moved the ground during drag: "+groundBefore+" -> "+groundDuring);
     await shot("drag-"+id.replaceAll(":","-"));
@@ -168,8 +194,92 @@ async function run(browser,width,height,existingContext) {
     checkGround(result);
     const groundAfter=await checkDrawing();
     if (groundBefore !== null) assert.ok(Math.abs(groundAfter-groundBefore)<0.75,id+" moved the ground on release: "+groundBefore+" -> "+groundAfter);
+    await record(7);
     await shot("dopo-"+id.replaceAll(":","-"));
     return result;
+  }
+
+  async function separateSeatJoints() {
+    const near = (a,b) => assert.ok(a.every((v,i) => Math.abs(v-b[i]) < 1e-6), JSON.stringify({a,b}));
+    const pointOf = (state,id) => state.drawing_nodes[id].point;
+    await next(async () => {
+      await page.locator("#new").click();
+      await page.locator("#new-preset").selectOption("gravel");
+      await page.locator("#new-name").fill("Gravel");
+      await page.locator("#new-project-form [type=submit]").click();
+    });
+    const gravel = await snapshot(page);
+    assert.equal(frame(gravel.document).seat_stay_drop, 75);
+    assert.ok(Math.abs(gravel.metrics.pitch) < 0.05);
+    await shot("gravel-ribassato");
+    if (width === 1366 && process.argv.includes("--seat-joints-only"))
+      await page.screenshot({path:path.join(output,"gravel-1366x768.png"),scale:"css"});
+    const lower = await drag("seat_stay_joint", 5, 14);
+    near(pointOf(gravel,"top_seat_joint"), pointOf(lower,"top_seat_joint"));
+    assert.ok(frame(lower.document).seat_stay_drop > 75);
+    const top = await drag("top_seat_joint", -3, -9);
+    near(pointOf(lower,"seat_stay_joint"), pointOf(top,"seat_stay_joint"));
+    assert.notDeepEqual(pointOf(lower,"top_seat_joint"), pointOf(top,"top_seat_joint"));
+
+    const compact = page.locator('#drawing-tube-card [data-dimension="seat_stay_drop"]');
+    await page.locator('#drawing [data-proxy-stay="seatstay_drive"]').press("Enter");
+    await compact.waitFor();
+    await shot("fodero-scheda-compatta");
+    await compact.locator("button").press("Enter");
+    await compact.locator("input").fill("80");
+    await next(() => compact.locator("input").press("Enter"));
+    const editedStay = await snapshot(page);
+    assert.equal(frame(editedStay.document).seat_stay_drop, 80);
+    await page.keyboard.press("Escape");
+    if (touch) {
+      const node = await point(handle("seat_stay_joint"));
+      await page.touchscreen.tap(node.x,node.y);
+    } else await handle("seat_stay_joint").press("Enter");
+    await compact.waitFor();
+    await shot("nodo-scheda-compatta");
+    await compact.locator("button").press("Enter");
+    const dropInput = compact.locator("input");
+    await dropInput.fill("-1");
+    await dropInput.press("Enter");
+    await compact.locator('input[aria-invalid="true"]').waitFor();
+    assert.deepEqual((await snapshot(page)).document,editedStay.document);
+    await dropInput.fill("72");
+    await next(() => dropInput.press("Enter"));
+    assert.equal(frame((await snapshot(page)).document).seat_stay_drop, 72);
+
+    const panel = page.locator("#panel-seat-stays");
+    await panel.locator("summary").first().click();
+    const field = panel.locator("#field-seat_stay_drop");
+    await field.waitFor();
+    await panel.locator('[data-for="field-seat_stay_drop"]').press("Enter");
+    assert.equal(await field.evaluate(el => document.activeElement === el), true);
+    await shot("foderi-schema-quotato");
+    if (width === 1366 && process.argv.includes("--seat-joints-only"))
+      await page.screenshot({path:path.join(output,"schema-1366x768.png"),scale:"css"});
+    await next(() => field.fill("0"));
+    const coincident = await snapshot(page);
+    near(pointOf(coincident,"top_seat_joint"), pointOf(coincident,"seat_stay_joint"));
+    await panel.locator("summary").first().click();
+    await shot("nodi-coincidenti");
+    await next(() => handle("seat_stay_joint").press("ArrowDown"));
+    const moved = await snapshot(page);
+    near(pointOf(coincident,"top_seat_joint"), pointOf(moved,"top_seat_joint"));
+
+    const locked = structuredClone(moved.document);
+    (locked.frame ?? locked).constraints.locked_fields = ["seat_stay_drop"];
+    await open(locked);
+    await drag("seat_stay_joint", 3, 10, {reject:true});
+    assert.match(await page.locator("#status").textContent(), /ribassamento/i);
+    await shot("nodo-bloccato");
+    await open(gravel.document);
+    await next(() => page.locator('[data-view="seat_plan"]').click());
+    const plan = await snapshot(page);
+    assert.ok(plan.proxy_seat_stays.clearance.rows.every(row => Number.isFinite(row.lower_mm)));
+    assert.notEqual(plan.tube_details.seatstay_drive.angles[0], coincident.tube_details.seatstay_drive.angles[0]);
+    await shot("piano-foderi-verticali");
+    if (width === 1366 && process.argv.includes("--seat-joints-only"))
+      await page.screenshot({path:path.join(output,"piano-1366x768.png"),scale:"css"});
+    await next(() => page.locator('[data-view="side"]').click());
   }
 
   async function familyNodes(baseline, cargoOnly=false) {
@@ -215,6 +325,13 @@ async function run(browser,width,height,existingContext) {
         continue;
       }
       assert.ok(!loaded.reference_frame_controls,family);
+      const lowered = await drag("seat_stay_joint", 3, 12);
+      assert.ok(frame(lowered.document).seat_stay_drop > 0, family);
+      assert.deepEqual(frame(lowered.document).topology,geometry.topology);
+      for (const side of ["left","drive"])
+        assert.notDeepEqual(lowered.rear_triangle.stays["seat_"+side].start_mm,
+          loaded.rear_triangle.stays["seat_"+side].start_mm);
+      await next(()=>page.locator("#undo-edit").press("Enter"));
       for (const member of geometry.topology.extra_tubes) {
         const part=loaded.editable_parts["extra_tube_"+member.id];
         assert.ok(part,member.id);
@@ -425,6 +542,12 @@ async function run(browser,width,height,existingContext) {
       await familyNodes(baseline,process.argv.includes("--cargo-only"));
       assert.deepEqual(errors,[]);
       console.log("Family gestures passed at "+width+" × "+height);
+      return;
+    }
+    await separateSeatJoints();
+    if (process.argv.includes("--seat-joints-only")) {
+      assert.deepEqual(errors,[]);
+      console.log("Separate seat joints passed at "+width+" × "+height);
       return;
     }
     await open(baseline);
@@ -692,6 +815,9 @@ async function run(browser,width,height,existingContext) {
     return;
   }
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
-  try {for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]]) await run(browser,w,h);}
+  try {
+    for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]])
+      if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await run(browser,w,h);
+  }
   finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -308,6 +308,14 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let previous = vector(&seat_samples[seat_samples.len() - 2])?;
     let captain_joint = geometry::top_seat_joint(&spec)?;
     let stoker_joint = sub(stoker_top, scale(seat_axis, spec.seat_joint_inset));
+    if spec.seat_stay_drop > 0.
+        && spec.seat_joint_inset + spec.seat_stay_drop >= geometry::norm(sub(stoker_top, stoker_bb))
+    {
+        return Err(CoreError::geometry(
+            "Seat stay drop must keep the joint on the upper straight section of the seat tube",
+        ));
+    }
+    let stoker_stay_joint = sub(stoker_joint, scale(seat_axis, spec.seat_stay_drop));
     let captain_axis = unit(sub(captain_top, previous))?;
     let captain_saddle = add(
         captain_top,
@@ -389,7 +397,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         ("boom".into(), [captain_bb, stoker_bb]),
         ("stoker-seat".into(), [stoker_bb, stoker_top]),
         ("stoker-top".into(), [captain_joint, stoker_joint]),
-        ("seat-stay".into(), [stoker_joint, rear]),
+        ("seat-stay".into(), [stoker_stay_joint, rear]),
         ("chain-stay".into(), [stoker_bb, rear]),
     ]);
     for (role, tube) in frame["tubes"].as_object().unwrap() {
@@ -525,7 +533,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "seat-stay",
             0,
             "stoker-seat",
-            fraction_on(axes["stoker-seat"], stoker_joint),
+            fraction_on(axes["stoker-seat"], stoker_stay_joint),
         ),
         ("seat-stay", 1, "chain-stay", 1.),
         ("chain-stay", 0, "stoker-bb-shell", 0.5),
@@ -636,7 +644,7 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         json!({"id":"boom","points":[captain_bb,stoker_bb]}),
         json!({"id":"stoker-seat","points":[stoker_bb,stoker_top]}),
         json!({"id":"stoker-top","points":[captain_joint,stoker_joint]}),
-        json!({"id":"seat-stay","points":[stoker_joint,rear]}),
+        json!({"id":"seat-stay","points":[stoker_stay_joint,rear]}),
         json!({"id":"chain-stay","points":[stoker_bb,rear]}),
         json!({"id":"captain-seat","points":seat_samples}),
         json!({"id":"head","points":[points["head_bottom"],points["head_top"]]}),
@@ -715,6 +723,10 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
     } else {
         Value::Null
     };
+    if !frame_connectivity.is_null() && spec.seat_stay_drop > 0. {
+        frame_connectivity["anchors_mm"]["stoker_seat_stay_joint"] = json!(stoker_stay_joint);
+        frame_connectivity["members"]["tandem_seat_stay"][0] = json!("stoker_seat_stay_joint");
+    }
     if !frame_connectivity.is_null() && mixte {
         for (side, captain_point, stoker_point) in rail_anchors {
             let captain_name = format!("captain_mixte_{side}");

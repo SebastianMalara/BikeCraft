@@ -294,6 +294,8 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
             }
         }
         let base = projects::new("gravel", before["geometry"]["name"].as_str(), resources)?;
+        let mut edit = edit;
+        edit["changes"]["seat_stay_drop"] = json!(0.);
         projects::apply_geometry(&base, &edit, resources)?
     } else {
         let mut request =

@@ -117,7 +117,6 @@ fn implicit_stays(base: &SolvedDrawing) -> CoreResult<Value> {
     }
     let g = &base.geometry;
     let mut rear = bikecraft_core::rear_triangle::defaults(&base.spec)?;
-    let seat_top = p(&g["points"]["seat_top"]);
     for (side, suffix) in [("Left", "left"), ("Drive", "drive")] {
         let path = &g["chainstay_paths"][side];
         let start = p(&path["points"][0]);
@@ -136,9 +135,14 @@ fn implicit_stays(base: &SolvedDrawing) -> CoreResult<Value> {
             });
         }
         let seat = rear.stays.get_mut(&format!("seat_{suffix}")).unwrap();
+        let seat_base = if seat.start_at_seat_stay_joint {
+            p(&g["points"]["seat_stay_joint"])
+        } else {
+            p(&g["points"]["seat_top"])
+        };
         seat.start_offset_mm = sum(
             p(&g["study_proxies"]["seatstays"][side]["start"]),
-            scaled(seat_top, -1.),
+            scaled(seat_base, -1.),
         );
     }
     Ok(json!(rear))
@@ -393,6 +397,48 @@ mod rear_tests {
                         .unwrap();
                     assert!(bends.iter().any(|b| n(&b[axis]).abs() == 10.));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn adopting_implicit_stays_preserves_their_seat_tube_attachment() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        for (preset, drop) in [("gravel", 75.), ("blank", 0.)] {
+            let doc = bikecraft_core::projects::new(preset, None, &res).unwrap();
+            let base = solve_drawing(&doc, &res).unwrap();
+            assert!(base.geometry["rear_triangle"].is_null());
+            let controls = &super::super::preview(&doc, "seat_plan", &res).unwrap()["controls"];
+            let values = json!({"reach":controls["reach"],"stack":controls["stack"],
+                "chainstay":controls["chainstay"],"bb_drop":controls["bb_drop"]});
+            let edited = change(
+                &json!({"document":doc,"view":"seat_plan","member":"seatstay_drive","link_stays":true,"values":values}),
+                &res,
+            )
+            .unwrap();
+            let solved = solve_drawing(&edited["document"], &res).unwrap();
+            assert_eq!(solved.spec.seat_stay_drop, drop);
+            assert_eq!(
+                solved.geometry["points"]["seat_stay_joint"],
+                base.geometry["points"]["seat_stay_joint"]
+            );
+            for (side, role) in [("Left", "seat_left"), ("Drive", "seat_drive")] {
+                let stay = &solved.geometry["rear_triangle"]["stays"][role];
+                let before = p(&base.geometry["study_proxies"]["seatstays"][side]["start"]);
+                let after = p(&stay["start_mm"]);
+                assert!(
+                    before.iter().zip(after).all(|(a, b)| (a - b).abs() < 1e-8),
+                    "{preset}/{role}: {before:?} → {after:?}"
+                );
+                assert!(stay["segments"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|segment| segment["kind"] == "arc"));
             }
         }
     }

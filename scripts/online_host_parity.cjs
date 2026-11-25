@@ -142,6 +142,9 @@ function bcadFile(entries) {
 // { message: true } also the error text (the messages Studio translates).
 const cases = [
   ["new road", "/api/new", { preset: "road", name: "Parità", view: "side" }],
+  ["new Gravel, lowered seatstays", "/api/new", { preset: "gravel", view: "side" }],
+  ["lowered seatstay plane", "/api/preview", { document: frame, changes: { seat_stay_drop: 75 }, view: "seat_plan" }],
+  ["negative seatstay drop", "/api/preview", { document: frame, changes: { seat_stay_drop: -1 } }, { message: true }],
   ["new blank, seatstay plane", "/api/new", { preset: "blank", view: "seat_plan" }],
   ["rear brake and seatstay plane", "/api/preview", { document: {...require("../tests/fixtures/rear_clearance_assumed_29.json"), brakes:{rear:{}}}, view:"seat_plan" }],
   ["new blank, top view", "/api/new", { preset: "blank", view: "top" }],

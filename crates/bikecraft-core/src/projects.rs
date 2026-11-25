@@ -22,7 +22,7 @@ fn presets_data() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             "gravel",
             "Gravel",
             "Geometria indicativa per percorsi misti e pneumatici più larghi.",
-            json!({"reach":395,"stack":590,"head_angle":71,"head_length":153.0,"seat_angle":73,"seat_length":490,"chainstay":435,"bb_drop":75,"fork_length":400,"fork_offset":50,"front_tire_height":42,"rear_tire_height":42,"rear_tire_width":42}),
+            json!({"reach":395,"stack":590,"head_angle":71,"head_length":153.0,"seat_angle":73,"seat_length":490,"seat_stay_drop":75,"chainstay":435,"bb_drop":75,"fork_length":400,"fork_offset":50,"front_tire_height":42,"rear_tire_height":42,"rear_tire_width":42}),
         ),
         (
             "rigid_mtb",
@@ -96,6 +96,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
     for f in documents::FIELDS.iter().filter(|&&f| {
         ![
             "seat_joint_inset",
+            "seat_stay_drop",
             "seat_sleeve",
             "seat_sleeve_lower",
             "topology",
@@ -106,6 +107,9 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
         .contains(&f)
     }) {
         d["evidence"][*f] = json!({"basis":"assumed","reference":null,"note":"Illustrative starting value; not a measured dimension."});
+    }
+    if g.get("seat_stay_drop").is_some() {
+        d["evidence"]["seat_stay_drop"] = json!({"basis":"assumed","reference":null,"note":"Illustrative starting value; not a measured dimension."});
     }
     d["evidence"]["name"] =
         json!({"basis":if name.is_some(){"declared"}else{"assumed"},"reference":null,"note":""});
@@ -931,6 +935,12 @@ pub(crate) fn apply_geometry_with_components(
         if d["geometry"][key].is_null() {
             d["geometry"].as_object_mut().unwrap().remove(key);
         }
+    }
+    if d["geometry"]["seat_stay_drop"].as_f64() == Some(0.) {
+        d["geometry"]
+            .as_object_mut()
+            .unwrap()
+            .remove("seat_stay_drop");
     }
     let mut changed = Vec::new();
     for field in documents::FIELDS {

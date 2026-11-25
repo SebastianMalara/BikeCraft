@@ -281,7 +281,8 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
           directText(item.key) + " · " + name(item.relative_to) + " " + value,
         );
       } else {
-        label.textContent = directText(item.key) + " " + value;
+        const caption = item.key === "seatStayDrop" ? text("geometry.field.seat_stay_drop") : directText(item.key);
+        label.textContent = caption + " " + value;
         if (item.relative_to) label.textContent += " · " + name(item.relative_to);
       }
       context.append(label);
@@ -311,7 +312,7 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
   });
   drawing.addEventListener("keydown", (e) => {
     const node = e.target.closest("[data-drag]");
-    if (node && !node.dataset.drag.startsWith("component/") && [" ", "Enter"].includes(e.key)) {
+    if (node && node.dataset.drag !== "seat_stay_joint" && !node.dataset.drag.startsWith("component/") && [" ", "Enter"].includes(e.key)) {
       e.preventDefault();
       source = node;
       forNode(current(), node.dataset.drag, true);

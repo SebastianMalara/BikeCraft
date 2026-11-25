@@ -483,6 +483,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-seat-stays` | `seat-stay-wall` | Parete (mm) | P | E | Sì |
 | `panel-seat-stays` | `seat-stay-drop` | BB drop | P | F | Sì |
 | `panel-seat-stays` | `seat-stay-spacing` | Battuta mozzo (OLD) | P | G | Sì |
+| `panel-seat-stays` | `field-seat_stay_drop` | Ribassamento foderi verticali (mm) | P | H / C con foderi impliciti | Sì |
 | `panel-seat-stays` | `seat-stay-side` | Fodero e lato attivo | P | — | — |
 | `panel-seat-stays` | `seat-stay-edit` | Configura carro posteriore | P | — | — |
 | `panel-seat-stays` | `seat-stay-bridge` | Modifica il ponticello | P | — | — |

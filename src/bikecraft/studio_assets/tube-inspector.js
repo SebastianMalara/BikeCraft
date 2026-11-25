@@ -6,6 +6,7 @@ import {createPartCard,dimensionField} from "./compact-part-card.js";
 
 const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"]';
 function member(element) {
+  if (element.dataset.drag === "seat_stay_joint") return "seatstay_drive";
   if (element.dataset.drawingComponent) return element.dataset.drawingComponent;
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
   if (extraTube) return "extra_tube_" + extraTube;
@@ -183,23 +184,34 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     button.hidden = !pinned;
     card.classList.toggle("pinned",Boolean(pinned));
     const snapshot=current();
+    const selectedNode = anchor?.el.dataset.drag;
+    const part = snapshot.editable_parts?.[id];
+    const drop = part?.primary?.find(entry => entry.key === "seat_stay_drop");
+    const dropLabel = text("geometry.field.seat_stay_drop");
     const side=pinned && drawing.dataset.projection==="side" && snapshot.editable_parts?.[id]?.side;
+    const plan=["top","seat_plan"].includes(drawing.dataset.projection);
     function field(key,value,label,unit) {
-      return dimensionField({key,label,value,unit,step:unit==="°"?.1:.5,disabled:snapshot.constraints.frame_locked,
-        preview:v=>previewDimension(id,key,v,null,snapshot.document),
+      return dimensionField({key,label,value,unit,step:unit==="°"?.1:.5,
+        precision:plan ? 1 : undefined,
+        disabled:snapshot.constraints.frame_locked || snapshot.constraints.locked_fields.includes(key),
+        preview:v=>previewDimension(id,key,v,selectedNode,snapshot.document),
         apply:async v=>{
-          const ok=await applyDimension(id,key,v,null,snapshot.document);
+          const ok=await applyDimension(id,key,v,selectedNode,snapshot.document);
           if(ok){
-            const el=[...drawing.querySelectorAll(selector)].find(n=>member(n)===id);
+            const el = selectedNode
+              ? drawing.querySelector('[data-drag="'+CSS.escape(selectedNode)+'"]')
+              : [...drawing.querySelectorAll(selector)].find(n=>member(n)===id);
             if(el){select(el,null,true,true);card.querySelector('[data-dimension="'+key+'"] button')?.focus();}
           }
           return ok;
         }});
     }
     if (list.contains(document.activeElement) && list.querySelector("input")) return;
-    const plan=["top","seat_plan"].includes(drawing.dataset.projection);
-    list.replaceChildren(...rows(id,snapshot,row,plan).flatMap(([key,value,description]) => {
+    const measurements = rows(id,snapshot,row,plan);
+    if (drop) measurements.unshift([dropLabel, number(drop.value,plan ? 1 : 2)+" mm"]);
+    list.replaceChildren(...measurements.flatMap(([key,value,description]) => {
       let control,sectionDetail;
+      if (drop && pinned && key===dropLabel) control=field(drop.key,drop.value,dropLabel,"mm");
       if (side && key===text("shop.cc")) control=field("length",side.length,directText("chord"),"mm");
       if (side && key===directText("inclinations") && side.angle!=null) {
         key=directText("sideAngle");control=field("angle",side.angle,key,"°");description=null;
@@ -260,7 +272,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       return;
     }
     show(id,null,"shop.calculating");
-    if (pin && drawing.dataset.projection==="side") drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-member",{detail:{id,el,settled}}));
+    if (pin && !el.dataset.drag && drawing.dataset.projection==="side") drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-member",{detail:{id,el,settled}}));
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
       if (!started) {
@@ -285,6 +297,8 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     }
   }
   function target(event) {
+    const stayJoint = event.target.closest('[data-drag="seat_stay_joint"]');
+    if (stayJoint) return stayJoint;
     if (event.target.closest("[data-drag],[data-seat-sleeve]")) return null;
     return event.target.closest(selector);
   }
@@ -319,6 +333,10 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     select(el,event.detail ? [event.clientX,event.clientY] : null,true);
     event.stopImmediatePropagation();
   },true);
+  drawing.addEventListener("bikecraft:select-seat-stay-joint", () => {
+    const node = drawing.querySelector('[data-drag="seat_stay_joint"]');
+    if (node && (card.hidden || anchor?.el !== node)) select(node,null,true);
+  });
   drawing.addEventListener("keydown",event => {
     const el = target(event);
     if (el && event.key==="Escape") { close(); return; }
@@ -331,7 +349,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   });
   card.addEventListener("keydown",event => {
     if (event.key === "Escape") {
-      const el = [...drawing.querySelectorAll(selector)].find(e => member(e) === active);
+      const el = anchor?.el;
       close();
       finishSelection();
       el?.focus();

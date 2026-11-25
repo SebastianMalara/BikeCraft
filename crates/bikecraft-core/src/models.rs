@@ -49,6 +49,10 @@ pub struct TubeAssignment {
     pub reverse: bool,
 }
 
+fn is_zero(value: &f64) -> bool {
+    *value == 0.
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FrameSpec {
@@ -75,6 +79,8 @@ pub struct FrameSpec {
     pub seat_bend_height: f64,
     pub seat_bend_offset: f64,
     pub seat_joint_inset: f64,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub seat_stay_drop: f64,
     pub top_joint_inset: f64,
     pub down_joint_inset: f64,
     pub fork_length: f64,
@@ -137,6 +143,7 @@ impl Default for FrameSpec {
             seat_bend_height: 130.,
             seat_bend_offset: 18.,
             seat_joint_inset: 40.,
+            seat_stay_drop: 0.,
             top_joint_inset: 25.,
             down_joint_inset: 35.,
             fork_length: 410.,
@@ -316,6 +323,12 @@ impl FrameSpec {
             (self.fork_offset, 100.),
             (self.lower_headset_stack, 50.),
         ];
+        if !self.seat_stay_drop.is_finite() || self.seat_stay_drop < 0. {
+            return Err(CoreError::validation("Seat stay drop cannot be negative"));
+        }
+        if self.seat_stay_drop > 0. && self.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
+            return Err(CoreError::geometry("Seat stay drop requires a seat tube"));
+        }
         if ranges
             .iter()
             .any(|&(x, a, b)| !x.is_finite() || x <= a || x >= b)
@@ -377,6 +390,7 @@ pub fn frame_spec(value: &Value) -> CoreResult<FrameSpec> {
             "seat_bend_height",
             "seat_bend_offset",
             "seat_joint_inset",
+            "seat_stay_drop",
             "top_joint_inset",
             "down_joint_inset",
             "fork_length",

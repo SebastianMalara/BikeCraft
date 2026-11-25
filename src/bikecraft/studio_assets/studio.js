@@ -142,7 +142,7 @@ const groups = [
   ["seat", ["seat_bend_height", "seat_bend_offset", "seat_od", "seat_wall"]],
   ["wheels", ["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "fork_length", "fork_offset", "lower_headset_stack"]],
   ["head", ["head_od", "head_id", "head_upper_od", "top_joint_inset", "down_joint_inset", "seat_joint_inset"]],
-  ["tubes", ["top_tube", "down_tube"]],
+  ["tubes", ["top_tube", "down_tube", "seat_stay_drop"]],
 ];
 const geometryFieldKeys = new Set(groups.flatMap(([, keys]) => keys));
 const fieldLabel = key => geometryFieldKeys.has(key) ? text("geometry.field." + key) : undefined;
@@ -2913,6 +2913,10 @@ function geometryErrorMessage(error) {
   if (message.startsWith("Fork travel exceeds")) {
     return text("geometry.error.forkTravel");
   }
+  if (message === "The top tube joint cannot move below the seat stay joint") return text("geometry.seatStayOrder");
+  if (message === "Seat stay drop cannot be negative") return text("geometry.seatStayOrder");
+  if (message.startsWith("Seat stay drop must keep") || message.includes("Seat stay drop leaves")
+      || message === "Seat stay attachment enters the seat tube clamp allowance") return text("geometry.seatStayLimit");
   if (message.startsWith("Seat joint inset must keep")) {
     return text("geometry.error.seatInset");
   }
@@ -3078,6 +3082,7 @@ for (const [group, entries] of groups) {
       field.append(help);
       control.setAttribute("aria-describedby", help.id);
     }
+    if (key === "seat_stay_drop") control.min = "0";
     if (key === "seat_joint_inset") {
       field.classList.add("wide");
       control.min = "0";
@@ -3127,6 +3132,10 @@ bindMessage(construction.firstChild, "geometry.review.bbShell");
 for (const key of ["bb_width", "bb_bore", "bb_od"]) {
   construction.lastChild.append(inputs.get(key).closest(".geometry-field"));
 }
+const stayJointFields = document.createElement("div");
+stayJointFields.className = "input-grid";
+stayJointFields.append(inputs.get("seat_stay_drop").closest(".geometry-field"));
+inspectorPanels.get("panel-seat-stays").content.prepend(stayJointFields);
 $("#rear-stock-controls").prepend(inputs.get("rear_old").closest(".geometry-field"));
 $("#rear-stock-controls").append(inputs.get("chainstay_layout").closest(".geometry-field"));
 tubesPanel.append(construction);
@@ -3903,7 +3912,8 @@ function syncGeometry(spec, wheels) {
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
     const missingComponent = (key === pedalHeightKey && !pedalAvailable) || (handlebarFields.has(key) && !barAvailable)
-      || (barDistanceFields.has(key) && !distancesAvailable) || (handFields.has(key) && !handsAvailable);
+      || (barDistanceFields.has(key) && !distancesAvailable) || (handFields.has(key) && !handsAvailable)
+      || (key === "seat_stay_drop" && (spec.topology?.omit_seat_tube || documentState?.special_frame));
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
@@ -4145,6 +4155,7 @@ function render(result, resetInputs, originalDrawing) {
 
 function geometryFieldValue(spec, key) {
   if (key === "head_upper_od") return spec[key] ?? null;
+  if (key === "seat_stay_drop") return spec[key] ?? 0;
   return spec[key];
 }
 
@@ -5798,7 +5809,7 @@ const drawingHandles = bindDrawingHandles({
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);
     for (const [k, input] of inputs) {
-      const value = result.ground_controls?.[k] ?? result.controls[k] ?? result.effective_geometry[k];
+      const value = result.ground_controls?.[k] ?? result.controls[k] ?? geometryFieldValue(result.effective_geometry, k);
       if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
     }
     return gaps;

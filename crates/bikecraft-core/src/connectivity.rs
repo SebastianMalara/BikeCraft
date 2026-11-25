@@ -114,8 +114,16 @@ fn build(spec: &FrameSpec, rear_proxies: bool) -> CoreResult<Value> {
                 } else {
                     format!("extra_tube_{}", start_host.tube)
                 };
-                anchors.push(json!({"member":id,"endpoint":"start","host":target,
-                    "host_kind":"modeled_member","fraction":start_host.fraction}));
+                let mut anchor = json!({"member":id,"endpoint":"start","host":target,
+                    "host_kind":"modeled_member","fraction":start_host.fraction});
+                if stay.start_at_seat_stay_joint {
+                    anchor["fraction"] = Value::Null;
+                    anchor["distance_below_seat_top_mm"] =
+                        json!(spec.seat_joint_inset + spec.seat_stay_drop);
+                } else if start_host.tube == "seat_tube" && spec.seat_stay_drop > 0. {
+                    anchor["seat_stay_drop_mm"] = json!(spec.seat_stay_drop);
+                }
+                anchors.push(anchor);
                 link(&mut links, &id, &target, "declared_stay_start_host");
             } else {
                 anchors.push(json!({"member":id,"endpoint":"start","host":host,

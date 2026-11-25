@@ -21,14 +21,14 @@ export function createPartCard(id) {
 
 // Click or Enter to type. A pointer drag previews the proposed value and
 // commits once on release. The caller owns geometry, history and validity.
-export function dimensionField({ key, label, value, unit, disabled, apply, preview, step = 1 }) {
+export function dimensionField({ key, label, value, unit, disabled, apply, preview, step = 1, precision = unit === "°" ? 1 : 2 }) {
   const root = document.createElement("span");
   root.className = "part-dimension";
   root.dataset.dimension = key;
   const button = document.createElement("button");
   button.type = "button";
   button.disabled = disabled;
-  const format = (v) => number(v, unit === "°" ? 1 : 2) + (unit === "°" ? "°" : " " + unit);
+  const format = (v) => number(v, precision) + (unit === "°" ? "°" : " " + unit);
   const describe = (v) => {
     button.textContent = format(v);
     button.setAttribute("aria-label", label + " " + format(v));

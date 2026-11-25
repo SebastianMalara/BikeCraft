@@ -3,7 +3,7 @@ import math
 
 from . import rear_triangle
 from .catalog import get_tube, trimmed_profile, tube_volume
-from .geometry import add, norm, rounded_path, scale, seat_points, sub, top_seat_joint
+from .geometry import add, norm, rounded_path, scale, seat_points, seat_stay_joint, sub, top_seat_joint
 from .models import FrameSpec
 from .tubing import resolve_tube
 
@@ -21,6 +21,9 @@ def solve(spec: FrameSpec):
             "top_head_joint":sub(ht,scale(u,spec.top_joint_inset)),
             "down_head_joint":add(hb,scale(u,spec.down_joint_inset))}
     top_seat=top_seat_joint(spec)
+    stay_seat=seat_stay_joint(spec)
+    if not (spec.topology and spec.topology.omit_seat_tube):
+        points["seat_stay_joint"] = stay_seat
     tubes={}
     tubing={}
     for name,start,end,assignment in [("top_tube",top_seat,points["top_head_joint"],spec.top_tube),
@@ -96,7 +99,7 @@ def solve(spec: FrameSpec):
             path = [start, [-105, -48, 18], end] if side == 'Drive' else [start, end]
             chainstays[side] = {"points": path, "samples": path, "radius": None}
     # Explicit study envelopes for the CAD adapter; not qualified production parts.
-    proxies = {"seatstays": {side: {"start": [top_seat[0], sign*spec.seat_od/2, top_seat[2]],
+    proxies = {"seatstays": {side: {"start": [stay_seat[0], sign*spec.seat_od/2, stay_seat[2]],
                                     "end": [rear[0], sign*spec.rear_old/2, rear[2]],
                                     "od": 16, "wall": .8}
                               for side, sign in [('Left', 1), ('Drive', -1)]},
@@ -130,9 +133,21 @@ def solve(spec: FrameSpec):
     if not spec.has_top_tube:
         points['top_seat_joint'] = top_seat
     if spec.rear_triangle is not None:
-        result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle,points['bb'],st,rear,spec.rear_old)
+        result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle, points['bb'], st, rear, spec.rear_old,
+            seat_joint=stay_seat, seat_shift=sub(stay_seat, top_seat))
         from .rear_clearance import analyze
         result['rear_triangle']['clearance']=analyze(result['rear_triangle'],None,None)
+    elif spec.seat_stay_drop:
+        from .assembly import assumed_wheel, wheel_profiles
+        from .rear_clearance import seat_tire
+        stays = {}
+        for side, proxy in proxies['seatstays'].items():
+            config = rear_triangle.Stay(diameter_mm=proxy['od'], wall_mm=proxy['wall'],
+                                       start_offset_mm=(0, 0, 0), end_offset_mm=(0, 0, 0))
+            stays['seat_' + side.lower()] = rear_triangle.resolve_stay(config, proxy['start'], proxy['end'])
+        wheel = assumed_wheel(spec.rear_bsd, spec.rear_tire_height, spec.rear_tire_width or 50, spec.rear_old)
+        result['proxy_seat_stays'] = {'stays':stays, 'clearance':seat_tire(stays, {
+            'center_mm':rear, 'profiles':wheel_profiles(wheel)})}
     if spec.topology and spec.topology.extra_tubes:
         from .frame_topology import resolve_extra_tubes
         result['extra_tubes'] = resolve_extra_tubes(spec.topology, result, spec)

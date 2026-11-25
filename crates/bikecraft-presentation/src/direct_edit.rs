@@ -55,6 +55,17 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         nodes[id] = json!({"xy":project(drawing_pose.place(point),side),"point":pose.place(point),"drivers":drivers});
     };
     let pts = &g["points"];
+    let geometry = &frame(doc)["geometry"];
+    let on_upper_joint = |index: usize, tube: &Value, end: &str| {
+        matches!(tube["id"].as_str(), Some("stoker-upper" | "rider-upper"))
+            && geometry["topology"]["extra_tubes"][index][end]["tube"] == "seat_tube"
+            && pts.get("top_seat_joint").is_some_and(|point| {
+                p(point)
+                    .into_iter()
+                    .zip(p(&tube[end]))
+                    .all(|(a, b)| (a - b).abs() < 1e-6)
+            })
+    };
     if side {
         for (id, key, drivers) in [
             ("head", "head_top", front),
@@ -91,12 +102,26 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         ] {
             add(id.into(), p(&pts[key]), drivers);
         }
+        if let Some(point) = pts.get("seat_stay_joint") {
+            add(
+                "seat_stay_joint".into(),
+                p(point),
+                vec!["seat_stay_drop".into()],
+            );
+        }
         for (key, driver) in [
             ("top_head_joint", "top_joint_inset"),
             ("down_head_joint", "down_joint_inset"),
             ("top_seat_joint", "seat_joint_inset"),
         ] {
-            if (key.starts_with("top_") && !spec.has_top_tube())
+            if (key.starts_with("top_")
+                && !spec.has_top_tube()
+                && (key != "top_seat_joint"
+                    || !g["extra_tubes"].as_array().is_some_and(|tubes| {
+                        tubes.iter().enumerate().any(|(i, tube)| {
+                            on_upper_joint(i, tube, "start") || on_upper_joint(i, tube, "end")
+                        })
+                    })))
                 || (key == "down_head_joint" && !spec.has_down_tube())
             {
                 continue;
@@ -128,7 +153,6 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
             );
         }
     }
-    let geometry = &frame(doc)["geometry"];
     if spec.rear_triangle.is_none() {
         // In elevation the two implicit stays share a projected start. In plan
         // their lateral positions follow the two faces of the BB shell.
@@ -163,7 +187,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
     }
     // A transverse host projects to a single point in side view. Move the
     // underlying frame datum there; the transverse station stays editable in plan.
-    let mut alias_host = |node: String, host: &Value| {
+    let alias_host = |aliases: &mut Vec<_>, node: String, host: &Value| {
         if side {
             let alias = match host["tube"].as_str() {
                 Some("bb_shell") => "bb",
@@ -197,7 +221,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                     format!("{path}/position_mm/{dim}"),
                 ]
             };
-            alias_host(format!("joint:{id}"), &joint["host"]);
+            alias_host(&mut aliases, format!("joint:{id}"), &joint["host"]);
             add(format!("joint:{id}"), joints[id], drivers);
         }
         for (i, tube) in g["extra_tubes"]
@@ -212,7 +236,10 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                     continue;
                 }
                 let node = format!("extra:{}:{end}", tube["id"].as_str().unwrap());
-                alias_host(node.clone(), host);
+                if side && on_upper_joint(i, tube, end) {
+                    continue;
+                }
+                alias_host(&mut aliases, node.clone(), host);
                 add(
                     node,
                     p(&tube[end]),
@@ -227,6 +254,15 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
         .flatten()
     {
         for end in ["start", "end"] {
+            if end == "start"
+                && geometry["rear_triangle"]["stays"][id]["start_at_seat_stay_joint"] == true
+            {
+                // Hosted ends use the shared station; an offset-based stay can
+                // still be shaped independently from its shared station.
+                if side || geometry["rear_triangle"]["stays"][id]["start_host"].is_object() {
+                    continue;
+                }
+            }
             let base = format!("rear_triangle/stays/{id}");
             let drivers = if end == "start"
                 && geometry["rear_triangle"]["stays"][id]["start_host"].is_object()
@@ -240,6 +276,7 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
             };
             if end == "start" {
                 alias_host(
+                    &mut aliases,
                     format!("stay:{id}:start"),
                     &geometry["rear_triangle"]["stays"][id]["start_host"],
                 );
@@ -547,6 +584,21 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
+        if id == "top_seat_joint" {
+            let inset = q[0];
+            let drop = base.spec.seat_joint_inset + base.spec.seat_stay_drop - inset;
+            if drop < -1e-8 {
+                return Err(CoreError::geometry(
+                    "The top tube joint cannot move below the seat stay joint",
+                ));
+            }
+            changes["seat_stay_drop"] = json!(drop.max(0.));
+            if let Some(rear) =
+                bikecraft_core::geometry::hold_legacy_seat_stays(&base.spec, &base.geometry, inset)?
+            {
+                changes["rear_triangle"] = json!(rear);
+            }
+        }
         if let Some(family) =
             super::stay_plane::family(view).filter(|_| input["link_stays"] == true)
         {
@@ -728,6 +780,43 @@ mod tests {
             resources,
         )
     }
+    #[test]
+    fn seat_joints_move_independently_and_respect_locks() {
+        let r = resources();
+        let classic = bikecraft_core::projects::new("road", None, &r).unwrap();
+        let start = super::super::preview(&classic, "side", &r).unwrap();
+        let nodes = &start["drawing_nodes"];
+        assert_eq!(
+            nodes["seat_stay_joint"]["point"],
+            nodes["top_seat_joint"]["point"]
+        );
+        let dropped = move_by(&classic, "seat_stay_joint", [3., 12.], &r).unwrap();
+        let near = |before: &Value, after: &Value| {
+            assert!(p(before)
+                .into_iter()
+                .zip(p(after))
+                .all(|(a, b)| (a - b).abs() < 1e-6));
+        };
+        near(
+            &nodes["top_seat_joint"]["point"],
+            &dropped["drawing_nodes"]["top_seat_joint"]["point"],
+        );
+        let raised = move_by(&dropped["document"], "top_seat_joint", [-1., -4.], &r).unwrap();
+        near(
+            &dropped["drawing_nodes"]["seat_stay_joint"]["point"],
+            &raised["drawing_nodes"]["seat_stay_joint"]["point"],
+        );
+        assert_ne!(
+            dropped["drawing_nodes"]["top_seat_joint"]["point"],
+            raised["drawing_nodes"]["top_seat_joint"]["point"]
+        );
+        assert!(move_by(&classic, "seat_stay_joint", [-1., -5.], &r).is_err());
+        let mut locked = dropped["document"].clone();
+        locked["constraints"]["locked_fields"] = json!(["seat_stay_drop"]);
+        let error = move_by(&locked, "seat_stay_joint", [1., 4.], &r).unwrap_err();
+        assert!(error.message.contains("seat_stay_drop"), "{error:?}");
+    }
+
     #[test]
     fn material_deck_gesture_resizes_all_incident_members_and_keeps_brace_stations() {
         let r = resources();
