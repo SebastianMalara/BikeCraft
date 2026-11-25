@@ -765,7 +765,7 @@ async function exerciseForkTravel(page, capture) {
 }
 
 async function assertLabeledIcons(page) {
-  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Pianta carro', 'Pianta cockpit', 'Esporta disegno'];
+  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Piano foderi orizzontali', 'Pianta cockpit', 'Esporta disegno'];
   for (const name of labels) {
     const button = page.getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);

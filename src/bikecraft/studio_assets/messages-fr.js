@@ -158,7 +158,7 @@ export const french = {
   "common.undo": "Annuler",
   "common.redo": "Rétablir",
   "common.side": "Vue latérale",
-  "common.rearPlan": "Vue en plan du triangle arrière",
+  "common.rearPlan": "Plan des bases",
   "common.cockpitPlan": "Vue en plan du poste de pilotage",
   "common.sideOnly": "Disponible en vue latérale",
   "core.loading": "Chargement du moteur de calcul…",

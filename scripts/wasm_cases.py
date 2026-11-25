@@ -1995,6 +1995,9 @@ def main():
                 # Keep the independent Python reference for geometry and SVG.
                 for key in ('drawing_nodes', 'tube_details', 'project_review'):
                     expected[key] = production[key]
+                if view == 'top':
+                    for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     for label,document in special_documents.items():

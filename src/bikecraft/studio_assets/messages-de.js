@@ -158,7 +158,7 @@ export const german = {
   "common.undo": "Rückgängig",
   "common.redo": "Wiederholen",
   "common.side": "Seitenansicht",
-  "common.rearPlan": "Draufsicht Hinterbau",
+  "common.rearPlan": "Kettenstrebenebene",
   "common.cockpitPlan": "Draufsicht Cockpit",
   "common.sideOnly": "In der Seitenansicht verfügbar",
   "core.loading": "Berechnungsmodul wird geladen…",

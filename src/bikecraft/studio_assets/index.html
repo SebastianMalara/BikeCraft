@@ -532,7 +532,7 @@
         <div class="board-header">
           <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
             <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
-            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
+            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi orizzontali</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
@@ -582,6 +582,12 @@
           <div class="drawing-part-groups"></div>
         </details>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <section id="chain-plane-controls" aria-label="Foderi orizzontali" data-l10n-aria-label="frame.chainStays" hidden>
+          <label><input type="checkbox" id="chain-bends-linked" checked> <span data-l10n="frame.mirrorBends">Rispecchia le pieghe sul fodero opposto</span></label>
+          <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
+          <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
+          <div id="chain-plane-readings"></div>
+        </section>
         <div class="board-caption">
           <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
           <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
@@ -2500,7 +2506,7 @@
       <button id="sheet-pdf-add-current" type="button" disabled data-l10n="sheet.addCurrent">Aggiungi la tavola corrente</button>
       <label for="sheet-pdf-view" data-l10n="sheet.importView">Vista dei progetti aggiunti</label>
       <select id="sheet-pdf-view">
-        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Pianta carro</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
+        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
       </select>
       <label for="sheet-pdf-files" data-l10n="sheet.addFiles">Aggiungi progetti JSON</label>
       <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
@@ -2827,7 +2833,7 @@
     <form>
       <h2 id="preferences-heading" data-l10n="preferences.title">Preferenze di Studio</h2>
       <p data-l10n="preferences.scope">Si applicano a questo browser. Il file della bici rimane uguale.</p>
-      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Pianta carro</option></select></label>
+      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option></select></label>
       <label data-l10n="preferences.uiLanguage">Lingua dell’interfaccia<select id="preferences-ui-language"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="pt" lang="pt-PT">Português (Portugal)</option></select></label>
       <p data-l10n="preferences.languageHelp">Scegli la lingua di Studio. Il cartiglio ha un’impostazione separata.</p>
       <label class="choice" data-l10n="preferences.canvasGrid"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>

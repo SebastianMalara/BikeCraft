@@ -1503,3 +1503,39 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 ### Apertura dei risultati in SolidCraft web
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
+
+### Piano dei foderi orizzontali
+
+Da **Piano foderi orizzontali**, selezionare un fodero con clic, tocco o Invio.
+**Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
+presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
+sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
+frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
+modifica. Durante il gesto si leggono le luci della gomma e delle corone.
+Sotto il disegno restano visibili gli intervalli di luce e lo sviluppo per lato.
+Le luci sono intervalli per gli ingombri di studio: il core usa la distanza
+dalla mezzeria meno il raggio esterno del fodero. In prossimità di un’estremità
+piana la distanza fra i solidi STEP può essere maggiore. Un valore negativo
+richiede di esaminare gli inviluppi nel rapporto del carro.
+
+**Rispecchia le pieghe sul fodero opposto** parte attivo con due profili
+simmetrici. Aprire un progetto con pieghe diverse mantiene i lati indipendenti.
+Riattivando il comando, la successiva modifica nel piano copia le pieghe del
+lato modificato sull’altro, invertendo Y. Gli innesti conservano i propri offset.
+Nella scheda **Foderi orizzontali → Posizioni e raggi delle pieghe** si possono
+impostare percentuale della corda, offset Y e Z e raggio per il lato scelto.
+Nel disegno, fissare la scheda del tubo per rimuovere una piega per indice.
+I progetti che usano uno yoke o un percorso legacy offrono **Configura carro**
+per adottare esplicitamente i foderi dichiarati prima di aggiungere pieghe.
+
+L’asse longitudinale della vista segue, in XZ, la corda fra i punti medi
+dei due innesti anteriori e dei due posteriori. L’asse trasversale segue Y.
+Una curva laterale complanare si vede in vera grandezza. Con innesti fuori
+piano o pieghe anche in Z un avviso identifica la proiezione. Sviluppo,
+distinta di taglio e controlli di luce usano sempre il percorso tridimensionale.
+L’ingombro della corona usa il diametro esterno dichiarato quando disponibile
+e il primitivo negli altri casi. I riferimenti OLD e DS rimangono distinti.
+
+Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
+per ciascuna edizione e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
+salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.

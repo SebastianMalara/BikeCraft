@@ -168,7 +168,10 @@ def reference_preview(document, view="side"):
         datums = resolved["seating"]["datums"]
         setup = {key:datums[key] for key in ("extended_saddle_reference","extended_clamp","seat_axis_origin","seat_axis")}
     local_front = geometry["points"]["front_axle"][0]
+    local_geometry, local_assembly = geometry, resolved
     geometry, resolved = ground_scene(geometry, resolved)
+    drawing_geometry = local_geometry if view == "top" else geometry
+    drawing_assembly = local_assembly if view == "top" else resolved
     m = geometry["ground_metrics"]
     a = geometry["points"]["top_head_joint"]
     b = geometry["tubes"]["top_tube"]["start"] if spec.has_top_tube else geometry["points"]["top_seat_joint"]
@@ -196,7 +199,7 @@ def reference_preview(document, view="side"):
         "ground_controls": grounded, "ground_points":geometry["points"],
         "constraints": (document.frame if resolved else document).constraints.model_dump(mode="json"),
         "effective_geometry": spec.model_dump(mode="json"),
-        "svg": draw_assembly(document, view, resolved=resolved) if resolved else draw_frame(spec, view, geometry=geometry),
+        "svg": draw_assembly(document, view, resolved=drawing_assembly) if resolved else draw_frame(spec, view, geometry=drawing_geometry),
         "ground": resolved["ground"] if resolved else None,
         "front_end": resolved.get("front_end") if resolved else None,
         "front_hub_fit": resolved.get("front_hub_fit") if resolved else "not_evaluated",

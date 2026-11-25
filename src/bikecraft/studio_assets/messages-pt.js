@@ -158,7 +158,7 @@ export const portuguese = {
   "common.undo": "Anular",
   "common.redo": "Refazer",
   "common.side": "Vista lateral",
-  "common.rearPlan": "Vista superior do triângulo traseiro",
+  "common.rearPlan": "Plano das escoras inferiores",
   "common.cockpitPlan": "Vista superior do guiador",
   "common.sideOnly": "Disponível na vista lateral",
   "core.loading": "A carregar o motor de cálculo…",

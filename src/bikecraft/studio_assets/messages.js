@@ -152,7 +152,7 @@ export const messages = {
   "common.undo": {"it": "Annulla", "en": "Undo"},
   "common.redo": {"it": "Ripeti", "en": "Redo"},
   "common.side": {"it": "Laterale", "en": "Side view"},
-  "common.rearPlan": {"it": "Pianta carro", "en": "Rear triangle plan"},
+  "common.rearPlan": {"it": "Piano foderi orizzontali", "en": "Chainstay plane"},
   "common.cockpitPlan": {"it": "Pianta cockpit", "en": "Cockpit plan"},
   "common.sideOnly": {"it": "Disponibile nella vista laterale", "en": "Available in the side view"},
   "core.loading": {"it": "Caricamento del motore di calcolo…", "en": "Loading the calculation engine…"},

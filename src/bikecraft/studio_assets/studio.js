@@ -3086,6 +3086,7 @@ for (const panel of panels) {
     content: inspectorPanels.get(panel.id).content, rearTriangle,
     refreshDiagrams: () => syncDiagrams(handlebarType.value),
     mountDraftDiagram: (id, spec) => mountDiagrams([{id, diagrams:[spec]}], revealControl, drawing),
+    applyBends: editTubeBends,
     applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
       {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
   });
@@ -3651,7 +3652,11 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial));
+  for (const handle of handles) {
+    const blocked = renderedView === "top" && handle.dataset.drag.startsWith("bend:chainstay_") &&
+      constraints.locked_fields.includes("rear_triangle");
+    handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial || blocked));
+  }
   const sideCaption = !constraints.frame_locked && !appliedSpecial
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
@@ -5569,17 +5574,24 @@ const tubeCard = bindTubeInspector({
   },
 });
 
+function editTubeBends(member, changes, failure, snapshot) {
+  return commitProjectEdit("studio.tube_bend", {member, ...changes, link_stays:rearTriangle.linkedBends(),
+    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},
+    {id:"geometry.edited"}, undefined, failure, snapshot);
+}
+
 bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#save").disabled,
-  edit: (member,remove) => commitProjectEdit("studio.tube_bend",{member,...(remove!==undefined && {remove}),
-    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},{id:"geometry.edited"}),
+  edit: (member,remove) => editTubeBends(member, remove === undefined ? {} : {remove}),
 });
 
 const drawingHandles = bindDrawingHandles({
   drawing, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
   request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
-    payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
-  fields(result) {
+    payload:{document:base.document,node,target,snap,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  fields(result, node) {
+    const side = /^bend:chainstay_(left|drive):/.exec(node)?.[1];
+    const gaps = view === "top" ? rearTriangle.planeReadings(result, side && "chain_" + side) : "";
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);
@@ -5587,6 +5599,7 @@ const drawingHandles = bindDrawingHandles({
       const value = result.ground_controls?.[k] ?? result.controls[k] ?? result.effective_geometry[k];
       if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
     }
+    return gaps;
   },
   paint(result, mount) {
     drawing.innerHTML = result.svg;

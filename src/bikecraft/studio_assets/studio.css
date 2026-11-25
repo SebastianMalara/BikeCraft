@@ -1167,3 +1167,12 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .board > #drawing { order: -1; }
 }
 #panel-project[open] > summary small { display: none; }
+
+#chain-plane-controls {
+  padding: 5px 10px;
+  font-size: .83rem;
+  line-height: 1.4;
+}
+#chain-plane-controls input { width: auto; }
+#chain-plane-controls small { display: block; }
+#chain-plane-readings { font-variant-numeric: tabular-nums; }

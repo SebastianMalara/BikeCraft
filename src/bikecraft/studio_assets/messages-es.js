@@ -158,7 +158,7 @@ export const spanish = {
   "common.undo": "Deshacer",
   "common.redo": "Rehacer",
   "common.side": "Vista lateral",
-  "common.rearPlan": "Planta del triángulo trasero",
+  "common.rearPlan": "Plano de las vainas",
   "common.cockpitPlan": "Planta del puesto de mando",
   "common.sideOnly": "Disponible en la vista lateral",
   "core.loading": "Cargando el motor de cálculo…",
