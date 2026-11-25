@@ -768,7 +768,8 @@ const cargoDialog = $("#front-cargo-dialog");
 const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
 let cargoLaunch;
 function openCargo(family, variant, apply) {
-  cargoLaunch={family,variant,apply};
+  cargoLaunch={apply};
+  $("#front-cargo-error").hidden=true;
   bindMessage($("#front-cargo-title"),family.label_key);
   cargoDialog.showModal();
   cargoFields.show(family,variant);
@@ -776,10 +777,19 @@ function openCargo(family, variant, apply) {
 }
 cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   event.preventDefault();
-  if(!cargoLaunch || !(await cargoFields.valid())) return;
-  const submit=$("#front-cargo-apply");
+  const launch=cargoLaunch, submit=$("#front-cargo-apply");
+  if(!launch || submit.disabled) return;
   submit.disabled=true;
-  try { if(await cargoLaunch.apply(cargoFields.read())) cargoDialog.close(); }
+  try {
+    if(!(await cargoFields.valid()) || cargoLaunch!==launch) return;
+    const applied=await launch.apply(cargoFields.read(),error=>{
+      const alert=$("#front-cargo-error");
+      alert.textContent=error.message;
+      alert.hidden=false;
+      alert.focus();
+    });
+    if(applied && cargoLaunch===launch) cargoDialog.close();
+  }
   finally { submit.disabled=false; }
 });
 $("#front-cargo-cancel").addEventListener("click",()=>cargoDialog.close());

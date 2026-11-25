@@ -281,7 +281,9 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (pending || !state || !form.reportValidity() || !riderComplete()) return;
-    if(state.draft.step==='use' && !get('cargo').hidden && !(await cargo.valid()))return;
+    const currentDraft=state.draft;
+    if(currentDraft.step==='use' && !get('cargo').hidden && !(await cargo.valid()))return;
+    if(!dialog.open || pending || state.draft!==currentDraft)return;
     perform({action: 'update', draft: state.draft, answers: answers(), move: 'next'});
   });
   get('back').addEventListener('click', () => { if (!pending && state) perform({action: 'update', draft: state.draft, move: 'back'}); });

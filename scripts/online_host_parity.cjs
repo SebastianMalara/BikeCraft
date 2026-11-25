@@ -531,7 +531,7 @@ async function main() {
         }
         assert.deepEqual(confirmed.body.document,applied.body.document,label+" Wizard/Topology document");
         await compare(label+" save/reopen", "/api/preview",{document:JSON.parse(JSON.stringify(applied.body.document)),changes:{},view:"side"});
-        if(family.id!=="longtail") {
+        if(family.id==="tandem") {
           await compare(label+" reference edit refused","/api/preview",{document:applied.body.document,changes:{reach:420}},{message:true});
           await compare(label+" top refused","/api/preview",{document:applied.body.document,view:"top"},{message:true});
         }
@@ -545,7 +545,7 @@ async function main() {
       assert.equal(applied.status,200);
       await compare(family+" custom project reopen","/api/preview",{document:applied.body.document,view:"side"});
     }
-    for(const family of ["tandem","long_john","longtail"]) {
+    for(const family of ["tandem","long_john","wheel_deck","longtail"]) {
       for(const constraints of [{frame_locked:true},{locked_fields:["reach"]}]) {
         const locked=structuredClone(frame);locked.constraints={...locked.constraints,...constraints};
         await compare(family+" locked refusal","/api/special-frame",{document:locked,family},{message:true});

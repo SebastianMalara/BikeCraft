@@ -34,7 +34,7 @@ export function bindSpecialFrames({root,current,load,commit,edit,openCargo}) {
       open.addEventListener('click',()=>edit(family.id));
       apply.addEventListener('click',async()=>{if(!ready||busy||apply.disabled)return;const snapshot=current(),variant=select.value;
         if(family.cargo_presets){
-          openCargo(family,variant,configuration=>commit({family:family.id,variant,configuration,name:text(family.label_key)},snapshot,error=>{status.textContent=error.message;}));
+          openCargo(family,variant,(configuration,report)=>commit({family:family.id,variant,configuration,name:text(family.label_key)},snapshot,report));
           return;
         }
         busy=true;sync();try{

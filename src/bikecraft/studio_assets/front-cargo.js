@@ -40,7 +40,7 @@ function draw(svg, result) {
     [dim(left,deckY-14,right,deckY-14),(left+right)/2,deckY-14],
     [dim(left+10,deckY,left+10,125),left+10,(deckY+125)/2],
     [dim(cx-rim,cy,cx+rim,cy),cx,cy],
-    [`M${hx-25},${hy}H${hx}l${-24*Math.cos(angle)},${-24*Math.sin(angle)} M${hx-17},${hy}a17,17 0 0 1 ${17*(1-Math.cos(angle))},${-17*Math.sin(angle)}`,hx-20,hy-12],
+    [`M${hx-25},${hy}H${hx}l${-24*Math.cos(angle)},${-24*Math.sin(angle)} M${hx-17},${hy}a17,17 0 0 1 ${17*(1-Math.cos(angle))},${-17*Math.sin(angle)} M${hx-7},${hy-17}L${hx+7},${hy-30}`,hx+7,hy-30],
     [dim(x(rear),140,cx,140),(x(rear)+cx)/2,140],
   ];
   svg.querySelectorAll('.diagram-measure').forEach((mark,i)=>{
