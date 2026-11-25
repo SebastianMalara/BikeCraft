@@ -89,6 +89,33 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
         .chain(["top_tube", "down_tube", "source_id"])
         .filter(|key| source["geometry"][key] != target["geometry"][key])
         .filter(|key| {
+            // Cargo reach/stack, wheel and fork dimensions locate the remote steering head.
+            if (crate::front_cargo::is_family(family)
+                || source["geometry"]["front_cargo"].is_object())
+                && matches!(
+                    *key,
+                    "reach"
+                        | "stack"
+                        | "head_angle"
+                        | "head_length"
+                        | "head_od"
+                        | "head_id"
+                        | "fork_length"
+                        | "fork_offset"
+                        | "lower_headset_stack"
+                        | "front_bsd"
+                        | "rear_bsd"
+                        | "front_tire_height"
+                        | "rear_tire_height"
+                        | "rear_tire_width"
+                        | "bb_drop"
+                        | "chainstay"
+                        | "top_joint_inset"
+                        | "down_joint_inset"
+                )
+            {
+                return false;
+            }
             !(family == "longtail"
                 && crate::longtail_project::GEOMETRY_FIELDS.contains(key)
                 && !matches!(*key, "reach" | "stack" | "head_angle"))
@@ -101,7 +128,7 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
             "tube_overrides",
             "chainstay_layout",
         ]);
-        if source["geometry"]["longtail"].is_null() {
+        if source["geometry"]["longtail"].is_null() && source["geometry"]["front_cargo"].is_null() {
             keys.push("rear_triangle");
         }
     }
@@ -117,6 +144,7 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
     for key in &keys {
         copy(&mut all, key);
     }
+    geometry::follow_cargo_clamp(&mut all["geometry"], Some(&target["geometry"]));
     let mut result = if let Ok(doc) = validate(&all, resources) {
         doc
     } else {
@@ -125,6 +153,7 @@ fn restore_geometry(source: &Value, target: Value, family: &str, resources: &Res
         for key in keys {
             let mut next = accepted.clone();
             copy(&mut next, key);
+            geometry::follow_cargo_clamp(&mut next["geometry"], Some(&accepted["geometry"]));
             if let Ok(doc) = validate(&next, resources) {
                 accepted = doc;
             }
@@ -157,10 +186,45 @@ fn mount(source: &Value, target: Value, resources: &Resources) -> Value {
     }
     let mut candidate = source.clone();
     candidate["frame"] = target.clone();
-    if let Ok(doc) = validate(&candidate, resources) {
+    // Mounted wheels and suspension can override the cargo layout even when an
+    // assembly is mechanically valid. Keep each wheel only if it fits the preset.
+    let material_cargo =
+        target["geometry"]["front_cargo"].is_object() || target["geometry"]["longtail"].is_object();
+    if material_cargo {
+        let Ok(preset) = assembly::promote_document(&target) else {
+            return target;
+        };
+        for side in ["front", "rear"] {
+            let wheel = &source["wheels"][side];
+            let replacement = &preset["wheels"][side];
+            let incompatible = ["tire_bsd_mm", "tire_height_mm"]
+                .iter()
+                .any(|&k| wheel[k] != replacement[k])
+                || side == "rear"
+                    && ["hub_old_mm", "tire_width_mm"]
+                        .iter()
+                        .any(|&k| wheel[k] != replacement[k]);
+            if incompatible {
+                candidate["wheels"][side] = replacement.clone();
+            }
+        }
+    }
+    let compatible = |doc: &Value| -> CoreResult<Value> {
+        if material_cargo
+            && doc["front_end"]["suspension"].is_object()
+            && assembly::effective_geometry(doc)?["fork_length"]
+                != target["geometry"]["fork_length"]
+        {
+            return Err(CoreError::validation(
+                "Mounted suspension changes the cargo fork length",
+            ));
+        }
+        validate(doc, resources)
+    };
+    if let Ok(doc) = compatible(&candidate) {
         return doc;
     }
-    let base = json!({"frame":target, "assembly_version":1, "wheels":source["wheels"]});
+    let base = json!({"frame":target, "assembly_version":1, "wheels":candidate["wheels"]});
     let Ok(mut accepted) = validate(&base, resources) else {
         return target;
     };
@@ -168,7 +232,7 @@ fn mount(source: &Value, target: Value, resources: &Resources) -> Value {
         if populated(&source[key]) {
             let mut next = accepted.clone();
             next[key] = source[key].clone();
-            if let Ok(doc) = validate(&next, resources) {
+            if let Ok(doc) = compatible(&next) {
                 accepted = doc;
             }
         }
@@ -177,12 +241,16 @@ fn mount(source: &Value, target: Value, resources: &Resources) -> Value {
 }
 
 pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value> {
-    if payload
-        .as_object()
-        .unwrap()
-        .keys()
-        .any(|k| !["change_type", "family", "variant", "document"].contains(&k.as_str()))
-    {
+    if payload.as_object().unwrap().keys().any(|k| {
+        ![
+            "change_type",
+            "family",
+            "variant",
+            "document",
+            "configuration",
+        ]
+        .contains(&k.as_str())
+    }) {
         return Err(CoreError::validation(
             "Frame type changes accept only the destination family and variant",
         ));
@@ -198,6 +266,12 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
         .as_str()
         .ok_or_else(|| CoreError::validation("Missing frame family"))?;
     let variant = &payload["variant"];
+    let cargo = crate::front_cargo::is_family(family);
+    if payload.get("configuration").is_some() && !cargo {
+        return Err(CoreError::validation(
+            "Cargo dimensions require a front cargo type",
+        ));
+    }
     let mut target = if family == "ordinary" {
         let catalog = special_frames::catalog();
         let topology = catalog["variants"]
@@ -208,7 +282,10 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
             .ok_or_else(|| CoreError::validation("Unknown frame topology"))?["topology"]
             .clone();
         let edit = json!({"changes":{"topology":topology}});
-        if before["special_frame"].is_null() && before["geometry"]["longtail"].is_null() {
+        if before["special_frame"].is_null()
+            && before["geometry"]["longtail"].is_null()
+            && before["geometry"]["front_cargo"].is_null()
+        {
             if let Ok(doc) = assembly::apply_geometry(&source, &edit, resources)
                 .and_then(|candidate| validate(&candidate, resources))
             {
@@ -220,7 +297,19 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
     } else {
         let mut request =
             json!({"family":family,"variant":variant,"name":before["geometry"]["name"]});
-        let config = if family == "longtail" {
+        if cargo {
+            if let Some(configuration) = payload.get("configuration") {
+                if configuration.get("front_offset_x_mm").is_some() {
+                    return Err(CoreError::validation(
+                        "Select material front cargo dimensions",
+                    ));
+                }
+                request["configuration"] = configuration.clone();
+            }
+        }
+        let config = if cargo {
+            &Value::Null
+        } else if family == "longtail" {
             &before["geometry"]["longtail"]
         } else if before["special_frame"]["family"] == family {
             &before["special_frame"]["configuration"]
@@ -261,7 +350,7 @@ mod tests {
         };
         let base = projects::new("road", Some("Edited frame"), &resources).unwrap();
         let variants = ["diamond", "step-through", "mixte", "branched"];
-        let families = ["ordinary", "longtail", "tandem", "long_john"];
+        let families = ["ordinary", "longtail", "tandem", "long_john", "wheel_deck"];
         for from in families {
             for from_variant in variants {
                 let mut source = change_to(&base, from, from_variant)["document"].clone();
@@ -273,12 +362,17 @@ mod tests {
                         let plan = change_to(&source, to, to_variant);
                         let target = &plan["document"];
                         assert_eq!(validate(target, &resources).unwrap(), *target);
-                        assert_eq!(target["geometry"]["reach"], source["geometry"]["reach"]);
+                        if !crate::front_cargo::is_family(from)
+                            && !crate::front_cargo::is_family(to)
+                        {
+                            assert_eq!(target["geometry"]["reach"], source["geometry"]["reach"]);
+                        }
                         assert_eq!(target["geometry"]["name"], "Edited frame");
                         if to == "ordinary" {
                             assert!(
                                 target["special_frame"].is_null()
                                     && target["geometry"]["longtail"].is_null()
+                                    && target["geometry"]["front_cargo"].is_null()
                             );
                         } else {
                             let resolved = special_frames::resolve(target, &resources).unwrap();

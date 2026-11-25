@@ -99,8 +99,17 @@ pub struct FrameSpec {
     pub topology: Option<crate::topology::FrameTopology>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub longtail: Option<crate::longtail::Configuration>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub front_cargo: Option<FrontCargo>,
     pub source_id: String,
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FrontCargo {
+    pub family: String,
+    pub variant: String,
+}
+
 impl Default for FrameSpec {
     fn default() -> Self {
         Self {
@@ -152,6 +161,7 @@ impl Default for FrameSpec {
             rear_triangle: None,
             topology: None,
             longtail: None,
+            front_cargo: None,
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -177,6 +187,19 @@ impl FrameSpec {
 
     pub fn validate(&self) -> CoreResult<()> {
         crate::longtail_project::validate(self)?;
+        if let Some(cargo) = &self.front_cargo {
+            if !crate::front_cargo::is_family(&cargo.family)
+                || !matches!(
+                    cargo.variant.as_str(),
+                    "diamond" | "step-through" | "mixte" | "branched"
+                )
+                || self.longtail.is_some()
+            {
+                return Err(CoreError::validation(
+                    "Unknown or conflicting front cargo declaration",
+                ));
+            }
+        }
         for sleeve in [&self.seat_sleeve, &self.seat_sleeve_lower]
             .into_iter()
             .flatten()
@@ -201,11 +224,9 @@ impl FrameSpec {
                 let Some(host) = &stay.start_host else {
                     continue;
                 };
-                let Some(topology) = self
-                    .topology
-                    .as_ref()
-                    .filter(|t| t.omit_seat_tube || self.longtail.is_some())
-                else {
+                let Some(topology) = self.topology.as_ref().filter(|t| {
+                    t.omit_seat_tube || self.longtail.is_some() || self.front_cargo.is_some()
+                }) else {
                     return Err(CoreError::validation(format!(
                         "{role}: A stay start host requires a seat-tube-less topology"
                     )));
@@ -220,7 +241,10 @@ impl FrameSpec {
                 let supported = match host.tube.as_str() {
                     "head_tube" | "bb_shell" => true,
                     "down_tube" => self.has_down_tube(),
-                    "seat_tube" => self.longtail.is_some() && !topology.omit_seat_tube,
+                    "seat_tube" => {
+                        (self.longtail.is_some() || self.front_cargo.is_some())
+                            && !topology.omit_seat_tube
+                    }
                     id => topology.has_extra_tube(id),
                 };
                 if !supported {
@@ -237,7 +261,15 @@ impl FrameSpec {
             tube.validate()?;
         }
         let ranges = [
-            (self.reach, 100., 700.),
+            (
+                self.reach,
+                100.,
+                if self.front_cargo.is_some() {
+                    2400.
+                } else {
+                    700.
+                },
+            ),
             (self.stack, 200., 1000.),
             (self.head_angle, 45., 90.),
             (self.head_length, 30., 400.),

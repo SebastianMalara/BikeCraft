@@ -148,8 +148,13 @@ async function exercise(page,label) {
     assert.equal(await action(page,'diamond').isDisabled(),true);
     for(const id of ['step-through','mixte','branched']) assert.equal(await action(page,id).isEnabled(),true);
     const state=await read(page);
-    const apply=page.locator('[data-special-apply="long_john"]');
+    const family = ['it','de','fr'].includes(locale) ? 'long_john' : 'wheel_deck';
+    const apply=page.locator('[data-special-apply="'+family+'"]');
     await apply.press('Enter');
+    const cargoApply=page.locator('#front-cargo-apply');
+    await page.waitForFunction(()=>Number(document.querySelector('#front-cargo-fields-wheelbase_mm').value)>1000);
+    await capture(page,label,locale+'-cargo');
+    await cargoApply.press('Enter');
     const dialog=page.locator('#frame-type-confirm');
     await dialog.waitFor({state:'visible'});
     assert.ok(await dialog.locator('button[value="cancel"]').evaluate(e=>e===document.activeElement));
@@ -160,10 +165,11 @@ async function exercise(page,label) {
     assert.deepEqual((await read(page)).document,state.document);
     assert.equal((await read(page)).transactions,state.transactions);
     await edit(page,async()=>{
-      await apply.press('Enter');
+      await cargoApply.press('Enter');
       await dialog.locator('button[value="apply"]').press('Enter');
     });
-    assert.equal((await read(page)).document.special_frame.family,'long_john');
+    const result=(await read(page)).document;
+    assert.equal((result.frame ?? result).geometry.front_cargo.family,family);
     await capture(page,label,locale+'-changed');
     await closeAll(page);
     assert.deepEqual(await edit(page,()=>page.locator('#undo-edit').press('Enter')),state.document);

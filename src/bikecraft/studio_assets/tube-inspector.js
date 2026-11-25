@@ -130,8 +130,14 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     }
     card.style.left=best.left+"px"; card.style.top=best.top+"px";
   }
+  function markNodes(id) {
+    const nodes = new Set(current()?.editable_parts?.[id]?.nodes);
+    for (const handle of drawing.querySelectorAll("[data-drag]"))
+      handle.toggleAttribute("data-member-node", nodes.has(handle.dataset.drag));
+  }
   function close() {
     clearTimeout(timer);
+    if (active) markNodes(null);
     active = pinned = null;
     card.hidden = true;
   }
@@ -169,6 +175,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   }
   async function select(el, point, pin) {
     const id = member(el);
+    markNodes(id);
     active = id;
     if (pin) pinned = id;
     const rect = el.getBoundingClientRect();

@@ -122,6 +122,53 @@ pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
     Ok(sub(cap, scale(unit(tangent)?, spec.seat_joint_inset)))
 }
 
+/// The cargo rider member is material topology. Keep its saved attachment below
+/// the collar, preserving lower or manually repositioned attachment stations.
+pub(crate) fn follow_cargo_clamp(g: &mut Value, previous: Option<&Value>) {
+    if !g["front_cargo"].is_object() && !g["longtail"].is_object() {
+        return;
+    }
+    let station = |g: &Value| -> Option<f64> {
+        Some(1. - g["seat_joint_inset"].as_f64()? / g["seat_length"].as_f64()?)
+    };
+    let Some(limit) = station(g) else {
+        return;
+    };
+    if let Some(stays) = g
+        .get_mut("rear_triangle")
+        .and_then(|r| r.get_mut("stays"))
+        .and_then(Value::as_object_mut)
+    {
+        for (key, stay) in stays {
+            let host = &mut stay["start_host"];
+            if key.starts_with("seat_") && host["tube"] == "seat_tube" {
+                if host["fraction"].as_f64().is_some_and(|v| v > limit) {
+                    host["fraction"] = json!(limit);
+                }
+            }
+        }
+    }
+    let old = previous.and_then(station);
+    if let Some(tubes) = g
+        .get_mut("topology")
+        .and_then(|t| t.get_mut("extra_tubes"))
+        .and_then(Value::as_array_mut)
+    {
+        for tube in tubes {
+            for end in ["start", "end"] {
+                if tube[end]["tube"] != "seat_tube" {
+                    continue;
+                }
+                if let Some(fraction) = tube[end]["fraction"].as_f64() {
+                    if fraction > limit || old.is_some_and(|v| (fraction - v).abs() < 1e-9) {
+                        tube[end]["fraction"] = json!(limit);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// When a clamp allowance is introduced or edited, move only conflicting
 /// seatstay attachments. Store the adjusted attachment in the document so CAD,
 /// host fractions, the drawing and subsequent edits all see the same joint.
@@ -453,6 +500,21 @@ fn solve_with_seat_policy(
                 start,
                 sub(crate::interfaces::vector(&stay["end"])?, start),
                 16.,
+            )?;
+        }
+    }
+    if let Some(topology) = spec
+        .topology
+        .as_ref()
+        .filter(|_| spec.front_cargo.is_some() || spec.longtail.is_some())
+    {
+        for (i, a, b) in topology.seat_connections() {
+            let member = &result["extra_tubes"][i];
+            let start = crate::interfaces::vector(&member[a])?;
+            measure(
+                start,
+                sub(crate::interfaces::vector(&member[b])?, start),
+                member["diameter_mm"].as_f64().unwrap(),
             )?;
         }
     }

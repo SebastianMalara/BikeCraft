@@ -42,6 +42,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "rear_triangle",
     "topology",
     "longtail",
+    "front_cargo",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -257,7 +258,10 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
     if !input.contains_key("seat_joint_inset") {
         crate::geometry::reserve_seat_stays(&mut spec)?;
     }
-    let geometry = serde_json::to_value(spec).map_err(|_| invalid("Invalid geometry"))?;
+    let mut geometry = serde_json::to_value(spec).map_err(|_| invalid("Invalid geometry"))?;
+    if !input.contains_key("seat_joint_inset") {
+        crate::geometry::follow_cargo_clamp(&mut geometry, None);
+    }
     let mut evidence = Map::new();
     if let Some(e) = evidence_input {
         for (field, entry) in object(e, "Evidence must be an object")? {
@@ -304,6 +308,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "head_upper_od",
             "topology",
             "longtail",
+            "front_cargo",
         ]
         .contains(field)
             && geometry.get(*field).is_none()

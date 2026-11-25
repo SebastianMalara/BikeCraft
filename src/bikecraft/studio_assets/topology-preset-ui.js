@@ -35,7 +35,8 @@ export function bindTopologyPresets({root, current, commit}) {
     for (const preset of topologyChoices()) {
       const card = cards.get(preset.id);
       card.preset = preset;
-      const ordinary = !document?.special_frame && !(document?.frame ?? document)?.geometry?.longtail;
+      const frame = document?.frame ?? document;
+      const ordinary = !frame?.special_frame && !frame?.geometry?.longtail && !frame?.geometry?.front_cargo;
       const same = ordinary && sameTopology(actual, preset.topology);
       card.apply.disabled = !ready || busy || same;
       card.apply.setAttribute("aria-pressed", String(same));
@@ -72,6 +73,7 @@ export function bindTopologyPresets({root, current, commit}) {
     info.setAttribute("aria-controls", description.id);
     info.setAttribute("aria-expanded", "false");
     let pinned = false;
+    info.setAttribute("aria-pressed", "false");
     const reveal = value => {
       description.hidden = !value;
       info.setAttribute("aria-expanded", String(value));
@@ -80,10 +82,11 @@ export function bindTopologyPresets({root, current, commit}) {
     section.addEventListener("pointerleave", () => { if (!pinned && !section.contains(document.activeElement)) reveal(false); });
     section.addEventListener("focusin", () => reveal(true));
     section.addEventListener("focusout", event => { if (!pinned && !section.contains(event.relatedTarget)) reveal(false); });
-    info.addEventListener("click", () => { pinned = !pinned; reveal(pinned); });
+    info.addEventListener("click", () => { pinned = !pinned; info.setAttribute("aria-pressed", String(pinned)); reveal(pinned); });
     section.addEventListener("keydown", event => {
       if (event.key === "Escape" && !description.hidden) {
         pinned = false;
+        info.setAttribute("aria-pressed", "false");
         reveal(false);
         event.preventDefault(); // First Escape dismisses the explanation, leaving the palette open.
       }
@@ -123,7 +126,7 @@ export function bindTopologyPresets({root, current, commit}) {
 const typeFields = {
   topology:"frame.graphChanges", rear_triangle:"frame.stayChanges", tube_overrides:"frame.bendChanges",
   constraints:"frame.lockChanges", drawing_annotations:"drawing.annotations", appearance:"appearance.title",
-  special_frame:"special.catalog.title", longtail:"bikeWizard.use.longtail",
+  front_cargo:"cargo.preset", special_frame:"special.catalog.title", longtail:"bikeWizard.use.longtail",
   seat_sleeve:"sleeve.group", seat_sleeve_lower:"sleeve.group", wheels:"frame.wheelParts",
   front_end:"frame.frontParts", seating:"panel.seating", drivetrain:"panel.drivetrain", brakes:"frame.brakeParts",
   rider:"panel.rider", accessories:"attachment.heading", fenders:"fender.title", pump:"pump.title",
@@ -138,7 +141,7 @@ export function confirmFrameType(plan, {family, variant}) {
   const heading = document.createElement("h2");
   heading.id = "frame-type-title";
   const preset = topologyChoices().find(entry => entry.id === variant);
-  const familyKey = {long_john:"bikeWizard.use.long_john",longtail:"bikeWizard.use.longtail",tandem:"bikeWizard.use.tandem"}[family];
+  const familyKey = {long_john:"cargo.family.long_john",wheel_deck:"cargo.family.wheel_deck",longtail:"bikeWizard.use.longtail",tandem:"bikeWizard.use.tandem"}[family];
   const name = [familyKey && text(familyKey),text(preset.labelKey)].filter(Boolean).join(" · ");
   heading.textContent = text("frame.typeChange",{name});
   dialog.append(heading);

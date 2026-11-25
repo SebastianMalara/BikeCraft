@@ -20,6 +20,7 @@ mod fenders;
 mod fit;
 mod fork_travel;
 mod frame_type;
+mod front_cargo;
 pub mod frontend;
 mod general_graph;
 pub mod geometry;

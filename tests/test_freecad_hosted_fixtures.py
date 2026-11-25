@@ -87,10 +87,27 @@ def test_curved_rear_host_keeps_the_exact_declared_arc_sweep():
     assert body['volume_mm3'] == pytest.approx(expected)
 
 
+def test_chainstay_s_bend_preserves_both_arcs_and_the_swept_section():
+    from bikecraft.step_ocp import validate_plan
+
+    doc = document(CURVED)
+    stays = doc['rear_triangle']['stays']
+    stays['chain_left']['bends'] = [
+        {'fraction': .35, 'offset_y_mm': 12, 'offset_z_mm': 4, 'radius_mm': 60},
+        {'fraction': .75, 'offset_y_mm': -8, 'offset_z_mm': 0, 'radius_mm': 65},
+    ]
+    plan = make_freecad_plan(doc)
+    body = next(body for body in plan['bodies'] if body['name'] == 'rear_chain_left')
+    assert [segment['kind'] for segment in body['segments']] == ['line', 'arc', 'line', 'arc', 'line']
+    assert [arc['radius_mm'] for arc in body['segments'][1::2]] == [60, 65]
+    verified = next(spec for spec in validate_plan(plan) if spec.name == body['name'])
+    assert verified.volume_mm3 == pytest.approx(body['volume_mm3'])
+
+
 def test_unsupported_rear_arc_patterns_are_rejected_clearly():
     stay = {'diameter_mm': 19, 'wall_mm': .9, 'length_mm': 10,
             'segments': [{'kind': 'arc'}, {'kind': 'arc'}]}
-    with pytest.raises(ValueError, match='one circular arc'):
+    with pytest.raises(ValueError, match='alternating tangent lines and arcs'):
         _explicit_rear_stay('rear_chain_left', stay)
     stay = {'diameter_mm': 19, 'wall_mm': .9, 'length_mm': 10,
             'segments': [{'kind': 'line'}, {'kind': 'arc', 'radius_mm': 60,

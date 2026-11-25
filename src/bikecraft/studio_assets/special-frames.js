@@ -1,8 +1,8 @@
-import {bindMessage,bindAriaLabel} from './i18n.js';
+import {bindMessage,bindAriaLabel,text} from './i18n.js';
 
 // Both entry points consume project.special_frame.catalog; no family/variant
 // templates or capability decisions are duplicated in this UI.
-export function bindSpecialFrames({root,current,load,commit,edit}) {
+export function bindSpecialFrames({root,current,load,commit,edit,openCargo}) {
   let catalog=null,ready=false,busy=false,loading=false;
   const cards=[];
   const heading=document.createElement('h3');bindMessage(heading,'special.catalog.title');
@@ -28,12 +28,17 @@ export function bindSpecialFrames({root,current,load,commit,edit}) {
       for(const event of ['input','change'])select.addEventListener(event,e=>e.stopPropagation());
       for(const id of family.variants){const option=document.createElement('option');option.value=id;bindMessage(option,catalog.variants.find(v=>v.id===id)?.label_key??'special.catalog.studyOnly');select.append(option);}
       select.value=family.default_variant;
-      const apply=document.createElement('button');apply.type='button';apply.dataset.specialApply=family.id;bindMessage(apply,'special.catalog.apply');
+      const apply=document.createElement('button');apply.type='button';apply.dataset.specialApply=family.id;bindMessage(apply,family.cargo_presets?'cargo.configure':'special.catalog.apply');
       const reason=document.createElement('p');reason.id='special-reason-'+family.id;apply.setAttribute('aria-describedby',reason.id);
-      const open=document.createElement('button');open.type='button';bindMessage(open,'special.catalog.edit');open.hidden=!family.apply||family.id==='longtail';
+      const open=document.createElement('button');open.type='button';bindMessage(open,'special.catalog.edit');open.hidden=!family.apply||family.id==='longtail'||Boolean(family.cargo_presets);
       open.addEventListener('click',()=>edit(family.id));
-      apply.addEventListener('click',async()=>{if(!ready||busy||apply.disabled)return;busy=true;sync();try{
-        const snapshot=current();const ok=await commit({family:family.id,variant:select.value},snapshot,error=>{status.textContent=error.message;});
+      apply.addEventListener('click',async()=>{if(!ready||busy||apply.disabled)return;const snapshot=current(),variant=select.value;
+        if(family.cargo_presets){
+          openCargo(family,variant,(configuration,report)=>commit({family:family.id,variant,configuration},snapshot,report));
+          return;
+        }
+        busy=true;sync();try{
+        const ok=await commit({family:family.id,variant},snapshot,error=>{status.textContent=error.message;});
         if(ok)bindMessage(status,'special.catalog.applied');
       }catch(error){status.textContent=error.message;}finally{busy=false;sync();if(document.activeElement===document.body)apply.focus();}});
       card.append(h,select,apply,open,reason);root.append(card);cards.push({family,select,apply,reason,open});

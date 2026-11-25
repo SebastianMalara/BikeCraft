@@ -1,12 +1,16 @@
 # Inquadratura e scala della vista
 
-Apri **Inquadratura** sopra il disegno. **+** e **−** cambiano l’ingrandimento dal centro. Alt + rotella lo cambia intorno al puntatore. Con **Sposta vista** attivo, trascina il disegno con mouse o tocco. Quando il disegno ha il focus, usa **+**, **−**, le frecce, **0** per adattare o **Esc** per terminare lo spostamento.
+Apri **Inquadratura** sopra il disegno. **+** e **−** cambiano l’ingrandimento dal centro. Sul disegno, Alt + rotella o scorrimento del trackpad cambia lo zoom intorno al puntatore. Alt + trascinamento sposta subito la vista anche da una maniglia o da un tubo. Sul touch, pizzica per lo zoom o trascina con due dita. La riga accanto al disegno mostra i gesti disponibili. Con **Sposta vista** attivo, trascina il disegno con mouse o tocco. Quando il disegno ha il focus, usa **+**, **−**, le frecce, **0** per adattare o **Esc** per terminare lo spostamento.
+
+Gli stessi gesti e tasti funzionano nelle piante, nel disegno del ciclista, nella finestra separata e nell’anteprima della tavola. La finestra separata segue un nuovo inquadramento dalla finestra di origine. Puoi esplorare localmente la tavola mantenendo la scala impostata per la stampa.
 
 **Blocca scala vista** mantiene il rapporto fra pixel CSS e millimetri del modello mentre cambi quote, proiezione, progetto o dimensioni della finestra. Ogni proiezione mantiene la propria inquadratura durante il lavoro. L’apertura di un altro progetto centra di nuovo il disegno. Il blocco resta attivo e si regola con i comandi di zoom. **Adatta** centra la proiezione e, se il blocco è attivo, fissa la nuova scala.
 
 La percentuale è relativa all’adattamento della vista. Il valore in px/mm indica la scala della viewport di Studio. Inquadratura e blocco sono impostazioni della scheda e lasciano intatte quote, revisione e cronologia del progetto. La scala per la stampa si imposta in [Tavola in scala](drawing-sheet.md).
 
 **Esporta disegno** usa la vista completa per SVG e **Disegno intero**. **Come in Studio** riprende la finestra di vista, compresi ingrandimento e spostamento. [Guida zoom BikeCAD](https://www.bikecad.ca/zooming) · [Guida BikeCAD](https://www.bikecad.ca/user_guide)
+
+Prova browser: `node scripts/studio_zoom_pan_smoke.cjs`, con `BIKECRAFT_STUDIO_URL` impostato sull’edizione in prova. `BIKECRAFT_UX_ARTIFACTS` raccoglie le schermate di ogni gesto.
 
 ## Parti visibili
 
@@ -26,7 +30,7 @@ Apri **Visibilità predefinita** per salvare la configurazione corrente delle tr
 
 In **Pianta carro**, apri **Parti visibili** e attiva **Filtri separati per la pianta**. Per la pianta cockpit usa **Filtri separati per il cockpit**. Quest’ultima proiezione consente anche di nascondere insieme le due quote del cockpit.
 
-Se il progetto include una trasmissione, apri **Linea catena in pianta** sotto il disegno. **Marcia attiva** misura le distanze dal piano mediano verso il lato trasmissione per la corona e il pignone inseriti. **Media delle linee catena** usa la media aritmetica delle distanze delle corone e quella dei pignoni. In entrambi i casi lo scarto è anteriore meno posteriore.
+Se il progetto include una trasmissione, apri **Linea catena in pianta** nella scheda Pedivelle e trasmissione. **Marcia attiva** misura le distanze dal piano mediano verso il lato trasmissione per la corona e il pignone inseriti. **Media delle linee catena** usa la media aritmetica delle distanze delle corone e quella dei pignoni. In entrambi i casi lo scarto è anteriore meno posteriore.
 
 **Mostra quote nel disegno** aggiunge il piano mediano tratteggiato e le distanze lungo gli assi del movimento e del mozzo posteriore. Le quote restano leggibili anche con i componenti della trasmissione nascosti. L’export del disegno segue la scelta attiva. L’opzione e il riferimento restano nella scheda durante le modifiche e ripartono dai valori iniziali quando si apre un progetto.
 

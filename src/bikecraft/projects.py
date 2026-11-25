@@ -62,7 +62,7 @@ def create_project(preset='blank', name=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo'}}
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)
@@ -208,6 +208,9 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
     original = document.geometry.model_dump()
     geometry = data['geometry']
     geometry.update(changes)
+    if {'seat_joint_inset', 'seat_length'} & changes.keys() and 'topology' not in changes:
+        from .geometry import follow_cargo_clamp
+        follow_cargo_clamp(geometry, original)
     if 'seat_joint_inset' in changes and 'rear_triangle' not in changes and geometry.get('rear_triangle'):
         from .geometry import reserve_seat_stays
         geometry['rear_triangle'] = reserve_seat_stays(FrameSpec.model_validate(geometry)).model_dump(mode='json')

@@ -100,6 +100,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
             "seat_sleeve_lower",
             "topology",
             "longtail",
+            "front_cargo",
         ]
         .contains(&f)
     }) {
@@ -411,6 +412,18 @@ pub(crate) fn apply_geometry_with_components(
         for (k, v) in obj {
             d["geometry"][k] = v.clone();
         }
+        if original["longtail"].is_object()
+            && obj.get("longtail").is_some_and(Value::is_object)
+            && !obj.contains_key("topology")
+        {
+            crate::longtail_project::resize(&mut d["geometry"])?;
+        }
+    }
+    if changes.is_some_and(|c| {
+        (c.get("seat_joint_inset").is_some() || c.get("seat_length").is_some())
+            && c.get("topology").is_none()
+    }) {
+        geometry::follow_cargo_clamp(&mut d["geometry"], Some(&original));
     }
     if changes
         .is_some_and(|c| c.get("seat_joint_inset").is_some() && c.get("rear_triangle").is_none())

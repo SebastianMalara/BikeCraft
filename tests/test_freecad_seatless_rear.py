@@ -152,7 +152,7 @@ def test_other_operations_stay_guarded_even_with_a_declared_rear():
     (lambda rear: rear['stays']['seat_left'].update(
         dropout_flange={'cylinder': {'diameter_mm': 20, 'center_x_mm': 0, 'center_z_mm': 0,
                                      'inward_limit_mm': 0, 'outward_limit_mm': 8},
-                        'center_angle_deg': 0, 'sweep_deg': 90}), 'straight round stays'),
+                        'center_angle_deg': 0, 'sweep_deg': 90}), 'without flanges'),
 ])
 def test_unsupported_declared_rear_features_are_rejected_not_reduced(edit, message):
     document = copy.deepcopy(rear_document())

@@ -511,7 +511,7 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #sheet-form > button { justify-self: start; }
 #sheet-advanced > label { display: block; margin-top: 8px; }
 #sheet-advanced input[type="text"], #sheet-advanced input:not([type]) { display: block; width: 100%; }
-#sheet-preview svg { display: block; width: 100%; height: auto; max-height: 460px; border: 1px solid var(--line); }
+#sheet-preview > svg { display: block; width: 100%; height: auto; max-height: 460px; outline: 1px solid var(--line); outline-offset: -1px; }
 #sheet-pdf-batch > label { display: block; margin-top: 8px; }
 #sheet-pdf-files, #sheet-batch-folder { max-width: 100%; }
 #sheet-pdf-pages li + li { margin-top: 8px; }
@@ -556,6 +556,13 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #steering-animation-form .choice { display: flex; align-items: baseline; gap: 6px; margin: 8px 0; }
 #steering-animation-form .choice input { width: auto; margin: 0; accent-color: var(--accent); }
 
+.drawing-gestures { margin: 0; padding: 3px 12px; color: var(--muted); font-size: 13px; }
+.drawing-gestures [data-l10n="drawing.touchHint"] { display: none; }
+@media (pointer: coarse) {
+  .drawing-gestures [data-l10n="drawing.pointerHint"] { display: none; }
+  .drawing-gestures [data-l10n="drawing.touchHint"] { display: inline; }
+}
+[data-view-dragging], [data-view-dragging] * { cursor: grabbing !important; user-select: none; }
 .drawing-view-tools { padding: 0 12px 7px; font-size: 13px; color: var(--muted); }
 .drawing-view-tools summary { cursor: pointer; width: fit-content; padding: 4px 0; }
 .drawing-view-tools .actions { justify-content: flex-start; margin: 6px 0; }
@@ -644,10 +651,11 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 #boss-access-results { overflow-wrap: anywhere; }
 
 /* The separate view is read-only and follows the originating Studio window. */
-body.detached-drawing { padding: 12px; }
+body.detached-drawing { padding: 12px; display: flex; flex-direction: column; height: 100dvh; }
+body.detached-drawing button { align-self: flex-start; }
 body.detached-drawing h1 { font-size: 1.15rem; margin: 0 0 6px; }
 body.detached-drawing #detached-help { margin: 0 0 8px; }
-body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px; margin-top: 8px; }
+body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 200px; margin: 0 auto; padding: 0; }
 #detached-status:empty { display: none; }
 #detached-status:not(:empty) { margin: 4px 12px; }
 
@@ -655,8 +663,10 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 
 #archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.drive-grid { padding:12px 14px; border-top:1px solid var(--line); position:relative; }
-.drive-grid h2 { margin:0 0 .5rem; font-size:1rem; }
+#drive-grid[open] + #drivetrain-missing { display: none; }
+#drive-grid { position: relative; min-width: 0; padding: 0; border-top: 0; }
+.drive-bar .drive-source { margin-block: 4px; }
+.drive-bar .drive-track { margin-top: 2px; }
 .drive-grid p { margin:.4rem 0; }
 .drive-grid details { margin:.5rem 0; }
 .drive-dimension-fields { border:0; margin:0; padding:0; min-width:0; }
@@ -883,6 +893,7 @@ dialog p { color: var(--muted); }
 .topology-preset-actions { display: flex; align-items: stretch; gap: 6px; }
 .topology-preset-actions > [data-topology-preset] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .topology-preset-actions > [aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.topology-preset-info[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent); }
 .topology-preset-info { min-width: 36px; font-family: serif; font-weight: 700; }
 .topology-preset-description, .topology-preset-reason { margin: 8px 0 0 !important; font-size: 12px; overflow-wrap: anywhere; }
 .topology-preset-reason { color: var(--muted); }
@@ -1164,6 +1175,25 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .project-feedback #status { flex-basis: 125px; }
   .workspace { gap: 6px; }
   .board { display: flex; flex-direction: column; reading-flow: flex-visual; }
-  .board > #drawing { order: -1; }
+  .board > #drawing { order: -2; }
+  .board > .drawing-gestures { order: -1; }
 }
 #panel-project[open] > summary small { display: none; }
+
+#front-cargo-dialog { width: min(420px, calc(100vw - 24px)); }
+.front-cargo-form { max-width: 420px; margin-inline: auto; }
+.front-cargo-form > label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+.front-cargo-form .diagram-part { stroke-width: .8; }
+.front-cargo-form input:read-only { color: var(--muted); background: var(--canvas); }
+
+.front-cargo-form .cargo-frame { fill: var(--ink); fill-rule: nonzero; stroke-width: .5; }
+.front-cargo-form .cargo-wheels { fill: var(--muted); stroke-width: .5; }
+.front-cargo-form > label select { width: auto; max-width: 55%; }
+#chain-plane-controls {
+  padding: 5px 10px;
+  font-size: .83rem;
+  line-height: 1.4;
+}
+#chain-plane-controls input { width: auto; }
+#chain-plane-controls small { display: block; }
+#chain-plane-readings { font-variant-numeric: tabular-nums; }

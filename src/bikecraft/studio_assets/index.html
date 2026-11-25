@@ -127,6 +127,7 @@
       <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
       <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
     </div>
+    <p id="front-cargo-cad-limit" class="project-feedback" hidden data-l10n="cargo.cad"></p>
     <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden data-l10n-aria-label="build.feedback">
       <p id="build-status" class="build-status" role="status" aria-live="polite" tabindex="-1"></p>
       <div class="actions">
@@ -208,7 +209,7 @@
                   <small id="topology-study-tandem-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Non disponibile in questa edizione di Studio: manca il servizio che valida e salva lo studio.</small>
                 </div>
                 <div class="topology-study">
-                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="topologyStudies.longJohn">Long John · cargo anteriore</button>
+                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="cargo.linkage">Long John · cargo anteriore</button>
                   <small id="topology-study-longjohn-help" data-l10n="topologyStudies.longJohnHelp">Cassone davanti al ciclista, secondo asse di sterzo e tirante.</small>
                   <small id="topology-study-longjohn-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Non disponibile in questa edizione di Studio: manca il servizio che valida e salva lo studio.</small>
                 </div>
@@ -333,7 +334,28 @@
               <p id="seating-error" class="dialog-error" hidden></p>
             </section>
             <section class="group drivetrain-panel" id="drivetrain-panel" tabindex="-1" aria-label="Componenti e rapporti della trasmissione" data-l10n-aria-label="drive.region">
-              <p id="drivetrain-missing" data-l10n="driveGrid.missing">La trasmissione si configura sotto il disegno. Aggiungila lì per vedere pedivelle, pedali e deragliatori.</p>
+              <details id="drive-grid" class="drive-grid advanced-controls">
+                <summary data-l10n="mounted.driveGrid">Corone e pacco pignoni</summary>
+                <button id="attach-drivetrain" aria-describedby="drive-attach-reason" type="button" data-drive-attach disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
+                <p id="drive-attach-reason" hidden data-l10n="special.catalog.active">Progetto speciale applicato. Le quote ordinarie sono riferimenti: usa i controlli della famiglia.</p>
+                <div data-drive-body hidden>
+                  <div id="mounted-chainline-view"><div class="input-grid" id="mounted-chainlines"></div></div>
+                  <p class="drive-ratio" data-drive-ratio role="status" aria-live="polite"></p>
+                  <div class="drive-bars" data-drive-bars></div>
+                  <p class="drive-status" data-drive-status role="status" aria-live="polite"></p>
+                  <details class="advanced-controls drive-dimensions">
+                    <summary data-l10n="diagram.advanced">Avanzate</summary>
+                    <p data-l10n="driveGrid.dimensionsHelp">Linea catena, spessore, ingombro esterno e bulloni dell’ultima corona e dell’ultimo pignone selezionati. Le posizioni dei denti si cambiano solo nelle griglie.</p>
+                    <fieldset id="drive-dimension-fields" class="drive-dimension-fields" disabled>
+                      <div id="drivetrain-chainrings" data-drivetrain-part="crankset"><div class="drivetrain-rows"></div></div>
+                      <div id="drivetrain-cassette" data-drivetrain-part="cassette"><div class="drivetrain-rows"></div></div>
+                    </fieldset>
+                  </details>
+                  <button type="button" data-drive-more data-l10n="driveGrid.more">Pedivelle, deragliatori, pedali e altre regolazioni</button>
+                </div>
+              </details>
+              <p id="drivetrain-missing" data-l10n="driveGrid.missing">Apri Corone e pacco pignoni per aggiungere una trasmissione.</p>
+              <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
               <div id="drivetrain-details" hidden>
                 <p data-l10n="drive.intro">Modello generico al diametro primitivo. Denti e accoppiamenti restano fuori dal modello.</p>
                 <div class="actions" role="group" aria-label="Componenti della trasmissione" data-l10n-aria-label="drive.components">
@@ -469,11 +491,30 @@
                 <details id="drivetrain-advanced" class="advanced-controls">
                   <summary data-l10n="drive.advanced">Dimensioni e linea catena</summary>
                   <div class="input-grid" id="drivetrain-dimensions"></div>
-                  <div id="mounted-chainline-view"><div class="input-grid" id="mounted-chainlines"></div></div>
                   <p data-l10n="drive.chainlineHelp">Linea catena positiva verso il lato trasmissione, a destra del telaio. Lo scarto è la linea anteriore meno la posteriore.</p>
                   <p id="drivetrain-chainline-mean"></p>
                   <p id="drivetrain-loop"></p>
                   <p data-l10n="drive.loopHelp">L’anello ideale usa le circonferenze primitive complanari. La scelta della catena richiede la verifica del percorso reale.</p>
+                </details>
+                <details id="plan-chainline" class="board-metrics-detail" hidden>
+                  <summary data-l10n="planChainline.title">Linea catena in pianta</summary>
+                  <div class="plan-chainline-controls">
+                    <label data-l10n="planChainline.reference">Riferimento
+                      <select id="plan-chainline-mode">
+                        <option value="active" data-l10n="planChainline.active">Marcia attiva</option>
+                        <option value="mean" data-l10n="planChainline.mean">Media delle linee catena</option>
+                      </select>
+                    </label>
+                    <label class="choice">
+                      <input id="plan-chainline-show" type="checkbox"> <span data-l10n="planChainline.show">Mostra quote nel disegno</span>
+                    </label>
+                  </div>
+                  <dl class="metrics">
+                    <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
+                    <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
+                    <div><dt data-l10n="planChainline.offset">Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
+                  </dl>
+                  <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
                 </details>
                 <details id="drivetrain-gears" class="advanced-controls">
                   <summary data-l10n="drive.table">Tabella rapporti e sviluppo</summary>
@@ -532,7 +573,7 @@
         <div class="board-header">
           <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
             <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
-            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Pianta carro</button>
+            <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi orizzontali</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
@@ -540,6 +581,9 @@
             <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
             <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
+            <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
+            <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
+            <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
             <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
             <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
@@ -555,7 +599,7 @@
             <button id="drawing-lock-scale" type="button" aria-pressed="false" disabled data-l10n="drawing.lockScale">Blocca scala vista</button>
           </div>
           <output id="drawing-view-scale" aria-label="Scala della vista" data-l10n-aria-label="drawing.scale"></output>
-          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Alt + rotella ingrandisce sul puntatore. Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
+          <p id="drawing-view-help" data-l10n="drawing.zoomHelp">Sul disegno usa + o − per lo zoom, 0 per adattare e le frecce per spostarti.</p>
         </details>
         <details id="drawing-parts" class="drawing-view-tools" hidden>
           <summary data-l10n="drawing.parts">Parti visibili</summary>
@@ -581,30 +625,20 @@
           <p id="drawing-parts-status" role="status"></p>
           <div class="drawing-part-groups"></div>
         </details>
-        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <p id="drawing-gestures" class="drawing-gestures">
+          <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+          <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+        </p>
+        <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
+        <section id="chain-plane-controls" aria-label="Foderi orizzontali" data-l10n-aria-label="frame.chainStays" hidden>
+          <label><input type="checkbox" id="chain-bends-linked" checked> <span data-l10n="frame.mirrorBends">Rispecchia le pieghe sul fodero opposto</span></label>
+          <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
+          <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
+          <div id="chain-plane-readings"></div>
+        </section>
         <div class="board-caption">
           <span id="caption" data-l10n="drawing.waiting">Il disegno sarà disponibile quando il motore di calcolo è pronto.</span>
-          <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
         </div>
-        <section id="drive-grid" class="drive-grid" aria-labelledby="drive-grid-title">
-          <h2 id="drive-grid-title" data-l10n="quickDrive.title">Trasmissione</h2>
-          <button id="attach-drivetrain" type="button" data-drive-attach disabled data-l10n="drive.attach">Aggiungi trasmissione</button>
-          <div data-drive-body hidden>
-            <p class="drive-ratio" data-drive-ratio role="status" aria-live="polite"></p>
-            <div class="drive-bars" data-drive-bars></div>
-            <p class="drive-status" data-drive-status role="status" aria-live="polite"></p>
-            <p id="drivetrain-error" class="dialog-error" role="alert" hidden></p>
-            <details class="advanced-controls drive-dimensions">
-              <summary data-l10n="driveGrid.dimensions">Quote di studio degli elementi attivi</summary>
-              <p data-l10n="driveGrid.dimensionsHelp">Linea catena, spessore, ingombro esterno e bulloni dell’ultima corona e dell’ultimo pignone selezionati. Le posizioni dei denti si cambiano solo nelle griglie.</p>
-              <fieldset id="drive-dimension-fields" class="drive-dimension-fields" disabled>
-                <div id="drivetrain-chainrings" data-drivetrain-part="crankset"><div class="drivetrain-rows"></div></div>
-                <div id="drivetrain-cassette" data-drivetrain-part="cassette"><div class="drivetrain-rows"></div></div>
-              </fieldset>
-            </details>
-            <button type="button" data-drive-more data-l10n="driveGrid.more">Pedivelle, deragliatori, pedali e altre regolazioni</button>
-          </div>
-        </section>
         <dl class="metrics">
           <div><dt data-l10n="metrics.wheelbase">Interasse proiettato</dt><dd id="wheelbase">—</dd></div>
           <div><dt data-l10n="geometry.field.bb_drop">BB drop</dt><dd id="drop">—</dd></div>
@@ -613,26 +647,6 @@
           <div><dt data-l10n="metrics.rearHorizontal">Carro orizzontale</dt><dd id="rear-horizontal">—</dd></div>
           <div><dt data-l10n="metrics.bbHeight">Altezza BB da terra</dt><dd id="bb-height">—</dd></div>
         </dl>
-        <details id="plan-chainline" class="board-metrics-detail" hidden>
-          <summary data-l10n="planChainline.title">Linea catena in pianta</summary>
-          <div class="plan-chainline-controls">
-            <label data-l10n="planChainline.reference">Riferimento
-              <select id="plan-chainline-mode">
-                <option value="active" data-l10n="planChainline.active">Marcia attiva</option>
-                <option value="mean" data-l10n="planChainline.mean">Media delle linee catena</option>
-              </select>
-            </label>
-            <label class="choice">
-              <input id="plan-chainline-show" type="checkbox"> <span data-l10n="planChainline.show">Mostra quote nel disegno</span>
-            </label>
-          </div>
-          <dl class="metrics">
-            <div><dt id="plan-chainline-front-label">Corona attiva</dt><dd id="plan-chainline-front">—</dd></div>
-            <div><dt id="plan-chainline-rear-label">Pignone attivo</dt><dd id="plan-chainline-rear">—</dd></div>
-            <div><dt data-l10n="planChainline.offset">Scarto anteriore − posteriore</dt><dd id="plan-chainline-offset">—</dd></div>
-          </dl>
-          <p id="plan-chainline-help">Distanze dal piano mediano verso il lato trasmissione.</p>
-        </details>
         <details id="ground-metrics" class="board-metrics-detail">
           <summary data-l10n="metrics.ground">Quote a terra</summary>
           <dl class="metrics">
@@ -644,8 +658,6 @@
           </dl>
           <p data-l10n="metrics.groundHelp">Quote nel riferimento della tangente ai due pneumatici. Le distanze dagli assi al BB sono parallele al suolo. L’angolo sterzo è riferito al suolo.</p>
           <p data-l10n="metrics.groundDefinitions">L’avancorsa è positiva se l’asse sterzo incontra il suolo davanti al contatto anteriore. Lo scavalco misura l’altezza dell’apice della sezione a metà del tubo orizzontale.</p>
-          <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
-          <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
         </details>
       </section>
     </div>
@@ -676,6 +688,7 @@
       <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <form id="drive-placement" hidden></form>
   <form id="rider-fields" hidden></form>
   <form id="rider-profile-form" hidden novalidate></form>
   <section id="rider-panel" class="rider-panel" aria-labelledby="rider-panel-title">
@@ -705,9 +718,10 @@
       <p id="rider-profile-frame-note" hidden data-l10n="riderProfile.frameNote">Il progetto è solo telaio: il salvataggio lo trasforma in un assieme con ruote generiche. Non vengono aggiunti sella, cockpit o trasmissione.</p>
       <p id="rider-profile-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
-        <button id="rider-profile-revert" type="button" disabled data-l10n="riderProfile.revert">Annulla modifiche</button>
-        <button id="rider-profile-save" class="primary" type="submit" form="rider-profile-form" disabled data-l10n="riderProfile.save">Salva profilo</button>
+        <button id="rider-profile-revert" aria-describedby="rider-profile-changes-hint" type="button" disabled data-l10n="riderProfile.revert">Annulla modifiche</button>
+        <button id="rider-profile-save" aria-describedby="rider-profile-changes-hint" class="primary" type="submit" form="rider-profile-form" disabled data-l10n="riderProfile.save">Salva profilo</button>
       </div>
+      <small id="rider-profile-changes-hint" data-l10n="equipmentPanel.profileChanges">Modifica il profilo per attivare questi comandi.</small>
       <p id="rider-profile-status" role="status"></p>
     </section>
     <div class="actions">
@@ -749,7 +763,11 @@
             <button id="rider-play" type="button" data-l10n="rider.play">Riproduci un giro</button>
             <button id="rider-cycle-export" type="button" data-l10n="rider.cycleExport">Scarica giro JSON</button>
           </div>
-          <svg id="rider-plot" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
+          <p id="rider-gestures" class="drawing-gestures">
+            <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+            <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+          </p>
+          <svg id="rider-plot" tabindex="0" aria-describedby="rider-gestures" role="img" aria-label="Manichino sulla bici in vista laterale" data-l10n-aria-label="rider.plot"></svg>
           <p class="rider-legend"><span data-l10n="rider.legendRight">Destra · linea continua</span><span data-l10n="rider.legendLeft">Sinistra · tratteggio</span></p>
           <dl id="rider-metrics"></dl>
           <p id="rider-cycle"></p>
@@ -775,8 +793,8 @@
     <div class="actions">
       <button id="rider-close" type="button" data-l10n="common.close">Chiudi</button>
       <button id="rider-remove" type="button" hidden data-l10n="rider.remove">Rimuovi impostazioni</button>
-      <button id="rider-download" type="button" disabled data-l10n="rider.download">Scarica studio</button>
-      <button id="rider-save" class="primary" type="button" disabled data-l10n="rider.save">Salva nel progetto</button>
+      <button id="rider-download" aria-describedby="rider-status rider-error" type="button" disabled data-l10n="rider.download">Scarica studio</button>
+      <button id="rider-save" aria-describedby="rider-status rider-error" class="primary" type="button" disabled data-l10n="rider.save">Salva nel progetto</button>
     </div>
     </dialog>
     <section id="rider-shoes" class="group" aria-labelledby="rider-shoes-title">
@@ -798,8 +816,8 @@
         <p id="rider-mass-item-status"></p>
         <div class="actions">
           <button id="rider-mass-add" type="button" disabled data-l10n="rider.mass.add">Aggiungi massa del ciclista</button>
-          <button id="rider-mass-edit" type="button" disabled data-l10n="mass.edit">Modifica dati</button>
-          <button id="rider-mass-remove" type="button" disabled data-l10n="mass.remove">Rimuovi elemento</button>
+          <button id="rider-mass-edit" aria-describedby="rider-mass-item-status" type="button" disabled data-l10n="mass.edit">Modifica dati</button>
+          <button id="rider-mass-remove" aria-describedby="rider-mass-item-status" type="button" disabled data-l10n="mass.remove">Rimuovi elemento</button>
         </div>
       </div>
       <p id="rider-mass-error" class="dialog-error" hidden></p>
@@ -1164,7 +1182,7 @@
             </div>
           </fieldset>
         </details>
-        <button id="boss-access-run" type="button" data-l10n="bossAccess.run">Calcola accesso</button>
+        <button id="boss-access-run" aria-describedby="boss-access-unavailable" type="button" data-l10n="bossAccess.run">Calcola accesso</button>
       </fieldset>
       <p id="boss-access-status" role="status"></p>
       <p id="boss-access-error" role="alert" class="dialog-error" hidden></p>
@@ -1177,7 +1195,7 @@
         <button id="cable-route-new" type="button" disabled data-l10n="cables.route.add">Aggiungi percorso</button>
       </div>
       <ul id="cable-list"></ul>
-      <button id="cable-steering-open" type="button" disabled data-l10n="cableStudy.open">Studia sterzata guaine</button>
+      <button id="cable-steering-open" aria-describedby="cable-steering-unavailable" type="button" disabled data-l10n="cableStudy.open">Studia sterzata guaine</button>
       <p id="cable-steering-unavailable" data-l10n="cableStudy.unavailable">Aggiungi un percorso con almeno un punto libero per studiare la sterzata.</p>
     </details>
     <h3 data-l10n="fender.group">Parafanghi</h3>
@@ -1493,6 +1511,15 @@
         </div>
       </details>
       <div class="actions"><button id="longtail-close" type="button" data-l10n="common.close">Chiudi</button></div>
+    </form>
+  </dialog>
+  <dialog id="front-cargo-dialog" aria-labelledby="front-cargo-title">
+    <form method="dialog"><h2 id="front-cargo-title"></h2>
+      <div id="front-cargo-fields" class="front-cargo-form"></div>
+      <p data-l10n="cargo.cad"></p>
+      <p id="front-cargo-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions"><button type="submit" id="front-cargo-apply" data-l10n="special.catalog.apply"></button>
+      <button type="button" id="front-cargo-cancel" data-l10n="common.cancel"></button></div>
     </form>
   </dialog>
   <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
@@ -1922,6 +1949,7 @@
           <details><summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary><div class="input-grid" data-longtail-geometry></div></details>
           <details><summary data-l10n="longtail.load">Inviluppo di carico (facoltativo)</summary><div class="input-grid" data-longtail-load></div></details>
         </section>
+        <section id="bike-wizard-cargo" class="front-cargo-form" hidden></section>
         <p id="bike-wizard-special" class="wizard-note" hidden></p>
         <label for="bike-wizard-name" data-l10n="project.name">Nome del progetto</label>
         <input id="bike-wizard-name" maxlength="120" type="text">
@@ -2477,7 +2505,11 @@
     <section id="sheet-result" aria-labelledby="sheet-result-title" hidden>
       <h3 id="sheet-result-title" tabindex="-1" data-l10n="sheet.preview">Anteprima tavola</h3>
       <p id="sheet-measures"></p>
-      <div id="sheet-preview"></div>
+      <p id="sheet-gestures" class="drawing-gestures">
+        <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
+        <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
+      </p>
+      <div id="sheet-preview" tabindex="0" role="group" aria-labelledby="sheet-result-title" aria-describedby="sheet-gestures"></div>
       <details id="sheet-image" class="advanced-controls">
         <summary data-l10n="sheet.image">Immagine della tavola</summary>
         <div class="input-grid">
@@ -2500,7 +2532,7 @@
       <button id="sheet-pdf-add-current" type="button" disabled data-l10n="sheet.addCurrent">Aggiungi la tavola corrente</button>
       <label for="sheet-pdf-view" data-l10n="sheet.importView">Vista dei progetti aggiunti</label>
       <select id="sheet-pdf-view">
-        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Pianta carro</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
+        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
       </select>
       <label for="sheet-pdf-files" data-l10n="sheet.addFiles">Aggiungi progetti JSON</label>
       <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
@@ -2827,7 +2859,7 @@
     <form>
       <h2 id="preferences-heading" data-l10n="preferences.title">Preferenze di Studio</h2>
       <p data-l10n="preferences.scope">Si applicano a questo browser. Il file della bici rimane uguale.</p>
-      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Pianta carro</option></select></label>
+      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option></select></label>
       <label data-l10n="preferences.uiLanguage">Lingua dell’interfaccia<select id="preferences-ui-language"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="pt" lang="pt-PT">Português (Portugal)</option></select></label>
       <p data-l10n="preferences.languageHelp">Scegli la lingua di Studio. Il cartiglio ha un’impostazione separata.</p>
       <label class="choice" data-l10n="preferences.canvasGrid"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>

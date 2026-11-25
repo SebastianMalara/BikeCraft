@@ -96,6 +96,7 @@ else
   echo "Skipped SolidCraft web smoke: SolidCraft CLI unavailable." | tee "$logs/solidcraft-web.log"
 fi
 verify drivetrain-grid "$node_bin" scripts/studio_drivetrain_grid_smoke.cjs
+verify mounted-panels "$node_bin" scripts/studio_mounted_panels_smoke.cjs
 verify tandem-front "$node_bin" scripts/studio_tandem_front_frame_smoke.cjs
 verify freecad-studio "$node_bin" scripts/studio_freecad_smoke.cjs
 verify rear-review "$node_bin" scripts/studio_rear_review_smoke.cjs

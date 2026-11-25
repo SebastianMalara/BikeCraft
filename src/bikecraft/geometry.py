@@ -75,6 +75,21 @@ def top_seat_joint(spec: FrameSpec):
     return sub(cap, scale(unit(tangent), spec.seat_joint_inset))
 
 
+def follow_cargo_clamp(geometry, previous=None):
+    if not (geometry.get('front_cargo') or geometry.get('longtail')):
+        return
+    limit = 1 - geometry['seat_joint_inset'] / geometry['seat_length']
+    for key, stay in ((geometry.get('rear_triangle') or {}).get('stays') or {}).items():
+        host = stay.get('start_host')
+        if key.startswith('seat_') and host and host['tube'] == 'seat_tube':
+            host['fraction'] = min(host['fraction'], limit)
+    old = 1 - previous['seat_joint_inset'] / previous['seat_length'] if previous else None
+    for member in (geometry.get('topology') or {}).get('extra_tubes', []):
+        for end in (member['start'], member['end']):
+            if end['tube'] == 'seat_tube' and (end['fraction'] > limit or old is not None and abs(end['fraction'] - old) < 1e-9):
+                end['fraction'] = limit
+
+
 def reserve_seat_stays(spec):
     rear = spec.rear_triangle
     if not rear or not spec.seat_joint_inset or (spec.topology and spec.topology.omit_seat_tube):

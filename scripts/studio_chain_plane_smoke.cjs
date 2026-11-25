@@ -1,0 +1,183 @@
+// Exercise the same chainstay drawing transactions on the static and Python hosts.
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const {chromium} = require("playwright");
+
+const url = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
+const output = process.env.BIKECRAFT_UX_ARTIFACTS || "/tmp/bikecraft-chain-plane";
+const fixture = require("../tests/fixtures/rear_clearance_assumed_29.json");
+const config = preview => preview.document.frame.geometry.rear_triangle;
+
+async function exercise(browser,width,height) {
+  const context = await browser.newContext({viewport:{width,height}, locale:"it-IT",
+    hasTouch:width===390, deviceScaleFactor:Math.ceil(1650/width)});
+  const page = await context.newPage();
+  page.on("dialog", d => d.accept());
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  const folder = path.join(output,String(width));
+  await fs.mkdir(folder,{recursive:true});
+  let sequence = 0;
+  const shot = label => page.screenshot({path:path.join(folder,String(++sequence).padStart(2,"0")+"-"+label+".png")});
+  const ready = () => page.waitForFunction(() => !document.querySelector("#save").disabled);
+  const preview = () => page.evaluate(() => window.chainPreview);
+  const change = async fn => {
+    const revision = await page.evaluate(() => window.chainRevision);
+    await fn();
+    await page.waitForFunction(old => window.chainRevision > old,revision);
+    await ready();
+  };
+  const open = doc => change(() => page.locator("#file").setInputFiles({
+    name:"chain-plane.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(doc))}));
+  const member = page.locator('#drawing [data-rear-part="chain_drive"]');
+  const bend = page.locator('#drawing [data-drag="bend:chainstay_drive:0"]');
+  const card = page.locator("#drawing-tube-card");
+  try {
+    await page.addInitScript(() => document.addEventListener("bikecraft:preview", e => {
+      window.chainPreview=e.detail;
+      window.chainRevision=(window.chainRevision||0)+1;
+    }));
+    await page.goto(url);
+    await ready();
+    await shot("inizio");
+    const banner=page.locator("#static-demo-banner button");
+    if (await banner.isVisible()) {await banner.click();await shot("edizione");}
+    await open(fixture);
+    await shot("assieme");
+    await change(() => page.locator('[data-view="top"]').click());
+    await member.scrollIntoViewIfNeeded();
+    const initial = await preview();
+    assert.ok(await page.locator("#chain-bends-linked").isChecked());
+    assert.equal(await page.locator('#drawing [data-chainring-envelope="outer"]').count(),1);
+    await shot("piano");
+    await member.press("Enter");
+    await card.locator("[data-bend-add]").waitFor();
+    await shot("azioni");
+    await change(() => card.locator("[data-bend-add]").click());
+    await bend.scrollIntoViewIfNeeded();
+    await shot("prima-piega");
+    await member.press("Enter");
+    await change(() => card.locator("[data-bend-add]").click());
+    const baseline=await preview();
+    for (const side of ["drive","left"]) {
+      const memberId = "chainstay_"+side;
+      const part = baseline.editable_parts[memberId];
+      for (const index of [0,1]) {
+        const id = "bend:"+memberId+":"+index;
+        assert.ok(part.nodes.includes(id));
+        assert.ok(baseline.drawing_nodes[id].drivers.every(key => part.dimensions.includes(key)));
+      }
+    }
+    const before=config(baseline).stays.chain_drive.bends;
+    assert.equal(before.length,2);
+    assert.ok(before[0].offset_y_mm*before[1].offset_y_mm<0);
+    assert.equal(before[0].offset_z_mm,0);
+    await bend.scrollIntoViewIfNeeded();
+    const readings=page.locator('#chain-plane-readings [data-stay-reading="chain_drive"]');
+    const summary=await readings.textContent();
+    await shot("curva-s");
+    if (width === 1366) {
+      const svg = page.locator("#drawing > svg");
+      const fit = await svg.getAttribute("viewBox");
+      await bend.hover();
+      await page.keyboard.down("Alt");
+      await page.mouse.wheel(0,-120);
+      await page.waitForFunction(box => document.querySelector("#drawing > svg").getAttribute("viewBox") !== box, fit);
+      const zoom = await svg.getAttribute("viewBox");
+      await shot("zoom-alt");
+      await bend.hover();
+      const bounds = await bend.boundingBox();
+      await page.mouse.down();
+      await page.mouse.move(bounds.x + bounds.width/2 + 18, bounds.y + bounds.height/2 + 12, {steps:3});
+      await page.mouse.up();
+      await page.keyboard.up("Alt");
+      assert.notEqual(await svg.getAttribute("viewBox"),zoom);
+      assert.deepEqual((await preview()).document,baseline.document);
+      await shot("pan-alt");
+      await page.locator("#drawing").press("0");
+      await bend.scrollIntoViewIfNeeded();
+    }
+    const point=await bend.evaluate(e=>{
+      const center=new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value).matrixTransform(e.getScreenCTM());
+      return {x:center.x,y:center.y,scale:e.getScreenCTM().a};
+    });
+    const touch=width===390 ? await context.newCDPSession(page) : null;
+    const gesture=(type,x,y)=>touch.send("Input.dispatchTouchEvent",{type,
+      touchPoints:type==="touchEnd"?[]:[{x,y,radiusX:2,radiusY:2}]});
+    if(touch) await gesture("touchStart",point.x,point.y);
+    else {await page.mouse.move(point.x,point.y);await page.mouse.down();}
+    for(const step of [1,2]) {
+      const x=point.x+step*3*point.scale, y=point.y+step*4*point.scale;
+      const prior=await readings.textContent();
+      if(touch) await gesture("touchMove",x,y);
+      else await page.mouse.move(x,y);
+      await page.waitForFunction(old=>document.querySelector('[data-stay-reading="chain_drive"]').textContent!==old,prior);
+      if (touch) {
+        const tip = await page.locator("#drawing-handle-values").boundingBox();
+        const stay = await member.boundingBox();
+        assert.ok(tip && (tip.y + tip.height < stay.y || tip.y > stay.y + stay.height));
+      }
+      await shot("trascina-"+step);
+    }
+    await change(()=>touch ? gesture("touchEnd") : page.mouse.up());
+    const moved=await preview();
+    assert.equal(moved.chain_bends_matched,true);
+    assert.notDeepEqual(config(moved),config(baseline));
+    assert.notEqual(await readings.textContent(),summary);
+    await shot("rilascio");
+    await change(()=>page.locator("#undo-edit").press("Enter"));
+    assert.deepEqual(config(await preview()),config(baseline));
+    await shot("annulla");
+    await change(()=>page.locator("#redo-edit").press("Enter"));
+    await shot("ripeti");
+    await page.locator("#chain-bends-linked").uncheck();
+    await shot("sganciati");
+    await change(()=>bend.press("ArrowUp"));
+    const solo=await preview();
+    assert.equal(solo.chain_bends_matched,false);
+    assert.deepEqual(config(solo).stays.chain_left,config(moved).stays.chain_left);
+    assert.notDeepEqual(config(solo).stays.chain_drive,config(moved).stays.chain_drive);
+    await shot("tastiera");
+    const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
+    const saved=JSON.parse(await fs.readFile(await download.path(),"utf8"));
+    assert.deepEqual(saved,solo.document);
+    await fs.writeFile(path.join(folder,"carro.json"),JSON.stringify(saved,null,2));
+    await open(saved);
+    await shot("riaperto");
+    assert.deepEqual(config(await preview()),config(solo));
+    assert.equal(await page.locator("#chain-bends-linked").isChecked(),false);
+    await member.press("Enter");
+    await shot("rimozione");
+    await change(()=>card.locator('[data-bend-remove="0"]').click());
+    assert.equal(config(await preview()).stays.chain_drive.bends.length,1);
+    await shot("rimossa");
+    const panel=page.locator("#panel-chain-stays");
+    if (!(await panel.evaluate(el=>el.open))) await panel.locator(":scope > summary").press("Enter");
+    await shot("scheda-fodero");
+    await page.locator("#chain-stay-bends > summary").press("Enter");
+    const radius=page.locator('#chain-stay-bends [data-rear-value="radius_mm"]').first();
+    assert.equal(Number(await radius.inputValue()),80);
+    await radius.fill("2");
+    await page.locator("#chain-stay-bends button").press("Enter");
+    await page.locator("#chain-stay-bends [role=alert]").filter({hasText:/.+/}).waitFor();
+    await shot("raggio-non-valido");
+    await radius.fill("90");
+    await change(()=>page.locator("#chain-stay-bends button").press("Enter"));
+    assert.equal(config(await preview()).stays.chain_drive.bends[0].radius_mm,90);
+    await shot("raggio-corretto");
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    const result=({rear_triangle:r})=>({length:r.stays.chain_drive.length_mm,
+      gaps:r.clearance.rows.filter(v=>v.stay_id==="chain_drive" && ["rear_tire","chainring_0_outer"].includes(v.target_id))
+        .map(v=>[v.target_id,v.lower_mm,v.upper_mm])});
+    await fs.writeFile(path.join(folder,"misure.json"),JSON.stringify({initial:result(initial),saved:result(solo)},null,2));
+    console.log(width+" × "+height+" passed");
+  } finally {await context.close();}
+}
+
+(async()=>{
+  const browser=await chromium.launch();
+  try {for(const [w,h] of [[1366,768],[390,844]]) await exercise(browser,w,h);}
+  finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

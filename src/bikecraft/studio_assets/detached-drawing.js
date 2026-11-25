@@ -1,3 +1,4 @@
+import {bindDrawingView} from "./drawing-view.js";
 import {bindMessage, text} from './i18n.js';
 
 // Keep generated drawing primitives and local fragment references only.
@@ -30,8 +31,13 @@ export function cloneSafeSvg(svg) {
 export function bindDetachedDrawing({entry, status, drawing}) {
   let detached = null;
   let scheduled = false;
+  let camera;
+  let sourceBox;
 
   function closed() {
+    camera?.disconnect();
+    camera = undefined;
+    sourceBox = undefined;
     detached = null;
     bindMessage(entry, 'detached.open');
     bindMessage(status, 'detached.closed');
@@ -48,11 +54,16 @@ export function bindDetachedDrawing({entry, status, drawing}) {
       detached.document.querySelector('#detached-heading').textContent = text('detached.title');
       detached.document.querySelector('#detached-help').textContent = text('detached.help');
       detached.document.querySelector('#detached-close').textContent = text('common.close');
+      for (const hint of detached.document.querySelectorAll('.drawing-gestures [data-l10n]'))
+        hint.textContent = text(hint.dataset.l10n);
       target.dataset.projection = drawing.dataset.projection || '';
       const svg = drawing.querySelector('svg');
       if (!svg) { target.replaceChildren(); return; }
       const copy = cloneSafeSvg(svg);
       target.replaceChildren(copy);
+      const box = copy.getAttribute('viewBox');
+      camera.render(target.dataset.projection, sourceBox !== box);
+      sourceBox = box;
     } catch {
       // A navigated window may no longer be same-origin. Never send it data.
       closed();
@@ -85,7 +96,11 @@ export function bindDetachedDrawing({entry, status, drawing}) {
       const close = doc.createElement('button'); close.type = 'button'; close.id = 'detached-close';
       close.addEventListener('click', () => child.close());
       const canvas = doc.createElement('main'); canvas.id = 'drawing';
-      doc.body.append(heading, help, close, canvas);
+      const gestures = doc.importNode(document.getElementById('drawing-gestures'), true);
+      canvas.tabIndex = 0;
+      canvas.setAttribute('aria-describedby', gestures.id);
+      doc.body.append(heading, help, close, gestures, canvas);
+      camera = bindDrawingView(canvas);
       detached = child;
       child.addEventListener('pagehide', () => { if (detached === child) closed(); }, {once:true});
       bindMessage(entry, 'detached.show');

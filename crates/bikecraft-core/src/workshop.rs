@@ -152,10 +152,10 @@ fn fixture(
     }
     // Tail fixture datums use the same resolved centreline endpoints as CAD and
     // the drawing, including the support attachments on the declared stays.
-    if spec.longtail.is_some() {
+    if spec.longtail.is_some() || spec.front_cargo.is_some() {
         for tube in frame["extra_tubes"].as_array().into_iter().flatten() {
             let id = tube["id"].as_str().expect("resolved member id");
-            if !id.starts_with("longtail-") {
+            if spec.front_cargo.is_none() && !id.starts_with("longtail-") {
                 continue;
             }
             for end in ["start", "end"] {

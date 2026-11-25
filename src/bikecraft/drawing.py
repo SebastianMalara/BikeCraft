@@ -24,7 +24,7 @@ def _radial_outline(profile):
 
 
 def _convex_hull(vertices):
-    points = sorted(set(vertices))
+    points = sorted({(round(x, 9), round(y, 9)) for x, y in vertices})
 
     def half(sequence):
         hull = []
@@ -99,13 +99,23 @@ def draw_assembly(document, view="side", *, resolved=None):
 
 def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None, cargo=None):
     geometry = geometry if geometry is not None else solve(spec)
-    if geometry['coordinates'] == 'BB origin; X forward, Y left, Z up; millimetres':
+    pitch = None
+    if view == "top":
+        stays = (geometry.get("rear_triangle") or {}).get("stays")
+        if stays:
+            chords = [sub(stays[role]["end_mm"], stays[role]["start_mm"]) for role in ("chain_left", "chain_drive")]
+            chord = add(*chords)
+        else:
+            path = geometry["chainstay_paths"]["Left"]["points"]
+            chord = sub(path[-1], path[0])
+        pitch = math.degrees(math.atan2(chord[2], -chord[0]))
+    if pitch is not None or geometry['coordinates'] == 'BB origin; X forward, Y left, Z up; millimetres':
         from ._reference_geometry import ground_scene
         geometry, mounted = ground_scene(geometry, dict(wheels=wheels, front_end=front_end,
             seating=seating, drivetrain=drivetrain, brakes=brakes, accessories=accessories,
-            fenders=fenders, pump=pump, rack=rack, cables=cables, cargo=cargo))
-        return draw_frame(spec, view, geometry=geometry,
-                          **{key:value for key,value in mounted.items() if key != 'geometry'})
+            fenders=fenders, pump=pump, rack=rack, cables=cables, cargo=cargo), pitch=pitch)
+        wheels, front_end, seating, drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo = (
+            mounted[k] for k in ("wheels","front_end","seating","drivetrain","brakes","accessories","fenders","pump","rack","cables","cargo"))
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
@@ -573,8 +583,19 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                           f'height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/>')
             markup.append("</g>")
         markup.append('<g data-view-part="bb_shell">')
-        polyline([[0, -spec.bb_width/2, 0], [0, spec.bb_width/2, 0]], "#24392d", spec.bb_od)
+        markup.append(f'<rect x="{-spec.bb_od/2:.3f}" y="{-spec.bb_width/2:.3f}" width="{spec.bb_od:.3f}" height="{spec.bb_width:.3f}" fill="#24392d"/>')
         markup.append("</g>")
+        if drivetrain:
+            envelopes = {e["id"]: e for e in drivetrain.get("sprocket_outer_envelopes", [])}
+            for gear in drivetrain["primitives"]:
+                if gear["kind"] != "annulus" or not gear["id"].startswith("chainring_"):
+                    continue
+                outer = envelopes.get(gear["id"]+"_outer")
+                radius = outer["radius_mm"] if outer else gear["outer_radius_mm"]
+                x, y, _ = gear["center_mm"]
+                width_mm = gear["thickness_mm"]
+                basis = "outer" if outer else "pitch"
+                markup.append(f'<rect data-chainring-envelope="{basis}" x="{x-radius:.3f}" y="{-y-width_mm/2:.3f}" width="{2*radius:.3f}" height="{width_mm:.3f}" fill="#ac7141" fill-opacity=".45" stroke="#88562f" stroke-width=".7"/>')
         rear_extents = []
         if rear_triangle:
             rear_extents = rear_projection()
@@ -604,7 +625,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         from .cable_drawing import schedule
         bounds = schedule(markup, cables, bounds)
     box = " ".join(f"{n:.3f}" for n in bounds)
-    title = "Profilo del telaio" if view == "side" else "Carro in pianta"
+    title = "Profilo del telaio" if view == "side" else "Piano foderi orizzontali"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'
             f'<title>{title} · {escape(spec.name)}</title>'
             '<defs><pattern id="bike-grid" width="25" height="25" patternUnits="userSpaceOnUse">'

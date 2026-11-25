@@ -152,6 +152,11 @@ def solve(spec: FrameSpec):
         else:
             stay = proxies['seatstays'][side]
             clearances.append(clearance(stay['start'],sub(stay['end'],stay['start']),stay['od']))
+    if spec.topology and (spec.front_cargo or spec.longtail):
+        for member, solved in zip(spec.topology.extra_tubes, result.get('extra_tubes', [])):
+            for end, other in [('start','end'), ('end','start')]:
+                if getattr(member, end).tube == 'seat_tube':
+                    clearances.append(clearance(solved[end], sub(solved[other],solved[end]), solved['diameter_mm']))
     free = min(clearances)
     result['seat_clamp'] = {'clearance_mm':free, 'minimum_mm':15., 'insufficient':free < 15}
     result['ground_points'] = {key: [ground_xz(p)[0], p[1], ground_xz(p)[1]]
@@ -159,10 +164,10 @@ def solve(spec: FrameSpec):
     return result
 
 
-def ground_scene(geometry, assembly=None):
+def ground_scene(geometry, assembly=None, *, pitch=None):
     """Independent reference projection for the browser parity fixtures."""
     import json
-    pitch = geometry['ground_pitch_deg']
+    pitch = geometry['ground_pitch_deg'] if pitch is None else pitch
     sine, cosine = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
 
     def rotate(v):
@@ -209,10 +214,12 @@ def ground_scene(geometry, assembly=None):
     # in a component and its primitive inventory have independent placements.
     placed = json.loads(json.dumps(geometry))
     spatial(placed)
-    placed['points'] = placed['ground_points']
+    placed['points'] = {key: rotate(point) for key, point in geometry['points'].items()}
     placed['coordinates'] = 'BB origin; X horizontal forward, Y left, Z vertical; millimetres'
     if rear := placed.get('rear_triangle'):
-        rear['dropouts'].update(plate_x_axis=rotate([1,0,0]),plate_z_axis=rotate([0,0,1]))
+        axes = geometry['rear_triangle']['dropouts']
+        rear['dropouts'].update(plate_x_axis=rotate(axes.get('plate_x_axis', [1,0,0])),
+                               plate_z_axis=rotate(axes.get('plate_z_axis', [0,0,1])))
     if assembly:
         assembly = json.loads(json.dumps(assembly))
         assembly['geometry'] = placed

@@ -1,3 +1,4 @@
+import {bindDrawingView} from "./drawing-view.js";
 import {number, plural, text} from "./i18n.js";
 import {imageTypes} from "./drawing-export.js";
 
@@ -10,6 +11,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   const status = $("#sheet-status");
   const output = $("#sheet-result");
   const preview = $("#sheet-preview");
+  const previewView = bindDrawingView(preview);
   const calculate = $("#sheet-calculate");
   const save = $("#sheet-download");
   const savePdf = $("#sheet-download-pdf");
@@ -208,6 +210,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
         : text("sheet.ready");
       preview.innerHTML = result.svg; // The shared renderer escapes project and title text.
       output.hidden = false;
+      previewView.render("sheet", true);
       $("#sheet-result-title").focus();
     } catch (error) {
       if (!active(session) || request !== ticket) return;

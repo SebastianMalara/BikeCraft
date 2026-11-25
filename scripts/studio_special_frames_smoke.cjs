@@ -30,6 +30,12 @@ async function exercise(page,label){
   await page.waitForFunction(()=>document.querySelector('#panel-topology').classList.contains('palette-front'));
  };
  const changed=async n=>{await page.waitForFunction(n=>window.specialQA.sequence>n,n);await page.locator('#save:enabled').waitFor();};
+ const changedType=async n=>{
+  await page.waitForFunction(n=>window.specialQA.sequence>n||document.querySelector('#frame-type-confirm')?.open,n);
+  const confirm=page.locator('#frame-type-confirm[open]');
+  if(await confirm.count())await activate(confirm.locator('[value="apply"]'));
+  await changed(n);
+ };
  const next=async step=>{await activate(page.locator('#bike-wizard-next'));await page.locator('#bike-wizard-'+step).waitFor({state:'visible'});};
  const catalog=await page.evaluate(async()=>{const p=await(await fetch('/api/project')).json();return(await fetch('/api/special-frame-catalog',{method:'POST',headers:{'Content-Type':'application/json','X-BikeCraft-Token':p.token},body:'{}'})).json();});
  for(const family of catalog.families.filter(f=>f.apply))for(const variant of family.variants){
@@ -39,18 +45,23 @@ async function exercise(page,label){
   if(family.capabilities.supports_rider){await next('rider');await next('posture');}
   await next('review');const beforeWizard=(await read()).sequence;
   await activate(page.locator('#bike-wizard-confirm'));await page.locator('#bike-wizard').waitFor({state:'hidden'});await changed(beforeWizard);
-  if(family.id!=='longtail'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
+  if(family.id==='tandem'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
   const wizard=(await read()).document;
   await openTopology();const selectionBefore=await read();await choose(page.locator(`[data-special-variant="${family.id}"]`),variant);
   await page.locator('#save:enabled').waitFor();assert.equal((await read()).sequence,selectionBefore.sequence,'Selecting a special variant makes no project transaction');
   const before=(await read()).sequence;
-  await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));await changed(before);
+  await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));
+  if(family.cargo_presets){
+    await page.waitForFunction(()=>!!document.querySelector('#front-cargo-fields-wheelbase_mm').value);
+    await activate(page.locator('#front-cargo-apply'));
+  }
+  await changedType(before);
   const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
   const svg=await page.locator('#drawing').innerHTML();
   if(family.id==='tandem'){assert.ok(await page.locator('#drawing [data-special-member]').count()>10);assert.ok(await page.locator('#attach-drivetrain').isDisabled());}
-  if(family.id==='long_john')assert.ok(svg.includes('bakfiets_front_head'));
+  if(family.cargo_presets)assert.ok(svg.includes('steering-rod'));
   if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
-  else {
+  else if(family.id==='tandem') {
     const axles = await page.locator('#drawing [data-special-wheel]').evaluateAll(wheels => wheels.map(w => w.cx.baseVal.value));
     const field = page.locator('#topology-wheelbase');
     await page.locator('[data-for="topology-wheelbase"]:visible').press('Enter');
@@ -72,13 +83,13 @@ async function exercise(page,label){
  // Application is one undo step and can be redone without losing the graph.
  const beforeUndo=(await read()).document;
  await choose(page.locator('[data-special-variant="longtail"]'),'diamond');let n=(await read()).sequence;
- await activate(page.locator('[data-special-apply="longtail"]:enabled'));await changed(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
+ await activate(page.locator('[data-special-apply="longtail"]:enabled'));await changedType(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
  n=(await read()).sequence;await page.locator('#undo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,beforeUndo);
  n=(await read()).sequence;await page.locator('#redo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,afterApply);
  if(label==='desktop'){
-  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805],['long_john','bakfiets','front_offset_x_mm',800]]){
+  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805]]){
    await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');let n=(await read()).sequence;
-   await page.locator(`[data-special-apply="${family}"]`).click();await changed(n);
+   await page.locator(`[data-special-apply="${family}"]`).click();await changedType(n);
    await page.locator(`[data-special-family="${family}"] button`).nth(1).click();
    await page.locator(`#${prefix}-apply-project:enabled`).waitFor();
    const input=page.locator(`#${prefix}-dialog label`).filter({has:page.locator(`[data-l10n="special.${prefix}.${key}"]`)}).locator('input');
@@ -92,10 +103,10 @@ async function exercise(page,label){
   const dimensionLocked=structuredClone(initial);dimensionLocked.constraints.locked_fields=['reach'];
   const mounted=JSON.parse(await fs.readFile(path.join(__dirname,'../examples/gravel-seating.json'),'utf8'));
   for(const [name,doc]of[['locked',locked],['dimension-locked',dimensionLocked],['mounted',mounted]]){
-   const file=path.join(artifacts,'refuse-'+name+'.json');await fs.writeFile(file,JSON.stringify(doc));let n=(await read()).sequence;
+   const file=path.join(artifacts,'change-'+name+'.json');await fs.writeFile(file,JSON.stringify(doc));let n=(await read()).sequence;
    await page.locator('#file').setInputFiles(path.resolve(file));await changed(n);const before=(await read()).document;
-   await openTopology();for(const family of catalog.families.filter(f=>f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isDisabled(),name+' refuses '+family.id);
-   assert.deepEqual((await read()).document,before);console.log('PASS UI replacement refusal '+name);
+   await openTopology();for(const family of catalog.families.filter(f=>f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isEnabled(),name+' allows '+family.id);
+   assert.deepEqual((await read()).document,before);console.log('PASS UI replacement available '+name);
   }
  }
  if(label==='desktop'){
