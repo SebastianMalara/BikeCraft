@@ -187,7 +187,10 @@ async function run(browser,width,height,existingContext) {
       if (!await advanced.evaluate(el=>el.open)) await advanced.locator(":scope > summary").press("Enter");
       const selection=page.locator('[data-special-variant="'+family+'"]');
       await selection.selectOption("branched");
-      await next(()=>page.locator('[data-special-apply="'+family+'"]').press("Enter"));
+      await next(async()=>{
+        await page.locator('[data-special-apply="'+family+'"]').press("Enter");
+        if(family==="long_john") await page.locator("#front-cargo-apply:enabled").press("Enter");
+      });
       for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);

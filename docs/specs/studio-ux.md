@@ -1516,3 +1516,7 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 ### Apertura dei risultati in SolidCraft web
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
+
+### Tubi aggiunti dal disegno
+
+Il comando **Aggiungi tubo** resta accanto ai comandi di modifica. Un primo aggancio fissa l’origine dell’anteprima; il secondo conferma il tubo e apre la sua scheda. I controlli di scelta del nodo o di ospite e percentuale sono equivalenti al puntamento e restano utilizzabili con Tab e Invio. La scheda del tubo selezionato contiene il comando di eliminazione; Canc agisce sulla stessa selezione. Il core fornisce le stesse guide e verifica le stesse transazioni nel worker WebAssembly di entrambe le edizioni. [Perimetro degli agganci e semantica di cancellazione](direct-editing.md#aggiunta-ed-eliminazione-dei-tubi-dal-disegno-incremento-d)

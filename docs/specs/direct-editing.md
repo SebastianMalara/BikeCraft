@@ -56,3 +56,23 @@ Per esempio il longherone sinistro del longtail espone entrambi gli angoli del p
 ### Verifica dell’incremento (a)
 
 Test Rust in `bikecraft-presentation::direct_edit`, test della transazione in `tests/test_longtail_project.py` e gesti reali in `scripts/studio_direct_edit_smoke.cjs`. Lo smoke completo esercita mouse e tocco, frecce, annulla/ripeti e riapertura. Apre i sei preset da **Nuovo**, prova le quattro topologie anteriori, il telaio senza obliquo e il longtail ramificato. Controlla anche che gli studi di famiglia mostrino soltanto maniglie riferite al loro documento. L’opzione `--families-only --review` percorre le topologie a 1650 × 962 per la revisione visiva. Con `--families-only --zoom` lo stesso percorso usa Chrome al 200%. Per un nuovo telaio registrare nodi e membri in `geometry.topology` del progetto e aggiungere la sua fixture alla prova dei gesti.
+
+## Aggiunta ed eliminazione dei tubi dal disegno (incremento d)
+
+In modalità di modifica, **Aggiungi tubo** accetta due estremi in successione. Avvicinando il puntatore a una guida si vede l’aggancio; dopo il primo estremo si vede anche il segmento provvisorio. Con il tocco si indica direttamente il punto. Da tastiera si può scegliere un nodo, oppure un membro e la sua percentuale, e confermare ciascun estremo. Esc annulla la scelta in corso. Il core proietta le guide nella stessa posa a terra della vista e conserva gli estremi nel riferimento locale del telaio.
+
+Il tubo compare nella scheda della parte con i dati di fabbricazione. **Modifica nella scheda** porta al membro selezionato in Topologia, dove si cambiano diametro, parete e materiale. Le maniglie dei suoi estremi seguono il contratto della parte. Il tubo nasce in acciaio, tondo diritto, Ø 16 × 0,9 mm oppure Ø 12 × 0,8 mm per un rinforzo sul carro. La stazione rimane associata all’ospite anche dopo una modifica della geometria.
+
+**Elimina tubo** e il tasto Canc operano sulla selezione. Per un membro strutturale Studio chiede conferma e indica i riferimenti che ne dipendono. Il core rifiuta la rimozione di un membro obbligatorio, generato dalla famiglia o ancora referenziato. Per rimuovere un ospite occorre prima spostare o rimuovere i suoi dipendenti. Ogni operazione accettata produce un solo passo in Annulla/Ripristina; una scelta incompleta, un blocco o una giunzione impossibile conserva il progetto precedente.
+
+| Dove | Disponibilità |
+|---|---|
+| Telaio ordinario, aperto, mixte, ramificato e longtail | Laterale e pianta. Agganci su ospiti fisici tondi rettilinei a diametro costante o a conicità lineare supportata, compresi i foderi dichiarati compatibili. Un nodo condiviso richiede una superficie reale sulla quale completare la sgolatura. |
+| Stazione vicina a una testa o su un tubo già sgolato | Il core controlla che l’impronta completa ricada sul materiale disponibile e rifiuta un taglio parziale. |
+| Riferimenti d’asse isolati, tratti curvi, sezioni ovali | Il disegno offre i soli agganci per cui il core può costruire entrambe le sgolature. |
+| Cargo anteriore long-john e wheel-deck | Comando disabilitato. Il modello di fabbricazione dell’editor non risolve gli innesti del rinvio di sterzo. |
+| Studio tandem, altri grafi di studio e vista cockpit | Comando disabilitato quando il disegno non offre la topologia fabbricabile del progetto. |
+
+Il controllo di fabbricazione campiona 720 generatrici. In scheda la lunghezza finita è l’estensione lungo l’asse dopo entrambe le sgolature. La distanza fra i punti d’innesto è una misura distinta. Il documento alimenta disegno, massa, distinta e percorsi di sgolatura, controlli geometrici, SolidCraft e STEP. Le luci e le interferenze riportate sono controlli sugli inviluppi dei componenti modellati. La massa è calcolata dalla geometria e dalla densità nominale del materiale.
+
+La prova dei gesti è in `scripts/studio_drawing_tubes_smoke.cjs`. Le transazioni sono esercitate in `crates/bikecraft-presentation/src/tube_editor.rs`; la riapertura degli output è provata in `tests/test_drawing_tubes_cad.py`.
