@@ -127,6 +127,7 @@
       <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
       <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
     </div>
+    <p id="front-cargo-cad-limit" class="project-feedback" hidden data-l10n="cargo.cad"></p>
     <section id="build-feedback" class="project-feedback" aria-label="Stato generazione 3D" hidden data-l10n-aria-label="build.feedback">
       <p id="build-status" class="build-status" role="status" aria-live="polite" tabindex="-1"></p>
       <div class="actions">
@@ -208,7 +209,7 @@
                   <small id="topology-study-tandem-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Non disponibile in questa edizione di Studio: manca il servizio che valida e salva lo studio.</small>
                 </div>
                 <div class="topology-study">
-                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="topologyStudies.longJohn">Long John · cargo anteriore</button>
+                  <button id="topology-study-longjohn" type="button" disabled aria-describedby="topology-study-longjohn-help topology-study-longjohn-local" data-l10n="cargo.linkage">Long John · cargo anteriore</button>
                   <small id="topology-study-longjohn-help" data-l10n="topologyStudies.longJohnHelp">Cassone davanti al ciclista, secondo asse di sterzo e tirante.</small>
                   <small id="topology-study-longjohn-local" class="topology-study-local" hidden data-l10n="topologyStudies.localOnly">Non disponibile in questa edizione di Studio: manca il servizio che valida e salva lo studio.</small>
                 </div>
@@ -1503,6 +1504,15 @@
       <div class="actions"><button id="longtail-close" type="button" data-l10n="common.close">Chiudi</button></div>
     </form>
   </dialog>
+  <dialog id="front-cargo-dialog" aria-labelledby="front-cargo-title">
+    <form method="dialog"><h2 id="front-cargo-title"></h2>
+      <div id="front-cargo-fields" class="front-cargo-form"></div>
+      <p data-l10n="cargo.cad"></p>
+      <p id="front-cargo-error" role="alert" tabindex="-1" hidden></p>
+      <div class="actions"><button type="submit" id="front-cargo-apply" data-l10n="special.catalog.apply"></button>
+      <button type="button" id="front-cargo-cancel" data-l10n="common.cancel"></button></div>
+    </form>
+  </dialog>
   <dialog id="bakfiets-dialog" aria-labelledby="bakfiets-title">
     <form>
       <h2 id="bakfiets-title" data-l10n="bakfiets.title">Studio cargo a passo lungo</h2>
@@ -1930,6 +1940,7 @@
           <details><summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary><div class="input-grid" data-longtail-geometry></div></details>
           <details><summary data-l10n="longtail.load">Inviluppo di carico (facoltativo)</summary><div class="input-grid" data-longtail-load></div></details>
         </section>
+        <section id="bike-wizard-cargo" class="front-cargo-form" hidden></section>
         <p id="bike-wizard-special" class="wizard-note" hidden></p>
         <label for="bike-wizard-name" data-l10n="project.name">Nome del progetto</label>
         <input id="bike-wizard-name" maxlength="120" type="text">

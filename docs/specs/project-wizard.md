@@ -111,11 +111,9 @@ documento viene restituito prima di `confirm` dal riepilogo.
   ripetono il controllo e un errore conserva la bozza/progetto precedenti;
   componenti reali e inclinazione vanno verificati dopo le modifiche.
   Prove: [minivelo defaults](../verification/minivelo-defaults-2026-11-16.md).
-- **Tandem e long john**: la conferma applica il modello della famiglia al
-  progetto e apre i suoi controlli. Configurazione e variante sono salvate nel
-  progetto e il disegno attivo rappresenta l'intero grafo risolto. Le modifiche
-  dello studio passano al progetto con **Applica configurazione al progetto**.
-  Misure e postura del wizard non sono accettate per queste due famiglie.
+- **Tandem** apre i controlli della famiglia dopo la conferma. Configurazione e variante sono salvate nel progetto.
+- **Long-john a pianale basso** e **cargo con pianale sopra la ruota** hanno ciascuna due preset e quattro quote di avvio. Il passo si aggiorna nella maschera. La conferma apre il telaio modificabile in laterale. I dati della bozza sono in `answers.front_cargo`. [Modello e riferimenti](front-cargo.md)
+- Tandem e cargo anteriori saltano i passi ciclista e postura.
 - **Pieghevole**, **Beam** e **Power unit** sono in `unavailable_uses`:
   il primo non ha un modello; gli altri due sono studi con salvataggio e CAD
   dedicati, senza un preset bici completo applicabile.

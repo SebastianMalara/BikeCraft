@@ -81,6 +81,21 @@ pub(crate) fn validate(spec: &models::FrameSpec) -> CoreResult<()> {
     Ok(())
 }
 
+pub(crate) fn material_rear(g: &mut serde_json::Map<String, Value>) {
+    let old = g["rear_old"].as_f64().unwrap();
+    let mut stays = serde_json::Map::new();
+    for (role, tube, fraction, diameter, wall) in [
+        ("chain_left", "bb_shell", 0.85, 19., 0.9),
+        ("chain_drive", "bb_shell", 0.15, 19., 0.9),
+        ("seat_left", "seat_tube", 0.9, 16., 0.8),
+        ("seat_drive", "seat_tube", 0.9, 16., 0.8),
+    ] {
+        stays.insert(role.into(),json!({"diameter_mm":diameter,"wall_mm":wall,"start_offset_mm":[0.,0.,0.],
+            "start_host":{"tube":tube,"fraction":fraction},"end_offset_mm":[18.,0.,0.],"end_on_dropout":true,"bends":[]}));
+    }
+    g.insert("rear_triangle".into(),json!({"dropouts":{"left_reference_y_mm":old/2.,"drive_reference_y_mm":-old/2.},"stays":stays}));
+}
+
 pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
     let mut document = match payload.get("document") {
         Some(value) => documents::load_document(value)?,
@@ -174,18 +189,7 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             g.insert(key.clone(), value.clone());
         }
     }
-    let old = g["rear_old"].as_f64().unwrap();
-    let mut stays = serde_json::Map::new();
-    for (role, tube, fraction, diameter, wall) in [
-        ("chain_left", "bb_shell", 0.85, 19., 0.9),
-        ("chain_drive", "bb_shell", 0.15, 19., 0.9),
-        ("seat_left", "seat_tube", 0.9, 16., 0.8),
-        ("seat_drive", "seat_tube", 0.9, 16., 0.8),
-    ] {
-        stays.insert(role.into(),json!({"diameter_mm":diameter,"wall_mm":wall,"start_offset_mm":[0.,0.,0.],
-            "start_host":{"tube":tube,"fraction":fraction},"end_offset_mm":[18.,0.,0.],"end_on_dropout":true,"bends":[]}));
-    }
-    g.insert("rear_triangle".into(),json!({"dropouts":{"left_reference_y_mm":old/2.,"drive_reference_y_mm":-old/2.},"stays":stays}));
+    material_rear(g);
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());
     document = documents::load_document(&document)?;

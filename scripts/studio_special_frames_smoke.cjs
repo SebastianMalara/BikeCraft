@@ -39,18 +39,23 @@ async function exercise(page,label){
   if(family.capabilities.supports_rider){await next('rider');await next('posture');}
   await next('review');const beforeWizard=(await read()).sequence;
   await activate(page.locator('#bike-wizard-confirm'));await page.locator('#bike-wizard').waitFor({state:'hidden'});await changed(beforeWizard);
-  if(family.id!=='longtail'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
+  if(family.id==='tandem'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
   const wizard=(await read()).document;
   await openTopology();const selectionBefore=await read();await choose(page.locator(`[data-special-variant="${family.id}"]`),variant);
   await page.locator('#save:enabled').waitFor();assert.equal((await read()).sequence,selectionBefore.sequence,'Selecting a special variant makes no project transaction');
   const before=(await read()).sequence;
-  await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));await changed(before);
+  await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));
+  if(family.cargo_presets){
+    await page.waitForFunction(()=>!!document.querySelector('#front-cargo-fields-wheelbase_mm').value);
+    await activate(page.locator('#front-cargo-apply'));
+  }
+  await changed(before);
   const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
   const svg=await page.locator('#drawing').innerHTML();
   if(family.id==='tandem'){assert.ok(await page.locator('#drawing [data-special-member]').count()>10);assert.ok(await page.locator('#attach-drivetrain').isDisabled());}
-  if(family.id==='long_john')assert.ok(svg.includes('bakfiets_front_head'));
+  if(family.cargo_presets)assert.ok(svg.includes('steering-rod'));
   if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
-  else {
+  else if(family.id==='tandem') {
     const axles = await page.locator('#drawing [data-special-wheel]').evaluateAll(wheels => wheels.map(w => w.cx.baseVal.value));
     const field = page.locator('#topology-wheelbase');
     await page.locator('[data-for="topology-wheelbase"]:visible').press('Enter');
@@ -76,7 +81,7 @@ async function exercise(page,label){
  n=(await read()).sequence;await page.locator('#undo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,beforeUndo);
  n=(await read()).sequence;await page.locator('#redo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,afterApply);
  if(label==='desktop'){
-  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805],['long_john','bakfiets','front_offset_x_mm',800]]){
+  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805]]){
    await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');let n=(await read()).sequence;
    await page.locator(`[data-special-apply="${family}"]`).click();await changed(n);
    await page.locator(`[data-special-family="${family}"] button`).nth(1).click();

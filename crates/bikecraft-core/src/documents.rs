@@ -42,6 +42,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "rear_triangle",
     "topology",
     "longtail",
+    "front_cargo",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -293,6 +294,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "head_upper_od",
             "topology",
             "longtail",
+            "front_cargo",
         ]
         .contains(field)
             && geometry.get(*field).is_none()

@@ -47,8 +47,8 @@ class FrameTopology(StrictModel):
     omit_top_tube: bool = Field(default=False, strict=True)
     omit_down_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     omit_seat_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
-    extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=8)
-    joints: list[NominalJoint] = Field(default_factory=list, max_length=8, exclude_if=lambda value: not value)
+    extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=32)
+    joints: list[NominalJoint] = Field(default_factory=list, max_length=32, exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def validate_members(self):

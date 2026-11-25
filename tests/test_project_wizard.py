@@ -146,7 +146,8 @@ def test_bike_wizard_defaults_keep_a_frame_and_reset_restores_defaults():
 
 @requires_core
 @pytest.mark.parametrize(('use', 'study', 'operation'), [('tandem', 'tandem', 'project.tandem'),
-                                                         ('long_john', 'bakfiets', 'project.bakfiets')])
+                                                         ('long_john', None, 'project.special_frame.resolve'),
+                                                         ('wheel_deck', None, 'project.special_frame.resolve')])
 def test_bike_wizard_special_uses_skip_rider_and_hand_a_frame_to_the_real_study(use, study, operation):
     measured = wizard_action('update', wizard_action('start', version=2)['draft'], {**BODY, **AVATAR, 'posture': 'aero'})
     chosen = wizard_action('update', measured['draft'], {'use': use, 'topology': 'step-through'}, 'next')
@@ -157,7 +158,8 @@ def test_bike_wizard_special_uses_skip_rider_and_hand_a_frame_to_the_real_study(
     confirmed = wizard_action('confirm', review['draft'])
     assert confirmed['summary']['special_study'] == study
     assert 'assembly_version' not in confirmed['document']
-    assert run(operation, {'document': confirmed['document']})['configuration']
+    resolved = run(operation, {'document': confirmed['document']})
+    assert resolved['configuration'] if study else resolved['geometry']['extra_tubes']
     with pytest.raises(ValueError, match='Tandem and long-john'):
         wizard_action('update', review['draft'], {'posture': 'upright'})
 

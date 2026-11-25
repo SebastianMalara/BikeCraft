@@ -56,6 +56,7 @@ import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
+import {bindFrontCargo} from "./front-cargo.js";
 import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
@@ -456,7 +457,7 @@ const bakfietsEntry = document.createElement("details");
 bakfietsEntry.className = "advanced-controls";
 bakfietsEntry.innerHTML = '<summary data-l10n="special.bakfiets.entry">Cargo a passo lungo</summary><button type="button" id="open-bakfiets" data-l10n="special.bakfiets.open" disabled>Studia lo sterzo remoto</button>';
 cockpitPanel.append(bakfietsEntry);
-bindMessage(bakfietsEntry.querySelector("summary"), "special.bakfiets.entry");
+bindMessage(bakfietsEntry.querySelector("summary"), "cargo.linkage");
 bindMessage(bakfietsEntry.querySelector("button"), "special.bakfiets.open");
 const bakfiets = bindBakfiets({
   entry: $("#open-bakfiets"), dialog: $("#bakfiets-dialog"), currentDocument: () => documentState, download,
@@ -762,7 +763,39 @@ const topologyPresetUI = bindTopologyPresets({
   commit: (payload, snapshot, onError) => commitProjectEdit(
     payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
 });
+const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
+const cargoDialog = $("#front-cargo-dialog");
+const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
+let cargoLaunch;
+function openCargo(family, variant, apply) {
+  cargoLaunch={apply};
+  $("#front-cargo-error").hidden=true;
+  bindMessage($("#front-cargo-title"),family.label_key);
+  cargoDialog.showModal();
+  cargoFields.show(family,variant);
+  $("#front-cargo-fields select").focus();
+}
+cargoDialog.querySelector("form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const launch=cargoLaunch, submit=$("#front-cargo-apply");
+  if(!launch || submit.disabled) return;
+  submit.disabled=true;
+  try {
+    if(!(await cargoFields.valid()) || cargoLaunch!==launch) return;
+    const applied=await launch.apply(cargoFields.read(),error=>{
+      const alert=$("#front-cargo-error");
+      alert.textContent=error.message;
+      alert.hidden=false;
+      alert.focus();
+    });
+    if(applied && cargoLaunch===launch) cargoDialog.close();
+  }
+  finally { submit.disabled=false; }
+});
+$("#front-cargo-cancel").addEventListener("click",()=>cargoDialog.close());
+cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);});
 const specialFrames = bindSpecialFrames({
+  openCargo,
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
   commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
@@ -3568,6 +3601,8 @@ function syncControls() {
   cargo.setReady(ready && !appliedSpecial);
   steering.setReady(ready && !appliedSpecial);
   forkTravel.setReady(ready && !appliedSpecial);
+  bakfietsEntry.hidden = Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
+  $("#topology-study-longjohn").parentElement.hidden=bakfietsEntry.hidden;
   bakfiets.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "long_john"));
   tandem.setReady(ready && (!appliedSpecial || documentState.special_frame.family === "tandem"));
   longtail.setReady(ready && !appliedSpecial);
@@ -3637,11 +3672,11 @@ function syncControls() {
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
   syncBuild(ready);
-  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial;
+  for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial || Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
   const outputFormat = freecadFormat;
   const file = freecadResults.get(outputFormat);
   showFreecadDownload($("#freecad-download"), file?.result, outputFormat);
-  bindMessage($("#freecad-status"), freecadBusy ? exportStatus(outputFormat, "pending")
+  bindMessage($("#freecad-status"), (documentState?.frame??documentState)?.geometry?.front_cargo ? "cargo.cad" : freecadBusy ? exportStatus(outputFormat, "pending")
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
     file ? exportStatusValues(outputFormat, file.result) : undefined);
   miterEntry.disabled = !ready || appliedSpecial || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
@@ -4858,6 +4893,7 @@ bindProjectWizard({
 });
 
 bindBikeWizard({
+  cargoPreview,
   entries: [$("#open-bike-wizard")], dialog: $("#bike-wizard"),
   request: payload => api('/api/project-wizard', payload),
   current: () => documentState, isDirty: () => dirty,
@@ -5249,8 +5285,10 @@ function studyBuildLabel(study) {
 function syncBuild(ready) {
   const record = buildJob?.record;
   const active = buildIsActive(record);
-  const canStart = ready && !buildRequestInFlight && !active && (!buildJob || record);
-  $("#build").disabled = !ready || Boolean(documentState?.special_frame);
+  const cargoFrame = (documentState?.frame??documentState)?.geometry?.front_cargo;
+  const canStart = ready && !cargoFrame && !buildRequestInFlight && !active && (!buildJob || record);
+  $("#build").disabled = !ready || Boolean(cargoFrame || documentState?.special_frame);
+  $("#front-cargo-cad-limit").hidden = !cargoFrame;
   $("#build-solidcraft").disabled = !canStart;
   bindMessage($("#build-solidcraft"), updateSource() ? "build.dialog.solidcraftUpdate" : "build.dialog.solidcraftAction");
   tandem.setBuildReady(canStart);

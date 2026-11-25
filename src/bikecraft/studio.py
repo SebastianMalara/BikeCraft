@@ -68,6 +68,7 @@ ASSETS = {
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
     "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
+    "/front-cargo.js": ("front-cargo.js", "text/javascript; charset=utf-8"),
     "/longtail-wizard.js": ("longtail-wizard.js", "text/javascript; charset=utf-8"),
     "/rider-profile.js": ("rider-profile.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
