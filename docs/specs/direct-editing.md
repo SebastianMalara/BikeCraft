@@ -1,6 +1,8 @@
 # Modifica diretta sul disegno
 
-**Estensione compatibile (b), vista laterale.** I campi precedenti conservano significato e formato. Sui membri misurabili, `editable_parts[id].side` aggiunge i due estremi proiettati in mm, le misure della corda (lunghezza centro–centro 3D e inclinazione in laterale rispetto al suolo) e le quote contestuali disponibili. I valori sono calcolati dal core sulla posa risolta. Un consumatore può ignorare `side`. La pianta resta di competenza delle viste dei foderi.
+**Estensione compatibile (b, e), vista laterale.** I campi precedenti conservano significato e formato. Sui membri misurabili, `editable_parts[id].side` aggiunge i due estremi proiettati in mm, le misure della corda (lunghezza centro–centro 3D e inclinazione in laterale rispetto al suolo) e le quote contestuali disponibili. I valori sono calcolati dal core sulla posa risolta. Un consumatore può ignorare `side`. Le curve del modello condiviso sono manipolabili qui solo se hanno una proiezione curva laterale; la transazione laterale pilota `offset_z_mm`. Le curve senza freccia laterale restano gestite dalla vista nel piano del rispettivo fodero.
+
+Le inclinazioni della corda in `side.angle` seguono i campi angolari del telaio: valore positivo, asse della corda senza verso, arrotondamento visibile a un decimo di grado. La transazione conserva il verso della corda esistente mentre applica il valore positivo.
 
 Anche `drawing_nodes[id].side` espone lunghezza e inclinazione rispetto al BB (all’asse posteriore quando si sposta il BB) e la coordinata orizzontale relativa. Ogni `side` espone `points` in coordinate del disegno, `length` in mm, `angle` in gradi e `context` con voci `{key,value,unit,relative_to?}`. Una traversa vista di testa espone la lunghezza e un angolo nullo. L’angolo è quello della retta in laterale, positivo in salita verso l’anteriore, modulo 180°. La lunghezza sviluppata resta un valore distinto della scheda officina.
 

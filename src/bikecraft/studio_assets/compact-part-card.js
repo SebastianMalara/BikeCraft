@@ -28,7 +28,7 @@ export function dimensionField({ key, label, value, unit, disabled, apply, previ
   const button = document.createElement("button");
   button.type = "button";
   button.disabled = disabled;
-  const format = (v) => number(v, 2) + (unit === "°" ? "°" : " " + unit);
+  const format = (v) => number(v, unit === "°" ? 1 : 2) + (unit === "°" ? "°" : " " + unit);
   const describe = (v) => {
     button.textContent = format(v);
     button.setAttribute("aria-label", label + " " + format(v));

@@ -16,7 +16,7 @@ impl Chord {
     fn angle(self) -> Option<f64> {
         let Self(a, b) = self;
         let (x, z) = (b[0] - a[0], b[2] - a[2]);
-        (x.hypot(z) > 1e-6).then(|| wrap(z.atan2(x).to_degrees()))
+        (x.hypot(z) > 1e-6).then(|| wrap(z.atan2(x).to_degrees()).abs())
     }
     fn measure(self, key: &str) -> Option<f64> {
         match key {
@@ -298,7 +298,13 @@ fn move_endpoint(
     if !wanted.is_finite() {
         return None;
     }
-    let (sin, cos) = wrap(want_angle - angle).to_radians().sin_cos();
+    let signed_angle = wrap(dz.atan2(dx).to_degrees());
+    let signed_target = if signed_angle < 0. {
+        -want_angle
+    } else {
+        want_angle
+    };
+    let (sin, cos) = wrap(signed_target - signed_angle).to_radians().sin_cos();
     let diff = [
         (dx * cos - dz * sin) * wanted / run,
         -(dz * cos + dx * sin) * wanted / run,
@@ -352,7 +358,7 @@ pub fn change(input: &Value, resources: &Resources) -> CoreResult<Value> {
         .as_f64()
         .filter(|v| match key {
             "length" | "diameter" | "wall" => *v > 0.,
-            "angle" => (-90. ..=90.).contains(v),
+            "angle" => (0. ..=90.).contains(v),
             _ => false,
         })
         .ok_or_else(unreachable)?;
@@ -582,6 +588,17 @@ mod tests {
         let start =
             super::super::preview(&json!({"front_bsd":406,"rear_bsd":622}), "side", &r).unwrap();
         let doc = &start["document"];
+        assert!(
+            start["editable_parts"]["seat_tube"]["side"]["angle"]
+                .as_f64()
+                .unwrap()
+                > 0.
+        );
+        for part in start["editable_parts"].as_object().unwrap().values() {
+            if let Some(angle) = part["side"]["angle"].as_f64() {
+                assert!((0. ..=90.).contains(&angle));
+            }
+        }
         let length = start["editable_parts"]["seat_tube"]["side"]["length"]
             .as_f64()
             .unwrap()
@@ -605,15 +622,16 @@ mod tests {
             .abs()
                 < 0.002
         );
-        let inclined = edit(&moved["document"], "head_tube", "angle", -68.5, &r).unwrap();
+        let inclined = edit(&moved["document"], "head_tube", "angle", 68.5, &r).unwrap();
         assert!(
             (inclined["editable_parts"]["head_tube"]["side"]["angle"]
                 .as_f64()
                 .unwrap()
-                + 68.5)
+                - 68.5)
                 .abs()
                 < 0.002
         );
+        assert!(edit(&moved["document"], "head_tube", "angle", -68.5, &r).is_err());
         let wall = edit(doc, "seat_tube", "wall", 1.15, &r).unwrap();
         assert_eq!(wall["effective_geometry"]["seat_wall"], 1.15);
         assert!(edit(doc, "seat_tube", "wall", 90., &r).is_err());

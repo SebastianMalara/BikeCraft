@@ -180,6 +180,28 @@ fn arc_midpoint(arc: &Value) -> [f64; 3] {
     sum(center, scaled(normalized(bisector), n(&arc["radius_mm"])))
 }
 
+fn projects_as_curve(arc: &Value, side: bool) -> bool {
+    let start = p(&arc["start_mm"]);
+    let end = p(&arc["end_mm"]);
+    let middle = arc_midpoint(arc);
+    let (dx, dy, mx, my) = if side {
+        (
+            end[0] - start[0],
+            end[2] - start[2],
+            middle[0] - start[0],
+            middle[2] - start[2],
+        )
+    } else {
+        (
+            end[0] - start[0],
+            end[1] - start[1],
+            middle[0] - start[0],
+            middle[1] - start[1],
+        )
+    };
+    dx.hypot(dy) > 1e-8 && (dx * my - dy * mx).abs() / dx.hypot(dy) > 1e-5
+}
+
 pub(super) fn handles(
     spec: &FrameSpec,
     g: &Value,
@@ -215,6 +237,9 @@ pub(super) fn handles(
     {
         let segments = stay["segments"].as_array().unwrap();
         for (i, arc) in segments.iter().filter(|s| s["kind"] == "arc").enumerate() {
+            if !projects_as_curve(arc, side) {
+                continue;
+            }
             let base = format!("rear_triangle/stays/{role}/bends/{i}");
             add(
                 format!("bend:{}:{i}", role.replacen('_', "stay_", 1)),
@@ -308,7 +333,37 @@ mod rear_tests {
                 .unwrap()
                 .iter()
                 .any(|s| s["kind"] == "arc"));
-            assert!(curved["drawing_nodes"][format!("bend:{member}:0")].is_object());
+            if member == "seatstay_left" {
+                assert!(curved["drawing_nodes"]["bend:seatstay_left:0"].is_null());
+                let side = super::super::preview(&curved["document"], "side", &res).unwrap();
+                assert!(side["drawing_nodes"]["bend:seatstay_left:0"].is_object());
+            } else {
+                assert!(
+                    curved["drawing_nodes"][format!("bend:{member}:0")].is_object(),
+                    "missing bend handle for {member}"
+                );
+            }
+            if member == "chainstay_drive" {
+                let side = super::super::preview(&curved["document"], "side", &res).unwrap();
+                if side["drawing_nodes"]["bend:chainstay_drive:0"].is_object() {
+                    let drivers = &side["drawing_nodes"]["bend:chainstay_drive:0"]["drivers"];
+                    assert!(drivers
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|driver| { driver.as_str().unwrap().ends_with("offset_z_mm") }));
+                    assert!(!drivers
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|driver| { driver.as_str().unwrap().ends_with("offset_y_mm") }));
+                }
+
+                let side_add =
+                    json!({"document":doc,"view":"side","member":member,"values":values});
+                let side_curve = change(&side_add, &res).unwrap();
+                assert!(side_curve["drawing_nodes"]["bend:chainstay_drive:0"].is_object());
+            }
             input["document"] = curved["document"].clone();
             input["remove"] = json!(0);
             let straight = change(&input, &res).unwrap();

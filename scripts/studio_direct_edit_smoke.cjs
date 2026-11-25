@@ -279,6 +279,7 @@ async function run(browser,width,height,existingContext) {
     const original=await snapshot(page);
     await tube.press("Enter");
     await overlay.waitFor();await shot("quote-piantone");
+    assert.ok((await overlay.innerText()).includes("73,4°"));
     assert.ok((await overlay.innerText()).includes("Sporgenza"));
     const measure=key=>overlay.locator('[data-dimension="'+key+'"]');
     const length=original.editable_parts.seat_tube.side.length;
@@ -322,6 +323,46 @@ async function run(browser,width,height,existingContext) {
     await open(saved);
     assert.deepEqual((await snapshot(page)).document,saved);
   }
+  async function curvesOnly(baseline) {
+    const card=page.locator("#drawing-tube-card");
+    const selectView=async name=>{
+      const button=page.locator('[data-view="'+name+'"]');
+      if(await button.getAttribute("aria-pressed")!=="true") await next(()=>button.press("Enter"));
+    };
+    const addAndRemove=async(selector,id,dx,dy)=>{
+      const member=page.locator(selector).first();
+      await member.press("Enter");
+      await card.locator('[data-bend-add="'+id+'"]').click();
+      const bend="bend:"+id+":0";
+      await drag(bend,dx,dy);
+      await next(()=>handle(bend).press("ArrowRight"));
+      if(id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
+      await member.press("Enter");
+      await next(()=>card.locator("[data-bend-remove]").first().click());
+      assert.equal((await snapshot(page)).drawing_nodes[bend],undefined);
+    };
+    await open(baseline);
+    await selectView("side");
+    await addAndRemove('#drawing [data-tube="seat_tube"]',"seat_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="down_tube"]',"down_tube",2,2);
+    const topology=JSON.parse(await fs.readFile(path.resolve(__dirname,"../examples/mixte-hosted-joint-study.json")));
+    topology.topology.joints.push({id:"libero",position_mm:[80,20,240]});
+    topology.rear_triangle.bridges={chain_bridge:{from_dropout_mm:340,diameter_mm:14,wall_mm:1}};
+    await open(topology);
+    await selectView("side");
+    await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,-2);
+    await addAndRemove('#drawing [data-rear-part="seat_left"]',"seatstay_left",2,-2);
+    await addAndRemove('#drawing [data-rear-part="chain_bridge"]',"chain_bridge",2,0);
+    const extra=page.locator('#drawing [data-extra-tube="cross-left"]');
+    await extra.click();
+    const disabled=card.locator('[data-bend-add="extra_tube_cross-left"]');
+    await disabled.waitFor();
+    assert.equal(await disabled.isDisabled(),true);
+    assert.ok(await disabled.getAttribute("title"));
+    assert.deepEqual(errors,[]);
+    console.log("Side curves and dimensions passed at "+width+" × "+height);
+  }
   try {
     await page.goto(url);
     await ready(page);
@@ -334,6 +375,7 @@ async function run(browser,width,height,existingContext) {
       await shot("avviso-edizione-chiuso");
     }
     const baseline={name:"Prova modifica diretta",seat_bend_offset:0,chainstay_layout:"tubular",seat_joint_inset:30};
+    if(process.argv.includes("--curves-only")) {await curvesOnly(baseline);return;}
     if(process.argv.includes("--dimensions-only")){
       await sideDimensions(baseline);assert.deepEqual(errors,[]);console.log("Side dimensions passed at "+width+" × "+height);return;
     }
@@ -424,6 +466,12 @@ async function run(browser,width,height,existingContext) {
       const el=page.locator(selector).first();
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-add]").click());
+      if(await page.locator("#drawing").getAttribute("data-projection") === "side" &&
+        (id.startsWith("chainstay_") || id.startsWith("seatstay_"))) {
+        const role=id.replace(/^(chain|seat)stay/,"$1");
+        assert.ok(Math.abs((await snapshot(page)).effective_geometry.rear_triangle.stays[role].bends[0].offset_z_mm)>0,
+          "Side-view bend must affect the side-plane offset");
+      }
       await drag("bend:"+id+":0",dx,dy);
       await next(()=>handle("bend:"+id+":0").press("ArrowRight"));
       if (id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
@@ -435,6 +483,16 @@ async function run(browser,width,height,existingContext) {
     await open(baseline);
     if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
     await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="down_tube"]',"down_tube",2,2);
+    await open(topology);
+    if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
+    await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,-2);
+    await addAndRemove('#drawing [data-rear-part="seat_left"]',"seatstay_left",2,-2);
+    const extra=page.locator('#drawing [data-extra-tube="cross-left"]');
+    await extra.press("Enter");
+    await card.locator('[data-bend-add="extra_tube_cross-left"]').waitFor();
+    assert.equal(await card.locator('[data-bend-add="extra_tube_cross-left"]').isDisabled(),true);
+    assert.ok(await card.locator('[data-bend-add="extra_tube_cross-left"]').getAttribute("title"));
     for (const id of ["head_tube","bb_shell"]) {
       const selector='[data-view-part="'+id+'"]';
       await page.locator('#drawing '+selector).first().press("Enter");
@@ -483,8 +541,10 @@ async function run(browser,width,height,existingContext) {
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {
-    await shot("errore");
-    console.error(await page.locator("#status").textContent(),errors);
+    if (!page.isClosed()) {
+      try { await shot("errore"); } catch { /* Keep the original test failure. */ }
+      console.error(await page.locator("#status").textContent(),errors);
+    }
     throw e;
   } finally {await context.close();}
 }
