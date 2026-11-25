@@ -71,6 +71,8 @@
 .drawing-overlay-dock > :is(#drawing-tube-card,#drawing-side-dimensions,#drawing-handle-values) { position:static; }
 
 @media(max-width:760px) {
+  .drawing-stage > #drawing-tube-card { position:absolute; }
+  .drawing-overlay-dock > #drawing-tube-card { max-width:100%; }
   .drawing-part-card.pinned:not([data-component]) { max-height: min(25dvh, 14rem); }
   #drawing-side-dimensions { max-width:min(12rem,56vw); }
   #drawing-side-dimensions.tube-labelled .dimension-member:not(:has(select)) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }

@@ -25,6 +25,8 @@ async function clearance(page,selector,pointer) {
     const area=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
       Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
     const handles=[...svg.querySelectorAll("[data-drag]")].filter(el=>el.getClientRects().length);
+    const stage=drawing.closest(".drawing-stage").getBoundingClientRect();
+    const bars=[...document.querySelectorAll(".topbar, main > .project, .inspector, .board-header")];
     return panels.flatMap(([id,box],i)=>{
       const painted=shapes.flatMap(shape=>{
         const bounds=shape.getBoundingClientRect(), matrix=shape.getScreenCTM();
@@ -50,7 +52,10 @@ async function clearance(page,selector,pointer) {
         }
         return covered ? [[id,"paint",shape.tagName,covered]] : [];
       });
+      const mobileCard=id==="drawing-tube-card" && innerWidth<=760;
       return [
+        ...mobileCard && area(box,stage)<box.width*box.height-0.01 ? [[id,"outside drawing stage"]] : [],
+        ...mobileCard ? bars.map(bar=>[id,bar.className,area(box,bar.getBoundingClientRect())]).filter(row=>row[2]>0) : [],
         ...painted,
         ...handles.map(h=>[id,h.dataset.drag,area(box,h.getBoundingClientRect())]).filter(row=>row[2]>0),
         ...panels.slice(i+1).map(([peer,r])=>[id,peer,area(box,r)]).filter(row=>row[2]>0),

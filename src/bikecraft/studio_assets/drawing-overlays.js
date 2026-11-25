@@ -71,6 +71,8 @@ function places(area,width,height,point,obstacles) {
 }
 
 export function bindDrawingOverlays(drawing) {
+  const stage=drawing.parentElement;
+  const narrow=matchMedia("(max-width: 760px)");
   const dock=document.createElement("div");
   dock.className="drawing-overlay-dock";
   drawing.after(dock);
@@ -114,10 +116,11 @@ export function bindDrawingOverlays(drawing) {
       .map(el=>el.getBoundingClientRect()).filter(r=>visible(r) && overlap(r,viewport));
     const docked=[], placed=[];
     for (const {box,kind,anchor} of active) {
+      const onStage=kind==="card" && narrow.matches;
       // A dimension scrub owns pointer capture on a button in this box.
       if (box.querySelector("[data-dimension-gesture]")) {
         occupied.push(inflate(box.getBoundingClientRect(),5));
-        if (box.parentElement===document.body) placed.push(box);
+        if (box.parentElement!==dock) placed.push(box);
         continue;
       }
       const {width,height}=box.getBoundingClientRect();
@@ -138,10 +141,10 @@ export function bindDrawingOverlays(drawing) {
           position=corners.find(clearsShapes);
         }
       } else {
-        const near=places(viewport,width,height,target,outline ? [...blockers,outline] : blockers);
-        position=near.find(p=>outside(p) && free(p,blockers)) ?? near.find(clearsShapes)
-          ?? near.find(p=>free(p,occupied) && free(p,bounds) &&
-            docked.every(peer=>!overlap(p,peer.getBoundingClientRect())));
+        const near=places(onStage ? canvas : viewport,width,height,target,outline ? [...blockers,outline] : blockers);
+        position=near.find(p=>outside(p) && free(p,blockers)) ?? near.find(clearsShapes);
+        if (!position && !onStage) position=near.find(p=>free(p,occupied) && free(p,bounds) &&
+          docked.every(peer=>!overlap(p,peer.getBoundingClientRect())));
       }
       // The dock sits immediately under the canvas at its right corner.
       // It reserves layout space when zoom or a narrow viewport fills the canvas.
@@ -150,9 +153,11 @@ export function bindDrawingOverlays(drawing) {
         docked.push(box);
         continue;
       }
-      attach(box,document.body);
-      box.style.left=position.left+"px";
-      box.style.top=position.top+"px";
+      // Keep the phone card attached to the drawing even between scroll and layout.
+      const origin=onStage ? stage.getBoundingClientRect() : {left:0,top:0};
+      box.style.left=(position.left-origin.left)+"px";
+      box.style.top=(position.top-origin.top)+"px";
+      attach(box,onStage ? stage : document.body);
       occupied.push(inflate(position,5));
       placed.push(box);
     }

@@ -3647,6 +3647,8 @@ export const portuguese = {
   "catalog.attribution": "Fontes e atribuição",
   "catalog.notice": "Os catálogos apresentam dados factuais recolhidos de fontes públicas. Os nomes e as marcas pertencem aos respetivos fabricantes. O BikeCraft não é afiliado a estes fabricantes. Os titulares de direitos sobre uma fonte podem pedir a correção ou remoção dos dados dessa fonte.",
   "catalog.issues": "Abrir um pedido no GitHub",
+  "online.help": "Ajuda",
+  "online.privacy": "Privacidade e dados locais",
   "catalog.privacyContact": "Contactar o responsável pelo BikeCraft Online",
   "catalog.sourcePage": "{source}, página {page}",
   "vendor.sources": "Fontes:",

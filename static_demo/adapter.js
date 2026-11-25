@@ -37,6 +37,89 @@
   const nativeFetch = window.fetch.bind(window);
   const NativeWorker = window.Worker;
 
+  const languages = ["it", "en", "de", "es", "fr", "pt"];
+  const diagnostics = {
+    wizardName: ["Il nome del progetto non è valido.", "The project name is invalid.", "Der Projektname ist ungültig.", "El nombre del proyecto no es válido.", "Le nom du projet est invalide.", "O nome do projeto é inválido."],
+    wizardGeometry: ["Geometria iniziale non valida.", "Invalid starting geometry.", "Ungültige Ausgangsgeometrie.", "Geometría inicial no válida.", "Géométrie de départ invalide.", "Geometria inicial inválida."],
+    wizardWheels: ["Formato ruote non valido.", "Invalid wheel format.", "Ungültiges Radformat.", "Formato de ruedas no válido.", "Format de roues invalide.", "Formato de rodas inválido."],
+    wizardDraft: ["Bozza della procedura non valida.", "Invalid setup draft.", "Ungültiger Einrichtungsentwurf.", "Borrador de configuración no válido.", "Brouillon de configuration invalide.", "Rascunho de configuração inválido."],
+    wizardNewDraft: ["Avvia una nuova bozza senza una bozza esistente.", "Start a new draft without providing an existing draft.", "Beginnen Sie einen neuen Entwurf ohne einen vorhandenen Entwurf.", "Inicia un borrador nuevo sin aportar uno existente.", "Créez un nouveau brouillon sans fournir de brouillon existant.", "Inicie um rascunho novo sem fornecer um rascunho existente."],
+    wizardReview: ["Rivedi il riepilogo della procedura prima di confermare.", "Review the setup summary before confirming.", "Prüfen Sie vor dem Bestätigen die Zusammenfassung.", "Revisa el resumen de configuración antes de confirmar.", "Vérifiez le récapitulatif avant de confirmer.", "Reveja o resumo da configuração antes de confirmar."],
+    wizardUse: ["Uso della bici non valido.", "Invalid use for the bike.", "Ungültiger Einsatzzweck für das Fahrrad.", "Uso de la bicicleta no válido.", "Usage du vélo invalide.", "Utilização da bicicleta inválida."],
+    wizardTopology: ["Topologia non valida.", "Invalid frame type.", "Ungültiger Rahmentyp.", "Tipo de cuadro no válido.", "Type de cadre invalide.", "Tipo de quadro inválido."],
+    wizardPosture: ["Postura non valida.", "Invalid riding position.", "Ungültige Sitzposition.", "Posición de conducción no válida.", "Position sur le vélo invalide.", "Posição de condução inválida."],
+    wizardBodySource: ["Origine delle misure del corpo non valida.", "Invalid source for the body measurements.", "Ungültige Quelle der Körpermaße.", "Origen de las medidas corporales no válido.", "Origine des mesures corporelles invalide.", "Origem das medidas corporais inválida."],
+    wizardBodyWho: ["Indica chi ha preso le misure del corpo.", "Specify who took the body measurements.", "Geben Sie an, wer die Körpermaße genommen hat.", "Indica quién tomó las medidas corporales.", "Indiquez qui a pris les mesures corporelles.", "Indique quem tirou as medidas corporais."],
+    wizardAvatar: ["Inserisci tutte e cinque le lunghezze dell'avatar oppure lasciale tutte vuote.", "Enter all five rider dimensions or leave them all blank.", "Geben Sie alle fünf Maße der Fahrerfigur ein oder lassen Sie alle frei.", "Introduce las cinco medidas del ciclista o déjalas todas vacías.", "Saisissez les cinq dimensions du cycliste ou laissez-les toutes vides.", "Introduza as cinco medidas do ciclista ou deixe todas em branco."],
+    wizardMiniveloOnly: ["Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.", "406 and 451 mm wheels are available only for the minivelo.", "Laufräder mit 406 und 451 mm sind nur für das Minivelo verfügbar.", "Las ruedas de 406 y 451 mm solo están disponibles para el minivelo.", "Les roues de 406 et 451 mm sont réservées au minivelo.", "As rodas de 406 e 451 mm só estão disponíveis para o minivelo."],
+    wizardMiniveloWheel: ["Formato ruote del minivelo non valido.", "Invalid minivelo wheel format.", "Ungültiges Laufradformat für das Minivelo.", "Formato de ruedas del minivelo no válido.", "Format de roues du minivelo invalide.", "Formato de rodas do minivelo inválido."],
+    wizardSpecialRider: ["Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.", "Tandem and long-john studies start from a frame without rider settings.", "Tandem- und Long-John-Studien beginnen mit einem Rahmen ohne Fahrereinstellungen.", "Los estudios de tándem y long-john parten de un cuadro sin ajustes del ciclista.", "Les études tandem et long-john commencent avec un cadre sans réglages du cycliste.", "Os estudos de tandem e long-john partem de um quadro sem definições do ciclista."],
+    wizardTopologyChoice: ["Scelta della topologia non valida.", "Invalid frame type selection.", "Ungültige Auswahl des Rahmentyps.", "Selección del tipo de cuadro no válida.", "Choix du type de cadre invalide.", "Seleção inválida do tipo de quadro."],
+    wizardRequest: ["Richiesta della procedura guidata non valida.", "Invalid setup request.", "Ungültige Einrichtungsanfrage.", "Solicitud de configuración no válida.", "Requête de configuration invalide.", "Pedido de configuração inválido."],
+    wizardAction: ["Azione o direzione della procedura non valida.", "Invalid setup action or direction.", "Ungültige Aktion oder Richtung in der Einrichtung.", "Acción o dirección de configuración no válida.", "Action ou direction de configuration invalide.", "Ação ou direção de configuração inválida."],
+    wizardUpdate: ["Solo un aggiornamento può cambiare le risposte o spostarsi tra i passaggi.", "Only an update can change answers or move between steps.", "Nur eine Aktualisierung kann Antworten ändern oder zwischen Schritten wechseln.", "Solo una actualización puede cambiar las respuestas o pasar de un paso a otro.", "Seule une mise à jour permet de modifier les réponses ou de changer d’étape.", "Só uma atualização pode alterar respostas ou mudar de passo."],
+    wizardMiniveloClearance: ["Il minivelo di serie non ha luce a terra sufficiente per pedivelle e pedali.", "Minivelo default fails crank and pedal ground clearance", "Beim Minivelo ist die Bodenfreiheit für Kurbeln und Pedale zu gering.", "El minivelo de serie no deja suficiente distancia al suelo para bielas y pedales.", "Le minivelo de série ne laisse pas assez de garde au sol pour les manivelles et les pédales.", "O minivelo de série não tem distância ao solo suficiente para pedaleiros e pedais."],
+    wizardTandem: ["Quote del tandem non valide.", "Invalid tandem dimensions.", "Ungültige Tandemmaße.", "Dimensiones del tándem no válidas.", "Dimensions du tandem invalides.", "Dimensões do tandem inválidas."],
+    wizardCargo: ["Le quote di carico richiedono un telaio cargo anteriore.", "Cargo inputs require a front cargo frame.", "Lademaße erfordern einen Lastenradrahmen mit Ladefläche vorne.", "Las medidas de carga requieren un cuadro con carga delantera.", "Les dimensions de chargement exigent un cadre cargo à chargement avant.", "As dimensões de carga requerem um quadro cargo com carga à frente."],
+    wizardLongtailOnly: ["Queste quote sono disponibili solo per il longtail.", "Longtail inputs are offered only for a longtail.", "Diese Maße sind nur für ein Longtail verfügbar.", "Estas medidas solo están disponibles para un longtail.", "Ces dimensions sont réservées au longtail.", "Estas dimensões estão disponíveis apenas para um longtail."],
+    wizardLongtail: ["Quota del longtail non valida.", "Invalid longtail input.", "Ungültiges Longtail-Maß.", "Medida del longtail no válida.", "Dimension du longtail invalide.", "Dimensão do longtail inválida."],
+    wizardVersion: ["Versione della procedura non valida.", "Invalid setup version.", "Ungültige Einrichtungsversion.", "Versión de configuración no válida.", "Version de configuration invalide.", "Versão de configuração inválida."],
+    wizardSetupAnswers: ["Risposte della procedura guidata", "Setup answers", "Antworten zur Einrichtung", "Respuestas de configuración", "Réponses de configuration", "Respostas de configuração"],
+    wizardAnswers: ["Risposte", "Answers", "Antworten", "Respuestas", "Réponses", "Respostas"],
+    wizardSetupDraft: ["Bozza della procedura guidata", "Setup draft", "Einrichtungsentwurf", "Borrador de configuración", "Brouillon de configuration", "Rascunho de configuração"],
+    wizardDraftLabel: ["Bozza", "Draft", "Entwurf", "Borrador", "Brouillon", "Rascunho"],
+    height: ["Altezza", "Height", "Körpergröße", "Estatura", "Taille", "Altura"],
+    inseam: ["Cavallo", "Inseam", "Schrittlänge", "Entrepierna", "Entrejambe", "Entreperna"],
+    torso: ["Busto", "Torso", "Rumpf", "Torso", "Torse", "Tronco"],
+    arm: ["Braccio", "Arm", "Arm", "Brazo", "Bras", "Braço"],
+    foot: ["Piede", "Foot", "Fuß", "Pie", "Pied", "Pé"],
+    thigh: ["Anca-ginocchio", "Hip to knee", "Hüfte bis Knie", "Cadera a rodilla", "Hanche-genou", "Anca ao joelho"],
+    shank: ["Ginocchio-caviglia", "Knee to ankle", "Knie bis Knöchel", "Rodilla a tobillo", "Genou-cheville", "Joelho ao tornozelo"],
+    avatarTorso: ["Anca-spalla", "Hip to shoulder", "Hüfte bis Schulter", "Cadera a hombro", "Hanche-épaule", "Anca ao ombro"],
+    upperArm: ["Spalla-gomito", "Shoulder to elbow", "Schulter bis Ellbogen", "Hombro a codo", "Épaule-coude", "Ombro ao cotovelo"],
+    forearm: ["Gomito-presa", "Elbow to grip", "Ellbogen bis Griff", "Codo a agarre", "Coude-poignée", "Cotovelo à pega"],
+    invalidField: ["{label} non valido.", "Invalid {label}.", "Ungültige Eingabe für {label}.", "Valor no válido para {label}.", "Valeur invalide pour {label}.", "Valor inválido para {label}."],
+    unknownField: ["{label}: campo non riconosciuto ({key}).", "{label}: unknown field ({key}).", "{label}: unbekanntes Feld ({key}).", "{label}: campo desconocido ({key}).", "{label} : champ inconnu ({key}).", "{label}: campo desconhecido ({key})."],
+    bodyInvalid: ["Corpo della richiesta non valido.", "Invalid request body.", "Ungültiger Anfrageinhalt.", "El cuerpo de la solicitud no es válido.", "Le corps de la requête est invalide.", "O corpo do pedido é inválido."],
+    notFound: ["Risorsa non trovata.", "Resource not found.", "Ressource nicht gefunden.", "No se encontró el recurso.", "Ressource introuvable.", "Recurso não encontrado."],
+    archiveInvalid: ["Richiesta archivio non valida.", "Invalid archive request.", "Ungültige Archivanfrage.", "La solicitud de archivo no es válida.", "Requête d’archivage invalide.", "O pedido de arquivo é inválido."],
+    archiveDocumentType: ["Il progetto da archiviare deve essere un oggetto JSON.", "The project to archive must be a JSON object.", "Das zu archivierende Projekt muss ein JSON-Objekt sein.", "El proyecto que se va a archivar debe ser un objeto JSON.", "Le projet à archiver doit être un objet JSON.", "O projeto a arquivar tem de ser um objeto JSON."],
+    archiveQuery: ["La ricerca può contenere fino a 120 caratteri.", "The search can contain up to 120 characters.", "Die Suche darf bis zu 120 Zeichen lang sein.", "La búsqueda admite hasta 120 caracteres.", "La recherche peut contenir jusqu’à 120 caractères.", "A pesquisa pode conter até 120 caracteres."],
+    archiveLimit: ["La pagina deve contenere da 1 a 50 revisioni.", "Each page must contain between 1 and 50 revisions.", "Jede Seite muss 1 bis 50 Revisionen enthalten.", "Cada página debe contener entre 1 y 50 revisiones.", "Chaque page doit contenir entre 1 et 50 révisions.", "Cada página tem de conter entre 1 e 50 revisões."],
+    archivePage: ["Pagina dell'archivio non valida.", "Invalid archive page.", "Ungültige Archivseite.", "La página del archivo no es válida.", "Page d’archives invalide.", "A página do arquivo é inválida."],
+    archiveRevision: ["Identificatore di revisione non valido.", "Invalid revision ID.", "Ungültige Revisions-ID.", "El identificador de revisión no es válido.", "Identifiant de révision invalide.", "O identificador da revisão é inválido."],
+    archiveMissing: ["Revisione non trovata nell'archivio.", "Revision not found in the archive.", "Revision nicht im Archiv gefunden.", "La revisión no se encontró en el archivo.", "Révision introuvable dans les archives.", "A revisão não foi encontrada no arquivo."],
+    archiveUnreadableRevision: ["La revisione archiviata non è leggibile.", "The archived revision could not be read.", "Die archivierte Revision konnte nicht gelesen werden.", "No se pudo leer la revisión archivada.", "La révision archivée est illisible.", "Não foi possível ler a revisão arquivada."],
+    archiveUnavailable: ["Archivio locale non disponibile nel browser.", "The local archive is unavailable in this browser.", "Das lokale Archiv ist in diesem Browser nicht verfügbar.", "El archivo local no está disponible en este navegador.", "Les archives locales sont indisponibles dans ce navigateur.", "O arquivo local está indisponível neste navegador."],
+    archiveUnreadable: ["Archivio locale illeggibile. Cancella i dati del sito e riprova.", "The local archive could not be read. Clear the site data and try again.", "Das lokale Archiv konnte nicht gelesen werden. Löschen Sie die Websitedaten und versuchen Sie es erneut.", "No se pudo leer el archivo local. Borra los datos del sitio y vuelve a intentarlo.", "Les archives locales sont illisibles. Effacez les données du site puis réessayez.", "Não foi possível ler o arquivo local. Limpe os dados do site e tente novamente."],
+    cadUnavailable: ["Generazione 3D e CAD non disponibile in BikeCraft online. Usa l'edizione self-hosted.", "3D and CAD generation are unavailable in BikeCraft Online. Use the self-hosted edition.", "Die 3D- und CAD-Erzeugung ist in BikeCraft Online nicht verfügbar. Verwenden Sie die selbst gehostete Edition.", "La generación 3D y CAD no está disponible en BikeCraft Online. Usa la edición autoalojada.", "La génération 3D et CAO est indisponible dans BikeCraft Online. Utilisez l’édition auto-hébergée.", "A geração 3D e CAD está indisponível no BikeCraft Online. Utilize a edição auto-hospedada."],
+    shareUnavailable: ["Archivio condiviso e pubblico non disponibile in BikeCraft online: richiede un servizio relay. L'archivio locale del browser resta disponibile.", "Shared and public archives are unavailable in BikeCraft Online because they require a relay. The local browser archive remains available.", "Gemeinsame und öffentliche Archive benötigen einen Relay-Dienst und sind in BikeCraft Online nicht verfügbar. Das lokale Browserarchiv bleibt verfügbar.", "Los archivos compartidos y públicos requieren un servicio de retransmisión y no están disponibles en BikeCraft Online. El archivo local del navegador sigue disponible.", "Les archives partagées et publiques nécessitent un relais et sont indisponibles dans BikeCraft Online. Les archives locales du navigateur restent disponibles.", "Os arquivos partilhados e públicos precisam de um serviço de retransmissão e estão indisponíveis no BikeCraft Online. O arquivo local do navegador continua disponível."],
+    configUnavailable: ["Configurazione di BikeCraft online non disponibile.", "BikeCraft Online configuration is unavailable.", "Die Konfiguration von BikeCraft Online ist nicht verfügbar.", "La configuración de BikeCraft Online no está disponible.", "La configuration de BikeCraft Online est indisponible.", "A configuração do BikeCraft Online está indisponível."],
+    configInvalid: ["Configurazione di BikeCraft online non valida.", "BikeCraft Online configuration is invalid.", "Die Konfiguration von BikeCraft Online ist ungültig.", "La configuración de BikeCraft Online no es válida.", "La configuration de BikeCraft Online est invalide.", "A configuração do BikeCraft Online é inválida."],
+    engineUnavailable: ["Motore WebAssembly non disponibile. Ricarica la pagina.", "The WebAssembly engine is unavailable. Reload the page.", "Die WebAssembly-Engine ist nicht verfügbar. Laden Sie die Seite neu.", "El motor WebAssembly no está disponible. Vuelve a cargar la página.", "Le moteur WebAssembly est indisponible. Actualisez la page.", "O motor WebAssembly está indisponível. Recarregue a página."],
+    moduleUnavailable: ["Modulo di BikeCraft online non disponibile. Ricarica la pagina.", "A BikeCraft Online module is unavailable. Reload the page.", "Ein Modul von BikeCraft Online ist nicht verfügbar. Laden Sie die Seite neu.", "Un módulo de BikeCraft Online no está disponible. Vuelve a cargar la página.", "Un module de BikeCraft Online est indisponible. Actualisez la page.", "Um módulo do BikeCraft Online está indisponível. Recarregue a página."],
+    engineFailed: ["Operazione del motore non riuscita.", "The engine operation failed.", "Der Vorgang in der Engine ist fehlgeschlagen.", "La operación del motor ha fallado.", "L’opération du moteur a échoué.", "A operação do motor falhou."],
+    engineUnreadable: ["Risposta del motore WebAssembly non leggibile.", "The WebAssembly engine response could not be read.", "Die Antwort der WebAssembly-Engine konnte nicht gelesen werden.", "No se pudo leer la respuesta del motor WebAssembly.", "La réponse du moteur WebAssembly est illisible.", "Não foi possível ler a resposta do motor WebAssembly."],
+    engineRejected: ["Operazione rifiutata dal motore.", "The engine rejected the operation.", "Die Engine hat den Vorgang abgelehnt.", "El motor ha rechazado la operación.", "Le moteur a refusé l’opération.", "O motor rejeitou a operação."],
+    previewUnavailable: ["Anteprima WebAssembly non disponibile.", "The WebAssembly preview is unavailable.", "Die WebAssembly-Vorschau ist nicht verfügbar.", "La vista previa de WebAssembly no está disponible.", "L’aperçu WebAssembly est indisponible.", "A pré-visualização WebAssembly está indisponível."],
+    previewRejected: ["Anteprima rifiutata dal motore.", "The engine rejected the preview.", "Die Engine hat die Vorschau abgelehnt.", "El motor ha rechazado la vista previa.", "Le moteur a refusé l’aperçu.", "O motor rejeitou a pré-visualização."],
+    archiveStorage: ["Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "Browser storage is full or unavailable. Export your projects as JSON, then clear the site data.", "Der Browserspeicher ist voll oder nicht verfügbar. Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.", "El almacenamiento del navegador está lleno o no está disponible. Exporta tus proyectos como JSON y luego borra los datos del sitio.", "Le stockage du navigateur est plein ou indisponible. Exportez vos projets en JSON, puis effacez les données du site.", "O armazenamento do navegador está cheio ou indisponível. Exporte os projetos como JSON e depois limpe os dados do site."],
+    archiveFull: ["Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "The browser archive is full (24 revisions or 4 MB). Export your projects as JSON, then clear the site data.", "Das Browserarchiv ist voll (24 Revisionen oder 4 MB). Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.", "El archivo del navegador está lleno (24 revisiones o 4 MB). Exporta tus proyectos como JSON y luego borra los datos del sitio.", "Les archives du navigateur sont pleines (24 révisions ou 4 Mo). Exportez vos projets en JSON, puis effacez les données du site.", "O arquivo do navegador está cheio (24 revisões ou 4 MB). Exporte os projetos como JSON e depois limpe os dados do site."],
+    archiveDocumentSize: ["Il progetto supera il limite di 512 kB dell'archivio.", "The project exceeds the archive limit of 512 kB.", "Das Projekt überschreitet die Archivgrenze von 512 kB.", "El proyecto supera el límite del archivo de 512 kB.", "Le projet dépasse la limite d’archivage de 512 ko.", "O projeto excede o limite de 512 kB do arquivo."],
+    archiveDocumentName: ["Il progetto non ha un nome valido.", "The project does not have a valid name.", "Das Projekt hat keinen gültigen Namen.", "El proyecto no tiene un nombre válido.", "Le projet n’a pas de nom valide.", "O projeto não tem um nome válido."],
+    badSession: ["Sessione locale non valida. Ricarica l'editor.", "The local session is invalid. Reload the editor.", "Die lokale Sitzung ist ungültig. Laden Sie den Editor neu.", "La sesión local no es válida. Vuelve a cargar el editor.", "La session locale est invalide. Actualisez l’éditeur.", "A sessão local é inválida. Recarregue o editor."],
+    error: ["Errore di BikeCraft online. Ricarica la pagina.", "BikeCraft Online encountered an error. Reload the page.", "In BikeCraft Online ist ein Fehler aufgetreten. Laden Sie die Seite neu.", "BikeCraft Online ha encontrado un error. Vuelve a cargar la página.", "BikeCraft Online a rencontré une erreur. Actualisez la page.", "Ocorreu um erro no BikeCraft Online. Recarregue a página."],
+  };
+
+  function language() {
+    const code = document.documentElement.lang.split("-")[0].toLowerCase();
+    return languages.includes(code) ? code : "en";
+  }
+
+  function diagnostic(key, values = {}) {
+    return diagnostics[key][languages.indexOf(language())].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  }
+
   class DemoError extends Error {
     constructor(status, message, code) {
       super(message);
@@ -69,18 +152,18 @@
 
   async function requestBody(input, init) {
     if (init.body !== undefined && init.body !== null) {
-      if (typeof init.body !== "string") throw new DemoError(422, "Corpo della richiesta non valido.");
+      if (typeof init.body !== "string") throw new DemoError(422, diagnostic("bodyInvalid"));
       try {
         return JSON.parse(init.body);
       } catch {
-        throw new DemoError(422, "Corpo della richiesta non valido.");
+        throw new DemoError(422, diagnostic("bodyInvalid"));
       }
     }
     if (input instanceof Request) {
       try {
         return await input.json();
       } catch {
-        throw new DemoError(422, "Corpo della richiesta non valido.");
+        throw new DemoError(422, diagnostic("bodyInvalid"));
       }
     }
     return {};
@@ -93,16 +176,16 @@
     if (!configPromise) {
       configPromise = nativeFetch(new URL(CONFIG_PATH, document.baseURI), { cache: "no-store" })
         .then(async (response) => {
-          if (!response.ok) throw new DemoError(503, "Configurazione di BikeCraft online non disponibile.");
+          if (!response.ok) throw new DemoError(503, diagnostic("configUnavailable"));
           const data = await response.json();
           if (!data || data.format !== "bikecraft-static-demo-v1" || !data.bootstrap) {
-            throw new DemoError(503, "Configurazione di BikeCraft online non valida.");
+            throw new DemoError(503, diagnostic("configInvalid"));
           }
           return data.bootstrap;
         })
         .catch((error) => {
           configPromise = undefined;
-          throw error instanceof DemoError ? error : new DemoError(503, "Configurazione di BikeCraft online non disponibile.");
+          throw error instanceof DemoError ? error : new DemoError(503, diagnostic("configUnavailable"));
         });
     }
     return configPromise;
@@ -120,7 +203,7 @@
         enginePromise = undefined;
         throw error instanceof DemoError
           ? error
-          : new DemoError(503, "Motore WebAssembly non disponibile. Ricarica la pagina.");
+          : new DemoError(503, diagnostic("engineUnavailable"));
       });
     }
     return enginePromise;
@@ -133,7 +216,7 @@
     if (!hostModules.has(name)) {
       const loading = import(new URL(name, document.baseURI).href).catch((error) => {
         hostModules.delete(name);
-        throw error instanceof DemoError ? error : new DemoError(503, "Modulo di BikeCraft online non disponibile. Ricarica la pagina.");
+        throw error instanceof DemoError ? error : new DemoError(503, diagnostic("moduleUnavailable"));
       });
       hostModules.set(name, loading);
     }
@@ -152,17 +235,17 @@
         request_id: `static-${++requestSequence}`,
       }));
     } catch (error) {
-      throw new DemoError(422, error?.message || "Operazione del motore non riuscita.", "static_core");
+      throw new DemoError(422, error?.message || diagnostic("engineFailed"), "static_core");
     }
     let envelope;
     try {
       envelope = JSON.parse(raw);
     } catch {
-      throw new DemoError(503, "Risposta del motore WebAssembly non leggibile.", "static_core");
+      throw new DemoError(503, diagnostic("engineUnreadable"), "static_core");
     }
     if (envelope.contract_version !== CONTRACT_VERSION || envelope.ok !== true) {
       const message = (envelope.errors || []).map((item) => item?.message).filter(Boolean).join("\n");
-      throw new DemoError(422, message || "Operazione rifiutata dal motore.", "static_core");
+      throw new DemoError(422, message || diagnostic("engineRejected"), "static_core");
     }
     return envelope.result;
   }
@@ -175,11 +258,11 @@
     try {
       envelope = JSON.parse(core.preview(JSON.stringify(document), view, undefined));
     } catch {
-      throw new DemoError(503, "Anteprima WebAssembly non disponibile.", "static_preview");
+      throw new DemoError(503, diagnostic("previewUnavailable"), "static_preview");
     }
     if (envelope.contract_version !== CONTRACT_VERSION || envelope.ok !== true) {
       const message = (envelope.errors || []).map((item) => item?.message).filter(Boolean).join("\n");
-      throw new DemoError(422, message || "Anteprima rifiutata dal motore.", "static_preview");
+      throw new DemoError(422, message || diagnostic("previewRejected"), "static_preview");
     }
     return envelope.result;
   }
@@ -201,11 +284,11 @@
   const BODY_FIELDS = ["height_mm", "inseam_mm", "torso_mm", "arm_mm", "foot_mm"];
   const BODY_ANSWERS = BODY_FIELDS.map((key) => "body_" + key);
   const BODY_LIMITS = {
-    height_mm: [900, 2300, "Altezza"],
-    inseam_mm: [450, 1100, "Cavallo"],
-    torso_mm: [350, 850, "Busto"],
-    arm_mm: [450, 950, "Braccio"],
-    foot_mm: [150, 350, "Piede"],
+    height_mm: [900, 2300, "height"],
+    inseam_mm: [450, 1100, "inseam"],
+    torso_mm: [350, 850, "torso"],
+    arm_mm: [450, 950, "arm"],
+    foot_mm: [150, 350, "foot"],
   };
   const AVATAR_FIELDS = ["thigh_mm", "shank_mm", "torso_mm", "upper_arm_mm", "forearm_mm"];
   const RIDER_ANSWERS = [...BODY_ANSWERS, "body_provenance", ...AVATAR_FIELDS, "posture"];
@@ -224,25 +307,25 @@
   }
 
   function plainObject(value, label) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) invalid(`${label} non valido.`);
+    if (!value || typeof value !== "object" || Array.isArray(value)) invalid(diagnostic("invalidField", {label}));
     return value;
   }
 
   function checkKeys(value, allowed, label) {
     for (const key of Object.keys(value)) {
-      if (!allowed.includes(key)) invalid(`${label}: campo non riconosciuto (${key}).`);
+      if (!allowed.includes(key)) invalid(diagnostic("unknownField", {label, key}));
     }
   }
 
   function readName(value) {
     if (value === undefined || value === null) return null;
-    if (typeof value !== "string" || value.length > 120) invalid("Il nome del progetto non è valido.");
+    if (typeof value !== "string" || value.length > 120) invalid(diagnostic("wizardName"));
     return value.trim() || null;
   }
 
   function readNumber(value, minimum, maximum, label) {
     if (typeof value !== "number" || !Number.isFinite(value) || value < minimum || value > maximum) {
-      invalid(`${label} non valido.`);
+      invalid(diagnostic("invalidField", {label}));
     }
     return value;
   }
@@ -256,8 +339,8 @@
   }
 
   function validateV1Answers(raw) {
-    const value = plainObject(raw || {}, "Risposte della procedura guidata");
-    checkKeys(value, ["preset", "name", "wheel_format", "reach_mm", "stack_mm"], "Risposte");
+    const value = plainObject(raw || {}, diagnostic("wizardSetupAnswers"));
+    checkKeys(value, ["preset", "name", "wheel_format", "reach_mm", "stack_mm"], diagnostic("wizardAnswers"));
     const answers = {
       preset: value.preset ?? null,
       name: readName(value.name),
@@ -265,17 +348,17 @@
       reach_mm: value.reach_mm ?? null,
       stack_mm: value.stack_mm ?? null,
     };
-    if (answers.preset !== null && !V1_PRESETS.includes(answers.preset)) invalid("Geometria iniziale non valida.");
-    if (answers.wheel_format !== null && !V1_WHEEL_FORMATS.includes(answers.wheel_format)) invalid("Formato ruote non valido.");
+    if (answers.preset !== null && !V1_PRESETS.includes(answers.preset)) invalid(diagnostic("wizardGeometry"));
+    if (answers.wheel_format !== null && !V1_WHEEL_FORMATS.includes(answers.wheel_format)) invalid(diagnostic("wizardWheels"));
     if (answers.reach_mm !== null) readNumber(answers.reach_mm, 100, 700, "Reach");
     if (answers.stack_mm !== null) readNumber(answers.stack_mm, 200, 1000, "Stack");
     return answers;
   }
 
   function validateV1Draft(raw) {
-    const draft = plainObject(raw, "Bozza della procedura guidata");
-    checkKeys(draft, ["wizard_version", "step", "answers"], "Bozza");
-    if (draft.wizard_version !== 1 || !V1_STEPS.includes(draft.step)) invalid("Bozza della procedura non valida.");
+    const draft = plainObject(raw, diagnostic("wizardSetupDraft"));
+    checkKeys(draft, ["wizard_version", "step", "answers"], diagnostic("wizardDraftLabel"));
+    if (draft.wizard_version !== 1 || !V1_STEPS.includes(draft.step)) invalid(diagnostic("wizardDraft"));
     return { wizard_version: 1, step: draft.step, answers: validateV1Answers(draft.answers) };
   }
 
@@ -296,7 +379,7 @@
       document = (await execute("project.geometry", { document, changes })).document;
     }
     if (preset.startsWith("minivelo_") && !(await execute("project.crank_sweep", {document})).passes_minimum)
-      invalid("Minivelo default fails crank and pedal ground clearance");
+      invalid(diagnostic("wizardMiniveloClearance"));
     const geometry = document.geometry;
     return {
       document,
@@ -314,7 +397,7 @@
   async function wizardActionV1(action, draft, answers, move) {
     let state;
     if (action === "start") {
-      if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
+      if (draft !== undefined && draft !== null) invalid(diagnostic("wizardNewDraft"));
       state = { wizard_version: 1, step: "preset", answers: validateV1Answers({}) };
     } else {
       state = validateV1Draft(draft);
@@ -323,13 +406,13 @@
     let step = V1_STEPS.indexOf(state.step);
     if (action === "update") {
       if (answers !== undefined && answers !== null) {
-        values = validateV1Answers({ ...values, ...plainObject(answers, "Risposte") });
+        values = validateV1Answers({ ...values, ...plainObject(answers, diagnostic("wizardAnswers")) });
       }
       const delta = { stay: 0, next: 1, back: -1 }[move];
       step = Math.min(V1_STEPS.length - 1, Math.max(0, step + delta));
     }
     if (action === "confirm" && step !== V1_STEPS.length - 1) {
-      invalid("Rivedi il riepilogo della procedura prima di confermare.");
+      invalid(diagnostic("wizardReview"));
     }
     const { document, summary } = await resolveV1(values);
     const result = {
@@ -343,8 +426,8 @@
   }
 
   function validateBikeAnswers(raw) {
-    const value = plainObject(raw || {}, "Risposte della procedura guidata");
-    checkKeys(value, BIKE_ANSWER_KEYS, "Risposte");
+    const value = plainObject(raw || {}, diagnostic("wizardSetupAnswers"));
+    checkKeys(value, BIKE_ANSWER_KEYS, diagnostic("wizardAnswers"));
     const answers = {
       use: value.use ?? null,
       name: readName(value.name),
@@ -359,57 +442,57 @@
     for (const key of BODY_FIELDS) answers["body_" + key] = value["body_" + key] ?? null;
     for (const key of AVATAR_FIELDS) answers[key] = value[key] ?? null;
 
-    if (answers.use !== null && !USES.includes(answers.use)) invalid("Uso della bici non valido.");
-    if (answers.topology !== null && !TOPOLOGIES.includes(answers.topology)) invalid("Topologia non valida.");
-    if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid("Postura non valida.");
+    if (answers.use !== null && !USES.includes(answers.use)) invalid(diagnostic("wizardUse"));
+    if (answers.topology !== null && !TOPOLOGIES.includes(answers.topology)) invalid(diagnostic("wizardTopology"));
+    if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid(diagnostic("wizardPosture"));
     if (answers.body_provenance !== null && !PROVENANCES.includes(answers.body_provenance)) {
-      invalid("Origine delle misure del corpo non valida.");
+      invalid(diagnostic("wizardBodySource"));
     }
     const bodyGiven = BODY_FIELDS.map((key) => answers["body_" + key] !== null);
     if (bodyGiven.some(Boolean) && answers.body_provenance === null) {
-      invalid("Indica chi ha preso le misure del corpo.");
+      invalid(diagnostic("wizardBodyWho"));
     }
     for (const [key, [minimum, maximum, label]] of Object.entries(BODY_LIMITS)) {
-      if (answers["body_" + key] !== null) readNumber(answers["body_" + key], minimum, maximum, label);
+      if (answers["body_" + key] !== null) readNumber(answers["body_" + key], minimum, maximum, diagnostic(label));
     }
     const avatarGiven = AVATAR_FIELDS.map((key) => answers[key] !== null);
     if (avatarGiven.some(Boolean) && !avatarGiven.every(Boolean)) {
-      invalid("Inserisci tutte e cinque le lunghezze dell'avatar oppure lasciale tutte vuote.");
+      invalid(diagnostic("wizardAvatar"));
     }
     const avatarLimits = {
-      thigh_mm: [100, 800, "Anca-ginocchio"],
-      shank_mm: [100, 800, "Ginocchio-caviglia"],
-      torso_mm: [120, 950, "Anca-spalla"],
-      upper_arm_mm: [80, 650, "Spalla-gomito"],
-      forearm_mm: [80, 650, "Gomito-presa"],
+      thigh_mm: [100, 800, "thigh"],
+      shank_mm: [100, 800, "shank"],
+      torso_mm: [120, 950, "avatarTorso"],
+      upper_arm_mm: [80, 650, "upperArm"],
+      forearm_mm: [80, 650, "forearm"],
     };
     for (const [key, [minimum, maximum, label]] of Object.entries(avatarLimits)) {
-      if (answers[key] !== null) readNumber(answers[key], minimum, maximum, label);
+      if (answers[key] !== null) readNumber(answers[key], minimum, maximum, diagnostic(label));
     }
     if (answers.wheel_format !== null) {
-      if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
-      if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
+      if (answers.use !== "minivelo") invalid(diagnostic("wizardMiniveloOnly"));
+      if (!["406", "451"].includes(answers.wheel_format)) invalid(diagnostic("wizardMiniveloWheel"));
     }
     if (answers.tandem !== null) {
-      if (answers.use !== "tandem") invalid("Invalid tandem dimensions.");
+      if (answers.use !== "tandem") invalid(diagnostic("wizardTandem"));
       plainObject(answers.tandem,"Tandem");
       for (const [key,n] of Object.entries(answers.tandem))
-        if (!["boom_x_mm","stoker_seat_length_mm","stoker_seat_angle_deg","stoker_bb_z_mm"].includes(key)||!Number.isFinite(n)) invalid("Invalid tandem dimensions.");
+        if (!["boom_x_mm","stoker_seat_length_mm","stoker_seat_angle_deg","stoker_bb_z_mm"].includes(key)||!Number.isFinite(n)) invalid(diagnostic("wizardTandem"));
     }
     if (answers.front_cargo !== null) {
-      if (!["long_john","wheel_deck"].includes(answers.use)) invalid("Cargo inputs require a front cargo frame.");
+      if (!["long_john","wheel_deck"].includes(answers.use)) invalid(diagnostic("wizardCargo"));
       plainObject(answers.front_cargo,"Cargo");
     }
     if (answers.longtail !== null) {
-      if (answers.use !== "longtail") invalid("Longtail inputs are offered only for a longtail.");
+      if (answers.use !== "longtail") invalid(diagnostic("wizardLongtailOnly"));
       plainObject(answers.longtail, "Longtail");
       for (const value of Object.values(answers.longtail)) {
-        if (typeof value !== "number" || !Number.isFinite(value)) invalid("Invalid longtail input.");
+        if (typeof value !== "number" || !Number.isFinite(value)) invalid(diagnostic("wizardLongtail"));
       }
     }
     const special = USE_DEFAULTS[answers.use || "gravel"][2];
     if (special && RIDER_ANSWERS.some((key) => answers[key] !== null)) {
-      invalid("Gli studi tandem e long-john partono da un telaio senza impostazioni del ciclista.");
+      invalid(diagnostic("wizardSpecialRider"));
     }
     return answers;
   }
@@ -424,9 +507,9 @@
   }
 
   function validateBikeDraft(raw) {
-    const draft = plainObject(raw, "Bozza della procedura guidata");
-    checkKeys(draft, ["wizard_version", "step", "answers"], "Bozza");
-    if (draft.wizard_version !== 2 || !BIKE_STEPS.includes(draft.step)) invalid("Bozza della procedura non valida.");
+    const draft = plainObject(raw, diagnostic("wizardSetupDraft"));
+    checkKeys(draft, ["wizard_version", "step", "answers"], diagnostic("wizardDraftLabel"));
+    if (draft.wizard_version !== 2 || !BIKE_STEPS.includes(draft.step)) invalid(diagnostic("wizardDraft"));
     return { wizard_version: 2, step: draft.step, answers: validateBikeAnswers(draft.answers) };
   }
 
@@ -437,7 +520,7 @@
   let variantDefinitions=[];
   function topologyChanges(choice) {
     const row=variantDefinitions.find(v=>v.id===choice);
-    if(!row) invalid("Scelta della topologia non valida.");
+    if(!row) invalid(diagnostic("wizardTopologyChoice"));
     return structuredClone(row.topology);
   }
 
@@ -503,7 +586,7 @@
     const geometry = frame.geometry;
     const rider = savesRider ? document.rider : null;
     const minivelo = wheel ? await execute("project.crank_sweep", {document}) : null;
-    if (minivelo && !minivelo.passes_minimum) invalid("Minivelo default fails crank and pedal ground clearance");
+    if (minivelo && !minivelo.passes_minimum) invalid(diagnostic("wizardMiniveloClearance"));
     const summary = {
       use,
       preset,
@@ -539,7 +622,7 @@
     for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:(f.study_operation?.split('.')[1] ?? f.id)];
     let state;
     if (action === "start") {
-      if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
+      if (draft !== undefined && draft !== null) invalid(diagnostic("wizardNewDraft"));
       state = { wizard_version: 2, step: "use", answers: validateBikeAnswers({}) };
     } else {
       state = validateBikeDraft(draft);
@@ -549,8 +632,8 @@
     let current = steps.includes(state.step) ? state.step : steps[steps.length - 1];
     if (action === "update") {
       if (answers !== undefined && answers !== null) {
-        const patch = plainObject(answers, "Risposte");
-        checkKeys(patch, BIKE_ANSWER_KEYS, "Risposte");
+        const patch = plainObject(answers, diagnostic("wizardAnswers"));
+        checkKeys(patch, BIKE_ANSWER_KEYS, diagnostic("wizardAnswers"));
         // Validate the patch through the merged values below; merge first so
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
@@ -569,7 +652,7 @@
       current = steps[Math.min(steps.length - 1, Math.max(0, index + delta))];
     }
     if (action === "confirm" && current !== "review") {
-      invalid("Rivedi il riepilogo della procedura prima di confermare.");
+      invalid(diagnostic("wizardReview"));
     }
     const { document, summary } = await resolveBike(values);
     const index = steps.indexOf(current);
@@ -588,19 +671,19 @@
   }
 
   async function projectWizard(payload) {
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) invalid("Richiesta della procedura guidata non valida.");
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) invalid(diagnostic("wizardRequest"));
     const allowed = ["action", "draft", "answers", "move", "version"];
-    for (const key of Object.keys(payload)) if (!allowed.includes(key)) invalid("Richiesta della procedura guidata non valida.");
+    for (const key of Object.keys(payload)) if (!allowed.includes(key)) invalid(diagnostic("wizardRequest"));
     const action = payload.action;
     const move = payload.move ?? "stay";
     const version = payload.version ?? 1;
     if (!["start", "resume", "update", "confirm"].includes(action) || !["stay", "next", "back"].includes(move)) {
-      invalid("Azione o direzione della procedura non valida.");
+      invalid(diagnostic("wizardAction"));
     }
     if (action !== "update" && (payload.answers !== undefined && payload.answers !== null || move !== "stay")) {
-      invalid("Solo un aggiornamento può cambiare le risposte o spostarsi tra i passaggi.");
+      invalid(diagnostic("wizardUpdate"));
     }
-    if (![1, 2].includes(version) || !Number.isInteger(version)) invalid("Versione della procedura non valida.");
+    if (![1, 2].includes(version) || !Number.isInteger(version)) invalid(diagnostic("wizardVersion"));
     const bike = (action === "start" && version === 2)
       || (action !== "start" && payload.draft && payload.draft.wizard_version === 2);
     return bike
@@ -627,17 +710,17 @@
     try {
       raw = localStorage.getItem(ARCHIVE_KEY);
     } catch {
-      throw new DemoError(503, "Archivio locale non disponibile nel browser.", "archive_unavailable");
+      throw new DemoError(503, diagnostic("archiveUnavailable"), "archive_unavailable");
     }
     if (!raw) return { next_sequence: 1, entries: [] };
     let state;
     try {
       state = JSON.parse(raw);
     } catch {
-      throw new DemoError(503, "Archivio locale illeggibile. Cancella i dati del sito e riprova.", "archive_unavailable");
+      throw new DemoError(503, diagnostic("archiveUnreadable"), "archive_unavailable");
     }
     if (!state || !Number.isInteger(state.next_sequence) || !Array.isArray(state.entries)) {
-      throw new DemoError(503, "Archivio locale illeggibile. Cancella i dati del sito e riprova.", "archive_unavailable");
+      throw new DemoError(503, diagnostic("archiveUnreadable"), "archive_unavailable");
     }
     return state;
   }
@@ -646,7 +729,7 @@
     try {
       localStorage.setItem(ARCHIVE_KEY, JSON.stringify(state));
     } catch {
-      throw new DemoError(507, "Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+      throw new DemoError(507, diagnostic("archiveStorage"), "archive_full");
     }
   }
 
@@ -661,15 +744,15 @@
 
   async function archiveSave(payload) {
     if (!payload || Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "document")) {
-      throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+      throw new DemoError(422, diagnostic("archiveInvalid"), "archive_invalid");
     }
     if (!payload.document || typeof payload.document !== "object" || Array.isArray(payload.document)) {
-      throw new DemoError(422, "Il progetto da archiviare deve essere un oggetto JSON.", "archive_invalid");
+      throw new DemoError(422, diagnostic("archiveDocumentType"), "archive_invalid");
     }
     const normalized = (await preview(payload.document, "side")).document;
     const raw = new TextEncoder().encode(canonicalJson(normalized));
     if (raw.length > MAX_DOCUMENT_BYTES) {
-      throw new DemoError(422, "Il progetto supera il limite di 512 kB dell'archivio.", "archive_invalid");
+      throw new DemoError(422, diagnostic("archiveDocumentSize"), "archive_invalid");
     }
     const revision = await sha256Hex(canonicalJson(normalized));
     const state = archiveRead();
@@ -677,12 +760,12 @@
     if (existing) return { entry: archiveEntry(existing), created: false };
     const frame = normalized.frame && typeof normalized.frame === "object" ? normalized.frame : normalized;
     const name = frame?.geometry?.name;
-    if (typeof name !== "string" || !name) throw new DemoError(422, "Il progetto non ha un nome valido.", "archive_invalid");
+    if (typeof name !== "string" || !name) throw new DemoError(422, diagnostic("archiveDocumentName"), "archive_invalid");
     const kind = "assembly_version" in normalized ? "assembly" : "frame";
     const stored = new TextDecoder().decode(raw);
     const bytes = state.entries.reduce((total, row) => total + new TextEncoder().encode(row.document).length, 0);
     if (state.entries.length >= ARCHIVE_MAX_ENTRIES || bytes + raw.length > ARCHIVE_MAX_BYTES) {
-      throw new DemoError(507, "Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "archive_full");
+      throw new DemoError(507, diagnostic("archiveFull"), "archive_full");
     }
     const row = {
       sequence: state.next_sequence,
@@ -701,14 +784,14 @@
 
   function archiveList(payload) {
     for (const key of Object.keys(payload)) {
-      if (!["query", "limit", "before"].includes(key)) throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+      if (!["query", "limit", "before"].includes(key)) throw new DemoError(422, diagnostic("archiveInvalid"), "archive_invalid");
     }
     const query = payload.query ?? "";
     const before = payload.before ?? null;
     const limit = payload.limit ?? 20;
-    if (typeof query !== "string" || query.length > 120) throw new DemoError(422, "La ricerca può contenere fino a 120 caratteri.", "archive_invalid");
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new DemoError(422, "La pagina deve contenere da 1 a 50 revisioni.", "archive_invalid");
-    if (before !== null && (!Number.isInteger(before) || before < 1)) throw new DemoError(422, "Pagina dell'archivio non valida.", "archive_invalid");
+    if (typeof query !== "string" || query.length > 120) throw new DemoError(422, diagnostic("archiveQuery"), "archive_invalid");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new DemoError(422, diagnostic("archiveLimit"), "archive_invalid");
+    if (before !== null && (!Number.isInteger(before) || before < 1)) throw new DemoError(422, diagnostic("archivePage"), "archive_invalid");
     const needle = query.trim().toLocaleLowerCase();
     const rows = archiveRead().entries
       .filter((row) => (before === null || row.sequence < before) && row.name_search.includes(needle))
@@ -721,19 +804,19 @@
 
   function archiveGet(payload) {
     if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "revision")) {
-      throw new DemoError(422, "Richiesta archivio non valida.", "archive_invalid");
+      throw new DemoError(422, diagnostic("archiveInvalid"), "archive_invalid");
     }
     const revision = payload.revision;
     if (typeof revision !== "string" || !/^[0-9a-f]{64}$/.test(revision)) {
-      throw new DemoError(422, "Identificatore di revisione non valido.", "archive_invalid");
+      throw new DemoError(422, diagnostic("archiveRevision"), "archive_invalid");
     }
     const row = archiveRead().entries.find((entry) => entry.revision === revision);
-    if (!row) throw new DemoError(404, "Revisione non trovata nell'archivio.", "archive_missing");
+    if (!row) throw new DemoError(404, diagnostic("archiveMissing"), "archive_missing");
     let document;
     try {
       document = JSON.parse(row.document);
     } catch {
-      throw new DemoError(503, "La revisione archiviata non è leggibile.", "archive_unavailable");
+      throw new DemoError(503, diagnostic("archiveUnreadableRevision"), "archive_unavailable");
     }
     return { entry: archiveEntry(row), document };
   }
@@ -741,40 +824,38 @@
   // --- Not part of the online edition ----------------------------------------
   // Studio hides these controls (bootstrap capabilities); the answers below
   // are the explicit failure for any caller that still reaches a route.
-  const CAD_MESSAGE = "Generazione 3D e CAD non disponibile in BikeCraft online. Usa l'edizione self-hosted.";
-  const SHARE_MESSAGE = "Archivio condiviso e pubblico non disponibile in BikeCraft online: richiede un servizio relay. L'archivio locale del browser resta disponibile.";
 
   const DISABLED = {
-    "/api/build": CAD_MESSAGE,
-    "/api/build/start": CAD_MESSAGE,
-    "/api/build/status": CAD_MESSAGE,
-    "/api/build/cancel": CAD_MESSAGE,
-    "/api/build/retry": CAD_MESSAGE,
-    "/api/freecad-build": CAD_MESSAGE,
-    "/api/step-build": CAD_MESSAGE,
-    "/api/beam-build": CAD_MESSAGE,
-    "/api/shared-archive/search": SHARE_MESSAGE,
-    "/api/shared-archive/fetch": SHARE_MESSAGE,
-    "/api/public-archive/search": SHARE_MESSAGE,
-    "/api/public-archive/fetch": SHARE_MESSAGE,
-    "/api/public-archive/publish": SHARE_MESSAGE,
-    "/api/public-archive/unpublish": SHARE_MESSAGE,
+    "/api/build": "cadUnavailable",
+    "/api/build/start": "cadUnavailable",
+    "/api/build/status": "cadUnavailable",
+    "/api/build/cancel": "cadUnavailable",
+    "/api/build/retry": "cadUnavailable",
+    "/api/freecad-build": "cadUnavailable",
+    "/api/step-build": "cadUnavailable",
+    "/api/beam-build": "cadUnavailable",
+    "/api/shared-archive/search": "shareUnavailable",
+    "/api/shared-archive/fetch": "shareUnavailable",
+    "/api/public-archive/search": "shareUnavailable",
+    "/api/public-archive/fetch": "shareUnavailable",
+    "/api/public-archive/publish": "shareUnavailable",
+    "/api/public-archive/unpublish": "shareUnavailable",
   };
 
   async function handleApi(path, method, headers, input, init) {
     const bootstrap = await config();
     if (path === "/api/project") {
-      if (method !== "GET") return failure(404, "Risorsa non trovata.", "not_found");
+      if (method !== "GET") return failure(404, diagnostic("notFound"), "not_found");
       return jsonResponse(200, bootstrap);
     }
     if (new Headers(headers || {}).get(TOKEN_HEADER) !== bootstrap.token) {
-      return failure(403, "Sessione locale non valida. Ricarica l'editor.", "invalid_session");
+      return failure(403, diagnostic("badSession"), "invalid_session");
     }
     if (DISABLED[path]) {
-      if (method !== "POST" && path !== "/api/build/status") return failure(404, "Risorsa non trovata.", "not_found");
-      return failure(501, DISABLED[path], "static_unavailable");
+      if (method !== "POST" && path !== "/api/build/status") return failure(404, diagnostic("notFound"), "not_found");
+      return failure(501, diagnostic(DISABLED[path]), "static_unavailable");
     }
-    if (method !== "POST") return failure(404, "Risorsa non trovata.", "not_found");
+    if (method !== "POST") return failure(404, diagnostic("notFound"), "not_found");
     const payload = await requestBody(input, init);
     if (path === "/api/project-wizard") return jsonResponse(200, await projectWizard(payload));
     if (path === "/api/archive/save") return jsonResponse(200, await archiveSave(payload));
@@ -825,7 +906,7 @@
       const result = await execute("assembly.front_end", { document: payload.document });
       return jsonResponse(200, await preview(result.document, payload.view || "side"));
     }
-    return failure(404, "Risorsa non trovata.", "not_found");
+    return failure(404, diagnostic("notFound"), "not_found");
   }
 
   window.fetch = async (input, init = {}) => {
@@ -836,7 +917,7 @@
     } catch (error) {
       // DemoError and the errors of the host modules carry an HTTP-like status.
       if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code);
-      return failure(500, "Errore di BikeCraft online. Ricarica la pagina.", "static_error");
+      return failure(500, diagnostic("error"), "static_error");
     }
   };
 
@@ -865,15 +946,10 @@
     pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. Para 3D e CAD, abra o JSON na edição auto-hospedada. Gere o quadro e escolha «Abrir no SolidCraft web».", "Privacidade e dados locais", "Fechar esta nota"],
   };
 
-  function installHeaderLinks() {
+  function installGuideLink() {
     const link = document.querySelector(".static-demo-help-link");
-    const privacy = document.querySelector(".static-demo-privacy-link");
-    const labels = {it: "Aiuto", en: "Help", de: "Hilfe", es: "Ayuda", fr: "Aide", pt: "Ajuda"};
     function update() {
-      const code = document.documentElement.lang.split("-")[0];
-      const lang = Object.hasOwn(labels, code) ? code : "en";
-      privacy.textContent = NOTE[lang][1];
-      link.textContent = labels[lang];
+      const lang = language();
       link.setAttribute("href", lang === "it" ? "guide.html" : `guide-${lang}.html`);
     }
     update();
@@ -881,7 +957,7 @@
   }
 
   function installBanner() {
-    installHeaderLinks();
+    installGuideLink();
     const catalogContact = document.getElementById("catalog-privacy-contact");
     catalogContact.href = new URL("privacy.html#controller", document.baseURI).href;
     catalogContact.parentElement.hidden = false;
@@ -904,9 +980,9 @@
       banner.remove();
     });
     const translate = () => {
-      const language = (document.documentElement.lang || "it").slice(0, 2).toLowerCase();
-      const [text, privacyLabel, closeLabel] = NOTE[language] ?? NOTE.en;
-      banner.lang = NOTE[language] ? language : "en";
+      const lang = language();
+      const [text, privacyLabel, closeLabel] = NOTE[lang];
+      banner.lang = lang;
       detail.textContent = text;
       privacy.textContent = privacyLabel;
       close.setAttribute("aria-label", closeLabel);
