@@ -1,6 +1,6 @@
 """Version 1 JSON boundary models; no filesystem, catalog, or solver access."""
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator, model_validator
 
@@ -9,9 +9,9 @@ MiterCadJoint = Literal['top_seat', 'top_head', 'down_head', 'down_bb', 'down_bb
                         'seat_left_seat', 'seat_drive_seat', 'chain_left_bb', 'chain_drive_bb',
                         'seat_left_dropout', 'seat_drive_dropout', 'chain_left_dropout', 'chain_drive_dropout',
                         'seat_bridge_drive', 'seat_bridge_left', 'chain_bridge_drive', 'chain_bridge_left']
-MiterStudyJoint = MiterCadJoint
+MiterStudyJoint = MiterCadJoint | Annotated[str, Field(pattern=r"^extra:[a-z][a-z0-9-]{0,23}:(start|end)$")]
 ConnectivityKind = Literal['frame', 'bakfiets', 'tandem', 'power_unit', 'graph']
-MiterCncJoint = MiterStudyJoint
+MiterCncJoint = MiterCadJoint
 
 
 class ContractModel(BaseModel):

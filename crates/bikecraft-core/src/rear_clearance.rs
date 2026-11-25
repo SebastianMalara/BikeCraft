@@ -135,6 +135,66 @@ fn row(
     };
     json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
 }
+pub(crate) fn fitted_clearances(geometry: &mut Value, wheels: &Value, drive: &Value) {
+    for t in geometry
+        .get_mut("extra_tubes")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter(|t| t["fabrication"].is_object())
+    {
+        let a = vec3(&t["start"]);
+        let b = vec3(&t["end"]);
+        let length = t["length_mm"].as_f64().unwrap();
+        let steps = (length / 5.).ceil() as usize;
+        let sections: Vec<_> = (0..=steps)
+            .map(|i| {
+                let f = i as f64 / steps as f64;
+                let point: [f64; 3] = std::array::from_fn(|j| a[j] + f * (b[j] - a[j]));
+                json!({"s_mm":f*length,"origin_mm":point})
+            })
+            .collect();
+        let stock = json!({"sections":sections,"diameter_mm":t["diameter_mm"]});
+        let id = t["id"].as_str().unwrap();
+        let mut checks = vec![];
+        for side in ["front", "rear"] {
+            let w = &wheels[side];
+            let target =
+                json!({"kind":"tire","center_mm":w["center_mm"],"profile":w["profiles"]["tire"]});
+            checks.push(row(
+                &stock,
+                id,
+                &format!("{side}_tire"),
+                "tire",
+                Some(&target),
+                "Nominal round stock envelope",
+                "mounted",
+            ));
+        }
+        for part in drive["primitives"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| {
+                p["kind"] == "annulus"
+                    || (p["kind"] == "oriented_box"
+                        && ["crank_left", "crank_right"].contains(&p["id"].as_str().unwrap_or("")))
+            })
+        {
+            checks.push(row(
+                &stock,
+                id,
+                part["id"].as_str().unwrap(),
+                "drivetrain",
+                Some(part),
+                "Nominal round stock envelope",
+                "mounted",
+            ));
+        }
+        t["clearances"] = json!(checks);
+    }
+}
+
 /// Conservative lower bound from the enclosing tube and an upper witness on the actual outer wall.
 pub fn seat_brake(rear: &Value, brakes: Option<&Value>) -> Value {
     let mut result = json!({});

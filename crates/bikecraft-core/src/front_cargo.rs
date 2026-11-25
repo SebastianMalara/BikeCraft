@@ -132,7 +132,9 @@ pub fn apply(
         l.tube(
             "rider-beam",
             &seat,
-            &attachment("steering-column", 0.66),
+            // The low steering column needs a higher joint to clear the collar
+            // above the 44 mm beam at its rider end.
+            &attachment("steering-column", if high { 0.66 } else { 0.74 }),
             44.,
             1.5,
         );
@@ -260,10 +262,11 @@ pub fn apply(
         .unwrap()
         .extend(values.as_object().unwrap().clone());
     crate::longtail_project::material_rear(g.as_object_mut().unwrap());
+    geometry::follow_cargo_clamp(g, None);
     document = documents::load_document(&document)?;
     let solved = geometry::solve(&models::frame_spec(&document["geometry"])?, resources)?;
     Ok(
-        json!({"document":document,"family":family["id"],"variant":variant,"front_cargo":{"points":solved["points"],"members":solved["extra_tubes"],"inputs":inputs,"wheelbase_mm":solved["ground_metrics"]["wheelbase_mm"]}}),
+        json!({"document":document,"family":family["id"],"variant":variant,"front_cargo":{"points":solved["points"],"members":solved["extra_tubes"],"seat_stay":solved["rear_triangle"]["stays"]["seat_drive"],"inputs":inputs,"wheelbase_mm":solved["ground_metrics"]["wheelbase_mm"]}}),
     )
 }
 

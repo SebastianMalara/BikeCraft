@@ -118,6 +118,7 @@ ASSETS = {
     "/frame-connectivity.js": ("frame-connectivity.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/drawing-handles.js": ("drawing-handles.js", "text/javascript; charset=utf-8"),
+    "/drawing-tubes.js": ("drawing-tubes.js", "text/javascript; charset=utf-8"),
     "/tube-bend.js": ("tube-bend.js", "text/javascript; charset=utf-8"),
     "/tube-inspector.js": ("tube-inspector.js", "text/javascript; charset=utf-8"),
     "/direct-edit-messages.js": ("direct-edit-messages.js", "text/javascript; charset=utf-8"),

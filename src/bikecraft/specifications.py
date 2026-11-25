@@ -73,6 +73,17 @@ class SpecDocument(StrictModel):
     evidence: dict[str, FieldEvidence] = Field(default_factory=dict)
     origin_format: Literal['native_v1', 'legacy_v0.1', 'tabular_csv', 'bikecad_bcad'] = 'native_v1'
 
+    @model_validator(mode='before')
+    @classmethod
+    def restore_declared_zero_inset(cls, value):
+        if isinstance(value, dict) and isinstance(value.get('geometry'), dict):
+            fields = value.get('evidence')
+            evidence = fields.get('seat_joint_inset') if isinstance(fields, dict) else None
+            if ('seat_joint_inset' not in value['geometry'] and isinstance(evidence, dict)
+                    and evidence.get('basis') not in (None, 'assumed')):
+                return {**value, 'geometry': {**value['geometry'], 'seat_joint_inset': 0}}
+        return value
+
     @field_validator('schema_version', mode='before')
     @classmethod
     def strict_version(cls, value):
@@ -94,7 +105,6 @@ class SpecDocument(StrictModel):
                 or (name in {'seat_sleeve', 'seat_sleeve_lower'} and getattr(self.geometry, name) is None)
                 or (name == 'rear_triangle' and self.geometry.rear_triangle is None)
                 or (name == 'head_upper_od' and self.geometry.head_upper_od is None)
-                or (name == 'seat_joint_inset' and self.geometry.seat_joint_inset == 0)
                 or (name == 'topology' and self.geometry.topology is None)
                 or (name == 'longtail' and self.geometry.longtail is None)
                 or (name == 'tandem_variant' and self.geometry.tandem_variant is None)

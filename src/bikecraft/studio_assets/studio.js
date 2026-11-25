@@ -43,6 +43,7 @@ import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
 import {directText} from "./direct-edit-messages.js";
 import {bindTubeBend} from "./tube-bend.js";
+import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
@@ -59,7 +60,7 @@ import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
 import {bindFrontCargo} from "./front-cargo.js";
 import {bindSpecialFrames} from "./special-frames.js";
-import {bindTopologyPresets} from "./topology-preset-ui.js";
+import {bindTopologyPresets, confirmFrameType} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
 
@@ -755,10 +756,16 @@ const beamStudy = bindBeamStudy({
   solve: payload => api("/api/beam-document", payload),
   build: study => api("/api/beam-build", {study, core:coreResources.core}),
 });
+async function changeFrameType(destination, snapshot, onError) {
+  const operation = "project.special_frame.apply";
+  const changes = {...destination, change_type:true};
+  const plan = await core.request(++revision, {operation, payload:{document:snapshot,...changes},resultOnly:true});
+  if (plan.reset.length && !await confirmFrameType(plan, destination)) return false;
+  return commitProjectEdit(operation, changes, {id:"topology.preset.applied"}, undefined, onError, snapshot);
+}
 const topologyPresetUI = bindTopologyPresets({
   root: $("#topology-presets"), current: () => documentState,
-  commit: (payload, snapshot, onError) => commitProjectEdit(
-    payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
+  commit: changeFrameType,
 });
 const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
 const cargoDialog = $("#front-cargo-dialog");
@@ -766,7 +773,7 @@ const stationFields = bindStationLaunch($("#station-fields"),cargoPreview);
 const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
 let cargoLaunch;
 function openCargo(family, variant, apply) {
-  cargoLaunch={apply,fields:family.launch_fields?stationFields:cargoFields};
+  cargoLaunch={apply,fields:family.launch_fields?stationFields:cargoFields,family,variant};
   $("#front-cargo-error").hidden=true;
   bindMessage($("#front-cargo-title"),family.label_key);
   cargoDialog.showModal();
@@ -782,13 +789,24 @@ cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   submit.disabled=true;
   try {
     if(!(await launch.fields.valid()) || cargoLaunch!==launch) return;
-    const applied=await launch.apply(launch.fields.read(),error=>{
+    const configuration=launch.fields.read();
+    let failure=null;
+    cargoDialog.close();
+    const applied=await launch.apply(configuration,error=>{failure=error;});
+    if(!applied && failure) {
+      cargoLaunch=launch;
+      launch.fields.show(launch.family.launch_fields?launch.family:null,launch.variant);
+      cargoDialog.showModal();
       const alert=$("#front-cargo-error");
-      alert.textContent=error.message;
-      alert.hidden=false;
-      alert.focus();
-    });
-    if(applied && cargoLaunch===launch) cargoDialog.close();
+      alert.textContent=failure.message; alert.hidden=false; alert.focus();
+    }
+  }
+  catch (error) {
+    cargoLaunch=launch;
+    launch.fields.show(launch.family.launch_fields?launch.family:null,launch.variant);
+    cargoDialog.showModal();
+    const alert=$("#front-cargo-error");
+    alert.textContent=error.message; alert.hidden=false; alert.focus();
   }
   finally { submit.disabled=false; }
 });
@@ -798,7 +816,7 @@ const specialFrames = bindSpecialFrames({
   openCargo,
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
-  commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
+  commit:changeFrameType,
   edit:family=>{const entry={beam:"#open-beam-study",power_unit:"#open-power-unit",tandem:"#open-tandem",long_john:"#open-bakfiets"}[family];if(entry)$(entry).click();},
 });
 const frameTopology = bindFrameTopology({
@@ -1260,6 +1278,14 @@ miterEntry.addEventListener("click", () => {
   }
   miterBridgeJoints.hidden = miterBridgeJoints.disabled = bridgeOptions.every(option => option.disabled);
   const topology = lastResult.effective_geometry.topology;
+  for (const old of miterJoint.querySelectorAll("[data-fitted]")) old.remove();
+  for (const tube of topology?.extra_tubes ?? []) if (tube.material) {
+    for(const end of ["start","end"]) {
+      const option=new Option(tube.id+" · "+text("cables.guide."+end),"extra:"+tube.id+":"+end);
+      option.dataset.fitted="";
+      miterJoint.add(option);
+    }
+  }
   for (const option of miterJoint.querySelectorAll('option[value^="top_"]')) option.disabled = Boolean(topology?.omit_top_tube);
   for (const option of miterJoint.querySelectorAll('option[value^="down_"]')) option.disabled = Boolean(topology?.omit_down_tube);
   for (const choice of miterChoices.filter(choice => /^(top|down)_/.test(choice.value))) {
@@ -3587,7 +3613,7 @@ function status(message, error = false) {
 }
 
 function frameFieldLocked(key) {
-  return Boolean(documentState?.special_frame) || (constraints.frame_locked && !frameLockExceptions.has(key));
+  return (Boolean(documentState?.special_frame) && key !== "seat_joint_inset") || (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
 function syncControls() {
@@ -3654,7 +3680,7 @@ function syncControls() {
   projectArchive.setReady(ready);
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
-  topologyPresetUI.setReady(ready && !frameFieldLocked("topology"));
+  topologyPresetUI.setReady(ready);
   frameConnectivity.setReady(ready && !appliedSpecial);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   experimentalSleeve?.notify();
@@ -3694,6 +3720,7 @@ function syncControls() {
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
+  drawingTubes.sync();
   syncBuild(ready);
   for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial || Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
   const outputFormat = freecadFormat;
@@ -3703,7 +3730,7 @@ function syncControls() {
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
     file ? exportStatusValues(outputFormat, file.result) : undefined);
   miterEntry.disabled = !ready || appliedSpecial || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
-    Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
+    Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle && !lastResult?.effective_geometry.topology?.extra_tubes?.some(t=>t.material));
   for (const tab of document.querySelectorAll("[data-view]")) {
     tab.disabled = locked || Boolean(drag) || ((tab.dataset.view === "cockpit" && !documentState?.front_end) || (appliedSpecial && tab.dataset.view !== "side"));
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
@@ -4065,13 +4092,15 @@ function render(result, resetInputs, originalDrawing) {
   syncMassReport(result.mass_properties, resetInputs);
   $("#project-name").textContent = spec.name;
   syncBoardMetrics(result);
+  const clampHelp = $("#seat-joint-inset-help");
+  bindMessage(clampHelp, result.tube_details?.seat_tube?.clamp_clearance_mm < 15
+    ? "frame.clampWarning" : spec.seat_joint_inset === 0 ? "frame.zeroInset" : "geometry.review.seatInsetHelp");
   syncGeometry(spec, wheels);
   syncDerivedDeltas(previousControls, resetInputs);
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
 
 function geometryFieldValue(spec, key) {
-  if (key === "seat_joint_inset") return spec[key] ?? 0;
   if (key === "head_upper_od") return spec[key] ?? null;
   return spec[key];
 }
@@ -4155,6 +4184,7 @@ function previewPayload() {
         groundTargets[key] ??= lastResult.ground_controls[key];
     }
   }
+  if (documentState.special_frame) return {document:documentState, changes, view};
   const solveControls = !constraints.frame_locked && (
     Object.keys(groundTargets).length || Object.keys(changes).some((key) => key !== "name") || Object.keys(wheelChanges).length ||
     Object.entries(controls).some(([key, value]) => value !== geometryControls[key])
@@ -5641,6 +5671,11 @@ const tubeCard = bindTubeInspector({
     if (target?.disabled) inspectorPanels.get("panel-" + route.panel).summary.focus();
     else if (target) revealControl(target, true);
   },
+});
+
+const drawingTubes=bindDrawingTubes({drawing,inspector:tubeCard,current:()=>lastResult,ready:()=>!$("#save").disabled,
+  reportError:message=>status(message,true),
+  edit:(changes,doc,onError)=>commitProjectEdit("studio.tube_editor",{...changes,values:Object.fromEntries([...activeControls()].map(k=>[k,geometryControls[k]]))},{id:"geometry.edited"},null,onError,doc),
 });
 
 function editTubeBends(member, changes, failure, snapshot) {

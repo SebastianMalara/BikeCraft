@@ -37,6 +37,12 @@ async function exercise(page,label){
   await page.waitForFunction(()=>document.querySelector('#panel-topology').classList.contains('palette-front'));
  };
  const changed=async n=>{await page.waitForFunction(n=>window.specialQA.sequence>n,n);await page.locator('#save:enabled').waitFor();};
+ const changedType=async n=>{
+  await page.waitForFunction(n=>window.specialQA.sequence>n||document.querySelector('#frame-type-confirm')?.open,n);
+  const confirm=page.locator('#frame-type-confirm[open]');
+  if(await confirm.count())await activate(confirm.locator('[value="apply"]'));
+  await changed(n);
+ };
  const next=async step=>{await activate(page.locator('#bike-wizard-next'));await page.locator('#bike-wizard-'+step).waitFor({state:'visible'});};
  const catalog=await page.evaluate(async()=>{const p=await(await fetch('/api/project')).json();return(await fetch('/api/special-frame-catalog',{method:'POST',headers:{'Content-Type':'application/json','X-BikeCraft-Token':p.token},body:'{}'})).json();});
  for(const family of catalog.families.filter(f=>f.apply))for(const variant of family.variants){
@@ -56,7 +62,7 @@ async function exercise(page,label){
     await page.waitForFunction(id=>!!document.getElementById(id)?.value,id);
     await activate(page.locator('#front-cargo-apply'));
   }
-  await changed(before);
+  await changedType(before);
   const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
   const rendered=await drawing();const svg=rendered.svg;
   if(family.cargo_presets)assert.ok(svg.includes('steering-rod'));
@@ -80,27 +86,35 @@ async function exercise(page,label){
  // Application is one undo step and can be redone without losing the graph.
  const beforeUndo=(await read()).document;
  await choose(page.locator('[data-special-variant="longtail"]'),'diamond');let n=(await read()).sequence;
- await activate(page.locator('[data-special-apply="longtail"]:enabled'));await activate(page.locator('#front-cargo-apply'));await changed(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
+ await activate(page.locator('[data-special-apply="longtail"]:enabled'));
+ if(await page.locator("#front-cargo-dialog").isVisible()) await activate(page.locator('#front-cargo-apply'));
+ await changedType(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
  n=(await read()).sequence;await page.locator('#undo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,beforeUndo);
  n=(await read()).sequence;await page.locator('#redo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,afterApply);
  if(label==='desktop'){
-  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805]]){
-   await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');let n=(await read()).sequence;
-   await page.locator(`[data-special-apply="${family}"]`).click();
-   await page.locator('#station-fields-tandem-'+key).fill(String(value));
-   await page.locator('#front-cargo-apply').press('Enter');await changed(n);
-   assert.equal((await read()).document.geometry.topology.joints.find(j=>j.id==='captain-bb-left').position_mm[0],value);
-  }
+  const family='tandem';
+  await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');
+  const beforeType=(await read()).sequence;
+  await page.locator(`[data-special-apply="${family}"]`).click();
+  await page.locator('#front-cargo-dialog').waitFor({state:'visible'});
+  await page.screenshot({path:path.join(artifacts,'tandem-config.png')});
+  await page.locator('#station-fields-tandem-boom_x_mm').fill('805');
+  await page.locator('#front-cargo-apply').press('Enter');
+  const confirmation=page.locator('#frame-type-confirm');await confirmation.waitFor({state:'visible'});
+  await page.screenshot({path:path.join(artifacts,'tandem-confirm.png')});
+  await confirmation.locator('[value="apply"]').press('Enter');await changedType(beforeType);
+  await page.screenshot({path:path.join(artifacts,'tandem-applied.png')});
+  assert.equal((await read()).document.geometry.topology.joints.find(j=>j.id==='captain-bb-left').position_mm[0],805);
  }
  if(label==='desktop'){
   const locked=structuredClone(initial);locked.constraints.frame_locked=true;
   const dimensionLocked=structuredClone(initial);dimensionLocked.constraints.locked_fields=['reach'];
   const mounted=JSON.parse(await fs.readFile(path.join(__dirname,'../examples/gravel-seating.json'),'utf8'));
   for(const [name,doc]of[['locked',locked],['dimension-locked',dimensionLocked],['mounted',mounted]]){
-   const file=path.join(artifacts,'refuse-'+name+'.json');await fs.writeFile(file,JSON.stringify(doc));let n=(await read()).sequence;
+   const file=path.join(artifacts,'change-'+name+'.json');await fs.writeFile(file,JSON.stringify(doc));let n=(await read()).sequence;
    await page.locator('#file').setInputFiles(path.resolve(file));await changed(n);const before=(await read()).document;
-   await openTopology();for(const family of catalog.families.filter(f=>f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isDisabled(),name+' refuses '+family.id);
-   assert.deepEqual((await read()).document,before);console.log('PASS UI replacement refusal '+name);
+   await openTopology();for(const family of catalog.families.filter(f=>f.apply))assert.ok(await page.locator(`[data-special-apply="${family.id}"]`).isEnabled(),name+' allows '+family.id);
+   assert.deepEqual((await read()).document,before);console.log('PASS UI replacement available '+name);
   }
  }
  if(label==='desktop'){

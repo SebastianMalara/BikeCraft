@@ -838,6 +838,12 @@ pub(crate) fn resolve(doc: &Value, geometry: &Value, radii: [f64; 2]) -> CoreRes
         .as_array_mut()
         .unwrap()
         .push(json!(support_note));
+    let fitted:Vec<_>=geometry["extra_tubes"].as_array().into_iter().flatten().filter(|t|t["fabrication"].is_object())
+        .map(|t|json!({"id":t["id"],"material":t["material"],"estimated_mass_g":t["fabrication"]["estimated_mass_g"],"assumed_density_g_cm3":t["fabrication"]["assumed_density_g_cm3"]})).collect();
+    // The measured frame already includes these members. Keep their estimates as a breakdown.
+    if !fitted.is_empty() {
+        result["frame_tube_estimates"] = json!(fitted);
+    }
     Ok(result)
 }
 

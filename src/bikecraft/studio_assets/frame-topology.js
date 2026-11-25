@@ -1,3 +1,4 @@
+import {directText} from "./direct-edit-messages.js";
 import {bindMessage, localizedOption, plural, text} from "./i18n.js";
 
 const hosts = ["seat_tube", "down_tube", "head_tube", "top_tube", "rear_axle", "bb_shell", "rear_chain_left", "rear_chain_drive", "rear_seat_left", "rear_seat_drive"];
@@ -87,7 +88,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
       for (const input of row.querySelectorAll('[data-joint-coordinate]')) {input.disabled=hosted; input.closest("label").hidden=hosted;}
       const fraction=row.querySelector('[name="joint_fraction"]'); fraction.disabled=!hosted; fraction.closest("label").hidden=!hosted;
     }
-    for (const field of rows.querySelectorAll("select")) {
+    for (const field of rows.querySelectorAll('select[name$="_tube"]')) {
       const selected = field.value || field.dataset.initialHost;
       const ownId = field.closest(".tube-row").dataset.extraTubeId;
       field.replaceChildren();
@@ -160,6 +161,13 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     fields.append(label("tube.diameter", number("diameter_mm", tube.diameter_mm, 6, 90)),
       label("tube.wall", number("wall_mm", tube.wall_mm, 0.2, 5)));
     const remove = document.createElement("button");
+    if(tube.material) {
+      const material=document.createElement("select");
+      material.name="material";
+      for (const value of ["steel","aluminium","titanium"]) material.add(new Option(directText(value),value));
+      material.value=tube.material;
+      fields.append(label("mass.material",material));
+    }
     remove.type = "button";
     bindMessage(remove, "topology.remove", {id:tube.id});
     remove.addEventListener("click", () => {
@@ -205,6 +213,7 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
       return {tube: get(key + "_tube").value, fraction};
     };
     return {
+      ...(get("material") && {material:get("material").value}),
       id: row.dataset.extraTubeId, start: anchor("start"), end: anchor("end"),
       diameter_mm: get("diameter_mm").valueAsNumber, wall_mm: get("wall_mm").valueAsNumber,
     };

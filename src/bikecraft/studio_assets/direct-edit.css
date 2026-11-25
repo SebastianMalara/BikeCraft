@@ -29,3 +29,13 @@
 #drawing [data-handle-leader] { stroke:var(--ink); stroke-width:1; pointer-events:none; }
 
 #drawing [data-member-node] { stroke: #193e31; stroke-width: 3px; stroke-dasharray: 4 1; vector-effect: non-scaling-stroke; }
+
+#drawing-tube-controls:not([hidden]) {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:.35rem 0}
+#drawing-tube-controls input {width:5rem}
+#drawing-tube-controls select {max-width:100%}
+#drawing-tube-hint {flex-basis:100%}
+[data-tube-picking] svg {cursor:crosshair}
+.tube-preview {pointer-events:none}
+.tube-preview line,.tube-preview circle {stroke:#163b6b;stroke-width:3;vector-effect:non-scaling-stroke}
+.tube-preview line {stroke-dasharray:7 4}
+.tube-preview circle {fill:white}

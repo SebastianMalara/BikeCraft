@@ -26,15 +26,19 @@ function rows(id, result, row) {
   const radii = custom ? custom.bends.map(b => b.radius_mm) : rear ? rear.segments.filter(s => s.kind === "arc").map(s => s.radius_mm) : [d.radius].filter(Number.isFinite);
   const walls = sections?.map(s => [s.s_mm,s.section.wall_mm]) ?? d.profile;
   return [
+    ...(id === "seat_tube" ? [[directText("seatExtension"),mm(d.joint_inset_mm),text("geometry.field.seat_joint_inset")],
+      [directText("clampClearance"),Number.isFinite(d.clamp_clearance_mm) && "≈ " + mm(d.clamp_clearance_mm),text("frame.clampClearance")]] : []),
     [text("shop.cc"),mm(row?.center_to_center_mm)], [text("shop.developed"),mm(row?.developed_length_mm)],
     [text("shop.label11"),mm(row?.finished?.axial_envelope_mm)],
     [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
     [walls?.length ? directText("wall") : text("geometry.field.seat_wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
     [directText("section"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
-    [text("shop.stock"),[row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
-    [text("mass.material"),null], [directText("mass"),null],
+    [text("shop.stock"),[d.material ? directText(d.material) : row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
+    [text("mass.material"),d.material && directText(d.material)], [directText("mass"),d.fabrication && "≈ "+number(d.fabrication.estimated_mass_g,1)+" g"],
     [directText("path"),radii.length ? radii.map(r => "R " + mm(r)).join(" · ") : directText("straight")],
-    [directText("cuts"),row?.cuts?.map(c => text("shop.jointLabels."+c.joint) + " · " + text("shop.statusLabels."+c.status)).join(" / ")],
+    ...(d.material ? [...(d.member_clearances??[]), ...(d.clearances??[])].filter(r=>Number.isFinite(r.lower_mm))
+      .sort((a,b)=>a.lower_mm-b.lower_mm).slice(0,1).map(r=>[directText("minClearance"),r.target_id+" · ≥ "+mm(r.lower_mm)]) : []),
+    [directText("cuts"),row?.cuts?.map(c => (c.joint.startsWith("extra:") ? text("cables.guide."+c.joint.split(":")[2]) : text("shop.jointLabels."+c.joint)) + " · " + text("shop.statusLabels."+c.status)).join(" / ")],
   ];
 }
 
@@ -181,6 +185,15 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};
     const snapshot = current()?.document;
     if (!snapshot) return;
+    const special = current().special_frame;
+    if (special && id === "seat_tube") {
+      const points = special.geometry.members?.find(m => m.id === el.dataset.specialMember)?.points
+        ?? special.base_geometry.seat_curve.samples;
+      const distance = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
+      show(id, {center_to_center_mm:distance(points[0],points.at(-1)),
+        developed_length_mm:points.slice(1).reduce((sum,p,i) => sum+distance(p,points[i]),0)});
+      return;
+    }
     show(id,null,"shop.calculating");
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
@@ -262,5 +275,9 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   document.addEventListener("scroll",event => {
     if (!card.hidden && event.target !== card) position();
   },true);
-  return {card, selection:() => active, close};
+  return {card, selection:() => active, close, pinExtra(id) {
+    const el=drawing.querySelector('[data-extra-tube="'+CSS.escape(id)+'"]');
+    if(el){select(el,null,true);button.focus({preventScroll:true});}
+  }};
+
 }

@@ -189,15 +189,29 @@ async function run(browser,width,height,existingContext) {
       await selection.selectOption("branched");
       await next(async () => {
         await page.locator('[data-special-apply="'+family+'"]').press("Enter");
-        await page.locator("#front-cargo-dialog").waitFor();
-        await shot(family+"-configurazione");
-        await page.locator("#front-cargo-apply").press("Enter");
-        await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
+        if (family === "long_john" || family === "wheel_deck" || family === "tandem" || family === "longtail") {
+          await page.locator("#front-cargo-dialog").waitFor();
+          await shot(family+"-configurazione");
+          await page.locator("#front-cargo-apply").press("Enter");
+        }
+        const confirmation = page.locator("#frame-type-confirm");
+        await confirmation.waitFor({state:"visible"});
+        await shot(family+"-conferma");
+        await confirmation.locator('[value="apply"]').press("Enter");
+        if (family === "long_john" || family === "wheel_deck" || family === "tandem" || family === "longtail") await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
       });
       for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);
       const geometry=frame(loaded.document);
+      if (loaded.reference_frame_controls) {
+        assert.deepEqual(loaded.drawing_nodes,{});
+        assert.deepEqual(Object.keys(loaded.editable_parts),["seat_tube"]);
+        assert.deepEqual(loaded.editable_parts.seat_tube.destination,{panel:"tubes",field:"field-seat_joint_inset"});
+        assert.equal(await page.locator("#drawing [data-drag]").count(),0);
+        await shot(family+"-studio");
+        continue;
+      }
       assert.ok(!loaded.reference_frame_controls,family);
       for (const member of geometry.topology.extra_tubes) {
         const part=loaded.editable_parts["extra_tube_"+member.id];

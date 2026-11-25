@@ -17,7 +17,7 @@ async function observe(page) {
     const Native = window.Worker;
     window.Worker = class extends Native {
       postMessage(packet, ...rest) {
-        if (packet.payload?.operation === 'project.geometry') window.__presetQA.transactions++;
+        if (['project.geometry','project.special_frame.apply'].includes(packet.payload?.operation) && !packet.payload.resultOnly) window.__presetQA.transactions++;
         return super.postMessage(packet, ...rest);
       }
     };
@@ -92,7 +92,10 @@ async function exercise(page,label) {
     const sentinel=await edit(page,()=>field.fill(String(value)));
     await open(page,'panel-topology');
     const before=await read(page);
-    const applied=await edit(page,()=>action(page,id).click());
+    const applied=await edit(page,async()=>{
+      await action(page,id).click();
+      if(id==='diamond') await page.locator('#frame-type-confirm button[value="apply"]').press('Enter');
+    });
     assert.equal((await read(page)).transactions-before.transactions,1,`${id}: exactly one core transaction`);
     const withoutTopology=document=>{
       const copy=structuredClone(document),frame=copy.frame??copy;
@@ -142,17 +145,37 @@ async function exercise(page,label) {
     await closeAll(page);
     await edit(page,()=>page.locator('#lock-frame').click());
     await open(page,'panel-topology');
-    for(const id of ['diamond','step-through','mixte','branched']) {
-      assert.equal(await action(page,id).isDisabled(),true);
-      const reason=page.locator(`#topology-preset-reason-${id}`);await reason.waitFor({state:'visible'});
-      assert.ok((await reason.innerText()).trim().length>20,`${locale}: unavailable reason`);
-    }
+    assert.equal(await action(page,'diamond').isDisabled(),true);
+    for(const id of ['step-through','mixte','branched']) assert.equal(await action(page,id).isEnabled(),true);
     const state=await read(page);
-    await page.locator('[data-topology-info="branched"]').click();
-    await page.locator('#topology-preset-description-branched').waitFor({state:'visible'});
-    assert.equal((await read(page)).transactions,state.transactions,'Info never applies a preset');
-    await capture(page,label,locale);
-    await page.locator('[data-topology-info="branched"]').press('Escape');
+    const family = ['it','de','fr'].includes(locale) ? 'long_john' : 'wheel_deck';
+    const apply=page.locator('[data-special-apply="'+family+'"]');
+    await apply.press('Enter');
+    const cargoApply=page.locator('#front-cargo-apply');
+    await page.waitForFunction(()=>Number(document.querySelector('#front-cargo-fields-wheelbase_mm').value)>1000);
+    await capture(page,label,locale+'-cargo');
+    await cargoApply.press('Enter');
+    const dialog=page.locator('#frame-type-confirm');
+    await dialog.waitFor({state:'visible'});
+    assert.ok(await dialog.locator('button[value="cancel"]').evaluate(e=>e===document.activeElement));
+    const copy=await dialog.innerText();
+    assert.ok(!copy.includes('frame.type') && copy.length>60);
+    await capture(page,label,locale+'-confirm');
+    await page.keyboard.press('Escape');
+    assert.deepEqual((await read(page)).document,state.document);
+    assert.equal((await read(page)).transactions,state.transactions);
+    await edit(page,async()=>{
+      await apply.press('Enter');
+      await page.locator('#front-cargo-dialog').waitFor({state:'visible'});
+      await cargoApply.press('Enter');
+      await dialog.waitFor({state:'visible'});
+      await dialog.locator('button[value="apply"]').press('Enter');
+    });
+    const result=(await read(page)).document;
+    assert.equal((result.frame ?? result).geometry.front_cargo.family,family);
+    await capture(page,label,locale+'-changed');
+    await closeAll(page);
+    assert.deepEqual(await edit(page,()=>page.locator('#undo-edit').press('Enter')),state.document);
     await closeAll(page);await edit(page,()=>page.locator('#lock-frame').click());
   }
   await language(page,'it');await closeAll(page);await open(page,'panel-topology');
@@ -169,8 +192,8 @@ module.exports={exercise,observe};
 if(require.main===module)(async()=>{
   await fs.mkdir(artifacts,{recursive:true});
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
-  try{for(const [label,width,height] of [['desktop',1366,768],['mobile',390,844]]) {
-    const page=await browser.newPage({locale: 'it-IT', viewport:{width,height},hasTouch:label==='mobile'});
+  try{for(const [label,width,height] of [['desktop',1650,962],['mobile',390,844]]) {
+    const page=await browser.newPage({locale: 'it-IT', viewport:{width,height},hasTouch:label==='mobile',deviceScaleFactor:label==='mobile'?5:1});
     try{await exercise(page,label);console.log(`PASS topology presets ${label}`);}finally{await page.close();}
   }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -631,7 +631,7 @@ export async function importBcad(payload, run) {
   if (properties.get("ST measure style") === "1") {
     take("Seat tube length", "seat_length", "mm", { selector: "ST measure style=1" });
     if (properties.has("Seat tube length")) {
-      warnings.push("Il modello BikeCraft usa la sommità del piantone anche come giunzione dell’orizzontale.");
+      warnings.push("La quota del piantone indica la sommità fisica. Il risalto sopra il giunto viene dal preset BikeCraft.");
     }
   } else if (properties.has("Seat tube length")) {
     warnings.push("La quota del piantone nel file non è centro–sommità. Si usa la lunghezza del preset.");

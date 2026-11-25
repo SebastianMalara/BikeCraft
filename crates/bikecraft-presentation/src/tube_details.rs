@@ -26,6 +26,7 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
             "angles":ends(&json!([tube["start"],tube["end"]]))});
     }
     data["seat_tube"] = json!({"diameters":[spec.seat_od],"wall":spec.seat_wall,
+        "joint_inset_mm":spec.seat_joint_inset,"clamp_clearance_mm":g["seat_clamp"]["clearance_mm"],
         "angles":ends(&g["seat_curve"]["samples"]), "radius":g["seat_curve"]["radius"]});
     data["head_tube"] = json!({"diameters":spec.head_diameters(),"bore":spec.head_id,
         "angles":ends(&json!([pts["head_bottom"],pts["head_top"]]))});
@@ -66,6 +67,14 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
     for tube in g["extra_tubes"].as_array().into_iter().flatten() {
         data[format!("extra_tube_{}", tube["id"].as_str().unwrap())] = json!({
             "diameters":[tube["diameter_mm"]],"wall":tube["wall_mm"],"angles":ends(&json!([tube["start"],tube["end"]]))});
+        if !tube["material"].is_null() {
+            let entry = &mut data[format!("extra_tube_{}", tube["id"].as_str().unwrap())];
+            for field in ["material", "fabrication", "clearances", "member_clearances"] {
+                if let Some(value) = tube.get(field) {
+                    entry[field] = value.clone();
+                }
+            }
+        }
     }
     data
 }

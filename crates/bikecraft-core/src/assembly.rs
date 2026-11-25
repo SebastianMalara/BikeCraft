@@ -596,6 +596,7 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     };
     let wheels =
         json!({"front":assembly.wheels.front.resolve("front", front_axle),"rear":rear_wheel});
+    crate::rear_clearance::fitted_clearances(&mut geometry, &wheels, &drivetrain);
     let mut result = json!({
         "brakes": brakes,
         "front_end": front_end,

@@ -70,10 +70,10 @@ export const topology = {
     const summary = document.createElement("summary");
     bindMessage(summary, "diagram.advanced");
     details.append(summary);
-    for (const id of ["topology-summary", "special-frames", "topology-studies", "open-beam-study", "connectivity-details"]) {
+    for (const id of ["topology-summary", "topology-studies", "open-beam-study", "connectivity-details"]) {
       details.append(document.getElementById(id));
     }
-    content.append(details);
+    content.append(document.getElementById("special-frames"), details);
     return {update(result) {
       const svg = content.querySelector(".component-diagram");
       const special = result.document.special_frame;

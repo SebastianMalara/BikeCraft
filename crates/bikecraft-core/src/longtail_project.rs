@@ -253,6 +253,7 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     material_rear(g);
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());
+    geometry::follow_cargo_clamp(&mut document["geometry"], None);
     document = documents::load_document(&document)?;
     let study = longtail::study(
         &json!({"document":document,"configuration":configuration}),

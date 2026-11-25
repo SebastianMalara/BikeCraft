@@ -13,7 +13,7 @@ export const tubes = {
     const summary = document.createElement("summary");
     bindMessage(summary, "diagram.advanced");
     advanced.append(summary);
-    for (const id of ["seat_od", "seat_wall", "top_tube", "down_tube"]) {
+    for (const id of ["seat_od", "seat_wall", "seat_joint_inset", "top_tube", "down_tube"]) {
       primary.append(document.getElementById("field-" + id).closest(".geometry-field"));
     }
     const profiles = document.getElementById("tube-profiles");
@@ -37,12 +37,14 @@ export const tubes = {
     mount, description: "tube.role.seat_tube",
     parts: [
       "M58 78 a32 32 0 1 0 64 0 a32 32 0 1 0 -64 0 Z M68 78 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 Z",
+      "M187 48 L248 35 L250 43 L190 56 Z",
       "M192 120 L195 83 Q196 74 193 64 L181 28 L190 25 L202 61 Q206 75 205 83 L202 121 Z",
       "M208 121 a11 11 0 1 1 -22 0 a11 11 0 1 1 22 0 Z M201 121 a4 4 0 1 1 -8 0 a4 4 0 1 1 8 0 Z",
     ], guides: "M58 75 V27 M122 75 V27 M197 121 V61 M201 75 H262 M198 121 H262",
     fields: [
       ["field-seat_od", "M58 31 H122 M58 27 v8 M122 27 v8", 89, 31],
       ["field-seat_wall", "M70 99 l-7 7 l-16 13 H30", 29, 119],
+      ["field-seat_joint_inset", "M166 32 l6 18 M162 33 l8 -2 M168 51 l8 -2", 155, 39],
       ["field-seat_bend_height", "M252 75 V121 M248 75 h8 M248 121 h8", 252, 96],
       ["field-seat_bend_offset", "M188 74 H201 M188 70 v8 M201 70 v8 L220 51", 225, 43],
     ],
@@ -59,7 +61,6 @@ export const tubes = {
       ["field-head_upper_od", "M211 16 l17 -5 M210 12 l2 8 M227 7 l2 8", 196, 17],
       ["field-top_joint_inset", "M200 31 l7 23 M196 32 l8 -2 M203 55 l8 -2", 196, 44],
       ["field-down_joint_inset", "M262 74 l9 32 M258 75 l8 -2 M267 107 l8 -2", 275, 87],
-      ["field-seat_joint_inset", "M34 25 l6 18 M30 26 l8 -2 M36 44 l8 -2", 25, 36],
     ],
   }, {
     mount, description: "geometry.review.bbShell",

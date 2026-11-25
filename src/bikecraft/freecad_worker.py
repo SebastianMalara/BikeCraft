@@ -42,6 +42,18 @@ def _oval_wire(station, major, inner):
     return Part.Wire([ellipse.toShape()])
 
 
+def _fitted_tube(body):
+    solid = _revolution(body)
+    for cut in body['cuts']:
+        start, end = [App.Vector(*cut[key]) for key in ('start_mm', 'end_mm')]
+        axis = end - start
+        r1, r2 = [d / 2 for d in cut['outside_diameters_mm']]
+        tool = (Part.makeCylinder(r1, axis.Length, start, axis) if r1 == r2 else
+                Part.makeCone(r1, r2, axis.Length, start, axis))
+        solid = solid.cut(tool)
+    return solid.removeSplitter()
+
+
 def _oval_loft(body):
     outer, inner = (Part.makeLoft([_oval_wire(station, body['major'], hollow)
                                   for station in body['stations']], True, True)
@@ -185,7 +197,7 @@ def build(plan, path):
         if body['kind'] == 'bb_shell':
             feature = _bottom_bracket(document, body)
         else:
-            shape = {'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
+            shape = {'fitted_tube': _fitted_tube, 'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
                      'custom_fillet': _custom_fillet, 'open_bucket': _open_bucket,
                      'dropout_plate': _dropout_plate,
                      'mounting_plate': _mounting_plate}[body['kind']](body)

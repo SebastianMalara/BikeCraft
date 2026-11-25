@@ -11,6 +11,12 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const origin = new URL(url).origin;
 const NEW = {it: 'Nuovo', en: 'New', fr: 'Nouveau', pt: 'Novo', de: 'Neu', es: 'Nuevo'};
 
+const TUBE_COMMANDS = {
+  it: ['Aggiungi tubo', 'Elimina tubo'], en: ['Add tube', 'Delete tube'],
+  de: ['Rohr hinzufügen', 'Rohr entfernen'], es: ['Añadir tubo', 'Eliminar tubo'],
+  fr: ['Ajouter un tube', 'Supprimer le tube'], pt: ['Adicionar tubo', 'Eliminar tubo'],
+};
+
 async function visit(browser, {locale, languages}) {
   const context = await browser.newContext({locale, viewport: {width: 1366, height: 768}});
   const external = [];
@@ -59,6 +65,8 @@ async function checkCaptions(page, code) {
     ]) {
       const {context, page, external, errors} = await visit(browser, {locale, languages});
       const first = await state(page);
+      assert.deepEqual(await Promise.all(['#drawing-add-tube', '#drawing-remove-tube']
+        .map(selector => page.locator(selector).textContent())), TUBE_COMMANDS[code]);
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
       const attribution = {it:'Fonti e attribuzione', en:'Sources and attribution', fr:'Sources et attribution',
