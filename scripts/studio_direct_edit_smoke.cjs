@@ -192,8 +192,8 @@ async function run(browser,width,height,existingContext) {
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);
       if (loaded.reference_frame_controls) {
-        assert.deepEqual(loaded.drawing_nodes,{});
-        assert.deepEqual(loaded.editable_parts,{});
+        assert.ok(Object.keys(loaded.drawing_nodes).every(key=>key.startsWith("component/")));
+        assert.ok(loaded.editable_parts["wheel.front"]?.component);
         assert.equal(await page.locator("#drawing [data-drag]").count(),0);
         await shot(family+"-studio");
         continue;

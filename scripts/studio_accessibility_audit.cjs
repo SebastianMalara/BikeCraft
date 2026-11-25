@@ -95,6 +95,9 @@ async function main() {
         && !document.querySelector('#save').disabled,fixtureName);
       await page.getByRole('status').filter({hasText:'Progetto aperto.'}).first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      await page.locator('#drawing [data-drawing-component="stem"][tabindex="0"]').press("Enter");
+      await record("component-card");
+      await page.keyboard.press("Escape");
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         await page.locator(`[data-for="${field}"]:visible`).focus();

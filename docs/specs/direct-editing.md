@@ -29,7 +29,7 @@ Inventario del documento e del disegno alla candidata e195246. Il progettista pa
 | Parafanghi, pompa, cavi e guide | Asse ruota o ospite, luce e apertura, lunghezza compressa, stazione guida e raggio cavo | Distanza dal rispettivo ospite. Borracce e accessori |
 | Ciclista e scarpe | Contatti e riferimento punta/tallone, lunghezza scarpa e posizione tacchetta | Luce punta–ruota se disponibile. Ciclista |
 
-Nella candidata i componenti aprono la relativa scheda o il dialogo. I tubi hanno una scheda di lettura e comandi piega per i profili supportati. Quote in linea, quote relative transitorie e valori editabili delle schede compatte sono i successivi incrementi (b) e (c).
+La selezione apre la scheda compatta accanto alla parte. I tubi espongono la scheda di lettura e i comandi piega per i profili supportati. I componenti espongono i valori modificabili e il collegamento al pannello di dettaglio.
 
 ## Contratto di parte modificabile
 
@@ -51,8 +51,16 @@ Il motore riceve documento iniziale, ID nodo, proiezione, posizione bersaglio e 
 | `context` | Tipi di misura pertinenti alla selezione. L’incremento (b) dovrà risolvere disponibilità, riferimenti e unità prima di disegnarle. |
 | `destination` | ID breve della palette e ID del controllo. La selezione del membro determina anche lato o istanza da aprire. |
 
-Per esempio il longherone sinistro del longtail espone entrambi gli angoli del piano e la stazione della saetta che vi arriva. Le traverse riusano gli stessi ID per gli angoli. I quattro nodi del piano variano la configurazione dichiarata e il core aggiorna i membri nella stessa transazione. Le stazioni già modificate e gli altri membri restano nel documento; la convalida controlla anche la luce minima ruota–piano. Un grafo di studio che sostituisce il disegno con un proprio SVG restituisce indici vuoti fino alla migrazione del documento.
+Per esempio il longherone sinistro del longtail espone entrambi gli angoli del piano e la stazione della saetta che vi arriva. Le traverse riusano gli stessi ID per gli angoli. I quattro nodi del piano variano la configurazione dichiarata e il core aggiorna i membri nella stessa transazione. Le stazioni già modificate e gli altri membri restano nel documento; la convalida controlla anche la luce minima ruota–piano. Gli studi applicati di tandem e long-john espongono i riferimenti delle ruote e della forcella del proprio SVG. Il long-john storico espone anche il cassone.
 
 ### Verifica dell’incremento (a)
 
 Test Rust in `bikecraft-presentation::direct_edit`, test della transazione in `tests/test_longtail_project.py` e gesti reali in `scripts/studio_direct_edit_smoke.cjs`. Lo smoke completo esercita mouse e tocco, frecce, annulla/ripeti e riapertura. Apre i sei preset da **Nuovo**, prova le quattro topologie anteriori, il telaio senza obliquo e il longtail ramificato. Controlla anche che gli studi di famiglia mostrino soltanto maniglie riferite al loro documento. L’opzione `--families-only --review` percorre le topologie a 1650 × 962 per la revisione visiva. Con `--families-only --zoom` lo stesso percorso usa Chrome al 200%. Per un nuovo telaio registrare nodi e membri in `geometry.topology` del progetto e aggiungere la sua fixture alla prova dei gesti.
+
+### Componenti montati · incremento (c)
+
+Il core assegna a ogni parte disegnata un ID e aggiunge `component: true` alla sua voce. La scheda compatta usa i campi di `primary`, ciascuno con chiave, valore e ID del controllo. Un clic o un tocco sulla parte, oppure Invio dalla tastiera, mostra le maniglie disponibili nella proiezione corrente. La scheda usa lo stesso contenitore, posizionamento e comando di apertura dei tubi. Se il documento contiene un modello di catalogo associato, la scheda riporta il nome e le fonti dei parametri.
+
+La maniglia `component/<parte>/<campo>` contiene il punto risolto, la chiave e l’ID della parte. Per esempio, la lunghezza dell’attacco si trascina dal morsetto, il diametro del cerchio dal bordo e l’interasse della borraccia dal secondo attacco. La larghezza del manubrio si trascina nella vista cockpit. Le quote che si sovrappongono hanno bersagli distinti collegati al riferimento. Le frecce variano di un millimetro, un grado o un dente. Il campo numerico permette anche i decimali. In ogni proiezione la scheda conserva i campi utilizzabili anche quando manca una direzione naturale per trascinarli.
+
+Il worker inoltra i valori esatti a `studio.component_edit` e i gesti a `studio.move_node`. Entrambi risolvono il documento con le transazioni dei pannelli. Ogni movimento riparte dal documento iniziale del gesto. Al rilascio Studio memorizza un solo passo. Gli ID di attacchi, guide e percorsi individuano l’istanza. Gli indici di corone e pignoni individuano la riga della trasmissione anche quando si modifica un rapporto diverso da quello innestato. Il test Rust `component_edit::tests` e lo smoke Playwright `scripts/studio_component_edit_smoke.cjs` esercitano questo contratto.

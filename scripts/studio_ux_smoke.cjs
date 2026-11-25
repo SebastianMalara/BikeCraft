@@ -864,6 +864,7 @@ async function exerciseHandlebar(page) {
   await openPanel(page, 'panel-project');
   const dropShoulder = page.locator('[data-front-end="handlebar_left_00"] polyline');
   await clickDrawingStroke(page, dropShoulder, 'line');
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await assertOpenPanel(page, 'panel-cockpit');
   assert.ok(await page.locator('#front-end-handlebar_width_mm, #front-end-drop_width_mm').filter({visible:true}).count());
 }
@@ -889,6 +890,7 @@ async function exerciseSeating(page) {
 
   await openPanel(page, 'panel-project');
   await sideSaddle.click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await assertOpenPanel(page, 'panel-seating');
   assert.ok(await page.locator('#seating-saddle_tilt_deg').isVisible());
   assert.equal(await sideSaddle.locator('..').evaluate((element) => element.classList.contains('selected-seating')), true);
@@ -1015,7 +1017,8 @@ async function exerciseDrivetrain(page) {
 
   await openPanel(page, 'panel-project', 'Enter');
   await clickDrawingStroke(page, page.locator('#drawing [data-drivetrain-part="cog_9"] circle').first(), 'circle');
-  assert.equal(await cogBar.locator('.drive-chip[aria-pressed="true"]').evaluate((chip) => chip === document.activeElement), true);
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
+  assert.equal(await cogBar.locator('.drive-chip[data-index="9"]').evaluate(chip => chip === document.activeElement), true);
   const added = await place(cogBar, 42);
   assert.equal(added.document.drivetrain.cassette.length, 11);
   await editAndReadPreview(page, () => gearChip(page, 'cassette', 10).click());
@@ -1115,9 +1118,10 @@ async function exercisePedalFit(page) {
   // A real click on the shoe in the drawing opens Ciclista on that foot; the panel is closed first so it cannot cover the shoe.
   await closeOpenPanels(page);
   await page.locator('#drawing [data-drivetrain-part="shoe_right"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   assert.notEqual(await page.locator('#panel-rider').getAttribute('open'), null);
   assert.notEqual(await right.getAttribute('open'), null);
-  assert.equal(await right.locator(':scope > summary').evaluate((summary) => document.activeElement === summary), true);
+  assert.equal(await page.locator('#shoe-right-length_mm').evaluate(input => document.activeElement === input), true);
   await assertNoHorizontalOverflow(page);
   await right.screenshot({path: path.join(artifacts, 'bikecraft-ux-pedal-fit-mobile.png')});
 
@@ -1670,6 +1674,7 @@ async function exercisePanniers(page) {
   await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Space'));
   await closeOpenPanels(page);
   await page.locator('[data-cargo="pannier_right"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await right.waitFor();
   await advanced.press('Enter');
   await gap.fill('120');
@@ -1708,6 +1713,7 @@ async function exerciseCargo(page) {
   await section.getByText(/Obliquo · Almeno/).waitFor();
   await closeOpenPanels(page);
   await page.locator('[data-cargo="frame_bag"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await bag.waitFor();
   await bag.locator('summary').press('Enter');
   const area = bag.getByLabel('Area della sagoma utile (%)');
@@ -2060,6 +2066,7 @@ async function exerciseCables(page) {
   assert.equal(withPort.document.cables.guides[1].kind, 'port');
   await guideDialog.waitFor({state:'hidden'});
   await page.locator('circle[data-cable-guide="guida-2"]').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await guideDialog.waitFor();
   await kind.press('Escape');
   await guideDialog.waitFor({state:'hidden'});
@@ -2125,6 +2132,7 @@ async function exerciseRack(page) {
 
   await closeOpenPanels(page);
   await page.locator('[data-rack-part="deck"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await editor.waitFor();
   await height.fill('348');
   const lowDeck = await editAndReadPreview(page, () => save.press('Enter'));
@@ -2179,6 +2187,7 @@ async function exercisePump(page) {
 
   await closeOpenPanels(page);
   await page.locator('[data-pump-part="barrel"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await editor.waitFor();
   await editor.locator('summary').press('Enter');
   await editor.getByLabel('Corsa disponibile (mm)',{exact:true}).fill('80');
@@ -2558,6 +2567,7 @@ async function exerciseAccessories(page) {
   await section.getByText('Fori allineati alla gabbia di studio.').waitFor();
   await closeOpenPanels(page);
   await page.locator('[data-accessory-part="attacco-1_bottle"] polygon').click();
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await editor.getByRole('heading', {name: /Modifica attacco/}).waitFor();
   await editor.locator('summary').press('Enter');
   await editor.getByLabel('Diametro borraccia (mm)',{exact:true}).fill('82');
@@ -3940,8 +3950,9 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   if (mouse) {
     const tire = drawing.locator('[data-wheel="wheel.front"] [data-wheel-part="tire"] circle').first();
     await clickDrawingStroke(page,tire,'circle');
+    await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   } else {
-    await activate(page.getByRole('button',{name:'Ruota anteriore',exact:true}));
+    await activate(page.locator('#panel-wheels').getByRole('button',{name:'Ruota anteriore',exact:true}));
   }
   const front = page.locator('[data-wheel-details="front"]');
   const height = front.getByLabel('Altezza gomma', {exact:true});
@@ -5677,6 +5688,7 @@ async function exerciseRearDerailleur(page) {
   await panel.locator(':scope > summary').press('Enter'); // Collapse the detail; selecting from the drawing must reopen it.
   assert.equal(await panel.getAttribute('open'), null);
   await page.locator('#drawing [data-drivetrain-part="derailleur_guide"] circle').first().dispatchEvent('click');
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await cage.inputValue(), '85');
   const shifted = await editAndReadPreview(page, () => gearChip(page, 'cassette', 9).click());
@@ -5793,6 +5805,7 @@ async function exerciseDiscBrakes(page) {
   await openPanel(page, 'panel-project', 'Enter');
   const rotorOutline = page.locator('[data-brake-part="front_rotor"] circle').first();
   await clickDrawingStroke(page, rotorOutline, 'circle');
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await assertOpenPanel(page, 'panel-brakes');
   assert.equal(await rotor.inputValue(), '180');
   await panel.screenshot({path: path.join(artifacts, 'bikecraft-ux-disc-brakes-mobile.png')});
@@ -5849,6 +5862,7 @@ async function exerciseRimBrakes(page) {
   assert.equal(aligned.brakes.sides.rear.pad_rim_alignment, 'within_envelope');
   await openPanel(page, 'panel-project', 'Enter');
   await page.locator('#drawing [data-brake-part="rear_rim_pad_left"] polygon').dispatchEvent('click');
+  await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
   await assertOpenPanel(page, 'panel-brakes');
   assert.equal(await spacing.inputValue(), '76');
   await assertNoHorizontalOverflow(page);
@@ -12381,10 +12395,12 @@ async function run() {
 
     const frontTire = page.locator('[data-wheel="wheel.front"] [data-wheel-part="tire"] circle').first();
     await clickDrawingStroke(page, frontTire, 'circle');
+    await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
     await assertOpenPanel(page, 'panel-wheels');
     assert.equal(await page.locator('[data-select-wheel="front"]').getAttribute('aria-pressed'), 'true');
     const stem = page.locator('[data-front-end="stem_extension"] polyline');
     await clickDrawingStroke(page, stem, 'line');
+    await page.locator('#drawing-tube-card[data-component] .tube-actions > button').press('Enter');
     await assertOpenPanel(page, 'panel-stem');
     assert.equal(await page.locator('#front-end-stem_length_mm').isVisible(), true);
     assert.equal(await page.locator('#front-end-stem_length_mm').inputValue(), '95');
