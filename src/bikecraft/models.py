@@ -74,6 +74,8 @@ class FrameSpec(StrictModel):
     seat_wall: float = Field(default=0.8, gt=0, lt=5)
     seat_bend_height: float = Field(default=130, gt=20, lt=300)
     seat_bend_offset: float = Field(default=18, gt=-70, lt=70)
+    seat_stay_drop: float = Field(default=0, ge=0, allow_inf_nan=False, exclude_if=lambda v: v == 0,
+                                 description="Distance along the seat tube below the top tube joint, in mm")
     seat_joint_inset: float = Field(default=40, ge=0, lt=100, description="Distance from the physical seat tube top down its upper straight axis to the top tube joint, in mm")
     top_joint_inset: float = Field(default=25, ge=0, lt=100)
     down_joint_inset: float = Field(default=35, ge=0, lt=100)
@@ -145,6 +147,8 @@ class FrameSpec(StrictModel):
                     or (host.tube == 'seat_tube' and (self.longtail or self.front_cargo or self.tandem_variant) and not topology.omit_seat_tube)
                     or topology.has_extra_tube(host.tube)):
                 raise ValueError(f"{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube")
+        if self.topology and self.topology.omit_seat_tube and self.seat_stay_drop:
+            raise ValueError('Seat stay drop requires a seat tube')
         if 'seat_joint_inset' not in self.model_fields_set and 'seat_tube' in self.tube_overrides:
             from math import dist
             from .geometry import seat_points

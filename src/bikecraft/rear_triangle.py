@@ -95,6 +95,7 @@ class Stay(StrictModel):
     wall_mm: float=Field(gt=0,lt=20)
     start_offset_mm: tuple[float,float,float]
     start_host: StayHost|None=Field(default=None,exclude_if=lambda value: value is None)
+    start_at_seat_stay_joint: bool = Field(default=False, exclude_if=lambda value: not value)
     end_offset_mm: tuple[float,float,float]
     end_on_dropout: StrictBool=Field(default=False,exclude_if=lambda value: not value)
     bends: list[Bend]=Field(default_factory=list,max_length=3)
@@ -191,13 +192,14 @@ class RearTriangle(StrictModel):
 
 def defaults(spec):
     from .geometry import seat_points, sub, top_seat_joint
-    dx, _, dz = sub(top_seat_joint(spec), seat_points(spec)[0])
+    dx, _, dz = (0, 0, 0) if spec.seat_stay_drop else sub(top_seat_joint(spec), seat_points(spec)[0])
     offsets={'chain_left':[-15,spec.bb_width/2-8,0], 'chain_drive':[-15,-(spec.bb_width/2-8),0],
              'seat_left':[dx,spec.seat_od/2,dz], 'seat_drive':[dx,-spec.seat_od/2,dz]}
     ref=spec.rear_old/2
     return RearTriangle(dropouts=Dropouts(left_reference_y_mm=ref,drive_reference_y_mm=-ref),
         stays={key:Stay(diameter_mm=19 if key.startswith('chain') else 16,wall_mm=.9 if key.startswith('chain') else .8,
-                        start_offset_mm=value,end_offset_mm=[18,0,0]) for key,value in offsets.items()})
+                        start_offset_mm=value,end_offset_mm=[18,0,0],
+                        start_at_seat_stay_joint=bool(spec.seat_stay_drop and key.startswith('seat'))) for key,value in offsets.items()})
 
 
 def _add(a,b): return [x+y for x,y in zip(a,b)]
@@ -537,7 +539,7 @@ def resolve_dropouts(d,rear_axle,rear_old):
     return dropouts
 
 
-def resolve(spec,bb,seat_top,rear_axle,rear_old):
+def resolve(spec,bb,seat_top,rear_axle,rear_old, *, seat_joint=None, seat_shift=(0, 0, 0)):
     d=spec.dropouts
     dropouts=resolve_dropouts(d,rear_axle,rear_old)
     carrier=dropouts['carrier_origin_mm']
@@ -546,7 +548,9 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old):
     for role,stay in spec.stays.items():
         if stay.start_host is not None:
             raise ValueError(f'{role}: The Python reference does not resolve stay start hosts')
-        left=role.endswith('_left');base=bb if role.startswith('chain_') else seat_top
+        left=role.endswith('_left')
+        base=bb if role.startswith('chain_') else (
+            seat_joint if stay.start_at_seat_stay_joint else _add(seat_top, seat_shift))
         if d.hub_seat_diameter_mm is not None:
             depth=depths['left' if left else 'drive']; x,y,z=stay.end_offset_mm
             outward=y if left else -y

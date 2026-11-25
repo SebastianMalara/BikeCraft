@@ -59,8 +59,16 @@ def seat_fit_datum(spec: FrameSpec):
 
 
 def top_seat_joint(spec: FrameSpec):
+    return _seat_joint(spec, spec.seat_joint_inset, "Seat joint inset")
+
+
+def seat_stay_joint(spec: FrameSpec):
+    return _seat_joint(spec, spec.seat_joint_inset + spec.seat_stay_drop, "Seat stay drop")
+
+
+def _seat_joint(spec: FrameSpec, inset, label):
     cap, bend = seat_points(spec)
-    if spec.seat_joint_inset == 0:
+    if inset == 0:
         return cap
     bb = [0, 0, 0]
     custom = spec.tube_overrides.get('seat_tube')
@@ -70,21 +78,24 @@ def top_seat_joint(spec: FrameSpec):
         path = rounded_path([bb, bend, cap], 80)
         start = bb if path['radius'] is None else path['samples'][-2]
     tangent = sub(cap, start)
-    if spec.seat_joint_inset >= norm(tangent):
-        raise ValueError("Seat joint inset must keep the joint on the upper straight section of the seat tube")
-    return sub(cap, scale(unit(tangent), spec.seat_joint_inset))
+    if inset >= norm(tangent):
+        raise ValueError(f"{label} must keep the joint on the upper straight section of the seat tube")
+    return sub(cap, scale(unit(tangent), inset))
 
 
 def follow_cargo_clamp(geometry, previous=None):
-    if not (geometry.get('front_cargo') or geometry.get('longtail')):
+    tandem = previous is not None and geometry.get('tandem_variant')
+    if not (tandem or geometry.get('front_cargo') or geometry.get('longtail')):
         return
     limit = 1 - geometry['seat_joint_inset'] / geometry['seat_length']
     for key, stay in ((geometry.get('rear_triangle') or {}).get('stays') or {}).items():
         host = stay.get('start_host')
-        if key.startswith('seat_') and host and host['tube'] == 'seat_tube':
+        if key.startswith('seat_') and host and host['tube'] == 'seat_tube' and not stay.get('start_at_seat_stay_joint'):
             host['fraction'] = min(host['fraction'], limit)
     old = 1 - previous['seat_joint_inset'] / previous['seat_length'] if previous else None
     for member in (geometry.get('topology') or {}).get('extra_tubes', []):
+        if tandem and member['id'] != 'stoker-upper':
+            continue
         for end in (member['start'], member['end']):
             if end['tube'] == 'seat_tube' and (end['fraction'] > limit or old is not None and abs(end['fraction'] - old) < 1e-9):
                 end['fraction'] = limit
@@ -97,7 +108,7 @@ def reserve_seat_stays(spec):
     rear = rear.model_copy(deep=True)
     _, axis = seat_fit_datum(spec)
     for role, stay in rear.stays.items():
-        if not role.startswith('seat_'):
+        if not role.startswith('seat_') or stay.start_at_seat_stay_joint:
             continue
         if stay.start_host:
             if stay.start_host.tube == 'seat_tube':

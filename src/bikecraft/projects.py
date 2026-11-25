@@ -25,7 +25,7 @@ _PRESETS = {
                   fork_length=370, fork_offset=45, front_tire_height=28,
                   rear_tire_height=28, rear_tire_width=28)),
     'gravel': ('Gravel', 'Geometria indicativa per percorsi misti e pneumatici più larghi.',
-               dict(reach=395, stack=590, head_angle=71, head_length=153.0,
+               dict(reach=395, stack=590, head_angle=71, head_length=153.0, seat_stay_drop=75,
                     seat_angle=73, seat_length=490, chainstay=435, bb_drop=75,
                     fork_length=400, fork_offset=50, front_tire_height=42,
                     rear_tire_height=42, rear_tire_width=42)),
@@ -63,6 +63,8 @@ def create_project(preset='blank', name=None) -> SpecDocument:
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
                 for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo', 'tandem_variant'}}
+    if not geometry.seat_stay_drop:
+        evidence.pop('seat_stay_drop', None)
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)

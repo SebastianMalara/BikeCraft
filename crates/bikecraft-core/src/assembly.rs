@@ -132,7 +132,7 @@ impl Wheel {
         self.rim_bsd_mm / 2. + self.tire_height_mm
     }
 
-    fn resolve(&self, position: &str, center_mm: Vector) -> Value {
+    pub(crate) fn resolve(&self, position: &str, center_mm: Vector) -> Value {
         let bead = self.rim_bsd_mm / 2.;
         let seat = self.rim_internal_width_mm / 2.;
         let width = self.tire_width_mm / 2.;
@@ -569,6 +569,10 @@ pub fn solve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             .unwrap();
         geometry["rear_triangle"]["dropouts"]["interface_check"] =
             crate::rear_triangle::interface_check(hole, Some(axle));
+    }
+    if geometry["proxy_seat_stays"].is_object() {
+        geometry["proxy_seat_stays"]["clearance"] =
+            crate::rear_clearance::seat_tire(&geometry["proxy_seat_stays"]["stays"], &rear_wheel);
     }
     let resolved_seating = if let Some(s) = &assembly.seating {
         let resolved = seating::resolve(s, &geometry, &spec)?;

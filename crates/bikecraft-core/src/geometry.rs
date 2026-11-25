@@ -94,8 +94,20 @@ pub(crate) fn seat_fit_datum(spec: &FrameSpec) -> CoreResult<(P, P)> {
 }
 
 pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
+    seat_joint(spec, spec.seat_joint_inset, "Seat joint inset")
+}
+
+pub fn seat_stay_joint(spec: &FrameSpec) -> CoreResult<P> {
+    seat_joint(
+        spec,
+        spec.seat_joint_inset + spec.seat_stay_drop,
+        "Seat stay drop",
+    )
+}
+
+fn seat_joint(spec: &FrameSpec, inset: f64, label: &str) -> CoreResult<P> {
     let (cap, bend) = seat_points(spec);
-    if spec.seat_joint_inset == 0. {
+    if inset == 0. {
         return Ok(cap);
     }
     let bb = [0.; 3];
@@ -114,18 +126,19 @@ pub fn top_seat_joint(spec: &FrameSpec) -> CoreResult<P> {
         }
     };
     let tangent = sub(cap, start);
-    if spec.seat_joint_inset >= norm(tangent) {
-        return Err(CoreError::geometry(
-            "Seat joint inset must keep the joint on the upper straight section of the seat tube",
-        ));
+    if inset >= norm(tangent) {
+        return Err(CoreError::geometry(format!(
+            "{label} must keep the joint on the upper straight section of the seat tube"
+        )));
     }
-    Ok(sub(cap, scale(unit(tangent)?, spec.seat_joint_inset)))
+    Ok(sub(cap, scale(unit(tangent)?, inset)))
 }
 
 /// The cargo rider member is material topology. Keep its saved attachment below
 /// the collar, preserving lower or manually repositioned attachment stations.
 pub(crate) fn follow_cargo_clamp(g: &mut Value, previous: Option<&Value>) {
-    if !g["front_cargo"].is_object() && !g["longtail"].is_object() {
+    let tandem = previous.is_some() && g["tandem_variant"].is_string();
+    if !tandem && !g["front_cargo"].is_object() && !g["longtail"].is_object() {
         return;
     }
     let station = |g: &Value| -> Option<f64> {
@@ -140,11 +153,11 @@ pub(crate) fn follow_cargo_clamp(g: &mut Value, previous: Option<&Value>) {
         .and_then(Value::as_object_mut)
     {
         for (key, stay) in stays {
+            if !key.starts_with("seat_") || stay["start_at_seat_stay_joint"] == true {
+                continue;
+            }
             let host = &mut stay["start_host"];
-            if key.starts_with("seat_")
-                && host["tube"] == "seat_tube"
-                && host["fraction"].as_f64().is_some_and(|v| v > limit)
-            {
+            if host["tube"] == "seat_tube" && host["fraction"].as_f64().is_some_and(|v| v > limit) {
                 host["fraction"] = json!(limit);
             }
         }
@@ -156,6 +169,9 @@ pub(crate) fn follow_cargo_clamp(g: &mut Value, previous: Option<&Value>) {
         .and_then(Value::as_array_mut)
     {
         for tube in tubes {
+            if tandem && tube["id"] != "stoker-upper" {
+                continue;
+            }
             for end in ["start", "end"] {
                 if tube[end]["tube"] != "seat_tube" {
                     continue;
@@ -182,7 +198,7 @@ pub(crate) fn reserve_seat_stays(spec: &mut FrameSpec) -> CoreResult<()> {
     }
     let (_, axis) = seat_fit_datum(spec)?;
     for (key, stay) in &mut spec.rear_triangle.as_mut().unwrap().stays {
-        if !key.starts_with("seat_") {
+        if !key.starts_with("seat_") || stay.start_at_seat_stay_joint {
             continue;
         }
         if let Some(host) = &mut stay.start_host {
@@ -200,6 +216,41 @@ pub(crate) fn reserve_seat_stays(spec: &mut FrameSpec) -> CoreResult<()> {
         }
     }
     Ok(())
+}
+
+pub fn hold_legacy_seat_stays(
+    spec: &FrameSpec,
+    geometry: &Value,
+    new_inset: f64,
+) -> CoreResult<Option<crate::rear_triangle::RearTriangle>> {
+    let Some(mut rear) = spec.rear_triangle.clone() else {
+        return Ok(None);
+    };
+    let travel = new_inset - spec.seat_joint_inset;
+    let (_, axis) = seat_fit_datum(spec)?;
+    let mut changed = false;
+    for (role, stay) in &mut rear.stays {
+        if !role.starts_with("seat_") || stay.start_at_seat_stay_joint {
+            continue;
+        }
+        if let Some(host) = &mut stay.start_host {
+            if host.tube != "seat_tube" {
+                continue;
+            }
+            let seat =
+                crate::accessories::Host::for_tube("seat_tube", geometry, spec, &Value::Null)?;
+            host.fraction -= travel / seat.length();
+            if !(0. ..=1.).contains(&host.fraction) {
+                return Err(CoreError::geometry(
+                    "Seat stay reference would leave its host",
+                ));
+            }
+        } else {
+            stay.start_offset_mm = sub(stay.start_offset_mm, scale(axis, travel));
+        }
+        changed = true;
+    }
+    Ok(changed.then_some(rear))
 }
 
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
@@ -256,6 +307,7 @@ fn solve_with_seat_policy(
     let top = sub(ht, scale(u, spec.top_joint_inset));
     let down = add(hb, scale(u, spec.down_joint_inset));
     let top_seat = top_seat_joint(spec)?;
+    let stay_seat = seat_stay_joint(spec)?;
     let mut tubes = serde_json::Map::new();
     let mut tubing = serde_json::Map::new();
     for (name, start, end, assignment) in [
@@ -395,13 +447,16 @@ fn solve_with_seat_policy(
     for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
         seatstays.insert(
             side.into(),
-            json!({"start": [top_seat[0], sign*spec.seat_od/2., top_seat[2]],
+            json!({"start": [stay_seat[0], sign*spec.seat_od/2., stay_seat[2]],
             "end": [rear[0], sign*spec.rear_old/2., rear[2]], "od":16., "wall":0.8}),
         );
     }
     let proxies = json!({"seatstays":seatstays,"chainstay":{"od":19.,"wall":0.9},
         "legacy_yoke":{"diameter":18.},"bb_default_wall":2.,"seat_straight_radius_parameter":80.});
     let mut result = json!({"coordinates":"BB origin; X forward, Y left, Z up; millimetres","points":{"bb":bb,"head_top":ht,"head_bottom":hb,"seat_top":st,"seat_bend":bend,"rear_axle":rear,"fork_crown":crown,"front_axle":axle,"top_head_joint":top,"down_head_joint":down},"steering_axis":u,"tubes":tubes,"seat_path":seat_path,"seat_curve":seat,"chainstay_paths":stays,"study_proxies":proxies,"wheelbase_frame_coordinates":axle[0]-rear[0],"ground_pitch_deg":theta.to_degrees(),"ground_metrics":ground_metrics,"warnings":["Any Columbus catalog assignment is illustrative, not Nordest OEM identification.","Seat bend, stay profiles, shell and tube junction insets are study dimensions. Tire and drivetrain clearance has not been verified.","Fork/headset/tire setup differs from Nordest nominal geometry; ground pitch is reported separately.","Fork length is interpreted as crown-to-axle straight distance; verify against a dimensioned drawing before fit decisions.","Butt transition interpolation is linear; actual mandrel profile is not specified."]});
+    if !spec.topology.as_ref().is_some_and(|t| t.omit_seat_tube) {
+        result["points"]["seat_stay_joint"] = json!(stay_seat);
+    }
     let (fit_origin, fit_axis) = seat_fit_datum(spec)?;
     result["seat_fit_datum"] =
         json!({"origin_mm":fit_origin,"axis":fit_axis,"basis":"seat_parameters"});
@@ -452,13 +507,63 @@ fn solve_with_seat_policy(
             _ => Default::default(),
         };
         let hosts = |tube: &str, fraction: f64| {
+            if tube == "seat_tube" && spec.seat_stay_drop > 0. {
+                let host = crate::accessories::Host::for_tube(tube, &result, spec, &Value::Null)?;
+                let station = host.length() * fraction - spec.seat_stay_drop;
+                if station <= 0. {
+                    return Err(CoreError::geometry(
+                        "Seat stay drop leaves its declared host",
+                    ));
+                }
+                return Ok(host.sample(station)?.origin);
+            }
             crate::topology::host_point(tube, fraction, &result, spec, &axes)
         };
-        let rear_result =
-            crate::rear_triangle::resolve(custom, bb, st, rear, spec.rear_old, &hosts)?;
+        let rear_result = crate::rear_triangle::resolve(
+            custom,
+            bb,
+            add(st, sub(stay_seat, top_seat)),
+            stay_seat,
+            rear,
+            spec.rear_old,
+            &hosts,
+        )?;
+        for (role, stay) in custom
+            .stays
+            .iter()
+            .filter(|(role, _)| role.starts_with("seat_"))
+        {
+            if stay.start_at_seat_stay_joint
+                || (spec.seat_stay_drop > 0.
+                    && stay
+                        .start_host
+                        .as_ref()
+                        .is_none_or(|host| host.tube == "seat_tube"))
+            {
+                let start = crate::interfaces::vector(&rear_result["stays"][role]["start_mm"])?;
+                if dot(sub(st, start), fit_axis) + 1e-8 < spec.seat_joint_inset {
+                    return Err(CoreError::geometry(
+                        "Seat stay attachment enters the seat tube clamp allowance",
+                    ));
+                }
+            }
+        }
         result["rear_triangle"] = rear_result;
         result["rear_triangle"]["clearance"] =
             crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
+    } else if spec.seat_stay_drop > 0. {
+        let stays = crate::rear_triangle::proxy_seat_stays(&result)?;
+        let wheel = crate::assembly::Wheel::assumed(
+            spec.rear_bsd,
+            spec.rear_tire_height,
+            spec.rear_tire_width.unwrap_or(50.),
+            spec.rear_old,
+        )
+        .resolve("rear", rear);
+        result["proxy_seat_stays"] = json!({
+            "clearance":crate::rear_clearance::seat_tire(&stays, &wheel),
+            "stays":stays
+        });
     }
     if let Some(topology) = &spec.topology {
         if !topology.extra_tubes.is_empty() {
@@ -539,6 +644,83 @@ fn solve_with_seat_policy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn resources() -> Resources {
+        let catalog =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+
+    #[test]
+    fn legacy_seat_stays_keep_their_position_with_the_zero_default() {
+        let resources = resources();
+        for source in [
+            include_str!("../../../examples/albarda-m.json"),
+            include_str!("../../../examples/albarda-custom-m.json"),
+            include_str!("../../../examples/albarda-custom-assembly.json"),
+        ] {
+            let raw: Value = serde_json::from_str(source).unwrap();
+            let document =
+                crate::documents::load_document(raw.get("frame").unwrap_or(&raw)).unwrap();
+            let spec = crate::models::frame_spec(&document["geometry"]).unwrap();
+            assert_eq!(spec.seat_stay_drop, 0.);
+            let solved = solve(&spec, &resources).unwrap();
+            let joint = top_seat_joint(&spec).unwrap();
+            assert_eq!(solved["points"]["seat_stay_joint"], json!(joint));
+            let rear = &solved["points"]["rear_axle"];
+            for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
+                let stay = &solved["study_proxies"]["seatstays"][side];
+                assert_eq!(
+                    stay["start"],
+                    json!([joint[0], sign * spec.seat_od / 2., joint[2]])
+                );
+                assert_eq!(
+                    stay["end"],
+                    json!([rear[0], json!(sign * spec.rear_old / 2.), rear[2]])
+                );
+            }
+            let mut explicit = document["geometry"].clone();
+            explicit["seat_stay_drop"] = json!(0.);
+            assert_eq!(
+                solved,
+                solve(&crate::models::frame_spec(&explicit).unwrap(), &resources).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn gravel_drop_is_measured_on_the_upper_seat_axis_and_keeps_ground_pose() {
+        let resources = resources();
+        let document = crate::projects::new("gravel", None, &resources).unwrap();
+        let mut spec = crate::models::frame_spec(&document["geometry"]).unwrap();
+        let lowered = solve(&spec, &resources).unwrap();
+        let a = top_seat_joint(&spec).unwrap();
+        let b = seat_stay_joint(&spec).unwrap();
+        assert!((norm(sub(a, b)) - 75.).abs() < 1e-9);
+        assert!(b[2] < a[2]);
+        assert!(lowered["ground_pitch_deg"].as_f64().unwrap().abs() < 0.05);
+        spec.seat_stay_drop = 0.;
+        let classic = solve(&spec, &resources).unwrap();
+        assert_eq!(lowered["ground_metrics"], classic["ground_metrics"]);
+        assert_eq!(lowered["tubes"], classic["tubes"]);
+        assert_ne!(
+            lowered["study_proxies"]["seatstays"],
+            classic["study_proxies"]["seatstays"]
+        );
+        spec.seat_stay_drop = -1.;
+        assert!(solve(&spec, &resources).is_err());
+        spec.seat_stay_drop = spec.seat_length - spec.seat_joint_inset;
+        assert!(solve(&spec, &resources)
+            .unwrap_err()
+            .message
+            .contains("upper straight section"));
+        spec.seat_bend_offset = 35.;
+        spec.seat_stay_drop = spec.seat_length - spec.seat_joint_inset - 30.;
+        assert!(solve(&spec, &resources)
+            .unwrap_err()
+            .message
+            .contains("upper straight section"));
+    }
+
     #[test]
     fn circular_blend_samples_and_degenerate_path() {
         let v = rounded_path([[0., 0., 0.], [10., 0., 0.], [10., 10., 0.]], 2.).unwrap();
