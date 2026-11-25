@@ -636,7 +636,11 @@ impl Common {
         };
         for (id, anchors) in members {
             let canonical = self.insert_member(source, id, id, "shared_nominal_centerline_datum");
-            for anchor in anchors.as_array().into_iter().flatten() {
+            let interior = graph["interior_anchors"][id]
+                .as_array()
+                .into_iter()
+                .flatten();
+            for anchor in anchors.as_array().into_iter().flatten().chain(interior) {
                 let Some(name) = anchor.as_str() else {
                     continue;
                 };

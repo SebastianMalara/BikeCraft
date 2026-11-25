@@ -680,8 +680,6 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         && spec.chainstay_layout == "tubular"
         && front_supported
     {
-        // CAD reads the member's first two anchors as its endpoints. The
-        // nominal graph also uses the interior anchors that follow them.
         json!({
             "basis": "shared_nominal_centerline_datum",
             "anchors_mm": {
@@ -692,13 +690,17 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
             "abstract_anchors": ["rear_axle"],
             "members": {
                 "BB_shell_PROXY": ["captain_bb"],
-                "Bent_seat_tube_PROXY": ["captain_bb", "captain_seat_top", "captain_seat_joint"],
+                "Bent_seat_tube_PROXY": ["captain_bb", "captain_seat_top"],
                 "tandem_stoker_bb": ["stoker_bb"],
                 "tandem_boom": ["captain_bb", "stoker_bb"],
-                "tandem_stoker_seat": ["stoker_bb", "stoker_seat_top", "stoker_seat_joint"],
+                "tandem_stoker_seat": ["stoker_bb", "stoker_seat_top"],
                 "tandem_stoker_top": ["captain_seat_joint", "stoker_seat_joint"],
                 "tandem_seat_stay": ["stoker_seat_joint", "rear_axle"],
                 "tandem_chain_stay": ["stoker_bb", "rear_axle"],
+            },
+            "interior_anchors": {
+                "Bent_seat_tube_PROXY": ["captain_seat_joint"],
+                "tandem_stoker_seat": ["stoker_seat_joint"],
             },
             "front_frame": front_graph,
             "front_frame_shared_cad_bodies": ["BB_shell_PROXY", "Bent_seat_tube_PROXY"],
