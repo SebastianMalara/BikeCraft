@@ -90,6 +90,10 @@ def _plan_chainline(markup, metrics, rear_x, label_base):
     return extent
 
 
+def _plan_length(mm):
+    return f"{mm:.1f}".removesuffix(".0") + " mm"
+
+
 def draw_assembly(document, view="side", *, resolved=None):
     resolved = resolve_assembly(document) if resolved is None else resolved
     return draw_frame(effective_frame(document), view, geometry=resolved["geometry"], wheels=resolved["wheels"],
@@ -137,6 +141,28 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         coords = " ".join(f"{x:.3f},{y:.3f}" for x, y in map(project, path))
         markup.append(f'<polyline points="{coords}" fill="none" stroke="{color}" stroke-width="{width}" '
                       f'stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}"/>')
+
+    def implicit_stay_projection():
+        plane = {"top": "chain", "seat_plan": "seat"}.get(view)
+        families = ("chain", "seat") if plane == "seat" else ("seat", "chain")
+        extents = []
+        for family in families:
+            context = ' data-projected-stay="true" opacity=".42"' if plane and plane != family else ""
+            markup.append(f'<g data-view-part="{family}_stays">')
+            for side in ("Left", "Drive"):
+                if family == "chain":
+                    path = geometry["chainstay_paths"][side]["samples"]
+                    color, diameter = "#54735e", 19
+                else:
+                    stay = geometry["study_proxies"]["seatstays"][side]
+                    path = [stay["start"], stay["end"]]
+                    color, diameter = "#54735e" if view == "side" else "#496956", stay["od"]
+                markup.append(f'<g data-proxy-stay="{family}stay_{side.lower()}"{context}>')
+                polyline(path, color, diameter)
+                markup.append("</g>")
+                extents.extend(map(project, path))
+            markup.append("</g>")
+        return extents
 
     def ring(point, radius, color, width, fill="none", attrs=""):
         x, y = project(point)
@@ -260,8 +286,8 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             markup.append("</g>")
         if view in ("top", "seat_plan"):
             old_x, ds_x = min(axle_x, xmin)-22, xmax+24
-            rear_dimension("old", f"OLD {old:g} mm", old_x, -old/2, old/2, "#48665a")
-            rear_dimension("references", f"DS {d['reference_spacing_mm']:g} mm", ds_x, drive, left, "#825c3c")
+            rear_dimension("old", f"OLD {_plan_length(old)}", old_x, -old/2, old/2, "#48665a")
+            rear_dimension("references", f"DS {_plan_length(d['reference_spacing_mm'])}", ds_x, drive, left, "#825c3c")
             markup.append(f'<line x1="{axle_x:.3f}" y1="{-old/2:.3f}" x2="{axle_x:.3f}" y2="{old/2:.3f}" '
                           f'stroke="#48665a" stroke-dasharray="5 4" data-rear-datum="axle"/>')
             ring([carrier_x, 0, carrier_z], 4, "#825c3c", 1.5, "none", 'data-rear-datum="carrier"')
@@ -546,11 +572,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if rear_triangle:
             tube_extents.extend(rear_projection())
         else:
-            markup.append('<g data-view-part="seat_stays">')
-            polyline([geometry["study_proxies"]["seatstays"]["Drive"]["start"], rear], "#54735e", 16)
-            markup.append('</g><g data-view-part="chain_stays">')
-            polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
-            markup.append("</g>")
+            tube_extents.extend(implicit_stay_projection())
         markup.append('<g data-view-part="bb_shell">')
         ring(points["bb"], spec.bb_od/2, "#24392d", 3, "#edf3ef")
         markup.append('</g><g data-view-part="dimensions">')
@@ -587,14 +609,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if rear_triangle:
             extents = rear_projection()
         else:
-            extents = []
-            for side in ("Left", "Drive"):
-                stay = geometry["study_proxies"]["seatstays"][side]
-                points = [stay["start"], stay["end"]]
-                markup.append(f'<g data-view-part="seat_stays" data-proxy-stay="seatstay_{side.lower()}">')
-                polyline(points, "#496956", stay["od"])
-                markup.append("</g>")
-                extents.extend(map(project, points))
+            extents = implicit_stay_projection()
         if brakes:
             extents.extend(mechanical_projection({"primitives":[p for p in brakes["primitives"] if p["id"].startswith("rear_")]}, "brake"))
         x0, x1, half = rear[0]-50, rear[0]+rear_radius+25, spec.rear_old/2+50
@@ -632,19 +647,15 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         if rear_triangle:
             rear_extents = rear_projection()
         else:
-            markup.append('<g data-view-part="chain_stays">')
-            for side, stay in geometry["chainstay_paths"].items():
-                markup.append(f'<g data-proxy-stay="chainstay_{side.lower()}">')
-                polyline(stay["samples"], "#54735e", 19)
-                markup.append("</g>")
-            markup.append('</g><g data-view-part="dimensions">')
+            rear_extents = implicit_stay_projection()
+            markup.append('<g data-view-part="dimensions">')
             dimension([rear[0], -spec.rear_old/2, 0], [rear[0], spec.rear_old/2, 0], "")
             markup.append(f'<text x="{rear[0]+10:.3f}" y="{-(spec.rear_old/2+15):.3f}" '
-                          f'fill="#324539" font-family="system-ui" font-size="13">OLD {spec.rear_old:g} mm</text>')
+                          f'fill="#324539" font-family="system-ui" font-size="13">OLD {_plan_length(spec.rear_old)}</text>')
             markup.append("</g>")
         markup.append('<g data-view-part="dimensions">')
         markup.append(f'<text x="0" y="{spec.bb_width/2+25:.3f}" text-anchor="middle" '
-                      f'fill="#324539" font-family="system-ui" font-size="13">BB {spec.bb_width:g} mm</text>')
+                      f'fill="#324539" font-family="system-ui" font-size="13">BB {_plan_length(spec.bb_width)}</text>')
         markup.append("</g>")
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
         for x, y in rear_extents + extra_tube_projection() + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):

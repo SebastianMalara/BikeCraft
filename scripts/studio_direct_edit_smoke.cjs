@@ -44,13 +44,8 @@ function checkGround(result) {
 }
 
 async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
-  await card.locator(".tube-missing:visible").waitFor();
-  const summary=await card.locator(".tube-missing").innerText();
-  for (const field of ["ingombro assiale campionato","grezzo","materiale","massa","sgolature"]) {
-    assert.ok(summary.includes(field),field);
-  }
-  assert.equal((await card.innerText()).match(/Non definit[oi]/g)?.length,1);
-  assert.ok((await card.ariaSnapshot()).includes(summary));
+  await card.locator("dl").getByText("Sezione",{exact:true}).waitFor();
+  assert.doesNotMatch(await card.ariaSnapshot(),/Non definit[oi]/);
   const metrics=await card.evaluate((el,selector)=>{
     const box=el.getBoundingClientRect();
     const drawing=document.querySelector("#drawing");
@@ -536,11 +531,11 @@ async function run(browser,width,height,existingContext) {
     await extra.press("Enter");
     await card.locator('[data-bend-add="extra_tube_cross-left"]').waitFor();
     assert.equal(await card.locator('[data-bend-add="extra_tube_cross-left"]').isDisabled(),true);
-    assert.ok(await card.locator('[data-bend-add="extra_tube_cross-left"]').getAttribute("title"));
+    assert.ok(await card.locator('#drawing-bend-reason').isVisible());
+    assert.match(await card.locator('[data-bend-add="extra_tube_cross-left"]').ariaSnapshot(),/Piega non prevista/);
     for (const id of ["head_tube","bb_shell"]) {
       const selector='[data-view-part="'+id+'"]';
       await page.locator('#drawing '+selector).first().press("Enter");
-      await card.locator('.tube-missing:visible').waitFor();
       const metrics=await checkCompactCard(card,width,selector);
       assert.ok(await card.getByRole("button",{name:"Piega non prevista"}).isDisabled());
       console.log(id+" at "+width+": "+metrics.height+" px");

@@ -245,19 +245,73 @@ fn extra_tube_projection(
 
 fn draw_length(style: Style, mm: f64) -> String {
     if style.scale.is_none() {
-        let value = num(mm);
+        let rounded = format!("{mm:.1}");
+        let value = rounded.strip_suffix(".0").unwrap_or(&rounded);
         let value = if matches!(
             style.language,
             Language::De | Language::Es | Language::Fr | Language::Pt
         ) {
             value.replace('.', ",")
         } else {
-            value
+            value.to_owned()
         };
         format!("{value} mm")
     } else {
-        style.length(mm, 2)
+        style.length(mm, 1)
     }
+}
+
+fn implicit_stay_projection(
+    markup: &mut String,
+    g: &Value,
+    view: &str,
+    look: &Appearance,
+) -> Vec<(f64, f64)> {
+    let side = view == "side";
+    let plane = stay_plane::family(view);
+    let families = if plane == Some("seat") {
+        ["chain", "seat"]
+    } else {
+        ["seat", "chain"]
+    };
+    let mut ends = Vec::new();
+    for family in families {
+        let context = if plane.is_some_and(|active| active != family) {
+            r#" data-projected-stay="true" opacity=".42""#
+        } else {
+            ""
+        };
+        write!(markup, r#"<g data-view-part="{family}_stays">"#).unwrap();
+        for (key, suffix) in [("Left", "left"), ("Drive", "drive")] {
+            let (points, diameter, color) = if family == "chain" {
+                let stay = &g["chainstay_paths"][key];
+                (samples(&stay["samples"]), 19., "#54735e")
+            } else {
+                let stay = &g["study_proxies"]["seatstays"][key];
+                (
+                    vec![p(&stay["start"]), p(&stay["end"])],
+                    n(&stay["od"]),
+                    if side { "#54735e" } else { "#496956" },
+                )
+            };
+            write!(
+                markup,
+                r#"<g data-proxy-stay="{family}stay_{suffix}"{context}>"#
+            )
+            .unwrap();
+            poly(
+                markup,
+                &points,
+                side,
+                look.color(&format!("{family}_stays"), color),
+                diameter,
+            );
+            markup.push_str("</g>");
+            ends.extend(points.into_iter().map(|pt| project(pt, side)));
+        }
+        markup.push_str("</g>");
+    }
+    ends
 }
 
 fn plan_rear_dimension(
@@ -1431,23 +1485,7 @@ fn render(
         }
         tube_extents.extend(extra_tube_projection(&mut m, g, true, look));
         if rear_triangle.is_null() {
-            m.push_str(r#"<g data-view-part="seat_stays">"#);
-            poly(
-                &mut m,
-                &[p(&g["study_proxies"]["seatstays"]["Drive"]["start"]), rear],
-                true,
-                look.color("seat_stays", "#54735e"),
-                16.,
-            );
-            m.push_str(r#"</g><g data-view-part="chain_stays">"#);
-            poly(
-                &mut m,
-                &samples(&g["chainstay_paths"]["Drive"]["samples"]),
-                true,
-                look.color("chain_stays", "#54735e"),
-                19.,
-            );
-            m.push_str("</g>");
+            tube_extents.extend(implicit_stay_projection(&mut m, g, view, look));
         } else {
             tube_extents.extend(rear_projection(&mut m, rear_triangle, view, style, look));
         }
@@ -1561,26 +1599,7 @@ fn render(
             write!(m, r##"<g data-wheel="wheel.rear"><rect x="{:.3}" y="{:.3}" width="{:.3}" height="{width:.3}" rx="{:.3}" fill="#e0e9e0" stroke="#a4b9a9"/></g>"##, rear[0]-rr,-width/2.,2.*rr,width/2.).unwrap();
         }
         let mut extents = if rear_triangle.is_null() {
-            let mut ends = Vec::new();
-            for (side, stay) in g["study_proxies"]["seatstays"].as_object().unwrap() {
-                let points = [p(&stay["start"]), p(&stay["end"])];
-                write!(
-                    m,
-                    r#"<g data-view-part="seat_stays" data-proxy-stay="seatstay_{}">"#,
-                    side.to_lowercase()
-                )
-                .unwrap();
-                poly(
-                    &mut m,
-                    &points,
-                    false,
-                    look.color("seat_stays", "#496956"),
-                    n(&stay["od"]),
-                );
-                m.push_str("</g>");
-                ends.extend(points.map(|pt| project(pt, false)));
-            }
-            ends
+            implicit_stay_projection(&mut m, g, view, look)
         } else {
             rear_projection(&mut m, rear_triangle, view, style, look)
         };
@@ -1629,24 +1648,8 @@ fn render(
             stay_plane::chainring_envelopes(&mut m, drive);
         }
         let rear_extents = if rear_triangle.is_null() {
-            m.push_str(r#"<g data-view-part="chain_stays">"#);
-            for (side, stay) in g["chainstay_paths"].as_object().unwrap() {
-                write!(
-                    m,
-                    r#"<g data-proxy-stay="chainstay_{}">"#,
-                    side.to_lowercase()
-                )
-                .unwrap();
-                poly(
-                    &mut m,
-                    &samples(&stay["samples"]),
-                    false,
-                    look.color("chain_stays", "#54735e"),
-                    19.,
-                );
-                m.push_str("</g>");
-            }
-            m.push_str(r#"</g><g data-view-part="dimensions">"#);
+            let ends = implicit_stay_projection(&mut m, g, view, look);
+            m.push_str(r#"<g data-view-part="dimensions">"#);
             dimension(
                 &mut m,
                 [rear[0], -spec.rear_old / 2., 0.],
@@ -1657,7 +1660,7 @@ fn render(
             let value = draw_length(style, spec.rear_old);
             write!(m,"<text x=\"{:.3}\" y=\"{:.3}\" fill=\"#324539\" font-family=\"system-ui\" font-size=\"{font}\">OLD {value}</text>",rear[0]+10.,-(spec.rear_old/2.+15.)).unwrap();
             m.push_str("</g>");
-            Vec::new()
+            ends
         } else {
             rear_projection(&mut m, rear_triangle, view, style, look)
         };

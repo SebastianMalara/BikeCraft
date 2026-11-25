@@ -75,6 +75,16 @@ export function setLanguage(next) {
 
 export function translateDrawing(svg, {forExport = false} = {}) {
   if (!svg?.hasAttribute("data-drawing-aria-it")) return;
+  // An SVG title shows a browser tooltip over the live inspector. Keep the
+  // localized description for assistive technology and restore the export title.
+  const metadata = svg.querySelector(forExport ? ":scope > desc[data-view-title]" : ":scope > title");
+  if (metadata) {
+    const replacement = document.createElementNS(svg.namespaceURI, forExport ? "title" : "desc");
+    for (const {name, value} of metadata.attributes) replacement.setAttribute(name, value);
+    replacement.toggleAttribute("data-view-title", !forExport);
+    replacement.textContent = metadata.textContent;
+    metadata.replaceWith(replacement);
+  }
   const drawingLanguage = svg.hasAttribute("data-drawing-aria-" + language) ? language : "en";
   svg.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:lang", localeTag(drawingLanguage));
   const copy = (node, kind) => {

@@ -1,5 +1,5 @@
 //! Drawing commands only populate existing, CAD-backed geometry fields.
-use super::{n, normalized, p, scaled, solve_drawing, sum, FrameSpec};
+use super::{n, normalized, p, scaled, solve_drawing, sum, FrameSpec, SolvedDrawing};
 use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 
@@ -96,6 +96,54 @@ fn single_bend(current: f64, remove: Option<usize>, initial: f64) -> CoreResult<
     }
 }
 
+fn stay_role(id: &str) -> Option<&'static str> {
+    match id {
+        "chainstay_left" => Some("chain_left"),
+        "chainstay_drive" => Some("chain_drive"),
+        "seatstay_left" => Some("seat_left"),
+        "seatstay_drive" => Some("seat_drive"),
+        _ => None,
+    }
+}
+
+// Adopt the implicit tubular stays on the first edit. Keep their front starts
+// and bend vertices, using the standard rear attachment outside the axle slot.
+// The legacy yoke has no equivalent circular path.
+fn implicit_stays(base: &SolvedDrawing) -> CoreResult<Value> {
+    if base.spec.chainstay_layout != "tubular" {
+        return Err(CoreError::geometry(
+            "Configure tubular stays before editing bends in a legacy yoke rear triangle",
+        ));
+    }
+    let g = &base.geometry;
+    let mut rear = bikecraft_core::rear_triangle::defaults(&base.spec)?;
+    let seat_top = p(&g["points"]["seat_top"]);
+    for (side, suffix) in [("Left", "left"), ("Drive", "drive")] {
+        let path = &g["chainstay_paths"][side];
+        let start = p(&path["points"][0]);
+        let corner = p(&path["points"][1]);
+        let chain = rear.stays.get_mut(&format!("chain_{suffix}")).unwrap();
+        let end = sum(p(&path["points"][2]), chain.end_offset_mm);
+        chain.start_offset_mm = start;
+        if let Some(radius_mm) = path["radius"].as_f64() {
+            let fraction = (corner[0] - start[0]) / (end[0] - start[0]);
+            let offset = |i| corner[i] - (start[i] + (end[i] - start[i]) * fraction);
+            chain.bends.push(bikecraft_core::rear_triangle::Bend {
+                fraction,
+                offset_y_mm: offset(1),
+                offset_z_mm: offset(2),
+                radius_mm,
+            });
+        }
+        let seat = rear.stays.get_mut(&format!("seat_{suffix}")).unwrap();
+        seat.start_offset_mm = sum(
+            p(&g["study_proxies"]["seatstays"][side]["start"]),
+            scaled(seat_top, -1.),
+        );
+    }
+    Ok(json!(rear))
+}
+
 pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
     let base = solve_drawing(doc, res)?;
@@ -111,13 +159,8 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         None => None,
     };
     let replacement = input.get("set_bends");
-    if replacement.is_some()
-        && (remove.is_some()
-            || !matches!(
-                id,
-                "chainstay_left" | "chainstay_drive" | "seatstay_left" | "seatstay_drive"
-            ))
-    {
+    let role = stay_role(id);
+    if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
     }
     let mut changes = json!({});
@@ -143,22 +186,27 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         changes["tube_overrides"] = overrides;
     } else {
         let mut rear = geometry["rear_triangle"].clone();
-        let role = id.replace("stay_", "_");
-        if rear["stays"][&role].is_object() {
-            let planar = super::stay_plane::family(input["view"].as_str().unwrap_or("side"))
-                .is_some_and(|family| role.starts_with(family));
+        if let Some(role) = role {
+            if rear.is_null() {
+                rear = implicit_stays(&base)?;
+            }
+            let plane = super::stay_plane::family(input["view"].as_str().unwrap_or("side"));
             let sign = if role.ends_with("_left") { 1. } else { -1. };
-            let offsets = if planar { [sign * 10., 0.] } else { [0., 10.] };
+            let offsets = if plane.is_some() {
+                [sign * 10., 0.]
+            } else {
+                [0., 10.]
+            };
             if let Some(value) = replacement {
                 let bends: Vec<bikecraft_core::rear_triangle::Bend> =
                     serde_json::from_value(value.clone())
                         .map_err(|_| CoreError::validation("Invalid stay bend parameters"))?;
-                rear["stays"][&role]["bends"] = json!(bends);
+                rear["stays"][role]["bends"] = json!(bends);
             } else {
-                edit_bends(&mut rear["stays"][&role]["bends"], remove, Some(offsets))?;
+                edit_bends(&mut rear["stays"][role]["bends"], remove, Some(offsets))?;
             }
-            if planar && input["link_stays"] == true {
-                super::stay_plane::mirror(&mut rear, &role);
+            if input["link_stays"] == true && plane.is_some_and(|family| role.starts_with(family)) {
+                super::stay_plane::mirror(&mut rear, role);
             }
         } else if rear["bridges"][id].is_object() {
             let rise = rear["bridges"][id]["rise_mm"].as_f64().unwrap_or(0.);
@@ -311,6 +359,45 @@ mod tests {
 mod rear_tests {
     use super::*;
     #[test]
+    fn material_special_frames_accept_stay_bends_in_each_view() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        for family in ["longtail", "tandem", "long_john", "wheel_deck"] {
+            let applied = bikecraft_core::special_frames::apply(
+                &json!({"family":family,"variant":"branched"}),
+                &res,
+            )
+            .unwrap();
+            let summary = super::super::preview(&applied["document"], "side", &res).unwrap();
+            let controls = &summary["controls"];
+            let values = json!({"reach":controls["reach"],"stack":controls["stack"],
+                "chainstay":controls["chainstay"],"bb_drop":controls["bb_drop"]});
+            for (view, roles, axis) in [
+                ("side", ["chain_left", "seat_drive"], "offset_z_mm"),
+                ("top", ["chain_left", "chain_drive"], "offset_y_mm"),
+                ("seat_plan", ["seat_left", "seat_drive"], "offset_y_mm"),
+            ] {
+                for role in roles {
+                    let member = role.replacen('_', "stay_", 1);
+                    let out = change(
+                        &json!({"document":applied["document"],"view":view,"member":member,"values":values}),
+                        &res,
+                    )
+                    .unwrap_or_else(|error| panic!("{family}/{view}/{role}: {}", error.message));
+                    let frame = out["document"].get("frame").unwrap_or(&out["document"]);
+                    let bends = frame["geometry"]["rear_triangle"]["stays"][role]["bends"]
+                        .as_array()
+                        .unwrap();
+                    assert!(bends.iter().any(|b| n(&b[axis]).abs() == 10.));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn stays_and_bridges_use_declared_paths() {
         let res = Resources::from_catalog(
             &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
@@ -338,16 +425,10 @@ mod rear_tests {
                 .unwrap()
                 .iter()
                 .any(|s| s["kind"] == "arc"));
-            if member == "seatstay_left" {
-                assert!(curved["drawing_nodes"]["bend:seatstay_left:0"].is_null());
-                let side = super::super::preview(&curved["document"], "side", &res).unwrap();
-                assert!(side["drawing_nodes"]["bend:seatstay_left:0"].is_object());
-            } else {
-                assert!(
-                    curved["drawing_nodes"][format!("bend:{member}:0")].is_object(),
-                    "missing bend handle for {member}"
-                );
-            }
+            assert!(
+                curved["drawing_nodes"][format!("bend:{member}:0")].is_object(),
+                "missing bend handle for {member}"
+            );
             if member == "chainstay_drive" {
                 let side = super::super::preview(&curved["document"], "side", &res).unwrap();
                 if side["drawing_nodes"]["bend:chainstay_drive:0"].is_object() {

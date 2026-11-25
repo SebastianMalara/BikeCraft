@@ -1479,8 +1479,8 @@ Sul disegno, il passaggio del puntatore su un tubo rivela la scheda di lettura.
 Clic, tocco, Invio o Spazio la fissano. Il pulsante «Modifica» nella testata porta al
 campo del componente. I tubi principali e la scatola del movimento aprono Tubi e costruzione, il tubo sterzo apre la lunghezza in Dimensioni primarie. Un fodero apre Foderi verticali o Foderi orizzontali sul lato selezionato. Un ponticello porta al comando del proprio editor nella stessa scheda. Centro-centro, sviluppo e ingombro finito campionato hanno righe
 distinte. Le inclinazioni sono quelle delle tangenti orientate dall'inizio alla
-fine del membro rispetto al piano XY del telaio. La scheda mostra i valori disponibili e raccoglie i nomi dei dati mancanti
-in una sola riga «Non definiti», leggibile anche con un lettore di schermo.
+fine del membro rispetto al piano XY del telaio, espresse come angoli positivi al decimo di grado.
+La scheda mostra le quote disponibili.
 Si apre accanto al tubo lasciando libere le maniglie dove lo spazio lo consente. Il materiale e la massa richiedono dati attribuiti al tubo.
 
 Selezionando un tubo, i nodi che gli appartengono assumono un bordo tratteggiato.
@@ -1537,10 +1537,11 @@ I quattro preset ordinari e le famiglie applicabili sono raggiungibili nella sch
 ### Piani dei foderi orizzontali e verticali
 
 
-Da **Piano foderi orizzontali** o **Piano foderi verticali**, selezionare un fodero con clic, tocco o Invio.
-La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato.
+Da **Piano foderi orizzontali**, **Piano foderi verticali** o dalla laterale, selezionare il fodero con clic, tocco o Invio.
+La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato. Se i due lati si sovrappongono in laterale, Tab permette di selezionarli separatamente.
 **Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
-presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
+presenti. Il comando crea uno scostamento trasversale nei due piani dei foderi
+e verticale in laterale. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
 sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
 frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
 modifica. Durante il gesto si leggono le luci della gomma e delle corone.
@@ -1557,8 +1558,14 @@ lato modificato sull’altro, invertendo Y. Gli innesti conservano i propri offs
 Nella scheda **Foderi orizzontali → Posizioni e raggi delle pieghe** si possono
 impostare percentuale della corda, offset Y e Z e raggio per il lato scelto.
 Nel disegno, fissare la scheda del tubo per rimuovere una piega per indice.
-I progetti che usano uno yoke o un percorso legacy offrono **Configura carro**
-per adottare esplicitamente i foderi dichiarati prima di aggiungere pieghe.
+Al primo intervento sui foderi tubolari impliciti, Studio crea i profili
+modificabili mantenendo gli innesti anteriori, i raggi e i vertici esistenti.
+Gli estremi posteriori usano il punto di attacco standard sul forcellino, fuori
+dalla sede dell’asse. Annulla ripristina il carro implicito.
+Il vecchio carro con giogo richiede **Configura carro**
+per passare a foderi tubolari. Quando il modello non supporta una piega,
+la scheda mostra il motivo accanto al comando disabilitato.
+Le quote in piano hanno unità e al massimo un decimale.
 
 L’asse longitudinale della vista segue, in XZ, la corda fra i punti medi
 dei due innesti anteriori e dei due posteriori. L’asse trasversale segue Y.

@@ -79,20 +79,17 @@ export function componentInspector({current,change}) {
     }
   }
 
-  function show(id,{card,title,button,list,missing,progress}) {
+  function show(id,{card,title,button,list,progress}) {
     const r=current(), part=r.editable_parts[id];
     title.textContent=componentName(id);
     card.dataset.component=id;
     card.classList.add("pinned");
     card.hidden=button.hidden=progress.hidden=false;
     progress.textContent="";
-    missing.hidden=true;
     button.textContent=directText("openPanel");
     button.setAttribute("aria-label",button.textContent+" · "+title.textContent);
     button.title=button.textContent;
     list.replaceChildren();
-    const bend=card.querySelector(".drawing-bend-actions");
-    if (bend) bend.replaceChildren();
     for (const field of part.primary.slice(0,3)) {
       const row=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
       const label=document.createElement("label"), input=document.createElement("input");

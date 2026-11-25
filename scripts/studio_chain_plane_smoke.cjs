@@ -13,7 +13,7 @@ const view = vertical ? "seat_plan" : "top";
 const drive = family + "_drive", left = family + "_left";
 const matchedKey = family + "_bends_matched";
 if (vertical) fixture.brakes = {rear:{}};
-const config = preview => preview.document.frame.geometry.rear_triangle;
+const config = ({document}) => (document.frame ?? document).geometry.rear_triangle;
 
 async function exercise(browser,width,height) {
   const context = await browser.newContext({viewport:{width,height}, locale:"it-IT",
@@ -31,7 +31,8 @@ async function exercise(browser,width,height) {
   const change = async fn => {
     const revision = await page.evaluate(() => window.chainRevision);
     await fn();
-    await page.waitForFunction(old => window.chainRevision > old,revision);
+    await page.waitForFunction(old => window.chainRevision > old || document.querySelector("#status.error"),revision);
+    assert.equal(await page.evaluate(() => window.chainRevision > 0 && document.querySelector("#status.error")?.textContent || ""), "");
     await ready();
   };
   const open = doc => change(() => page.locator("#file").setInputFiles({
@@ -39,6 +40,65 @@ async function exercise(browser,width,height) {
   const member = page.locator(`#drawing [data-rear-part="${drive}"]`);
   const bend = page.locator(`#drawing [data-drag="bend:${family}stay_drive:0"]`);
   const card = page.locator("#drawing-tube-card");
+  const selectView = async id => {
+    const tab = page.locator(`[data-view="${id}"]`);
+    if (await tab.getAttribute("aria-pressed") !== "true") await change(() => tab.click());
+  };
+  const makePreset = async preset => {
+    await page.locator("#new").press("Enter");
+    await page.locator("#new-preset").selectOption(preset);
+    await change(() => page.locator("#create-project").press("Enter"));
+    return (await preview()).document;
+  };
+  async function addFromCard(document, id, role, offset, label) {
+    await open(document);
+    await selectView(id);
+    const [kind,side] = role.split("_");
+    const member = kind+"stay_"+side;
+    const shape = page.locator(`#drawing [data-proxy-stay="${member}"], #drawing [data-rear-part="${role}"]`);
+    const baseline = await preview();
+    const add = card.getByRole("button",{name:"Aggiungi piega",exact:true});
+    await shape.press("Enter");
+    await add.waitFor();
+    assert.ok(await add.isEnabled(),label);
+    await shot(label+"-scheda");
+    await change(() => add.press("Enter"));
+    const edited = await preview();
+    const original = config(baseline)?.stays[role].bends ?? [];
+    const bends = config(edited).stays[role].bends;
+    const expectedCount = original.length || Number(!config(baseline) && kind === "chain");
+    assert.equal(bends.length,expectedCount+1,label);
+    for (const bend of original) assert.ok(bends.some(item=>JSON.stringify(item)===JSON.stringify(bend)),label);
+    const added = bends.find(b=>b.radius_mm===80 && !original.some(item=>JSON.stringify(item)===JSON.stringify(b)));
+    assert.equal(Math.abs(added?.[`offset_${offset}_mm`]),10,label);
+    assert.equal(added?.[`offset_${offset==="y"?"z":"y"}_mm`],0,label);
+    if (!config(baseline) && kind === "seat") {
+      for (const other of ["chain_left","chain_drive"]) {
+        const [prior, next] = [baseline.tube_details["chainstay_"+other.split("_")[1]].radius,
+          config(edited).stays[other].bends[0].radius_mm];
+        assert.ok(Math.abs(prior-next)<1e-6,label);
+      }
+    }
+    await shot(label+"-piega");
+    if (label==="blank-top-chain_drive") {
+      await change(()=>page.locator("#undo-edit").press("Enter"));
+      assert.deepEqual((await preview()).document,baseline.document);
+      await shot(label+"-annullata");
+      await change(()=>page.locator("#redo-edit").press("Enter"));
+      assert.deepEqual((await preview()).document,edited.document);
+      await open(edited.document);
+      assert.deepEqual(config(await preview()),config(edited));
+      await shot(label+"-riaperta");
+    }
+    if (id !== "side") {
+      await shape.press("Enter");
+      await card.locator("[data-bend-remove]").first().waitFor();
+      assert.equal(await page.locator("#drawing > svg > title").count(),0,label);
+      assert.ok(await page.locator("#drawing > svg").getAttribute("aria-label"),label);
+      assert.equal(await card.locator(".tube-missing").count(),0,label);
+      assert.doesNotMatch(await card.locator("dl").innerText(),/[-−]\d+(?:[.,]\d)?°|\d[.,]\d{2,}\s*(?:mm|°)/u,label);
+    }
+  }
   try {
     await page.addInitScript(() => document.addEventListener("bikecraft:preview", e => {
       window.chainPreview=e.detail;
@@ -188,6 +248,23 @@ async function exercise(browser,width,height) {
       gaps:r.clearance.rows.filter(v=>v.stay_id===drive && ["rear_tire","chainring_0_outer"].includes(v.target_id))
         .map(v=>[v.target_id,v.lower_mm,v.upper_mm])});
     await fs.writeFile(path.join(folder,"misure.json"),JSON.stringify({initial:result(initial),saved:result(solo)},null,2));
+    for (const preset of ["gravel","blank"]) {
+      const document=await makePreset(preset);
+      if (preset === "blank" && !vertical) {
+        (document.frame ?? document).geometry.bb_width=91.54949682202187;
+        await open(document);
+        await selectView("top");
+        const bb = await page.locator("#drawing [data-view-part=dimensions] text").filter({hasText:/^BB /}).textContent();
+        assert.equal(bb,"BB 91.5 mm");
+      }
+      for (const role of ["chain_drive","chain_left","seat_drive","seat_left"]) {
+        await addFromCard(document,view,role,"y",preset+"-"+view+"-"+role);
+        if (!vertical) await addFromCard(document,"side",role,"z",preset+"-side-"+role);
+      }
+    }
+    const longtail = require("../examples/longtail-wizard-project.json");
+    await addFromCard(longtail,view,drive,"y","longtail-"+view+"-"+drive);
+    assert.deepEqual(errors,[]);
     console.log(width+" × "+height+" passed");
   } finally {await context.close();}
 }

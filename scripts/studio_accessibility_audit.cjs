@@ -74,10 +74,9 @@ async function main() {
       const tube=page.locator('#drawing [data-tube="seat_tube"]').first();
       await tube.press('Enter');
       const card=page.locator('#drawing-tube-card');
-      await card.locator('.tube-missing:visible').waitFor();
-      const summary=await card.locator('.tube-missing').innerText();
-      if (!summary.includes('materiale') || !(await card.ariaSnapshot()).includes(summary)) {
-        throw Error('Missing tube fields must remain available to screen readers');
+      await card.locator("dl").getByText("Sezione",{exact:true}).waitFor();
+      if (!(await card.ariaSnapshot()).includes("Sezione")) {
+        throw Error('Available tube dimensions must remain readable by assistive technology');
       }
       await record('tube-card');
       const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
