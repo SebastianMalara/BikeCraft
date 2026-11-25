@@ -8,12 +8,13 @@ const names = {head:"head_upper",head_bottom:"head_lower",seat_top:"seat_top",bb
 const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const ns = "http://www.w3.org/2000/svg";
 
-export function bindDrawingHandles({drawing,current,ready,busy,request,commit,restore,fields,error,status,label,paint}) {
+export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,busy,request,commit,restore,fields,error,status,label,paint}) {
   const tip = document.createElement("output");
   tip.id = "drawing-handle-values";
   tip.hidden = true;
   document.body.append(tip);
-  let gesture, tipTimer;
+  let gesture, tipTimer, tipPart, tipAnchor;
+  overlays.watch(tip,"gesture",()=>tipPart,()=>tipAnchor);
 
   function dimensionName(path) {
     if (path.startsWith("component/")) {
@@ -120,6 +121,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     gesture=null;
     if (g.pointer != null && drawing.hasPointerCapture(g.pointer)) drawing.releasePointerCapture(g.pointer);
     tip.hidden=true;
+    overlays.point(null);
     busy(false);
     if (result) {
       const original = g.transform.inverse();
@@ -148,7 +150,16 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
-    tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
+    tipPart=result.drawing_nodes[g.node]?.component ?? selectedPart();
+    const pinned=document.querySelector("#drawing-tube-card.pinned:not([hidden])");
+    tip.textContent = Object.entries(result.handle_values).filter(([k,value])=>{
+      if (!k.startsWith("component/") || pinned?.dataset.component!==tipPart) return true;
+      const field=k.split("/").at(-1);
+      const input=pinned.querySelector('[data-component-field="'+CSS.escape(field)+'"]');
+      if (!input) return true;
+      input.value=Number(value.toFixed(4));
+      return false;
+    }).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
       if (key.startsWith("component/")) {
@@ -170,19 +181,15 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
         directText("fromBB") + " " + number(point[0],1) + " mm",
         text("geometry.groundHeight") + " " + number(height,1) + " mm",
       ].join(" · ");
-      tip.append(document.createElement("br"), document.createTextNode(context));
+      if (tip.textContent) tip.append(document.createElement("br"));
+      tip.append(context);
     }
     if (extra) {
       tip.append(document.createElement("br"), document.createTextNode(extra));
     }
     tip.hidden=!tip.textContent;
-    tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,rect.right+5))+"px";
-    let top = Math.max(4, rect.top - tip.offsetHeight - 4);
-    if (extra && innerWidth <= 600) {
-      // Leave the whole pair of stays visible under the finger.
-      top = rect.top > innerHeight / 2 ? 6 : innerHeight - tip.offsetHeight - 6;
-    }
-    tip.style.top = top + "px";
+    tipAnchor={x:rect.right,y:extra && innerWidth<=600 ? (rect.top>innerHeight/2 ? 0 : innerHeight) : rect.top};
+    overlays.update();
   }
   async function pump(g) {
     if (g.running) return;
@@ -222,10 +229,12 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);
       g.pointer=event.pointerId;
       drawing.setPointerCapture(g.pointer);
+      overlays.point(event);
     } else g.keyboard=true;
     return g;
   }
   function move(g,event) {
+    overlays.point(event);
     const pt=new DOMPoint(event.clientX,event.clientY).matrixTransform(g.transform);
     const target=[g.xy[0]+pt.x-g.start.x,g.xy[1]+pt.y-g.start.y];
     const key=JSON.stringify([target,event.shiftKey]);

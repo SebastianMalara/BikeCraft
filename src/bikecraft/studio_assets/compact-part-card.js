@@ -40,6 +40,7 @@ export function dimensionField({ key, label, value, unit, disabled, apply, previ
     pending = false;
   const reset = () => {
     gesture = null;
+    delete root.dataset.dimensionGesture;
     preview?.(null);
     describe(value);
   };
@@ -110,6 +111,7 @@ export function dimensionField({ key, label, value, unit, disabled, apply, previ
     if (e.button !== 0 || pending) return;
     dragged = false;
     gesture = { id: e.pointerId, x: e.clientX, v: value };
+    root.dataset.dimensionGesture = "";
     button.setPointerCapture(e.pointerId);
   });
   button.addEventListener("pointermove", (e) => {
@@ -125,6 +127,7 @@ export function dimensionField({ key, label, value, unit, disabled, apply, previ
     if (gesture?.id !== e.pointerId) return;
     const v = gesture.v;
     gesture = null;
+    delete root.dataset.dimensionGesture;
     if (dragged) {
       preview?.(null);
       save(v);

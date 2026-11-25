@@ -4,14 +4,7 @@ import {directText} from "./direct-edit-messages.js";
 
 import {createPartCard,dimensionField} from "./compact-part-card.js";
 
-const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"]';
-function member(element) {
-  if (element.dataset.drawingComponent) return element.dataset.drawingComponent;
-  const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
-  if (extraTube) return "extra_tube_" + extraTube;
-  if (rearPart) return rearPart.endsWith("_bridge") ? rearPart : rearPart.replace("_","stay_");
-  return proxyStay || tube || viewPart;
-}
+import {drawingPartSelector as selector, drawingPartId as member} from "./drawing-overlays.js";
 
 function rows(id, result, row, plan) {
   const d = result.tube_details?.[id] ?? {};
@@ -46,26 +39,7 @@ function rows(id, result, row, plan) {
   ];
 }
 
-function overlapArea(left,top,width,height,box) {
-  return Math.max(0,Math.min(left+width,box.right)-Math.max(left,box.left))
-    * Math.max(0,Math.min(top+height,box.bottom)-Math.max(top,box.top));
-}
-
-// On a zoomed drawing a diagonal tube's bounding box can fill the viewport.
-// In that case test the painted SVG geometry before giving up the free corners.
-function clearsPaintedTube(el,left,top,width,height) {
-  const svg = el.ownerSVGElement;
-  if (!svg?.checkIntersection) return false;
-  const inverse = svg.getScreenCTM().inverse();
-  const start = new DOMPoint(left-4,top-4).matrixTransform(inverse);
-  const end = new DOMPoint(left+width+4,top+height+4).matrixTransform(inverse);
-  const region = svg.createSVGRect();
-  Object.assign(region,{x:start.x,y:start.y,width:end.x-start.x,height:end.y-start.y});
-  const shapes = el instanceof SVGGeometryElement ? [el] : el.querySelectorAll("polyline,polygon,path,line,rect,circle,ellipse");
-  return shapes.length > 0 && [...shapes].every(shape => !svg.checkIntersection(shape,region));
-}
-
-export function bindTubeInspector({drawing, resources, edit, current, applyDimension, previewDimension, finishSelection, components, selectHandles}) {
+export function bindTubeInspector({drawing, resources, edit, current, applyDimension, previewDimension, finishSelection, components, selectHandles, overlays}) {
   const {card,title,actions}=createPartCard("drawing-tube-card");
   title.id="drawing-tube-name";card.setAttribute("aria-labelledby",title.id);
   const list = document.createElement("dl");
@@ -79,81 +53,12 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
-  function position() {
-    if (card.hidden || !anchor?.el.isConnected) return;
-    const {el,fx,fy} = anchor;
-    const rect = el.getBoundingClientRect();
-    const {width,height} = card.getBoundingClientRect();
-    const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
-    const visibleBoxes = selector => [...document.querySelectorAll(selector)]
-      .map(node => node.getBoundingClientRect())
-      .filter(box => box.width && box.height && box.bottom > 0 && box.top < innerHeight);
-    const reserved = visibleBoxes(".inspector, .board-header, #drawing-gestures, #drawing-side-dimensions");
-    const projectControls = visibleBoxes(".topbar, main > .project");
-    const preferredClearance = [...reserved,...projectControls];
-    const clear = (boxes,left,top) => boxes.every(box => !overlapArea(left,top,width,height,box));
-    // On a phone prefer the space beside the drawing toolbar or just below
-    // the board. Keep both endpoints and the editable chord inside the board.
-    if (pinned && !el.dataset.drawingComponent && innerWidth <= 760 && drawing.dataset.projection==="side") {
-      const board=drawing.getBoundingClientRect();
-      const left = Math.max(4,Math.min(innerWidth-width-4,x-width/2));
-      for (const top of [board.bottom+4, board.top-height-4]) {
-        if (top < 4 || top + height > innerHeight-4 || !clear(preferredClearance,left,top)) continue;
-        card.style.top = top+"px";
-        card.style.left = left+"px";
-        return;
-      }
-    }
-    const handles = [...drawing.querySelectorAll("[data-drag]")].map(h => h.getBoundingClientRect())
-      .filter(box => box.width && box.height && box.right > 0 && box.bottom > 0
-        && box.left < innerWidth && box.top < innerHeight);
-    // SVG group bounds omit the painted stroke. Include it in the clearance.
-    const stroke = [...el.querySelectorAll("[stroke-width]")].reduce((max,shape) =>
-      Math.max(max,parseFloat(getComputedStyle(shape).strokeWidth) * Math.abs(shape.getScreenCTM()?.a ?? 1)), 0);
-    const gap = 5 + stroke / 2;
-    const tube = {left:rect.left-gap,right:rect.right+gap,top:rect.top-gap,bottom:rect.bottom+gap};
-    const obstacles = [tube,...handles];
-    const clamp = (v,max) => Math.max(5,Math.min(v,max-5));
-    const xs = new Set(), ys = new Set();
-    function candidate(left,top) {
-      xs.add(clamp(left,innerWidth-width));
-      ys.add(clamp(top,innerHeight-height));
-    }
-    if (el.dataset.drawingComponent) {candidate(x+10,y+10); candidate(x+10,y-height-10);}
-    candidate(x-width/2,y-height/2);
-    candidate(0,0);
-    candidate(innerWidth,innerHeight);
-    candidate(x+8,y+8);
-    candidate(x-width-8,y-height-8);
-    for (const box of [...obstacles,...preferredClearance]) {
-      candidate(box.right+4,box.bottom+4);
-      candidate(box.left-width-4,box.top-height-4);
-    }
-    const places = [];
-    for (const left of xs) for (const top of ys) {
-      places.push({left,top,distance:Math.hypot(left+width/2-x,top+height/2-y)});
-    }
-    places.sort((a,b)=>a.distance-b.distance);
-    const clearPlaces = places.filter(({left,top}) => clear(reserved,left,top));
-    const preferred = clearPlaces.find(({left,top}) => clear([...projectControls,...obstacles],left,top));
-    if (preferred) {
-      card.style.left = preferred.left+"px";
-      card.style.top = preferred.top+"px";
-      return;
-    }
-    const candidates = clearPlaces.length ? clearPlaces : places;
-    let bestArea = Infinity, best;
-    for (const place of candidates) {
-      const area = obstacles.reduce((sum,box)=>sum+overlapArea(place.left,place.top,width,height,box),0);
-      if (area < bestArea) {best=place; bestArea=area;}
-      if (area === 0) break;
-    }
-    if (bestArea > 0) {
-      best = candidates.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
-        && clearsPaintedTube(el,left,top,width,height)) ?? best;
-    }
-    card.style.left=best.left+"px"; card.style.top=best.top+"px";
-  }
+  overlays.watch(card,"card",()=>active,()=>{
+    if (!anchor?.el.isConnected) return null;
+    const {el,fx,fy}=anchor;
+    const rect=el.getBoundingClientRect();
+    return {x:rect.left+rect.width*fx,y:rect.top+rect.height*fy};
+  });
   function markNodes(id) {
     for (const shape of drawing.querySelectorAll("[data-drawing-component]"))
       shape.toggleAttribute("data-selected-component",shape.dataset.drawingComponent===id);
@@ -167,6 +72,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (drawing.dataset.componentSelection) selectHandles(null);
     if (card.dataset.component) list.replaceChildren();
     delete card.dataset.component;
+    delete card.dataset.member;
     active = pinned = null;
     card.hidden = true;
     card.classList.remove("pinned");
@@ -191,12 +97,14 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
           const ok=await applyDimension(id,key,v,null,snapshot.document);
           if(ok){
             const el=[...drawing.querySelectorAll(selector)].find(n=>member(n)===id);
-            if(el){select(el,null,true,true);card.querySelector('[data-dimension="'+key+'"] button')?.focus();}
+            if(el){select(el,null,true);card.querySelector('[data-dimension="'+key+'"] button')?.focus();}
           }
           return ok;
         }});
     }
-    if (list.contains(document.activeElement) && list.querySelector("input")) return;
+    if (!card.hidden && card.dataset.member===id &&
+        (list.querySelector("[data-dimension-gesture]") ||
+         (list.contains(document.activeElement) && list.querySelector("input")))) return;
     const plan=["top","seat_plan"].includes(drawing.dataset.projection);
     list.replaceChildren(...rows(id,snapshot,row,plan).flatMap(([key,value,description]) => {
       let control,sectionDetail;
@@ -226,11 +134,12 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       pair.append(dt,dd);
       return [pair];
     }));
+    card.dataset.member = id;
     card.hidden = false;
     card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
-    position();
+    overlays.layout();
   }
-  async function select(el, point, pin, settled=false) {
+  async function select(el, point, pin) {
     clearTimeout(timer);
     const id = member(el);
     if (el.dataset.drawingComponent || drawing.dataset.componentSelection) selectHandles(el.dataset.drawingComponent);
@@ -246,7 +155,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       finishSelection();
       components.show(id,{card,title,button,list,progress});
       card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
-      position();
+      overlays.layout();
       return;
     }
     delete card.dataset.component;
@@ -260,7 +169,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       return;
     }
     show(id,null,"shop.calculating");
-    if (pin && drawing.dataset.projection==="side") drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-member",{detail:{id,el,settled}}));
+    if (pin && drawing.dataset.projection==="side") drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-member",{detail:{id,el}}));
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
       if (!started) {
@@ -309,8 +218,8 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   });
   drawing.addEventListener("pointerdown",event => {
     touchHit=event.pointerType==="touch" && !event.target.closest("[data-drag]") ? target(event) || paintedPartAt(event.clientX,event.clientY) : null;
-    if (event.target.closest('[data-drag^="component/"]')) card.hidden = true;
-    else if (event.target.closest("[data-drag]")) close(); });
+    if (!pinned && event.target.closest("[data-drag]")) close();
+  });
   drawing.addEventListener("click",event => {
     const el = target(event) || (event.detail && touchHit?.isConnected ? touchHit : null);
     touchHit=null;
@@ -355,15 +264,10 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   document.addEventListener("bikecraft:preview",refresh);
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   document.addEventListener("pointerdown",event => {
-    if (!card.contains(event.target) && !drawing.contains(event.target) && !event.target.closest("#drawing-side-dimensions")) close();
+    if (!card.contains(event.target) && !drawing.contains(event.target) &&
+        !event.target.closest("#drawing-side-dimensions,#drawing-view-tools")) close();
   },true);
-  new MutationObserver(position).observe(drawing,{subtree:true,attributes:true,attributeFilter:["viewBox"]});
-  new ResizeObserver(position).observe(card);
-  window.addEventListener("resize",position);
-  document.addEventListener("scroll",event => {
-    if (!card.hidden && event.target !== card) position();
-  },true);
-  return {card, selection:() => active,
+  return {card, selection:() => active, dismiss:close,
     close() {
       close();
       finishSelection();

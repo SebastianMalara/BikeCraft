@@ -88,17 +88,18 @@ async function run(browser,width,height,existingContext) {
   await page.addInitScript(()=>document.addEventListener("bikecraft:preview",e=>{window.lastDrawing=e.detail;window.generation=(window.generation||0)+1;}));
   let sequence=0;
   const checkDrawing=async()=>{
-    const heights=await page.evaluate(()=>{
+    const ground=await page.evaluate(()=>{
       if(document.querySelector("#drawing").dataset.projection !== "side") return null;
       const wheels=["rear","front"].map(side=>document.querySelector('#drawing [data-wheel="wheel.'+side+'"] [data-wheel-part="tire"] circle'));
       if(wheels.some(w=>!w)) throw new Error("Missing tire in side projection");
-      const baseline=wheels.map(e=>new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value+e.r.baseVal.value).matrixTransform(e.getScreenCTM()).y);
-      return baseline;
+      const top=wheels[0].ownerSVGElement.getBoundingClientRect().top;
+      const [rear,front]=wheels.map(e=>new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value+e.r.baseVal.value).matrixTransform(e.getScreenCTM()).y);
+      return {rear,front,top};
     });
-    if (heights === null) return null;
-    const gap = Math.abs(heights[0]-heights[1]);
+    if (ground === null) return null;
+    const gap = Math.abs(ground.rear-ground.front);
     assert.ok(gap<0.003,"Screen tire contact difference "+gap);
-    return heights[0];
+    return {screen:ground.rear,canvas:ground.rear-ground.top};
   };
   const shot=async name=>page.screenshot({path:path.join(output,width+"-"+String(++sequence).padStart(3,"0")+"-"+name+".png")});
   const next=async action=>{
@@ -155,7 +156,10 @@ async function run(browser,width,height,existingContext) {
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:45000});
     const groundDuring=await checkDrawing();
-    if (groundBefore !== null) assert.ok(Math.abs(groundDuring-groundBefore)<0.75,id+" moved the ground during drag: "+groundBefore+" -> "+groundDuring);
+    // A docked box can reflow the page during the gesture. The drawing
+    // keeps its ground within the canvas until the camera recentres at commit.
+    if (groundBefore !== null) assert.ok(Math.abs(groundDuring.canvas-groundBefore.canvas)<0.75,
+      id+" moved the ground during drag: "+groundBefore.canvas+" -> "+groundDuring.canvas);
     await shot("drag-"+id.replaceAll(":","-"));
     if(escape) await page.keyboard.press("Escape");
     if (touch) await touchEvent("touchEnd",undefined,undefined,snap); else await page.mouse.up();
@@ -167,7 +171,9 @@ async function run(browser,width,height,existingContext) {
     else assert.notDeepEqual(frame(result.document),frame(start.document),id);
     checkGround(result);
     const groundAfter=await checkDrawing();
-    if (groundBefore !== null) assert.ok(Math.abs(groundAfter-groundBefore)<0.75,id+" moved the ground on release: "+groundBefore+" -> "+groundAfter);
+    const reference=escape || reject ? "canvas" : "screen";
+    if (groundBefore !== null) assert.ok(Math.abs(groundAfter[reference]-groundBefore[reference])<0.75,
+      id+" moved the ground on release: "+groundBefore[reference]+" -> "+groundAfter[reference]);
     await shot("dopo-"+id.replaceAll(":","-"));
     return result;
   }
@@ -243,7 +249,7 @@ async function run(browser,width,height,existingContext) {
         assert.notDeepEqual(shifted.drawing_nodes[corner].point,loaded.drawing_nodes[corner].point);
         const member="extra_tube_deck-rail-left";
         await page.locator('#drawing [data-extra-tube="deck-rail-left"]').first().press("Enter");
-        const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+        const field=page.locator('#drawing-tube-card [data-dimension="length"]');
         await field.locator("button").press("Enter");
         const target=Math.round(shifted.editable_parts[member].side.length)+8;
         await field.locator("input").fill(String(target));
@@ -321,9 +327,10 @@ async function run(browser,width,height,existingContext) {
     const original=await snapshot(page);
     await tube.press("Enter");
     await overlay.waitFor();await shot("quote-piantone");
-    assert.ok((await overlay.innerText()).includes("73,4°"));
-    assert.ok((await overlay.innerText()).includes("Sporgenza"));
-    const measure=key=>overlay.locator('[data-dimension="'+key+'"]');
+    assert.match(await overlay.innerText(),/∠/);
+    assert.doesNotMatch(await overlay.innerText(),/Sporgenza/);
+    assert.equal(await overlay.locator("[data-dimension]").count(),0);
+    const measure=key=>card.locator('[data-dimension="'+key+'"]');
     const length=original.editable_parts.seat_tube.side.length;
     await measure("length").locator("button").press("Enter");
     const input=measure("length").locator("input");
@@ -335,7 +342,8 @@ async function run(browser,width,height,existingContext) {
     await next(()=>input.press("Enter"));
     const sized=await snapshot(page);
     assert.ok(Math.abs(sized.editable_parts.seat_tube.side.length-(Math.round(length)+13))<0.003);
-    assert.equal(await overlay.locator(".relative-dimensions").isVisible(),false);
+    assert.equal(await overlay.locator("[data-dimension]").count(),0);
+    await overlay.locator(".relative-dimensions").waitFor();
     await shot("quota-applicata");
     const angle=measure("angle").locator("button");
     const pos=await point(angle);

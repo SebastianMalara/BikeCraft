@@ -47,6 +47,7 @@ import {componentInspector, componentControl} from "./component-inspector.js";
 import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
+import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -5736,9 +5737,11 @@ function editSideDimension(member,dimension,value,node,doc) {
     },
     doc,{isCurrent:()=>documentState===doc});
 }
-const sideDimensions=bindSideDimensions({drawing,current:()=>lastResult,apply:editSideDimension,resources:()=>coreResources});
+const overlays=bindDrawingOverlays(drawing);
+const sideDimensions=bindSideDimensions({drawing,current:()=>lastResult,apply:editSideDimension,resources:()=>coreResources,
+  overlays,dismissCard:()=>tubeCard.dismiss()});
 const tubeCard = bindTubeInspector({
-  components:componentCard,
+  components:componentCard,overlays,
   selectHandles(id) {
     if (id === drawing.dataset.componentSelection) return;
     if (id) drawing.dataset.componentSelection=id;
@@ -5786,7 +5789,7 @@ bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#s
 });
 
 const drawingHandles = bindDrawingHandles({
-  drawing, current: () => lastResult, ready: () => !$("#save").disabled,
+  drawing, overlays, selectedPart:tubeCard.selection, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
   request: (base,node,target,snap,increment) => core.request(++revision, {operation:"studio.move_node",view,
     payload:{document:base.document,node,target,snap,increment,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
@@ -5806,6 +5809,7 @@ const drawingHandles = bindDrawingHandles({
   paint(result, mount) {
     drawing.innerHTML = result.svg;
     mount(result);
+    componentCard.decorate(drawing);
     translateDrawing(drawing.querySelector("svg"));
     drawingParts.render(view,false);
   },

@@ -82,7 +82,7 @@ async function main() {
         throw Error('Available tube dimensions must remain readable by assistive technology');
       }
       await record('tube-card');
-      const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+      const field=card.locator('[data-dimension="length"]');
       await field.getByRole('button').press('Enter');
       const value=field.getByRole('spinbutton');
       await record('side-dimension-input');

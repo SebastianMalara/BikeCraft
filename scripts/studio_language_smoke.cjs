@@ -98,7 +98,7 @@ async function checkCaptions(page, code) {
       const dimensions = {it:'Lunghezza centro–centro', en:'Centre-to-centre length', de:'Mitte–Mitte-Länge',
         es:'Longitud entre centros', fr:'Longueur entre axes', pt:'Comprimento entre centros'};
       await page.locator('#drawing [data-tube="seat_tube"]').first().press('Enter');
-      const chord=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+      const chord=page.locator('#drawing-tube-card [data-dimension="length"]');
       assert.ok((await chord.getByRole('button').getAttribute('aria-label')).startsWith(dimensions[code]));
       await chord.getByRole('button').press('Enter');
       const chordEditor=chord.getByRole('spinbutton',{name:dimensions[code]+' (mm)'});

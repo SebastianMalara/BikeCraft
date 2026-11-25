@@ -19,8 +19,9 @@
 .drawing-part-card .drawing-bend-actions small { flex-basis: 100%; }
 :root[data-large-text="true"] .drawing-part-card { font-size: .9375rem; }
 #drawing [tabindex]:focus-visible { outline: 2px solid #207644; }
+:root[data-drawing-gesture] { overflow-anchor:none; }
 #drawing-handle-values {
-  position:fixed; z-index:15; pointer-events:none; max-width:calc(100vw - 12px);
+  position:fixed; z-index:15; pointer-events:none; max-width:min(23rem, calc(100vw - 12px));
   background:#173e32; color:white; padding:.25rem .5rem; border-radius:.3rem; font: .8rem/1.4 system-ui,sans-serif;
 }
 #drawing [data-drag^="bend:"] { fill:#ffc772; }
@@ -64,10 +65,14 @@
 
 #drawing-side-dimensions .part-dimension + .part-dimension { margin-inline-start:4px; }
 
+.drawing-overlay-dock { display:flex; justify-content:flex-end; align-items:flex-start; flex-wrap:wrap; gap:5px; overflow-anchor:none; }
+.drawing-overlay-dock:not(:empty) { padding:5px; }
+.drawing-overlay-dock > :is(#drawing-tube-card,#drawing-side-dimensions,#drawing-handle-values) { position:static; }
+
 @media(max-width:760px) {
   .drawing-part-card.pinned:not([data-component]) { max-height: min(25dvh, 14rem); }
   #drawing-side-dimensions { max-width:min(12rem,56vw); }
-  #drawing-side-dimensions.tube-labelled .dimension-member { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+  #drawing-side-dimensions.tube-labelled .dimension-member:not(:has(select)) { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 }
 
 .part-dimension .dimension-error { display:block; white-space:normal; color:var(--ink); font:inherit; }

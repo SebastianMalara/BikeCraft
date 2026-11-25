@@ -119,6 +119,7 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/component-inspector.js": ("component-inspector.js", "text/javascript; charset=utf-8"),
     "/drawing-handles.js": ("drawing-handles.js", "text/javascript; charset=utf-8"),
+    "/drawing-overlays.js": ("drawing-overlays.js", "text/javascript; charset=utf-8"),
     "/drawing-tubes.js": ("drawing-tubes.js", "text/javascript; charset=utf-8"),
     "/tube-bend.js": ("tube-bend.js", "text/javascript; charset=utf-8"),
     "/compact-part-card.js": ("compact-part-card.js", "text/javascript; charset=utf-8"),

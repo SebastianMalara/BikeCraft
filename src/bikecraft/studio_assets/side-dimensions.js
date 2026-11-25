@@ -12,7 +12,7 @@ const name = (id) =>
     : id.startsWith("extra_tube_")
       ? id.slice(11)
       : text("shop.memberLabels." + id);
-export function bindSideDimensions({ drawing, current, apply, resources }) {
+export function bindSideDimensions({ drawing, current, apply, resources, overlays, dismissCard }) {
   const box = document.createElement("aside");
   box.id = "drawing-side-dimensions";
   box.hidden = true;
@@ -29,6 +29,14 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
     observer,
     source,
     dragging = false;
+  overlays.watch(box,"context",()=>selection?.member,()=>{
+    const rect=source?.isConnected && source.getBoundingClientRect();
+    return rect ? {x:rect.x+rect.width/2,y:rect.y+rect.height/2} : null;
+  });
+  const compact = member => {
+    const card=document.querySelector("#drawing-tube-card.pinned:not([hidden])");
+    return card?.dataset.member===member ? card : null;
+  };
   let timer,
     revision = 0,
     running = false,
@@ -112,18 +120,15 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
     line?.remove();
     box.hidden = true;
     selection = scene = source = line = null;
+    overlays.update();
   }
-  function position() {
-    if (!scene || box.hidden) return;
+  function positionWitness() {
+    if (!scene || !line) return;
     const svg = drawing.querySelector("svg"),
       matrix = svg?.getScreenCTM();
     if (!matrix) return;
     const model = modelFor(scene, selection.member);
     if (!model) return close();
-    box.classList.toggle(
-      "tube-labelled",
-      !selection.node && Boolean(document.querySelector("#drawing-tube-card.pinned:not([hidden])")),
-    );
     const [a, b] = model.points.map((p) => new DOMPoint(...p).matrixTransform(matrix));
     const dx = b.x - a.x,
       dy = b.y - a.y,
@@ -146,48 +151,8 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
         })
         .join(" "),
     );
-    const area = svg.getBoundingClientRect();
-    const left = Math.max(3, area.left),
-      top = Math.max(3, area.top);
-    const right = Math.min(innerWidth - 3, area.right),
-      bottom = Math.min(innerHeight - 3, area.bottom);
-    box.style.visibility = right - left < 70 || bottom - top < 25 ? "hidden" : "visible";
-    const w = box.offsetWidth,
-      h = box.offsetHeight;
-    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-    const middle = [(ax + bx) / 2, (ay + by) / 2];
-    const card = document
-      .querySelector("#drawing-tube-card.pinned:not([hidden])")
-      ?.getBoundingClientRect();
-    const places = [
-      [middle[0] - w / 2, middle[1] - h - 4],
-      [middle[0] - w / 2, middle[1] + 4],
-      [middle[0] - w - 10, middle[1] - h / 2],
-      [middle[0] + 10, middle[1] - h / 2],
-      [left, top],
-      [right - w, bottom - h],
-      [left, bottom - h],
-      [right - w, top],
-    ];
-    const obstacles = [
-      card,
-      ...[a, b].map((p) => ({ left: p.x - 6, right: p.x + 6, top: p.y - 6, bottom: p.y + 6 })),
-    ].filter(Boolean);
-    const score = ([x, y]) =>
-      obstacles.reduce(
-        (sum, r) =>
-          sum +
-          Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) *
-            Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top)),
-        0,
-      );
-    const [x, y] = places
-      .map(([x, y]) => [clamp(x, left, right - w), clamp(y, top, bottom - h)])
-      .sort((p, q) => score(p) - score(q))[0];
-    box.style.left = x + "px";
-    box.style.top = y + "px";
   }
-  function show(result, member, node, focus = false, settled = false) {
+  function show(result, member, node, focus = false) {
     if (drawing.dataset.projection !== "side" || !modelFor(result, member)) return close();
     if (!source?.isConnected) {
       source = node
@@ -212,13 +177,14 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
     line = document.createElementNS(ns, "polyline");
     line.classList.add("dimension-witness");
     svg.append(line);
-    observer = new MutationObserver(position);
+    observer = new MutationObserver(positionWitness);
     observer.observe(svg, { attributes: true, attributeFilter: ["viewBox"] });
     const part = modelFor(result, member);
     title.replaceChildren();
     fields.replaceChildren();
     context.replaceChildren();
-    box.hidden = false;
+    const card=compact(member);
+    box.classList.toggle("tube-labelled",Boolean(card));
     const members = node
       ? Object.keys(result.editable_parts).filter(
           (id) => result.editable_parts[id].side && result.editable_parts[id].nodes.includes(node),
@@ -235,7 +201,7 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
     } else title.textContent = name(member);
     box.setAttribute("aria-label", directText("partDimensions") + " · " + name(member));
     for (const key of ["length", "angle"]) {
-      if (!Number.isFinite(part[key])) continue;
+      if (!Number.isFinite(part[key]) || card?.querySelector('[data-dimension="'+key+'"]')) continue;
       const label = directText(key === "length" ? "chord" : "sideAngle");
       const field = dimensionField({
         key,
@@ -247,31 +213,20 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
         preview: (v) => previewValue(member, key, v, node, result.document),
         apply: async (v) => {
           const ok = await apply(member, key, v, node, result.document);
-          if (ok) show(current(), member, node, true, true);
+          if (ok) show(current(), member, node, true);
           return ok;
         },
       });
       fields.append(field);
     }
     showContext(part);
-    context.hidden = settled;
-    position();
+    positionWitness();
     if (focus) fields.querySelector("button")?.focus({ preventScroll: true });
   }
-  function resume() {
-    if (context.hidden && selection) {
-      context.hidden = false;
-      position();
-    }
-  }
-  box.addEventListener("pointerdown", resume);
-  box.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") resume();
-  });
   function showContext(part) {
     context.replaceChildren();
-    if (!part) return;
-    for (const item of part.context) {
+    for (const item of part?.context ?? []) {
+      if (item.key==="seatExtension" && selection.member==="seat_tube" && compact(selection.member)) continue;
       const label = document.createElement("small");
       const value = number(item.value, 1) + (item.unit === "°" ? "°" : " mm");
       if (item.key === "jointAngle" && item.relative_to) {
@@ -286,6 +241,8 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
       }
       context.append(label);
     }
+    box.hidden=!fields.childElementCount && !context.childElementCount && !title.querySelector("select");
+    overlays.layout();
   }
   function forNode(result, id, focus) {
     const parts = Object.entries(result.editable_parts).filter(
@@ -297,7 +254,7 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
   }
   drawing.addEventListener("bikecraft:dimension-member", (e) => {
     source = e.detail.el;
-    show(current(), e.detail.id, null, false, e.detail.settled);
+    show(current(), e.detail.id);
   });
   drawing.addEventListener("bikecraft:dimension-node", (e) => {
     const { result, id, stage } = e.detail;
@@ -313,6 +270,7 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
     const node = e.target.closest("[data-drag]");
     if (node && !node.dataset.drag.startsWith("component/") && [" ", "Enter"].includes(e.key)) {
       e.preventDefault();
+      dismissCard();
       source = node;
       forNode(current(), node.dataset.drag, true);
     }
@@ -321,7 +279,10 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (!box.contains(e.target) && !e.target.closest("#drawing-tube-card,[data-drag]")) close();
+      const movingView = drawing.contains(e.target) &&
+        (e.altKey || e.pointerType==="touch" || drawing.hasAttribute("data-pan-mode"));
+      if (!movingView && !box.contains(e.target) &&
+          !e.target.closest("#drawing-tube-card,[data-drag],#drawing-view-tools")) close();
     },
     true,
   );
@@ -332,8 +293,6 @@ export function bindSideDimensions({ drawing, current, apply, resources }) {
       target?.focus({ preventScroll: true });
     }
   });
-  window.addEventListener("resize", position);
-  document.addEventListener("scroll", position, true);
-  new ResizeObserver(position).observe(box);
+  new ResizeObserver(positionWitness).observe(drawing);
   return { close, previewValue };
 }

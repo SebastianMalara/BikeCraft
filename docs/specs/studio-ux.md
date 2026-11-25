@@ -1523,9 +1523,11 @@ In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File 
 
 ### Quote contestuali nella vista laterale
 
-Selezionare un tubo evidenzia la sua corda e mostra lunghezza centro–centro, inclinazione e quote relative. Un nodo permette di scegliere fra i membri incidenti e la misura dal datum. Le quote si digitano con clic o Invio e si trascinano con mouse o tocco. La corda tratteggiata segue l’anteprima risolta; il rilascio registra un unico passo di cronologia. Quando la misura viola un vincolo il campo rimane disponibile per la correzione. Esc chiude il campo o la selezione. Nella scheda compatta del tubo si possono correggere anche diametro e parete quando sono dichiarati; **Apri la scheda…** porta alla palette completa.
+Selezionare un tubo evidenzia la sua corda. Lunghezza centro–centro e inclinazione si modificano nella scheda compatta. Il riquadro accanto alla parte mostra le quote relative disponibili, per esempio la luce ruota–telaio e l’angolo fra due tubi. Un nodo selezionato da tastiera permette di scegliere fra i membri incidenti e la misura dal datum. Le quote si digitano con clic o Invio e si trascinano con mouse o tocco. La corda tratteggiata segue l’anteprima risolta; il rilascio registra un unico passo di cronologia. Quando la misura viola un vincolo il campo rimane disponibile per la correzione. Esc chiude il campo o la selezione. Nella scheda compatta del tubo si possono correggere anche diametro e parete quando sono dichiarati; **Apri la scheda…** porta alla palette completa.
 
-Prova dedicata: `node scripts/studio_direct_edit_smoke.cjs --dimensions-only`. Lo smoke completo comprende lo spostamento dei nodi dei due cargo anteriori. [Contratto e significato delle misure](direct-editing.md).
+Scheda, quote relative e valori del trascinamento lasciano libere la sagoma e le maniglie. Il posizionamento si aggiorna con zoom, spostamento della vista e trascinamento. Quando manca spazio accanto alla parte, il riquadro cerca un angolo libero della vista. Se anche gli angoli sono occupati, il riquadro va al margine inferiore del disegno.
+
+Le prove dedicate sono `node scripts/studio_direct_edit_smoke.cjs --dimensions-only` e `node scripts/studio_overlay_layout_smoke.cjs`. Lo smoke completo comprende lo spostamento dei nodi dei due cargo anteriori. [Contratto e significato delle misure](direct-editing.md).
 
 ### Tubi aggiunti dal disegno
 
