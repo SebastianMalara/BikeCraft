@@ -64,7 +64,11 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const scale = svg.getScreenCTM()?.a || 1;
     const spacing = Math.max(10, 11 / scale);
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
+    const projected = new Set([...svg.querySelectorAll("[data-projected-stay]")].map(el => el.dataset.rearPart));
     for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
+      const [kind,member] = id.split(":");
+      if (drawing.dataset.projection === "seat_plan" && !["stay","bend","bridge","dropout","axle"].includes(kind)) continue;
+      if (member && projected.has(member.replace("stay_", "_"))) continue;
       const el = existing.get(id) ?? document.createElementNS(ns,"circle");
       // Give superimposed left/right joints independent pointer targets.
       let [cx,cy]=xy;
@@ -123,7 +127,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
-      if (fraction && !g.side && g.node.startsWith("bend:chainstay_")) {
+      if (fraction && !g.side && /^bend:(chain|seat)stay_/.test(g.node)) {
         return directText("station")+" "+number(v*100,2)+"%";
       }
       if (!g.side && key.endsWith("/offset_y_mm")) return text("rear.field.bendY")+" "+number(v,1);

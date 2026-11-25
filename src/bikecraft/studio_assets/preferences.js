@@ -16,7 +16,7 @@ const defaults = Object.freeze({
   dpi: 150,
 });
 const choices = {
-  start_view: ["side", "top"],
+  start_view: ["side", "top", "seat_plan"],
   ui_language: supportedLanguages,
   paper: ["a4", "a3", "letter"],
   orientation: ["landscape", "portrait"],

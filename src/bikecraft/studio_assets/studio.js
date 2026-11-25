@@ -3688,7 +3688,7 @@ function syncControls() {
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
   for (const handle of handles) {
-    const blocked = renderedView === "top" && handle.dataset.drag.startsWith("bend:chainstay_") &&
+    const blocked = ["top", "seat_plan"].includes(renderedView) && /^bend:(seat|chain)stay_/.test(handle.dataset.drag) &&
       constraints.locked_fields.includes("rear_triangle");
     handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || blocked));
   }
@@ -3706,6 +3706,7 @@ function syncControls() {
   }[previewState] ?? {
     side: sideCaption,
     top: topCaption,
+    seat_plan: "common.seatPlan",
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
   syncDiagrams(handlebarType.value);
@@ -5627,8 +5628,8 @@ const drawingHandles = bindDrawingHandles({
   request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
     payload:{document:base.document,node,target,snap,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result, node) {
-    const side = /^bend:chainstay_(left|drive):/.exec(node)?.[1];
-    const gaps = view === "top" ? rearTriangle.planeReadings(result, side && "chain_" + side) : "";
+    const member = /^bend:(chain|seat)stay_(left|drive):/.exec(node);
+    const gaps = ["top", "seat_plan"].includes(view) ? rearTriangle.planeReadings(result, member && member[1] + "_" + member[2]) : "";
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);

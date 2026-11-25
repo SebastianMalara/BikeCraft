@@ -30,6 +30,22 @@ fn polygon_distance((x, y): (f64, f64), p: &[(f64, f64)]) -> f64 {
     }
 }
 fn distance(point: [f64; 3], target: &Value) -> f64 {
+    if target["kind"] == "cylinder" {
+        let start = vec3(&target["start_mm"]);
+        let end = vec3(&target["end_mm"]);
+        let axis = [0, 1, 2].map(|i| end[i] - start[i]);
+        let length = axis[0].hypot(axis[1]).hypot(axis[2]);
+        let unit = axis.map(|v| v / length);
+        let offset = [0, 1, 2].map(|i| point[i] - (end[i] + start[i]) / 2.);
+        let along = (0..3).map(|i| offset[i] * unit[i]).sum::<f64>();
+        let perpendicular = [0, 1, 2].map(|i| offset[i] - along * unit[i]);
+        let radial = perpendicular[0]
+            .hypot(perpendicular[1])
+            .hypot(perpendicular[2])
+            - target["diameter_mm"].as_f64().unwrap() / 2.;
+        let axial = along.abs() - length / 2.;
+        return radial.max(0.).hypot(axial.max(0.)) + radial.max(axial).min(0.);
+    }
     let center = vec3(&target["center_mm"]);
     let d = [
         point[0] - center[0],
@@ -119,6 +135,57 @@ fn row(
     };
     json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
 }
+/// Conservative lower bound from the enclosing tube and an upper witness on the actual outer wall.
+pub fn seat_brake(rear: &Value, brakes: Option<&Value>) -> Value {
+    let mut result = json!({});
+    for role in ["seat_drive", "seat_left"] {
+        let stay = &rear["stays"][role];
+        let Some(sections) = stay["sections"].as_array() else {
+            continue;
+        };
+        let radial = stay["diameter_mm"].as_f64().unwrap() / 2.;
+        let normal = stay["normal_diameter_mm"].as_f64().unwrap_or(2. * radial) / 2.;
+        let mut lower = f64::INFINITY;
+        let mut upper = f64::INFINITY;
+        for target in brakes
+            .into_iter()
+            .flat_map(|b| b["primitives"].as_array())
+            .flatten()
+            .filter(|t| t["id"].as_str().is_some_and(|id| id.starts_with("rear_")))
+        {
+            let bound = row(
+                stay,
+                role,
+                "rear_brake",
+                "brake",
+                Some(target),
+                "modeled",
+                "installed",
+            );
+            lower = lower.min(bound["lower_mm"].as_f64().unwrap());
+            for station in sections {
+                let origin = vec3(&station["origin_mm"]);
+                if distance(origin, target) - radial.max(normal) >= upper {
+                    continue;
+                }
+                let u = vec3(&station["axis_u"]);
+                let v = vec3(&station["axis_v"]);
+                for i in 0..16 {
+                    let (sin, cos) = (std::f64::consts::TAU * f64::from(i) / 16.).sin_cos();
+                    upper = upper.min(distance(
+                        [0, 1, 2].map(|k| origin[k] + u[k] * radial * cos + v[k] * normal * sin),
+                        target,
+                    ));
+                }
+            }
+        }
+        if lower.is_finite() {
+            result[role] = json!({"lower_mm":lower,"upper_mm":upper});
+        }
+    }
+    result
+}
+
 fn crank_sweep(target: &Value) -> Value {
     let center = vec3(&target["center_mm"]);
     let [length, thickness, width] = vec3(&target["dimensions_mm"]);

@@ -316,10 +316,8 @@ def _explicit_rear_stay(name, stay):
                               stay['diameter_mm'], stay['wall_mm'])
     kinds = [segment['kind'] for segment in segments]
     arcs = segments[1::2]
-    if (not arcs or kinds != ['line', *(['arc', 'line'] * len(arcs))]
-            or (len(arcs) > 1 and name not in ('rear_chain_left', 'rear_chain_drive'))):
-        raise ValueError('FreeCAD rear stays require alternating tangent lines and arcs. '
-                         'Multiple bends are supported for round chainstays.')
+    if not arcs or kinds != ['line', *(['arc', 'line'] * len(arcs))]:
+        raise ValueError('FreeCAD rear stays require alternating tangent lines and arcs.')
     for arc in arcs:
         if (not math.isfinite(arc.get('radius_mm', math.nan))
                 or not math.isfinite(arc.get('angle_rad', math.nan))
