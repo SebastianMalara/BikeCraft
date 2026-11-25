@@ -1993,7 +1993,10 @@ def main():
     previews = []
     for name, document in documents.items():
         model = load_project(document)
-        for view in ('side', 'top', 'cockpit'):
+        views = ['side', 'top', 'cockpit']
+        if name in ('assembly_brakes', 'assembly_drivetrain', 'assembly_rim_brakes'):
+            views.append('seat_plan')
+        for view in views:
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             # The Python reference checks the sleeve in frame.solve. Its older rear-gap
             # solver does not support a tapered seat tube in the full preview.
@@ -2008,6 +2011,9 @@ def main():
                     expected[key] = production[key]
                 if view == 'top':
                     for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
+                if view == 'seat_plan':
+                    for key in ('seat_bends_matched','seat_out_of_plane','seat_brake_clearance'):
                         expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})

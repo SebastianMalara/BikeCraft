@@ -12,7 +12,7 @@ pub fn encode(svg: &str, view: &str, revision: &str) -> Result<String, String> {
     if svg.len() > super::MAX_SHEET_BYTES {
         return Err(LIMIT.into());
     }
-    if !matches!(view, "side" | "top" | "cockpit")
+    if !matches!(view, "side" | "top" | "seat_plan" | "cockpit")
         || revision.len() != 64
         || !revision.bytes().all(|byte| byte.is_ascii_hexdigit())
     {

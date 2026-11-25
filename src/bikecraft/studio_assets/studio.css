@@ -1190,6 +1190,18 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .front-cargo-form .cargo-frame { fill: var(--ink); fill-rule: nonzero; stroke-width: .5; }
 .front-cargo-form .cargo-wheels { fill: var(--muted); stroke-width: .5; }
 .front-cargo-form > label select { width: auto; max-width: 55%; }
+#projected-stay-legend { margin-inline: 10px; color: var(--ink); }
+#projected-stay-legend::before { content: ""; display: inline-block; width: 1.6em; height: .45em; margin-inline-end: .4em; background: #a6b5aa; }
+@media (min-width: 1200px) {
+  .board-header { flex-wrap: nowrap; }
+  .board-header .tabs { flex: none; }
+  .board-header .board-actions { flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+  .board-header .board-actions button { flex: none; }
+}
+@media (min-width: 850px) {
+  .board-header .tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; }
+  .board-header .tabs button { white-space: nowrap; }
+}
 #chain-plane-controls {
   padding: 5px 10px;
   font-size: .83rem;

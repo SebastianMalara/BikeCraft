@@ -45,7 +45,11 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
     let drawing_pose = if side {
         pose
     } else {
-        super::stay_plane::pose(g)
+        super::stay_plane::pose(
+            g,
+            super::stay_plane::family(view)
+                .ok_or_else(|| CoreError::validation("Unknown drawing view"))?,
+        )
     };
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
         nodes[id] = json!({"xy":project(drawing_pose.place(point),side),"point":pose.place(point),"drivers":drivers});
@@ -537,14 +541,16 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
-        if view == "top" && input["link_stays"] == true {
-            if let Some(role) = id
-                .strip_prefix("bend:chainstay_")
+        if let Some(family) =
+            super::stay_plane::family(view).filter(|_| input["link_stays"] == true)
+        {
+            if let Some((side, _)) = id
+                .strip_prefix(&format!("bend:{family}stay_"))
                 .and_then(|s| s.split_once(':'))
             {
                 super::stay_plane::mirror(
                     &mut changes["rear_triangle"],
-                    &format!("chain_{}", role.0),
+                    &format!("{family}_{side}"),
                 );
             }
         }

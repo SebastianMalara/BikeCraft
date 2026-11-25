@@ -60,7 +60,7 @@ const partGroups = [
 
 const wheelModes = ["complete", "rim", "tire"];
 const partIds = new Set(partGroups.flatMap(([, entries]) => entries.map(([id]) => id)));
-const planViews = ["top", "cockpit"];
+const planViews = ["top", "seat_plan", "cockpit"];
 const defaultsKey = "bikecraft:visibility-defaults:v1";
 
 function snapshotProfile(profile) {

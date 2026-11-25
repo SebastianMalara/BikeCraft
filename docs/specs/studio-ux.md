@@ -1519,16 +1519,17 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
 
-### Piano dei foderi orizzontali
+### Piani dei foderi orizzontali e verticali
 
-Da **Piano foderi orizzontali**, selezionare un fodero con clic, tocco o Invio.
+Da **Piano foderi orizzontali** o **Piano foderi verticali**, selezionare un fodero con clic, tocco o Invio.
+La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato.
 **Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
 presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
 sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
 frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
 modifica. Durante il gesto si leggono le luci della gomma e delle corone.
 Sotto il disegno restano visibili gli intervalli di luce e lo sviluppo per lato.
-Le luci sono intervalli per gli ingombri di studio: il core usa la distanza
+Per la gomma e le corone le luci sono intervalli per gli ingombri di studio: il core usa la distanza
 dalla mezzeria meno il raggio esterno del fodero. In prossimità di un’estremità
 piana la distanza fra i solidi STEP può essere maggiore. Un valore negativo
 richiede di esaminare gli inviluppi nel rapporto del carro.
@@ -1551,6 +1552,13 @@ distinta di taglio e controlli di luce usano sempre il percorso tridimensionale.
 L’ingombro della corona usa il diametro esterno dichiarato quando disponibile
 e il primitivo negli altri casi. I riferimenti OLD e DS rimangono distinti.
 
+Nel piano verticale la corda parte dagli innesti sella dichiarati. La scheda
+**Foderi verticali** permette di modificare posizione, freccia laterale e
+verticale e raggio di ciascuna piega. Il disegno proietta il freno posteriore
+montato e aggiorna la luce su entrambi i lati. Il limite inferiore usa il raggio
+massimo del tubo e la distanza fra le sezioni. Il limite superiore usa punti
+della superficie esterna contro i solidi dichiarati del freno.
+
 Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
-per ciascuna edizione e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
+per ciascuna edizione, aggiungendo `--seat` per i verticali, e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
 salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.

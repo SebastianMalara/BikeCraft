@@ -574,6 +574,7 @@
           <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
             <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
             <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi orizzontali</button>
+            <button class="with-icon" type="button" data-view="seat_plan" aria-pressed="false" disabled data-l10n="common.seatPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi verticali</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
@@ -629,8 +630,9 @@
           <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
           <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
         </p>
+        <small id="projected-stay-legend" hidden></small>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
-        <section id="chain-plane-controls" aria-label="Foderi orizzontali" data-l10n-aria-label="frame.chainStays" hidden>
+        <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
           <label><input type="checkbox" id="chain-bends-linked" checked> <span data-l10n="frame.mirrorBends">Rispecchia le pieghe sul fodero opposto</span></label>
           <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
           <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
@@ -2529,7 +2531,7 @@
       <button id="sheet-pdf-add-current" type="button" disabled data-l10n="sheet.addCurrent">Aggiungi la tavola corrente</button>
       <label for="sheet-pdf-view" data-l10n="sheet.importView">Vista dei progetti aggiunti</label>
       <select id="sheet-pdf-view">
-        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
+        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="seat_plan" data-l10n="common.seatPlan">Piano foderi verticali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
       </select>
       <label for="sheet-pdf-files" data-l10n="sheet.addFiles">Aggiungi progetti JSON</label>
       <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
@@ -2856,7 +2858,7 @@
     <form>
       <h2 id="preferences-heading" data-l10n="preferences.title">Preferenze di Studio</h2>
       <p data-l10n="preferences.scope">Si applicano a questo browser. Il file della bici rimane uguale.</p>
-      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option></select></label>
+      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="seat_plan" data-l10n="common.seatPlan">Piano foderi verticali</option></select></label>
       <label data-l10n="preferences.uiLanguage">Lingua dell’interfaccia<select id="preferences-ui-language"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="pt" lang="pt-PT">Português (Portugal)</option></select></label>
       <p data-l10n="preferences.languageHelp">Scegli la lingua di Studio. Il cartiglio ha un’impostazione separata.</p>
       <label class="choice" data-l10n="preferences.canvasGrid"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>
