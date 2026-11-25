@@ -13,7 +13,7 @@
     "reach": 385.0,
     "stack": 555.0,
     "head_angle": 73.0,
-    "head_length": 140.0,
+    "head_length": 141.7,
     "seat_angle": 73.5,
     "seat_length": 500.0,
     "chainstay": 410.0,
@@ -31,7 +31,7 @@
     "seat_bend_offset": 0.0,
     "top_joint_inset": 25.0,
     "down_joint_inset": 35.0,
-    "fork_length": 371.65275862301,
+    "fork_length": 370.0,
     "fork_offset": 45.0,
     "lower_headset_stack": 12.0,
     "front_bsd": 622.0,
@@ -263,7 +263,7 @@
     "fork_length": {
       "basis": "assumed",
       "reference": null,
-      "note": "Nominal study dimension calculated for both wheel contacts on level ground."
+      "note": "Illustrative starting value; not a measured dimension."
     },
     "fork_offset": {
       "basis": "assumed",

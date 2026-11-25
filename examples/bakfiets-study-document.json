@@ -17,7 +17,7 @@
       "reach": 382.0,
       "stack": 575.0,
       "head_angle": 71.0,
-      "head_length": 155.0,
+      "head_length": 109.6,
       "seat_angle": 74.0,
       "seat_length": 500.0,
       "chainstay": 420.0,
@@ -35,7 +35,7 @@
       "seat_bend_offset": 0.0,
       "top_joint_inset": 25.0,
       "down_joint_inset": 35.0,
-      "fork_length": 365.017701729448,
+      "fork_length": 410.0,
       "fork_offset": 53.0,
       "lower_headset_stack": 12.0,
       "front_bsd": 622.0,
@@ -102,9 +102,9 @@
         "note": "Provided value; not independently verified."
       },
       "head_length": {
-        "basis": "assumed",
+        "basis": "declared",
         "reference": null,
-        "note": "Demonstration default; not a measured dimension."
+        "note": "Provided value; not independently verified."
       },
       "seat_angle": {
         "basis": "assumed",
@@ -192,9 +192,9 @@
         "note": "Demonstration default; not a measured dimension."
       },
       "fork_length": {
-        "basis": "declared",
+        "basis": "assumed",
         "reference": null,
-        "note": "Provided value; not independently verified."
+        "note": "Demonstration default; not a measured dimension."
       },
       "fork_offset": {
         "basis": "assumed",
@@ -256,10 +256,10 @@
   },
   "configuration": {
     "front_offset_x_mm": 820.0,
-    "front_offset_z_mm": -105.0,
+    "front_offset_z_mm": -183.6,
     "front_head_angle_deg": 79.0,
     "front_head_length_mm": 120.0,
-    "fork_length_mm": 351.09476661515,
+    "fork_length_mm": 315.0,
     "fork_offset_mm": 37.0,
     "front_tire_radius_mm": 250.0,
     "handlebar_arm_mm": 65.0,

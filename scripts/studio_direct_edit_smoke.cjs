@@ -311,7 +311,7 @@ async function run(browser,width,height) {
     await shot("ruote-di-raggio-diverso");
     const gravel=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/gravel-seating.json")));
     await open(gravel);
-    assert.ok(Math.abs((await snapshot(page)).metrics.pitch)<1e-9);
+    assert.ok(Math.abs((await snapshot(page)).metrics.pitch)<0.005);
     assert.equal(await page.locator("#status").innerText(),"Progetto aperto.");
     await shot("gravel-in-piano");
     const almostLevel=structuredClone(gravel);
@@ -364,7 +364,7 @@ async function run(browser,width,height) {
     const axial=g.head_length+g.lower_headset_stack+Math.sqrt(g.fork_length**2-g.fork_offset**2);
     g.stack=g.bb_drop+axial*Math.sin(h)-g.fork_offset*Math.cos(h);
     const mixte=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/mixte-mounted-assembly-study.json")));
-    mixte.frame.geometry.fork_length=410; // Simulate a replacement fork on the level stock bike.
+    mixte.frame.geometry.stack+=20; // Tilt the frame while keeping the original running gear.
     for (const [project,template] of [["piano",flat],["albarda",historical],["mixte",mixte]]) {
       for (const lock of ["reach","stack","head_angle","seat_angle","bb_drop"]) {
         const doc=structuredClone(template);

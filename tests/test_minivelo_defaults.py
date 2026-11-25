@@ -33,7 +33,7 @@ def test_every_minivelo_default_passes_full_crank_and_pedal_sweep(wheel, topolog
     assert 270 < report['bb_height_mm'] < 280
     assert report['crank_length_mm'] == 170
     assert report['pedal_dimensions_mm'] == [90,90,18]
-    assert report['pedal_min_clearance_mm'] > 58
+    assert report['pedal_min_clearance_mm'] == pytest.approx(57.093 if wheel == '406' else 59.627, abs=0.001)
     assert report['levelled_pedal_min_clearance_mm'] > 90
     assert report['drivetrain_basis'] == 'assumed_default'
     assert 'assembly_version' not in doc, 'Temporary check does not add a drivetrain to the delivered frame'

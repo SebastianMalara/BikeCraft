@@ -10,25 +10,25 @@ fn presets_data() -> Vec<(&'static str, &'static str, &'static str, Value)> {
             "blank",
             "Vuoto / personalizzato",
             "Un punto di partenza neutro per un telaio personalizzato.",
-            json!({"reach":390,"stack":580,"head_angle":71,"head_length":140,"seat_angle":73,"seat_length":480,"chainstay":430,"bb_drop":70,"fork_length":407.680670871901,"fork_offset":50,"front_tire_height":35,"rear_tire_height":35,"rear_tire_width":35}),
+            json!({"reach":390,"stack":580,"head_angle":71,"head_length":147.7,"seat_angle":73,"seat_length":480,"chainstay":430,"bb_drop":70,"fork_length":400,"fork_offset":50,"front_tire_height":35,"rear_tire_height":35,"rear_tire_width":35}),
         ),
         (
             "road",
             "Strada",
             "Geometria indicativa da strada con forcella rigida.",
-            json!({"reach":385,"stack":555,"head_angle":73,"head_length":140,"seat_angle":73.5,"seat_length":500,"chainstay":410,"bb_drop":70,"fork_length":371.65275862301,"fork_offset":45,"front_tire_height":28,"rear_tire_height":28,"rear_tire_width":28}),
+            json!({"reach":385,"stack":555,"head_angle":73,"head_length":141.7,"seat_angle":73.5,"seat_length":500,"chainstay":410,"bb_drop":70,"fork_length":370,"fork_offset":45,"front_tire_height":28,"rear_tire_height":28,"rear_tire_width":28}),
         ),
         (
             "gravel",
             "Gravel",
             "Geometria indicativa per percorsi misti e pneumatici più larghi.",
-            json!({"reach":395,"stack":590,"head_angle":71,"head_length":150,"seat_angle":73,"seat_length":490,"chainstay":435,"bb_drop":75,"fork_length":403.004760585572,"fork_offset":50,"front_tire_height":42,"rear_tire_height":42,"rear_tire_width":42}),
+            json!({"reach":395,"stack":590,"head_angle":71,"head_length":153.0,"seat_angle":73,"seat_length":490,"chainstay":435,"bb_drop":75,"fork_length":400,"fork_offset":50,"front_tire_height":42,"rear_tire_height":42,"rear_tire_width":42}),
         ),
         (
             "rigid_mtb",
             "MTB rigida",
             "Geometria indicativa da mountain bike con forcella rigida.",
-            json!({"reach":440,"stack":620,"head_angle":68,"head_length":120,"seat_angle":74,"seat_length":450,"chainstay":445,"bb_drop":60,"fork_length":494.713965431463,"fork_offset":50,"front_tire_height":60,"rear_tire_height":60,"rear_tire_width":60,"rear_old":148,"bb_width":73}),
+            json!({"reach":440,"stack":620,"head_angle":68,"head_length":144.8,"seat_angle":74,"seat_length":450,"chainstay":445,"bb_drop":60,"fork_length":470,"fork_offset":50,"front_tire_height":60,"rear_tire_height":60,"rear_tire_width":60,"rear_old":148,"bb_width":73}),
         ),
     ];
     let minivelo: Value = serde_json::from_str(include_str!(

@@ -13,8 +13,8 @@ fn tilted_mixte() -> Value {
         "../../../../examples/mixte-mounted-assembly-study.json"
     ))
     .unwrap();
-    // A replacement fork on the stock level mixte makes this a pitched fixture.
-    doc["frame"]["geometry"]["fork_length"] = json!(410.);
+    // An altered frame on the original running gear makes this a pitched fixture.
+    doc["frame"]["geometry"]["stack"] = json!(595.);
     doc
 }
 
@@ -74,6 +74,23 @@ fn every_numeric_field_lock_against_every_field_edit() {
                         < 1e-7,
                     "{locked} × {edited}"
                 );
+                for component in [
+                    "fork_length",
+                    "fork_offset",
+                    "lower_headset_stack",
+                    "front_bsd",
+                    "rear_bsd",
+                    "front_tire_height",
+                    "rear_tire_height",
+                    "rear_tire_width",
+                ] {
+                    if edited != component {
+                        assert_eq!(
+                            reopened["geometry"][component], base["geometry"][component],
+                            "{locked} × {edited} changed {component}"
+                        );
+                    }
+                }
                 assert_eq!(reopened["constraints"], base["constraints"]);
             }
         }

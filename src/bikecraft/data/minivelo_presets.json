@@ -14,9 +14,9 @@
       "rear_tire_width": 35,
       "front_bsd": 406,
       "rear_bsd": 406,
-      "bb_drop": -37,
-      "head_length": 330,
-      "fork_length": 299.149662494715
+      "bb_drop": -35,
+      "head_length": 327.0,
+      "fork_length": 300
     },
     "minivelo_451": {
       "reach": 390,
@@ -32,8 +32,8 @@
       "front_bsd": 451,
       "rear_bsd": 451,
       "bb_drop": -15,
-      "head_length": 280,
-      "fork_length": 325.848131547639
+      "head_length": 280.9,
+      "fork_length": 325
     }
   }
 }

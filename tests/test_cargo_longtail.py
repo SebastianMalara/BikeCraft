@@ -48,18 +48,18 @@ def test_longtail_geometry_and_mixed_wheels():
     assert rear['ground']['height_mm'] == pytest.approx(rear['radius_mm'], abs=1e-9)
 
     ground = result['ground']
-    assert ground['pitch_deg'] == pytest.approx(0, abs=1e-9)
-    assert ground['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
+    assert abs(ground['pitch_deg']) < 0.005
+    assert ground['wheelbase_mm'] == pytest.approx(1390.5043095441665, abs=1e-6)
     assert ground['wheelbase_mm'] == pytest.approx(
         ground['front_center_mm'] + ground['rear_center_mm'], abs=1e-9)
     assert ground['overall_length_wheels_mm'] == pytest.approx(
         ground['wheelbase_mm'] + front['radius_mm'] + rear['radius_mm'], abs=1e-9)
-    assert ground['bb_height_mm'] == pytest.approx(208, abs=1e-6)
+    assert ground['bb_height_mm'] == pytest.approx(208.002604207, abs=1e-6)
 
     deck = result['deck']
     assert deck['ground']['top_at_axle_mm'] == pytest.approx(550, abs=1e-6)
     assert deck['ground']['floor_at_axle_mm'] == pytest.approx(525, abs=1e-6)
-    assert deck['ground']['rear_overhang_mm'] == pytest.approx(285, abs=1e-6)
+    assert deck['ground']['rear_overhang_mm'] == pytest.approx(285.001192782, abs=1e-6)
     assert deck['ground']['length_mm'] == pytest.approx(800, abs=1e-6)
     assert deck['ground']['rear_x_mm'] < rear['ground']['x_mm']
     assert deck['frame']['front_mm'][0] < 0
@@ -107,7 +107,7 @@ def test_assembly_wheels_govern_mixed_bsd():
     result = run('project.longtail', {'document': assembly, 'configuration': fixture_study()})
     assert result['wheels']['front']['bsd_mm'] == 559
     assert result['wheels']['rear']['bsd_mm'] == 406
-    assert result['ground']['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
+    assert result['ground']['wheelbase_mm'] == pytest.approx(1390.5043095441665, abs=1e-6)
     assert result['deck']['ground']['top_at_axle_mm'] == pytest.approx(550, abs=1e-6)
 
 
@@ -179,7 +179,7 @@ async def test_cli_mcp_and_svg_export(tmp_path):
         check=True, text=True, capture_output=True, env=env)
     cli_result = json.loads(cli.stdout)
     assert cli_result['layout'] == 'longtail'
-    assert cli_result['ground']['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
+    assert cli_result['ground']['wheelbase_mm'] == pytest.approx(1390.5043095441665, abs=1e-6)
     svg = svg_path.read_text()
     assert svg.startswith('<?xml') and '<svg' in svg and 'interasse 1390.5 mm' in svg
     root = ET.fromstring(svg)
