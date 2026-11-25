@@ -19,15 +19,23 @@ def test_edited_material_frame(family):
     solved = core.run('frame.solve', {'document':doc})
     report = core.run('frame.workshop', {'document':doc})
     rows = {r['id']:r for r in report['cutlist']['members']}
-    svg = core.preview(doc)['svg']
+    preview = core.preview(doc)
+    svg = preview['svg']
     for m in solved['extra_tubes']:
         key = 'extra_tube_' + m['id']
         assert rows[key]['developed_length_mm'] == pytest.approx(math.dist(m['start'],m['end']))
         assert key in report['cutlist_csv']
+        assert preview['tube_details'][key]['diameters'] == [m['diameter_mm']]
+        assert preview['tube_details'][key]['wall'] == m['wall_mm']
         assert 'data-extra-tube="'+m['id']+'"' in svg
     rail = next(m for m in solved['extra_tubes'] if m['id']=='deck-rail-left')
     assert rail['end'] == pytest.approx(corner['position_mm'])
-    assert 'joint:deck-nose-left' in core.preview(doc)['drawing_nodes']
+    assert 'joint:deck-nose-left' in preview['drawing_nodes']
+    for view in ('side', 'top'):
+        sheet = core.drawing_sheet(doc, view)['svg']
+        assert all('data-extra-tube="'+m['id']+'"' in sheet for m in solved['extra_tubes'])
+        dxf = core.drawing_dxf(doc, view)
+        assert dxf['units'] == 'mm' and 'ENTITIES' in dxf['dxf']
     with pytest.raises(ValueError,match='steering linkage pivots'):
         make_freecad_plan(doc)
     with pytest.raises(ValueError,match='steering linkage pivots'):

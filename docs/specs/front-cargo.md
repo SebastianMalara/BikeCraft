@@ -16,7 +16,7 @@ Nel documento, `geometry.front_cargo` identifica famiglia e variante iniziale. I
 | Long-john | Wizard e Topologia applicavano una dichiarazione speciale sopra un telaio di riferimento bloccato. La maschera cinematica separata aveva quattordici quote. | Telaio materiale a pianale basso. |
 | Cargo con pianale sopra la ruota | Assente dal catalogo. | Seconda famiglia materiale autonoma. |
 | Tandem | Wizard, Topologia, dialogo di studio con grafo e CAD propri. Disegno principale bloccato. | Portare alla topologia modificabile dopo il giudizio sui due cargo. |
-| Longtail | Documento con nodi e tubi, wizard, dialogo di studio separato. | Conservare il documento e ridurre la maschera nella fase successiva. |
+| Longtail | Documento con nodi e tubi, wizard, dialogo di studio separato. | Ridurre la maschera nella fase successiva. La validazione confronta i membri generati con il preset e oggi limita lo spostamento libero dei nodi della coda. |
 | Diamante, step-through, mixte, ramificato | Preset ordinari di Topologia e varianti del wizard. | Già nel disegno principale. |
 | Minivelo 406/451 | Due telai rigidi nel wizard e nei preset Nuovo. | Già nel disegno principale. |
 | Beam e senza piantone | Studio di membri e supporti beam, oppure topologia esplicita di sola connettività con profilo CAD parziale. | Conservare lo studio quando mancano i vincoli di una bici completa. |
