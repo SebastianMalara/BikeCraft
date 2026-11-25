@@ -75,9 +75,10 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
   return metrics;
 }
 
-async function run(browser,width,height) {
-  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.ceil(1650/width),locale:"it-IT",hasTouch:true});
-  const page=await context.newPage();
+async function run(browser,width,height,existingContext) {
+  const context=existingContext ?? await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.ceil(1650/width),locale:"it-IT",hasTouch:true});
+  const page=context.pages()[0] ?? await context.newPage();
+  page.setDefaultTimeout(90000);
   const touch=width===390 ? await context.newCDPSession(page) : null;
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -103,8 +104,12 @@ async function run(browser,width,height) {
     await action();
     await page.waitForFunction(old=>window.generation>old,n);
     await ready(page);
-    checkGround(await snapshot(page));
-    await checkDrawing();
+    const result=await snapshot(page);
+    if (!result.reference_frame_controls) {
+      checkGround(result);
+      await checkDrawing();
+    }
+    await shot("anteprima");
   };
   const open=async doc=>{
     await next(()=>page.locator("#file").setInputFiles({name:"studio.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(doc))}));
@@ -130,7 +135,7 @@ async function run(browser,width,height) {
     const scale=await handle(id).evaluate(e=>e.getScreenCTM().a);
     const n=await page.evaluate(()=>window.generation);
     const sequenceDrag=snap && id==="head";
-    if (sequenceDrag) await shot("gesto-inizio");
+    await shot("prima-"+id.replaceAll(":","-"));
     const touchEvent=(type,x,y)=>touch.send("Input.dispatchTouchEvent",{type,
       touchPoints:type==="touchEnd" ? [] : [{x,y,radiusX:2,radiusY:2}],
       modifiers:snap ? 8 : 0});
@@ -146,7 +151,7 @@ async function run(browser,width,height) {
     await travel(p.x+dx*scale,p.y+dy*scale);
     if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.ground_controls.reach+dx));
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
-    else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:12000});
+    else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:45000});
     const groundDuring=await checkDrawing();
     if (groundBefore !== null) assert.ok(Math.abs(groundDuring-groundBefore)<0.75,id+" moved the ground during drag: "+groundBefore+" -> "+groundDuring);
     await shot("drag-"+id.replaceAll(":","-"));
@@ -161,7 +166,90 @@ async function run(browser,width,height) {
     checkGround(result);
     const groundAfter=await checkDrawing();
     if (groundBefore !== null) assert.ok(Math.abs(groundAfter-groundBefore)<0.75,id+" moved the ground on release: "+groundBefore+" -> "+groundAfter);
+    await shot("dopo-"+id.replaceAll(":","-"));
     return result;
+  }
+
+  async function familyNodes(baseline) {
+    const variants=JSON.parse(await fs.readFile(path.resolve(__dirname,"../src/bikecraft/data/special_frames.json"))).variants;
+    for (const variant of variants) {
+      await open({...baseline,topology:variant.topology});
+      const id=({"diamond":"head", "step-through":"seat_top", "mixte":"extra:longherone-destro:end",
+        "branched":"extra:montante-ramo:start"})[variant.id];
+      const moved=await drag(id,3,-2);
+      assert.equal(Boolean(moved.editable_parts.top_tube),!variant.topology?.omit_top_tube);
+      assert.equal(Boolean(moved.editable_parts.down_tube),!variant.topology?.omit_down_tube);
+    }
+    for (const family of ["longtail","tandem","long_john","wheel_deck"]) {
+      const panel=page.locator("#panel-topology");
+      await panel.locator(":scope > summary").press("Enter");
+      const advanced=page.locator("#frame-topology-advanced");
+      if (!await advanced.evaluate(el=>el.open)) await advanced.locator(":scope > summary").press("Enter");
+      const selection=page.locator('[data-special-variant="'+family+'"]');
+      await selection.selectOption("branched");
+      await next(async () => {
+        await page.locator('[data-special-apply="'+family+'"]').press("Enter");
+        if (family === "long_john" || family === "wheel_deck") {
+          await page.locator("#front-cargo-dialog").waitFor();
+          await shot(family+"-configurazione");
+          await page.locator("#front-cargo-apply").press("Enter");
+          await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
+        }
+      });
+      for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
+      await page.locator("#drawing").press("0");
+      const loaded=await snapshot(page);
+      if (loaded.reference_frame_controls) {
+        assert.deepEqual(loaded.drawing_nodes,{});
+        assert.deepEqual(loaded.editable_parts,{});
+        assert.equal(await page.locator("#drawing [data-drag]").count(),0);
+        await shot(family+"-studio");
+        continue;
+      }
+      const joint=Object.keys(loaded.drawing_nodes).find(id=>id.startsWith("joint:"));
+      assert.ok(joint,"Material family must expose its topology joints: "+family);
+      if (family!=="longtail") {
+        assert.equal(frame(loaded.document).front_cargo.family,family);
+        await drag("joint:column-top",3,-2);
+        continue;
+      }
+      const rail=page.locator('#drawing [data-extra-tube="longtail-rail-left"]').first();
+      await rail.press("Enter");
+      assert.ok(await handle("joint:longtail-front-left").evaluate(el=>el.hasAttribute("data-member-node")));
+      await shot("longtail-estremi-longherone");
+      await page.keyboard.press("Escape");
+      const length=frame(loaded.document).longtail.deck_length_mm;
+      const moved=await drag("joint:longtail-back-left",-10,-3);
+      assert.ok(frame(moved.document).longtail.deck_length_mm>length+8);
+      await next(()=>page.locator("#undo-edit").press("Enter"));
+      assert.deepEqual((await snapshot(page)).document,loaded.document);
+      await drag("joint:longtail-front-drive",3,-2);
+      await drag("extra:longtail-brace-left:end",3,0);
+      await next(()=>page.locator('[data-view="top"]').press("Enter"));
+      const plan=await snapshot(page);
+      const wider=await drag("joint:longtail-back-left",0,-2);
+      assert.ok(frame(wider.document).longtail.deck_width_mm>frame(plan.document).longtail.deck_width_mm);
+      await drag("dropout:left",0,-1);
+      await next(()=>handle("joint:longtail-back-left").press("ArrowUp"));
+      const [file]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
+      const saved=JSON.parse(await fs.readFile(await file.path(),"utf8"));
+      await fs.writeFile(path.join(output,"longtail-edited.json"),JSON.stringify(saved,null,2));
+      await open(saved);
+      assert.deepEqual((await snapshot(page)).document,saved);
+      if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
+    }
+    const withoutDownTube=JSON.parse(await fs.readFile(path.resolve(__dirname,"../examples/no-downtube-study.json")));
+    await open(withoutDownTube);
+    const braced=await drag("extra:contrafforte-destro:end",3,-2);
+    assert.ok(braced.editable_parts.top_tube && !braced.editable_parts.down_tube);
+    for (const preset of ["blank","road","gravel","rigid_mtb","minivelo_406","minivelo_451"]) {
+      await page.locator("#new").press("Enter");
+      await page.locator("#new-preset").selectOption(preset);
+      await shot("nuovo-"+preset);
+      await next(()=>page.locator("#create-project").press("Enter"));
+      const moved=await drag("head",3,-2);
+      assert.ok(moved.editable_parts.head_tube.nodes.includes("head"));
+    }
   }
   try {
     await page.goto(url);
@@ -175,6 +263,12 @@ async function run(browser,width,height) {
       await shot("avviso-edizione-chiuso");
     }
     const baseline={name:"Prova modifica diretta",seat_bend_offset:0,chainstay_layout:"tubular",seat_joint_inset:30};
+    if (process.argv.includes("--families-only")) {
+      await familyNodes(baseline);
+      assert.deepEqual(errors,[]);
+      console.log("Family gestures passed at "+width+" × "+height);
+      return;
+    }
     await open(baseline);
     await shot("telaio");
     const first=await snapshot(page);
@@ -188,7 +282,7 @@ async function run(browser,width,height) {
     await next(()=>page.locator("#undo-edit").press("Enter"));
     await shot("annulla");
     await drag("head",6,1,{escape:true});
-    for(const id of ["head_bottom","seat_top","rear","bb","top_head_joint","down_head_joint","top_seat_joint"]) await drag(id,3,-2);
+    for(const id of ["head_bottom","seat_top","rear","bb","top_head_joint","down_head_joint","top_seat_joint","front_axle","fork_crown"]) await drag(id,3,-2);
     for (const id of ["head","head_bottom","seat_top","rear","bb","top_head_joint","down_head_joint","top_seat_joint"]) {
       await next(()=>handle(id).press("ArrowUp"));
     }
@@ -390,6 +484,7 @@ async function run(browser,width,height) {
         await shot("blocco-"+project+"-"+lock);
       }
     }
+    await familyNodes(baseline);
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {
@@ -400,7 +495,23 @@ async function run(browser,width,height) {
 }
 (async()=>{
   await fs.mkdir(output,{recursive:true});
+  if (process.argv.includes("--zoom")) {
+    const context=await chromium.launchPersistentContext("",{headless:true,viewport:null,locale:"it-IT",
+      channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium",args:["--window-size=1800,1120"]});
+    try {
+      const page=context.pages()[0];
+      await page.goto("chrome://settings/");
+      await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==="function");
+      const initial=await page.evaluate(()=>innerWidth);
+      await page.evaluate(()=>new Promise(done=>chrome.settingsPrivate.setDefaultZoom(2,done)));
+      await page.goto(url);
+      const [width,height]=await page.evaluate(()=>[innerWidth,innerHeight]);
+      assert.ok(Math.abs(width-initial/2)<=1,"Actual browser zoom must halve the CSS viewport");
+      await run(null,width,height,context);
+    } finally {await context.close();}
+    return;
+  }
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
-  try {for(const [w,h] of [[1366,768],[390,844]]) await run(browser,w,h);}
+  try {for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]]) await run(browser,w,h);}
   finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

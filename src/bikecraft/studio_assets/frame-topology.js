@@ -58,8 +58,8 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     form.querySelector("fieldset").disabled = busy || !ready;
     save.disabled = busy || !ready;
     cancel.disabled = busy;
-    add.disabled = rows.childElementCount >= 8;
-    addJoint.disabled = joints.childElementCount >= 8;
+    add.disabled = rows.childElementCount >= 32;
+    addJoint.disabled = joints.childElementCount >= 32;
     const members = [...rows.children].map(row => row.dataset.extraTubeId);
     for (const row of joints.children) {
       const field = row.querySelector('[name="reference"]');

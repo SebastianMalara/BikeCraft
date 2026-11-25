@@ -167,13 +167,20 @@ impl GroundPose {
         }
     }
 
-    pub fn geometry(self, mut local: Value) -> Value {
+    pub fn geometry_in_axes(self, mut local: Value) -> Value {
         self.spatial_fields(&mut local);
-        local["points"] = local["ground_points"].clone();
+        for point in local["points"].as_object_mut().unwrap().values_mut() {
+            self.vector(point);
+        }
         if let Some(dropouts) = local.pointer_mut("/rear_triangle/dropouts") {
             dropouts["plate_x_axis"] = json!(self.place([1., 0., 0.]));
             dropouts["plate_z_axis"] = json!(self.place([0., 0., 1.]));
         }
+        local
+    }
+
+    pub fn geometry(self, local: Value) -> Value {
+        let mut local = self.geometry_in_axes(local);
         local["coordinates"] =
             json!("BB origin; X horizontal forward, Y left, Z vertical; millimetres");
         local

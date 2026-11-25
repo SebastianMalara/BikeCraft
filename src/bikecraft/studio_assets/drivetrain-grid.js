@@ -109,7 +109,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       refuse(error, key);
       return false;
     }
-    if (!changes) return false;
+    if (!changes) { success?.(); return false; }
     const origin = document.activeElement;
     const fromChip = bars[key].chips.contains(origin);
     busy = true;
@@ -336,8 +336,19 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       node.textContent = side === "Left" ? `◀ ${teeth}` : `${teeth} ▶`;
       bindAriaLabel(node, `driveGrid.off${side}`, {count: teeth});
     }
-    bar.scrollLeftButton.disabled = view.scrollLeft <= 0;
-    bar.scrollRightButton.disabled = view.scrollLeft + view.clientWidth >= view.scrollWidth - 1;
+    for (const [button, atEnd, reason] of [
+      [bar.scrollLeftButton, view.scrollLeft <= 0, "mounted.gridStart"],
+      [bar.scrollRightButton, view.scrollLeft + view.clientWidth >= view.scrollWidth - 1, "mounted.gridEnd"],
+    ]) {
+      button.disabled = atEnd;
+      if (atEnd) {
+        button.dataset.l10nTitle = reason;
+        button.title = text(reason);
+      } else {
+        delete button.dataset.l10nTitle;
+        button.removeAttribute("title");
+      }
+    }
   }
 
   // A newly mounted or reopened drivetrain starts with its own parts in view.
@@ -347,6 +358,12 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     if (!rows.length || !view.clientWidth) return;
     const seen = rows.some((row) => cellLeft(row.teeth) + CELL > view.scrollLeft && cellLeft(row.teeth) < view.scrollLeft + view.clientWidth);
     if (!seen) view.scrollLeft = Math.max(0, cellLeft(Math.min(...rows.map((row) => row.teeth))) - CELL * 2);
+  }
+
+  function rememberFocus(node) {
+    for (const [key, bar] of Object.entries(bars)) {
+      if (bar.chips.contains(node)) pendingFocus = {key, teeth: Number(node.dataset.teeth)};
+    }
   }
 
   function restoreFocus() {
@@ -372,7 +389,11 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     attach.disabled = !ready;
     body.hidden = !present;
     $("[data-drive-more]").disabled = !ready;
-    if (!present) return;
+    if (!present) {
+      if (pendingFocus && ready && root.open) attach.focus();
+      if (ready) pendingFocus = undefined;
+      return;
+    }
     const locked = !ready || busy;
     for (const [key, bar] of Object.entries(bars)) {
       const info = kinds[key];
@@ -385,6 +406,10 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       bar.source.disabled = locked || rows.length >= PARTS[key].limit;
       bar.less.disabled = bar.more.disabled = bar.remove.disabled = locked || index < 0;
       bar.remove.disabled ||= rows.length <= 1;
+      bar.limit.hidden = rows.length !== PARTS[key].limit;
+      bar.minimum.hidden = rows.length !== 1;
+      bar.source.setAttribute("aria-describedby", bar.limit.hidden ? bar.sourceHelp.id : bar.limit.id);
+      bar.remove.setAttribute("aria-describedby", bar.minimum.hidden ? bar.hintId : bar.minimum.id);
       bar.reset.hidden = cleared[key];
       bar.reset.disabled = locked;
       bar.undoReset.hidden = !cleared[key];
@@ -478,7 +503,16 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     for (const button of [less, more]) button.setAttribute("aria-describedby", `${id}-hint`);
     const reset = message(element("button", "", {type: "button"}), `driveGrid.${info.name}.reset`);
     const undoReset = message(element("button", "", {type: "button", hidden: ""}), "driveGrid.undoReset");
-    tools.append(source, sourceHelp, selected, reset, undoReset);
+    const limit = bindHint("limit", {max:PARTS[key].limit});
+    const minimum = bindHint("minimum");
+
+    tools.append(selected, minimum, reset, undoReset);
+
+    function bindHint(suffix, values) {
+      const hint = element("small", "drive-hint", {id:id + "-" + suffix, hidden:""});
+      bindMessage(hint, "driveGrid." + info.name + "." + suffix, values);
+      return hint;
+    }
 
     const track = element("div", "drive-track", {tabindex: "0", role: "group"});
     bindAriaLabel(track, `driveGrid.${info.name}.grid`, {min: MIN_TEETH, max: MAX_TEETH});
@@ -519,12 +553,12 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     const hint = message(element("p", "drive-hint", {id: hintId}), `driveGrid.${info.name}.hint`);
     const clearedNote = message(element("p", "drive-cleared", {hidden: ""}), `driveGrid.${info.name}.clearedNote`);
 
-    const form = element("form", "drive-place", {hidden: "", novalidate: ""});
+    const form = element("div", "drive-place", {hidden: ""});
     const label = element("label");
     label.append(message(element("span"), `driveGrid.${info.name}.placeLabel`));
-    const input = element("input", "", {type: "number", min: MIN_TEETH, max: MAX_TEETH, step: 1, inputmode: "numeric", required: ""});
+    const input = element("input", "", {type: "number", min: MIN_TEETH, max: MAX_TEETH, step: 1, inputmode: "numeric", form: "drive-placement", required: ""});
     label.append(input);
-    const place = message(element("button", "", {type: "submit"}), "driveGrid.place");
+    const place = message(element("button", "", {type: "button"}), "driveGrid.place");
     const cancel = message(element("button", "", {type: "button"}), "driveGrid.cancel");
     const formState = element("p", "drive-form-state", {role: "status"});
     form.append(label, place, cancel, formState);
@@ -539,7 +573,9 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     });
     presetGroup.append(message(element("span", "drive-presets-title"), `driveGrid.${info.name}.presetsTitle`), ...presets);
 
-    section.append(heading, tools, track, nav, hint, scrollHelp, clearedNote, form, presetGroup);
+    const options = element("details", "advanced-controls");
+    options.append(message(element("summary"), "diagram.advanced"), tools, presetGroup, hint, scrollHelp);
+    section.append(heading, source, sourceHelp, limit, track, nav, form, clearedNote, options);
 
     source.addEventListener("pointerdown", (event) => beginGesture(event, key, "add", -1, source, text(`driveGrid.${info.name}.source`)));
     source.addEventListener("pointermove", moveGesture);
@@ -571,8 +607,13 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     input.addEventListener("input", paintPlacing);
     cancel.addEventListener("click", () => closePlacing(true));
     form.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); closePlacing(true); } });
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        place.click();
+      }
+    });
+    place.addEventListener("click", () => {
       const teeth = Number(input.value);
       if (!Number.isInteger(teeth) || teeth < MIN_TEETH || teeth > MAX_TEETH) {
         announce("driveGrid.range", {min: MIN_TEETH, max: MAX_TEETH}, true);
@@ -599,24 +640,28 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     for (const jump of [jumpLeft, jumpRight]) {
       jump.addEventListener("click", () => track.scrollTo({left: Math.max(0, cellLeft(Number(jump.dataset.teeth)) - track.clientWidth / 2)}));
     }
-    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, cursor, cursorValue, count, source, less, more, remove: removeButton, reset, undoReset,
+    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, cursor, cursorValue, count, source, sourceHelp, limit, minimum, less, more, remove: removeButton, reset, undoReset,
       clearedNote, form, input, formState, presets, hintId};
     return section;
   }
 
   $("[data-drive-bars]").replaceChildren(createBar("chainrings"), createBar("cassette"));
   $("[data-drive-more]").addEventListener("click", advanced);
-  window.addEventListener("resize", () => { if (current) for (const key of Object.keys(bars)) updateNav(key); });
+  const resize = new ResizeObserver(() => {
+    if (current) for (const [key, bar] of Object.entries(bars)) {
+      ensureSomeVisible(bar, rowsOf(key));
+      updateNav(key);
+    }
+  });
+  for (const bar of Object.values(bars)) resize.observe(bar.track);
 
   return {
+    rememberFocus,
     render(next) {
       if (next !== currentDocument) {
         if (!busy) {
           // Undo/redo from the keyboard replaces the chips: keep the focus on the same part.
-          const focused = document.activeElement;
-          for (const [key, bar] of Object.entries(bars)) {
-            if (bar.chips.contains(focused)) pendingFocus = {key, teeth: Number(focused.dataset.teeth)};
-          }
+          rememberFocus(document.activeElement);
         }
         currentDocument = next;
         bindMessage(status); // A new document supersedes the last refusal or confirmation.
@@ -633,7 +678,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     focusBar(key) {
       const bar = bars[key];
       (bar.chips.querySelector("[aria-pressed='true']") ?? bar.source).focus();
-      bar.section.scrollIntoView({block: "nearest"});
+
     },
     focusAttach() {
       (attach.hidden ? bars.chainrings.source : attach).focus();

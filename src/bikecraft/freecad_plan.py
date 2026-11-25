@@ -3,6 +3,7 @@ import math
 
 from . import native_runtime
 from .geometry import cross, norm, sub, unit
+from .steering import rotation
 from .tubing_cad import section_envelope
 
 
@@ -303,34 +304,46 @@ def _beam_freecad_plan(document):
 
 
 def _explicit_rear_stay(name, stay):
-    """Use a straight tube or the exact declared line/arc/line sweep."""
+    """Sweep round stays along the exact tangent lines and circular bends."""
     segments = stay['segments']
     if (stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
             or stay.get('dropout_flange') or stay.get('brake_hole')):
-        raise ValueError('FreeCAD explicit rear triangle supports only straight round stays or one circular arc between two round straight segments.')
+        raise ValueError('FreeCAD explicit rear stays require a round section without flanges or brake holes.')
     if len(segments) == 1 and segments[0]['kind'] == 'line':
         segment = segments[0]
         return _constant_tube(name, {'radius': None,
                                      'points': [segment['start_mm'], segment['end_mm']]},
                               stay['diameter_mm'], stay['wall_mm'])
     kinds = [segment['kind'] for segment in segments]
-    if kinds != ['line', 'arc', 'line']:
-        raise ValueError('FreeCAD explicit rear triangle supports only straight round stays or one circular arc between two round straight segments.')
-    arc = segments[1]
-    if (not math.isfinite(arc.get('radius_mm', math.nan))
-            or not math.isfinite(arc.get('angle_rad', math.nan))
-            or arc['radius_mm'] <= 0 or not 0 < arc['angle_rad'] < math.pi):
-        raise ValueError('FreeCAD rear arc requires a finite positive radius and an angle in (0, pi).')
-    sections = {row['s_mm']: row for row in stay['sections']}
+    arcs = segments[1::2]
+    if (not arcs or kinds != ['line', *(['arc', 'line'] * len(arcs))]
+            or (len(arcs) > 1 and name not in ('rear_chain_left', 'rear_chain_drive'))):
+        raise ValueError('FreeCAD rear stays require alternating tangent lines and arcs. '
+                         'Multiple bends are supported for round chainstays.')
+    for arc in arcs:
+        if (not math.isfinite(arc.get('radius_mm', math.nan))
+                or not math.isfinite(arc.get('angle_rad', math.nan))
+                or arc['radius_mm'] <= 0 or not 0 < arc['angle_rad'] < math.pi):
+            raise ValueError('FreeCAD rear arc requires a finite positive radius and an angle in (0, pi).')
+    first = stay['sections'][0]
     station_section = {'kind': 'round', 'width_mm': stay['diameter_mm'],
                        'height_mm': stay['diameter_mm'], 'wall_mm': stay['wall_mm']}
     model_segments = []
+    # The sampled rings need not contain an exact station for every bend.
+    # Transport the seam of the round section along the analytic segments.
+    u, v = first['axis_u'], first['axis_v']
     for segment in segments:
-        station = sections.get(segment['s0_mm'])
-        if station is None:
-            raise ValueError('FreeCAD rear arc has no resolved section at its start.')
-        model_segments.append({**segment,
-                               'station': {**station, 'section': station_section}})
+        start = segment['start_mm']
+        if segment['kind'] == 'line':
+            tangent = unit(sub(segment['end_mm'], start))
+        else:
+            tangent = unit(cross(segment['normal'], sub(start, segment['center_mm'])))
+        station = {'s_mm': segment['s0_mm'], 'origin_mm': start, 'tangent': tangent,
+                   'axis_u': u, 'axis_v': v, 'section': station_section}
+        model_segments.append({**segment, 'station': station})
+        if segment['kind'] == 'arc':
+            rotate = rotation([0, 0, 0], segment['normal'], math.degrees(segment['angle_rad']))
+            u, v = rotate(u), rotate(v)
     return {'name': name, 'kind': 'custom_fillet', 'major': None,
             'segments': model_segments,
             'volume_mm3': math.pi * stay['wall_mm'] * (stay['diameter_mm'] - stay['wall_mm']) * stay['length_mm']}
@@ -564,6 +577,8 @@ def make_freecad_plan(document, *, space="ground"):
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized
+    if frame['geometry'].get('front_cargo'):
+        raise ValueError('Front cargo CAD requires modeled steering linkage pivots')
     if assembly and any(assembly.get(key) for key in (
         'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
     )):

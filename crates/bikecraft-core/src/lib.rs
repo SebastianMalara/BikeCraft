@@ -19,6 +19,7 @@ mod drivetrain;
 mod fenders;
 mod fit;
 mod fork_travel;
+mod front_cargo;
 pub mod frontend;
 mod general_graph;
 pub mod geometry;

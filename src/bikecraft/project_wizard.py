@@ -143,7 +143,7 @@ USE_DEFAULTS = {
 for _family in APPLICABLE:
     _definition = FAMILIES[_family]
     USE_DEFAULTS[_family] = (_definition['base_preset'], _definition['default_variant'],
-        None if _definition['capabilities']['supports_rider'] else _definition['study_operation'].split('.')[1])
+        None if _definition['capabilities']['supports_rider'] else (_definition.get('study_operation') or _family).split('.')[-1])
 
 
 def topology_changes(choice):
@@ -161,6 +161,7 @@ class BikeWizardAnswers(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
+    front_cargo: dict[str, StrictFloat] | None = None
     longtail: dict[str, StrictFloat] | None = None
     # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
     body_height_mm: StrictFloat | None = Field(default=None, ge=900, le=2300)
@@ -193,6 +194,8 @@ class BikeWizardAnswers(BaseModel):
             raise ValueError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
+        if self.front_cargo is not None and not FAMILIES.get(self.use, {}).get('cargo_presets'):
+            raise ValueError('Cargo inputs require a front cargo frame.')
         if self.longtail is not None and self.use != 'longtail':
             raise ValueError('Longtail inputs are offered only for a longtail.')
         special = USE_DEFAULTS[self.use or 'gravel'][2]
@@ -239,11 +242,13 @@ def _resolve_bike(answers):
     wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
     if wheel:
         preset = 'minivelo_' + wheel
-    longtail = None
+    front_cargo = longtail = None
     if use in APPLICABLE:
         payload = {'family':use, 'variant':topology}
         if answers.name:
             payload['name'] = answers.name
+        if FAMILIES[use].get('cargo_presets'):
+            payload['configuration'] = answers.front_cargo or {}
         if use == 'longtail':
             from .longtail_configuration import LongtailConfiguration
             inputs = answers.longtail or {}
@@ -251,6 +256,7 @@ def _resolve_bike(answers):
             payload['configuration'] = {k:v for k,v in inputs.items() if k in config_fields}
             payload['geometry'] = {k:v for k,v in inputs.items() if k not in config_fields}
         generated = native_runtime.run('project.special_frame.apply', payload)
+        front_cargo = generated.get('front_cargo')
         document, longtail = generated['document'], generated.get('longtail')
     else:
         document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name})['document']
@@ -295,12 +301,14 @@ def _resolve_bike(answers):
         'avatar': {key: rider[key] for key in AVATAR_FIELDS} if rider else None,
         'rider_saved': saves_rider,
         'document_kind': 'assembly' if 'assembly_version' in document else 'frame',
-        'special_study': special,
+        'special_study': None if front_cargo else special,
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
         'front_bsd_mm': geometry['front_bsd'], 'rear_bsd_mm': geometry['rear_bsd'],
     }
     if minivelo is not None:
         summary['minivelo'] = minivelo
+    if front_cargo:
+        summary['front_cargo'] = {k:front_cargo[k] for k in ('inputs','wheelbase_mm')}
     if longtail is not None:
         summary['longtail'] = longtail
     return document, summary
@@ -320,6 +328,8 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
+            if 'use' in patch and 'front_cargo' not in patch:
+                merged['front_cargo'] = None
             if 'use' in patch and merged['use'] != 'longtail':
                 merged['longtail'] = None
             if 'use' in patch and USE_DEFAULTS[merged['use'] or 'gravel'][2]:

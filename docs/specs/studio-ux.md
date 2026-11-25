@@ -102,6 +102,10 @@ Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
 `scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non
 costituiscono una verifica strutturale.
 
+### Cargo anteriori a pianale basso e sopra la ruota
+
+Il wizard e Topologia offrono due famiglie indipendenti, ciascuna con due configurazioni iniziali. Quattro campi con lettere aggiornano lo schema e il passo di lettura. La conferma apre il telaio materiale in laterale. Lo studio storico long-john rimane disponibile per i documenti che lo dichiarano. [Quote e topologie](front-cargo.md)
+
 ### Famiglie speciali in Topologia
 
 La stessa definizione del wizard alimenta le schede **Tandem**, **Cargo long john**
@@ -111,7 +115,7 @@ dell'azione e Annulla ripristina il documento precedente. Assiemi e quote blocca
 impediscono la sostituzione. Beam e power unit sono indicati come studi, con il
 comando di applicazione disattivato e una spiegazione.
 
-Tandem e long john mostrano il grafo completo nella vista laterale e conservano
+Tandem e i progetti long-john storici mostrano il grafo completo nella vista laterale e conservano
 variante e configurazione al salvataggio. I controlli ordinari del telaio di
 riferimento sono bloccati; **Apri controlli della famiglia** consente le modifiche,
 poi **Applica configurazione al progetto** le riporta nel documento attivo.
@@ -377,19 +381,19 @@ La prova browser verifica stati e recupero dei job con trasporto simulato; i tes
 
 ## Trasmissione · Griglie di corone e pignoni
 
-Sotto il disegno, **Trasmissione** mostra due barre orizzontali, **Corone** e **Pignoni**, su griglie fisse: una cella per ogni dente da 8 a 100. La scala non cambia con i pezzi e la barra scorre dentro se stessa, anche a 390 px e a zoom 200%. Per raggiungere un pezzo fuori dal tratto visibile, sotto la barra ci sono ‹ › (scorrono di circa tre quarti di larghezza), un indicatore per lato con il pezzo fuori vista più vicino (per esempio «40 ▶», che lo porta al centro), le frecce della tastiera sulla barra e lo scorrimento automatico trascinando un pezzo verso il bordo. L’intestazione riporta il conteggio derivato (`1× 50`, `2× 50/42`, «Pignoni: 11 · 11–42 denti») e la riga di stato il rapporto attivo.
+Nella scheda **Pedivelle e trasmissione**, **Corone e pacco pignoni** mostra due barre orizzontali, **Corone** e **Pignoni**, su griglie fisse: una cella per ogni dente da 8 a 100. La scala non cambia con i pezzi e la barra scorre dentro se stessa, anche a 390 px e a zoom 200%. Per raggiungere un pezzo fuori dal tratto visibile, sotto la barra ci sono ‹ › (scorrono di circa tre quarti di larghezza), un indicatore per lato con il pezzo fuori vista più vicino (per esempio «40 ▶», che lo porta al centro), le frecce della tastiera sulla barra e lo scorrimento automatico trascinando un pezzo verso il bordo. L’intestazione riporta il conteggio derivato (`1× 50`, `2× 50/42`, «Pignoni: 11 · 11–42 denti») e la riga di stato il rapporto attivo.
 
 Da una configurazione svuotata con **Svuota corone** (o **Svuota cassetta**) si trascina la corona «Corona» (il punto di partenza tratteggiato) sulla cella 50: **1× 50**; poi sulla 42: **2× 50/42**. Un pezzo si sposta trascinandolo con aggancio alla cella; fuori dalla barra compare «Rilascia per rimuovere». Cella occupata, limite di 3 corone o 14 pignoni, ultimo elemento e mancanza di spazio per la linea catena producono un messaggio senza cambiare il progetto. Ogni gesto è un solo passo di annulla/ripristina. Toccare un pezzo lo rende attivo (rapporto e disegno seguono).
 
 Percorsi equivalenti senza trascinamento: premere il punto di partenza (Invio, spazio o tocco) apre «Denti della nuova corona», un campo numerico con anteprima sulla griglia e **Posiziona**; con il campo aperto un tocco sulla cella posiziona il pezzo. Sul pezzo attivo, **−** e **+** lo spostano di un dente e **Rimuovi** lo toglie; dal pezzo, le frecce spostano di un dente (Maiusc: cinque), Canc rimuove, Invio lo rende attivo. Il focus segue il pezzo. I nomi accessibili e i messaggi sono localizzati in italiano, inglese, tedesco, spagnolo, francese e portoghese.
 
-I **preset** sono visibili sotto ciascuna barra e separati: corone (1× 40 gravel, 1× 32 MTB, 2× 50/34, 2× 46/30, 3× 48/36/26) e cassette (11–32, 11–42, 11–50, 10–52). Si applicano in un solo passo e i pezzi restano modificabili. Le quote di studio dell’elemento attivo (linea catena, spessore, ingombro esterno, bulloni) stanno in un dettaglio chiuso sotto le griglie; **Pedivelle, deragliatori, pedali e altre regolazioni** apre l’ispettore ma non è un passaggio obbligato. [Contratto](drivetrain-assembly.md#griglie-di-corone-e-pignoni)
+I **preset** sono in **Avanzate** sotto ciascuna barra e separati: corone (1× 40 gravel, 1× 32 MTB, 2× 50/34, 2× 46/30, 3× 48/36/26) e cassette (11–32, 11–42, 11–50, 10–52). Si applicano in un solo passo e i pezzi restano modificabili. Le quote di studio dell’elemento attivo (linea catena, spessore, ingombro esterno, bulloni) stanno in un dettaglio chiuso sotto le griglie; **Pedivelle, deragliatori, pedali e altre regolazioni** richiude le griglie e porta il focus alla lunghezza della pedivella. [Contratto](drivetrain-assembly.md#griglie-di-corone-e-pignoni)
 
 Lo smoke `scripts/studio_drivetrain_grid_smoke.cjs` verifica su desktop, 390 px con tocco reale e Chrome a zoom 200% l’aggiunta per trascinamento 50 poi 42, la scala fissa, modifica, rimozione, rifiuti, tastiera, pignoni, preset, annulla/ripristina, salvataggio/riapertura e un progetto con linee catena e bulloni personalizzati. Screen reader e dispositivi touch fisici restano non verificati. [Desktop](../images/drivetrain-grid-desktop.png) · [390 px](../images/drivetrain-grid-mobile.png) · [Preset a 390 px](../images/drivetrain-grid-presets-mobile.png) · [Zoom 200%](../images/drivetrain-grid-zoom200.png) · [Cassetta a 200%](../images/drivetrain-grid-cassette-zoom200.png).
 
 ## Incremento trasmissione
 
-Il punto di ingresso è «Trasmissione» sotto il disegno. Si aggiunge l’assieme generico, poi corone e pignoni si compongono sulle due griglie (sezione seguente). L’ispettore **Trasmissione** conserva pedivelle, Q-factor, cadenza, rapporti, deragliatori, pedali, freni e dimensionamento della catena; non contiene più elenchi di corone e cassetta né selettori della marcia attiva. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Le quote di studio degli elementi attivi e la tabella completa partono chiuse. La selezione dal disegno di una corona o di un pignone porta il focus sulla relativa barra.
+Il punto di ingresso è **Pedivelle e trasmissione → Corone e pacco pignoni**. La scheda contiene l’aggiunta, le griglie, le quote e le regolazioni di pedivelle, cadenza, pedali e deragliatori. Il risultato è una revisione con rapporti e primitive coerenti in SVG/CAD. Le quote di studio degli elementi attivi e la tabella completa partono chiuse. La selezione dal disegno di una corona o di un pignone porta il focus sulla relativa barra.
 
 Campi, stato e recupero seguono la SOP; input non validi non sostituiscono il documento valido. Il modello dichiara raggio primitivo, denti e interfacce non modellati. Il loop ideale è separato dalla lunghezza di una catena reale. Lo smoke verifica desktop, 390 px, reflow 720×500, tastiera, cadenza/rapporti, salvataggio/riapertura e annulla/ripristina. [Contratto](drivetrain-assembly.md).
 
@@ -696,7 +700,7 @@ Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file
 
 ### Contratto BC-018 · Inquadratura e scala
 
-**Inquadratura** parte chiusa sopra il disegno. I comandi adattano, ingrandiscono e spostano la proiezione. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
+**Inquadratura** parte chiusa sopra il disegno. Accanto al disegno resta visibile una riga con Alt + rotella per lo zoom sul puntatore e Alt + trascinamento per spostare la vista anche sopra un nodo. Con un puntatore tattile la riga spiega il pizzico e lo spostamento a due dita. I pulsanti −, + e Adatta restano nel dettaglio per lasciare spazio al disegno e alla guida dei nodi. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
 
 Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)
 
@@ -708,7 +712,7 @@ Le prove coprono tastiera, conservazione dell’inquadratura, sincronizzazione d
 
 ### Contratto BC-018 · Vista ausiliaria del carro
 
-In **Pianta carro**, **Parti visibili** offre la separazione opzionale dei filtri. Le spunte e l’ispettore Ruote descrivono la proiezione corrente. Tornando alla laterale si ritrovano le impostazioni comuni. Con una trasmissione montata, **Linea catena in pianta** parte chiuso sotto il disegno e mostra le tre quote della combinazione attiva. Nessun campo di progetto è richiesto. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)
+In **Pianta carro**, **Parti visibili** offre la separazione opzionale dei filtri. Le spunte e l’ispettore Ruote descrivono la proiezione corrente. Tornando alla laterale si ritrovano le impostazioni comuni. Con una trasmissione montata, **Linea catena in pianta** parte chiuso nella scheda Pedivelle e trasmissione e mostra le tre quote della combinazione attiva. Nessun campo di progetto è richiesto. [Contratto](drawing-view.md#vista-ausiliaria-del-carro)
 
 Verificati da tastiera cambio vista, separazione, ritorno ai filtri comuni, ripristino, ricalcolo dello scarto e riapertura del progetto. Al 200% reale sono stati verificati il cambio vista, la spunta indipendente e la lettura delle quote. Resta la prova con screen reader. [Filtri a 390 px](../images/rear-view-filters-mobile.png) · [Quote a 390 px](../images/rear-view-chainline-mobile.png) · [Zoom al 200%](../images/rear-view-zoom200.png)
 
@@ -1477,6 +1481,15 @@ fine del membro rispetto al piano XY del telaio. La scheda mostra i valori dispo
 in una sola riga «Non definiti», leggibile anche con un lettore di schermo.
 Si apre accanto al tubo lasciando libere le maniglie dove lo spazio lo consente. Il materiale e la massa richiedono dati attribuiti al tubo.
 
+Selezionando un tubo, i nodi che gli appartengono assumono un bordo tratteggiato.
+Ogni nodo nominato compare una volta anche quando unisce più membri. Nella
+laterale, un attacco alla scatola movimento o all’asse posteriore sposta il
+riferimento comune. In pianta lo stesso attacco scorre trasversalmente. Sul
+longtail si trascinano gli angoli del piano: il bordo posteriore ne varia la
+lunghezza, quello anteriore la posizione, il movimento verticale l’altezza.
+In pianta la larghezza varia simmetricamente. Le saette scorrono sui propri
+ospiti. [Inventario e contratto per le famiglie](direct-editing.md)
+
 Le maniglie seguono la proiezione corrente. Dal movimento centrale si modifica
 la posizione relativa all'asse posteriore. Un attacco su un membro può scorrere
 lungo quel membro, una quota bloccata limita le direzioni disponibili.
@@ -1503,3 +1516,39 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 ### Apertura dei risultati in SolidCraft web
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
+
+### Piano dei foderi orizzontali
+
+Da **Piano foderi orizzontali**, selezionare un fodero con clic, tocco o Invio.
+**Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
+presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
+sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
+frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
+modifica. Durante il gesto si leggono le luci della gomma e delle corone.
+Sotto il disegno restano visibili gli intervalli di luce e lo sviluppo per lato.
+Le luci sono intervalli per gli ingombri di studio: il core usa la distanza
+dalla mezzeria meno il raggio esterno del fodero. In prossimità di un’estremità
+piana la distanza fra i solidi STEP può essere maggiore. Un valore negativo
+richiede di esaminare gli inviluppi nel rapporto del carro.
+
+**Rispecchia le pieghe sul fodero opposto** parte attivo con due profili
+simmetrici. Aprire un progetto con pieghe diverse mantiene i lati indipendenti.
+Riattivando il comando, la successiva modifica nel piano copia le pieghe del
+lato modificato sull’altro, invertendo Y. Gli innesti conservano i propri offset.
+Nella scheda **Foderi orizzontali → Posizioni e raggi delle pieghe** si possono
+impostare percentuale della corda, offset Y e Z e raggio per il lato scelto.
+Nel disegno, fissare la scheda del tubo per rimuovere una piega per indice.
+I progetti che usano uno yoke o un percorso legacy offrono **Configura carro**
+per adottare esplicitamente i foderi dichiarati prima di aggiungere pieghe.
+
+L’asse longitudinale della vista segue, in XZ, la corda fra i punti medi
+dei due innesti anteriori e dei due posteriori. L’asse trasversale segue Y.
+Una curva laterale complanare si vede in vera grandezza. Con innesti fuori
+piano o pieghe anche in Z un avviso identifica la proiezione. Sviluppo,
+distinta di taglio e controlli di luce usano sempre il percorso tridimensionale.
+L’ingombro della corona usa il diametro esterno dichiarato quando disponibile
+e il primitivo negli altri casi. I riferimenti OLD e DS rimangono distinti.
+
+Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
+per ciascuna edizione e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
+salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.

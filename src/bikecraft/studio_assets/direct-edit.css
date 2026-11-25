@@ -27,3 +27,5 @@
 #drawing [data-drag^="bend:"] { fill:#ffc772; }
 #drawing [data-drag] { touch-action:none; }
 #drawing [data-handle-leader] { stroke:var(--ink); stroke-width:1; pointer-events:none; }
+
+#drawing [data-member-node] { stroke: #193e31; stroke-width: 3px; stroke-dasharray: 4 1; vector-effect: non-scaling-stroke; }

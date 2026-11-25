@@ -201,6 +201,7 @@ def frame_color_commands(bodies, geometry, look):
 
 
 def _compile_frame(spec, geometry, response, binary_sha256, *, include_bb=True, look=None, include_rear=True):
+    spec.require_cad()
     p=geometry['points']
     proxies = geometry['study_proxies']
     custom_tubes = geometry.get('tubing') or {}

@@ -335,12 +335,12 @@ pub(crate) fn compose(
             "Vista lateral",
         ),
         "top" => language.choose(
-            "Pianta carro",
-            "Rear triangle plan",
-            "Hinterbau-Draufsicht",
-            "Planta del triángulo trasero",
-            "Triangle arrière en plan",
-            "Vista superior da traseira",
+            "Piano foderi orizzontali",
+            "Chainstay plane",
+            "Kettenstrebenebene",
+            "Plano de las vainas",
+            "Plan des bases",
+            "Plano das escoras inferiores",
         ),
         "cockpit" => language.choose(
             "Pianta cockpit",

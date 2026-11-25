@@ -11,7 +11,7 @@ There are no separate special-family templates in the UI.
 | Family | Variants | Active project | Supported workflow |
 | --- | --- | --- | --- |
 | Tandem | Diamond, step-through, mixte, branched | Persisted family configuration plus its reference geometry | Full resolved member graph in side SVG; family controls, study JSON and family CAD |
-| Long john | Diamond, step-through, mixte, branched | Persisted family configuration plus its reference geometry | Resolved cargo structure in side SVG; family controls, study JSON and family CAD |
+| Front cargo (low bed and over-wheel rack) | Diamond, step-through, mixte, branched | Two material families with editable topology | Main drawing, workshop and neutral linkage; CAD unavailable pending pivot interfaces. [Layouts](front-cargo.md) |
 | Longtail | Diamond, step-through, mixte, branched | Material frame with persisted `geometry.longtail`, declared tail nodes and members | Ordinary frame views, workshop and frame CAD/STEP |
 | Beam | Study | No complete-frame replacement | Explicit member/support study, study JSON and study CAD; no complete bicycle preset |
 | Power unit | Study | No complete-frame replacement | Housing, mounts and output study, study JSON and study CAD; no complete bicycle preset |
@@ -31,7 +31,7 @@ configuration fields, impossible geometry and unsupported member graphs refuse
 without changing the active project. The wizard creates with the same operation;
 Topology supplies the active project as the replacement preflight.
 
-Tandem and long john retain `schema_version: 1` and add:
+Tandem and historical long-john study projects retain `schema_version: 1` and add:
 
 ```json
 "special_frame": {
@@ -47,7 +47,7 @@ reference geometry. It also resolves material longtail projects. Normalizing and
 reopening a project validates and preserves the declaration. Old ordinary frame
 and assembly documents retain their serialization.
 
-The active tandem/long-john side view uses the resolved graph, including relocated
+The tandem and historical long-john study side view uses the resolved graph, including relocated
 rear members for a tandem and the cargo extension for a long john. Reference
 frame dimensions remain visible but locked. Ordinary frame edits, attachment of
 ordinary components, ordinary workshop/sheets/DXF and generic frame CAD refuse

@@ -217,7 +217,7 @@
     city: ["gravel", "step-through", null],
     minivelo: ["minivelo_406", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", "front_cargo", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -350,6 +350,7 @@
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
+      front_cargo: value.front_cargo ?? null,
       longtail: value.longtail ?? null,
       posture: value.posture ?? null,
       body_provenance: value.body_provenance ?? null,
@@ -387,6 +388,10 @@
     if (answers.wheel_format !== null) {
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
+    }
+    if (answers.front_cargo !== null) {
+      if (!["long_john","wheel_deck"].includes(answers.use)) invalid("Cargo inputs require a front cargo frame.");
+      plainObject(answers.front_cargo,"Cargo");
     }
     if (answers.longtail !== null) {
       if (answers.use !== "longtail") invalid("Longtail inputs are offered only for a longtail.");
@@ -440,10 +445,11 @@
     if (wheel) preset = "minivelo_" + wheel;
     const specialCatalog = await execute("project.special_frame.catalog", {});
     const family = specialCatalog.families.find(family => family.id === use && family.apply);
-    let document, longtail = null;
+    let document, frontCargo=null, longtail = null;
     if (family) {
       const payload = {family:use, variant:topology};
       if (values.name) payload.name = values.name;
+      if (family.cargo_presets) payload.configuration=values.front_cargo || {};
       if (use === "longtail") {
         const inputs = values.longtail || {};
         const configKeys = ["deck_front_from_axle_mm", "deck_length_mm", "deck_width_mm", "deck_thickness_mm", "deck_top_from_axle_mm", "min_tire_clearance_mm", "load_height_mm", "load_width_mm"];
@@ -451,6 +457,7 @@
         payload.geometry = Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key)));
       }
       const result = await execute("project.special_frame.apply", payload);
+      frontCargo=result.front_cargo;
       document=result.document; longtail=result.longtail || null;
     } else {
       document = (await execute("project.new", {preset, name:values.name})).document;
@@ -497,7 +504,8 @@
       avatar: rider ? Object.fromEntries(AVATAR_FIELDS.map((key) => [key, rider[key] ?? null])) : null,
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
-      special_study: special,
+      special_study: frontCargo ? null : special,
+      ...(frontCargo ? {front_cargo:{inputs:frontCargo.inputs,wheelbase_mm:frontCargo.wheelbase_mm}} : {}),
       ...(longtail === null ? {} : {longtail}),
       ...(minivelo === null ? {} : {minivelo}),
       reach_mm: geometry.reach,
@@ -513,7 +521,7 @@
     variantDefinitions=catalog.variants;
     TOPOLOGIES=catalog.variants.map(v=>v.id);
     USES=["road","gravel","mtb","city","minivelo",...catalog.families.filter(f=>f.apply).map(f=>f.id)];
-    for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:f.study_operation.split('.')[1]];
+    for(const f of catalog.families.filter(f=>f.apply)) USE_DEFAULTS[f.id]=[f.base_preset,f.default_variant,f.capabilities.supports_rider?null:(f.study_operation?.split('.')[1] ?? f.id)];
     let state;
     if (action === "start") {
       if (draft !== undefined && draft !== null) invalid("Avvia una nuova bozza senza una bozza esistente.");
@@ -532,6 +540,7 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if ("use" in patch && !("front_cargo" in patch)) merged.front_cargo=null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"]?.[2]) {
           for (const key of RIDER_ANSWERS) merged[key] = null;

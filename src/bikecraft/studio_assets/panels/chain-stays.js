@@ -1,7 +1,80 @@
+import {populateBendFields} from "../rear-triangle.js";
 import {bindMessage} from "../i18n.js";
 import {bridgeDiagram, prepareStayCard, sectionDiagram} from "./seat-stays.js";
 
 const mount = "#panel-chain-stays > .section-content";
+function bendControls(context, side) {
+  const {content, rearTriangle, applyBends} = context;
+  const details = document.createElement("details");
+  details.className = "advanced-controls";
+  details.id = "chain-stay-bends";
+  const title = document.createElement("summary");
+  bindMessage(title, "rear.stay.bends");
+  const apply = document.createElement("button");
+  apply.type = "button";
+  bindMessage(apply, "rear.apply");
+  const error = document.createElement("p");
+  error.setAttribute("role", "alert");
+  const rows = document.createElement("div");
+  details.append(title, rows, apply, error);
+  content.append(details);
+  // Keep unfinished numeric edits when switching between the two sides.
+  const drafts = new Map();
+  let current, ready, activeDraft;
+  function sync() {
+    if (!current) return;
+    const role = side.value;
+    const bends = current.effective_geometry.rear_triangle?.stays[role].bends ?? [];
+    details.hidden = !bends.length;
+    const basis = JSON.stringify(bends);
+    let draft = drafts.get(role);
+    if (!draft || draft.basis !== basis) {
+      const groups = bends.map((bend, index) => {
+        const group = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        bindMessage(legend, "rear.stay.bend", {index:index+1});
+        const grid = document.createElement("div");
+        grid.className = "input-grid";
+        group.append(legend, grid);
+        return {group, fields:populateBendFields(grid, bend)};
+      });
+      draft = {basis, groups};
+      drafts.set(role, draft);
+    }
+    if (activeDraft !== draft) {
+      rows.replaceChildren(...draft.groups.map(row => row.group));
+      activeDraft = draft;
+      error.textContent = "";
+    }
+    const locked = !ready || current.constraints.frame_locked || current.constraints.locked_fields.includes("rear_triangle");
+    apply.disabled = locked;
+    for (const {group} of draft.groups) group.disabled = locked;
+  }
+  for (const event of ["input", "change"]) rows.addEventListener(event, e => e.stopPropagation());
+  apply.addEventListener("click", async () => {
+    const role = side.value;
+    const bends = structuredClone(current.effective_geometry.rear_triangle.stays[role].bends);
+    for (const [i,{fields}] of activeDraft.groups.entries()) {
+      for (const [key, field] of fields) {
+        if (!field.reportValidity()) return;
+        const v = field.valueAsNumber;
+        if (key !== "fraction") bends[i][key] = v;
+        else if (v !== bends[i].fraction * 100) bends[i].fraction = v / 100;
+      }
+    }
+    error.textContent = "";
+    await applyBends(role.replace("_", "stay_"), {set_bends:bends}, failure => {
+      error.textContent = rearTriangle.errorMessage(failure);
+    }, current.document);
+  });
+  side.addEventListener("change", sync);
+  return {
+    update(value, reset) { current = value; if (reset) drafts.clear(); sync(); },
+    setReady(value) { ready = value; sync(); },
+    sync,
+  };
+}
+
 export const chainStays = {
   id:"panel-chain-stays", copy:"frame.chainStays", icon:"chain-stays", diagramSelector:true,
   prepare(context) {
@@ -18,7 +91,12 @@ export const chainStays = {
     context.content.prepend(grid);
     details.append(document.getElementById("rear-triangle-panel"));
     context.content.append(details);
-    return controller;
+    const bends = bendControls(context, document.getElementById("chain-stay-side"));
+    return {...controller,
+      update(result, reset) { controller.update(result, reset); bends.update(result, reset); },
+      setReady(value) { controller.setReady(value); bends.setReady(value); },
+      select(role) { controller.select(role); bends.sync(); },
+    };
   },
   diagrams:[{mount, description:"frame.side",
     parts:["M61 83 L207 99 L208 111 L60 92 Z", "M58 80 L69 83 L74 97 L54 97 Q42 89 49 82 Z M60 89 a4 4 0 1 1 -8 0 a4 4 0 1 1 8 0 Z",
