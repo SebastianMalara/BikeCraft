@@ -17,7 +17,7 @@
       "reach": 382.0,
       "stack": 575.0,
       "head_angle": 71.0,
-      "head_length": 155.0,
+      "head_length": 109.6,
       "seat_angle": 74.0,
       "seat_length": 500.0,
       "chainstay": 420.0,
@@ -102,9 +102,9 @@
         "note": "Provided value; not independently verified."
       },
       "head_length": {
-        "basis": "assumed",
+        "basis": "declared",
         "reference": null,
-        "note": "Demonstration default; not a measured dimension."
+        "note": "Provided value; not independently verified."
       },
       "seat_angle": {
         "basis": "assumed",
@@ -256,7 +256,7 @@
   },
   "configuration": {
     "boom_x_mm": 805.0,
-    "stoker_bb_z_mm": 27.0,
+    "stoker_bb_z_mm": 0,
     "stoker_seat_length_mm": 480.0,
     "stoker_seat_angle_deg": 73.0,
     "captain_saddle_rise_mm": 170.0,

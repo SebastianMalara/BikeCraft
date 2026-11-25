@@ -2815,11 +2815,12 @@ const rearGapReasons = new Map([
 function geometryErrorMessage(error) {
   const message = error.message;
   const groundFailure = /^(?:Cannot satisfy ground dimension|Ground dimension) (\w+)/.exec(message);
-  if (groundFailure) {
-    const key = groundFailure[1];
-    if (constraints.rear_mode === rearGapKey && ["bb_height", "pedal_axle_height"].includes(key))
+  const coupledFailure = /^Cannot satisfy ground dimensions with the active driving mode or locks: (.+)$/.exec(message);
+  const fields = coupledFailure?.[1].split(", ") ?? (groundFailure ? [groundFailure[1]] : []);
+  if (fields.length) {
+    if (constraints.rear_mode === rearGapKey && fields.some(key => ["bb_height", "pedal_axle_height"].includes(key)))
       return text("geometry.clearance.noUniqueGap");
-    return directText("groundLimit") + " · " + (fieldLabel(key) || key);
+    return directText("groundLimit") + " · " + fields.map(key => fieldLabel(key) || key).join(", ");
   }
   if (message === "Ground dimensions conflict with the active driving mode or locks") return directText("groundLimit");
   if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
@@ -3829,8 +3830,7 @@ function syncGeometry(spec, wheels) {
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key === axleSeatKey ? "seat_bend_offset" : key);
-    const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(drivenField)
-      || ((barDistanceFields.has(key) || handFields.has(key)) && ["reach", "stack"].some((field) => constraints.locked_fields.includes(field)));
+    const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(key);
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
     const missingComponent = (key === pedalHeightKey && !pedalAvailable) || (handlebarFields.has(key) && !barAvailable)
@@ -3994,7 +3994,7 @@ function syncProjectChecks(result, reset) {
   }));
 }
 
-function render(result, resetInputs) {
+function render(result, resetInputs, originalDrawing) {
   const previousControls = lastResult && {...lastResult.controls, ...lastResult.ground_controls};
   clearInvalidControls();
   documentState = result.document;
@@ -4021,10 +4021,16 @@ function render(result, resetInputs) {
     height:decimal(result.ground.bb_height_mm),
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
-  drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
-  drawingHandles.mount(result);
-  translateDrawing(drawing.querySelector("svg"));
-  drawingView.render(renderedView, resetInputs);
+  if (originalDrawing) {
+    // The camera and handle layout still belong to this last committed SVG.
+    // A drag preview only replaced the visible element.
+    drawing.replaceChildren(originalDrawing);
+  } else {
+    drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+    drawingHandles.mount(result);
+    translateDrawing(drawing.querySelector("svg"));
+    drawingView.render(renderedView, resetInputs);
+  }
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
@@ -4144,7 +4150,8 @@ function previewPayload() {
       (Object.keys(frontChanges).length || Object.keys(groundTargets).length || Object.keys(wheelChanges).length ||
        Object.entries(controls).some(([key, value]) => value !== geometryControls[key]))) {
     for (const key of active) {
-      if (["handlebar_x", "handlebar_z", "bb_to_hands_angle"].includes(key))
+      if (!constraints.locked_fields.some(k => k === "reach" || k === "stack") &&
+          ["handlebar_x", "handlebar_z", "bb_to_hands_angle"].includes(key))
         groundTargets[key] ??= lastResult.ground_controls[key];
     }
   }
@@ -4180,7 +4187,7 @@ function previewPayload() {
   return {
     document: documentState,
     changes,
-    ...((Object.keys(groundTargets).length || (solveControls && constraints.locked_fields.length)) && {ground_targets: groundTargets}),
+    ...((Object.keys(groundTargets).length || constraints.locked_fields.length) && {ground_targets: groundTargets}),
     ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
@@ -4395,7 +4402,10 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
   status(pendingStatus);
   let succeeded = false;
   try {
-    const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
+    const groundedEdit = operation === "project.geometry" && !changes.constraints && constraints.locked_fields.length;
+    const result = await core.request(++revision, {operation, view, payload: {
+      document: documentState, ...(groundedEdit && {ground_targets:{}}), ...changes,
+    }});
     // The Worker can reply after cancellation, a project replacement or lock change.
     if (!guardCurrent()) { restoreGuardedStatus(); return false; }
     recordEdit(result.document);
@@ -4710,7 +4720,7 @@ async function replaceProject(load, options) {
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
-    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) > 0.001
+    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) >= 0.05
       ? text("project.opened") + " " + directText("grounded") + " " + number(result.metrics.pitch, 1) + "°."
       : message);
   } catch (error) {
@@ -5672,7 +5682,7 @@ const drawingHandles = bindDrawingHandles({
     syncControls(); status({id:"geometry.edited"});
     if (anchor) drawingView.placeOriginAt(anchor,scale);
   },
-  restore(result) { render(result,false); syncControls(); },
+  restore(result, originalDrawing) { render(result,false,originalDrawing); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
   status, label:fieldLabel,
 });

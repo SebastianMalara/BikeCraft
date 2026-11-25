@@ -147,7 +147,8 @@ async def check_historical_assembly(cli, working, env, witness, session):
     assert locked['ok'] and locked['result']['document'] == witness['locked']['document']
     before = witness['original']['controls']
     changed = await execute(request({'document':locked['result']['document'], 'mode':'reach_stack',
-                                     'values':{'reach':before['reach'], 'stack':witness['nextStack']}}))
+                                     'values':{'reach':before['reach'], 'stack':before['stack']},
+                                     'ground_targets':{'stack':witness['nextStack']}}))
     assert changed['ok'] and changed['result']['document'] == witness['saved']
     denied = await execute(request({'document':locked['result']['document'],
                                     'changes':{'reach':before['reach']+1}}))
@@ -156,6 +157,10 @@ async def check_historical_assembly(cli, working, env, witness, session):
     assert denied['errors'] == witness['wasmDenied']['errors'], 'Native and WASM lock errors differ'
     preview = native_preview(cli, working, env, preview_request(witness['saved'], 'side', 'historical-assembly-preview'))
     compare_preview(preview['result'], witness, 'Historical edited assembly')
+    readings = preview['result']['ground_controls']
+    assert math.isclose(readings['stack'], witness['nextStack'], abs_tol=TOLERANCE_MM, rel_tol=0)
+    assert math.isclose(readings['reach'], witness['original']['ground_controls']['reach'],
+                        abs_tol=TOLERANCE_MM, rel_tol=0)
     return {'fixture':witness['name'], 'absent_cockpit_preserved':True, 'locked_reach_rejected':True,
             'stack_mm':witness['nextStack'], 'cli_mcp_wasm_document_equal':True,
             'unchanged_evidence_preserved':True}

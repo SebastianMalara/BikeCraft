@@ -109,7 +109,7 @@ async def test_saved_two_station_example_cli_and_mcp():
     cli = json.loads(output)
     assert cli['configuration'] == config
     boom = next(member for member in cli['members'] if member['id'] == 'boom')
-    assert boom['points'] == [[0, 0, 0], [-805, 0, 27]]
+    assert boom['points'] == [[0, 0, 0], [-805, 0, 0]]
     graph = cli['frame_connectivity']
     assert graph['basis'] == 'shared_nominal_centerline_datum'
     assert graph['abstract_anchors'] == ['rear_axle']
@@ -117,7 +117,7 @@ async def test_saved_two_station_example_cli_and_mcp():
     assert graph['members']['tandem_boom'] == ['captain_bb', 'stoker_bb']
     assert [graph['anchors_mm'][key] for key in graph['members']['tandem_boom']] == boom['points']
     assert cli['timing']['state'] == cli['final_drive']['state'] == 'solved'
-    assert cli['timing']['center_distance_mm'] == pytest.approx(math.hypot(805, 27))
+    assert cli['timing']['center_distance_mm'] == pytest.approx(805)
     assert json.dumps(document, sort_keys=True) == before
     parameters = StdioServerParameters(command=sys.executable, args=['-m','bikecraft.server'], env=env)
     async with stdio_client(parameters) as (reader, writer):

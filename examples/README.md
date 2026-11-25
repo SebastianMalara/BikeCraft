@@ -1,5 +1,7 @@
 # Esempi
 
+Nei preset e negli studi BikeCraft la forcella, la serie sterzo e le ruote sono dati di ingresso. Con stack e reach assegnati la lunghezza del tubo sterzo chiude il telaio sui punti di contatto ed è dichiarata al decimo di millimetro. Nelle bakfiets anche il dislivello fra le basi sterzo è una quota di telaio. La piccola rotazione residua dovuta all’arrotondamento è inclusa nelle misure a terra.
+
 `albarda-m.json`: caso dimostrativo. Reach/stack/angoli/lunghezze principali provengono dalla geometria pubblicata Nordest. Forcella e pneumatici si riferiscono al setup discusso con l’utente; il calcolo non disegna questi componenti.
 
 **Assunzioni:** diametri e spessori dei tubi fuori dal catalogo, inizio/raggio della piega piantone, forma e attacchi dei foderi, yoke, punti di innesto sul tubo sterzo, spessore sotto la testa forcella. Il valore 12 mm dell’headset è una quota provvisoria, non il disegno di uno specifico Cane Creek. Va sostituito con una misura reale prima di dedurre l’assetto.

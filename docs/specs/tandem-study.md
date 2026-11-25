@@ -30,8 +30,8 @@ bikecraft tandem examples/tandem-reference-frame.json --configuration examples/t
 
 Il primo comando risolve le due postazioni e i circuiti; il secondo richiede
 SolidCraft e genera lo studio CAD nominale descritto sotto. Il movimento posteriore
-è a `[-805, 0, 27]` mm rispetto a quello anteriore, e la distanza tra movimenti
-è `sqrt(805² + 27²)` mm. Entrambe le catene sono studi geometrici teorici, non
+è a `[-805, 0, 0]` mm rispetto a quello anteriore, e la distanza tra movimenti
+è `805` mm. Entrambe le catene sono studi geometrici teorici, non
 componenti CAD montati. Le prove `tests/test_tandem.py` confrontano CLI e MCP;
 la prova opzionale `BIKECRAFT_INTEGRATION=1 pytest tests/test_tandem_cad.py -k real_tandem`
 costruisce e riapre nativo e STEP, verificando corpi, sezioni e volumi nominali.

@@ -25,7 +25,7 @@ def test_longtail_project_members_and_roundtrip():
     assert spec['front_bsd'] == 559 and spec['rear_bsd'] == 406
     assert spec['longtail']['deck_length_mm'] == 800
     assert result['summary']['special_study'] is None
-    assert result['summary']['longtail']['clearance_mm'] == pytest.approx(19.004126715)
+    assert result['summary']['longtail']['clearance_mm'] == pytest.approx(19)
     normalized = run('document.normalize', {'document': json.loads(json.dumps(document))})['document']
     assert normalized == document
     assert load_project(document).model_dump(mode='json') == document

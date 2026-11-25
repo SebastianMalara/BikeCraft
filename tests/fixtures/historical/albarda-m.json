@@ -1,0 +1,40 @@
+{
+  "name": "Albarda 3 M - reference",
+  "reach": 382.0,
+  "stack": 600.0,
+  "head_angle": 69.5,
+  "head_length": 155.0,
+  "seat_angle": 74.0,
+  "seat_length": 500.0,
+  "chainstay": 420.0,
+  "bb_drop": 85.0,
+  "rear_old": 142.0,
+  "bb_width": 68.0,
+  "bb_od": 40.0,
+  "head_od": 52.0,
+  "head_id": 44.0,
+  "seat_od": 28.6,
+  "seat_wall": 0.8,
+  "seat_bend_height": 130.0,
+  "seat_bend_offset": 18.0,
+  "top_joint_inset": 25.0,
+  "down_joint_inset": 35.0,
+  "fork_length": 410.0,
+  "fork_offset": 53.0,
+  "lower_headset_stack": 12.0,
+  "front_bsd": 622.0,
+  "front_tire_height": 55.88,
+  "rear_bsd": 622.0,
+  "rear_tire_height": 48.0,
+  "top_tube": {
+    "code": "ZONL12670",
+    "trim_start": 15.0,
+    "reverse": false
+  },
+  "down_tube": {
+    "code": "ZONA12750",
+    "trim_start": 10.0,
+    "reverse": false
+  },
+  "source_id": "nordest-albarda3"
+}

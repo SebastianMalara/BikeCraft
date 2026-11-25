@@ -109,7 +109,14 @@ pub(crate) fn svg(document: &Value, resolved: &Value) -> CoreResult<(String, Val
         )
     };
     let (s, c) = pitch.to_radians().sin_cos();
-    let project = |[x, _, z]: Point| [x * c - z * s, gz - x * s - z * c];
+    // Write SVG in millionths of a millimetre; trigonometric roundoff from
+    // native and WASM must not produce different paths for the same bicycle.
+    let project = |[x, _, z]: Point| {
+        [x * c - z * s, gz - x * s - z * c].map(|mm| {
+            let units = (mm * 1e6).round() as i64;
+            units as f64 / 1e6
+        })
+    };
     let mut points: Vec<[f64; 2]> = rows
         .iter()
         .flat_map(|(_, ps)| ps.iter().copied().map(project))

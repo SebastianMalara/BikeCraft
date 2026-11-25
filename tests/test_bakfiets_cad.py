@@ -24,11 +24,11 @@ def test_long_john_frame_pose_datums_and_volumes():
             'output_arm':(neutral['front_bottom_mm'], pose['fork_pin_mm']),
             'tie_rod':(report['input_pin_mm'], pose['fork_pin_mm']),
             'fork_proxy':(neutral['fork_crown_mm'], pose['front_axle_mm'])}
-    assert math.dist(neutral['middle_bottom_mm'], neutral['front_bottom_mm']) == pytest.approx(math.hypot(820, 105))
+    assert math.dist(neutral['middle_bottom_mm'], neutral['front_bottom_mm']) == pytest.approx(math.hypot(820, 183.6))
     assert math.dist(*ends['tie_rod']) == pytest.approx(report['tie_rod_length_mm'], abs=1e-8)
     assert math.dist(*ends['input_arm']) == pytest.approx(CONFIG['handlebar_arm_mm'])
     assert math.dist(*ends['output_arm']) == pytest.approx(CONFIG['fork_arm_mm'])
-    assert pose['fork_deg'] == pytest.approx(21.7814875592)
+    assert pose['fork_deg'] == pytest.approx(21.4307953830)
     for role,(start,end) in ends.items():
         tube = tubes['bakfiets_'+role]
         assert tube['start'] == start and tube['end'] == end

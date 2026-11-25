@@ -89,8 +89,8 @@ documento viene restituito prima di `confirm` dal riepilogo.
 
   | BSD | BB drop (negativo = rise) | Forcella | Offset | Tubo sterzo | Altezza BB risolta |
   | --- | --- | --- | --- | --- | --- |
-  | 406 | −35 mm | 300 mm | 35 mm | 330 mm | 274,15 mm |
-  | 451 | −15 mm | 325 mm | 35 mm | 280 mm | 275,17 mm |
+  | 406 | −35 mm | 300 mm | 35 mm | 327 mm | 272,98 mm |
+  | 451 | −15 mm | 325 mm | 35 mm | 280,9 mm | 275,52 mm |
 
   Prima di elencare o restituire un default, il core monta temporaneamente
   la trasmissione generica (pedivelle 170 mm, bracci 25 × 15 mm, pedali
@@ -98,8 +98,8 @@ documento viene restituito prima di `confirm` dal riepilogo.
   `project.crank_sweep` calcola analiticamente il minimo sull'intero giro
   delle pedivelle e sulla rotazione indipendente del pedale attorno al perno;
   include tutti gli spigoli dei bracci e del corpo pedale. Non è una griglia
-  campionata. Il pedale completamente ruotabile dà rispettivamente **58,26**
-  e **59,27 mm**; con pedale tenuto piano, **95,03** e **96,13 mm**.
+  campionata. Il pedale completamente ruotabile dà rispettivamente **57,09**
+  e **59,63 mm**; con pedale tenuto piano, **93,98** e **96,52 mm**.
   Il margine di 50 mm è una politica per questi valori iniziali, non una norma
   né una certificazione. Il controllo è a bici verticale su terreno piano,
   senza scarpa, carico o deformazione della gomma.

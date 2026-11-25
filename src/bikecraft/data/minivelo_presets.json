@@ -15,7 +15,7 @@
       "front_bsd": 406,
       "rear_bsd": 406,
       "bb_drop": -35,
-      "head_length": 330,
+      "head_length": 327.0,
       "fork_length": 300
     },
     "minivelo_451": {
@@ -32,7 +32,7 @@
       "front_bsd": 451,
       "rear_bsd": 451,
       "bb_drop": -15,
-      "head_length": 280,
+      "head_length": 280.9,
       "fork_length": 325
     }
   }
