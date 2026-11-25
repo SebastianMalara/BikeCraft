@@ -160,6 +160,13 @@ async function installWorkerProbe(page) {
   });
 }
 
+function assertGroundReach(preview, expected) {
+  assert.ok(Math.abs(preview.ground_controls.reach - expected) < 1e-6,
+    `Ground reach ${preview.ground_controls.reach}, expected ${expected} mm`);
+  const frame = preview.document.frame ?? preview.document;
+  assert.equal(preview.controls.reach, frame.geometry.reach);
+}
+
 async function revisionAndInterruption(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
   try {
@@ -179,7 +186,8 @@ async function revisionAndInterruption(browser) {
     await page.waitForFunction(() => window.__studioWorkerProbe.held === 2);
     await page.evaluate(() => window.__studioWorkerProbe.release(1));
     await waitReady(page);
-    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), original + 2);
+    const latest = await page.evaluate(() => window.__studioPreview);
+    assertGroundReach(latest, original + 2);
     const latestDrawing = await drawing(page);
     assert.notEqual(latestDrawing, initialDrawing);
     await page.evaluate(() => {
@@ -187,7 +195,7 @@ async function revisionAndInterruption(browser) {
       window.__studioWorkerProbe.hold = false;
       window.__studioWorkerProbe.interruptNext = true;
     });
-    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), original + 2);
+    assert.deepEqual(await page.evaluate(() => window.__studioPreview), latest);
     assert.equal(await drawing(page), latestDrawing);
 
     const draft = String(original + 3);
@@ -203,7 +211,7 @@ async function revisionAndInterruption(browser) {
     await page.getByRole('button', { name: 'Riprova' }).press('Enter');
     await waitReady(page);
     assert.equal(await reach.inputValue(), draft);
-    assert.equal(await page.evaluate(() => window.__studioPreview.controls.reach), Number(draft));
+    assertGroundReach(await page.evaluate(() => window.__studioPreview), Number(draft));
     assert.notEqual(await drawing(page), latestDrawing);
 
     // An error during an unfinished drag must cancel the transient handle move.
@@ -234,13 +242,7 @@ async function revisionAndInterruption(browser) {
 async function offlineEditing(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
   try {
-    if (installedWheelWitness) {
-      await page.addInitScript(() => {
-        document.addEventListener('bikecraft:preview', ({detail: {document, controls, metrics}}) => {
-          window.__installedWheelPreview = {document, controls, metrics};
-        });
-      });
-    }
+    await observeProjectPreview(page);
     await page.goto(studioUrl.href);
     await waitReady(page);
     const attemptedRequests = [];
@@ -263,7 +265,9 @@ async function offlineEditing(browser) {
     ]);
     const buffer = await fs.readFile(await download.path());
     const saved = JSON.parse(buffer);
-    assert.equal((saved.frame ?? saved).geometry.reach, editedReach);
+    const edited = await page.evaluate(() => window.__projectPreviews.at(-1));
+    assertGroundReach(edited, editedReach);
+    assert.equal((saved.frame ?? saved).geometry.reach, edited.controls.reach);
     await reach.fill(String(editedReach + 1));
     await waitReady(page);
     const currentDrawing = await drawing(page);
@@ -284,11 +288,13 @@ async function offlineEditing(browser) {
       assert.equal(await page.locator('#project-state').isVisible(), true);
       await waitReady(page);
     }
+    const count = await page.evaluate(() => window.__projectPreviews.length);
     await openJson(buffer);
-    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Progetto aperto.');
+    await waitProjectOpened(page, count);
     assert.equal(await reach.inputValue(), String(editedReach));
-    const preview = installedWheelWitness && await page.evaluate(() => window.__installedWheelPreview);
-    if (installedWheelWitness) assert.deepEqual(preview.document, saved);
+    const preview = await page.evaluate(() => window.__projectPreviews.at(-1));
+    assertGroundReach(preview, editedReach);
+    assert.deepEqual(preview.document, saved);
 
     await page.locator('#new').press('Enter');
     await page.locator('#new-name').fill('Progetto senza rete');
@@ -325,10 +331,23 @@ async function offlineEditing(browser) {
 async function observeProjectPreview(page) {
   await page.addInitScript(() => {
     window.__projectPreviews = [];
-    document.addEventListener('bikecraft:preview', ({ detail: { document, controls, metrics } }) => {
-      window.__projectPreviews.push({ document, controls, metrics });
+    document.addEventListener('bikecraft:preview', ({ detail: { document, controls, ground_controls, metrics } }) => {
+      window.__projectPreviews.push({ document, controls, ground_controls, metrics });
     });
   });
+}
+
+async function waitProjectOpened(page, count) {
+  await page.waitForFunction(previous => {
+    if (window.__projectPreviews.length <= previous) return false;
+    const pitch = window.__projectPreviews.at(-1).metrics.pitch;
+    const angle = new Intl.NumberFormat('it-IT', {maximumFractionDigits:1}).format(pitch);
+    const expected = Math.abs(pitch) > 0.001
+      ? `Progetto aperto. Posa su entrambe le ruote, inclinazione ${angle}°.` : 'Progetto aperto.';
+    const status = document.querySelector('#status');
+    return !status.classList.contains('error') && status.textContent === expected;
+  }, count);
+  await waitReady(page);
 }
 
 async function reopenProject(page, name, buffer, open = () => page.locator('#open').press('Enter')) {
@@ -338,9 +357,7 @@ async function reopenProject(page, name, buffer, open = () => page.locator('#ope
     open(),
   ]);
   await chooser.setFiles({ name, mimeType: 'application/json', buffer });
-  await page.waitForFunction((previous) => window.__projectPreviews.length > previous &&
-    document.querySelector('#status').textContent === 'Progetto aperto.', count);
-  await waitReady(page);
+  await waitProjectOpened(page, count);
   assert.equal(await page.locator('[data-view="side"]').getAttribute('aria-pressed'), 'true');
   return page.evaluate(() => window.__projectPreviews.at(-1));
 }
