@@ -1167,3 +1167,13 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .board > #drawing { order: -1; }
 }
 #panel-project[open] > summary small { display: none; }
+
+#front-cargo-dialog { width: min(420px, calc(100vw - 24px)); }
+.front-cargo-form { max-width: 420px; margin-inline: auto; }
+.front-cargo-form > label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+.front-cargo-form .diagram-part { stroke-width: .8; }
+.front-cargo-form input:read-only { color: var(--muted); background: var(--canvas); }
+
+.front-cargo-form .cargo-frame { fill: var(--ink); fill-rule: nonzero; stroke-width: .5; }
+.front-cargo-form .cargo-wheels { fill: var(--muted); stroke-width: .5; }
+.front-cargo-form > label select { width: auto; max-width: 55%; }

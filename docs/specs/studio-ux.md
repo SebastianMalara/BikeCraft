@@ -102,6 +102,10 @@ Prova mirata: `scripts/studio_longtail_wizard_smoke.cjs` (desktop, 390 px,
 `scripts/studio_longtail_smoke.cjs`. Il disegno e i membri sono nominali e non
 costituiscono una verifica strutturale.
 
+### Cargo anteriori a pianale basso e sopra la ruota
+
+Il wizard e Topologia offrono due famiglie indipendenti, ciascuna con due configurazioni iniziali. Quattro campi con lettere aggiornano lo schema e il passo di lettura. La conferma apre il telaio materiale in laterale. Lo studio storico long-john rimane disponibile per i documenti che lo dichiarano. [Quote e topologie](front-cargo.md)
+
 ### Famiglie speciali in Topologia
 
 La stessa definizione del wizard alimenta le schede **Tandem**, **Cargo long john**
@@ -111,7 +115,7 @@ dell'azione e Annulla ripristina il documento precedente. Assiemi e quote blocca
 impediscono la sostituzione. Beam e power unit sono indicati come studi, con il
 comando di applicazione disattivato e una spiegazione.
 
-Tandem e long john mostrano il grafo completo nella vista laterale e conservano
+Tandem e i progetti long-john storici mostrano il grafo completo nella vista laterale e conservano
 variante e configurazione al salvataggio. I controlli ordinari del telaio di
 riferimento sono bloccati; **Apri controlli della famiglia** consente le modifiche,
 poi **Applica configurazione al progetto** le riporta nel documento attivo.
