@@ -3773,7 +3773,7 @@ async function exerciseEquipmentEnglish(page) {
   await page.getByText(/Axle to crown .* Extended/).waitFor();
 
   await openPanel(page,'panel-wheels','Enter');
-  await page.getByRole('button',{name:'Front wheel',exact:true}).press('Enter');
+  await page.locator('#panel-wheels').getByRole('button',{name:'Front wheel',exact:true}).press('Enter');
   await page.getByRole('spinbutton',{name:'Tyre height',exact:true}).waitFor();
   await page.locator('[data-wheel-details="front"] details > summary').press('Enter');
   await page.getByText(/BB height above ground.*Fork compression/).waitFor();
@@ -3861,7 +3861,7 @@ async function exerciseStudioVisualIdentity(page) {
   assert.equal(await side.evaluate(element => getComputedStyle(element).transitionDuration),'0s');
   assert.match(await side.evaluate(element => getComputedStyle(element).textDecorationLine),/underline/);
   await openPanel(page,'panel-wheels','Enter');
-  const front = page.getByRole('button',{name:'Ruota anteriore',exact:true});
+  const front = page.locator('#panel-wheels').getByRole('button',{name:'Ruota anteriore',exact:true});
   await front.press('Enter');
   assert.equal(await front.getAttribute('aria-pressed'),'true');
   assert.equal(await front.evaluate(element => getComputedStyle(element,'::before').borderLeftWidth),'2px');
@@ -7578,10 +7578,16 @@ async function exerciseDrawingParts(page) {
   const [file] = await Promise.all([page.waitForEvent('download'),
     exportDialog.getByRole('button',{name:'Scarica SVG'}).press('Enter')]);
   const exported = await fs.readFile(await file.path(),'utf8');
-  assert.match(exported,/<g data-view-part="head_tube" display="none"/);
-  assert.match(exported,/<g data-wheel="wheel.rear" visibility="hidden"/);
-  assert.match(exported,/<g data-wheel="wheel.front" visibility="visible"><g data-wheel-part="tire"><circle/);
-  assert.match(exported,/<g data-wheel-part="rim" display="none"/);
+  const missingParts = await page.evaluate(svg => {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    return [
+      'g[data-view-part="head_tube"][display="none"]',
+      'g[data-wheel="wheel.rear"][visibility="hidden"]',
+      'g[data-wheel="wheel.front"][visibility="visible"] > g[data-wheel-part="tire"] > circle',
+      'g[data-wheel="wheel.front"] > g[data-wheel-part="rim"][display="none"]',
+    ].filter(selector => !doc.querySelector(selector));
+  }, exported);
+  assert.deepEqual(missingParts, [], 'SVG export preserves the selected drawing layers');
   async function raster() {
     await exportDialog.locator('#drawing-export-raster > summary').press('Enter');
     const [image] = await Promise.all([page.waitForEvent('download'),
