@@ -34,7 +34,14 @@ def witness(spec):
     axis=rotate(-math.cos(h),math.sin(h))
     ht=rotate(spec.reach,spec.stack)
     axis_ground=ht[0]+axis[0]*(ground_z-ht[1])/axis[1]
-    start=rotate(-spec.seat_length*math.cos(sa),spec.seat_length*math.sin(sa))
+    # The rear station of the top tube lies along the seat tube's upper leg
+    # below the cap (miter-templates.md). The mixed-wheel fixture reads
+    # 805.113 mm with the 40 mm inset and 824.275 mm at the cap.
+    cap_x, cap_z = -spec.seat_length * math.cos(sa), spec.seat_length * math.sin(sa)
+    bend_x = -spec.seat_bend_height / math.tan(sa) + spec.seat_bend_offset
+    upper_x, upper_z = cap_x - bend_x, cap_z - spec.seat_bend_height
+    fraction = spec.seat_joint_inset / math.hypot(upper_x, upper_z)
+    start = rotate(cap_x - fraction * upper_x, cap_z - fraction * upper_z)
     end=rotate(spec.reach+spec.top_joint_inset*math.cos(h), spec.stack-spec.top_joint_inset*math.sin(h))
     dx,dz=end[0]-start[0],end[1]-start[1]
     return {'theta':theta,'ground_z':ground_z,'rear':rear,'front':front,'head_top':ht,
