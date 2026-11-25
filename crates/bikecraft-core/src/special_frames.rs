@@ -83,6 +83,12 @@ pub fn bare(document: &Value) -> Value {
 }
 pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let doc = documents::load_document(document)?;
+    if let Some(variant) = doc["geometry"].get("tandem_variant") {
+        let spec = models::frame_spec(&doc["geometry"])?;
+        return Ok(
+            json!({"family":"tandem","variant":variant,"geometry":geometry::solve(&spec,resources)?}),
+        );
+    }
     if let Some(cargo) = doc["geometry"].get("front_cargo") {
         let spec = models::frame_spec(&doc["geometry"])?;
         return Ok(
@@ -202,6 +208,20 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         .filter(|v| !v.is_null())
         .map(|v| v.as_str().ok_or_else(|| error("Project name must be text")))
         .transpose()?;
+    if family == "tandem"
+        && payload["document"]["special_frame"]["family"] != "tandem"
+        && !payload["configuration"].as_object().is_some_and(|c| {
+            c.keys().any(|k| {
+                !f["launch_fields"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|field| field["key"] == k.as_str())
+            })
+        })
+    {
+        return crate::tandem_project::apply(payload, &f, variant, resources);
+    }
     if crate::front_cargo::is_family(family)
         && !(family == "long_john" && payload["configuration"].get("front_offset_x_mm").is_some())
     {

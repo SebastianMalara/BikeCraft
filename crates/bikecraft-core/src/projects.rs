@@ -101,6 +101,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
             "topology",
             "longtail",
             "front_cargo",
+            "tandem_variant",
         ]
         .contains(&f)
     }) {
@@ -412,6 +413,9 @@ pub(crate) fn apply_geometry_with_components(
         for (k, v) in obj {
             d["geometry"][k] = v.clone();
         }
+    }
+    if changes.is_some_and(|c| c.get("topology").is_some()) && original["longtail"].is_object() {
+        crate::longtail_project::edit_deck(&original, &mut d["geometry"])?;
     }
     let mut slider_only_locked = false;
     if original_doc["constraints"]["frame_locked"] == true
