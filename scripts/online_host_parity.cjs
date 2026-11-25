@@ -532,8 +532,10 @@ async function main() {
         assert.deepEqual(confirmed.body.document,applied.body.document,label+" Wizard/Topology document");
         await compare(label+" save/reopen", "/api/preview",{document:JSON.parse(JSON.stringify(applied.body.document)),changes:{},view:"side"});
         if(family.id==="tandem") {
-          await compare(label+" reference edit refused","/api/preview",{document:applied.body.document,changes:{reach:420}},{message:true});
-          await compare(label+" top refused","/api/preview",{document:applied.body.document,view:"top"},{message:true});
+          const moved=await compare(label+" frame edit","/api/preview",{document:applied.body.document,changes:{reach:applied.body.document.geometry.reach+12}});
+          assert.equal(moved.status,200);
+          const top=await compare(label+" plan view","/api/preview",{document:applied.body.document,view:"top"});
+          assert.equal(top.status,200);
         }
       }
     }
@@ -567,8 +569,12 @@ async function main() {
         const expected = await compare(`${label} step ${index + 1} (${step.action})`, "/api/project-wizard", payload, { refused });
         if (expected.status !== 200) break;
         draft = expected.body.draft;
-        if (request.action === "confirm" && expected.body.summary?.special_study === "tandem") {
-          const document = expected.body.document;
+        if (request.action === "confirm" && expected.body.summary?.tandem) {
+          // The editable two-station project and the independent chain study have separate documents.
+          const document = structuredClone(tandemStudy.document);
+          const variant = expected.body.document.geometry.tandem_variant;
+          const top = specialCatalog.families.find(f=>f.id==="tandem").topology_overrides[variant];
+          if(top) document.geometry.topology=structuredClone(top);else delete document.geometry.topology;
           for (const configuration of [null, { boom_x_mm: 805, stoker_bb_z_mm: 27 }]) {
             const saved = await compare(`${label} save ${configuration ? "shifted" : "default"}`,
               "/api/tandem-document", { document, configuration });
