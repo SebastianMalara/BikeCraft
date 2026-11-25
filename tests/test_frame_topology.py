@@ -13,6 +13,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from bikecraft import native_runtime
+from bikecraft._reference_geometry import ground_scene
 from bikecraft.drawing import draw_frame
 from bikecraft.geometry import solve
 from bikecraft.models import FrameSpec
@@ -258,7 +259,7 @@ async def test_mixte_rails_real_cad_and_step_roundtrip(tmp_path):
     spec = FrameSpec.model_validate_json(MIXTE.read_text())
     result = await build_frame(spec, root=tmp_path)
     folder = Path(result['directory'])
-    frame = solve(spec)
+    frame = ground_scene(solve(spec))[0]
     rear = frame['points']['rear_axle']
     h0, h1 = (frame['points'][key] for key in ('head_bottom', 'head_top'))
     front = [a + .45 * (b - a) for a, b in zip(h0, h1)]
@@ -351,7 +352,7 @@ async def test_bb_shell_braces_cad_and_step_roundtrip(tmp_path):
     spec = FrameSpec.model_validate_json(BB_BRACED.read_text())
     result = await build_frame(spec, root=tmp_path)
     folder = Path(result['directory'])
-    frame = solve(spec)
+    frame = ground_scene(solve(spec))[0]
     h0, h1 = (frame['points'][key] for key in ('head_bottom','head_top'))
     head = [a+.8*(b-a) for a,b in zip(h0,h1)]
     validation = json.loads((folder/'validation.json').read_text())
@@ -633,7 +634,7 @@ def test_declared_straight_rear_chain_host_and_atomic_rejection(fraction):
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1', reason='Requires SolidCraft')
 async def test_declared_rear_host_actual_cad_roundtrip(tmp_path):
     spec = FrameSpec.model_validate_json(REAR_HOST.read_text())
-    solved = solve(spec)
+    solved = ground_scene(solve(spec))[0]
     result = await build_frame(spec, root=tmp_path)
     folder = Path(result['directory'])
     bodies = json.loads((folder / 'semantic-map.json').read_text())['bodies']
@@ -746,7 +747,7 @@ async def test_open_branched_fixture_cli_mcp(tmp_path):
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
 async def test_open_branched_fixture_cad_native_and_step(tmp_path):
     spec = FrameSpec.model_validate_json(OPEN_BRANCHED.read_text())
-    frame = solve(spec)
+    frame = ground_scene(solve(spec))[0]
     study = await build_frame(spec,root=tmp_path)
     folder = Path(study['directory'])
     bodies = json.loads((folder/'semantic-map.json').read_text())['bodies']
@@ -962,7 +963,7 @@ async def test_mixte_two_sided_stay_hosts_cad_step(tmp_path, fixture):
     raw = json.loads(fixture.read_text())
     if fixture == CURVED_MIXTE:
         _declare_left_dropout(raw)
-    spec=FrameSpec.model_validate(raw); frame=solve(spec)
+    spec=FrameSpec.model_validate(raw); frame=ground_scene(solve(spec))[0]
     study=await build_frame(spec,root=tmp_path); folder=Path(study['directory'])
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
     assert {'rear_chain_left','rear_chain_drive','extra_tube_longherone_left','extra_tube_longherone_drive',
@@ -1054,7 +1055,7 @@ async def test_nominal_joint_loop_cli_mcp_atomic(tmp_path):
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION') != '1',reason='Requires SolidCraft')
 async def test_nominal_joint_loop_cad_native_step(tmp_path):
-    spec=FrameSpec.model_validate_json(NOMINAL_LOOP.read_text()); frame=solve(spec)
+    spec=FrameSpec.model_validate_json(NOMINAL_LOOP.read_text()); frame=ground_scene(solve(spec))[0]
     result=await build_frame(spec,root=tmp_path); folder=Path(result['directory'])
     bodies=json.loads((folder/'semantic-map.json').read_text())['bodies']
     for tube in frame['extra_tubes']:
