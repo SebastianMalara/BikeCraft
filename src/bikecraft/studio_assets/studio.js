@@ -5828,7 +5828,11 @@ const drawingHandles = bindDrawingHandles({
     recordEdit(result.document);
     render(result,false);
     syncControls(); status({id:"geometry.edited"});
-    if (anchor) drawingView.placeOriginAt(anchor,scale);
+    if (anchor) {
+      // Remove any dock space left by the gesture before anchoring the new view.
+      overlays.layout();
+      drawingView.placeOriginAt(anchor,scale);
+    }
   },
   restore(result, originalDrawing) { render(result,false,originalDrawing); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
