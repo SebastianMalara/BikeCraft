@@ -74,15 +74,13 @@ def main():
             special_documents[label]=doc
             add(label+'-reopen','document.normalize',{'document':doc})
             add(label+'-resolve','project.special_frame.resolve',{'document':doc})
-            if family['id'] in ('long_john', 'wheel_deck'):
-                add(label+'-cargo-reference-edit', 'project.geometry', {'document':doc,'changes':{'reach':420}})
-                add(label+'-cargo-reference-solve', 'frame.solve', {'document':doc})
-            elif family['id'] != 'longtail':
+            if doc.get('special_frame'):
                 add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
                 add(label+'-no-reference-solve','frame.solve',{'document':doc})
-            if family['id'] in ('long_john', 'wheel_deck'):
-                if doc['geometry']['front_cargo']['family'] != family['id']:
-                    raise RuntimeError('Expected a material front cargo frame: ' + label)
+                continue
+            if family['id'] in ('long_john', 'wheel_deck') and doc['geometry']['front_cargo']['family'] != family['id']:
+                raise RuntimeError('Expected a material front cargo frame: ' + label)
+            if family['id'] != 'longtail':
                 add(label+'-reach-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
             if family['id'] == 'longtail':
                 deck = copy.deepcopy(doc['geometry']['longtail'])

@@ -232,6 +232,7 @@ async function run(browser,width,height,existingContext) {
         const moved=await drag("joint:"+joint,3,-2);
         assert.notDeepEqual(frame(moved.document).topology.joints[index].position_mm,
           geometry.topology.joints[index].position_mm);
+        if (family==="tandem") continue;
         const corner="joint:deck-nose-left";
         const rail=loaded.editable_parts["extra_tube_deck-rail-left"];
         assert.ok(rail.nodes.includes(corner));

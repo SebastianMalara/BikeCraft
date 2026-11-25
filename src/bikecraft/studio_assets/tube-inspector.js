@@ -155,7 +155,6 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     active = pinned = null;
     card.hidden = true;
     card.classList.remove("pinned");
-    finishSelection();
     card.dispatchEvent(new Event("tube-selected"));
   }
   function show(id, row, state = "") {
@@ -326,10 +325,11 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (event.key === "Escape") {
       const el = [...drawing.querySelectorAll(selector)].find(e => member(e) === active);
       close();
+      finishSelection();
       el?.focus();
     }
   });
-  button.addEventListener("click",() => { const id = active; close(); edit(id); });
+  button.addEventListener("click",() => { const id = active; close(); finishSelection(); edit(id); });
   function refresh() {
     const selected = drawing.dataset.componentSelection;
     components.decorate(drawing);
