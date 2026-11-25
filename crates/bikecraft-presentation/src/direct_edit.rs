@@ -467,6 +467,9 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
     let view = input["view"].as_str().unwrap_or("side");
     let id = input["node"].as_str().unwrap_or("");
+    if id.starts_with("component/") {
+        return super::component_edit::change(input, resources);
+    }
     let target: [f64; 2] = serde_json::from_value(input["target"].clone())
         .map_err(|_| CoreError::validation("Invalid node position"))?;
     let base = solve_drawing(doc, resources)?;

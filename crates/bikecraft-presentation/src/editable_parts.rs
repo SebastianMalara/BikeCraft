@@ -258,6 +258,10 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
                     keys,
                     context,
                 );
+                parts[id]["component"] = json!(true);
+                for row in parts[id]["primary"].as_array_mut().unwrap() {
+                    row["control"] = json!(format!("{prefix}{}", row["key"].as_str().unwrap()));
+                }
             }
         };
     add(
@@ -307,7 +311,7 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
         "seating",
         "seating-",
         &doc["seating"],
-        &["saddle_fore_aft_mm", "saddle_tilt_deg", "saddle_length_mm"],
+        &["saddle_fore_aft_mm", "exposed_length_mm", "saddle_tilt_deg"],
         &["saddle_height"],
     );
     add(
@@ -356,7 +360,11 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
                 "brakes",
                 &format!("brake-{side}-"),
                 brake,
-                &["rotor_diameter_mm", "caliper_angle_deg"],
+                &[
+                    "rotor_diameter_mm",
+                    "caliper_angle_deg",
+                    "rotor_thickness_mm",
+                ],
                 &["rotor_inset"],
             );
         }
@@ -365,7 +373,11 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             "accessories",
             "fender-",
             &doc["fenders"][side],
-            &["gap_mm", "inner_width_mm"],
+            if doc["fenders"][side]["fixed_inner_radius_mm"].is_number() {
+                &["fixed_inner_radius_mm", "inner_width_mm", "sweep_deg"]
+            } else {
+                &["gap_mm", "inner_width_mm", "sweep_deg"]
+            },
             &["tire_clearance"],
         );
     }
@@ -393,7 +405,11 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             "drivetrain",
             &format!("{id}-"),
             &drive[format!("{side}_derailleur")],
-            &["pitch_gap_mm", "cage_length_mm"],
+            if side == "front" {
+                &["mount_height_mm", "pitch_gap_mm", "cage_length_mm"]
+            } else {
+                &["pitch_gap_mm", "cage_length_mm"]
+            },
             &["chainline"],
         );
     }
@@ -410,7 +426,7 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             "rack",
             &doc["rack"],
             "rack-",
-            &["deck_height_mm", "deck_length_mm", "deck_width_mm"][..],
+            &["deck_height_mm", "deck_offset_mm", "deck_length_mm"][..],
         ),
         (
             "pump",
@@ -422,25 +438,25 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             "frame_bag",
             &doc["cargo"]["frame_bag"],
             "frame-bag-",
-            &["width_mm", "gap_mm"],
+            &["offset_x_mm", "offset_z_mm", "width_mm"],
         ),
         (
             "rack_load",
             &doc["cargo"]["rack_load"],
             "rack-load-",
-            &["length_mm", "width_mm", "height_mm"],
+            &["length_mm", "height_mm", "width_mm"],
         ),
         (
             "pannier_left",
             &doc["cargo"]["pannier_left"],
             "pannier-left-",
-            &["length_mm", "width_mm", "height_mm"],
+            &["length_mm", "height_mm", "width_mm"],
         ),
         (
             "pannier_right",
             &doc["cargo"]["pannier_right"],
             "pannier-right-",
-            &["length_mm", "width_mm", "height_mm"],
+            &["length_mm", "height_mm", "width_mm"],
         ),
     ] {
         add(id, "accessories", prefix, source, keys, &["clearance"]);
@@ -477,6 +493,14 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             );
         }
     }
+    add(
+        "rider",
+        "rider",
+        "rider-avatar-",
+        &doc["rider"],
+        &["torso_deg", "torso_mm", "hip_z_mm"],
+        &["hand_position"],
+    );
     for side in ["left", "right"] {
         add(
             &format!("shoe_{side}"),
@@ -487,16 +511,28 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
             &["toe_clearance"],
         );
     }
-    if let Some(cog) = drive["selected_cog"]
-        .as_u64()
-        .and_then(|i| drive["cassette"].get(i as usize))
-    {
-        parts["cassette"] = part(
-            "drivetrain",
-            "drivetrain-line-cassette",
-            cog,
-            &["teeth", "chainline_mm"],
-            &["chainline"],
-        );
+    for (kind, group) in [("chainring", "chainrings"), ("cassette", "cassette")] {
+        for (index, gear) in drive[group].as_array().into_iter().flatten().enumerate() {
+            add(
+                &format!("{kind}:{index}"),
+                "drivetrain",
+                &format!("drivetrain-{group}-{index}-"),
+                gear,
+                &["teeth", "chainline_mm", "thickness_mm"],
+                &["chainline"],
+            );
+        }
+    }
+    for (part_id, key) in [
+        ("headset", "spacer_stack_mm"),
+        ("headset", "upper_headset_stack_mm"),
+        ("stem", "spacer_stack_mm"),
+    ] {
+        if let Some(value) = front[key].as_f64() {
+            parts[part_id]["primary"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"key":key,"value":value,"control":format!("front-end-{key}")}));
+        }
     }
 }

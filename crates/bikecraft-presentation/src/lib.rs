@@ -3,6 +3,7 @@ mod annotations;
 mod appearance;
 mod cable_drawing;
 pub mod comparison;
+pub mod component_edit;
 pub mod construction;
 pub mod direct_edit;
 mod editable_parts;
@@ -1985,10 +1986,11 @@ fn preview_inner(
         preview["special_frame"] = resolved;
         // The family SVG replaces the reference drawing in this document format.
         preview["drawing_nodes"] = json!({});
-        preview["editable_parts"] = json!({});
+
         preview["drawing"] = Value::Null;
         preview["metrics"] = metrics;
         preview["reference_frame_controls"] = json!(true);
+        component_edit::special_parts(&mut preview);
         return Ok(preview);
     }
     let SolvedDrawing {
@@ -2122,6 +2124,13 @@ fn preview_inner(
         mark.origin = pose.place(mark.origin);
         mark.tangent = pose.place(mark.tangent);
     }
+    let rider = if view == "side" && doc["rider"].is_object() {
+        Some(bikecraft_core::rider_study(
+            &doc, None, None, None, resources,
+        )?)
+    } else {
+        None
+    };
     let geometry = pose.geometry(geometry);
     let draw = |style: Style| {
         let mut layer = if view == "side" {
@@ -2134,6 +2143,9 @@ fn preview_inner(
         } else {
             annotations::Layer::default()
         };
+        if let Some(report) = &rider {
+            component_edit::draw_rider(&mut layer, report, pose);
+        }
         if style.interactive() {
             // A free joint need not have incident tubes yet. It must still be
             // visible on first fit, even outside the extent of the material.
@@ -2217,6 +2229,13 @@ fn preview_inner(
     }
     result["ground_controls"] =
         bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
+    if let Some(report) = &rider {
+        if let Some(shoulder) = component_edit::rider_point(&report["pose"]["shoulder_xz_mm"], pose)
+        {
+            result["rider_shoulder"] = json!(shoulder);
+        }
+    }
+    component_edit::handles(&mut result, view);
     result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)

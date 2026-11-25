@@ -109,6 +109,7 @@ async function preview({operation, payload, documentJson, view, resultOnly}, id)
   if (operation === "studio.calibrate_photo") return unwrap(engine.calibrate_photo(JSON.stringify(payload)));
   let {document} = payload;
   if (operation === "studio.tube_bend") return unwrap(engine.tube_bend(JSON.stringify({...payload, view})));
+  if (operation === "studio.component_edit") return unwrap(engine.component_edit(JSON.stringify({...payload, view})));
   if (operation === "studio.move_node") return unwrap(engine.move_node(JSON.stringify({...payload, view})));
   if (operation === "studio.sheet") return unwrap(engine.sheet(JSON.stringify({...payload, view})));
   if (operation) {
