@@ -777,7 +777,7 @@ function openCargo(family, variant, apply) {
   cargoFields.show(family.cargo_presets?family:null,variant);
   stationFields.show(family.launch_fields?family:null,variant);
   $("#launch-cargo-cad").hidden=!family.cargo_presets;
-  (family.launch_fields?$("#station-fields > div:not([hidden]) input"):$("#front-cargo-fields select")).focus();
+  (family.launch_fields?$("#station-fields > fieldset:not([hidden]) input"):$("#front-cargo-fields select")).focus();
 }
 cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   event.preventDefault();

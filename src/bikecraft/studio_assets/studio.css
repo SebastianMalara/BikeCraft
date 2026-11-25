@@ -1178,6 +1178,7 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 #panel-project[open] > summary small { display: none; }
 
 #front-cargo-dialog { width: min(420px, calc(100vw - 24px)); }
+.front-cargo-form .station-dimensions { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .front-cargo-form { max-width: 420px; margin-inline: auto; }
 .front-cargo-form > label { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
 .front-cargo-form .diagram-part { stroke-width: .8; }

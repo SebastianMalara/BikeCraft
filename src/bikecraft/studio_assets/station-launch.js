@@ -94,12 +94,16 @@ export function bindStationLaunch(root,preview){
   return {
     show(f,v,values){
       root.hidden=!f;
-      if(!f){active=null;return;}
+      if(!f){
+        for(const {host} of forms.values()) host.disabled=true;
+        active=null;return;
+      }
       if(!forms.has(f.id)){
-        const host=document.createElement('div');host.id=root.id+'-'+f.id;root.append(host);
+        const host=document.createElement('fieldset');host.id=root.id+'-'+f.id;
+        host.className='station-dimensions';root.append(host);
         forms.set(f.id,{host,form:mount(host,f,preview)});
       }
-      for(const [id,{host}] of forms)host.hidden=id!==f.id;
+      for(const [id,{host}] of forms){host.hidden=id!==f.id;host.disabled=host.hidden;}
       const next=forms.get(f.id).form;
       if(active!==next||variant!==v||values)next.show(v,values);
       active=next;variant=v;
