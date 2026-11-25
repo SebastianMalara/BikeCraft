@@ -1372,6 +1372,7 @@ async function exerciseAnalysisEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
 
   await page.locator('#ground-metrics summary').press('Enter');
+  await page.locator('#view-more').press('Enter');
   await page.getByRole('button',{name:'Study lean clearance'}).press('Enter');
   const lean = page.getByRole('dialog',{name:'Lean angle and ground clearance'});
   await lean.getByRole('spinbutton',{name:'Lean angle (°)'}).fill('20.5');
@@ -3914,6 +3915,7 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   assert.ok(Math.abs(updated.ground_controls.reach - 403) < 1e-6);
   await activate(page.getByRole('button',{name:'Vai al disegno'}));
   assert.equal(await focused(drawing),true);
+  await activate(page.locator('#view-more'));
   await activate(page.getByRole('button',{name:'Torna all’editor'}));
   assert.equal(await focused(reach),true);
   assert.equal(await reach.inputValue(),'403');
@@ -3970,6 +3972,7 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   assert.match(svg.suggestedFilename(),/\.svg$/);
   await activate(exportDialog.getByRole('button',{name:'Chiudi',exact:true}));
   await exportDialog.waitFor({state:'hidden'});
+  await activate(page.locator('#view-more'));
   await activate(page.getByRole('button',{name:'Torna all’editor'}));
   assert.equal(await focused(height),true);
 
