@@ -2,6 +2,104 @@
 
 Commit del prodotto `dce3f4cb5bbc6e55dfcbafb5195aacbe1adfeab7`, albero `6706171e6ad4df6b66fada01c411afc2b3b27a91`, derivato da `release/1.0` a `5fd9eaa`. Il ramo locale `review/bikecraft-1.0.0-candidata` identifica il commit su cui sono passate tutte le prove di accettazione. Il commit successivo del ramo di lavoro aggiunge questo rapporto. Il pacchetto locale raccoglie schermate, GIF, log e comandi per aprire le due edizioni. [Indice di revisione](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/indice.md)
 
+## Fase 1 · Online con ruote a terra · 25 novembre 2026
+
+**Esito della fase 1.** Entrambi i dry-run Online e gli otto smoke dedicati sono verdi. Il gate generale è rosso nello smoke del worker. La diagnosi e le prove successive sono riportate sotto.
+
+La revisione in prova è `bfe97213104da1e064589ef036f39dcaa15a772f`, albero `4509629e72c8aee045b23ea479b29cb2115d52d8`. Riunisce l’informativa approvata, le attribuzioni del catalogo e la posa comune di solver, disegno ed esportazioni. Il ramo di lavoro ha raggiunto `release/1.0` con `git merge --ff-only release/1.0`. La prova generale della revisione precedente è stata interrotta al cambio di commit.
+
+| Gate Online | Durata | Evidenza |
+| --- | ---: | --- |
+| Ordinaria | 81,14 s | Build `b1b09f2e341e26e46fad`, informativa provvisoria. |
+| Informativa definitiva | 38,88 s | Build `151ec52f6d2bd0c879e8`, informativa 1.0 completa, aggiornata e in vigore il 25 novembre 2026. |
+
+Entrambe le esecuzioni hanno superato 43 test, i quattro smoke browser, la parità su 406 risposte e il dry-run di Wrangler. Il controllo di pubblicazione ha verificato l’inventario di 137 file e gli SHA-256. La porta 39880 serve la seconda build con un processo indipendente. Il server ha annunciato l’ascolto alle 11:21:14 CET, circa 0,10 s dopo l’uscita del dry-run finale secondo i timestamp dei log. Via HTTP sono stati confrontati il manifest e tutti i 135 file servibili. [Anteprima locale](http://127.0.0.1:39880/) · [Informativa italiana](http://127.0.0.1:39880/privacy.html?lang=it) · [Log dei dry-run e verifica HTTP](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove)
+
+### Apertura e trascinamento
+
+Playwright ha riaperto il JSON della segnalazione nella build servita sulla porta 39880. Studio segnala un’inclinazione di 2,5° e un drop a terra di 103,9 mm. Nei 15 fotogrammi del trascinamento dell’asse posteriore i punti inferiori delle gomme coincidono. La linea di contatto si sposta sullo schermo di meno di 0,001 px. Al rilascio il drop è 45,4 mm. [Apertura su desktop](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/posa/1728-progetto.png) · [Apertura su telefono](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/posa/390-progetto.png) · [GIF del gesto](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/posa/trascinamento-asse.gif) · [Coordinate dei fotogrammi](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/posa/contatti.json)
+
+### Otto smoke sul bundle definitivo
+
+La serie completa ha impiegato 205,97 s. Ogni smoke ha interrogato la porta 39880. [Log, schermate e audit](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/online)
+
+| Smoke | Esito | Durata |
+| --- | --- | ---: |
+| Schede telaio | Superato | 23,61 s |
+| Schede componenti montati | Superato | 27,94 s |
+| Schede equipaggiamento | Superato | 21,47 s |
+| Modifica diretta | Superato su desktop e telefono, inclusi trascinamento e ruote di raggio diverso | 34,04 s |
+| Passaggio cavi | Superato su desktop e telefono | 23,96 s |
+| SolidCraft web | Superato il percorso previsto su Online. Il JSON si scarica, le istruzioni rimandano alla Self-hosted e i comandi CAD sono nascosti. Zero richieste esterne. | 1,26 s |
+| Accessibilità | Zero violazioni axe sui 60 stati esaminati | 59,39 s |
+| Lingue | Superate le sei lingue, la selezione al primo avvio e la persistenza della preferenza | 14,19 s |
+
+### Caricamento del WASM
+
+Tre contesti Chromium puliti a 1650 × 962, ciascuno seguito da un reload, sull’host locale senza limitazioni artificiali. La misura iniziale ha impiegato 8,82 s. La seconda serie, di 8,26 s, aggiunge i tempi della richiesta WASM partita dal worker. I valori in tabella sono le mediane della seconda serie. Il trasferimento WASM va dall’invio della richiesta alla fine della risposta. La colonna del disegno misura il tempo dalla navigazione alla prima vista SVG.
+
+| Cache | TTFB | FCP | LCP | CLS | Trasferimento WASM | Disegno visibile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fredda | 2,6 ms | 60 ms | 184 ms | 0,014 | 6,8 ms | 293 ms |
+| Reload | 1,6 ms | 28 ms | 140 ms | 0,014 | 6,1 ms | 244 ms |
+
+Il motore pesa 5.987.179 byte, 90.988 in più rispetto a `dce3f4c`. Il caricamento iniziale richiede 104 risposte e 9.158.170 byte, con 101.509 byte in più a parità di richieste. Nella misura locale precedente il disegno appariva in 341 ms a freddo e 285 ms al reload. Il riferimento storico della readiness era rispettivamente 1,21 s e 0,59 s. Il WASM PDF resta su richiesta. Sono misure locali sul bundle non compresso. [Campioni, traccia CDP e albero di accessibilità](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove) · [Misure di riferimento](../deploy/online-1.0-readiness.md)
+
+### Gate generale e diagnosi
+
+`./scripts/verify-local.sh --browser-first` si è fermato dopo 483,48 s nello smoke di recupero del worker. Formattazione, Clippy, test e build Rust, WASM e gli smoke browser fino al disegno separato erano passati. Il recupero dopo un 404 e dopo una versione incompatibile è passato. Lo scenario `revisionAndInterruption` si è fermato alla [riga 182 dello smoke](../../scripts/studio_worker_recovery.cjs#L182). La ripetizione isolata sul medesimo SHA ha restituito gli stessi due numeri in 2,86 s.
+
+Il campo di Studio esprime il reach nella posa a terra. Lo smoke prende il valore visibile, aggiunge 2 mm e lo confronta con `controls.reach`, il parametro di costruzione. Nel browser, dopo il rilascio della risposta più recente, il campo mostra **396,1 mm**, `ground_controls.reach` vale **396,1000000000001 mm** e `controls.reach` vale **392,03716213773174 mm**, come il JSON. Il successivo rilascio della risposta superata lascia invariati tutti e tre i valori. Lo smoke predatava il cambio di riferimento e conserva l’asserzione precedente. Il gate rimane rosso. [Contratto delle quote a terra](../specs/ground-metrics.md) · [Valori letti dal browser](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove/diagnosi-worker.log) · [Log ufficiale](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove/general.log)
+
+Per localizzare anche le asserzioni successive, una copia diagnostica del runner ha eseguito separatamente gli otto scenari, con le stesse asserzioni. Tre scenari passano. `offlineEditing` confronta il reach di costruzione del JSON (**394,0450041724756 mm**) con quello inserito a terra (**398,1 mm**) alla [riga 266](../../scripts/studio_worker_recovery.cjs#L266). Gli altri tre scenari di riapertura attendono esattamente «Progetto aperto.» alla [riga 341](../../scripts/studio_worker_recovery.cjs#L341). Alla scadenza la nuova anteprima è già arrivata e il messaggio include la posa e l’inclinazione, rispettivamente −0,1°, +0,4° e −0,7°. Tutte e tre le attese si sono ripetute a 30 s. Non sono timeout isolati sotto carico. [Ripetizione e testo osservato](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove/scenari-ripetuti.log)
+
+I comandi rimasti dopo l’arresto sono stati eseguiti sullo stesso worktree pulito, nello stesso ordine e con le opzioni del gate ufficiale. Transazioni, condivisione cifrata e archivi condivisi e pubblici sono passati. La parità WASM è passata su **955 casi e 299 anteprime** in 45,08 s. Il marcatore ufficiale `PASSED` è assente.
+
+| Prova generale completata separatamente | Esito | Tempo reale |
+| --- | --- | ---: |
+| Python 3.11.13 | 2.285 superati, 346 saltati, 14 sottotest superati | 420,03 s |
+| Python 3.12.13 con integrazione Rust | 2.408 superati, 223 saltati, 14 sottotest superati | 475,81 s |
+| Benchmark Rust | Completate le 100 iterazioni | 2,09 s |
+
+La ripetizione del worker e i controlli successivi hanno richiesto complessivamente 963,15 s. [Log delle prove successive](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.0-revisione/bfe9721/prove/complementi)
+
+### Ambiente e comandi della fase 1
+
+macOS arm64, Rust 1.93.0, wasm-bindgen 0.2.106, Python 3.11.13 e 3.12.13, Node 22.23.4, Playwright 1.62.1, Chromium 151.0.7922.34 e Wrangler 4.168.0. SolidCraft CLI e MCP hanno riportato 0.48.1, il server MCP ha riportato il commit `e5bc9288aab2f6f1d8661afc6d9702d75a6e171e`. Il generale ha usato la sua porta privata 39773. Il server Self-hosted di prova sulla porta 39881 è quello della revisione precedente. Il gate di pacchetto e la suite CAD completa attendono la fase 2.
+
+```sh
+cd /Volumes/Workspace/Repos/BikeCraft-e1ae55d8
+source build/review/env.sh
+candidate=bfe97213104da1e064589ef036f39dcaa15a772f
+"$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$candidate"
+"$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$candidate" --privacy-final
+bash build/review/smokes.sh online http://127.0.0.1:39880 bfe9721
+node build/review/bfe9721/perf.cjs bfe9721-wasm http://127.0.0.1:39880/
+(cd build/review/general && ./scripts/verify-local.sh --browser-first)
+bash build/review/bfe9721/complementi.sh
+```
+
+### Pubblicazione Online dopo il via libera
+
+Il checkout di prova `build/review/general` è disponibile con HEAD staccato sul commit verificato. Il comando locale accetta qualunque ramo o HEAD staccato, controlla che HEAD coincida con `--expect-commit` e richiede un albero pulito, inclusi i file non tracciati e non ignorati. Non richiede il passaggio su `main`, un push su `origin` o un tag. Il vincolo su `main` riguarda il workflow GitHub Actions opzionale. [Procedura locale e workflow](../deploy/online.md#rilascio)
+
+Impostare nella shell del coordinatore `CLOUDFLARE_TOKEN_FILE` al percorso assoluto del file privato del token e `CLOUDFLARE_ACCOUNT_ID` all’ID dell’account del Worker. Il blocco conserva l’ID prima di caricare l’ambiente di test, che rimuove le credenziali Cloudflare. I dry-run hanno eseguito Wrangler senza autenticazione. Con l’autorizzazione alla pubblicazione, il comando seguente ricostruisce e verifica la candidata, imposta le date della privacy al giorno UTC del rilascio, pubblica e verifica il sito live.
+
+```sh
+(
+  set -e
+  token_file="${CLOUDFLARE_TOKEN_FILE:?Impostare il percorso del file privato del token}"
+  account_id="${CLOUDFLARE_ACCOUNT_ID:?Impostare l’ID account del Worker}"
+  cd /Volumes/Workspace/Repos/BikeCraft-e1ae55d8
+  source build/review/env.sh
+  cd build/review/general
+  "$BIKECRAFT_PY312" scripts/release_online.py \
+    --privacy-final \
+    --expect-commit bfe97213104da1e064589ef036f39dcaa15a772f \
+    --token-file "$token_file" --account-id "$account_id"
+)
+```
+
 ## Ambiente e comandi
 
 macOS arm64, Darwin 25.6.0. Rust e Cargo 1.93.0, wasm-bindgen 0.2.106, Python 3.11.13 e 3.12.13, Node 22.23.4, Playwright 1.62.1, Chromium 151.0.7922.34, Chrome 158.0.8127.38 per lo zoom. Wrangler 4.168.0, Docker 29.8.2, Compose 5.5.0 e Buildx 0.37.2. Il tool MCP `solidcraft.version` ha restituito 0.48.1, commit `e5bc9288aab2f6f1d8661afc6d9702d75a6e171e`, modalità headless. La CLI installata ha restituito `solidcraft-cli 0.48.1`, SHA-256 `391d9125f9f7f8b0e7c6d1a11b9788285efbf65a0ff8ae030809a9d7071852ab`. Entrambe le versioni sono state interrogate prima delle serie.
