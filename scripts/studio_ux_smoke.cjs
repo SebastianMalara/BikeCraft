@@ -7322,7 +7322,7 @@ async function exerciseDrawingToolsEnglish(page) {
   const fixture = path.resolve(__dirname,'../tests/fixtures/core_contract/v1/road.json');
   const initial = await editAndReadPreview(page,()=>page.locator('#file').setInputFiles(fixture));
   const parts = page.locator('#drawing-parts');
-  await parts.getByText('Parti visibili',{exact:true}).press('Enter');
+  await parts.locator(':scope > summary').press('Enter');
   await parts.getByRole('checkbox',{name:'Tubo sterzo',exact:true}).press('Space');
   await parts.getByLabel('Dettaglio anteriore',{exact:true}).selectOption('tire');
   const svg = page.locator('#drawing > svg');

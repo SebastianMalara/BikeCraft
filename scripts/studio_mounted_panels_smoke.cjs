@@ -188,20 +188,54 @@ async function verifyHeaderLayout(browser, url, directory) {
   const moreLabels = {it:'Altro', en:'More', de:'Mehr', es:'Más', fr:'Plus', pt:'Mais'};
   for (const [locale, moreLabel] of Object.entries(moreLabels)) {
     for (const [width,height] of [[1366,768],[390,844]]) {
-      const page = await browser.newPage({locale, viewport:{width,height}, deviceScaleFactor:width === 390 ? 5 : 2});
+      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width === 390, deviceScaleFactor:width === 390 ? 5 : 2});
       page.on('dialog', dialog => dialog.accept());
       const shot = state => page.screenshot({path:path.join(directory,`header-${locale}-${width}-${state}.png`)});
+      async function checkFlyout(tool) {
+        await page.waitForFunction(selector => {
+          const menu = document.querySelector(selector + '[open] > .drawing-tool-content');
+          if (!menu) return false;
+          const box = menu.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= innerHeight + 1 && box.left >= 0 && box.right <= innerWidth
+            && menu.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+        }, tool);
+      }
+      async function checkDrawing(state) {
+        await page.evaluate(async () => {
+          window.scrollTo(0, 0);
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        const result = await page.locator('#drawing > svg').evaluate(svg => {
+          const bounds = svg.getBoundingClientRect();
+          const hint = document.querySelector('#drawing-gestures').getBoundingClientRect();
+          const notice = document.querySelector('#static-demo-banner')?.getBoundingClientRect();
+          return {
+            visible: Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0),
+            clear: svg.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
+              (Math.max(0, bounds.top) + Math.min(bounds.bottom, innerHeight)) / 2)),
+            hintClear: hint.height > 0 && hint.bottom <= bounds.top + 1,
+            noticeClear: !notice || notice.top >= bounds.bottom - 1,
+            cards: document.querySelectorAll('.inspector-section[open]').length,
+          };
+        });
+        assert.equal(result.cards, 0);
+        assert.ok(result.visible >= height * (width === 1366 ? 0.6 : 1/3)
+          && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
+        await shot(state);
+        console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);
+      }
       async function check(state) {
         await page.evaluate(() => window.scrollTo(0,0));
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const geometry = await page.evaluate(() => {
           const bar = document.querySelector('.inspector').getBoundingClientRect();
           const card = document.querySelector('#panel-drivetrain').getBoundingClientRect();
-          const controls = [...document.querySelectorAll('.board-header button')].filter(el => el.checkVisibility());
+          const controls = [...document.querySelectorAll('.board-header button, .drawing-tool-buttons > details > summary')].filter(el => el.checkVisibility());
           const bounds = controls.map(el => el.getBoundingClientRect());
           const control = document.querySelector('#open-drawing-export');
           const rect = control.getBoundingClientRect();
-          return {gap:card.top-bar.bottom, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
+          return {exportTop:rect.top, gap:card.top-bar.bottom, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
             exportHit:control.contains(document.elementFromPoint(rect.left + rect.width/2,rect.top + rect.height/2)),
             overflow:document.documentElement.scrollWidth-innerWidth};
         });
@@ -213,7 +247,7 @@ async function verifyHeaderLayout(browser, url, directory) {
       try {
         await page.goto(url);
         await page.locator('#save:enabled').waitFor();
-        if (await page.locator('#static-demo-banner').isVisible()) await page.locator('#static-demo-banner button').press('Enter');
+        await checkDrawing('first-visit');
         await page.locator('#panel-drivetrain > summary').press('Enter');
         await page.locator('#drive-grid > summary').press('Space');
         await check('clean');
@@ -227,6 +261,23 @@ async function verifyHeaderLayout(browser, url, directory) {
         await page.locator('#project-state:visible').waitFor();
         await page.locator('#review-project-checks:visible').waitFor();
         await check('review-dirty');
+        const summary = page.locator('#panel-drivetrain > summary');
+        await summary.press('Escape');
+        await checkDrawing('review-dirty-canvas');
+        const camera = page.locator('#drawing-view-tools > summary');
+        const parts = page.locator('#drawing-parts > summary');
+        await camera.press('Enter');
+        await page.locator('#drawing-zoom-in:visible').waitFor();
+        await checkFlyout('#drawing-view-tools');
+        await shot('camera');
+        await parts.press('Space');
+        assert.equal(await page.locator('#drawing-view-tools').evaluate(el => el.open), false);
+        await page.locator('#drawing-parts-frame:visible').waitFor();
+        await checkFlyout('#drawing-parts');
+        await shot('parts');
+        await page.locator('#drawing-parts-frame').press('Escape');
+        assert.ok(await parts.evaluate(el => el === document.activeElement && !el.parentElement.open));
+        await summary.press('Enter');
         // Stress a multiline localized notice while the same card remains open.
         const lines = await page.locator('#status').evaluate(n => {
           n.textContent = (n.textContent + ' ').repeat(16);

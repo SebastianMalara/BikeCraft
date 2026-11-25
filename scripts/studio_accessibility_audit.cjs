@@ -100,6 +100,12 @@ async function main() {
         && !document.querySelector('#save').disabled,fixtureName);
       await page.getByRole('status').filter({hasText:'Progetto aperto.'}).first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      for (const id of ['drawing-view-tools', 'drawing-parts']) {
+        const summary = page.locator('#' + id + ' > summary');
+        await summary.press('Enter');
+        await record(id);
+        await summary.press('Escape');
+      }
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         await page.locator(`[data-for="${field}"]:visible`).focus();
