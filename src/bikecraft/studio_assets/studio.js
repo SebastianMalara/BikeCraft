@@ -2929,6 +2929,15 @@ for (const [group, entries] of groups) {
     } else {
       field.append(control);
     }
+    if (tubeFields.has(key)) {
+      const link = document.createElement("a");
+      link.id = control.id + "-source";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.hidden = true;
+      field.append(link);
+      control.setAttribute("aria-describedby", link.id);
+    }
     if (key === "head_upper_od") {
       field.classList.add("wide");
       const help = document.createElement("small");
@@ -3747,6 +3756,15 @@ function syncGeometry(spec, wheels) {
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
       input.value = tubeFields.has(key) ? spec[key].code : spec[key];
+      if (tubeFields.has(key)) {
+        const option = input.selectedOptions[0];
+        const link = document.getElementById(input.id + "-source");
+        link.hidden = !option?.dataset.sourceUrl;
+        if (!link.hidden) {
+          link.href = option.dataset.sourceUrl;
+          bindMessage(link, "catalog.sourcePage", {source:option.dataset.sourceTitle, page:option.dataset.sourcePage});
+        }
+      }
       input.disabled = locked || customized;
       continue;
     }
@@ -5553,9 +5571,17 @@ function loadProjectOptions(bootstrap) {
     newPreset.add(option);
     bcadPreset.add(importOption);
   }
+  const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
   for (const field of tubeFields) {
     for (const tube of bootstrap.tubes) {
-      inputs.get(field).add(new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code));
+      const option = new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code);
+      const source = sources.get(tube.source_id);
+      if (source?.url?.startsWith("https://")) {
+        const url = new URL(source.url);
+        url.hash = "page=" + tube.source_page;
+        Object.assign(option.dataset, {sourceTitle:source.title, sourceUrl:url.href, sourcePage:tube.source_page});
+      }
+      inputs.get(field).add(option);
     }
   }
 }

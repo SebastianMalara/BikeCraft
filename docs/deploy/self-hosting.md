@@ -276,7 +276,7 @@ all’inventario delle licenze in `docs/deploy/licenses.md`.
 
 ### Pubblicazione manuale dopo l’apertura del repository
 
-Riservata al titolare, dopo la conferma dei diritti e della visibilità di
+Riservata al titolare, dopo la verifica della visibilità di
 repository **e package GHCR**. Verificare SHA256SUMS nel percorso di release
 con `shasum -a 256 -c SHA256SUMS`. Il tag Git approvato deve puntare al
 commit integrale del manifest. Rendere il tar dei sorgenti disponibile nella release prima di distribuire le immagini. Indicare il collegamento alla release nella descrizione del package GHCR. Pubblicare le **immagini già provate**, senza

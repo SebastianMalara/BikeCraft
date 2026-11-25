@@ -36,4 +36,4 @@ Inventario generato con `cargo metadata --offline --format-version 1` dal `Cargo
 | wasm-bindgen-macro-support | 0.2.106 | MIT OR Apache-2.0 |
 | wasm-bindgen-shared | 0.2.106 | MIT OR Apache-2.0 |
 
-La licenza del codice BikeCraft non è ancora stata definita: nel repository non è presente un file `LICENSE` e il README richiede esplicitamente di definirla prima di una distribuzione open source. I crate locali non sono destinati alla pubblicazione finché questa decisione non viene presa. Le licenze delle dipendenze non determinano la licenza del progetto né i diritti sugli asset e sulle fonti di terzi.
+I contributi originali di BikeCraft sono distribuiti con licenza MIT OR Apache-2.0. Per le condizioni delle dipendenze, degli asset e delle fonti di terzi si veda l’[inventario delle licenze](../deploy/licenses.md).

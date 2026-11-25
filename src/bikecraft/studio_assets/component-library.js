@@ -188,6 +188,20 @@ function showValue(value, path) {
   return String(value);
 }
 
+function sourceLink(reference, title) {
+  let url;
+  try { url = new URL(reference); } catch {}
+  if (url?.protocol !== "https:" || url.username || url.password) {
+    return document.createTextNode(title || reference);
+  }
+  const link = document.createElement("a");
+  link.href = url.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = title || url.hostname;
+  return link;
+}
+
 function reviewRow(path, description, evidence) {
   const row = document.createElement("div");
   const label = document.createElement("dt");
@@ -347,11 +361,7 @@ function bindVendorReferences(reload) {
       row.source_ids.forEach((id,index) => {
         const source = sourceById.get(id); if (!source) return;
         if (index) sources.append(document.createTextNode(" · "));
-        let url;
-        try { url = new URL(source.url); } catch {}
-        if (url?.protocol === "https:" && url.hostname && !url.username && !url.password) {
-          const link = document.createElement("a"); link.href = url.href; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = source.title; sources.append(link);
-        } else sources.append(document.createTextNode(source.title));
+        sources.append(sourceLink(source.url, source.title));
       });
       item.append(heading,quality,dimensions,sources); list.append(item);
     }
@@ -511,6 +521,14 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       ? [displayName(choice.preset, choice.personal), text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)}),
         text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
       : text("library.noMatches");
+    const references = new Set(Object.values(choice?.preset.evidence ?? {}).map(item => item.reference).filter(Boolean));
+    if (references.size) {
+      note.append(document.createElement("br"), text("vendor.sources") + " ");
+      [...references].forEach((reference, index) => {
+        if (index) note.append(" · ");
+        note.append(sourceLink(reference));
+      });
+    }
     const binding = bindings.get(slot.value);
     byId("library-save-target").textContent = (family.value === "battery" || family.value === "power_housing")
       ? text("library.battery.studyTarget") : text("library.saveTarget", {destination:slotName(slot.value)});

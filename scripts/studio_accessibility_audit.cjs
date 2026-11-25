@@ -59,6 +59,12 @@ async function main() {
         await record(name + '-card');
         await summary.press('Enter');
       }
+      await page.locator('#panel-project > summary').press('Enter');
+      await open('#open-component-library','#component-library');
+      await page.locator('#catalog-attribution > summary').press('Enter');
+      await record('catalog-attribution');
+      await close('#component-library');
+      await page.keyboard.press('Escape');
       for (const name of ['topology','tubes','seat-stays','chain-stays']) {
         const header = page.locator('#panel-' + name + ' > summary');
         await header.press('Enter');
