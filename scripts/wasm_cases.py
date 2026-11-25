@@ -53,6 +53,14 @@ def main():
     for model in ('road', 'gravel'):
         for op in ('frame.solve', 'frame.interfaces'):
             add(f'{model}-ground-{op}', op, {'document': documents[model], 'space':'ground'})
+    locked_albarda = json.loads((ROOT / 'examples/albarda-custom-assembly.json').read_text())
+    locked_albarda['frame']['constraints'] = {'locked_fields':['reach']}
+    for stack in (605, 607.4):
+        add(f'ground-locked-reach-stack-{stack}', 'project.geometry', {
+            'document':locked_albarda, 'mode':'reach_stack', 'values':{'reach':382, 'stack':600},
+            'ground_targets':{'stack':stack}})
+    add('ground-locked-reach-explicit-refusal', 'project.geometry', {
+        'document':locked_albarda, 'changes':{'reach':382}, 'ground_targets':{'reach':383}})
     add('special-catalog', 'project.special_frame.catalog', {})
     for family in SPECIAL_CATALOG['families']:
         if not family['apply']:

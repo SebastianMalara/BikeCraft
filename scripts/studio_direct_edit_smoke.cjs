@@ -309,6 +309,72 @@ async function run(browser,width,height) {
     const mixed=(await snapshot(page)).ground_points;
     assert.ok(Math.abs(mixed.front_axle[2]-mixed.rear_axle[2]-20)<1e-7);
     await shot("ruote-di-raggio-diverso");
+    // The historical drawing has construction reach 382 mm and a different
+    // ground reach. Exercise the actual lock button, the field and both gestures.
+    const historical=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/albarda-custom-assembly.json")));
+    await open(historical);
+    const geometryPanel=page.locator("#panel-geometry > summary");
+    await geometryPanel.press("Enter");
+    await next(()=>page.locator('[data-lock-field="reach"]').press("Enter"));
+    const pinned=(await snapshot(page)).ground_controls.reach;
+    const keepReach=async()=>{
+      const current=await snapshot(page);
+      assert.deepEqual(current.document.frame.constraints.locked_fields,["reach"]);
+      assert.ok(Math.abs(current.ground_controls.reach-pinned)<1e-7);
+      return current;
+    };
+    const stack=page.locator("#field-stack");
+    for(const value of [605,607.4]){
+      await next(async()=>{await stack.fill(String(value));await stack.press("Tab");});
+      const current=await keepReach();
+      assert.ok(Math.abs(current.ground_controls.stack-value)<1e-7);
+      assert.equal(Number(await stack.inputValue()),value);
+      await shot("albarda-stack-"+value);
+    }
+    const [file]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
+    const stored=JSON.parse(await fs.readFile(await file.path(),"utf8"));
+    await open(stored);
+    const reopened=await keepReach();
+    assert.deepEqual(reopened.document,stored);
+    assert.ok(Math.abs(reopened.ground_controls.stack-607.4)<1e-7);
+    await shot("albarda-riaperta");
+    if(await geometryPanel.locator("..").getAttribute("open")!==null) await geometryPanel.press("Enter");
+    await drag("seat_top",3,-2);
+    await keepReach();
+    await next(()=>handle("head_bottom").press("ArrowUp"));
+    await keepReach();
+    await shot("albarda-nodo-tastiera");
+    const flat=structuredClone(first.document);
+    const g=flat.geometry;
+    const h=g.head_angle*Math.PI/180;
+    const axial=g.head_length+g.lower_headset_stack+Math.sqrt(g.fork_length**2-g.fork_offset**2);
+    g.stack=g.bb_drop+axial*Math.sin(h)-g.fork_offset*Math.cos(h);
+    const mixte=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/mixte-mounted-assembly-study.json")));
+    for (const [project,template] of [["piano",flat],["albarda",historical],["mixte",mixte]]) {
+      for (const lock of ["reach","stack","head_angle","seat_angle","bb_drop"]) {
+        const doc=structuredClone(template);
+        const frameDoc=doc.frame ?? doc;
+        frameDoc.constraints={...frameDoc.constraints,locked_fields:[lock]};
+        await open(doc);
+        const initial=(await snapshot(page)).ground_controls[lock];
+        const verify=async()=>assert.ok(Math.abs((await snapshot(page)).ground_controls[lock]-initial)<1e-7,project+" / "+lock);
+        if (!await page.locator("#panel-geometry").evaluate(el=>el.open)) await geometryPanel.press("Enter");
+        for (const field of ["reach","stack"].filter(k=>k!==lock)){
+          const box=page.locator("#field-"+field);
+          const target=Number((Number(await box.inputValue())+0.5).toFixed(1));
+          await next(async()=>{await box.fill(String(target));await box.press("Tab");});
+          await verify();
+          assert.ok(Math.abs((await snapshot(page)).ground_controls[field]-target)<1e-7);
+        }
+        await geometryPanel.press("Enter");
+        const node=lock==="seat_angle" ? "head_bottom" : "seat_top";
+        await drag(node,2,-1);
+        await verify();
+        await next(()=>handle(node).press("ArrowUp"));
+        await verify();
+        await shot("blocco-"+project+"-"+lock);
+      }
+    }
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {
