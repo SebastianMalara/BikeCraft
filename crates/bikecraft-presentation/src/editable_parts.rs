@@ -48,7 +48,7 @@ pub(super) fn index(doc: &Value, nodes: &Value) -> Value {
             "tubes",
             "edit-tube",
             &["seat_angle", "seat_length", "seat_od"],
-            &["bb", "seat_top", "top_seat_joint"],
+            &["bb", "seat_top", "top_seat_joint", "seat_stay_joint"],
         ),
         (
             "top_tube",
@@ -106,13 +106,23 @@ pub(super) fn index(doc: &Value, nodes: &Value) -> Value {
                 &["diameter_mm", "wall_mm"],
                 &["tire_clearance", "crank_clearance"],
             );
+            if family == "seat" && topology["omit_seat_tube"] != true {
+                parts[&id]["primary"].as_array_mut().unwrap().push(json!({
+                    "key":"seat_stay_drop", "value":g["seat_stay_drop"].as_f64().unwrap_or(0.)
+                }));
+                link(&mut parts, nodes, &id, "seat_stay_joint");
+            }
             if rear.is_object() {
                 for end in ["start", "end"] {
                     link(&mut parts, nodes, &id, &format!("stay:{role}:{end}"));
                 }
             } else {
                 for node in [
-                    if family == "seat" { "seat_top" } else { "bb" },
+                    if family == "seat" {
+                        "seat_stay_joint"
+                    } else {
+                        "bb"
+                    },
                     "rear",
                     &format!("axle:{side}"),
                 ] {
@@ -183,10 +193,17 @@ pub(super) fn index(doc: &Value, nodes: &Value) -> Value {
         let id = tube["id"].as_str().unwrap();
         for end in ["start", "end"] {
             let host = tube[end]["tube"].as_str().unwrap();
-            let node = if host.starts_with("joint:") {
+            let extra = format!("extra:{id}:{end}");
+            let node = if host == "seat_tube"
+                && matches!(id, "stoker-upper" | "rider-upper")
+                && nodes.get(&extra).is_none()
+                && nodes.get("top_seat_joint").is_some()
+            {
+                "top_seat_joint".into()
+            } else if host.starts_with("joint:") {
                 host.to_owned()
             } else {
-                format!("extra:{id}:{end}")
+                extra
             };
             link(&mut parts, nodes, &format!("extra_tube_{id}"), &node);
             link(&mut parts, nodes, &host_part(host), &node);

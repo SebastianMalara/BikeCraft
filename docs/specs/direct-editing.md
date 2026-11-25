@@ -37,6 +37,25 @@ La risposta di anteprima indica i nodi disponibili per la proiezione e le parti 
 
 Il motore riceve documento iniziale, ID nodo, proiezione, posizione bersaglio e quote pilotanti. Applica la transazione geometrica, risolve nuovamente tutti i membri e restituisce la stessa struttura del caricamento. In Studio il trascinamento mostra le quote pilotanti, le frecce spostano di un millimetro, Esc annulla e il rilascio registra l’ultima anteprima valida. La selezione di un nodo lascia le palette nella posizione corrente. Una famiglia che fornisce joints ed extra_tubes usa lo stesso percorso.
 
+### Innesti sul piantone
+
+La laterale distingue `top_seat_joint` e `seat_stay_joint`. Quando i punti
+coincidono, la seconda maniglia è accessibile con una breve linea di richiamo.
+Il trascinamento del nodo dei foderi usa `seat_stay_drop`, in millimetri lungo
+il tratto diritto superiore del piantone a partire dal giunto dell’orizzontale.
+Zero indica la coincidenza dei nodi. Trascinare l’orizzontale aggiorna anche
+il ribassamento relativo, così il giunto dei foderi resta fermo. Il core rifiuta
+una posizione sopra l’orizzontale o oltre il tratto diritto. I blocchi seguono
+la transazione di geometria anche quando l’orizzontale richiede di aggiornare
+entrambe le quote.
+
+La scheda Foderi verticali mostra la quota con una lettera nello schema. La
+scheda compatta la espone alla selezione del fodero o del nodo. I carri
+dichiarati conservano gli offset individuali e le stazioni preesistenti.
+Nei telai senza piantone i foderi continuano a usare i loro ospiti dichiarati.
+Il preset Gravel parte da 75 mm. I documenti privi del campo e gli altri
+preset partono da 0 mm.
+
 ### Formato dell’anteprima
 
 `drawing_nodes[id]` contiene `xy` (coordinate SVG in mm), `point` (XYZ a terra relativi al BB), `drivers` e l’eventuale `motion_node`, il datum che governa lo spostamento in questa proiezione. In pianta una stazione sull’asse trasversale usa la frazione del documento. In laterale espone le quote del datum coincidente.

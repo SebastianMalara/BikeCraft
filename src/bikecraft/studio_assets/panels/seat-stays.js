@@ -255,12 +255,13 @@ export const seatStays = {
   diagrams:[{mount, description:"frame.side",
     parts:[
       "M49 101 L143 116 L144 122 L48 107 Z", "M146 117 L124 42 L133 39 L157 119 Z",
-      "M46 99 L125 48 L130 56 L49 110 Z",
+      "M46 99 L127 60 L131 66 L49 110 Z", "M127 43 H236 V50 H129 Z",
       "M58 103 a10 10 0 1 1 -20 0 a10 10 0 1 1 20 0 Z M51 103 a3 3 0 1 1 -6 0 a3 3 0 1 1 6 0 Z",
-    ], guides:"M48 99 V23 M128 51 V23 M128 52 H189 M48 103 H239 M150 119 H239",
+    ], guides:"M48 99 V23 M129 63 V23 M129 63 H189 M48 103 H239 M150 119 H239",
     fields:[
-      ["seat-stay-run","M48 24 H128 M48 20 v8 M128 20 v8",86,24],
-      ["seat-stay-rise","M183 52 V103 M179 52 h8 M179 103 h8",183,76],
+      ["field-seat_stay_drop","M111 47 l5 17 M107 48 l8 -2 M112 65 l8 -2",101,55],
+      ["seat-stay-run","M48 24 H129 M48 20 v8 M129 20 v8",86,24],
+      ["seat-stay-rise","M183 63 V103 M179 63 h8 M179 103 h8",183,81],
       ["seat-stay-drop","M237 103 V119 M233 103 h8 M233 119 h8",251,111],
     ]}, {mount, description:"frame.plan",
     parts:["M60 30 L220 67 L218 76 L57 39 Z","M57 112 L218 77 L220 86 L60 121 Z",

@@ -15,7 +15,7 @@ from bikecraft.assembly import load_project
 from bikecraft.reference_engine import execute
 from bikecraft.studio import reference_preview as preview
 from bikecraft.projects import geometry_controls
-from bikecraft.native_runtime import execute as native_execute
+from bikecraft.native_runtime import binary_path, execute as native_execute
 
 FIXTURES = ROOT / 'tests/fixtures/core_contract/v1'
 CATALOG = ROOT / 'src/bikecraft/data/catalog.json'
@@ -375,6 +375,15 @@ def main():
     ]:
         add(label, 'project.uci', {'document':document,**options})
     add('new', 'project.new', {'preset': 'road', 'name': 'Parity <bike>'})
+    add('new-gravel-lowered', 'project.new', {'preset': 'gravel'})
+    dropped = native_execute({'contract_version':1, 'operation':'project.new', 'payload':{'preset':'gravel'}})['result']['document']
+    add('seatstay-lowered-ground', 'frame.solve', {'document':dropped, 'space':'ground'})
+    add('seatstay-lowered-workshop', 'frame.workshop', {'document':dropped})
+    add('seatstay-coincident', 'project.geometry', {'document':dropped, 'changes':{'seat_stay_drop':0}})
+    add('seatstay-negative-refused', 'project.geometry', {'document':dropped, 'changes':{'seat_stay_drop':-1}})
+    locked_drop = copy.deepcopy(dropped)
+    locked_drop['constraints']['locked_fields'] = ['seat_stay_drop']
+    add('seatstay-locked-refused', 'project.geometry', {'document':locked_drop, 'changes':{'seat_stay_drop':85}})
     annotation_rows = [{'id':'reach','kind':'horizontal','label':'Reach',
         'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],'offset_mm':100}]
     add('drawing-annotations', 'project.annotations', {'document':road, 'annotations':annotation_rows})
@@ -1691,7 +1700,7 @@ def main():
     axle_xy_values['rear_axle_to_seat_tube'] -= 8
     add('rear-axle-seat-saddle-xy','project.geometry',{'document':seated,'mode':'reach_stack',
         'values':axle_xy_values,'seating_changes':{'position_control':{'mode':'saddle_xy','x_mm':sx,'z_mm':sz}}})
-    binary = ROOT / 'target/release/bikecraft-core-cli'
+    binary = binary_path()
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
     native = [json.loads(line) for line in result.stdout.splitlines()]

@@ -3,7 +3,7 @@ import {number, text} from "./i18n.js";
 
 const names = {head:"head_upper",head_bottom:"head_lower",seat_top:"seat_top",bb:"bb_center",rear:"rear_axle",
   "axle:left":"rear_left","axle:drive":"rear_drive","bb:left":"bb_left","bb:drive":"bb_drive",
-  top_seat_joint:"top_seat_joint",top_head_joint:"top_head_joint"};
+  seat_stay_joint:"seat_stay_joint",top_seat_joint:"top_seat_joint",top_head_joint:"top_head_joint"};
 const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 const ns = "http://www.w3.org/2000/svg";
 
@@ -32,7 +32,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const prefix = "Locked geometry fields cannot change: ";
     if (typeof message !== "string") return message;
     if (message.startsWith(prefix)) {
-      const locked = message.slice(prefix.length).split(", ").map(key => label(key) || key);
+      const locked = message.slice(prefix.length).replace(/[\[\]"]/g, "").split(", ").map(key => label(key) || key);
       return directText("lockedDimensions")+" · "+locked.join(", ");
     }
     const reason = {
@@ -221,6 +221,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const g=gesture;
     if (g?.pointer!==event.pointerId) return;
     move(g,event); g.ended=true;
+    if (!g.key && g.node === "seat_stay_joint") requestAnimationFrame(() =>
+      drawing.dispatchEvent(new Event("bikecraft:select-seat-stay-joint")));
     if (!g.running) finish(g,g.last,g.failure);
   });
   const cancel=() => {if (gesture) finish(gesture,null);};

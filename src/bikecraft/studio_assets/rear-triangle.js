@@ -454,7 +454,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   linkBends.addEventListener("change", () => linked.set(family, linkBends.checked));
   function planeReadings(next, activeRole) {
     let activeGaps = "";
-    const rear = next.rear_triangle;
+    const rear = next.rear_triangle ?? (family === "seat" ? next.proxy_seat_stays : null);
     byId("chain-plane-projection").hidden = !next[family + "_out_of_plane"];
     byId("chain-plane-readings").replaceChildren(...(rear ? [family + "_drive", family + "_left"] : []).map(role => {
       const line = document.createElement("div");

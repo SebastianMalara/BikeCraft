@@ -4,7 +4,8 @@ import {directText} from "./direct-edit-messages.js";
 
 const selector = '[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"],[data-projected-stay]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
 function member(element) {
-  const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
+  const {tube, extraTube, rearPart, viewPart, proxyStay, drag} = element.dataset;
+  if (drag === "seat_stay_joint") return "seatstay_drive";
   if (extraTube) return "extra_tube_" + extraTube;
   if (rearPart) return rearPart.endsWith("_bridge") ? rearPart : rearPart.replace("_","stay_");
   return proxyStay || tube || ({chain_stays:"chainstay_drive",seat_stays:"seatstay_drive"}[viewPart] ?? viewPart);
@@ -61,7 +62,7 @@ function clearsPaintedTube(el,left,top,width,height) {
   return shapes.length > 0 && [...shapes].every(shape => !svg.checkIntersection(shape,region));
 }
 
-export function bindTubeInspector({drawing, resources, edit, current}) {
+export function bindTubeInspector({drawing, resources, edit, current, setSeatStayDrop}) {
   const card = document.createElement("aside");
   card.id = "drawing-tube-card";
   card.hidden = true;
@@ -141,9 +142,12 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     clearTimeout(timer);
     if (active) markNodes(null);
     active = pinned = null;
+    list.querySelector("#compact-seat-stay-drop")?.remove();
     card.hidden = true;
   }
   function show(id, row, state = "") {
+    const dropDraft = list.querySelector("#compact-seat-stay-drop");
+    const dropFocused = dropDraft === document.activeElement;
     const name = id.startsWith("extra_tube_") ? id.slice(11) : text("shop.memberLabels."+id);
     title.textContent = name;
     progress.hidden = !state;
@@ -167,6 +171,35 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       pair.append(dt,dd);
       return [pair];
     }));
+    const drop = current()?.editable_parts?.[id]?.primary.find(p => p.key === "seat_stay_drop");
+    if (drop) {
+      const pair = document.createElement("div");
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      const label = document.createElement("label"), field = dropDraft ?? document.createElement("input");
+      field.id = "compact-seat-stay-drop";
+      field.type = "number";
+      field.min = "0";
+      field.step = "any";
+      field.required = true;
+      if (!dropDraft) field.value = drop.value;
+      field.style.width = "5em";
+      const constraints = current().constraints;
+      field.readOnly = !pinned || constraints.frame_locked || constraints.locked_fields.includes("seat_stay_drop");
+      if (!dropDraft) {
+        field.addEventListener("change", () => {
+          if (field.reportValidity()) setSeatStayDrop(field.value);
+        });
+        field.addEventListener("keydown", event => {
+          if (event.key === "Enter" && field.reportValidity()) field.blur();
+        });
+      }
+      label.htmlFor = field.id;
+      label.textContent = text("geometry.field.seat_stay_drop");
+      dt.append(label);
+      dd.append(field, " mm");
+      pair.append(dt, dd);
+      list.prepend(pair);
+    }
     missing.hidden = !undefinedFields.length || state === "shop.calculating";
     const language = document.documentElement.lang;
     const fields = undefinedFields.map(key => language === "de" ? key : key.toLocaleLowerCase(language));
@@ -174,9 +207,11 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     card.hidden = false;
     if (state === "shop.calculating") card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
     position();
+    if (dropFocused) list.querySelector("#compact-seat-stay-drop")?.focus({preventScroll:true});
   }
   async function select(el, point, pin) {
     const id = member(el);
+    if (id !== active) list.querySelector("#compact-seat-stay-drop")?.remove();
     markNodes(id);
     active = id;
     if (pin) pinned = id;
@@ -219,6 +254,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     }
   }
   function target(event) {
+    if (event.target.closest('[data-drag="seat_stay_joint"]')) return event.target.closest("[data-drag]");
     if (event.target.closest("[data-drag],[data-seat-sleeve]")) return null;
     return event.target.closest(selector);
   }
@@ -238,6 +274,10 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     select(el,event.detail ? [event.clientX,event.clientY] : null,true);
     event.stopImmediatePropagation();
   },true);
+  drawing.addEventListener("bikecraft:select-seat-stay-joint", () => {
+    const node = drawing.querySelector('[data-drag="seat_stay_joint"]');
+    if (node && (card.hidden || anchor?.el !== node)) select(node, null, true);
+  });
   drawing.addEventListener("keydown",event => {
     const el = target(event);
     if (el && event.key==="Escape") { close(); return; }
