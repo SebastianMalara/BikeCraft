@@ -106,9 +106,7 @@ async function witness(page, mode) {
   const shot = async (name) => {
     const file = path.join(artifacts, `drivetrain-grid-${name}-${mode}.png`);
     if (mode !== 'zoom') return page.screenshot({path: file, animations: 'disabled'});
-    // Element screenshots ignore the browser zoom factor; capture the real 200% viewport instead.
-    await bar(page, 'chainrings').evaluate((node) => node.scrollIntoView({block: 'center'}));
-    await page.waitForTimeout(300);
+    // Preserve the current scroll position and capture the real 200% viewport at high resolution.
     const session = await page.context().newCDPSession(page);
     const {data} = await session.send('Page.captureScreenshot', {format: 'png'});
     await session.detach();
@@ -393,12 +391,14 @@ async function witness(page, mode) {
 
 (async () => {
   fs.mkdirSync(artifacts, {recursive: true});
-  for (const mode of (process.env.GRID_MODES || "desktop,mobile,zoom").split(",")) {
+  const modes = (process.env.GRID_MODES || "desktop,mobile,zoom").split(",");
+  for (const mode of modes) {
     const zoom = mode === 'zoom';
     const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-grid-')) : null;
     const browser = zoom ? null : await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
     const context = zoom
-      ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null, args: ['--window-size=1440,1000']})
+      ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null,
+          args: ['--window-size=1440,1000', '--force-device-scale-factor=2']})
       : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1366, height: mode === 'mobile' ? 844 : 768}, deviceScaleFactor: mode === 'mobile' ? 5 : 2, hasTouch: mode === 'mobile'});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
@@ -416,7 +416,7 @@ async function witness(page, mode) {
       page.on('dialog', (dialog) => dialog.accept()); // Opening a file over unsaved edits asks before discarding.
       await page.goto(base);
       await page.waitForFunction(() => window.__grid && !document.querySelector('#save').disabled);
-      if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 2]);
+      if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 4]);
       await witness(page, mode);
       assert.deepEqual(errors, []);
     } finally {
@@ -425,5 +425,5 @@ async function witness(page, mode) {
       if (profile) fs.rmSync(profile, {recursive: true, force: true});
     }
   }
-  console.log('Drivetrain grids passed on desktop, 390 px touch and Chrome 200%.');
+  console.log('Drivetrain grids passed (' + modes.join(', ') + ').');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

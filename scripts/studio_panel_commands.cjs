@@ -29,11 +29,16 @@ async function auditPanelCommands(browser, url, fixture, directory) {
     await page.waitForFunction(before => window.commandRevision > before && !document.querySelector('#save').disabled,
       revision, {timeout:60000});
   }
-  async function activateCard(id) {
+  async function activateCard(id, state) {
     const card = page.locator('#' + id);
     if (!await card.evaluate(n => n.open)) await card.locator(':scope > summary').press('Enter');
     else if (!await card.evaluate(n => n.classList.contains('palette-front'))) {
       await card.locator('..').locator('.slot-label').press('Enter');
+    }
+    // The posture study appears after the rider solver returns, separately from the frame preview.
+    if (id === 'panel-rider') {
+      if (state === 'mounted') await card.locator('#rider-download:enabled').waitFor();
+      else await card.locator('#rider-status').filter({hasText:'Aggiungi nel progetto'}).waitFor();
     }
     return card;
   }
@@ -62,7 +67,7 @@ async function auditPanelCommands(browser, url, fixture, directory) {
       assert.equal(ids.length,18);
       for (const id of ids) {
         console.log('Panel commands', state, id);
-        const card = await activateCard(id);
+        const card = await activateCard(id, state);
         const nodes = card.locator(controls);
         // Use a stable selector for each action. Dynamic rows may be recreated on undo or import.
         const inventory = await nodes.evaluateAll(list => list.flatMap((n,i) => {
@@ -79,7 +84,7 @@ async function auditPanelCommands(browser, url, fixture, directory) {
           return [{i,selector,name:n.getAttribute('aria-label') || n.textContent.trim() || n.getAttribute('title')}];
         }));
         for (const {i,selector,name} of inventory) {
-          await activateCard(id);
+          await activateCard(id, state);
           const node = page.locator(selector);
           // Open the containing disclosures, including mutually exclusive component sections.
           await node.evaluate(n => {
