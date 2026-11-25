@@ -12509,9 +12509,13 @@ async function run() {
     await mobile.goto(studioUrl.href);
     await waitUntilReady(mobile);
     await assertLabeledIcons(mobile);
-    const viewRows = await mobile.locator('[data-view]').evaluateAll((buttons) =>
-      new Set(buttons.map((button) => button.getBoundingClientRect().top)).size);
-    assert.equal(viewRows, 1, 'The three labeled views fit on one row at 390 CSS px');
+    const viewButtons = mobile.locator('[data-view]');
+    assert.deepEqual(await viewButtons.evaluateAll(buttons => buttons.map(button => button.dataset.view)),
+      ['side', 'top', 'seat_plan', 'cockpit']);
+    const viewRows = await viewButtons.evaluateAll(buttons =>
+      new Set(buttons.map(button => button.getBoundingClientRect().top)).size);
+    assert.ok(viewRows <= 2, 'The four labeled views fit within two rows at 390 CSS px');
+    await assertNoHorizontalOverflow(mobile);
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-controls-mobile.png') });
     await mobile.locator('#file').setInputFiles(upload);
     await waitUntilReady(mobile);
