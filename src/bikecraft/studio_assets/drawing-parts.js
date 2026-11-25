@@ -51,6 +51,7 @@ const partGroups = [
     ["cables", "[data-cable-guide], [data-cable-route]"],
   ]],
   ["references", [
+    ["rider", "[data-rider]"],
     ["grid", gridSelector],
     ["dimensions", '[data-view-part="dimensions"], [data-rear-measure]'],
     ["annotations", "[data-drawing-annotations]"],
@@ -118,7 +119,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = true;
-      const labelKey = "drawingLayers.part." + id;
+      const labelKey = id === "rider" ? "rider.title" : "drawingLayers.part." + id;
       label.append(input, text(labelKey));
       bindMessage(label, labelKey);
       fieldset.append(label);

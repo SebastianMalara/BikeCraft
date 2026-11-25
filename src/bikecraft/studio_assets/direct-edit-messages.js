@@ -1,5 +1,7 @@
 const languages = ["it","en","de","es","fr","pt"];
 const copy = {
+  cargoBox: ["Cassone","Cargo box","Transportbox","Caja de carga","Caisse de chargement","Caixa de carga"],
+  openPanel: ["Apri la scheda…","Open panel…","Panel öffnen…","Abrir el panel…","Ouvrir le panneau…","Abrir o painel…"],
   groundLimit: ["Le quote pilotanti o i blocchi impediscono questa misura a terra.","The driving dimensions or locks prevent this ground measurement.","Die steuernden Maße oder Sperren verhindern dieses Maß am Boden.","Las cotas de control o los bloqueos impiden esta medida respecto al suelo.","Les cotes pilotes ou les verrous empêchent cette mesure par rapport au sol.","As cotas de controle ou os bloqueios impedem esta medida em relação ao solo."],
   grounded: ["Posa su entrambe le ruote, inclinazione","Both wheels on the ground, frame pitch","Beide Räder am Boden, Rahmenneigung","Ambas ruedas en el suelo, inclinación","Les deux roues au sol, inclinaison","Ambas as rodas no solo, inclinação"],
   help: ["Trascina un nodo o usa Tab e le frecce. Maiusc arrotonda le quote, Esc annulla.","Drag a node or use Tab and the arrow keys. Shift snaps dimensions, Esc cancels.","Knoten ziehen oder Tab und Pfeiltasten verwenden. Umschalt rundet Maße, Esc bricht ab.","Arrastra un nodo o usa Tab y las flechas. Mayús redondea las cotas, Esc cancela.","Faites glisser un nœud ou utilisez Tab et les flèches. Maj arrondit les cotes, Échap annule.","Arraste um nó ou use Tab e as setas. Shift arredonda as cotas, Esc cancela."],

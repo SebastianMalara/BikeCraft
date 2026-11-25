@@ -116,6 +116,7 @@ ASSETS = {
     "/longtail-preset.js": ("longtail-preset.js", "text/javascript; charset=utf-8"),
     "/frame-connectivity.js": ("frame-connectivity.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/component-inspector.js": ("component-inspector.js", "text/javascript; charset=utf-8"),
     "/drawing-handles.js": ("drawing-handles.js", "text/javascript; charset=utf-8"),
     "/tube-bend.js": ("tube-bend.js", "text/javascript; charset=utf-8"),
     "/tube-inspector.js": ("tube-inspector.js", "text/javascript; charset=utf-8"),

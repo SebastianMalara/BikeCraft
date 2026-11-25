@@ -78,9 +78,17 @@ function viewBox(shapes) {
 function draw(svg, data, fixedViewBox) {
   const shapes = [...staticShapes(data), ...legShapes(data.pose.hip_xz_mm, data.pose)];
   svg.setAttribute("viewBox", fixedViewBox ?? viewBox(shapes));
-  svg.replaceChildren(...shapes.map(({style, points, center, radius}) => points
+  const figure=element("g",{role:"button",tabindex:"0","aria-label":text("rider.title"),"data-rider-figure":""});
+  const bicycle=[];
+  for (const {style,points,center,radius} of shapes) {
+    const shape=points
     ? element("polyline", {class:style, points:points.map(([x,z]) => x + "," + -z).join(" ")})
-    : element("circle", {class:style, cx:center[0], cy:-center[1], r:radius})));
+    : element("circle", {class:style, cx:center[0], cy:-center[1], r:radius});
+    if (style==="rider-bike") bicycle.push(shape);
+    else figure.append(shape);
+  }
+  svg.setAttribute("role","group");
+  svg.replaceChildren(...bicycle,figure);
 }
 
 function fieldGroup(container, definitions) {
@@ -89,6 +97,7 @@ function fieldGroup(container, definitions) {
     bindMessage(label, "rider.input", () => ({label:text(title), unit:id.endsWith("_mm") ? "mm" : "°"}));
     const input = document.createElement("input");
     input.type = "number";
+    input.id = "rider-avatar-" + id;
     input.min = min;
     input.max = max;
     input.step = "any";
@@ -110,6 +119,12 @@ export function bindRider({
   const plotView = bindDrawingView(get("plot"));
   const phase = get("phase");
   const torso = get("torso");
+  for (const type of ["click","keydown"]) get("plot").addEventListener(type,event=>{
+    if (!event.target.closest("[data-rider-figure]") ||
+        (event.type==="keydown" && !["Enter"," "].includes(event.key))) return;
+    event.preventDefault();
+    torso.focus();
+  });
   const variable = get("variable-pitch");
   const fields = {...fieldGroup(get("body-fields"), bodyFields), ...fieldGroup(get("foot-fields"), footFields)};
   const pitch = fieldGroup(get("pitch-fields"), pitchFields);

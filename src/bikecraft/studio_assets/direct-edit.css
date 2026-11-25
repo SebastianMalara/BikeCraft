@@ -29,3 +29,9 @@
 #drawing [data-handle-leader] { stroke:var(--ink); stroke-width:1; pointer-events:none; }
 
 #drawing [data-member-node] { stroke: #193e31; stroke-width: 3px; stroke-dasharray: 4 1; vector-effect: non-scaling-stroke; }
+#drawing-tube-card[data-component] dl { display: grid; gap: 3px; }
+#drawing-tube-card[data-component] dl > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#drawing-tube-card[data-component] input { width: 6em; min-height: 26px; font: inherit; }
+#drawing [data-drawing-component] { cursor: pointer; }
+#drawing [data-drag^="component/"] { fill: #f7cc6f; }
+#drawing [data-selected-component] { filter: drop-shadow(0 0 2px #226840); }

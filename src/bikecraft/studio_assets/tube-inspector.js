@@ -2,8 +2,9 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
-const selector = '[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
+const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
 function member(element) {
+  if (element.dataset.drawingComponent) return element.dataset.drawingComponent;
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
   if (extraTube) return "extra_tube_" + extraTube;
   if (rearPart) return rearPart.endsWith("_bridge") ? rearPart : rearPart.replace("_","stay_");
@@ -57,7 +58,7 @@ function clearsPaintedTube(el,left,top,width,height) {
   return shapes.length > 0 && [...shapes].every(shape => !svg.checkIntersection(shape,region));
 }
 
-export function bindTubeInspector({drawing, resources, edit, current}) {
+export function bindTubeInspector({drawing, resources, edit, current, components, selectHandles}) {
   const card = document.createElement("aside");
   card.id = "drawing-tube-card";
   card.hidden = true;
@@ -102,6 +103,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       xs.add(clamp(left,innerWidth-width));
       ys.add(clamp(top,innerHeight-height));
     }
+    if (el.dataset.drawingComponent) {candidate(x+10,y+10); candidate(x+10,y-height-10);}
     candidate(x-width/2,y-height/2);
     candidate(0,0);
     candidate(innerWidth,innerHeight);
@@ -129,6 +131,8 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     card.style.left=best.left+"px"; card.style.top=best.top+"px";
   }
   function markNodes(id) {
+    for (const shape of drawing.querySelectorAll("[data-drawing-component]"))
+      shape.toggleAttribute("data-selected-component",shape.dataset.drawingComponent===id);
     const nodes = new Set(current()?.editable_parts?.[id]?.nodes);
     for (const handle of drawing.querySelectorAll("[data-drag]"))
       handle.toggleAttribute("data-member-node", nodes.has(handle.dataset.drag));
@@ -136,6 +140,8 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   function close() {
     clearTimeout(timer);
     if (active) markNodes(null);
+    if (drawing.dataset.componentSelection) selectHandles(null);
+    delete card.dataset.component;
     active = pinned = null;
     card.hidden = true;
   }
@@ -172,7 +178,9 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     position();
   }
   async function select(el, point, pin) {
+    clearTimeout(timer);
     const id = member(el);
+    if (el.dataset.drawingComponent || drawing.dataset.componentSelection) selectHandles(el.dataset.drawingComponent);
     markNodes(id);
     active = id;
     if (pin) pinned = id;
@@ -181,6 +189,12 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};
     const snapshot = current()?.document;
     if (!snapshot) return;
+    if (el.dataset.drawingComponent) {
+      components.show(id,{card,title,button,list,missing,progress});
+      position();
+      return;
+    }
+    delete card.dataset.component;
     show(id,null,"shop.calculating");
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
@@ -211,16 +225,18 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   }
   drawing.addEventListener("pointerover",event => {
     const el = target(event);
-    if (!el || pinned || event.buttons || event.pointerType === "touch") return;
+    if (!el || el.dataset.drawingComponent || pinned || event.buttons || event.pointerType === "touch") return;
     clearTimeout(timer);
     timer = setTimeout(() => select(el,[event.clientX,event.clientY],false),280);
   });
   drawing.addEventListener("pointerout",event => {
     if (!pinned && !target(event)?.contains(event.relatedTarget)) close();
   });
-  drawing.addEventListener("pointerdown",event => { if (event.target.closest("[data-drag]")) close(); });
+  drawing.addEventListener("pointerdown",event => { if (event.target.closest('[data-drag^="component/"]')) card.hidden = true;
+    else if (event.target.closest("[data-drag]")) close(); });
   drawing.addEventListener("click",event => {
     const el = target(event);
+    if (!el && event.target.closest('[data-drag^="component/"]')) return;
     if (!el) return close();
     select(el,event.detail ? [event.clientX,event.clientY] : null,true);
     event.stopImmediatePropagation();
@@ -229,6 +245,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     const el = target(event);
     if (el && event.key==="Escape") { close(); return; }
     if (el && ["Enter"," "].includes(event.key)) {
+      event.stopPropagation();
       event.preventDefault();
       select(el,null,true);
       button.focus({preventScroll:true});
@@ -243,9 +260,13 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   });
   button.addEventListener("click",() => { const id = active; close(); edit(id); });
   function refresh() {
-    close();
+    const selected = drawing.dataset.componentSelection;
+    components.decorate(drawing);
+    const el = selected && drawing.querySelector('[data-drawing-component="'+CSS.escape(selected)+'"]');
+    if (el) select(el,null,true);
+    else close();
     for (const el of drawing.querySelectorAll(selector)) {
-      if (el.querySelector("[data-proxy-stay]")) continue;
+      if (el.dataset.drawingComponent || el.querySelector("[data-proxy-stay]")) continue;
       const id = member(el);
       el.setAttribute("tabindex","0");
       el.setAttribute("role","button");

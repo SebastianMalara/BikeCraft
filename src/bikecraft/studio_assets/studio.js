@@ -42,6 +42,7 @@ import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
 import {directText} from "./direct-edit-messages.js";
 import {bindTubeBend} from "./tube-bend.js";
+import {componentInspector, componentControl} from "./component-inspector.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
@@ -3994,6 +3995,7 @@ function render(result, resetInputs) {
     height:decimal(result.ground.bb_height_mm),
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
+  if (resetInputs) tubeCard.close();
   drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
   drawingHandles.mount(result);
   translateDrawing(drawing.querySelector("svg"));
@@ -5585,10 +5587,51 @@ $("#retry-build").addEventListener("click", () => {
   }
 });
 
+const componentValues = () => Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]));
+const componentCard = componentInspector({
+  current: () => lastResult,
+  change: (part,field,value,snapshot,error) => commitProjectEdit("studio.component_edit",
+    {part,field,value,values:componentValues()}, {id:"geometry.edited"}, undefined, error, snapshot),
+});
+
+function openDrawingComponent(id,part) {
+  const [kind,instance]=id.split(":");
+  const field=part.primary[0];
+  const target=field && componentControl(id,field,documentState);
+  openInspector("panel-"+part.destination.panel);
+  if (field?.control?.startsWith("bakfiets-")) $("#open-bakfiets").click();
+  if (kind==="brake") brakes.select(instance);
+  if (kind==="fender") fenders.open(instance);
+  if (kind==="accessory") accessories.open(instance);
+  if (kind==="guide" || kind==="route") cables.open(kind+"s",instance);
+  if (kind==="rack") rack.open();
+  if (kind==="pump") pump.open();
+  if (cargoCheckTargets.has(kind)) cargo.open(kind);
+  if (kind.startsWith("shoe_")) pedalFit.select(kind.slice(5));
+  if (kind==="cassette" || kind==="chainring") {
+    selectDrivetrain(kind==="cassette" ? "cassette" : "crankset",true);
+    driveGrid.focusBar(kind==="cassette" ? "cassette" : "chainrings",instance);
+    return;
+  }
+  if (target) revealControl(target,true);
+}
+
 const tubeCard = bindTubeInspector({
+  components:componentCard,
+  selectHandles(id) {
+    if (id === drawing.dataset.componentSelection) return;
+    if (id) drawing.dataset.componentSelection=id;
+    else delete drawing.dataset.componentSelection;
+    if (lastResult) {
+      drawingHandles.mount(lastResult);
+      drawingParts.render(view,false);
+    }
+  },
   drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
-    const route = lastResult?.editable_parts?.[id]?.destination;
+    const part = lastResult?.editable_parts?.[id];
+    if (part?.component) return openDrawingComponent(id,part);
+    const route = part?.destination;
     if (!route) return;
     if (route.field === "open-topology") return frameTopology.open(id.slice("extra_tube_".length));
     if (route.field === "edit-tube") {
@@ -5613,8 +5656,8 @@ bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#s
 const drawingHandles = bindDrawingHandles({
   drawing, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
-  request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
-    payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  request: (base,node,target,snap,increment) => core.request(++revision, {operation:"studio.move_node",view,
+    payload:{document:base.document,node,target,snap,increment,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result) {
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])

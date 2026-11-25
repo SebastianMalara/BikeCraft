@@ -1,4 +1,5 @@
 import {directText} from "./direct-edit-messages.js";
+import {componentName,fieldName} from "./component-inspector.js";
 import {number, text} from "./i18n.js";
 
 const names = {head:"head_upper",head_bottom:"head_lower",seat_top:"seat_top",bb:"bb_center",rear:"rear_axle",
@@ -12,9 +13,14 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
   tip.id = "drawing-handle-values";
   tip.hidden = true;
   document.body.append(tip);
-  let gesture;
+  let gesture, tipTimer;
 
   function dimensionName(path) {
+    if (path.startsWith("component/")) {
+      const {component,key}=current().drawing_nodes[path];
+      const part=current().editable_parts[component];
+      return fieldName(component,part.primary.find(f=>f.key===key),current().document);
+    }
     const key=path.replace(/^v\//,"");
     if (!key.includes("/")) return label(key) || text("geometry.field."+key);
     const last=key.split("/").at(-1);
@@ -44,6 +50,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
   }
 
   function nodeName(id) {
+    if (id.startsWith("component/")) return componentName(current().drawing_nodes[id].component);
     if (names[id]) return text("shop.pointLabels."+names[id]);
     if (id==="front_axle" || id==="fork_crown") return text("annotation.datum."+id);
     if (id.startsWith("dropout:")) return text("shop.pointLabels.dropout_"+id.split(":")[1]+"_reference");
@@ -64,7 +71,11 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const scale = svg.getScreenCTM()?.a || 1;
     const spacing = Math.max(10, 11 / scale);
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
-    for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
+    for (const [id,{xy,drivers,component}] of Object.entries(result.drawing_nodes ?? {})) {
+      if (component && component !== drawing.dataset.componentSelection) {
+        existing.get(id)?.remove();
+        continue;
+      }
       const el = existing.get(id) ?? document.createElementNS(ns,"circle");
       // Give superimposed left/right joints independent pointer targets.
       let [cx,cy]=xy;
@@ -93,7 +104,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
   }
   function originOffset(g, result) {
     const dx = g.motionNode === "bb" ? result.handle_position[0] : 0;
-    const dy = g.side ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
+    const dy = g.side && !result.reference_frame_controls ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
     return [dx, dy];
   }
   function finish(g, result, message) {
@@ -108,6 +119,11 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       commit(result,anchor,original.a);
     } else restore(g.base);
     if (message) status(message,true);
+    if (g.keyboard && result && g.node.startsWith("component/")) {
+      showValues(g,result);
+      clearTimeout(tipTimer);
+      tipTimer=setTimeout(()=>{tip.hidden=true;},1800);
+    }
     if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
   }
   function preview(g,result) {
@@ -117,12 +133,19 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
     fields(result);
+    showValues(g,result);
+  }
+  function showValues(g,result) {
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
+      if (key.startsWith("component/")) {
+        const unit=key.endsWith("_deg") ? "°" : key.endsWith("/teeth") ? "" : " mm";
+        return dimensionName(key).replace(/\s*\((?:mm|°)\)$/, "")+" "+number(v,2)+unit;
+      }
       return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,key.includes("angle") ? 2 : 1)
         +(key.includes("angle") ? "°" : " mm");
     }).join(" · ");
@@ -136,7 +159,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     while (g.next && gesture===g) {
       const move=g.next; g.next=null;
       try {
-        const result=await request(g.base,g.node,move.target,move.snap);
+        const result=await request(g.base,g.node,move.target,move.snap,move.increment);
         if (gesture!==g) return;
         if (g.failure) status({id:"geometry.editing"});
         g.last=result; g.failure=null;
@@ -153,6 +176,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
   }
   function begin(node,event) {
     if (gesture || !ready() || drawing.hasAttribute("data-pan-mode")) return;
+    clearTimeout(tipTimer);
+    tip.hidden=true;
     const base=current();
     if (base.constraints?.frame_locked) { status(text("drawing.sideLocked"),true); return; }
     const info=base.drawing_nodes?.[node.dataset.drag];
@@ -218,7 +243,8 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     event.preventDefault();
     const g=begin(node,event);
     if (g) {
-      g.ended=true;g.next={target:g.xy.map((v,i)=>v+direction[i]),snap:event.shiftKey};
+      g.ended=true;g.next={target:g.xy.map((v,i)=>v+direction[i]),snap:event.shiftKey,
+        increment:node.dataset.drag.startsWith("component/") ? direction[0] || -direction[1] : undefined};
       pump(g);
     }
   });
