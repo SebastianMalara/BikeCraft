@@ -42,6 +42,7 @@ import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
 import {directText} from "./direct-edit-messages.js";
 import {bindTubeBend} from "./tube-bend.js";
+import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
@@ -1251,6 +1252,14 @@ miterEntry.addEventListener("click", () => {
   }
   miterBridgeJoints.hidden = miterBridgeJoints.disabled = bridgeOptions.every(option => option.disabled);
   const topology = lastResult.effective_geometry.topology;
+  for (const old of miterJoint.querySelectorAll("[data-fitted]")) old.remove();
+  for (const tube of topology?.extra_tubes ?? []) if (tube.material) {
+    for(const end of ["start","end"]) {
+      const option=new Option(tube.id+" · "+text("cables.guide."+end),"extra:"+tube.id+":"+end);
+      option.dataset.fitted="";
+      miterJoint.add(option);
+    }
+  }
   for (const option of miterJoint.querySelectorAll('option[value^="top_"]')) option.disabled = Boolean(topology?.omit_top_tube);
   for (const option of miterJoint.querySelectorAll('option[value^="down_"]')) option.disabled = Boolean(topology?.omit_down_tube);
   for (const choice of miterChoices.filter(choice => /^(top|down)_/.test(choice.value))) {
@@ -3671,6 +3680,7 @@ function syncControls() {
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
+  drawingTubes.sync();
   syncBuild(ready);
   for (const id of ["build-fcstd", "build-step"]) $("#" + id).disabled = !ready || freecadBusy || appliedSpecial || Boolean((documentState?.frame??documentState)?.geometry?.front_cargo);
   const outputFormat = freecadFormat;
@@ -3680,7 +3690,7 @@ function syncControls() {
     : !file ? "" : exportStatus(outputFormat, file.key === documentKey ? "ready" : "stale"),
     file ? exportStatusValues(outputFormat, file.result) : undefined);
   miterEntry.disabled = !ready || appliedSpecial || (Boolean(lastResult?.effective_geometry.topology?.omit_top_tube) &&
-    Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle);
+    Boolean(lastResult?.effective_geometry.topology?.omit_down_tube) && !lastResult?.rear_triangle && !lastResult?.effective_geometry.topology?.extra_tubes?.some(t=>t.material));
   for (const tab of document.querySelectorAll("[data-view]")) {
     tab.disabled = locked || Boolean(drag) || ((tab.dataset.view === "cockpit" && !documentState?.front_end) || (appliedSpecial && tab.dataset.view !== "side"));
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
@@ -5603,6 +5613,10 @@ const tubeCard = bindTubeInspector({
     if (target?.disabled) inspectorPanels.get("panel-" + route.panel).summary.focus();
     else if (target) revealControl(target, true);
   },
+});
+
+const drawingTubes=bindDrawingTubes({drawing,inspector:tubeCard,current:()=>lastResult,ready:()=>!$("#save").disabled,
+  edit:(changes,doc,onError)=>commitProjectEdit("studio.tube_editor",{...changes,values:Object.fromEntries([...activeControls()].map(k=>[k,geometryControls[k]]))},{id:"geometry.edited"},null,onError,doc),
 });
 
 bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#save").disabled,

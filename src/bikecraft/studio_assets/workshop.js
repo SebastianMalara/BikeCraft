@@ -124,7 +124,7 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
       [text("shop.label7"), length(stock.trim_end_mm)],
     ];
     for (const cut of row.cuts) {
-      entries.push([text(jointLabels[cut.joint]), text(flangeLabels[cut.flange_status] ?? statusLabels[cut.status])]);
+      entries.push([(cut.joint.startsWith("extra:") ? text("cables.guide."+cut.joint.split(":")[2]) : text(jointLabels[cut.joint])), text(flangeLabels[cut.flange_status] ?? statusLabels[cut.status])]);
       if (cut.outer_depth_mm) entries.push([text("shop.label8"), range(cut.outer_depth_mm)]);
       if (cut.inner_depth_mm) entries.push([text("shop.label9"), range(cut.inner_depth_mm)]);
     }

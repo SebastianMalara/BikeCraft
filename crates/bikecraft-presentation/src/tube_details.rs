@@ -66,6 +66,14 @@ pub(super) fn details(spec: &FrameSpec, g: &Value) -> Value {
     for tube in g["extra_tubes"].as_array().into_iter().flatten() {
         data[format!("extra_tube_{}", tube["id"].as_str().unwrap())] = json!({
             "diameters":[tube["diameter_mm"]],"wall":tube["wall_mm"],"angles":ends(&json!([tube["start"],tube["end"]]))});
+        if !tube["material"].is_null() {
+            let entry = &mut data[format!("extra_tube_{}", tube["id"].as_str().unwrap())];
+            for field in ["material", "fabrication", "clearances", "member_clearances"] {
+                if let Some(value) = tube.get(field) {
+                    entry[field] = value.clone();
+                }
+            }
+        }
     }
     data
 }

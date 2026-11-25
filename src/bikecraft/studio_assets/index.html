@@ -538,12 +538,20 @@
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
           <div class="actions board-actions">
+            <button id="drawing-add-tube" type="button" disabled aria-pressed="false" aria-controls="drawing-tube-controls" aria-describedby="drawing-tube-reason">Aggiungi tubo</button>
             <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
             <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
             <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
             <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
           </div>
+        </div>
+        <small id="drawing-tube-reason" hidden></small>
+        <div id="drawing-tube-controls" hidden>
+          <span id="drawing-tube-hint" role="status"></span>
+          <select id="drawing-tube-target" aria-label="Ospite"></select>
+          <label><input id="drawing-tube-station" type="number" min="0" max="100" step="any" value="50" required aria-label="Stazione"> %</label>
+          <button id="drawing-tube-choose" type="button">Scegli punto</button>
         </div>
         <p id="detached-status" role="status" aria-live="polite"></p>
         <details id="drawing-view-tools" class="drawing-view-tools">

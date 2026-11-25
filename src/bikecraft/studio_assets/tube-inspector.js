@@ -32,9 +32,11 @@ function rows(id, result, row) {
     [walls?.length ? directText("wall") : text("geometry.field.seat_wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
     [directText("section"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
     [text("shop.stock"),[row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
-    [text("mass.material"),null], [directText("mass"),null],
+    [text("mass.material"),d.material && directText(d.material)], [directText("mass"),d.fabrication && "≈ "+number(d.fabrication.estimated_mass_g,1)+" g"],
     [directText("path"),radii.length ? radii.map(r => "R " + mm(r)).join(" · ") : directText("straight")],
-    [directText("cuts"),row?.cuts?.map(c => text("shop.jointLabels."+c.joint) + " · " + text("shop.statusLabels."+c.status)).join(" / ")],
+    ...(d.material ? [...(d.member_clearances??[]), ...(d.clearances??[])].filter(r=>Number.isFinite(r.lower_mm))
+      .sort((a,b)=>a.lower_mm-b.lower_mm).slice(0,1).map(r=>[directText("minClearance"),r.target_id+" · ≥ "+mm(r.lower_mm)]) : []),
+    [directText("cuts"),row?.cuts?.map(c => (c.joint.startsWith("extra:") ? text("cables.guide."+c.joint.split(":")[2]) : text("shop.jointLabels."+c.joint)) + " · " + text("shop.statusLabels."+c.status)).join(" / ")],
   ];
 }
 
@@ -262,5 +264,9 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   document.addEventListener("scroll",event => {
     if (!card.hidden && event.target !== card) position();
   },true);
-  return {card, selection:() => active, close};
+  return {card, selection:() => active, close, pinExtra(id) {
+    const el=drawing.querySelector('[data-extra-tube="'+CSS.escape(id)+'"]');
+    if(el){select(el,null,true);button.focus({preventScroll:true});}
+  }};
+
 }

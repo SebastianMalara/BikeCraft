@@ -13,6 +13,7 @@ mod special;
 pub mod steering_animation;
 pub mod tube_bend;
 mod tube_details;
+pub mod tube_editor;
 use bikecraft_core::{
     appearance::{Appearance, ResolvedMark},
     assembly, documents, geometry,
@@ -1984,6 +1985,7 @@ fn preview_inner(
         preview["svg"] = json!(svg);
         preview["special_frame"] = resolved;
         // The family SVG replaces the reference drawing in this document format.
+        preview["tube_editor"] = json!({});
         preview["drawing_nodes"] = json!({});
         preview["editable_parts"] = json!({});
         preview["drawing"] = Value::Null;
@@ -2041,6 +2043,7 @@ fn preview_inner(
     }
     let pose = bikecraft_core::ground::GroundPose::for_geometry(&geometry);
     let nodes = direct_edit::nodes(&doc, &spec, &geometry, view)?;
+    let mut tube_editor = tube_editor::guides(&spec, &geometry, &effective, view);
     let mut placed_assembly = resolved.clone();
     if let Some(assembly) = &mut placed_assembly {
         pose.components(assembly);
@@ -2197,7 +2200,21 @@ fn preview_inner(
             result[key] = sleeve.clone();
         }
     }
+    result["tube_details"] = tube_details::details(&spec, &geometry);
     result["editable_parts"] = editable_parts::index(&doc, &nodes);
+    if tube_editor["hosts"].is_object() {
+        let mut removal = json!({});
+        for id in result["tube_details"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| id)
+        {
+            removal[id] = tube_editor::removal(&doc, id);
+        }
+        tube_editor["removal"] = removal;
+    }
+    result["tube_editor"] = tube_editor;
     result["drawing_nodes"] = nodes;
     result["ground_points"] = geometry["points"].clone();
     if let Some(seat) = local_assembly
@@ -2217,7 +2234,6 @@ fn preview_inner(
     }
     result["ground_controls"] =
         bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
-    result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)
 }
