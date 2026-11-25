@@ -53,6 +53,8 @@ La barra sopra il disegno contiene 18 icone con nome accessibile suddivise in qu
 
 ### Studi di telai speciali in Topologia
 
+**Telai materiali nella 1.0.** Il wizard e la scheda Topologia aprono la stessa maschera per tandem, longtail e le due famiglie cargo anteriori. Quattro quote con lettere aggiornano lo schema e il passo. La conferma apre il telaio nel disegno principale. I dialoghi di studio descritti sotto servono alla cinematica, agli inviluppi e ai precedenti file salvati. [Topologie e limiti](special-frames.md)
+
 La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Le voci del gruppo Studi restano distinte dalle nuove schede di applicazione: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
 
 Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.

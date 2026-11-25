@@ -1,5 +1,12 @@
 // German interface copy. Keys and placeholders follow messages.js.
 export const german = {
+  "special.launch.tandem": "Zwei Fahrerplätze mit Verbindungsrohr zwischen den Tretlagern.",
+  "special.launch.longtail": "Heckplattform mit Strebenabstützung und Breite in der Draufsicht.",
+  "special.launch.invalid": "Maße und Laufradfreiheit prüfen.",
+  "special.catalog.seatless": "Ohne Sitzrohr",
+  "special.catalog.seatlessHelp": "Studie mit expliziten Stützen. Sattelstützung und Hinterbauanschlüsse hängen vom Dokument ab.",
+  "special.catalog.free_graph": "Freier Graph",
+  "special.catalog.free_graphHelp": "Knoten- und Rohrstudie per CLI oder MCP. Radachsen und Bodenlage sind optional.",
   "cargo.family.long_john": "Long John mit tiefer Ladefläche",
   "cargo.family.wheel_deck": "Lastenrad mit Plattform über dem Vorderrad",
   "cargo.help.long_john": "Ladefläche zwischen Fahrer und Vorderrad, Lenkstange unter dem Träger.",

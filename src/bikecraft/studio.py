@@ -70,6 +70,7 @@ ASSETS = {
     "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
     "/front-cargo.js": ("front-cargo.js", "text/javascript; charset=utf-8"),
     "/longtail-wizard.js": ("longtail-wizard.js", "text/javascript; charset=utf-8"),
+    "/station-launch.js": ("station-launch.js", "text/javascript; charset=utf-8"),
     "/rider-profile.js": ("rider-profile.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),

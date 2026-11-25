@@ -103,7 +103,7 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
     inputs.set(position + "_bsd", select);
   }
   for (const item of TIRE_FIELDS) field(get("wheels"), item, "longtail.field.");
-  for (const item of DECK_FIELDS) field(get("deck"), item, "longtail.field.");
+  for (const item of DECK_FIELDS) field(get(["deck_thickness_mm","min_tire_clearance_mm"].includes(item[0])?"deck-advanced":"deck"), item, "longtail.field.");
   for (const item of LOAD_FIELDS) {
     field(get("load"), item, "longtail.field.");
     inputs.get(item[0]).required = false;
@@ -246,6 +246,9 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
     stale = true; error();
     if (result) bindMessage(get("freshness"), "longtail.stale");
     sync();
+  });
+  form.addEventListener("change",event=>{
+    if (dialog.open && event.target.type === "number" && form.checkValidity()) calculate();
   });
   form.addEventListener("invalid", event => {
     const group = event.target.closest("details");

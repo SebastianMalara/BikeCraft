@@ -1,5 +1,12 @@
 // European Portuguese translations for editor-owned Studio text.
 export const portuguese = {
+  "special.launch.tandem": "Dois postos unidos pelo tubo entre os movimentos centrais.",
+  "special.launch.longtail": "Plataforma traseira apoiada nas escoras, com largura em planta.",
+  "special.launch.invalid": "Verifique as cotas e a folga da roda.",
+  "special.catalog.seatless": "Sem tubo do selim",
+  "special.catalog.seatlessHelp": "Estudo de suportes explícitos. O documento define o apoio do selim e as ligações traseiras.",
+  "special.catalog.free_graph": "Grafo livre",
+  "special.catalog.free_graphHelp": "Estudo de nós e tubos por CLI ou MCP. Os eixos das rodas e a posição no solo são opcionais.",
   "cargo.family.long_john": "Long john com plataforma baixa",
   "cargo.family.wheel_deck": "Cargo com plataforma sobre a roda",
   "cargo.help.long_john": "Plataforma entre ciclista e roda dianteira, com tirante sob a viga.",

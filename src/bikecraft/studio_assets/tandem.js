@@ -114,7 +114,7 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     syncFreecad();
     entry.disabled = !ready;
     const changed = Boolean(currentAtOpen && currentAtOpen !== currentDocument());
-    get("calculate").disabled = !ready || pending || changed;
+    get("calculate").disabled = !ready || !snapshot || pending || changed;
     if (changed && dialog.open) bindMessage(get("error"), "tandem.study.changed");
     connectivity.sync(result?.frame_connectivity, stale || changed);
     get("export").disabled = pending || !result || stale;
@@ -182,6 +182,9 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     if (pending) { ticket++; pending = false; }
     sync();
   });
+  form.addEventListener("change",event=>{
+    if (dialog.open && event.target.type === "number" && form.checkValidity()) calculate();
+  });
   form.addEventListener("invalid",event=>{
     const group = event.target.closest("details");
     if (group) group.open = true;
@@ -191,6 +194,12 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     ticket++; pending = false;
     snapshot = currentDocument();
     currentAtOpen = snapshot;
+    if ((snapshot?.frame??snapshot)?.geometry?.tandem_variant) {
+      // A material two-station frame is already complete. An independent
+      // drivetrain study needs its own single-station reference document.
+      snapshot = undefined;configuration = undefined;
+      for(const input of fields.values()){input.value="";input.disabled=true;}
+    }
     if(snapshot?.special_frame?.family==="tandem") {
       configuration=snapshot.special_frame.configuration;
       for(const [key,input] of fields){input.value=configuration[key];input.disabled=false;}
@@ -203,7 +212,12 @@ export function bindTandem({entry, dialog, currentDocument, request, download, b
     for (const group of dialog.querySelectorAll("details")) group.open = false;
     dialog.showModal();
     (configuration ? fields.get("boom_x_mm") : get("calculate")).focus();
-    if (form.checkValidity()) calculate();
+    if(!snapshot){
+      get("study-details").open=true;
+      bindMessage(get("study-source"),"tandem.study.help");
+      get("study-file").focus();
+      sync();
+    } else if (form.checkValidity()) calculate();
   });
   get("apply-project").addEventListener("click",async()=>{
     if(!get("apply-project").disabled && applyProject && await applyProject(snapshot,result.configuration)) dialog.close();

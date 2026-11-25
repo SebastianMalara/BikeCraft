@@ -357,6 +357,9 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     if (pending) { ticket++; pending = false; }
     sync();
   });
+  form.addEventListener("change",event=>{
+    if (dialog.open && event.target.type === "number" && form.checkValidity()) calculate(!configured);
+  });
   form.addEventListener("invalid", event => {
     const group = event.target.closest("details");
     if (group) group.open = true;

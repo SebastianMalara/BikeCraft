@@ -2,6 +2,13 @@
 import {panelMessages} from "./panels/catalogs.js";
 
 export const messages = {
+  "special.launch.tandem": {"it": "Due postazioni collegate dal tubo fra i movimenti centrali.", "en": "Two rider stations joined by the bottom-bracket boom."},
+  "special.launch.longtail": {"it": "Piano posteriore sostenuto dai foderi, con larghezza in pianta.", "en": "Rear deck supported by the stays, with width shown in plan."},
+  "special.launch.invalid": {"it": "Controlla le quote e lo spazio libero per la ruota.", "en": "Check the dimensions and wheel clearance."},
+  "special.catalog.seatless": {"it": "Senza piantone", "en": "Seat-tube-less"},
+  "special.catalog.seatlessHelp": {"it": "Studio di supporti espliciti. La posizione della sella e i collegamenti al carro dipendono dal documento.", "en": "Explicit support study. The document defines the saddle support and rear connections."},
+  "special.catalog.free_graph": {"it": "Grafo libero", "en": "Free graph"},
+  "special.catalog.free_graphHelp": {"it": "Studio di nodi e tubi da CLI o MCP. Gli assi delle ruote e la posa a terra sono facoltativi.", "en": "CLI or MCP study of nodes and tubes. Wheel axles and a ground pose are optional."},
   "cargo.family.long_john": {"it": "Long-john a pianale basso", "en": "Low-bed long john"},
   "cargo.family.wheel_deck": {"it": "Cargo con pianale sopra la ruota", "en": "Over-wheel platform cargo"},
   "cargo.help.long_john": {"it": "Pianale fra ciclista e ruota anteriore, con tirante sotto il trave.", "en": "Deck between rider and front wheel, with a steering rod below the beam."},
