@@ -75,6 +75,7 @@ export function bindTopologyPresets({root, current, commit}) {
     info.setAttribute("aria-controls", description.id);
     info.setAttribute("aria-expanded", "false");
     let pinned = false;
+    info.setAttribute("aria-pressed", "false");
     const reveal = value => {
       description.hidden = !value;
       info.setAttribute("aria-expanded", String(value));
@@ -83,10 +84,11 @@ export function bindTopologyPresets({root, current, commit}) {
     section.addEventListener("pointerleave", () => { if (!pinned && !section.contains(document.activeElement)) reveal(false); });
     section.addEventListener("focusin", () => reveal(true));
     section.addEventListener("focusout", event => { if (!pinned && !section.contains(event.relatedTarget)) reveal(false); });
-    info.addEventListener("click", () => { pinned = !pinned; reveal(pinned); });
+    info.addEventListener("click", () => { pinned = !pinned; info.setAttribute("aria-pressed", String(pinned)); reveal(pinned); });
     section.addEventListener("keydown", event => {
       if (event.key === "Escape" && !description.hidden) {
         pinned = false;
+        info.setAttribute("aria-pressed", "false");
         reveal(false);
         event.preventDefault(); // First Escape dismisses the explanation, leaving the palette open.
       }

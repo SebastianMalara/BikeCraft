@@ -655,8 +655,10 @@ body.detached-drawing #drawing { height: calc(100vh - 115px); min-height: 200px;
 
 #archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.drive-grid { padding:12px 14px; border-top:1px solid var(--line); position:relative; }
-.drive-grid h2 { margin:0 0 .5rem; font-size:1rem; }
+#drive-grid[open] + #drivetrain-missing { display: none; }
+#drive-grid { position: relative; min-width: 0; padding: 0; border-top: 0; }
+.drive-bar .drive-source { margin-block: 4px; }
+.drive-bar .drive-track { margin-top: 2px; }
 .drive-grid p { margin:.4rem 0; }
 .drive-grid details { margin:.5rem 0; }
 .drive-dimension-fields { border:0; margin:0; padding:0; min-width:0; }
@@ -883,6 +885,7 @@ dialog p { color: var(--muted); }
 .topology-preset-actions { display: flex; align-items: stretch; gap: 6px; }
 .topology-preset-actions > [data-topology-preset] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .topology-preset-actions > [aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 var(--accent); }
+.topology-preset-info[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent); }
 .topology-preset-info { min-width: 36px; font-family: serif; font-weight: 700; }
 .topology-preset-description, .topology-preset-reason { margin: 8px 0 0 !important; font-size: 12px; overflow-wrap: anywhere; }
 .topology-preset-reason { color: var(--muted); }

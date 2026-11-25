@@ -3940,7 +3940,7 @@ export const spanish = {
   "driveGrid.dimensions": "Medidas de estudio de las piezas activas",
   "driveGrid.dimensionsHelp": "Línea de cadena, grosor, envolvente exterior y tornillos del plato y del piñón activos. Las posiciones de dientes solo se cambian en las cuadrículas.",
   "driveGrid.more": "Bielas, desviadores, pedales y otros ajustes",
-  "driveGrid.missing": "La transmisión se configura bajo el dibujo. Añádela allí para ver bielas, pedales y desviadores.",
+  "driveGrid.missing": "Abre Platos y cassette para añadir una transmisión.",
   "driveGrid.rowLegend": "{part} activo · {count} dientes",
   "driveGrid.scrollLeft": "Desplazar la cuadrícula a la izquierda",
   "driveGrid.scrollRight": "Desplazar la cuadrícula a la derecha",
