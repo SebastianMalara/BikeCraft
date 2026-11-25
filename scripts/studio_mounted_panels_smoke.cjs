@@ -19,7 +19,7 @@ const cards = [
 module.exports = {fixture, cards};
 
 async function exercise(browser, width, height, directory) {
-  const page = await browser.newPage({locale:'it-IT', viewport:{width,height}});
+  const page = await browser.newPage({locale:'it-IT', viewport:{width,height}, deviceScaleFactor:Math.ceil(Math.max(1650/width,962/height))});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
@@ -140,7 +140,7 @@ async function exercise(browser, width, height, directory) {
     await edit(() => page.locator('#brake-front-rim-mount_family').selectOption('cantilever'), 'cantilever');
     await check('brakes','brake-front-rim-boss_spacing_mm');
     await open('drivetrain');
-    await page.locator('#drivetrain-advanced > summary').press('Enter');
+    await page.locator('#drive-grid > summary').press('Enter');
     await check('drivetrain', 'drivetrain-line-chainrings');
     const chainline = page.locator('#drivetrain-line-chainrings');
     const line = Number(await chainline.inputValue()) + 1;
@@ -149,7 +149,7 @@ async function exercise(browser, width, height, directory) {
     const ring = mountedDrive.selected_chainring;
     assert.equal(mountedDrive.chainrings[ring].chainline_mm, line);
     assert.equal(Number(await page.locator('#drivetrain-chainrings-' + ring + '-chainline_mm').inputValue()), line);
-    await page.locator('[data-l10n="mounted.driveGrid"]').press('Enter');
+    await chainline.focus();
     assert.ok(await page.evaluate(() => !!document.activeElement.closest('#drive-grid')));
     await picture('drive-grid');
     await open('stem');
@@ -187,7 +187,11 @@ async function main() {
   await fs.mkdir(directory,{recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
+    const {auditPanelCommands} = require('./studio_panel_commands.cjs');
+    if (!process.argv.includes('--commands-only')) {
+      for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
+    }
+    await auditPanelCommands(browser, process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773', fixture, directory);
   } finally {
     await browser.close();
   }

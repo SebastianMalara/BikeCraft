@@ -29,9 +29,10 @@ async function exercise(page,label){
   await page.screenshot({path:path.join(artifacts,'minivelo-'+wheel+'-review-'+label+'.png')});
   const frame=await edit(()=>page.locator('#bike-wizard-confirm').press('Enter'));
   assert.equal(frame.geometry.front_bsd,Number(wheel));assert.equal(frame.geometry.rear_bsd,Number(wheel));assert.ok(frame.geometry.bb_drop<0);
+  await page.locator('#panel-drivetrain > summary').press('Enter');
+  if (!await page.locator('#drive-grid').evaluate(n=>n.open)) await page.locator('#drive-grid > summary').press('Enter');
   const mounted=await edit(()=>page.locator('#attach-drivetrain').click());
   assert.equal(mounted.drivetrain.crank_length_mm,170);
-  await page.locator('#panel-drivetrain > summary').press('Enter');
   const phase=page.locator('#drivetrain-crank_phase_deg');
   for(const details of await phase.locator('xpath=ancestor::details').all())if(!await details.evaluate(e=>e.open))await details.locator(':scope > summary').press('Enter');
   const posed=await edit(()=>phase.fill('-90'));
