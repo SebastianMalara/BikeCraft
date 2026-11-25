@@ -104,6 +104,8 @@ def test_bike_wizard_walks_use_topology_rider_posture_review_without_a_document(
     document = run('document.normalize', {'document': confirmed['document']})['document']
     assert document['frame']['geometry']['name'] == 'Città'
     assert document['frame']['geometry']['topology']['omit_top_tube'] is True
+    assert 'seat_stay_drop' not in document['frame']['geometry']
+    assert 'seat_stay_drop' not in document['frame']['evidence']
     rider = document['rider']
     assert {key: rider[key] for key in AVATAR} == AVATAR and rider['avatar_basis'] == 'entered'
     assert rider['body_measurements'] == {'protocol': 'bikecraft-body-v1', 'provenance': 'self_measured',

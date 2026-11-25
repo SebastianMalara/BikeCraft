@@ -120,6 +120,23 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
     }
     Ok(d)
 }
+
+pub(crate) fn new_family_base(
+    preset: &str,
+    name: Option<&str>,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let mut document = new(preset, name, resources)?;
+    // The lowered stays belong to the Gravel preset itself.
+    for group in ["geometry", "evidence"] {
+        document[group]
+            .as_object_mut()
+            .unwrap()
+            .remove("seat_stay_drop");
+    }
+    Ok(document)
+}
+
 fn number(g: &Value, k: &str) -> CoreResult<f64> {
     g.get(k)
         .and_then(Value::as_f64)

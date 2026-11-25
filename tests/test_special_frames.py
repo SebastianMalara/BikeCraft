@@ -89,6 +89,8 @@ def test_configuration_reapply_and_save_preserve_the_actual_model(family):
     variant='mixte'
     configuration={'boom_x_mm':805,'stoker_bb_z_mm':27,'chain_pitch_mm':12.7} if family=='tandem' else {'front_offset_x_mm':800,'bucket_width_mm':520}
     first=core.run('project.special_frame.apply',{'family':family,'variant':variant,'name':'Custom special','configuration':configuration})['document']
+    assert 'seat_stay_drop' not in first['geometry']
+    assert 'seat_stay_drop' not in first['evidence']
     assert all(first['special_frame']['configuration'][k]==v for k,v in configuration.items())
     assert core.run('document.normalize',{'document':first})['document']==first
     noop=core.run('project.geometry',{'document':first,'changes':{},'mode':None})['document']

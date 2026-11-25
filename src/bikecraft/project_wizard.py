@@ -266,6 +266,10 @@ def _resolve_bike(answers):
         document, longtail = generated['document'], generated.get('longtail')
     else:
         document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name})['document']
+        # City shares the base dimensions of Gravel and keeps its own stay geometry.
+        if use == 'city':
+            document['geometry'].pop('seat_stay_drop', None)
+            document['evidence'].pop('seat_stay_drop', None)
         changes = topology_changes(topology)
         if changes is not None:
             document = native_runtime.run('project.geometry', {'document':document, 'changes':{'topology':changes}})['document']

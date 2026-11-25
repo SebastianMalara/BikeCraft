@@ -293,9 +293,8 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
                 return Ok(report(&source, doc));
             }
         }
-        let base = projects::new("gravel", before["geometry"]["name"].as_str(), resources)?;
-        let mut edit = edit;
-        edit["changes"]["seat_stay_drop"] = json!(0.);
+        let base =
+            projects::new_family_base("gravel", before["geometry"]["name"].as_str(), resources)?;
         projects::apply_geometry(&base, &edit, resources)?
     } else {
         let mut request =

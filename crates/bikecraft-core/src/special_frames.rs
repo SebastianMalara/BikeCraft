@@ -254,7 +254,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         result["variant"] = json!(variant);
         return Ok(result);
     }
-    let mut doc = projects::new(f["base_preset"].as_str().unwrap(), name, resources)?;
+    let mut doc = projects::new_family_base(f["base_preset"].as_str().unwrap(), name, resources)?;
     let mut changes = payload.get("geometry").cloned().unwrap_or(json!({}));
     if !changes.is_object() {
         return Err(error("Special frame geometry must be an object"));

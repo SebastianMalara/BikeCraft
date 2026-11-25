@@ -35,19 +35,11 @@ pub(crate) fn apply(
             inputs.insert(key.clone(), value.clone());
         }
     }
-    let mut doc = projects::new(
+    let mut doc = projects::new_family_base(
         "gravel",
         Some(payload["name"].as_str().unwrap_or("Tandem")),
         resources,
     )?;
-    doc["geometry"]
-        .as_object_mut()
-        .unwrap()
-        .remove("seat_stay_drop");
-    doc["evidence"]
-        .as_object_mut()
-        .unwrap()
-        .remove("seat_stay_drop");
     if let Some(patch) = payload.get("geometry") {
         doc = projects::apply_geometry(&doc, &json!({"changes":patch}), resources)?;
     }

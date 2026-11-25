@@ -470,6 +470,11 @@
       document=result.document; longtail=result.longtail || null;
     } else {
       document = (await execute("project.new", {preset, name:values.name})).document;
+      // City shares the base dimensions of Gravel and keeps its own stay geometry.
+      if (use === "city") {
+        delete document.geometry.seat_stay_drop;
+        delete document.evidence.seat_stay_drop;
+      }
       const changes = topologyChanges(topology);
       if (changes !== null) document=(await execute("project.geometry", {document, changes:{topology:changes}})).document;
     }
