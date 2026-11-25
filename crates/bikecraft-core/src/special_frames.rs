@@ -78,6 +78,12 @@ pub fn bare(document: &Value) -> Value {
 }
 pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
     let doc = documents::load_document(document)?;
+    if let Some(cargo) = doc["geometry"].get("front_cargo") {
+        let spec = models::frame_spec(&doc["geometry"])?;
+        return Ok(
+            json!({"family":cargo["family"],"variant":cargo["variant"],"geometry":geometry::solve(&spec,resources)?}),
+        );
+    }
     if doc["geometry"]["longtail"].is_object() {
         let spec = models::frame_spec(&doc["geometry"])?;
         let front = spec.topology.as_ref();
@@ -191,6 +197,19 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         .filter(|v| !v.is_null())
         .map(|v| v.as_str().ok_or_else(|| error("Project name must be text")))
         .transpose()?;
+    if crate::front_cargo::is_family(family)
+        && !(family == "long_john" && payload["configuration"].get("front_offset_x_mm").is_some())
+    {
+        if payload
+            .get("geometry")
+            .is_some_and(|g| g.as_object().is_some_and(|o| !o.is_empty()))
+        {
+            return Err(error(
+                "Front cargo presets accept cargo dimensions in configuration",
+            ));
+        }
+        return crate::front_cargo::apply(payload, &f, variant, resources);
+    }
     if family == "longtail" {
         let mut p = json!({"topology":v["topology"]});
         for key in ["configuration", "geometry"] {
