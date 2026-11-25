@@ -120,8 +120,9 @@ fn row(
     json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":status,"lower_mm":lower,"upper_mm":upper,"witness_center_mm":sections[index]["origin_mm"],"sample_max_interval_mm":gap})
 }
 pub(crate) fn fitted_clearances(geometry: &mut Value, wheels: &Value, drive: &Value) {
-    for t in geometry["extra_tubes"]
-        .as_array_mut()
+    for t in geometry
+        .get_mut("extra_tubes")
+        .and_then(Value::as_array_mut)
         .into_iter()
         .flatten()
         .filter(|t| t["fabrication"].is_object())
