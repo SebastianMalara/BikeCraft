@@ -22,6 +22,7 @@ mod fork_travel;
 pub mod frontend;
 mod general_graph;
 pub mod geometry;
+pub mod ground;
 pub mod interfaces;
 mod lean;
 mod longtail;
@@ -191,6 +192,17 @@ pub fn capabilities() -> Value {
            "generator_versions":{"geometry":"rust-0.4.0","tubes":"rust-0.1.0","miters":"rust-0.1.0","wheels":"rust-0.1.0","front_end":"rust-0.2.0","seating":"rust-0.3.0","drivetrain":"rust-0.1.0","brakes":"rust-0.2.0","accessories":"rust-0.1.0","fenders":"rust-0.1.0","pump":"rust-0.1.0","rack":"rust-0.1.0","cables":"rust-0.1.0","cargo":"rust-0.2.0","mass_properties":"rust-0.1.0","component_library":"rust-0.1.0"}})
 }
 
+fn ground_space(payload: &Value) -> CoreResult<bool> {
+    match payload.get("space").and_then(Value::as_str) {
+        Some("ground") => Ok(true),
+        None if payload.get("space").is_none() => Ok(false),
+        Some("frame") => Ok(false),
+        _ => Err(CoreError::validation(
+            "Coordinate space must be frame or ground",
+        )),
+    }
+}
+
 fn member<'a>(payload: &'a Value, name: &str) -> CoreResult<&'a Value> {
     payload.get(name).ok_or_else(|| {
         CoreError::new(
@@ -241,12 +253,10 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         ],
         "project.special_frame.resolve" => &["document"],
         "document.normalize"
-        | "frame.solve"
-        | "frame.interfaces"
         | "frame.connectivity"
         | "frame.connectivity_geometry"
-        | "assembly.solve"
         | "project.frame_bag_template" => &["document"],
+        "frame.solve" | "assembly.solve" | "frame.interfaces" => &["document", "space"],
         "project.connectivity" => &["kind", "document", "configuration", "handlebar_deg"],
         "document.compare" => &["before", "after"],
         "project.annotations" => &["document", "annotations"],
@@ -255,6 +265,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.template.extract" => &["document", "kind"],
         "project.template.apply" => &["document", "template"],
         "project.geometry" => &[
+            "ground_targets",
             "document",
             "changes",
             "mode",
@@ -328,6 +339,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             "machine",
         ],
         "frame.miter" => &[
+            "space",
             "document",
             "joint",
             "head_diameters_mm",
@@ -568,10 +580,22 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     "Seat-tube-less topology is supported only by frame.connectivity and project.connectivity",
                 ));
             }
+            let solved = geometry::solve(&spec, resources)?;
+            let pose = ground::GroundPose::for_geometry(&solved);
+            let placed = ground_space(p)?;
             if operation == "frame.solve" {
-                geometry::solve(&spec, resources)
+                Ok(if placed {
+                    pose.geometry(solved)
+                } else {
+                    solved
+                })
             } else {
-                interfaces::frame(&spec, resources)
+                let datums = interfaces::frame_resolved(&spec, &solved)?;
+                Ok(if placed {
+                    pose.interfaces(datums)
+                } else {
+                    datums
+                })
             }
         }
         "frame.miter" | "frame.miter_cnc" | "frame.workshop" => {
@@ -679,9 +703,35 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                 format: miter_exports::Export::parse(p.get("template_format"), p.get("paper"))?,
                 language: miter_exports::Language::parse(p.get("template_language"))?,
             };
-            miters::study(&spec, resources, joint, diameters, measure_volume, output)
+            let solved = geometry::solve(&spec, resources)?;
+            let mut report = miters::study_resolved(
+                &spec,
+                &solved,
+                joint,
+                diameters,
+                measure_volume,
+                output,
+                true,
+            )?;
+            if ground_space(p)? {
+                let pose = ground::GroundPose::for_geometry(&solved);
+                for key in ["source", "target", "additional_target"] {
+                    if let Some(item) = report.get_mut(key) {
+                        pose.spatial_fields(item);
+                    }
+                }
+            }
+            Ok(report)
         }
-        "assembly.solve" => assembly::solve(object_member(p, "document")?, resources),
+        "assembly.solve" => {
+            let mut solved = assembly::solve(object_member(p, "document")?, resources)?;
+            if ground_space(p)? {
+                let pose = ground::GroundPose::for_geometry(&solved["geometry"]);
+                pose.components(&mut solved);
+                solved["geometry"] = pose.geometry(solved["geometry"].take());
+            }
+            Ok(solved)
+        }
         "project.fit" | "project.fit.apply" => fit::study(
             object_member(p, "document")?,
             p,

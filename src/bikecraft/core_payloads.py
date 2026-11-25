@@ -21,7 +21,12 @@ class DocumentPayload(ContractModel):
     document: dict[str, Any]
 
 
+class SpatialDocument(DocumentPayload):
+    space: Literal['frame', 'ground'] = 'frame'
+
+
 class ProjectGeometry(DocumentPayload):
+    ground_targets: dict[str, float] | None = None
     changes: dict[str, Any] | None = None
     mode: StrictStr | None = None
     values: dict[str, Any] | None = None
@@ -204,7 +209,7 @@ class FrameWorkshop(DocumentPayload):
     setup: WorkshopSetup = Field(default_factory=WorkshopSetup)
 
 
-class FrameMiter(DocumentPayload):
+class FrameMiter(SpatialDocument):
     joint: MiterStudyJoint
     head_diameters_mm: tuple[float, float] | None = None
     measure_volume: StrictBool = False
@@ -280,8 +285,8 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
-             'frame.solve': DocumentPayload, 'frame.interfaces': DocumentPayload, 'frame.connectivity': DocumentPayload, 'frame.connectivity_geometry': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
-             'assembly.solve': DocumentPayload, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
+             'frame.solve': SpatialDocument, 'frame.interfaces': SpatialDocument, 'frame.connectivity': DocumentPayload, 'frame.connectivity_geometry': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
+             'assembly.solve': SpatialDocument, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
 
 

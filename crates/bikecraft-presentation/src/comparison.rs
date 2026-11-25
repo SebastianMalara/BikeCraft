@@ -102,13 +102,13 @@ pub(super) fn nested(layer: &Value, [dx, dz]: Point) -> String {
 
 fn deltas(current: &Value, reference: &Value, language: Language) -> Vec<Value> {
     [
-        ("reach", "Reach", "Reach", "Reach", "Reach", "Reach", "Reach", "mm", "/controls/reach"),
-        ("stack", "Stack", "Stack", "Stack", "Stack", "Stack", "Stack", "mm", "/controls/stack"),
-        ("bb_drop", "BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Descida do pedaleiro", "mm", "/controls/bb_drop"),
+        ("reach", "Reach", "Reach", "Reach", "Reach", "Reach", "Reach", "mm", "/ground_controls/reach"),
+        ("stack", "Stack", "Stack", "Stack", "Stack", "Stack", "Stack", "mm", "/ground_controls/stack"),
+        ("bb_drop", "BB drop", "BB drop", "Tretlagerabsenkung", "Caída del pedalier", "Abaissement du pédalier", "Descida do pedaleiro", "mm", "/ground_controls/bb_drop"),
         ("chainstay", "Carro diretto", "Direct chainstay length", "Direkte Kettenstrebenlänge", "Longitud directa de la vaina", "Longueur directe de base", "Comprimento direto da escora", "mm", "/controls/chainstay"),
-        ("front_center", "Avancentro nel telaio", "Front centre in frame coordinates", "Vorderbaulänge in Rahmenkoordinaten", "Distancia delantera en coordenadas del cuadro", "Longueur avant dans le cadre", "Distância dianteira nas coordenadas do quadro", "mm", "/controls/front_center"),
-        ("wheelbase", "Interasse nel telaio", "Wheelbase in frame coordinates", "Radstand in Rahmenkoordinaten", "Distancia entre ejes en coordenadas del cuadro", "Empattement dans le cadre", "Distância entre eixos nas coordenadas do quadro", "mm", "/metrics/wheelbase"),
-        ("head_angle", "Angolo sterzo nel telaio", "Frame head angle", "Lenkwinkel im Rahmen", "Ángulo de dirección en el cuadro", "Angle de direction dans le cadre", "Ângulo de direção no quadro", "°", "/effective_geometry/head_angle"),
+        ("front_center", "Avancentro orizzontale", "Horizontal front centre", "Horizontaler Vorderbau", "Avance horizontal", "Longueur avant horizontale", "Distância dianteira horizontal", "mm", "/ground_controls/front_center"),
+        ("wheelbase", "Passo", "Wheelbase", "Radstand", "Distancia entre ejes", "Empattement", "Distância entre eixos", "mm", "/metrics/wheelbase"),
+        ("head_angle", "Angolo sterzo a terra", "Ground head angle", "Lenkwinkel zum Boden", "Ángulo de dirección al suelo", "Angle de direction au sol", "Ângulo de direção ao solo", "°", "/ground_controls/head_angle"),
         ("head_length", "Lunghezza sterzo", "Head tube length", "Steuerrohrlänge", "Longitud del tubo de dirección", "Longueur de la douille de direction", "Comprimento do tubo de direção", "mm", "/controls/head_length"),
         ("trail", "Avancorsa a terra", "Ground trail", "Nachlauf am Boden", "Avance en el suelo", "Chasse au sol", "Avanço no solo", "mm", "/metrics/trail_mm"),
     ].into_iter().filter_map(|(id,it,en,de,es,fr,pt,unit,path)| {

@@ -529,6 +529,50 @@ pub fn study(
         report["cycle"]["frame_step_deg"] = json!(step);
         report["cycle"]["frames"] = json!(frames);
     }
+    // The linkage is defined in bicycle coordinates. Place the finished
+    // linkage and every bicycle path together, retaining its joint angles.
+    let placement = crate::ground::GroundPose::for_geometry(&solved["geometry"]);
+    let point = |value: &mut Value| {
+        if let (Some(x), Some(z)) = (value[0].as_f64(), value[1].as_f64()) {
+            let [x, _, z] = placement.place([x, 0., z]);
+            *value = json!([x, z]);
+        }
+    };
+    let leg = |value: &mut Value| {
+        for key in [
+            "pedal_axis_xz_mm",
+            "pedal_contact_xz_mm",
+            "heel_xz_mm",
+            "toe_xz_mm",
+            "ankle_xz_mm",
+        ] {
+            point(&mut value[key]);
+        }
+        point(&mut value["knee"]["joint_xz_mm"]);
+    };
+    for key in ["saddle_xz_mm", "hand_xz_mm"] {
+        point(&mut report["contacts"][key]);
+    }
+    for key in ["hip_xz_mm", "shoulder_xz_mm"] {
+        point(&mut report["pose"][key]);
+    }
+    point(&mut report["pose"]["arm"]["joint_xz_mm"]);
+    for wheel in report["bicycle"]["wheels"].as_array_mut().unwrap() {
+        point(&mut wheel["center_xz_mm"]);
+    }
+    for path in report["bicycle"]["paths_xz_mm"].as_array_mut().unwrap() {
+        for p in path.as_array_mut().unwrap() {
+            point(p);
+        }
+    }
+    for side in ["left", "right"] {
+        leg(&mut report["pose"][side]);
+        if let Some(frames) = report["cycle"].get_mut("frames") {
+            for frame in frames.as_array_mut().unwrap() {
+                leg(&mut frame[side]);
+            }
+        }
+    }
     Ok(report)
 }
 

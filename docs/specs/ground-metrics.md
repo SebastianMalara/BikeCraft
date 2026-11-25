@@ -16,6 +16,14 @@ z_suolo = z'_r - R_r
 
 La soluzione usa il ramo mostrato; inviluppi che non possono condividere un piano sono rifiutati. `ground.pitch_deg` è θ, `contacts_xz_mm` riporta i contatti traslati con Z del suolo pari a zero, e `wheelbase_mm` è la distanza orizzontale tra i due. `bb_height_mm = -z_suolo`. Le quote `front_center_ground_mm = x'_f` e `rear_center_ground_mm = -x'_r` sono distanze orizzontali firmate dagli assi alla verticale del BB: la loro somma è l'interasse a terra. Queste proiezioni possono differire dalle quote telaio dopo la rotazione.
 
+## Modifica diretta e riapertura
+
+Studio usa il movimento centrale come origine e il suolo come orizzontale. Il drop è la distanza verticale firmata fra l’asse posteriore e il movimento centrale, anche quando le ruote hanno diametri diversi. Reach e stack sono le coordinate della testa del tubo sterzo in questi assi. Le schede, le maniglie e la tavola in scala leggono la stessa posa. Il solutore cerca il valore delle quote di costruzione che produce la misura richiesta a terra e valida la transazione prima di restituirla.
+
+Il JSON conserva le misure di costruzione e i riferimenti originali. All’apertura Studio ricava la posa dai raggi montati e dalla forcella, segnala l’inclinazione nel messaggio di apertura e conserva il documento per la cronologia. La posa è deterministica anche per i file precedenti alla 1.0.
+
+Nel contratto v1, `frame.solve`, `assembly.solve` e `frame.interfaces` accettano `space: "ground"` per i punti di montaggio a terra. Lo spazio di costruzione si ottiene con `space: "frame"`, valore predefinito per i client v1. Il risultato di `frame.solve` include sempre i punti principali in `ground_points`. SolidCraft e il piano condiviso da FreeCAD e STEP chiedono esplicitamente lo spazio a terra. Le sezioni locali, gli spessori e le lunghezze di taglio conservano le loro unità e i loro riferimenti al tubo.
+
 ## Altezza minima asse pedale
 
 Con una trasmissione montata, `assembly.solve` restituisce `ground.pedal_axle_height_mm`. È l’altezza del BB meno la lunghezza della pedivella. La quota considera il punto più basso dell’intera rotazione e resta indipendente dalla fase disegnata. La misura riguarda il centro dell’asse e non include il profilo del corpo pedale.

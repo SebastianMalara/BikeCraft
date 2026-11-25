@@ -108,7 +108,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
-      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,1)
+      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,key.includes("angle") ? 2 : 1)
         +(key.includes("angle") ? "°" : " mm");
     }).join(" · ");
     tip.hidden=!tip.textContent;

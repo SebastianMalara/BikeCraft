@@ -98,12 +98,19 @@ def draw_assembly(document, view="side", *, resolved=None):
 
 
 def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None, cargo=None):
+    geometry = geometry if geometry is not None else solve(spec)
+    if geometry['coordinates'] == 'BB origin; X forward, Y left, Z up; millimetres':
+        from ._reference_geometry import ground_scene
+        geometry, mounted = ground_scene(geometry, dict(wheels=wheels, front_end=front_end,
+            seating=seating, drivetrain=drivetrain, brakes=brakes, accessories=accessories,
+            fenders=fenders, pump=pump, rack=rack, cables=cables, cargo=cargo))
+        return draw_frame(spec, view, geometry=geometry,
+                          **{key:value for key,value in mounted.items() if key != 'geometry'})
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
     if view not in {"side", "top"}:
         raise ValueError("View must be side, top or cockpit")
-    geometry = geometry if geometry is not None else solve(spec)
     points = geometry["points"]
     rear_triangle = geometry.get("rear_triangle")
     rear, front = points["rear_axle"], points["front_axle"]
@@ -210,10 +217,13 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         length, height, thickness = (d[key] for key in ("plate_length_mm", "plate_height_mm", "plate_thickness_mm"))
         radius, old = d["axle_diameter_mm"]/2, d["old_mm"]
         left, drive = d["left_reference_y_mm"], d["drive_reference_y_mm"]
-        xmin, xmax = carrier_x-length/2, carrier_x+length/2
+        along = d.get('plate_x_axis', [1,0,0])
+        projected = length if view=='side' else length*abs(along[0])+height*abs(along[2])
+        xmin, xmax = carrier_x-projected/2, carrier_x+projected/2
         for role, reference, sign, color in (("dropout_left", left, 1, "#869e90"),
                                              ("dropout_drive", drive, -1, "#506c5e")):
-            markup.append(f'<g data-rear-part="{role}">')
+            rotate = f' transform="rotate({-math.degrees(math.atan2(along[2],along[0])):.6f} {carrier_x:.3f} {-carrier_z:.3f})"' if view=='side' else ''
+            markup.append(f'<g data-rear-part="{role}"{rotate}>')
             if view == "side":
                 y = -carrier_z
                 top, bottom = y-height/2, y+height/2
@@ -226,7 +236,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 extents.extend(((xmin, top), (xmax, bottom)))
             else:
                 y = min(-reference, -(reference+sign*thickness))
-                markup.append(f'<rect x="{xmin:.3f}" y="{y:.3f}" width="{length:.3f}" height="{thickness:.3f}" fill="{color}"/>')
+                markup.append(f'<rect x="{xmin:.3f}" y="{y:.3f}" width="{projected:.3f}" height="{thickness:.3f}" fill="{color}"/>')
                 extents.extend(((xmin, y), (xmax, y+thickness)))
             markup.append("</g>")
         if view == "top":
@@ -527,7 +537,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append('</g><g data-view-part="dimensions">')
         polyline([rear, [55, 0, rear[2]]], "#a5b6a8", 1.5)
         dimension([55, 0, rear[2]], [55, 0, 0], "")
-        drop_label = f'{spec.bb_drop:.3f}'.rstrip('0').rstrip('.')
+        drop_label = f'{rear[2]:.1f}'.rstrip('0').rstrip('.')
         markup.append(f'<text x="73" y="{-rear[2]/2+8:.3f}" fill="#324539" '
                       f'font-family="system-ui" font-size="26">BB {drop_label} mm</text>')
         markup.append("</g>")
@@ -536,7 +546,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         x0 = min(rear[0]-rear_radius, -spec.seat_length) - 65
         x1 = max(front[0]+front_radius, points["head_top"][0]) + 65
         z0 = min(rear[2]-rear_radius, front[2]-front_radius) - 55
-        z1 = max(rear[2]+rear_radius, front[2]+front_radius, spec.stack, points["seat_top"][2]) + 65
+        z1 = max(rear[2]+rear_radius, front[2]+front_radius, points["head_top"][2], points["seat_top"][2]) + 65
         if front_end:
             for component in front_end["primitives"]:
                 radius = component["diameter_mm"] / 2

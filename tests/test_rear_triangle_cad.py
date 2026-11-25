@@ -50,8 +50,10 @@ def test_plan_builds_only_flange_sectors_with_a_radial_wall():
     left = expected['rear_flange_chain_left']
     x,y,z = rear['stays']['chain_left']['dropout_flange']['start_mm']
     r = 34.925/2
-    assert left['bbox']['min'] == pytest.approx([x+(r-2)/math.sqrt(2),y,z-r/math.sqrt(2)])
-    assert left['bbox']['max'] == pytest.approx([x+r,y+22,z+r/math.sqrt(2)])
+    pitch = math.radians(plan['geometry']['ground_pitch_deg'])
+    lo, hi = pitch-math.pi/4, pitch+math.pi/4
+    assert left['bbox']['min'] == pytest.approx([x+(r-2)*min(math.cos(lo),math.cos(hi)),y,z+r*math.sin(lo)])
+    assert left['bbox']['max'] == pytest.approx([x+r,y+22,z+r*math.sin(hi)])
     assert left['volume_mm3'] == pytest.approx(math.pi/4*(r*r-(r-2)**2)*22)
 
 

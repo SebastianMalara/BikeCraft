@@ -27,10 +27,10 @@ def test_rear_axle_alignment_preserves_revisions_and_reports_original_dimensions
     a, b = [result[key]['datums_mm']['rear_axle'] for key in ('current','reference')]
     dx, dz = result['reference_offset_mm']
     assert [b[0]+dx, b[1]+dz] == pytest.approx(a)
-    assert dz == 5
+    assert dz == pytest.approx(5.511448, abs=1e-6)
     assert result['current']['revision'] == native_runtime.drawing_sheet(current)['sheet']['revision']
     assert result['reference']['revision'] != result['current']['revision']
-    assert next(row for row in result['deltas'] if row['id']=='bb_drop')['delta'] == 5
+    assert next(row for row in result['deltas'] if row['id']=='bb_drop')['delta'] == pytest.approx(dz)
     root = ET.fromstring(result['svg'])
     [ref, active] = [node for node in root if node.attrib.get('data-comparison-layer')]
     assert ref.attrib['data-comparison-layer'] == 'reference'
@@ -65,7 +65,7 @@ async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path)
         assert (row['field'], row['label'], row['unit']) == (delta['id'], delta['label'], delta['unit'])
         for key in ('reference', 'current', 'delta'):
             assert float(row[key]) == pytest.approx(delta[key], abs=0.0000005)
-    assert next(row for row in parsed if row['field'] == 'bb_drop')['delta'] == '5.000000'
+    assert next(row for row in parsed if row['field'] == 'bb_drop')['delta'] == '5.511448'
 
     current_path, reference_path = tmp_path/'current.json', tmp_path/'reference.json'
     current_path.write_text(json.dumps(current))
@@ -84,7 +84,7 @@ async def test_delta_csv_has_revision_identity_and_matches_cli_and_mcp(tmp_path)
     for row, original in zip(csv.DictReader(io.StringIO(english['csv'])), parsed, strict=True):
         assert {key: value for key, value in row.items() if key != 'label'} == {
             key: value for key, value in original.items() if key != 'label'}
-    assert 'Wheelbase in frame coordinates' in english['csv']
+    assert 'Wheelbase' in english['csv']
     assert subprocess.check_output([*args, '--language', 'en']) == english['csv'].encode('utf-8')
     env = {**os.environ,'PYTHONPATH':str(Path('src').resolve())}
     server = StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)

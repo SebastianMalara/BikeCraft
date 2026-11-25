@@ -34,7 +34,7 @@ async def test_real_stdio_domain_tools(tmp_path):
                     'anchors':[{'kind':'datum','datum':'bb'},{'kind':'datum','datum':'head_top'}],
                 }]}))
             drawing = decode_result(await s.call_tool('project_drawing',{'document':annotated['document']}))
-            assert drawing['drawing']['annotations'][0]['value'] == created['document']['geometry']['reach']
+            assert drawing['drawing']['annotations'][0]['value'] == pytest.approx(396.603320, abs=1e-6)
             assert 'Reach dal BB' in drawing['svg']
             sheet = decode_result(await s.call_tool('drawing_sheet', {
                 'document':annotated['document'],'paper':'a3','scale':10,'units':'in','font':'mono','language':'en'}))

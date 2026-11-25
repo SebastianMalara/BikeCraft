@@ -20,7 +20,9 @@ def assembly():
 
 
 def test_svg_and_cad_share_resolved_primitive_geometry(assembly):
-    resolved = resolve_assembly(assembly)
+    from bikecraft._reference_geometry import ground_scene
+    local = resolve_assembly(assembly)
+    _, resolved = ground_scene(local['geometry'], local)
     primitives = resolved['front_end']['primitives']
     plan = compile_assembly(assembly)
     cylinders = {c['params']['body_name']: c['params'] for c in plan['commands']

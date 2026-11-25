@@ -224,7 +224,7 @@ async function exerciseLaunchers(page, label) {
     await openPanel(page, 'panel-geometry', 'Enter');
     await reach.fill(String(Number(original) + 2));
   });
-  assert.equal(edited.controls.reach, Number(original) + 2);
+  assert.ok(Math.abs(edited.ground_controls.reach - Number(original) - 2) < 1e-6);
   await closeOpenPanels(page);
   await assertNoOpenPanels(page);
   await assertNoHorizontalOverflow(page);
@@ -3637,7 +3637,7 @@ async function exerciseStudioEnglish(page) {
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   await page.waitForFunction(() => document.activeElement === document.querySelector('#open-preferences'));
   assert.equal(await page.locator('#panel-geometry').getAttribute('open'),'');
-  assert.equal(await reach.inputValue(),'404.25');
+  assert.equal(Number(await reach.inputValue()), Number(edited.ground_controls.reach.toFixed(1)));
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
   assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
   await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
@@ -3905,7 +3905,7 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   const drawing = page.locator('#drawing');
   await reach.focus();
   const updated = await editAndReadPreview(page, () => reach.fill('403'));
-  assert.equal(updated.effective_geometry.reach,403);
+  assert.ok(Math.abs(updated.ground_controls.reach - 403) < 1e-6);
   await activate(page.getByRole('button',{name:'Vai al disegno'}));
   assert.equal(await focused(drawing),true);
   await activate(page.getByRole('button',{name:'Torna all’editor'}));
@@ -5961,18 +5961,18 @@ async function exerciseHandlebarPosition(page) {
   assert.equal(await x.isEditable(), true);
   assert.equal(await z.isEditable(), true);
   assert.equal(await page.locator('#field-reach').isVisible(), false);
-  const target = Math.round(chosen.controls.handlebar_x + 8);
+  const target = Math.round(chosen.ground_controls.handlebar_x + 8);
   const moved = await editAndReadPreview(page, () => x.fill(String(target)));
-  assert.ok(Math.abs(moved.controls.handlebar_x - target) < 1e-8);
-  assert.ok(Math.abs(moved.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+  assert.ok(Math.abs(moved.ground_controls.handlebar_x - target) < 1e-6);
+  assert.ok(Math.abs(moved.ground_controls.handlebar_z - chosen.ground_controls.handlebar_z) < 1e-6);
   await assertNoHorizontalOverflow(page);
   await x.locator('xpath=ancestor::section[1]').screenshot({path: path.join(artifacts, 'bikecraft-ux-handlebar-mobile.png')});
 
   await openPanel(page, 'panel-stem', 'Enter');
   const stem = page.locator('#front-end-stem_length_mm');
   const lengthened = await editAndReadPreview(page, () => stem.fill(String(mounted.document.front_end.stem_length_mm + 10)));
-  assert.ok(Math.abs(lengthened.controls.handlebar_x - target) < 1e-8);
-  assert.ok(Math.abs(lengthened.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+  assert.ok(Math.abs(lengthened.ground_controls.handlebar_x - target) < 1e-6);
+  assert.ok(Math.abs(lengthened.ground_controls.handlebar_z - chosen.ground_controls.handlebar_z) < 1e-6);
   assert.ok(lengthened.controls.reach < moved.controls.reach);
   await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
   await stem.fill(String(mounted.document.front_end.stem_length_mm + 20));
@@ -5990,8 +5990,8 @@ async function exerciseHandlebarPosition(page) {
   const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes,
   }));
-  assert.ok(Math.abs(reopened.controls.handlebar_x - target) < 1e-8);
-  assert.ok(Math.abs(reopened.controls.handlebar_z - chosen.controls.handlebar_z) < 1e-8);
+  assert.ok(Math.abs(reopened.ground_controls.handlebar_x - target) < 1e-6);
+  assert.ok(Math.abs(reopened.ground_controls.handlebar_z - chosen.ground_controls.handlebar_z) < 1e-6);
 
   await editAndReadPreview(page, () => page.locator('#lock-frame').press('Enter'));
   assert.equal(await frontMode.locator('option[value="handlebar_distances"]').isDisabled(), true);
@@ -6042,9 +6042,9 @@ async function exerciseHandlebarPosition(page) {
   const handAngle = page.getByLabel('Angolo BB–mani (°)', {exact: true});
   const handDistance = page.getByLabel('Distanza BB–mani (mm)', {exact: true});
   assert.equal(await handDistance.isEditable(), true);
-  const newAngle = Math.round(hands.controls.bb_to_hands_angle - 2);
+  const newAngle = Math.round(hands.ground_controls.bb_to_hands_angle - 2);
   const aimed = await editAndReadPreview(page, () => handAngle.fill(String(newAngle)));
-  assert.ok(Math.abs(aimed.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  assert.ok(Math.abs(aimed.ground_controls.bb_to_hands_angle - newAngle) < 1e-6);
   await handAngle.fill('181');
   await page.locator('#field-bb_to_hands_angle[aria-invalid="true"]').waitFor();
   assert.match(await page.locator('#status').innerText(), /angolo maggiore/i);
@@ -6062,10 +6062,10 @@ async function exerciseHandlebarPosition(page) {
   assert.equal(await handContact.inputValue(), 'hoods');
   const altered = await editAndReadPreview(page, () => handContact.selectOption('drops'));
   assert.ok(Math.abs(altered.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
-  assert.ok(Math.abs(altered.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  assert.ok(Math.abs(altered.ground_controls.bb_to_hands_angle - newAngle) < 1e-6);
   const corrected = await editAndReadPreview(page, () => correction.fill('7'));
   assert.ok(Math.abs(corrected.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
-  assert.ok(Math.abs(corrected.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  assert.ok(Math.abs(corrected.ground_controls.bb_to_hands_angle - newAngle) < 1e-6);
   await assertNoHorizontalOverflow(page);
   await page.locator('#hand-contact').screenshot({path: path.join(artifacts, 'bikecraft-ux-hand-contact-mobile.png')});
 
@@ -6081,7 +6081,7 @@ async function exerciseHandlebarPosition(page) {
     name: handsFile.suggestedFilename(), mimeType: 'application/json', buffer: handBytes,
   }));
   assert.ok(Math.abs(restoredHands.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
-  assert.ok(Math.abs(restoredHands.controls.bb_to_hands_angle - newAngle) < 1e-8);
+  assert.ok(Math.abs(restoredHands.ground_controls.bb_to_hands_angle - newAngle) < 1e-6);
 }
 
 async function exerciseMassSupport(page) {
@@ -6404,7 +6404,7 @@ async function exerciseHistoryAndGround(page) {
   const reach = page.locator('#field-reach');
   const shortcut = process.platform === 'darwin' ? 'Meta' : 'Control';
   const initial = await page.evaluate(() => window.__lastPreview);
-  const previousReach = initial.controls.reach;
+  const previousReach = initial.ground_controls.reach;
   assert.equal(await historyUndo.isDisabled(), true);
   const ground = page.locator('#ground-metrics');
   assert.equal(await ground.getAttribute('open'), null);
@@ -6424,13 +6424,13 @@ async function exerciseHistoryAndGround(page) {
   await ground.locator('summary').press('Enter');
 
   const first = await editAndReadPreview(page, () => reach.fill(String(previousReach + 2)));
-  assert.equal(first.controls.reach, previousReach + 2);
+  assert.ok(Math.abs(first.ground_controls.reach-previousReach-2)<1e-6);
   await editAndReadPreview(page, () => page.locator('[data-view="top"]').press('Space'));
   const undone = await editAndReadPreview(page, async () => {
     await page.locator('#status').focus();
     await page.keyboard.press(shortcut + '+z');
   });
-  assert.equal(undone.controls.reach, previousReach);
+  assert.equal(undone.ground_controls.reach, previousReach);
   assert.equal(await page.locator('#project-state').isVisible(), false);
   assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'), 'true');
   const redone = await editAndReadPreview(page, () => page.keyboard.press(shortcut + '+Shift+z'));
@@ -6511,7 +6511,8 @@ async function exerciseBuildJobs(page, english = false) {
   await showPanel(page, 'panel-geometry');
   const angle = page.locator('#field-head_angle');
   const value = Number(await angle.inputValue()) + 0.25;
-  await editAndReadPreview(page, () => angle.fill(String(value)));
+  const editedAngle = await editAndReadPreview(page, () => angle.fill(String(value)));
+  assert.ok(Math.abs(editedAngle.ground_controls.head_angle-value)<1e-6);
   await startSolidCraft(page);
   const retry = page.getByRole('button', { name: label('Riprova 3D', 'Retry 3D build') });
   await retry.waitFor();
@@ -6525,7 +6526,7 @@ async function exerciseBuildJobs(page, english = false) {
   await assertNoHorizontalOverflow(page);
   await page.screenshot({ path: path.join(artifacts, label('bikecraft-ux-build-running-mobile.png', 'bikecraft-ux-build-running-english.png')) });
   assert.deepEqual(starts[0], starts[1], 'An interrupted start retries the exact same request key and snapshot');
-  assert.equal((starts[0].document.frame ?? starts[0].document).geometry.head_angle, value);
+  assert.deepEqual(starts[0].document, editedAngle.document);
   assert.equal(starts[0].core.contract_version, 1);
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('bikecraft:studio-builds:v1'))?.current?.id === 'job-test');
   const reopened = await page.context().newPage();
@@ -6846,7 +6847,8 @@ async function exerciseBuildUpdates(page, english = false) {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(starts.length, 1);
-  assert.equal(await angle.inputValue(), String(baseline + 0.25));
+  assert.ok(Math.abs(edited.ground_controls.head_angle-baseline-0.25)<1e-6);
+  assert.equal(Number(await angle.inputValue()),Number(edited.ground_controls.head_angle.toFixed(2)));
   assert.equal(await build.evaluate((button) => document.activeElement === button), true);
 
   await startSolidCraft(page);
@@ -7244,7 +7246,7 @@ async function exerciseDrawingView(page) {
   await lock.press('Enter');
   const locked = await measure();
   await showGeometry(page);
-  await editAndReadPreview(page, () => page.locator('#field-reach').fill('405'));
+  const resized = await editAndReadPreview(page, () => page.locator('#field-reach').fill('405'));
   near((await measure()).scale,locked.scale);
   await editAndReadPreview(page, () => page.locator('[data-view=top]').press('Enter'));
   near((await measure()).scale,locked.scale);
@@ -7252,7 +7254,8 @@ async function exerciseDrawingView(page) {
   await page.waitForFunction(scale=>Math.abs(document.querySelector('#drawing > svg').getScreenCTM().a-scale)<.002,locked.scale);
   const [project] = await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const saved = JSON.parse(await fs.readFile(await project.path(),'utf8'));
-  assert.equal(saved.geometry.reach,405);
+  assert.equal(saved.geometry.reach,resized.effective_geometry.reach);
+  assert.ok(Math.abs(resized.ground_controls.reach-405) < 1e-6);
   assert.equal(Object.hasOwn(saved,'viewBox'),false);
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(path.join(root,'gravel.json')));
   near((await measure()).scale,locked.scale);
@@ -7395,7 +7398,7 @@ async function exerciseGeometryReviewEnglish(page) {
   assert.deepEqual((await preview()).document,valid.document);
   await page.locator('#restore-geometry').press('Enter');
   await waitUntilReady(page);
-  assert.ok(Math.abs(Number(await height.inputValue())-valid.controls.bb_height)<0.01);
+  assert.equal(Number(await height.inputValue()), Number(valid.ground_controls.bb_height.toFixed(1)));
   await assertNoHorizontalOverflow(page);
 }
 
@@ -7991,7 +7994,7 @@ async function exerciseDrawingComparison(page) {
   await entry.press('Enter');
   await dialog.locator('#comparison-legend').filter({hasText:/Corrente.*Gravel.*Riferimento.*Strada/}).waitFor();
   await dialog.locator('#comparison-differences > summary').press('Enter');
-  assert.match(await dialog.locator('#comparison-delta-list dd').nth(2).textContent(), /70 → 75 mm \(\+5\)/);
+  assert.match(await dialog.locator('#comparison-delta-list dd').nth(2).textContent(), /70,654 → 76,165 mm \(\+5,511\)/);
   await dialog.locator('#comparison-differences > summary').press('Enter');
   const options = dialog.locator('#comparison-revision-options');
   await options.locator('summary').press('Enter');
@@ -8011,7 +8014,7 @@ async function exerciseDrawingComparison(page) {
   assert.equal(csv.suggestedFilename(),'differenze-revisioni.csv');
   const text = await fs.readFile(await csv.path(),'utf8');
   assert.match(text,/^reference_project,reference_revision,current_project,current_revision,anchor,field,label,unit,reference,current,delta\r\n/);
-  assert.match(text,/"Strada","[a-f0-9]{64}","Gravel","[a-f0-9]{64}","rear_axle","bb_drop","BB drop","mm","70\.000000","75\.000000","5\.000000"/);
+  assert.match(text,/"Strada","[a-f0-9]{64}","Gravel","[a-f0-9]{64}","rear_axle","bb_drop","BB drop","mm","70\.653742","76\.165190","5\.511448"/);
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-comparison-csv.png')});
   await dialog.locator('#comparison-differences > summary').press('Enter');
@@ -8163,7 +8166,8 @@ async function exerciseSessionComparison(page) {
   const differences = dialog.locator('#comparison-differences');
   await showGeometry(page);
   const bbDrop = page.locator('#field-bb_drop');
-  const startingDrop = initial.controls.bb_drop;
+  const startingDrop = initial.ground_controls.bb_drop;
+  const display = new Intl.NumberFormat('it-IT', {maximumFractionDigits:3});
 
   await entry.press('Enter');
   await dialog.locator('#comparison-preview svg').first().waitFor();
@@ -8184,11 +8188,11 @@ async function exerciseSessionComparison(page) {
   await legend.filter({hasText:'Riferimento dalla cronologia della sessione'}).waitFor();
   await differences.locator('summary').press('Enter');
   const drop = differences.locator('#comparison-delta-list dd').nth(2);
-  assert.equal(await drop.textContent(), `${startingDrop} → ${startingDrop + 8} mm (+8)`);
+  assert.equal(await drop.textContent(), `${display.format(startingDrop)} → ${display.format(startingDrop + 8)} mm (+8)`);
 
   await selection.selectOption('0');
   await use.press('Enter');
-  await drop.filter({hasText:`${startingDrop + 3} → ${startingDrop + 8} mm (+5)`}).waitFor();
+  await drop.filter({hasText:`${display.format(startingDrop + 3)} → ${display.format(startingDrop + 8)} mm (+5)`}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), second.document);
   await assertNoHorizontalOverflow(page);
   assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
@@ -8206,7 +8210,7 @@ async function exerciseSessionComparison(page) {
   await selection.selectOption('0');
   await use.press('Enter');
   await differences.locator('summary').press('Enter');
-  await drop.filter({hasText:`${startingDrop} → ${startingDrop + 3} mm (+3)`}).waitFor();
+  await drop.filter({hasText:`${display.format(startingDrop)} → ${display.format(startingDrop + 3)} mm (+3)`}).waitFor();
   const focusAfterClose = await page.evaluate(async () => {
     const comparison = document.querySelector('#comparison-dialog');
     const closed = new Promise(resolve => comparison.addEventListener('close', resolve, {once:true}));
@@ -8296,10 +8300,10 @@ async function exerciseComparisonEnglish(page) {
   assert.equal(await dialog.locator('[data-comparison-layer=reference]').count(),1);
   await dialog.getByText('Open a project or change alignment',{exact:true}).press('Enter');
   await dialog.getByText('Dimension differences',{exact:true}).press('Enter');
-  await dialog.getByText('Wheelbase in frame coordinates',{exact:true}).waitFor();
+  await dialog.getByText('Wheelbase',{exact:true}).waitFor();
   const [csv] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Download differences CSV'}).press('Enter')]);
-  assert.match(await fs.readFile(await csv.path(),'utf8'),/"Strada".*"Gravel".*"wheelbase","Wheelbase in frame coordinates"/);
+  assert.match(await fs.readFile(await csv.path(),'utf8'),/"Strada".*"Gravel".*"wheelbase","Wheelbase"/);
   const [svg] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Download comparison SVG'}).press('Enter')]);
   assert.match(await fs.readFile(await svg.path(),'utf8'),/aria-label="Geometry comparison"/);
@@ -8456,8 +8460,8 @@ async function exerciseAnnotations(page) {
   assert.equal(await label.inputValue(), 'Reach di prova');
   await dialog.locator('#annotation-anchor-2').selectOption('head_top');
   const applied = await editAndReadPreview(page, () => save.press('Enter'));
-  assert.equal(applied.drawing.annotations[0].value, 385);
-  await dialog.locator('#annotation-value').filter({hasText:'385 mm'}).waitFor();
+  assert.equal(applied.drawing.annotations[0].value, applied.ground_points.head_top[0]);
+  await dialog.locator('#annotation-value').filter({hasText:'385,9 mm'}).waitFor();
   await list.selectOption('');
   await kind.selectOption('note');
   await label.fill('Punto fisso di prova');
@@ -8543,7 +8547,7 @@ async function exerciseAnnotationsEnglish(page) {
   const annotation = applied.document.drawing_annotations[0];
   assert.equal(annotation.label, 'User note unchanged');
   assert.equal(annotation.anchors[1].datum, 'head_top');
-  await dialog.locator('#annotation-value').filter({hasText:'385 mm'}).waitFor();
+  await dialog.locator('#annotation-value').filter({hasText:'385.9 mm'}).waitFor();
   await dialog.locator('#annotation-picker summary').press('Enter');
   assert.equal(await dialog.getByLabel('Point to set').isVisible(), true);
   assert.equal(await dialog.locator('#annotation-anchor-2 option:checked').textContent(), 'Head tube top');
@@ -9923,7 +9927,7 @@ async function exerciseIndependentSeatFit(page) {
   await page.locator('#seating-fit-x').fill('70');
   const changed=await editAndReadPreview(page,()=>page.locator('#seating-fit-apply').press('Enter'));
   assert.deepEqual(changed.document.seating.independent_fit_datum.origin_mm,[70,30,600]);
-  assert.equal(changed.seating.datums.seat_axis_origin[0],70);
+  assert.equal(changed.seating_setup_datums.seat_axis_origin[0],70);
   assert.equal(changed.seating.primitives.some(p=>p.id.startsWith('seatpost_')),false);
   const restored=await editAndReadPreview(page,()=>page.locator('#seating-fit-restore').press('Enter'));
   assert.equal(restored.document.seating.independent_fit_datum,undefined);
@@ -11667,7 +11671,9 @@ async function exerciseRearTriangle(page) {
   await position.fill('5');
   const unlocked = await editAndReadPreview(page, () => apply.press('Enter'));
   assert.deepEqual(unlocked.rear_triangle.dropouts.rear_axle_mm, base.rear_axle_mm);
-  assert.equal(unlocked.rear_triangle.dropouts.carrier_origin_mm[0], base.carrier_origin_mm[0] + 5);
+  const carrier = unlocked.rear_triangle.dropouts;
+  for (const i of [0,1,2]) assert.ok(Math.abs(carrier.carrier_origin_mm[i] - base.carrier_origin_mm[i]
+    - 5 * carrier.plate_x_axis[i]) < 1e-7);
   assert.ok(Math.abs(unlocked.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) < 1e-6);
   const undone = await editAndReadPreview(page, () => page.locator('#undo-edit').press('Enter'));
   assert.equal(undone.rear_triangle.dropouts.slider_position_mm, 0);
@@ -11681,12 +11687,20 @@ async function exerciseRearTriangle(page) {
   assert.match(await dialog.locator('#rear-slider-help').textContent(), /foderi restano fermi/);
   await position.fill('9');
   const locked = await editAndReadPreview(page, () => apply.press('Enter'));
-  assert.deepEqual(locked.rear_triangle.dropouts.carrier_origin_mm, unlocked.rear_triangle.dropouts.carrier_origin_mm);
-  assert.ok(locked.rear_triangle.bridges.seat_bridge.center_mm.every((value, index) =>
-    Math.abs(value - unlocked.rear_triangle.bridges.seat_bridge.center_mm[index]) < 1e-6));
+  function inPlateAxes(result, point) {
+    const {plate_x_axis:x, plate_z_axis:z} = result.rear_triangle.dropouts;
+    return [x[0]*point[0]+x[2]*point[2],point[1],z[0]*point[0]+z[2]*point[2]];
+  }
+  for (const location of [r=>r.dropouts.carrier_origin_mm,r=>r.bridges.seat_bridge.center_mm]) {
+    const before = inPlateAxes(unlocked,location(unlocked.rear_triangle));
+    const after = inPlateAxes(locked,location(locked.rear_triangle));
+    assert.ok(after.every((value,i)=>Math.abs(value-before[i])<1e-6));
+  }
   assert.ok(Math.abs(locked.rear_triangle.bridges.seat_bridge.brake_hole.axle_to_face_xz_mm - 330) > 1);
-  assert.ok(Math.abs(locked.rear_triangle.dropouts.rear_axle_mm[0] - (base.rear_axle_mm[0] - 4)) < 1e-7);
-  assert.ok(Math.abs(locked.metrics.wheelbase - (unlocked.metrics.wheelbase + 4)) < 1e-7);
+  const axleX = r => inPlateAxes(r,r.rear_triangle.dropouts.rear_axle_mm)[0];
+  assert.ok(Math.abs(axleX(locked) - axleX(unlocked) + 4) < 1e-7);
+  assert.ok(Math.abs(locked.metrics.wheelbase - (locked.ground_points.front_axle[0]-locked.ground_points.rear_axle[0]))<1e-7);
+  assert.ok(locked.metrics.wheelbase > unlocked.metrics.wheelbase);
   await assertNoHorizontalOverflow(page);
 
   const [saved] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
@@ -11790,8 +11804,8 @@ async function exerciseSeatingPosition(page) {
   const saddleXY = await edit(() => mode.selectOption('saddle_xy'));
   samePose(lowered, saddleXY);
   const [initialX, , initialZ] = lowered.seating.datums.extended_saddle_reference;
-  closeEnough(saddleXY.document.seating.position_control.x_mm, initialX);
-  closeEnough(saddleXY.document.seating.position_control.z_mm, initialZ);
+  closeEnough(saddleXY.seating.datums.extended_saddle_reference[0], initialX);
+  closeEnough(saddleXY.seating.datums.extended_saddle_reference[2], initialZ);
   assert.equal(await x.isEditable(), true);
   assert.equal(await z.isEditable(), true);
   await openPanel(page, 'panel-geometry', 'Enter');
@@ -11810,12 +11824,12 @@ async function exerciseSeatingPosition(page) {
 
   const shifted = await edit(() => x.fill(String(targetX)));
   closeEnough(shifted.seating.datums.extended_saddle_reference[0], targetX);
-  assert.equal(shifted.document.seating.position_control.z_mm, saddleXY.document.seating.position_control.z_mm);
+  closeEnough(shifted.ground_controls.saddle_z, saddleXY.ground_controls.saddle_z);
   assert.ok(Math.abs(shifted.effective_geometry.seat_angle - saddleXY.effective_geometry.seat_angle) > .01);
   const clampXY = await edit(() => mode.selectOption('clamp_xy'));
   samePose(shifted, clampXY);
-  closeEnough(clampXY.document.seating.position_control.x_mm, shifted.seating.datums.extended_clamp[0]);
-  closeEnough(clampXY.document.seating.position_control.z_mm, shifted.seating.datums.extended_clamp[2]);
+  closeEnough(clampXY.seating.datums.extended_clamp[0], shifted.seating.datums.extended_clamp[0]);
+  closeEnough(clampXY.seating.datums.extended_clamp[2], shifted.seating.datums.extended_clamp[2]);
 
   const manual = await edit(() => mode.selectOption('manual'));
   assert.equal(manual.document.seating.position_control ?? null, null);
@@ -12304,16 +12318,16 @@ async function run() {
     assert.match(displayedEtt, /^\d+(?:\.\d{1,3})?$/);
     assert.notEqual(Number(displayedEtt), pilot.controls.effective_top_tube);
 
-    const headAngle = pilot.effective_geometry.head_angle + 0.5;
+    const headAngle = Number((pilot.ground_controls.head_angle + 0.5).toFixed(1));
     await showGeometry(page);
     const changedHead = await editAndReadPreview(page, () => page.locator('#field-head_angle').fill(String(headAngle)));
-    assert.equal(changedHead.effective_geometry.head_angle, headAngle);
+    assert.ok(Math.abs(changedHead.ground_controls.head_angle - headAngle) < 1e-6);
     assertExactPosition(changedHead, pilot);
-    assert.equal(await ett.inputValue(), displayedEtt);
+    assert.equal(Number(await ett.inputValue()), Number(changedHead.ground_controls.effective_top_tube.toFixed(1)));
     const delta = frontAdvanced.locator('[data-derived-change="front_center"]');
     assert.equal(await delta.isVisible(),false);
     await frontAdvanced.locator('summary').press('Enter');
-    const change = changedHead.controls.front_center - pilot.controls.front_center;
+    const change = changedHead.ground_controls.front_center - pilot.ground_controls.front_center;
     const deltaText = new Intl.NumberFormat('it-IT',{maximumFractionDigits:3,signDisplay:'always'}).format(change);
     assert.equal(await delta.innerText(),`Avancentro orizzontale ${deltaText} mm`);
     assert.equal(await frontAdvanced.locator('[data-derived-change="effective_top_tube"]').count(),0);
@@ -12416,6 +12430,7 @@ async function run() {
     assert.equal(saved.mass_properties.loads[1].record.quantity, 2);
     assert.equal(saved.frame.geometry.reach, pilot.controls.reach);
     assert.equal(saved.frame.geometry.stack, pilot.controls.stack);
+    const savedEtt = await ett.inputValue();
     const upload = { name: download.suggestedFilename(), mimeType: 'application/json', buffer: bytes };
     await page.locator('#file').setInputFiles(upload);
     await waitUntilReady(page);
@@ -12423,7 +12438,7 @@ async function run() {
     await openPanel(page, 'panel-geometry', 'Enter');
     assert.equal(await cockpitView.getAttribute('aria-pressed'), 'true');
     assert.equal(await ett.isVisible(), true);
-    assert.equal(await ett.inputValue(), displayedEtt);
+    assert.equal(await ett.inputValue(), savedEtt);
     await assertNoHorizontalOverflow(page);
     await openPanel(page, 'panel-drivetrain', 'Enter');
     assert.equal(await activeGear(page, 'cassette'), '10');

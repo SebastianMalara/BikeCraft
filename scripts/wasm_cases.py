@@ -50,6 +50,9 @@ def main():
                                                       'payload': payload, 'request_id': label}})
     from bikecraft.special_frames import CATALOG as SPECIAL_CATALOG
     special_documents = {}
+    for model in ('road', 'gravel'):
+        for op in ('frame.solve', 'frame.interfaces'):
+            add(f'{model}-ground-{op}', op, {'document': documents[model], 'space':'ground'})
     add('special-catalog', 'project.special_frame.catalog', {})
     for family in SPECIAL_CATALOG['families']:
         if not family['apply']:

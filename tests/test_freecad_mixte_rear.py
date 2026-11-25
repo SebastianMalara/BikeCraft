@@ -13,7 +13,7 @@ from bikecraft.rear_triangle_cad import expected_bodies
 def test_mixte_export_plan_uses_declared_rear_members():
     doc = json.loads(Path('examples/mixte-rear-stay-study.json').read_text())
     frame = run('document.normalize', {'document': doc})['document']
-    resolved = run('frame.solve', {'document': frame})
+    resolved = run('frame.solve', {'document': frame, 'space':'ground'})
     rear = resolved['rear_triangle']
     bodies = {body['name']: body for body in make_freecad_plan(doc)['bodies']}
     assert len(bodies) == 12
@@ -38,7 +38,7 @@ def test_mixte_export_plan_uses_declared_rear_members():
 def test_mixte_rear_fcstd_and_step_reopen(tmp_path):
     doc = json.loads(Path('examples/mixte-rear-stay-study.json').read_text())
     frame = run('document.normalize', {'document': doc})['document']
-    rear = run('frame.solve', {'document': frame})['rear_triangle']
+    rear = run('frame.solve', {'document': frame, 'space':'ground'})['rear_triangle']
     native = build_freecad(doc, tmp_path / 'mixte.FCStd')
     for name, expected in expected_bodies(rear).items():
         actual = native['bodies'][name]

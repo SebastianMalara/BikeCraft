@@ -146,10 +146,9 @@ pub fn bb_height(g: &Value) -> CoreResult<f64> {
     let rx = -(chain * chain - drop * drop).sqrt();
     let rf = number(g, "front_bsd")? / 2. + number(g, "front_tire_height")?;
     let rr = number(g, "rear_bsd")? / 2. + number(g, "rear_tire_height")?;
-    let dx = x - rx;
-    let dz = z - drop;
-    let theta = ((rf - rr) / dx.hypot(dz)).asin() - dz.atan2(dx);
-    Ok(rr - (rx * theta.sin() + drop * theta.cos()))
+    let rear = [rx, 0., drop];
+    let pose = crate::ground::GroundPose::solve([x, 0., z], rear, rf, rr)?;
+    Ok(rr - pose.place(rear)[2])
 }
 fn ground_angles(front: (f64, f64), radius: f64, height: f64) -> Option<[f64; 2]> {
     let (x, z) = front;

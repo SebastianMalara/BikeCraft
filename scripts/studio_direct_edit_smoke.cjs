@@ -11,6 +11,38 @@ const ready = page => page.waitForFunction(() => !document.querySelector("#save"
 const snapshot = page => page.evaluate(() => window.lastDrawing);
 const frame = d => (d.frame ?? d).geometry;
 
+// Independent reconstruction from the saved drivers, wheel envelopes and fork.
+function checkGround(result) {
+  const g={...frame(result.document)};
+  if(result.document.wheels) {
+    for(const side of ["front","rear"]) {
+      g[side+"_bsd"]=result.document.wheels[side].tire_bsd_mm;
+      g[side+"_tire_height"]=result.document.wheels[side].tire_height_mm;
+    }
+  }
+  const sag=result.document.front_end?.suspension?.compression_mm ?? 0;
+  if (sag) g.fork_length=Math.hypot(Math.sqrt(g.fork_length**2-g.fork_offset**2)-sag,g.fork_offset);
+  const radians=g.head_angle*Math.PI/180;
+  const axial=g.lower_headset_stack+g.head_length+Math.sqrt(g.fork_length**2-g.fork_offset**2);
+  const front=[g.reach+axial*Math.cos(radians)+g.fork_offset*Math.sin(radians),
+    g.stack-axial*Math.sin(radians)+g.fork_offset*Math.cos(radians)];
+  const rear=[-Math.sqrt(g.chainstay**2-g.bb_drop**2),g.bb_drop];
+  const radii=[g.front_bsd/2+g.front_tire_height,g.rear_bsd/2+g.rear_tire_height];
+  const dx=front[0]-rear[0],dz=front[1]-rear[1];
+  const angle=Math.asin((radii[0]-radii[1])/Math.hypot(dx,dz))-Math.atan2(dz,dx);
+  const points=result.ground_points;
+  [front,rear].forEach(([x,z],i)=>{
+    const actual=points[i===0?"front_axle":"rear_axle"];
+    assert.ok(Math.abs(actual[0]-(x*Math.cos(angle)-z*Math.sin(angle)))<1e-6);
+    assert.ok(Math.abs(actual[2]-(x*Math.sin(angle)+z*Math.cos(angle)))<1e-6);
+  });
+  assert.ok(Math.abs(points.front_axle[2]-radii[0]-points.rear_axle[2]+radii[1])<1e-7);
+  for (const [key,value] of Object.entries({reach:points.head_top[0],stack:points.head_top[2],bb_drop:points.rear_axle[2],
+    head_angle:g.head_angle-angle*180/Math.PI,seat_angle:g.seat_angle-angle*180/Math.PI})) {
+    assert.ok(Math.abs(result.ground_controls[key]-value)<1e-7,key);
+  }
+}
+
 async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
   await card.locator(".tube-missing:visible").waitFor();
   const summary=await card.locator(".tube-missing").innerText();
@@ -52,12 +84,24 @@ async function run(browser,width,height) {
   page.on("dialog",d=>d.accept());
   await page.addInitScript(()=>document.addEventListener("bikecraft:preview",e=>{window.lastDrawing=e.detail;window.generation=(window.generation||0)+1;}));
   let sequence=0;
+  const checkDrawing=async()=>{
+    const gap=await page.evaluate(()=>{
+      if(document.querySelector("#drawing").dataset.projection !== "side") return null;
+      const wheels=["rear","front"].map(side=>document.querySelector('#drawing [data-wheel="wheel.'+side+'"] [data-wheel-part="tire"] circle'));
+      if(wheels.some(w=>!w)) throw new Error("Missing tire in side projection");
+      const baseline=wheels.map(e=>new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value+e.r.baseVal.value).matrixTransform(e.getScreenCTM()).y);
+      return Math.abs(baseline[0]-baseline[1]);
+    });
+    if(gap!==null) assert.ok(gap<0.003,"Screen tire contact difference "+gap);
+  };
   const shot=async name=>page.screenshot({path:path.join(output,width+"-"+String(++sequence).padStart(3,"0")+"-"+name+".png")});
   const next=async action=>{
     const n=await page.evaluate(()=>window.generation);
     await action();
     await page.waitForFunction(old=>window.generation>old,n);
     await ready(page);
+    checkGround(await snapshot(page));
+    await checkDrawing();
   };
   const open=async doc=>{
     await next(()=>page.locator("#file").setInputFiles({name:"studio.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(doc))}));
@@ -92,13 +136,14 @@ async function run(browser,width,height) {
     if(snap) await page.keyboard.down("Shift");
     if (sequenceDrag) {
       await travel(p.x+dx*scale/2,p.y+dy*scale/2);
-      await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)!==v,start.controls.reach);
+      await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)!==v,Number(start.ground_controls.reach.toFixed(1)));
       await shot("gesto-intermedio");
     }
     await travel(p.x+dx*scale,p.y+dy*scale);
-    if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.controls.reach+dx));
+    if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.ground_controls.reach+dx));
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:12000});
+    await checkDrawing();
     await shot("drag-"+id.replaceAll(":","-"));
     if(escape) await page.keyboard.press("Escape");
     if (touch) await touchEvent("touchEnd"); else await page.mouse.up();
@@ -108,11 +153,15 @@ async function run(browser,width,height) {
     const result=await snapshot(page);
     if(escape || reject) assert.deepEqual(result.document,start.document,id);
     else assert.notDeepEqual(frame(result.document),frame(start.document),id);
+    checkGround(result);
+    await checkDrawing();
     return result;
   }
   try {
     await page.goto(url);
     await ready(page);
+    checkGround(await snapshot(page));
+    await checkDrawing();
     await shot("iniziale");
     const editionNote=page.locator("#static-demo-banner button");
     if (await editionNote.isVisible()) {
@@ -124,20 +173,25 @@ async function run(browser,width,height) {
     await shot("telaio");
     const first=await snapshot(page);
     const moved=await drag("head",8,-5,{snap:true});
-    assert.equal(moved.controls.reach,Math.round(moved.controls.reach));
+    assert.ok(Math.abs(moved.ground_controls.reach-Math.round(moved.ground_controls.reach))<1e-5);
     await next(()=>page.locator("#undo-edit").press("Enter"));
     assert.deepEqual((await snapshot(page)).document,first.document);
     assert.ok(await page.locator("#undo-edit").isDisabled());
+    await next(()=>page.locator("#redo-edit").press("Enter"));
+    assert.deepEqual((await snapshot(page)).document,moved.document);
+    await next(()=>page.locator("#undo-edit").press("Enter"));
     await shot("annulla");
     await drag("head",6,1,{escape:true});
     for(const id of ["head_bottom","seat_top","rear","bb","top_head_joint","down_head_joint","top_seat_joint"]) await drag(id,3,-2);
-    await next(()=>handle("seat_top").press("ArrowLeft"));
+    for (const id of ["head","head_bottom","seat_top","rear","bb","top_head_joint","down_head_joint","top_seat_joint"]) {
+      await next(()=>handle(id).press("ArrowUp"));
+    }
     await shot("tastiera");
     let d=(await snapshot(page)).document;
     d.constraints.locked_fields=["reach"];
     await open(d);
-    const reach=(await snapshot(page)).controls.reach;
-    assert.equal((await drag("head",5,-3)).controls.reach,reach);
+    const reach=(await snapshot(page)).ground_controls.reach;
+    assert.ok(Math.abs((await drag("head",5,-3)).ground_controls.reach-reach)<1e-5);
     await drag("head",8,0,{reject:true});
     assert.match(await page.locator("#status").textContent(),/reach/i);
     await open(baseline);
@@ -159,6 +213,7 @@ async function run(browser,width,height) {
     assert.equal((await snapshot(page)).effective_geometry.seat_bend_offset,10);
     for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.click();
     await drag("bend:seat_tube:0",4,-3);
+    await next(()=>handle("bend:seat_tube:0").press("ArrowRight"));
     const curved=await snapshot(page);
     const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
     const saved=JSON.parse(await fs.readFile(await download.path(),"utf8"));
@@ -178,6 +233,7 @@ async function run(browser,width,height) {
     await drag("joint:libero",4,2);
     await drag("joint:mixte-left",4,2);
     await drag("extra:cross-left:start",2,-4);
+    for(const id of ["joint:libero","joint:mixte-left","extra:cross-left:start"]) await next(()=>handle(id).press("ArrowUp"));
     await next(()=>page.locator('[data-view="top"]').click());
     await drag("axle:left",3,-1);
     await drag("bb:drive",0,2);
@@ -185,12 +241,17 @@ async function run(browser,width,height) {
     await drag("stay:chain_drive:end",1,2);
     await drag("bridge:chain_bridge:end",3,0);
     await drag("bridge:chain_bridge:start",3,0);
+    for(const [id,key] of [["axle:left","ArrowLeft"],["bb:drive","ArrowUp"],["stay:chain_drive:start","ArrowLeft"],
+      ["stay:chain_drive:end","ArrowUp"],["bridge:chain_bridge:end","ArrowLeft"],["bridge:chain_bridge:start","ArrowLeft"]]) {
+      await next(()=>handle(id).press(key));
+    }
     await shot("pianta");
     const addAndRemove=async (selector,id,dx,dy)=>{
       const el=page.locator(selector).first();
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-add]").click());
       await drag("bend:"+id+":0",dx,dy);
+      await next(()=>handle("bend:"+id+":0").press("ArrowRight"));
       if (id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-remove]").first().click());

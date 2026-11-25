@@ -196,9 +196,25 @@ def _dispatch(operation, payload):
                                 'Evidence is a recorded claim; references are not independently verified by normalization.']}
         return normalize_document(payload.document)
     if operation == 'frame.solve':
-        return solve(load_document(payload.document).geometry)
+        geometry = solve(load_document(payload.document).geometry)
+        if payload.space == 'ground':
+            from ._reference_geometry import ground_scene
+            return ground_scene(geometry)[0]
+        return geometry
     if operation == 'frame.interfaces':
-        return frame_interfaces(load_document(payload.document).geometry)
+        spec = load_document(payload.document).geometry
+        datums = frame_interfaces(spec)
+        if payload.space == 'ground':
+            import math
+            angle = solve(spec)['ground_pitch_deg']
+            sn,cs = math.sin(math.radians(angle)), math.cos(math.radians(angle))
+            for datum in datums['datums'].values():
+                for key in ('origin_mm','x_axis','z_axis'):
+                    x,y,z = datum[key]
+                    datum[key] = [x*cs-z*sn,y,x*sn+z*cs]
+            for key in ('upper_seat_tangent_angle_deg','declared_seat_chord_angle_deg'):
+                datums[key] -= angle
+        return datums
     if operation == 'project.evidence':
         doc = load_project(payload.document)
         data = doc.model_dump(mode='json')
@@ -218,6 +234,9 @@ def _dispatch(operation, payload):
             result = SpecDocument.model_validate(validated)
         return {'document': result.model_dump(mode='json')}
     if operation == 'project.geometry':
+        if payload.ground_targets is not None:
+            from . import native_runtime
+            return native_runtime.run(operation, payload.model_dump(mode='json', exclude_unset=True))
         from .project_edits import apply_project_changes
         doc = load_project(payload.document)
         updated = apply_project_changes(doc, payload.changes or {}, payload.wheel_changes,
@@ -225,7 +244,11 @@ def _dispatch(operation, payload):
                                         constraints=payload.constraints, front_end_changes=payload.front_end_changes, seating_changes=payload.seating_changes, drivetrain_changes=payload.drivetrain_changes, mass_properties_changes=payload.mass_properties_changes, brake_changes=payload.brake_changes)
         return {'document': updated.model_dump(mode='json')}
     if operation == 'assembly.solve':
-        return resolve_assembly(AssemblyDocument.model_validate(payload.document))
+        assembly = resolve_assembly(AssemblyDocument.model_validate(payload.document))
+        if payload.space == 'ground':
+            from ._reference_geometry import ground_scene
+            return ground_scene(assembly['geometry'], assembly)[1]
+        return assembly
     if operation == 'assembly.front_end':
         from .project_edits import apply_project_changes
         doc = add_front_end(load_project(payload.document))
