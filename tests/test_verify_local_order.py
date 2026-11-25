@@ -72,6 +72,7 @@ esac
         'scripts/studio_direct_edit_smoke.cjs',
         'scripts/studio_solidcraft_web_smoke.cjs',
         'scripts/studio_drivetrain_grid_smoke.cjs',
+        'scripts/studio_mounted_panels_smoke.cjs',
         'scripts/studio_tandem_front_frame_smoke.cjs',
         'scripts/studio_freecad_smoke.cjs',
         'scripts/studio_rear_review_smoke.cjs',

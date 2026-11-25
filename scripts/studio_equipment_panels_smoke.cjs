@@ -135,6 +135,7 @@ async function exercise(browser, width, height) {
     await pair('#mass-editor', 'mass-center-z');
     await press('#cancel-mass-edit');
     await openCard('drivetrain');
+    await press('#drive-grid > summary');
     await press('#attach-drivetrain');
     await page.waitForFunction(() => window.equipmentDocument.drivetrain);
     await openCard('rider');

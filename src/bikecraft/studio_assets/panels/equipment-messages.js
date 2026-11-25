@@ -2,6 +2,7 @@
 const copy = (it, en, de, es, fr, pt) => ({it, en, de, es, fr, pt});
 
 export const equipmentMessages = {
+  "equipmentPanel.profileChanges": copy("Modifica il profilo per attivare questi comandi.", "Edit the profile to enable these actions.", "Ändere das Profil, um diese Aktionen zu aktivieren.", "Modifica el perfil para activar estas acciones.", "Modifiez le profil pour activer ces commandes.", "Altere o perfil para ativar estas ações."),
   "equipmentPanel.accessories": copy("Borracce e accessori", "Bottles and accessories", "Trinkflaschen und Zubehör", "Bidones y accesorios", "Bidons et accessoires", "Bidões e acessórios"),
   "equipmentPanel.accessoriesHint": copy("Attacchi, cavi e bagagli", "Mounts, cables and luggage", "Halterungen, Züge und Gepäck", "Soportes, cables y equipaje", "Fixations, câbles et bagages", "Suportes, cabos e bagagem"),
   "equipmentPanel.project": copy("Progetto e libreria", "Project and library", "Projekt und Bibliothek", "Proyecto y biblioteca", "Projet et bibliothèque", "Projeto e biblioteca"),

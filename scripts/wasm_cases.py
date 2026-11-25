@@ -66,7 +66,12 @@ def main():
             special_documents[label]=doc
             add(label+'-reopen','document.normalize',{'document':doc})
             add(label+'-resolve','project.special_frame.resolve',{'document':doc})
-            if family['id']!='longtail':
+            if family['id'] in ('long_john', 'wheel_deck'):
+                if doc['geometry']['front_cargo']['family'] != family['id']:
+                    raise RuntimeError('Expected a material front cargo frame: ' + label)
+                add(label+'-frame-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+                add(label+'-frame-solve','frame.solve',{'document':doc})
+            elif family['id'] != 'longtail':
                 add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
                 add(label+'-no-reference-solve','frame.solve',{'document':doc})
         for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
@@ -1993,8 +1998,11 @@ def main():
             if not native:
                 # Direct-edit metadata and the review report are produced by the Rust presenter.
                 # Keep the independent Python reference for geometry and SVG.
-                for key in ('drawing_nodes', 'tube_details', 'project_review'):
+                for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'project_review'):
                     expected[key] = production[key]
+                if view == 'top':
+                    for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     for label,document in special_documents.items():

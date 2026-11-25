@@ -187,11 +187,15 @@ async function run(browser,width,height,existingContext) {
       if (!await advanced.evaluate(el=>el.open)) await advanced.locator(":scope > summary").press("Enter");
       const selection=page.locator('[data-special-variant="'+family+'"]');
       await selection.selectOption("branched");
-      const launch=page.locator('[data-special-apply="'+family+'"]');
-      if(["long_john","wheel_deck"].includes(family)){
-        await launch.press("Enter");
-        await next(()=>page.locator("#front-cargo-apply").press("Enter"));
-      }else await next(()=>launch.press("Enter"));
+      await next(async () => {
+        await page.locator('[data-special-apply="'+family+'"]').press("Enter");
+        if (family === "long_john" || family === "wheel_deck") {
+          await page.locator("#front-cargo-dialog").waitFor();
+          await shot(family+"-configurazione");
+          await page.locator("#front-cargo-apply").press("Enter");
+          await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
+        }
+      });
       for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);
@@ -206,6 +210,8 @@ async function run(browser,width,height,existingContext) {
       assert.ok(joint,"Material family must expose its topology joints: "+family);
       if (family==="tandem") {await drag(joint,3,-2);continue;}
       if (family!=="longtail") {
+        assert.equal(frame(loaded.document).front_cargo.family,family);
+        await drag("joint:column-top",3,-2);
         const corner="joint:deck-nose-left";
         const rail=loaded.editable_parts["extra_tube_deck-rail-left"];
         assert.ok(rail.nodes.includes(corner));
