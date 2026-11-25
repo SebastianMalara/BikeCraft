@@ -129,19 +129,30 @@ async function run(browser,width,height) {
     if (output) await target.screenshot({path:path.join(output,width+"-"+String(++sequence).padStart(2,"0")+"-"+state+".png")});
   }
   try {
-    await page.addInitScript(() => document.addEventListener("bikecraft:preview", e=>{window.lastDocument=e.detail.document;}));
+    await page.addInitScript(() => {
+      window.previewCount = 0;
+      document.addEventListener("bikecraft:preview", e => {
+        window.lastDocument = e.detail.document;
+        window.previewCount++;
+      });
+    });
+    async function afterPreview(action) {
+      const count = await page.evaluate(()=>window.previewCount);
+      await action();
+      await page.waitForFunction(previous=>window.previewCount > previous,count);
+    }
     await page.goto(base);
     await page.locator("#save:enabled").waitFor();
-    await page.locator("#file").setInputFiles(fixture);
+    await afterPreview(()=>page.locator("#file").setInputFiles(fixture));
     await page.waitForFunction(() => window.lastDocument?.drivetrain);
     const initial = await page.evaluate(()=>window.lastDocument);
     const diagram = page.locator("#drawing > svg");
     for (const view of ["side","top","cockpit"]) {
-      await page.locator('[data-view="'+view+'"]').press("Enter");
+      await afterPreview(()=>page.locator('[data-view="'+view+'"]').press("Enter"));
       await page.locator('#drawing[data-projection="'+view+'"]').waitFor();
       await checkView(page,"#drawing > svg","#drawing","#drawing-gestures",view,shot,touch);
     }
-    await page.locator('[data-view="side"]').press("Enter");
+    await afterPreview(()=>page.locator('[data-view="side"]').press("Enter"));
     await page.locator('#drawing[data-projection="side"]').waitFor();
     const box = await diagram.getAttribute("viewBox");
     await page.evaluate(() => document.addEventListener("wheel", e => { window.outsideWheelPrevented=e.defaultPrevented; }, {once:true}));
