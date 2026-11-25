@@ -4,27 +4,28 @@ import {directText} from "./direct-edit-messages.js";
 
 import {createPartCard,dimensionField} from "./compact-part-card.js";
 
-const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"],[data-projected-stay]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
+const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"]';
 function member(element) {
   if (element.dataset.drag === "seat_stay_joint") return "seatstay_drive";
   if (element.dataset.drawingComponent) return element.dataset.drawingComponent;
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
   if (extraTube) return "extra_tube_" + extraTube;
   if (rearPart) return rearPart.endsWith("_bridge") ? rearPart : rearPart.replace("_","stay_");
-  return proxyStay || tube || ({chain_stays:"chainstay_drive",seat_stays:"seatstay_drive"}[viewPart] ?? viewPart);
+  return proxyStay || tube || viewPart;
 }
 
-function rows(id, result, row) {
+function rows(id, result, row, plan) {
   const d = result.tube_details?.[id] ?? {};
   const spec = result.effective_geometry;
   const custom = spec.tube_overrides?.[id];
   const sections = result.tubing?.[id]?.stations;
   const rearKey = id.replace("stay_", "_");
   const rear = result.rear_triangle?.stays?.[rearKey] ?? result.rear_triangle?.bridges?.[id];
-  const mm = x => Number.isFinite(x) ? number(x,2) + " mm" : "";
-  const list = values => values?.filter(Number.isFinite).map(v => number(v,2)).join(" / ");
+  const measure = x => number(x,plan ? 1 : 2);
+  const mm = x => Number.isFinite(x) ? measure(x) + " mm" : "";
+  const list = values => values?.filter(Number.isFinite).map(measure).join(" / ");
   const profile = sections ? sections.map(s => s.section) : [];
-  const dims = [...new Set(profile.map(s => number(s.width_mm) + " × " + number(s.height_mm)))];
+  const dims = [...new Set(profile.map(s => measure(s.width_mm) + " × " + measure(s.height_mm)))];
   const diameters = list(d.diameters);
   const shape = profile[0]?.kind ?? (diameters ? (rear?.normal_diameter_mm ? "oval" : "round") : null);
   const radii = custom ? custom.bends.map(b => b.radius_mm) : rear ? rear.segments.filter(s => s.kind === "arc").map(s => s.radius_mm) : [d.radius].filter(Number.isFinite);
@@ -34,7 +35,7 @@ function rows(id, result, row) {
       [directText("clampClearance"),Number.isFinite(d.clamp_clearance_mm) && "≈ " + mm(d.clamp_clearance_mm),text("frame.clampClearance")]] : []),
     [text("shop.cc"),mm(row?.center_to_center_mm)], [text("shop.developed"),mm(row?.developed_length_mm)],
     [text("shop.label11"),mm(row?.finished?.axial_envelope_mm)],
-    [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
+    [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(Math.abs(v),1) + "°" : "—").join(" / "),directText("angles")],
     [walls?.length ? directText("wall") : text("geometry.field.seat_wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
     [directText("section"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
     [text("shop.stock"),[d.material ? directText(d.material) : row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
@@ -69,15 +70,13 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   const {card,title,actions}=createPartCard("drawing-tube-card");
   title.id="drawing-tube-name";card.setAttribute("aria-labelledby",title.id);
   const list = document.createElement("dl");
-  const missing = document.createElement("p");
-  missing.className = "tube-missing";
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.openPart = "";
   const progress = document.createElement("small");
   progress.setAttribute("role","status");
   actions.append(button);
-  card.append(progress,list,missing);
+  card.append(progress,list);
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
@@ -87,14 +86,22 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     const rect = el.getBoundingClientRect();
     const {width,height} = card.getBoundingClientRect();
     const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
+    const visibleBoxes = selector => [...document.querySelectorAll(selector)]
+      .map(node => node.getBoundingClientRect())
+      .filter(box => box.width && box.height && box.bottom > 0 && box.top < innerHeight);
+    const reserved = visibleBoxes(".inspector, .board-header, #drawing-gestures, #drawing-side-dimensions");
+    const projectControls = visibleBoxes(".topbar, main > .project");
+    const preferredClearance = [...reserved,...projectControls];
+    const clear = (boxes,left,top) => boxes.every(box => !overlapArea(left,top,width,height,box));
     // On a phone prefer the space beside the drawing toolbar or just below
     // the board. Keep both endpoints and the editable chord inside the board.
     if (pinned && !el.dataset.drawingComponent && innerWidth <= 760 && drawing.dataset.projection==="side") {
       const board=drawing.getBoundingClientRect();
-      const top=board.bottom+4+height<=innerHeight-4 ? board.bottom+4 : board.top-height-4;
-      if(top>=4 && top+height<=innerHeight-4){
-        card.style.top=top+"px";
-        card.style.left=Math.max(4,Math.min(innerWidth-width-4,x-width/2))+"px";
+      const left = Math.max(4,Math.min(innerWidth-width-4,x-width/2));
+      for (const top of [board.bottom+4, board.top-height-4]) {
+        if (top < 4 || top + height > innerHeight-4 || !clear(preferredClearance,left,top)) continue;
+        card.style.top = top+"px";
+        card.style.left = left+"px";
         return;
       }
     }
@@ -119,7 +126,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     candidate(innerWidth,innerHeight);
     candidate(x+8,y+8);
     candidate(x-width-8,y-height-8);
-    for (const box of obstacles) {
+    for (const box of [...obstacles,...preferredClearance]) {
       candidate(box.right+4,box.bottom+4);
       candidate(box.left-width-4,box.top-height-4);
     }
@@ -128,14 +135,22 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       places.push({left,top,distance:Math.hypot(left+width/2-x,top+height/2-y)});
     }
     places.sort((a,b)=>a.distance-b.distance);
+    const clearPlaces = places.filter(({left,top}) => clear(reserved,left,top));
+    const preferred = clearPlaces.find(({left,top}) => clear([...projectControls,...obstacles],left,top));
+    if (preferred) {
+      card.style.left = preferred.left+"px";
+      card.style.top = preferred.top+"px";
+      return;
+    }
+    const candidates = clearPlaces.length ? clearPlaces : places;
     let bestArea = Infinity, best;
-    for (const place of places) {
+    for (const place of candidates) {
       const area = obstacles.reduce((sum,box)=>sum+overlapArea(place.left,place.top,width,height,box),0);
       if (area < bestArea) {best=place; bestArea=area;}
       if (area === 0) break;
     }
     if (bestArea > 0) {
-      best = places.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
+      best = candidates.find(({left,top}) => handles.every(box=>!overlapArea(left,top,width,height,box))
         && clearsPaintedTube(el,left,top,width,height)) ?? best;
     }
     card.style.left=best.left+"px"; card.style.top=best.top+"px";
@@ -174,8 +189,10 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     const drop = part?.primary?.find(entry => entry.key === "seat_stay_drop");
     const dropLabel = text("geometry.field.seat_stay_drop");
     const side=pinned && drawing.dataset.projection==="side" && snapshot.editable_parts?.[id]?.side;
+    const plan=["top","seat_plan"].includes(drawing.dataset.projection);
     function field(key,value,label,unit) {
       return dimensionField({key,label,value,unit,step:unit==="°"?.1:.5,
+        precision:plan ? 1 : undefined,
         disabled:snapshot.constraints.frame_locked || snapshot.constraints.locked_fields.includes(key),
         preview:v=>previewDimension(id,key,v,selectedNode,snapshot.document),
         apply:async v=>{
@@ -190,9 +207,8 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
         }});
     }
     if (list.contains(document.activeElement) && list.querySelector("input")) return;
-    const undefinedFields = [];
-    const measurements = rows(id,snapshot,row);
-    if (drop) measurements.unshift([dropLabel, number(drop.value,2)+" mm"]);
+    const measurements = rows(id,snapshot,row,plan);
+    if (drop) measurements.unshift([dropLabel, number(drop.value,plan ? 1 : 2)+" mm"]);
     list.replaceChildren(...measurements.flatMap(([key,value,description]) => {
       let control,sectionDetail;
       if (drop && pinned && key===dropLabel) control=field(drop.key,drop.value,dropLabel,"mm");
@@ -210,10 +226,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       if (side && [text("geometry.field.seat_wall"),directText("wall")].includes(key) && side.section?.wall) {
         control=field("wall",side.section.wall.value,key,"mm");
       }
-      if (!control && !value) {
-        undefinedFields.push(key);
-        return [];
-      }
+      if (!control && !value) return [];
       const pair = document.createElement("div");
       const dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = key;
@@ -225,10 +238,6 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       pair.append(dt,dd);
       return [pair];
     }));
-    missing.hidden = !undefinedFields.length || state === "shop.calculating";
-    const language = document.documentElement.lang;
-    const fields = undefinedFields.map(key => language === "de" ? key : key.toLocaleLowerCase(language));
-    missing.textContent = directText("missingFields").replace("{fields}",fields.join(", "));
     card.hidden = false;
     card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
     position();
@@ -247,7 +256,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (!snapshot) return;
     if (el.dataset.drawingComponent) {
       finishSelection();
-      components.show(id,{card,title,button,list,missing,progress});
+      components.show(id,{card,title,button,list,progress});
       card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
       position();
       return;
@@ -354,7 +363,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (el) select(el,null,true);
     else close();
     for (const el of drawing.querySelectorAll(selector)) {
-      if (el.dataset.drawingComponent || el.querySelector("[data-proxy-stay]")) continue;
+      if (el.dataset.drawingComponent) continue;
       const id = member(el);
       el.setAttribute("tabindex","0");
       el.setAttribute("role","button");
@@ -367,6 +376,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (!card.contains(event.target) && !drawing.contains(event.target) && !event.target.closest("#drawing-side-dimensions")) close();
   },true);
   new MutationObserver(position).observe(drawing,{subtree:true,attributes:true,attributeFilter:["viewBox"]});
+  new ResizeObserver(position).observe(card);
   window.addEventListener("resize",position);
   document.addEventListener("scroll",event => {
     if (!card.hidden && event.target !== card) position();

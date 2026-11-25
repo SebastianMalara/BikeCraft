@@ -189,6 +189,7 @@ export const german = {
   "frame.rearBrake": "Hinterradbremse",
   "common.rearPlan": "Kettenstrebenebene",
   "common.cockpitPlan": "Draufsicht Cockpit",
+  "drawing.more": "Mehr",
   "common.sideOnly": "In der Seitenansicht verfügbar",
   "core.loading": "Berechnungsmodul wird geladen…",
   "core.recovery": "{reason} Wählen Sie „Erneut versuchen“, um die Berechnung neu zu starten.",

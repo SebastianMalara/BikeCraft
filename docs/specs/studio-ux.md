@@ -45,6 +45,7 @@ La barra sopra il disegno contiene 18 icone con nome accessibile suddivise in qu
 
 - **Indipendenza.** I launcher sono `summary` di `details` indipendenti. Aprire una scheda conserva quote, posizione e scroll delle altre. L’icona di una scheda aperta la porta davanti. ×, il toggle dell’intestazione ed Esc dalla scheda la chiudono. Sul desktop l’area di disegno occupa la larghezza disponibile; con una scheda aperta la bici viene inquadrata nello spazio a sinistra.
 
+- **Intestazione variabile.** Quando lo stato cambia altezza, il bordo superiore delle schede segue il limite visibile delle barre anche durante scroll, ridimensionamento e trascinamento. Sul desktop la barra delle viste resta libera e a 1366 px occupa una riga in tutte le sei lingue. «Esporta disegno» è sempre un comando diretto. «Altro» raccoglie vista separata, controlli UCI, studio dell’inclinazione e ritorno all’editor. Su telefono il foglio in basso lascia accessibile la barra componenti.
 - **Ordine e focus.** Apertura, click, focus e trascinamento portano davanti la palette interessata. L'apertura tramite un comando contestuale la rende visibile prima di trasferire il focus. Esc chiude solo quella che contiene il focus; una vera modale, un salvataggio in corso e un drag conservano la propria priorità. Alla chiusura il focus torna al launcher o al comando che l'ha aperta. Il disegno mantiene le proprie scorciatoie.
 - **Posizione e scroll.** Sul desktop le schede si aprono al margine destro, con un lieve scostamento a cascata. L'intestazione è una maniglia Pointer Events; campi, pulsanti e il bordo destro × non trascinano. Il margine minimo è 8 CSS px; intestazione e corpo scorrevole restano raggiungibili. Posizione e scroll appartengono alla categoria e sopravvivono a cambio di palette e chiusura/riapertura. Esc durante il drag ripristina la posizione precedente; anche un rilascio ritardato non chiude la palette.
 - **Tastiera senza barra ripetuta.** Con il focus nell'intestazione, Alt+frecce sposta di 16 px, Alt+Maiusc+frecce di 64 px e Alt+Home ripristina. Il doppio click sulla maniglia discreta a sinistra ripristina la posizione. Non esistono righe ripetute «Sposta / Ripristina / Trascina…»; un solo tooltip condiviso spiega le scorciatoie, disponibile da focus tastiera e hover sull'intestazione.
@@ -702,7 +703,7 @@ Verificati a 390 px impostazioni, errore per estremi coincidenti, recupero, file
 
 ### Contratto BC-018 · Inquadratura e scala
 
-**Inquadratura** parte chiusa sopra il disegno. Accanto al disegno resta visibile una riga con Alt + rotella per lo zoom sul puntatore e Alt + trascinamento per spostare la vista anche sopra un nodo. Con un puntatore tattile la riga spiega il pizzico e lo spostamento a due dita. I pulsanti −, + e Adatta restano nel dettaglio per lasciare spazio al disegno e alla guida dei nodi. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
+A schede chiuse, lo SVG visibile occupa almeno il 60% dell’altezza a 1366 × 768 e un terzo a 390 × 844. L’avviso dell’edizione Online segue il disegno. **Inquadratura** parte chiusa nella barra delle viste. Nell’angolo superiore del disegno resta visibile un promemoria con Alt + rotella per lo zoom sul puntatore e Alt + trascinamento per spostare la vista anche sopra un nodo. Con un puntatore tattile la riga spiega il pizzico e lo spostamento a due dita. I pulsanti −, + e Adatta restano nel dettaglio per lasciare spazio al disegno e alla guida dei nodi. Lo stato del blocco e dello spostamento resta leggibile anche a dettaglio chiuso. Lo spostamento ha un percorso equivalente con frecce e il focus sul disegno. [Contratto](drawing-view.md)
 
 Verificati a 390 px scala SVG effettiva, zoom sul puntatore, spostamento da mouse e tastiera, modifica di quota, cambio vista e progetto, resize, salvataggio e distinzione fra export intero e inquadrato. Al 200% reale sono stati verificati tastiera, scala bloccata e adattamento. Restano una prova con screen reader e il confronto diretto con Pro. [Controlli a 390 px](../images/view-scale-mobile.png) · [Vista al 200%](../images/view-scale-zoom200.png)
 
@@ -1479,8 +1480,8 @@ Sul disegno, il passaggio del puntatore su un tubo rivela la scheda di lettura.
 Clic, tocco, Invio o Spazio la fissano. Il pulsante «Modifica» nella testata porta al
 campo del componente. I tubi principali e la scatola del movimento aprono Tubi e costruzione, il tubo sterzo apre la lunghezza in Dimensioni primarie. Un fodero apre Foderi verticali o Foderi orizzontali sul lato selezionato. Un ponticello porta al comando del proprio editor nella stessa scheda. Centro-centro, sviluppo e ingombro finito campionato hanno righe
 distinte. Le inclinazioni sono quelle delle tangenti orientate dall'inizio alla
-fine del membro rispetto al piano XY del telaio. La scheda mostra i valori disponibili e raccoglie i nomi dei dati mancanti
-in una sola riga «Non definiti», leggibile anche con un lettore di schermo.
+fine del membro rispetto al piano XY del telaio, espresse come angoli positivi al decimo di grado.
+La scheda mostra le quote disponibili.
 Si apre accanto al tubo lasciando libere le maniglie dove lo spazio lo consente. Il materiale e la massa richiedono dati attribuiti al tubo.
 
 Selezionando un tubo, i nodi che gli appartengono assumono un bordo tratteggiato.
@@ -1528,7 +1529,7 @@ Prova dedicata: `node scripts/studio_direct_edit_smoke.cjs --dimensions-only`. L
 
 ### Tubi aggiunti dal disegno
 
-Il comando **Aggiungi tubo** resta accanto ai comandi di modifica. Un primo aggancio fissa l’origine dell’anteprima; il secondo conferma il tubo e apre la sua scheda. I controlli di scelta del nodo o di ospite e percentuale sono equivalenti al puntamento e restano utilizzabili con Tab e Invio. La scheda del tubo selezionato contiene il comando di eliminazione; Canc agisce sulla stessa selezione. Il core fornisce le stesse guide e verifica le stesse transazioni nel worker WebAssembly di entrambe le edizioni. [Perimetro degli agganci e semantica di cancellazione](direct-editing.md#aggiunta-ed-eliminazione-dei-tubi-dal-disegno-incremento-d)
+Il comando **Aggiungi tubo** è in **Altro** nella barra delle viste. Un primo aggancio fissa l’origine dell’anteprima; il secondo conferma il tubo e apre la sua scheda. I controlli di scelta del nodo o di ospite e percentuale sono equivalenti al puntamento e restano utilizzabili con Tab e Invio. La scheda del tubo selezionato contiene il comando di eliminazione; Canc agisce sulla stessa selezione. Il core fornisce le stesse guide e verifica le stesse transazioni nel worker WebAssembly di entrambe le edizioni. [Perimetro degli agganci e semantica di cancellazione](direct-editing.md#aggiunta-ed-eliminazione-dei-tubi-dal-disegno-incremento-d)
 
 ### Cambio di tipo dalla scheda Topologia
 
@@ -1537,10 +1538,11 @@ I quattro preset ordinari e le famiglie applicabili sono raggiungibili nella sch
 ### Piani dei foderi orizzontali e verticali
 
 
-Da **Piano foderi orizzontali** o **Piano foderi verticali**, selezionare un fodero con clic, tocco o Invio.
-La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato.
+Da **Piano foderi orizzontali**, **Piano foderi verticali** o dalla laterale, selezionare il fodero con clic, tocco o Invio.
+La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato. Se i due lati si sovrappongono in laterale, Tab permette di selezionarli separatamente.
 **Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
-presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
+presenti. Il comando crea uno scostamento trasversale nei due piani dei foderi
+e verticale in laterale. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
 sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
 frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
 modifica. Durante il gesto si leggono le luci della gomma e delle corone.
@@ -1557,8 +1559,14 @@ lato modificato sull’altro, invertendo Y. Gli innesti conservano i propri offs
 Nella scheda **Foderi orizzontali → Posizioni e raggi delle pieghe** si possono
 impostare percentuale della corda, offset Y e Z e raggio per il lato scelto.
 Nel disegno, fissare la scheda del tubo per rimuovere una piega per indice.
-I progetti che usano uno yoke o un percorso legacy offrono **Configura carro**
-per adottare esplicitamente i foderi dichiarati prima di aggiungere pieghe.
+Al primo intervento sui foderi tubolari impliciti, Studio crea i profili
+modificabili mantenendo gli innesti anteriori, i raggi e i vertici esistenti.
+Gli estremi posteriori usano il punto di attacco standard sul forcellino, fuori
+dalla sede dell’asse. Annulla ripristina il carro implicito.
+Il vecchio carro con giogo richiede **Configura carro**
+per passare a foderi tubolari. Quando il modello non supporta una piega,
+la scheda mostra il motivo accanto al comando disabilitato.
+Le quote in piano hanno unità e al massimo un decimale.
 
 L’asse longitudinale della vista segue, in XZ, la corda fra i punti medi
 dei due innesti anteriori e dei due posteriori. L’asse trasversale segue Y.

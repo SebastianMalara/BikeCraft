@@ -455,6 +455,8 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   function planeReadings(next, activeRole) {
     let activeGaps = "";
     const rear = next.rear_triangle ?? (family === "seat" ? next.proxy_seat_stays : null);
+    const planLength = value => number(value,1) + " mm";
+    const interval = (lower,upper) => number(Math.floor(lower*10)/10,1) + "…" + planLength(Math.ceil(upper*10)/10);
     byId("chain-plane-projection").hidden = !next[family + "_out_of_plane"];
     byId("chain-plane-readings").replaceChildren(...(rear ? [family + "_drive", family + "_left"] : []).map(role => {
       const line = document.createElement("div");
@@ -465,14 +467,13 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         (row.target_kind === "chainring_pitch_proxy" && !outer.some(o => o.target_id === row.target_id + "_outer")));
       const values = gaps.map(row => {
         if (!Number.isFinite(row.lower_mm)) return targetName(row) + " · " + text(clearanceStates.unknown);
-        const interval = number(Math.floor(row.lower_mm * 100) / 100) + "…" + mm(Math.ceil(row.upper_mm * 100) / 100);
-        return targetName(row) + " " + interval;
+        return targetName(row) + " " + interval(row.lower_mm,row.upper_mm);
       });
       const brake = next.seat_brake_clearance?.[role];
-      if (brake) values.push(text("frame.rearBrake") + " " + number(Math.floor(brake.lower_mm*100)/100) + "…" + mm(Math.ceil(brake.upper_mm*100)/100));
+      if (brake) values.push(text("frame.rearBrake") + " " + interval(brake.lower_mm,brake.upper_mm));
       const envelope = values.length ? [text("rear.clearance.title"), ...values].join(" · ") : "";
       if (role === activeRole) activeGaps = envelope;
-      line.textContent = [text("rear.part." + role), text("shop.developed") + " " + mm(rear.stays[role].length_mm), envelope].filter(Boolean).join(" · ");
+      line.textContent = [text("rear.part." + role), text("shop.developed") + " " + planLength(rear.stays[role].length_mm), envelope].filter(Boolean).join(" · ");
       return line;
     }));
     return activeGaps;
@@ -484,11 +485,11 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     family = view === "seat_plan" ? "seat" : "chain";
     if (reset) linked.clear();
     const legend = byId("projected-stay-legend");
-    legend.hidden = !plan || !next.rear_triangle;
+    legend.hidden = !plan;
     if (!legend.hidden) bindMessage(legend, family === "seat" ? "frame.projectedChain" : "frame.projectedSeat");
     byId("chain-plane-controls").hidden = !plan;
     if (plan) {
-      if (!next[family + "_bends_matched"]) linked.set(family, false);
+      if (next.rear_triangle && !next[family + "_bends_matched"]) linked.set(family, false);
       linkBends.checked = linked.get(family) ?? true;
       linkBends.parentElement.hidden = !next.rear_triangle;
       planeConfigure.hidden = Boolean(next.rear_triangle);

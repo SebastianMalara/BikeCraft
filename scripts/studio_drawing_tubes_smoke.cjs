@@ -51,7 +51,11 @@ async function run(browser,width,height,existingContext) {
       const original=await doc();
       const originalIds=new Set(((original.frame??original).geometry.topology?.extra_tubes??[]).map(t=>t.id));
       const add=page.locator("#drawing-add-tube");
-      await add.scrollIntoViewIfNeeded();
+      const more=page.locator("#view-more");
+      const openAdd=async () => {
+        await more.press("Enter");
+        await add.press("Enter");
+      };
       await shot("project");
       if (name==="diamond") {
         await page.locator('#drawing [data-tube="top_tube"]').first().press("Enter");
@@ -61,6 +65,8 @@ async function run(browser,width,height,existingContext) {
         await shot("tube-card-actions");
         await card.locator("#drawing-add-tube-from-card").press("Enter");
       } else {
+        await more.click();
+        await shot("more");
         await add.click();
       }
       await shot("choose-start");
@@ -111,7 +117,7 @@ async function run(browser,width,height,existingContext) {
       await rendered(()=>page.locator("#redo-edit").press("Enter"));
       await shot("redo");
       if(name==="diamond") {
-        await add.press("Enter");
+        await openAdd();
         const target=page.locator("#drawing-tube-target"),choose=page.locator("#drawing-tube-choose");
         await target.selectOption("host/top_tube");
         await choose.press("Enter");
@@ -134,7 +140,7 @@ async function run(browser,width,height,existingContext) {
         assert.ok(await add.isDisabled());
         await shot("locked");
         await rendered(()=>page.locator("#lock-frame").press("Enter"));
-        await add.press("Enter");
+        await openAdd();
         await page.keyboard.press("Escape");
         assert.ok(await page.locator("#drawing-tube-controls").isHidden());
       }

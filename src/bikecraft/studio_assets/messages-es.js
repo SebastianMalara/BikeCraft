@@ -189,6 +189,7 @@ export const spanish = {
   "frame.rearBrake": "Freno trasero",
   "common.rearPlan": "Plano de las vainas",
   "common.cockpitPlan": "Planta del puesto de mando",
+  "drawing.more": "Más",
   "common.sideOnly": "Disponible en la vista lateral",
   "core.loading": "Cargando el motor de cálculo…",
   "core.recovery": "{reason} Seleccionar Reintentar para reiniciar el cálculo.",

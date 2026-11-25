@@ -44,22 +44,18 @@ function checkGround(result) {
 }
 
 async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
-  await card.locator(".tube-missing:visible").waitFor();
-  const summary=await card.locator(".tube-missing").innerText();
-  for (const field of ["ingombro assiale campionato","grezzo","materiale","massa","sgolature"]) {
-    assert.ok(summary.includes(field),field);
-  }
-  assert.equal((await card.innerText()).match(/Non definit[oi]/g)?.length,1);
-  assert.ok((await card.ariaSnapshot()).includes(summary));
+  await card.locator("dl").getByText("Sezione",{exact:true}).waitFor();
+  assert.doesNotMatch(await card.ariaSnapshot(),/Non definit[oi]/);
   const metrics=await card.evaluate((el,selector)=>{
     const box=el.getBoundingClientRect();
     const drawing=document.querySelector("#drawing");
     const tube=drawing.querySelector(selector);
     const obstacles=[tube,...drawing.querySelectorAll("[data-drag]")];
     return {
-      height:box.height,width:box.width,drawingHeight:drawing.getBoundingClientRect().height,
+      height:box.height,width:box.width,
       pinned:el.classList.contains("pinned"),
       clipped:el.scrollHeight-el.clientHeight,
+      overflowY:getComputedStyle(el).overflowY,
       withinViewport:box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight,
       covered:obstacles.filter(node=>{
         const r=node.getBoundingClientRect();
@@ -70,10 +66,12 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
     };
   },selector);
   assert.deepEqual(metrics.covered,[]);
-  assert.ok(metrics.withinViewport && metrics.width<=312 && metrics.clipped<=1,JSON.stringify(metrics));
+  assert.ok(metrics.withinViewport && metrics.width<=312,JSON.stringify(metrics));
+  if (width===1366 || !metrics.pinned) assert.ok(metrics.clipped<=1,JSON.stringify(metrics));
+  else assert.equal(metrics.overflowY,"auto");
   assert.equal(metrics.valueSize,metrics.labelSize);
   if (width===1366) {
-    const heightLimit = metrics.pinned ? 228 : metrics.drawingHeight/4;
+    const heightLimit = metrics.pinned ? 228 : 140;
     assert.ok(metrics.height<=heightLimit,JSON.stringify(metrics));
   }
   return metrics;
@@ -224,7 +222,7 @@ async function run(browser,width,height,existingContext) {
     assert.notDeepEqual(pointOf(lower,"top_seat_joint"), pointOf(top,"top_seat_joint"));
 
     const compact = page.locator('#drawing-tube-card [data-dimension="seat_stay_drop"]');
-    await page.locator('#drawing [data-view-part="seat_stays"]').first().press("Enter");
+    await page.locator('#drawing [data-proxy-stay="seatstay_drive"]').press("Enter");
     await compact.waitFor();
     await shot("fodero-scheda-compatta");
     await compact.locator("button").press("Enter");
@@ -659,11 +657,11 @@ async function run(browser,width,height,existingContext) {
     await extra.press("Enter");
     await card.locator('[data-bend-add="extra_tube_cross-left"]').waitFor();
     assert.equal(await card.locator('[data-bend-add="extra_tube_cross-left"]').isDisabled(),true);
-    assert.ok(await card.locator('[data-bend-add="extra_tube_cross-left"]').getAttribute("title"));
+    assert.ok(await card.locator('#drawing-bend-reason').isVisible());
+    assert.match(await card.locator('[data-bend-add="extra_tube_cross-left"]').ariaSnapshot(),/Piega non prevista/);
     for (const id of ["head_tube","bb_shell"]) {
       const selector='[data-view-part="'+id+'"]';
       await page.locator('#drawing '+selector).first().press("Enter");
-      await card.locator('.tube-missing:visible').waitFor();
       const metrics=await checkCompactCard(card,width,selector);
       assert.ok(await card.getByRole("button",{name:"Piega non prevista"}).isDisabled());
       console.log(id+" at "+width+": "+metrics.height+" px");
@@ -817,6 +815,9 @@ async function run(browser,width,height,existingContext) {
     return;
   }
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
-  try {for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]]) await run(browser,w,h);}
+  try {
+    for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]])
+      if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await run(browser,w,h);
+  }
   finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

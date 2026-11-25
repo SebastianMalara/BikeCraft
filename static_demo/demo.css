@@ -2,17 +2,12 @@
    controls exist in this edition is decided by the host capabilities in the
    bootstrap (see studio.css, [data-host-*]), not here. */
 .static-demo-banner {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 1;
-  max-width: 30rem;
+  margin: 6px 10px;
   padding: 0.7rem 0.9rem;
   border: 1px solid #8a6d3b;
   border-radius: 0.55rem;
   background: #fff8e5;
   color: #3d2f12;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
   font: 0.82rem/1.35 system-ui, sans-serif;
 }
 
@@ -22,16 +17,6 @@
   font-size: 0.85rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-}
-
-@media (max-width: 640px) {
-  .static-demo-banner {
-    position: static;
-    z-index: auto;
-    margin: 6px;
-    box-shadow: none;
-    max-width: none;
-  }
 }
 
 .topbar-tools .static-demo-privacy-link,

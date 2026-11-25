@@ -11,9 +11,8 @@
 .drawing-part-card dl { display: flex; flex-wrap: wrap; gap: 1px 8px; margin: 1px 0; }
 .drawing-part-card dl > div { max-width: 100%; overflow-wrap: anywhere; }
 .drawing-part-card :is(dt,dd) { display: inline; margin: 0; font: inherit; }
-.drawing-part-card dt, .drawing-part-card .tube-missing { color: var(--muted,#48594e); }
+.drawing-part-card dt { color: var(--muted,#48594e); }
 .drawing-part-card dd { margin-inline-start: .3em; font-weight: 600; }
-.drawing-part-card .tube-missing { margin: 1px 0 0; }
 .drawing-part-card .tube-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
 .drawing-part-card .drawing-bend-actions { display: contents; }
 .drawing-part-card button { min-height: 24px; padding: 2px 4px; font: inherit; }
@@ -66,6 +65,7 @@
 #drawing-side-dimensions .part-dimension + .part-dimension { margin-inline-start:4px; }
 
 @media(max-width:760px) {
+  .drawing-part-card.pinned:not([data-component]) { max-height: min(25dvh, 14rem); }
   #drawing-side-dimensions { max-width:min(12rem,56vw); }
   #drawing-side-dimensions.tube-labelled .dimension-member { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
 }

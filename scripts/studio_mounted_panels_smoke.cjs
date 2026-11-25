@@ -183,16 +183,155 @@ async function exercise(browser, width, height, directory) {
   }
 }
 
+async function verifyHeaderLayout(browser, url, directory) {
+  const sample = require('../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const review = {...sample, fenders:{rear:{fixed_inner_radius_mm:320}}, rack:{deck_height_mm:315}};
+  const moreLabels = {it:'Altro', en:'More', de:'Mehr', es:'Más', fr:'Plus', pt:'Mais'};
+  for (const [locale, moreLabel] of Object.entries(moreLabels)) {
+    for (const [width,height] of [[1366,768],[390,844]]) {
+      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width === 390, deviceScaleFactor:width === 390 ? 5 : 2});
+      page.on('dialog', dialog => dialog.accept());
+      const shot = state => page.screenshot({path:path.join(directory,`header-${locale}-${width}-${state}.png`)});
+      async function checkFlyout(tool) {
+        await page.waitForFunction(selector => {
+          const menu = document.querySelector(selector + '[open] > .drawing-tool-content');
+          if (!menu) return false;
+          const box = menu.getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= innerHeight + 1 && box.left >= 0 && box.right <= innerWidth
+            && menu.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2));
+        }, tool);
+      }
+      async function checkDrawing(state) {
+        await page.evaluate(async () => {
+          window.scrollTo(0, 0);
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        const result = await page.locator('#drawing > svg').evaluate(svg => {
+          const bounds = svg.getBoundingClientRect();
+          const hint = document.querySelector('#drawing-gestures').getBoundingClientRect();
+          const notice = document.querySelector('#static-demo-banner')?.getBoundingClientRect();
+          return {
+            visible: Math.min(bounds.bottom, innerHeight) - Math.max(bounds.top, 0),
+            clear: svg.contains(document.elementFromPoint(bounds.left + bounds.width / 2,
+              (Math.max(0, bounds.top) + Math.min(bounds.bottom, innerHeight)) / 2)),
+            hintClear: hint.height > 0 && hint.bottom <= bounds.top + 1,
+            noticeClear: !notice || notice.top >= bounds.bottom - 1,
+            cards: document.querySelectorAll('.inspector-section[open]').length,
+          };
+        });
+        assert.equal(result.cards, 0);
+        assert.ok(result.visible >= height * (width === 1366 ? 0.6 : 1/3)
+          && result.clear && result.hintClear && result.noticeClear, JSON.stringify({locale,width,state,...result}));
+        await shot(state);
+        console.log(`Visible drawing at ${width} × ${height} (${locale}, ${state}): ${result.visible.toFixed(1)} px`);
+      }
+      async function check(state) {
+        await page.evaluate(() => window.scrollTo(0,0));
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const geometry = await page.evaluate(() => {
+          const bar = document.querySelector('.inspector').getBoundingClientRect();
+          const card = document.querySelector('#panel-drivetrain').getBoundingClientRect();
+          const controls = [...document.querySelectorAll('.board-header button, .drawing-tool-buttons > details > summary')].filter(el => el.checkVisibility());
+          const bounds = controls.map(el => el.getBoundingClientRect());
+          const control = document.querySelector('#open-drawing-export');
+          const rect = control.getBoundingClientRect();
+          return {exportTop:rect.top, gap:card.top-bar.bottom, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
+            exportHit:control.contains(document.elementFromPoint(rect.left + rect.width/2,rect.top + rect.height/2)),
+            overflow:document.documentElement.scrollWidth-innerWidth};
+        });
+        assert.ok(geometry.gap >= 7, JSON.stringify({locale,width,state,...geometry}));
+        assert.ok(geometry.overflow <= 1);
+        if (width === 1366) assert.ok(geometry.row && geometry.exportHit, JSON.stringify({locale,width,state,...geometry}));
+        await shot(state);
+      }
+      try {
+        await page.goto(url);
+        await page.locator('#save:enabled').waitFor();
+        await checkDrawing('first-visit');
+        await page.locator('#panel-drivetrain > summary').press('Enter');
+        await page.locator('#drive-grid > summary').press('Space');
+        await check('clean');
+        await page.locator('#attach-drivetrain').press('Enter');
+        await page.locator('#project-state:visible').waitFor();
+        await check('dirty');
+        await page.locator('#file').setInputFiles({name:'checks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
+        await page.locator('#review-project-checks:visible').waitFor();
+        await check('review');
+        await page.locator('#attach-drivetrain').press('Enter');
+        await page.locator('#project-state:visible').waitFor();
+        await page.locator('#review-project-checks:visible').waitFor();
+        await check('review-dirty');
+        const summary = page.locator('#panel-drivetrain > summary');
+        await summary.press('Escape');
+        await checkDrawing('review-dirty-canvas');
+        const camera = page.locator('#drawing-view-tools > summary');
+        const parts = page.locator('#drawing-parts > summary');
+        await camera.press('Enter');
+        await page.locator('#drawing-zoom-in:visible').waitFor();
+        await checkFlyout('#drawing-view-tools');
+        await shot('camera');
+        await parts.press('Space');
+        assert.equal(await page.locator('#drawing-view-tools').evaluate(el => el.open), false);
+        await page.locator('#drawing-parts-frame:visible').waitFor();
+        await checkFlyout('#drawing-parts');
+        await shot('parts');
+        await page.locator('#drawing-parts-frame').press('Escape');
+        assert.ok(await parts.evaluate(el => el === document.activeElement && !el.parentElement.open));
+        await summary.press('Enter');
+        // Stress a multiline localized notice while the same card remains open.
+        const lines = await page.locator('#status').evaluate(n => {
+          n.textContent = (n.textContent + ' ').repeat(16);
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          return range.getClientRects().length;
+        });
+        assert.ok(lines > 1, 'The status must actually wrap');
+        await check('wrapped');
+        await page.locator('#panel-drivetrain > summary').press('Escape');
+        await checkDrawing('wrapped-canvas');
+        const status = page.locator('#status');
+        await status.focus();
+        assert.equal(await status.evaluate(el => el === document.activeElement), true);
+        await status.press('End');
+        await page.waitForFunction(() => {
+          const el = document.querySelector('#status');
+          return el.scrollHeight <= el.clientHeight || el.scrollTop > 0;
+        });
+        assert.equal(await page.locator('#view-more').textContent(), moreLabel);
+        await page.locator('#view-more').press('Enter');
+        await page.locator('#view-more-actions:popover-open').waitFor();
+        await shot('more');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#view-more:focus').count(),1);
+        await page.locator('#view-more').press('Space');
+        await page.locator('#open-uci').press('Enter');
+        await page.locator('#uci-dialog:modal').waitFor();
+        await shot('uci');
+        await page.locator('#uci-close').press('Enter');
+        await page.locator('#view-more:focus').waitFor();
+        await page.locator('#open-drawing-export').press('Enter');
+        await page.locator('#drawing-export-dialog:modal').waitFor();
+        await shot('export');
+        console.log(`Header states and view actions passed at ${width} × ${height} (${locale})`);
+      } finally { await page.close(); }
+    }
+  }
+}
+
 async function main() {
   const directory = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp/bikecraft-mounted';
   await fs.mkdir(directory,{recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
+    const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+    if (!process.argv.includes('--commands-only')) await verifyHeaderLayout(browser, url, directory);
+    if (process.argv.includes('--header-only')) return;
     const {auditPanelCommands} = require('./studio_panel_commands.cjs');
     if (!process.argv.includes('--commands-only')) {
       for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
     }
-    await auditPanelCommands(browser, process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773', fixture, directory);
+    await auditPanelCommands(browser, url, fixture, directory);
   } finally {
     await browser.close();
   }

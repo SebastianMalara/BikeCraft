@@ -189,6 +189,7 @@ export const portuguese = {
   "frame.rearBrake": "Travão traseiro",
   "common.rearPlan": "Plano das escoras inferiores",
   "common.cockpitPlan": "Vista superior do guiador",
+  "drawing.more": "Mais",
   "common.sideOnly": "Disponível na vista lateral",
   "core.loading": "A carregar o motor de cálculo…",
   "core.recovery": "{reason} Selecione Tentar novamente para reiniciar o cálculo.",

@@ -94,8 +94,18 @@ async function dragChip(page, drag, key, from, to) {
 }
 
 async function dragNew(page, drag, source, key, teeth) {
-  const target = await cell(page, key, teeth);
-  return drag(page, await centre(source), target);
+  let target = await cell(page, key, teeth);
+  let start = await centre(source);
+  if (!await source.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), start)) {
+    // Focusing Undo or Redo can scroll a short viewport back to the component strip.
+    // Scroll down again so the sheet header clears the drag handle and ruler together.
+    await page.locator('#drawing').evaluate(el => el.scrollIntoView({block: 'start'}));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    target = await cell(page, key, teeth);
+    start = await centre(source);
+  }
+  assert.ok(await source.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), start));
+  return drag(page, start, target);
 }
 
 async function witness(page, mode) {
