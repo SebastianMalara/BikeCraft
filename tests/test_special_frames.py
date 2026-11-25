@@ -29,6 +29,13 @@ def test_wizard_and_topology_apply_identical_complete_projects(family,variant):
     reopened=core.run('document.normalize',{'document':json.loads(json.dumps(actual))})['document']
     assert reopened==actual==load_project(actual).model_dump(mode='json')
     assert core.preview(expected)==core.preview(actual)==core.preview(reopened)
+    solved = core.run('frame.solve', {'document':actual})
+    assert 'seat_stay_drop' not in actual['geometry']
+    # These material layouts were defined with starts at 90% of their straight seat tubes.
+    seat_top = solved['points']['seat_top']
+    for side in ('left', 'drive'):
+        assert solved['rear_triangle']['stays'][f'seat_{side}']['start_mm'] == pytest.approx(
+            [0.9 * coordinate for coordinate in seat_top])
     if family=='longtail':
         assert actual['geometry']['longtail']
         assert core.run('project.special_frame.resolve',{'document':actual})['variant']==variant
@@ -36,13 +43,14 @@ def test_wizard_and_topology_apply_identical_complete_projects(family,variant):
     elif family in ('long_john','wheel_deck'):
         assert actual['geometry']['front_cargo']=={'family':family,'variant':variant}
         special=core.run('project.special_frame.resolve',{'document':actual})
-        assert special['geometry']==core.run('frame.solve',{'document':actual})
+        assert special['geometry']==solved
         svg=core.preview(actual)['svg']
         assert all('data-extra-tube="'+m['id']+'"' in svg for m in special['geometry']['extra_tubes'])
     else:
         assert actual['geometry']['tandem_variant']==variant
         assert core.run('frame.connectivity',{'document':actual})['status']=='nominal_connected'
-        solved=core.run('frame.solve',{'document':actual})
+        stoker_upper = next(tube for tube in solved['extra_tubes'] if tube['id'] == 'stoker-upper')
+        assert stoker_upper['start'] == pytest.approx([0.96 * coordinate for coordinate in seat_top])
         assert core.run('project.special_frame.resolve',{'document':actual})['geometry']==solved
         assert 'joint:captain-seat-top' in core.preview(actual)['drawing_nodes']
         assert all(m['length_mm']==pytest.approx(math.dist(m['start'],m['end'])) for m in solved['extra_tubes'])
