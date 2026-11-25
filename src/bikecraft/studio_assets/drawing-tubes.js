@@ -8,7 +8,7 @@ function hostName(id) {
   return id;
 }
 
-export function bindDrawingTubes({drawing, inspector, current, ready, edit}) {
+export function bindDrawingTubes({drawing, inspector, current, ready, edit, reportError}) {
   const get = id => document.getElementById(id);
   const add = get("drawing-add-tube"), controls=get("drawing-tube-controls");
   const target=get("drawing-tube-target"), station=get("drawing-tube-station"), choose=get("drawing-tube-choose");
@@ -27,7 +27,10 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit}) {
   function sync() {
     const r=current();
     if (base && r!==base) hide();
-    const message=locked() ? t("locked") : !r?.tube_editor?.hosts ? t(r?.effective_geometry?.front_cargo ? "cargoCad" : "tubeView") : "";
+    let message="";
+    if(locked()) message=t("locked");
+    else if(!r?.tube_editor?.hosts) message=t(r?.effective_geometry?.front_cargo ? "cargoCad" : "tubeView");
+    else if(r.effective_geometry.topology?.extra_tubes?.length>=32) message=t("tubeCountLimit");
     add.disabled=!ready() || Boolean(message) || pending;
     add.textContent=t("addTube"); reason.textContent=message; reason.hidden=!message;
     remove.textContent=t("removeTube");
@@ -80,8 +83,9 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit}) {
     pending=true; choose.disabled=true;
     const previous=base;
     try {
-      const ok=await edit({action:"add",start:first.anchor,end:p.anchor},base.document,error=>{
-        hint.textContent=t("tubeFitError")+" "+error.message;
+      const ok=await edit({action:"add",start:first.anchor,end:p.anchor},base.document,()=>{
+        hint.textContent=t("tubeFitError");
+        reportError(hint.textContent);
       });
       if(ok) {
         hide();
@@ -141,7 +145,11 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit}) {
     const deps=info.dependencies.join(", ");
     if(info.structural && !window.confirm([t("confirmTube")+" "+hostName(member.replace(/^extra_tube_/,"")),deps && t("tubeDependencies")+" "+deps,info.required && t("requiredTube")].filter(Boolean).join("\n"))) return;
     pending=true; sync();
-    try {await edit({action:"remove",member,confirmed:info.structural},r.document);}
+    try {
+      await edit({action:"remove",member,confirmed:info.structural},r.document,()=>{
+        reportError(deps ? t("tubeDependencies")+" "+deps : t("tubeRemoveError"));
+      });
+    }
     finally {pending=false;sync();}
   }
   remove.addEventListener("click",erase);

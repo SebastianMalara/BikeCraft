@@ -5616,6 +5616,7 @@ const tubeCard = bindTubeInspector({
 });
 
 const drawingTubes=bindDrawingTubes({drawing,inspector:tubeCard,current:()=>lastResult,ready:()=>!$("#save").disabled,
+  reportError:message=>status(message,true),
   edit:(changes,doc,onError)=>commitProjectEdit("studio.tube_editor",{...changes,values:Object.fromEntries([...activeControls()].map(k=>[k,geometryControls[k]]))},{id:"geometry.edited"},null,onError,doc),
 });
 
