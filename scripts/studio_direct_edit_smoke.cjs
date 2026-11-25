@@ -175,7 +175,11 @@ async function run(browser,width,height,existingContext) {
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:45000});
     if (id === "seat_stay_joint" && !reject) {
       const context = page.locator("#drawing-side-dimensions .relative-dimensions");
-      assert.match(await context.innerText(), /Ribassamento foderi verticali [\d,]+ mm/);
+      const reading = /Ribassamento foderi verticali ([\d,]+) mm/.exec(await context.innerText());
+      assert.ok(reading, "Missing contextual seatstay drop");
+      const drop = Number(await page.locator("#field-seat_stay_drop").inputValue());
+      assert.ok(Math.abs(Number(reading[1].replace(",", ".")) - drop) <= 0.051);
+      assert.notEqual(drop, frame(start.document).seat_stay_drop ?? 0);
     }
     await record(6);
     const groundDuring=await checkDrawing();
@@ -223,6 +227,11 @@ async function run(browser,width,height,existingContext) {
     await page.locator('#drawing [data-view-part="seat_stays"]').first().press("Enter");
     await compact.waitFor();
     await shot("fodero-scheda-compatta");
+    await compact.locator("button").press("Enter");
+    await compact.locator("input").fill("80");
+    await next(() => compact.locator("input").press("Enter"));
+    const editedStay = await snapshot(page);
+    assert.equal(frame(editedStay.document).seat_stay_drop, 80);
     await page.keyboard.press("Escape");
     if (touch) {
       const node = await point(handle("seat_stay_joint"));
@@ -235,7 +244,7 @@ async function run(browser,width,height,existingContext) {
     await dropInput.fill("-1");
     await dropInput.press("Enter");
     await compact.locator('input[aria-invalid="true"]').waitFor();
-    assert.deepEqual((await snapshot(page)).document,top.document);
+    assert.deepEqual((await snapshot(page)).document,editedStay.document);
     await dropInput.fill("72");
     await next(() => dropInput.press("Enter"));
     assert.equal(frame((await snapshot(page)).document).seat_stay_drop, 72);
