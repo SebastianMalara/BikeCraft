@@ -1,6 +1,6 @@
 import {bindMessage, number, text} from './i18n.js';
 import {bindFrontCargo} from './front-cargo.js';
-import {bindLongtailWizard} from './longtail-wizard.js';
+import {bindStationLaunch} from './station-launch.js';
 import {AVATAR_FIELDS, BODY_FIELDS, bodyFieldset, profileOf, riderOf} from './rider-profile.js';
 
 // Studio bike wizard: use, topology, rider profile, declared posture, review. Every step is resolved by the
@@ -18,7 +18,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   const get = id => dialog.querySelector('#bike-wizard-' + id);
   const form = get('form');
   const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-');
-  const longtail = bindLongtailWizard(get('longtail'));
+  const station = bindStationLaunch(get('station'),cargoPreview);
   const cargo=bindFrontCargo(get('cargo'),cargoPreview);
   let state, ticket = 0, pending = false, committing = false, original, opener;
 
@@ -83,12 +83,12 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   function syncUseDetails() {
     const use = checked('bike-use');
     get('minivelo').hidden = use !== 'minivelo';
-    longtail.setVisible(use === 'longtail');
+    const layout=state.special_frames.families.find(f=>f.id===use && f.launch_fields);
+    station.show(layout, checked('bike-topology')||layout?.default_variant);
     const family=state.special_frames.families.find(f=>f.id===use && f.cargo_presets);
     cargo.show(family, family?.default_variant);
     if(family) get('name').placeholder=text(family.label_key);
-    get('special').hidden = use!=='tandem';
-    if (use === 'tandem') bindMessage(get('special'), 'bikeWizard.special.' + use);
+    get('special').hidden=true;
   }
 
   function summaryRows(summary) {
@@ -110,6 +110,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
         ['longtail.metric.clearance', number(summary.longtail.clearance_mm, 1) + ' mm'],
       ] : []),
     ];
+    if(summary.tandem) rows.push(['cargo.field.wheelbase_mm',number(summary.tandem.wheelbase_mm,1)+' mm']);
     if (summary.front_cargo) {
       rows.push(['cargo.field.wheelbase_mm', number(summary.front_cargo.wheelbase_mm,1)+' mm']);
     } else if (summary.special_study) {
@@ -153,7 +154,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('name').value = answers.name ?? '';
     get('name').placeholder = summary.name;
     syncUseDetails();
-    if (summary.longtail) longtail.write({...summary.longtail.inputs, ...answers.longtail});
+    if (['tandem','longtail'].includes(summary.use)) station.show(state.special_frames.families.find(f=>f.id===summary.use),summary.topology,answers[summary.use]??summary[summary.use]?.inputs);
     check('bike-topology', answers.topology ?? summary.topology);
     bindMessage(get('topology-default'), 'bikeWizard.topologyDefault', {
       use: text(state.special_frames.families.find(f=>f.id===summary.use)?.label_key ?? 'bikeWizard.use.' + summary.use),
@@ -175,10 +176,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('review-minivelo').hidden = summary.use !== 'minivelo';
     get('review-study').hidden = !summary.special_study;
     if (summary.special_study) bindMessage(get('review-study'), 'bikeWizard.review.' + summary.special_study);
-    get('review-posture').hidden = Boolean(summary.special_study || summary.front_cargo);
+    get('review-posture').hidden = Boolean(summary.special_study || summary.front_cargo || summary.tandem);
     get('copy-status').textContent = '';
     get('discard').hidden = !isDirty();
-    busy(false); cargo.sync();
+    busy(false); cargo.sync(); station.sync();
     if (focus) get('step').focus();
   }
 
@@ -186,9 +187,9 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     switch (state.draft.step) {
       case 'use': {
         const use = checked('bike-use');
-        const family=state.special_frames.families.find(f=>f.id===use && f.cargo_presets);
+        const family=state.special_frames.families.find(f=>f.id===use && (f.cargo_presets||f.launch_fields));
         return {use, name: get('name').value.trim() || (family ? text(family.label_key) : null), wheel_format: use === 'minivelo' ? checked('bike-wheel') : null,
-          front_cargo: get('cargo').hidden ? null : cargo.read(), longtail: use === 'longtail' ? longtail.read() : null};
+          front_cargo: get('cargo').hidden ? null : cargo.read(), tandem:use==='tandem'?station.read():null, longtail:use==='longtail'?{...state.draft.answers.longtail,...station.read()}:null};
       }
       // A choice equal to the use's proposal stays a default, so changing the use later updates it
       // and the proposed posture alone does not save a rider (the project stays a frame).
@@ -236,7 +237,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       get('error').focus();
       if (checked('bike-use') === 'longtail' && e.status === 422) {
         busy(false);
-        longtail.focusError(e.message);
+        get('error').focus();
       }
     } finally { if (mine === ticket && dialog.open) busy(false); }
   }
@@ -248,7 +249,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     if (pending || committing) return;
     opener = event.currentTarget;
     original = current(); state = undefined;
-    longtail.reset(); cargo.show(null);
+    station.show(null); cargo.show(null);
     get('uses').replaceChildren();
     for (const name of Object.keys(STEP_KEYS)) get(name).hidden = true;
     get('retry').hidden = true; error(); dialog.showModal();
@@ -282,6 +283,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     event.preventDefault();
     if (pending || !state || !form.reportValidity() || !riderComplete()) return;
     const currentDraft=state.draft;
+    if(currentDraft.step==='use' && !(await station.valid()))return;
     if(currentDraft.step==='use' && !get('cargo').hidden && !(await cargo.valid()))return;
     if(!dialog.open || pending || state.draft!==currentDraft)return;
     perform({action: 'update', draft: state.draft, answers: answers(), move: 'next'});

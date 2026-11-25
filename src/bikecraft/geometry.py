@@ -75,6 +75,40 @@ def top_seat_joint(spec: FrameSpec):
     return sub(cap, scale(unit(tangent), spec.seat_joint_inset))
 
 
+def follow_cargo_clamp(geometry, previous=None):
+    if not (geometry.get('front_cargo') or geometry.get('longtail')):
+        return
+    limit = 1 - geometry['seat_joint_inset'] / geometry['seat_length']
+    for key, stay in ((geometry.get('rear_triangle') or {}).get('stays') or {}).items():
+        host = stay.get('start_host')
+        if key.startswith('seat_') and host and host['tube'] == 'seat_tube':
+            host['fraction'] = min(host['fraction'], limit)
+    old = 1 - previous['seat_joint_inset'] / previous['seat_length'] if previous else None
+    for member in (geometry.get('topology') or {}).get('extra_tubes', []):
+        for end in (member['start'], member['end']):
+            if end['tube'] == 'seat_tube' and (end['fraction'] > limit or old is not None and abs(end['fraction'] - old) < 1e-9):
+                end['fraction'] = limit
+
+
+def reserve_seat_stays(spec):
+    rear = spec.rear_triangle
+    if not rear or not spec.seat_joint_inset or (spec.topology and spec.topology.omit_seat_tube):
+        return rear
+    rear = rear.model_copy(deep=True)
+    _, axis = seat_fit_datum(spec)
+    for role, stay in rear.stays.items():
+        if not role.startswith('seat_'):
+            continue
+        if stay.start_host:
+            if stay.start_host.tube == 'seat_tube':
+                stay.start_host.fraction = min(stay.start_host.fraction, 1 - spec.seat_joint_inset/spec.seat_length)
+        else:
+            excess = spec.seat_joint_inset + sum(x*y for x,y in zip(stay.start_offset_mm, axis))
+            if excess > 1e-8:
+                stay.start_offset_mm = tuple(sub(stay.start_offset_mm, scale(axis, excess)))
+    return rear
+
+
 def solve(spec: FrameSpec):
     """Run the retained Python frame reference solver."""
     if spec.topology and any(tube.material for tube in spec.topology.extra_tubes):

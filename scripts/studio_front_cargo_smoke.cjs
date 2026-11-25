@@ -83,6 +83,10 @@ async function exercise(browser, family, [width,height,deviceScaleFactor], viaWi
       await page.locator('#bike-wizard').waitFor({state:'hidden'});
     } else {
       await page.locator('#front-cargo-apply').press('Enter');
+      const confirmation=page.locator('#frame-type-confirm');
+      await confirmation.waitFor({state:'visible'});
+      await capture('conferma-cambio');
+      await confirmation.locator('[value="apply"]').press('Enter');
       await page.locator('#front-cargo-dialog').waitFor({state:'hidden'});
       await capture('applicato');
       await page.locator('#panel-topology > summary').press('Enter');

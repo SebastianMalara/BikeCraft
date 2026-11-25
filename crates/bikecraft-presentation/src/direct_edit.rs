@@ -42,9 +42,17 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
     ];
     let pose = bikecraft_core::ground::GroundPose::for_geometry(g);
     let mut aliases = Vec::new();
+    let drawing_pose = if side {
+        pose
+    } else {
+        super::stay_plane::pose(
+            g,
+            super::stay_plane::family(view)
+                .ok_or_else(|| CoreError::validation("Unknown drawing view"))?,
+        )
+    };
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
-        let point = pose.place(point);
-        nodes[id] = json!({"xy":project(point,side),"point":point,"drivers":drivers});
+        nodes[id] = json!({"xy":project(drawing_pose.place(point),side),"point":pose.place(point),"drivers":drivers});
     };
     let pts = &g["points"];
     if side {
@@ -533,6 +541,19 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
+        if let Some(family) =
+            super::stay_plane::family(view).filter(|_| input["link_stays"] == true)
+        {
+            if let Some((side, _)) = id
+                .strip_prefix(&format!("bend:{family}stay_"))
+                .and_then(|s| s.split_once(':'))
+            {
+                super::stay_plane::mirror(
+                    &mut changes["rear_triangle"],
+                    &format!("{family}_{side}"),
+                );
+            }
+        }
         let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});
         if let Some(targets) = targets {
             payload["ground_targets"] = targets.clone();
@@ -618,7 +639,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             if (q[i] - original[i]).abs() < 1e-8 {
                 continue;
             }
-            let step = if d.contains("angle") {
+            let step = if d.rsplit('/').next().unwrap().contains("angle") {
                 0.5
             } else {
                 1. / scales[i]

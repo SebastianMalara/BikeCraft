@@ -64,7 +64,11 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const scale = svg.getScreenCTM()?.a || 1;
     const spacing = Math.max(10, 11 / scale);
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
+    const projected = new Set([...svg.querySelectorAll("[data-projected-stay]")].map(el => el.dataset.rearPart));
     for (const [id,{xy,drivers}] of Object.entries(result.drawing_nodes ?? {})) {
+      const [kind,member] = id.split(":");
+      if (drawing.dataset.projection === "seat_plan" && !["stay","bend","bridge","dropout","axle"].includes(kind)) continue;
+      if (member && projected.has(member.replace("stay_", "_"))) continue;
       const el = existing.get(id) ?? document.createElementNS(ns,"circle");
       // Give superimposed left/right joints independent pointer targets.
       let [cx,cy]=xy;
@@ -116,19 +120,32 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const [dx,dy] = originOffset(g,result);
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
-    fields(result);
+    const extra = fields(result, g.node);
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
     tip.textContent = Object.entries(result.handle_values).map(([k,v]) => {
       const key=k.replace(/^v\//,"");
       const fraction=key.endsWith("fraction");
-      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,key.includes("angle") ? 2 : 1)
-        +(key.includes("angle") ? "°" : " mm");
+      if (fraction && !g.side && /^bend:(chain|seat)stay_/.test(g.node)) {
+        return directText("station")+" "+number(v*100,2)+"%";
+      }
+      if (!g.side && key.endsWith("/offset_y_mm")) return text("rear.field.bendY")+" "+number(v,1);
+      const angle = key.split("/").at(-1).includes("angle");
+      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,angle ? 2 : 1)
+        +(angle ? "°" : " mm");
     }).join(" · ");
+    if (extra) {
+      tip.append(document.createElement("br"), document.createTextNode(extra));
+    }
     tip.hidden=!tip.textContent;
     tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,rect.right+5))+"px";
-    tip.style.top=Math.max(4,rect.top-tip.offsetHeight-4)+"px";
+    let top = Math.max(4, rect.top - tip.offsetHeight - 4);
+    if (extra && innerWidth <= 600) {
+      // Leave the whole pair of stays visible under the finger.
+      top = rect.top > innerHeight / 2 ? 6 : innerHeight - tip.offsetHeight - 6;
+    }
+    tip.style.top = top + "px";
   }
   async function pump(g) {
     if (g.running) return;
@@ -155,6 +172,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     if (gesture || !ready() || drawing.hasAttribute("data-pan-mode")) return;
     const base=current();
     if (base.constraints?.frame_locked) { status(text("drawing.sideLocked"),true); return; }
+    if (node.getAttribute("aria-disabled") === "true") { status(directText("locked"),true); return; }
     const info=base.drawing_nodes?.[node.dataset.drag];
     if (!info) return;
     const svg=node.ownerSVGElement;

@@ -1,5 +1,7 @@
 const languages = ["it","en","de","es","fr","pt"];
 const copy = {
+  seatExtension: ["Risalto", "Extension", "Überstand", "Resalte", "Dépassement", "Saliência"],
+  clampClearance: ["Luce collarino", "Clamp clearance", "Klemmenfreiraum", "Holgura de abrazadera", "Jeu du collier", "Folga da abraçadeira"],
   minClearance: ["Luce minima verificata (limite inferiore)","Minimum checked clearance (lower bound)","Kleinster geprüfter Abstand (Untergrenze)","Holgura mínima comprobada (límite inferior)","Jeu minimal vérifié (borne inférieure)","Folga mínima verificada (limite inferior)"],
   addTube: ["Aggiungi tubo", "Add tube", "Rohr hinzufügen", "Añadir tubo", "Ajouter un tube", "Adicionar tubo"],
   removeTube: ["Elimina tubo", "Delete tube", "Rohr entfernen", "Eliminar tubo", "Supprimer le tube", "Eliminar tubo"],

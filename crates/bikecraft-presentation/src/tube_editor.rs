@@ -13,7 +13,9 @@ pub(super) fn guides(spec: &FrameSpec, local: &Value, geometry: &Value, view: &s
     if view == "cockpit" || spec.front_cargo.is_some() {
         return json!({});
     }
-    let pose = GroundPose::for_geometry(local);
+    let pose = super::stay_plane::family(view)
+        .map(|family| super::stay_plane::pose(local, family))
+        .unwrap_or_else(|| GroundPose::for_geometry(local));
     let xy = |p| project(pose.place(p), view == "side");
     let mut hosts = json!({});
     for host in [

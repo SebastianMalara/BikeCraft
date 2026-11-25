@@ -275,7 +275,8 @@
       "deck_top_from_axle_mm": 297.0,
       "min_tire_clearance_mm": 10.0
     },
-    "source_id": "bikecraft-longtail-study"
+    "source_id": "bikecraft-longtail-study",
+    "seat_joint_inset": 40.0
   },
   "constraints": {
     "mode": "reach_stack",
@@ -464,6 +465,11 @@
       "basis": "declared",
       "reference": null,
       "note": "Provided value; not independently verified."
+    },
+    "seat_joint_inset": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Demonstration default; not a measured dimension."
     }
   },
   "origin_format": "native_v1"

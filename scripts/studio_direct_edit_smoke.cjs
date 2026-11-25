@@ -180,30 +180,59 @@ async function run(browser,width,height,existingContext) {
       assert.equal(Boolean(moved.editable_parts.top_tube),!variant.topology?.omit_top_tube);
       assert.equal(Boolean(moved.editable_parts.down_tube),!variant.topology?.omit_down_tube);
     }
-    for (const family of ["longtail","tandem","long_john"]) {
+    for (const family of ["longtail","tandem","long_john","wheel_deck"]) {
       const panel=page.locator("#panel-topology");
       await panel.locator(":scope > summary").press("Enter");
       const advanced=page.locator("#frame-topology-advanced");
       if (!await advanced.evaluate(el=>el.open)) await advanced.locator(":scope > summary").press("Enter");
       const selection=page.locator('[data-special-variant="'+family+'"]');
       await selection.selectOption("branched");
-      await next(async()=>{
+      await next(async () => {
         await page.locator('[data-special-apply="'+family+'"]').press("Enter");
-        if(family==="long_john") await page.locator("#front-cargo-apply:enabled").press("Enter");
+        if (family === "long_john" || family === "wheel_deck" || family === "tandem" || family === "longtail") {
+          await page.locator("#front-cargo-dialog").waitFor();
+          await shot(family+"-configurazione");
+          await page.locator("#front-cargo-apply").press("Enter");
+        }
+        const confirmation = page.locator("#frame-type-confirm");
+        await confirmation.waitFor({state:"visible"});
+        await shot(family+"-conferma");
+        await confirmation.locator('[value="apply"]').press("Enter");
+        if (family === "long_john" || family === "wheel_deck" || family === "tandem" || family === "longtail") await page.locator("#front-cargo-dialog").waitFor({state:"hidden"});
       });
       for(const summary of await page.locator(".inspector-section[open] > summary").all()) await summary.press("Enter");
       await page.locator("#drawing").press("0");
       const loaded=await snapshot(page);
+      const geometry=frame(loaded.document);
       if (loaded.reference_frame_controls) {
         assert.deepEqual(loaded.drawing_nodes,{});
-        assert.deepEqual(loaded.editable_parts,{});
+        assert.deepEqual(Object.keys(loaded.editable_parts),["seat_tube"]);
+        assert.deepEqual(loaded.editable_parts.seat_tube.destination,{panel:"tubes",field:"field-seat_joint_inset"});
         assert.equal(await page.locator("#drawing [data-drag]").count(),0);
         await shot(family+"-studio");
         continue;
       }
-      const joint=Object.keys(loaded.drawing_nodes).find(id=>id.startsWith("joint:"));
-      assert.ok(joint,"Material family must expose its topology joints: "+family);
-      if (family!=="longtail") {await drag(joint,3,-2);continue;}
+      assert.ok(!loaded.reference_frame_controls,family);
+      for (const member of geometry.topology.extra_tubes) {
+        const part=loaded.editable_parts["extra_tube_"+member.id];
+        assert.ok(part,member.id);
+        for (const end of [member.start,member.end]) {
+          if (end.tube.startsWith("joint:")) {
+            assert.ok(part.nodes.includes(end.tube),member.id+" / "+end.tube);
+            assert.ok(loaded.drawing_nodes[end.tube].drivers.every(d=>part.dimensions.includes(d)));
+          }
+        }
+      }
+      if (family!=="longtail") {
+        const joint=family==="tandem" ? "captain-seat-top" : "column-top";
+        const index=geometry.topology.joints.findIndex(j=>j.id===joint);
+        assert.deepEqual(loaded.drawing_nodes["joint:"+joint].drivers,
+          [0,2].map(axis=>"topology/joints/"+index+"/position_mm/"+axis));
+        const moved=await drag("joint:"+joint,3,-2);
+        assert.notDeepEqual(frame(moved.document).topology.joints[index].position_mm,
+          geometry.topology.joints[index].position_mm);
+        continue;
+      }
       const rail=page.locator('#drawing [data-extra-tube="longtail-rail-left"]').first();
       await rail.press("Enter");
       assert.ok(await handle("joint:longtail-front-left").evaluate(el=>el.hasAttribute("data-member-node")));

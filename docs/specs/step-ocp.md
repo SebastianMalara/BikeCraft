@@ -29,6 +29,9 @@ Profili accettati: `frame`, `frame_and_wheels`, `frame_wheels_and_front_end`,
 
 ## Geometrie rappresentate
 
+Nel profilo telaio, i foderi orizzontali tondi con più pieghe usano la stessa
+sequenza di rette e archi tangenti del disegno e della distinta.
+
 Ogni corpo deve essere di uno di questi tipi, con dati coerenti; per ognuno il
 backend calcola un'attesa indipendente dai dati del piano.
 

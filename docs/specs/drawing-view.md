@@ -30,7 +30,7 @@ Apri **Visibilità predefinita** per salvare la configurazione corrente delle tr
 
 In **Pianta carro**, apri **Parti visibili** e attiva **Filtri separati per la pianta**. Per la pianta cockpit usa **Filtri separati per il cockpit**. Quest’ultima proiezione consente anche di nascondere insieme le due quote del cockpit.
 
-Se il progetto include una trasmissione, apri **Linea catena in pianta** sotto il disegno. **Marcia attiva** misura le distanze dal piano mediano verso il lato trasmissione per la corona e il pignone inseriti. **Media delle linee catena** usa la media aritmetica delle distanze delle corone e quella dei pignoni. In entrambi i casi lo scarto è anteriore meno posteriore.
+Se il progetto include una trasmissione, apri **Linea catena in pianta** nella scheda Pedivelle e trasmissione. **Marcia attiva** misura le distanze dal piano mediano verso il lato trasmissione per la corona e il pignone inseriti. **Media delle linee catena** usa la media aritmetica delle distanze delle corone e quella dei pignoni. In entrambi i casi lo scarto è anteriore meno posteriore.
 
 **Mostra quote nel disegno** aggiunge il piano mediano tratteggiato e le distanze lungo gli assi del movimento e del mozzo posteriore. Le quote restano leggibili anche con i componenti della trasmissione nascosti. L’export del disegno segue la scelta attiva. L’opzione e il riferimento restano nella scheda durante le modifiche e ripartono dai valori iniziali quando si apre un progetto.
 

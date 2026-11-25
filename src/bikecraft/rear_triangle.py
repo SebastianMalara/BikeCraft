@@ -190,8 +190,10 @@ class RearTriangle(StrictModel):
 
 
 def defaults(spec):
+    from .geometry import seat_points, sub, top_seat_joint
+    dx, _, dz = sub(top_seat_joint(spec), seat_points(spec)[0])
     offsets={'chain_left':[-15,spec.bb_width/2-8,0], 'chain_drive':[-15,-(spec.bb_width/2-8),0],
-             'seat_left':[5,spec.seat_od/2,-20], 'seat_drive':[5,-spec.seat_od/2,-20]}
+             'seat_left':[dx,spec.seat_od/2,dz], 'seat_drive':[dx,-spec.seat_od/2,dz]}
     ref=spec.rear_old/2
     return RearTriangle(dropouts=Dropouts(left_reference_y_mm=ref,drive_reference_y_mm=-ref),
         stays={key:Stay(diameter_mm=19 if key.startswith('chain') else 16,wall_mm=.9 if key.startswith('chain') else .8,

@@ -9,16 +9,17 @@ import pytest
 
 from bikecraft import native_runtime
 from bikecraft.freecad_plan import make_freecad_plan
-from bikecraft.project_wizard import topology_changes, wizard_action
+from bikecraft.project_wizard import topology_changes
 from bikecraft.solidcraft import compile_tandem
 from bikecraft.tandem_document import create_tandem_document, load_tandem_document
 
 VARIANTS = ('diamond', 'step-through', 'mixte', 'branched')
 
 
-def wizard(topology):
-    return wizard_action('confirm', {'wizard_version': 2, 'step': 'review',
-        'answers': {'use': 'tandem', 'topology': topology}})['document']
+def legacy_study(topology):
+    # Existing saved two-station studies retain the reference frame and transmission.
+    return native_runtime.run('project.special_frame.apply', {'family':'tandem','variant':topology,
+        'configuration':{'chain_pitch_mm':12.7}})['document']
 
 
 def lerp(axis, fraction):
@@ -76,7 +77,7 @@ def assert_mechanical_connections(solved, document):
 @pytest.mark.parametrize('configuration', [{}, {'boom_x_mm': 805, 'stoker_bb_z_mm': 27},
     {'boom_x_mm': 420, 'stoker_bb_z_mm': -120}, {'boom_x_mm': 1050, 'stoker_bb_z_mm': 120}])
 def test_every_variant_has_connected_distinct_members_and_matching_cad(topology, configuration):
-    document = wizard(topology)
+    document = legacy_study(topology)
     before = copy.deepcopy(document)
     solved = native_runtime.run('project.tandem', {'document': document, 'configuration': configuration})
     axes = assert_mechanical_connections(solved, document)
@@ -102,7 +103,7 @@ def test_every_variant_has_connected_distinct_members_and_matching_cad(topology,
 
 
 def test_mixte_rails_cross_both_stations_and_finish_at_retained_rear_members():
-    document = wizard('mixte')
+    document = legacy_study('mixte')
     solved = native_runtime.run('project.tandem', {'document': document, 'configuration': {}})
     axes = assert_mechanical_connections(solved, document)
     assert len(solved['generated_tubes']) == 4
@@ -127,14 +128,14 @@ def test_mixte_rails_cross_both_stations_and_finish_at_retained_rear_members():
 
 
 def test_mixte_uses_the_declared_tapered_head_tube_surface():
-    document = wizard('mixte')
+    document = legacy_study('mixte')
     document['geometry']['head_upper_od'] = document['geometry']['head_od'] - 2
     solved = native_runtime.run('project.tandem', {'document': document, 'configuration': {}})
     assert_mechanical_connections(solved, document)
 
 
 def test_chained_front_host_can_share_a_name_with_a_tandem_member():
-    document = wizard('branched')
+    document = legacy_study('branched')
     # Custom standalone studies have no catalog variant declaration.
     document.pop('special_frame', None)
     for tube in document['geometry']['topology']['extra_tubes']:
@@ -149,7 +150,7 @@ def test_chained_front_host_can_share_a_name_with_a_tandem_member():
 
 
 def test_hosted_joint_uses_its_resolved_material_attachment():
-    document = wizard('branched')
+    document = legacy_study('branched')
     # Custom standalone studies have no catalog variant declaration.
     document.pop('special_frame', None)
     topology = document['geometry']['topology']
@@ -164,7 +165,7 @@ def test_hosted_joint_uses_its_resolved_material_attachment():
 
 @pytest.mark.parametrize('defect', ['obsolete_axle', 'duplicate', 'unbraced', 'dangling_joint'])
 def test_unsupported_mechanics_never_claim_save_or_build_eligibility(defect):
-    document = wizard('step-through')
+    document = legacy_study('step-through')
     # Custom standalone studies have no catalog variant declaration.
     document.pop('special_frame', None)
     topology = document['geometry']['topology']
@@ -198,7 +199,7 @@ def test_unsupported_mechanics_never_claim_save_or_build_eligibility(defect):
 async def test_real_wizard_variant_native_and_step_reopen(topology, tmp_path):
     from pathlib import Path
     from bikecraft.solidcraft import build_tandem
-    document = wizard(topology)
+    document = legacy_study(topology)
     report = await build_tandem(document, {'boom_x_mm': 805, 'stoker_bb_z_mm': 27}, root=tmp_path)
     assert report['body_count'] == (16 if topology == 'mixte' else 11)
     validation = json.loads((Path(report['directory'])/'validation.json').read_text())

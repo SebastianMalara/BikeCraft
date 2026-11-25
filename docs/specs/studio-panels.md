@@ -352,23 +352,23 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-tubes` | `open-miter` | Studia una giunzione | A | — | — |
 | `panel-tubes` | `open-miter-cnc` | Simula percorso CNC | A | — | — |
 | `panel-tubes` | `open-workshop` | Quote e distinta | A | — | — |
-| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | C | Sì |
+| `panel-tubes` | `field-seat_bend_height` | Altezza piega (mm) | A | D | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_height"]` | Blocca Altezza piega | A | — | — |
-| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | D | Sì |
+| `panel-tubes` | `field-seat_bend_offset` | Offset piega (mm) | A | E | Sì |
 | `panel-tubes` | `[data-lock-field="seat_bend_offset"]` | Blocca Offset piega | A | — | — |
 | `panel-tubes` | `field-seat_od` | Ø esterno (mm) | P | A | Sì |
 | `panel-tubes` | `[data-lock-field="seat_od"]` | Blocca Ø esterno | A | — | — |
 | `panel-tubes` | `field-seat_wall` | Parete (mm) | P | B | Sì |
 | `panel-tubes` | `[data-lock-field="seat_wall"]` | Blocca Parete | A | — | — |
-| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | E | Sì |
+| `panel-tubes` | `field-head_od` | Ø esterno alla base (mm) | A | F | Sì |
 | `panel-tubes` | `[data-lock-field="head_od"]` | Blocca Ø esterno alla base | A | — | — |
-| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | F | Sì |
+| `panel-tubes` | `field-head_id` | Ø foro interno (mm) | A | G | Sì |
 | `panel-tubes` | `[data-lock-field="head_id"]` | Blocca Ø foro interno | A | — | — |
-| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | G | Sì |
+| `panel-tubes` | `field-top_joint_inset` | Arretramento giunzione alta (mm) | A | H | Sì |
 | `panel-tubes` | `[data-lock-field="top_joint_inset"]` | Blocca Arretramento giunzione alta | A | — | — |
-| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | H | Sì |
+| `panel-tubes` | `field-down_joint_inset` | Arretramento giunzione bassa (mm) | A | I | Sì |
 | `panel-tubes` | `[data-lock-field="down_joint_inset"]` | Blocca Arretramento giunzione bassa | A | — | — |
-| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | A | I | Sì |
+| `panel-tubes` | `field-seat_joint_inset` | Risalto del piantone (mm) | P | C | Sì |
 | `panel-tubes` | `[data-lock-field="seat_joint_inset"]` | Blocca Risalto del piantone | A | — | — |
 | `panel-tubes` | `geometry.review.headTaper` | Conicità dello sterzo | A | — | — |
 | `panel-tubes` | `field-head_upper_od` | Ø esterno in sommità (mm) | A | J | Sì |
@@ -776,14 +776,24 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 
 ### Pedivelle e trasmissione
 
+**Corone e pacco pignoni** apre l’editor nella stessa scheda mobile. Il telaio nudo offre **Aggiungi trasmissione**. Nell’assieme montato, A e B collegano lo schema alle linee catena degli elementi attivi. Le griglie scorrono orizzontalmente al loro interno. Preset e rimozione sono in **Avanzate** della singola griglia. La scheda usa la stessa larghezza delle altre e si richiude con Esc o dall’intestazione.
+
+Sotto il disegno restano la didascalia, le quote principali e le quote a terra. Il selettore del riferimento della linea catena e la relativa sovrapposizione sono in questa scheda, in vista **Pianta carro**. La tabella rapporti rimane accanto alla marcia attiva. I richiami a UCI e inclinazione sono nella barra delle viste e aprono i rispettivi dialoghi. I risultati 3D con i file scaricabili seguono la tavola quando disponibili.
+
+**Passaggio cavi e tubi** si apre in **Borracce e accessori** anche dai richiami in Tubi, Freni e Trasmissione. Guide e percorsi mantengono i dialoghi con le proprie bozze. Masse, carichi, distinta e lavorazioni conservano gli ingressi nelle rispettive schede.
+
 | Origine | Controllo | Etichetta / funzione | Priorità | Lettera | Nello schema |
 |---|---|---|:---:|:---:|:---:|
+| `panel-drivetrain` | `drive-grid` | Corone e pacco pignoni | P | — | — |
+| `drive-grid` | `attach-drivetrain` | Aggiungi trasmissione | P | — | — |
+| `panel-drivetrain` | `drivetrain-line-chainrings` | Linea catena corona attiva (mm) | P | A | Sì |
+| `panel-drivetrain` | `drivetrain-line-cassette` | Linea catena pignone attivo (mm) | P | B | Sì |
 | `panel-drivetrain` | `cables.routing.title` | Apri Passaggio cavi e tubi in Borracce e accessori | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="pedals"]` | Pedali | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="rear-derailleur"]` | Cambio posteriore | P | — | — |
 | `panel-drivetrain` | `[data-select-drivetrain="front-derailleur"]` | Cambio anteriore | P | — | — |
-| `panel-drivetrain` | `drivetrain-crank_length_mm` | Lunghezza pedivella (mm) | P | A | Sì |
-| `panel-drivetrain` | `drivetrain-q_factor_mm` | Fattore Q (mm) | P | B | Sì |
+| `panel-drivetrain` | `drivetrain-crank_length_mm` | Lunghezza pedivella (mm) | P | C | Sì |
+| `panel-drivetrain` | `drivetrain-q_factor_mm` | Fattore Q (mm) | P | D | Sì |
 | `panel-drivetrain` | `drivetrain-cadence_rpm` | Cadenza (giri/min) | P | — | — |
 | `panel-drivetrain` | `drive.rearDerailleurTitle` | Deragliatore posteriore | A | — | — |
 | `panel-drivetrain` | `rear-derailleur-type` | Deragliatore nel progetto | A | — | — |
@@ -808,20 +818,20 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `panel-drivetrain` | `front-derailleur-cage_yaw_deg` | Rotazione laterale gabbia (°) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive.pedals` | Pedali | A | — | — |
 | `panel-drivetrain` | `drive.pedalDimensions` | Dimensioni dei pedali | A | — | — |
-| `panel-drivetrain` | `drivetrain-pedal_length_mm` | Lunghezza pedale (mm) | A | D | Sì |
-| `panel-drivetrain` | `drivetrain-pedal_width_mm` | Larghezza pedale (mm) | A | E | Sì |
-| `panel-drivetrain` | `drivetrain-pedal_thickness_mm` | Spessore pedale (mm) | A | F | Sì |
+| `panel-drivetrain` | `drivetrain-pedal_length_mm` | Lunghezza pedale (mm) | A | F | Sì |
+| `panel-drivetrain` | `drivetrain-pedal_width_mm` | Larghezza pedale (mm) | A | G | Sì |
+| `panel-drivetrain` | `drivetrain-pedal_thickness_mm` | Spessore pedale (mm) | A | H | Sì |
 | `panel-drivetrain` | `sizing.title` | Catena e cinghia | A | — | — |
 | `panel-drivetrain` | `drive-sizing-mode` | Tipo di trasmissione per il calcolo | A | — | — |
 | `panel-drivetrain` | `drive-sizing-extra` | Coppie di maglie aggiuntive | A | — | — |
 | `panel-drivetrain` | `drive-sizing-pitch` | Passo cinghia (mm) | A | Variabile | Sì |
 | `panel-drivetrain` | `drive-sizing-teeth` | Lunghezze disponibili (denti, separate da virgole) | A | — | — |
 | `panel-drivetrain` | `drive.advanced` | Dimensioni e linea catena | A | — | — |
-| `panel-drivetrain` | `drivetrain-crank_phase_deg` | Fase pedivella destra (°) | P | C | Sì |
-| `panel-drivetrain` | `drivetrain-crank_arm_width_mm` | Larghezza braccio (mm) | A | G | Sì |
-| `panel-drivetrain` | `drivetrain-crank_arm_thickness_mm` | Spessore braccio (mm) | A | H | Sì |
-| `panel-drivetrain` | `drivetrain-spindle_diameter_mm` | Ø perno (mm) | A | I | Sì |
-| `panel-drivetrain` | `drivetrain-chain_pitch_mm` | Passo catena (mm) | A | J | Sì |
+| `panel-drivetrain` | `drivetrain-crank_phase_deg` | Fase pedivella destra (°) | P | E | Sì |
+| `panel-drivetrain` | `drivetrain-crank_arm_width_mm` | Larghezza braccio (mm) | A | I | Sì |
+| `panel-drivetrain` | `drivetrain-crank_arm_thickness_mm` | Spessore braccio (mm) | A | J | Sì |
+| `panel-drivetrain` | `drivetrain-spindle_diameter_mm` | Ø perno (mm) | A | K | Sì |
+| `panel-drivetrain` | `drivetrain-chain_pitch_mm` | Passo catena (mm) | A | L | Sì |
 | `panel-drivetrain` | `drive.table` | Tabella rapporti e sviluppo | A | — | — |
 | `panel-drivetrain` | `special.power.entry` | Motore e gearbox | A | — | — |
 | `panel-drivetrain` | `open-power-unit` | Studia gruppo e batteria | A | — | — |
@@ -860,8 +870,6 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 | `power-unit-dialog` | `power.clearances` | Intervalli di distanza | A | — | — |
 | `power-unit-dialog` | `power-unit-close` | Chiudi | A | — | — |
 | `power-unit-dialog` | `power-unit-export` | Scarica parametri JSON | A | — | — |
-| `panel-drivetrain` | `drivetrain-line-chainrings` | Linea catena corona attiva (mm) | A | K | Sì |
-| `panel-drivetrain` | `drivetrain-line-cassette` | Linea catena pignone attivo (mm) | A | L | Sì |
 
 ### Borracce e accessori
 
@@ -1367,7 +1375,7 @@ Queste famiglie si materializzano quando esiste la relativa istanza. Ogni voce i
 | Tubi e costruzione | Distinta lavorazioni | Selezione di ciascun elemento disponibile nell’esportazione della distinta e dei disegni costruttivi | A | — | — |
 | Progetto | Confronto aperto da una revisione di archivio | Revisione di riferimento, selettore di allineamento, modalità e opacità di confronto, impostazioni di animazione e relativi download come nell’editor confronto della tavola | A | — | — |
 | Progetto | Risultato di archivio, fonte o preset personale | Apri, scarica, confronta o rimuovi la revisione selezionata, seleziona il risultato di catalogo, rivedi e conferma il preset | A | — | — |
-| Pedivelle e trasmissione | Corona o pignone attivo nell’editor sotto il disegno | Denti, marcia attiva, aggiunta/rimozione; linea catena, spessore e diametro esterno; per corona abilita teste viti, numero, BCD, diametro testa, sporgenza interna e fase | A | — | — |
+| Pedivelle e trasmissione | Corona o pignone attivo in **Corone e pacco pignoni** | Denti, marcia attiva, aggiunta/rimozione; linea catena, spessore e diametro esterno; per corona abilita teste viti, numero, BCD, diametro testa, sporgenza interna e fase | A | — | — |
 | Tutte | Scheda aperta | Intestazione per chiudere/spostare, icona per richiamare, selettore delle schede aperte a larghezza stretta | P | — | — |
 | Progetto | Comandi condivisi della barra | Annulla, ripeti, vai al disegno, blocca telaio, vai al campo da correggere, ripristina quote valide | P | — | — |
 

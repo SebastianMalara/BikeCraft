@@ -40,7 +40,11 @@ fn catalog_profile(spec: &FrameSpec, id: &str, res: &Resources) -> CoreResult<Va
     )
 }
 
-fn edit_bends(bends: &mut Value, remove: Option<usize>, rear: bool) -> CoreResult<()> {
+fn edit_bends(
+    bends: &mut Value,
+    remove: Option<usize>,
+    offsets: Option<[f64; 2]>,
+) -> CoreResult<()> {
     let rows = bends
         .as_array_mut()
         .ok_or_else(|| CoreError::geometry("Missing tube bend list"))?;
@@ -64,9 +68,18 @@ fn edit_bends(bends: &mut Value, remove: Option<usize>, rear: bool) -> CoreResul
         .max_by(|a, b| (a.1[1] - a.1[0]).total_cmp(&(b.1[1] - b.1[0])))
         .unwrap();
     let mut bend = json!({"fraction":(span[0]+span[1])/2.,"radius_mm":80.});
-    if rear {
-        bend["offset_z_mm"] = json!(10.);
-        bend["offset_y_mm"] = json!(0.);
+    if let Some([y, z]) = offsets {
+        bend["offset_z_mm"] = json!(z);
+        // Alternate the side of the chord when splitting a planar interval.
+        let neighbour = rows.get(i).or_else(|| rows.last());
+        let previous = neighbour
+            .and_then(|b| b["offset_y_mm"].as_f64())
+            .unwrap_or(0.);
+        bend["offset_y_mm"] = json!(if y != 0. && previous != 0. {
+            -previous.signum() * y.abs()
+        } else {
+            y
+        });
     } else {
         bend["offset_mm"] = json!(10.);
     }
@@ -97,6 +110,16 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         ),
         None => None,
     };
+    let replacement = input.get("set_bends");
+    if replacement.is_some()
+        && (remove.is_some()
+            || !matches!(
+                id,
+                "chainstay_left" | "chainstay_drive" | "seatstay_left" | "seatstay_drive"
+            ))
+    {
+        return Err(CoreError::validation("Expected one stay bend edit"));
+    }
     let mut changes = json!({});
     if id == "seat_tube" && !geometry["tube_overrides"][id].is_object() {
         changes["seat_bend_offset"] = json!(single_bend(base.spec.seat_bend_offset, remove, 10.)?);
@@ -108,7 +131,7 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         if overrides[id].is_null() {
             overrides[id] = catalog_profile(&base.spec, id, res)?;
         }
-        edit_bends(&mut overrides[id]["bends"], remove, false)?;
+        edit_bends(&mut overrides[id]["bends"], remove, None)?;
         // Removing the last bend restores the catalogue only if the complete
         // profile is still the faithful copy produced from that assignment.
         if id != "seat_tube"
@@ -122,7 +145,21 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         let mut rear = geometry["rear_triangle"].clone();
         let role = id.replace("stay_", "_");
         if rear["stays"][&role].is_object() {
-            edit_bends(&mut rear["stays"][&role]["bends"], remove, true)?;
+            let planar = super::stay_plane::family(input["view"].as_str().unwrap_or("side"))
+                .is_some_and(|family| role.starts_with(family));
+            let sign = if role.ends_with("_left") { 1. } else { -1. };
+            let offsets = if planar { [sign * 10., 0.] } else { [0., 10.] };
+            if let Some(value) = replacement {
+                let bends: Vec<bikecraft_core::rear_triangle::Bend> =
+                    serde_json::from_value(value.clone())
+                        .map_err(|_| CoreError::validation("Invalid stay bend parameters"))?;
+                rear["stays"][&role]["bends"] = json!(bends);
+            } else {
+                edit_bends(&mut rear["stays"][&role]["bends"], remove, Some(offsets))?;
+            }
+            if planar && input["link_stays"] == true {
+                super::stay_plane::mirror(&mut rear, &role);
+            }
         } else if rear["bridges"][id].is_object() {
             let rise = rear["bridges"][id]["rise_mm"].as_f64().unwrap_or(0.);
             rear["bridges"][id]["rise_mm"] = json!(single_bend(rise, remove, 8.)?);

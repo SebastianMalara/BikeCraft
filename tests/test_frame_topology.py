@@ -892,7 +892,8 @@ def _arc_station(stay, fraction):
 @pytest.mark.parametrize('stay', ['chain_left', 'chain_drive', 'seat_left', 'seat_drive'])
 def test_rear_stay_host_edit_follows_bend_and_rejects_removal_atomically(stay):
     from bikecraft.specifications import from_geometry
-    raw = json.loads(MIXTE_REAR.read_text())
+    # Bend the stay from the opened document, including its migrated clamp clearance.
+    raw = FrameSpec.model_validate_json(MIXTE_REAR.read_text()).model_dump(mode='json', exclude_none=True)
     raw['topology']['extra_tubes'] = raw['topology']['extra_tubes'][:1]
     rear = copy.deepcopy(raw['rear_triangle'])
     rear['stays'][stay]['bends'] = [{'fraction':.5,'offset_y_mm':10,'offset_z_mm':14,'radius_mm':60}]

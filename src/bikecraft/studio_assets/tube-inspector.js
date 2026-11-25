@@ -2,7 +2,7 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
-const selector = '[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
+const selector = '[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"],[data-projected-stay]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
 function member(element) {
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
   if (extraTube) return "extra_tube_" + extraTube;
@@ -26,6 +26,8 @@ function rows(id, result, row) {
   const radii = custom ? custom.bends.map(b => b.radius_mm) : rear ? rear.segments.filter(s => s.kind === "arc").map(s => s.radius_mm) : [d.radius].filter(Number.isFinite);
   const walls = sections?.map(s => [s.s_mm,s.section.wall_mm]) ?? d.profile;
   return [
+    ...(id === "seat_tube" ? [[directText("seatExtension"),mm(d.joint_inset_mm),text("geometry.field.seat_joint_inset")],
+      [directText("clampClearance"),Number.isFinite(d.clamp_clearance_mm) && "≈ " + mm(d.clamp_clearance_mm),text("frame.clampClearance")]] : []),
     [text("shop.cc"),mm(row?.center_to_center_mm)], [text("shop.developed"),mm(row?.developed_length_mm)],
     [text("shop.label11"),mm(row?.finished?.axial_envelope_mm)],
     [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
@@ -183,6 +185,15 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};
     const snapshot = current()?.document;
     if (!snapshot) return;
+    const special = current().special_frame;
+    if (special && id === "seat_tube") {
+      const points = special.geometry.members?.find(m => m.id === el.dataset.specialMember)?.points
+        ?? special.base_geometry.seat_curve.samples;
+      const distance = (a,b) => Math.hypot(...a.map((v,i) => v-b[i]));
+      show(id, {center_to_center_mm:distance(points[0],points.at(-1)),
+        developed_length_mm:points.slice(1).reduce((sum,p,i) => sum+distance(p,points[i]),0)});
+      return;
+    }
     show(id,null,"shop.calculating");
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {

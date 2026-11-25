@@ -282,6 +282,7 @@ Le fixture hosted già dichiarate sono esportabili senza nuove geometrie:
 `mixte-hosted-joint-study.json` produce 13 corpi con foderi dritti e dropout.
 Il `mixte-curved-host-study.json` esporta 13 corpi: per `rear_chain_left`
 usa la sweep esatta `line/arc/line`, con centro, raggio 60, angolo ed estremi
-risolti, senza polilinea o tubo raddrizzato. Pattern con più archi o angolo
-non valido vengono rifiutati con un errore esplicito. Il CAD verificato non
+risolti, senza polilinea o tubo raddrizzato. Per i foderi orizzontali tondi, anche una curva a S esporta ogni arco risolto
+e i rettilinei tangenti intermedi. Gli angoli ammessi sono fra 0 e 180 gradi,
+estremi esclusi. Il CAD verificato non
 dimostra contatti o saldature ai giunti.

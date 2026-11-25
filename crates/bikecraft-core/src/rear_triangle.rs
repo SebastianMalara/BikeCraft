@@ -465,7 +465,11 @@ impl RearTriangle {
         Ok(())
     }
 }
-pub fn defaults(spec: &FrameSpec) -> RearTriangle {
+pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
+    let offset = crate::geometry::sub(
+        crate::geometry::top_seat_joint(spec)?,
+        crate::geometry::seat_points(spec).0,
+    );
     let refy = spec.rear_old / 2.;
     let d = Dropouts {
         left_reference_y_mm: refy,
@@ -481,8 +485,18 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
             19.,
             0.9,
         ),
-        ("seat_left", [5., spec.seat_od / 2., -20.], 16., 0.8),
-        ("seat_drive", [5., -spec.seat_od / 2., -20.], 16., 0.8),
+        (
+            "seat_left",
+            [offset[0], spec.seat_od / 2., offset[2]],
+            16.,
+            0.8,
+        ),
+        (
+            "seat_drive",
+            [offset[0], -spec.seat_od / 2., offset[2]],
+            16.,
+            0.8,
+        ),
     ] {
         stays.insert(
             role.into(),
@@ -498,11 +512,11 @@ pub fn defaults(spec: &FrameSpec) -> RearTriangle {
             },
         );
     }
-    RearTriangle {
+    Ok(RearTriangle {
         dropouts: d,
         stays,
         bridges: BTreeMap::new(),
-    }
+    })
 }
 
 #[derive(Clone)]

@@ -95,6 +95,15 @@ function fieldsFor(scope, definitions) {
   return fields;
 }
 
+export function populateBendFields(grid, bend) {
+  const fields = fieldsFor(grid, [
+    ["fraction", "rear.field.bendPosition", 0, 100], ["offset_y_mm", "rear.field.bendY", -200, 200],
+    ["offset_z_mm", "rear.field.bendZ", -200, 200], ["radius_mm", "rear.field.bendRadius", 0, 2000],
+  ]);
+  for (const [key, input] of fields) input.value = key === "fraction" ? bend.fraction * 100 : (bend[key] ?? 0);
+  return fields;
+}
+
 function bridgeEditor(container, role, title) {
   const fieldset = document.createElement("fieldset");
   fieldset.id = "rear-editor-" + role;
@@ -338,6 +347,8 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
 
   function syncAvailability() {
     edit.disabled = !ready || !sliderAllowed();
+    planeConfigure.disabled = edit.disabled;
+    linkBends.disabled = !ready || !plan || !result?.rear_triangle || currentConstraints().frame_locked || currentConstraints().locked_fields.includes("rear_triangle");
     byId("rear-editor-controls").disabled = busy || !draft;
     applyButton.disabled = busy || !draft;
     cancelButton.disabled = busy;
@@ -435,9 +446,54 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     drawing.dataset.rearClearPlan = String(visible && !overlays.checked);
   }
 
+  const linkBends = byId("chain-bends-linked");
+  const planeConfigure = byId("chain-plane-configure");
+  planeConfigure.addEventListener("click", () => { member.value = family + "_drive"; open(planeConfigure); });
+  let family = "chain";
+  const linked = new Map();
+  linkBends.addEventListener("change", () => linked.set(family, linkBends.checked));
+  function planeReadings(next, activeRole) {
+    let activeGaps = "";
+    const rear = next.rear_triangle;
+    byId("chain-plane-projection").hidden = !next[family + "_out_of_plane"];
+    byId("chain-plane-readings").replaceChildren(...(rear ? [family + "_drive", family + "_left"] : []).map(role => {
+      const line = document.createElement("div");
+      line.dataset.stayReading = role;
+      const rows = (rear.clearance?.rows ?? []).filter(row => row.stay_id === role);
+      const outer = rows.filter(row => row.target_kind === "sprocket_outer_envelope" && row.target_id.startsWith("chainring_"));
+      const gaps = rows.filter(row => row.target_kind === "tire" || outer.includes(row) ||
+        (row.target_kind === "chainring_pitch_proxy" && !outer.some(o => o.target_id === row.target_id + "_outer")));
+      const values = gaps.map(row => {
+        if (!Number.isFinite(row.lower_mm)) return targetName(row) + " · " + text(clearanceStates.unknown);
+        const interval = number(Math.floor(row.lower_mm * 100) / 100) + "…" + mm(Math.ceil(row.upper_mm * 100) / 100);
+        return targetName(row) + " " + interval;
+      });
+      const brake = next.seat_brake_clearance?.[role];
+      if (brake) values.push(text("frame.rearBrake") + " " + number(Math.floor(brake.lower_mm*100)/100) + "…" + mm(Math.ceil(brake.upper_mm*100)/100));
+      const envelope = values.length ? [text("rear.clearance.title"), ...values].join(" · ") : "";
+      if (role === activeRole) activeGaps = envelope;
+      line.textContent = [text("rear.part." + role), text("shop.developed") + " " + mm(rear.stays[role].length_mm), envelope].filter(Boolean).join(" · ");
+      return line;
+    }));
+    return activeGaps;
+  }
+
   function sync(next, reset, view) {
     result = next;
-    plan = view === "top";
+    plan = view === "top" || view === "seat_plan";
+    family = view === "seat_plan" ? "seat" : "chain";
+    if (reset) linked.clear();
+    const legend = byId("projected-stay-legend");
+    legend.hidden = !plan || !next.rear_triangle;
+    if (!legend.hidden) bindMessage(legend, family === "seat" ? "frame.projectedChain" : "frame.projectedSeat");
+    byId("chain-plane-controls").hidden = !plan;
+    if (plan) {
+      if (!next[family + "_bends_matched"]) linked.set(family, false);
+      linkBends.checked = linked.get(family) ?? true;
+      linkBends.parentElement.hidden = !next.rear_triangle;
+      planeConfigure.hidden = Boolean(next.rear_triangle);
+      planeReadings(next);
+    }
     if (reset) {
       member.value = "chain_drive";
       byId("rear-clearance-details").open = false;
@@ -524,11 +580,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     const legend = document.createElement("legend");
     const grid = document.createElement("div");
     grid.className = "input-grid rear-grid";
-    const fields = fieldsFor(grid, [
-      ["fraction", "rear.field.bendPosition", 0, 100], ["offset_y_mm", "rear.field.bendY", -200, 200],
-      ["offset_z_mm", "rear.field.bendZ", -200, 200], ["radius_mm", "rear.field.bendRadius", 0, 2000],
-    ]);
-    for (const [key, input] of fields) input.value = key === "fraction" ? bend.fraction * 100 : bend[key];
+    populateBendFields(grid, bend);
     const remove = document.createElement("button");
     remove.type = "button";
     bindMessage(remove, "rear.stay.remove");
@@ -780,8 +832,9 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   });
 
   return {
-    dialog, open, sync, syncSelection, errorMessage, renderClearance,
-    refreshLanguage() { if (result) sync(result, false, plan ? "top" : "side"); },
+    dialog, open, sync, syncSelection, errorMessage, renderClearance, planeReadings,
+    linkedBends: () => plan && linkBends.checked,
+    refreshLanguage() { if (result) sync(result, false, plan ? (family === "seat" ? "seat_plan" : "top") : "side"); },
     setReady(value) { ready = value; syncAvailability(); },
     select(role) {
       if (!partNames[role]) return;

@@ -103,6 +103,7 @@ async function exercise(page, label, files) {
   await page.locator('#longtail-plot').screenshot({path: path.join(artifacts, `longtail-plot-${label}.png`)});
 
   // Wheels and deck edits recalculate; values stay within the validated limits.
+  await page.locator('#longtail-dialog details:has(#longtail-wheels) > summary').press('Enter');
   await page.locator('#longtail-field-rear_bsd').selectOption('451');
   await page.locator('#longtail-field-deck_top_from_axle_mm').fill('320');
   await calculated(page, () => page.locator('#longtail-calculate').click());

@@ -1,5 +1,5 @@
 import {bindAriaLabel, bindMessage, text} from "./i18n.js";
-import {topologyPresets, topologyPresetPayload} from "./topology-presets.js";
+import {topologyChoices} from "./topology-presets.js";
 
 // Compare the schema's defaulted topology without equating omitted material with a different topology.
 export function sameTopology(current, target) {
@@ -32,22 +32,20 @@ export function bindTopologyPresets({root, current, commit}) {
   function sync() {
     const document = current();
     const actual = (document?.frame ?? document)?.geometry?.topology;
-    for (const preset of topologyPresets(document)) {
+    for (const preset of topologyChoices()) {
       const card = cards.get(preset.id);
       card.preset = preset;
-      const same = sameTopology(actual, preset.topology);
-      card.apply.disabled = !ready || busy || !preset.available || same;
+      const frame = document?.frame ?? document;
+      const ordinary = !frame?.special_frame && !frame?.geometry?.longtail && !frame?.geometry?.front_cargo;
+      const same = ordinary && sameTopology(actual, preset.topology);
+      card.apply.disabled = !ready || busy || same;
       card.apply.setAttribute("aria-pressed", String(same));
-      card.reason.hidden = preset.available && !same;
-      if (preset.available && !same) bindMessage(card.reason, undefined);
-      else if (same && preset.available) bindMessage(card.reason, "topology.preset.current");
-      else bindMessage(card.reason, "topology.preset.reason", () => ({reason:preset.blockers.map(reason => text(reason.messageKey, {
-        ...reason.values, tube:reason.values.tubeKey ? text(reason.values.tubeKey) : reason.values.tube,
-      })).join(" ")}));
+      card.reason.hidden = !same;
+      bindMessage(card.reason, same ? "topology.preset.current" : undefined);
     }
   }
 
-  for (const preset of topologyPresets(current())) {
+  for (const preset of topologyChoices()) {
     const section = document.createElement("section");
     section.className = "topology-preset";
     const actions = document.createElement("div");
@@ -75,6 +73,7 @@ export function bindTopologyPresets({root, current, commit}) {
     info.setAttribute("aria-controls", description.id);
     info.setAttribute("aria-expanded", "false");
     let pinned = false;
+    info.setAttribute("aria-pressed", "false");
     const reveal = value => {
       description.hidden = !value;
       info.setAttribute("aria-expanded", String(value));
@@ -83,10 +82,11 @@ export function bindTopologyPresets({root, current, commit}) {
     section.addEventListener("pointerleave", () => { if (!pinned && !section.contains(document.activeElement)) reveal(false); });
     section.addEventListener("focusin", () => reveal(true));
     section.addEventListener("focusout", event => { if (!pinned && !section.contains(event.relatedTarget)) reveal(false); });
-    info.addEventListener("click", () => { pinned = !pinned; reveal(pinned); });
+    info.addEventListener("click", () => { pinned = !pinned; info.setAttribute("aria-pressed", String(pinned)); reveal(pinned); });
     section.addEventListener("keydown", event => {
       if (event.key === "Escape" && !description.hidden) {
         pinned = false;
+        info.setAttribute("aria-pressed", "false");
         reveal(false);
         event.preventDefault(); // First Escape dismisses the explanation, leaving the palette open.
       }
@@ -96,11 +96,7 @@ export function bindTopologyPresets({root, current, commit}) {
       const hadFocus = document.activeElement === apply;
       const snapshot = current();
       try {
-        const payload = topologyPresetPayload(snapshot, preset.id);
-        if (sameTopology((snapshot.frame ?? snapshot).geometry.topology, payload.changes.topology)) {
-          bindMessage(status, "topology.preset.current");
-          return;
-        }
+        const payload = {family:"ordinary", variant:preset.id};
         busy = true;
         sync();
         const applied = await commit(payload, snapshot, error => {
@@ -125,4 +121,62 @@ export function bindTopologyPresets({root, current, commit}) {
     cards.set(preset.id, {apply, info, reason, preset});
   }
   return {sync, setReady(value) { ready = value; sync(); }};
+}
+
+const typeFields = {
+  topology:"frame.graphChanges", rear_triangle:"frame.stayChanges", tube_overrides:"frame.bendChanges",
+  constraints:"frame.lockChanges", drawing_annotations:"drawing.annotations", appearance:"appearance.title",
+  tandem_variant:"bikeWizard.use.tandem",
+  front_cargo:"cargo.preset", special_frame:"special.catalog.title", longtail:"bikeWizard.use.longtail",
+  seat_sleeve:"sleeve.group", seat_sleeve_lower:"sleeve.group", wheels:"frame.wheelParts",
+  front_end:"frame.frontParts", seating:"panel.seating", drivetrain:"panel.drivetrain", brakes:"frame.brakeParts",
+  rider:"panel.rider", accessories:"attachment.heading", fenders:"fender.title", pump:"pump.title",
+  rack:"rack.title", cables:"cables.routing.title", cargo:"cargo.heading", mass_properties:"panel.mass",
+  component_presets:"inspector.library",
+};
+
+export function confirmFrameType(plan, {family, variant}) {
+  const dialog = document.createElement("dialog");
+  dialog.id = "frame-type-confirm";
+  dialog.setAttribute("aria-labelledby","frame-type-title");
+  const heading = document.createElement("h2");
+  heading.id = "frame-type-title";
+  const preset = topologyChoices().find(entry => entry.id === variant);
+  const familyKey = {long_john:"cargo.family.long_john",wheel_deck:"cargo.family.wheel_deck",longtail:"bikeWizard.use.longtail",tandem:"bikeWizard.use.tandem"}[family];
+  const name = [familyKey && text(familyKey),text(preset.labelKey)].filter(Boolean).join(" · ");
+  heading.textContent = text("frame.typeChange",{name});
+  dialog.append(heading);
+  function group(label, keys) {
+    if (!keys.length) return;
+    const title = document.createElement("strong");
+    title.textContent = text(label);
+    const p = document.createElement("p");
+    p.textContent = [...new Set(keys.map(key => text(typeFields[key] ?? "geometry.field."+key)))].join(" · ");
+    dialog.append(title,p);
+  }
+  group("frame.typeReset",plan.reset);
+  const keep = document.createElement("p");
+  keep.textContent = text("frame.typeKeep");
+  dialog.append(keep);
+  group("frame.keptParts",plan.kept_components);
+  const actions = document.createElement("form");
+  actions.method = "dialog";
+  actions.className = "actions";
+  for (const [value,label] of [["cancel",text("common.cancel")],["apply",heading.textContent]]) {
+    const button = document.createElement("button");
+    button.value = value;
+    button.autofocus = value === "cancel";
+    button.textContent = label;
+    actions.append(button);
+  }
+  dialog.append(actions);
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener("close",() => {
+      const accepted = dialog.returnValue === "apply";
+      dialog.remove();
+      resolve(accepted);
+    },{once:true});
+    dialog.showModal();
+  });
 }

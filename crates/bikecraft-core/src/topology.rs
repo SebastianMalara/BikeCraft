@@ -96,6 +96,17 @@ pub struct FrameTopology {
 }
 
 impl FrameTopology {
+    pub(crate) fn seat_connections(
+        &self,
+    ) -> impl Iterator<Item = (usize, &'static str, &'static str)> + '_ {
+        self.extra_tubes.iter().enumerate().flat_map(|(i, tube)| {
+            [(&tube.start, "start", "end"), (&tube.end, "end", "start")]
+                .into_iter()
+                .filter(|(a, _, _)| a.tube == "seat_tube")
+                .map(move |(_, a, b)| (i, a, b))
+        })
+    }
+
     pub(crate) fn validate(&self) -> CoreResult<()> {
         if self.omit_seat_tube && !self.omit_top_tube {
             return Err(CoreError::validation(

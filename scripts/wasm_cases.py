@@ -72,6 +72,20 @@ def main():
             elif family['id'] != 'longtail':
                 add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
                 add(label+'-no-reference-solve','frame.solve',{'document':doc})
+            if family['id'] in ('long_john', 'wheel_deck'):
+                if doc['geometry']['front_cargo']['family'] != family['id']:
+                    raise RuntimeError('Expected a material front cargo frame: ' + label)
+            if family['id'] == 'longtail':
+                deck = copy.deepcopy(doc['geometry']['longtail'])
+                deck['deck_length_mm'] += 12
+                changes = {'longtail': deck}
+            else:
+                topology = copy.deepcopy(doc['geometry']['topology'])
+                joint = next(j for j in topology['joints'] if 'position_mm' in j)
+                joint['position_mm'][0] += 12
+                changes = {'topology': topology}
+            add(label+'-frame-edit','project.geometry',{'document':doc,'changes':changes})
+            add(label+'-frame-solve','frame.solve',{'document':doc})
         for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
             doc=native_execute({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}})['result']['document']
             doc['constraints'].update(constraints)
@@ -1684,7 +1698,7 @@ def main():
                 raise RuntimeError('Seatless rear unexpectedly escaped the native solve guard')
         elif case['label'].startswith('special-'):
             label=case['label']
-            refused=any(part in label for part in ('refuse','no-reference','locked','assembly','unknown-variant','malformed'))
+            refused=any(part in label for part in ('refuse','locked','assembly','unknown-variant','malformed'))
             if response['ok']==refused:raise RuntimeError('Unexpected special-frame result: '+label+' '+str(response))
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
@@ -1915,7 +1929,7 @@ def main():
         raise RuntimeError('Suspension axial compression, ground contact or validation witness failed')
     for label, compression in [('extension', 0), ('bottom-out', 100)]:
         edited_suspension = by_label['suspension-' + label]['result']['document']
-        if (edited_suspension['frame'] != suspension['frame']
+        if (edited_suspension['frame'] != load_project(suspension).model_dump(mode='json')['frame']
                 or edited_suspension['front_end']['suspension']['compression_mm'] != compression):
             raise RuntimeError('Suspension endpoint edits must preserve the extended frame')
     if 'suspension' in by_label['suspension-rigid']['result']['document']['front_end']:
@@ -1985,7 +1999,10 @@ def main():
     previews = []
     for name, document in documents.items():
         model = load_project(document)
-        for view in ('side', 'top', 'cockpit'):
+        views = ['side', 'top', 'cockpit']
+        if name in ('assembly_brakes', 'assembly_drivetrain', 'assembly_rim_brakes'):
+            views.append('seat_plan')
+        for view in views:
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             # The Python reference checks the sleeve in frame.solve. Its older rear-gap
             # solver does not support a tapered seat tube in the full preview.
@@ -1998,6 +2015,12 @@ def main():
                 # Keep the independent Python reference for geometry and SVG.
                 for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review'):
                     expected[key] = production[key]
+                if view == 'top':
+                    for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
+                if view == 'seat_plan':
+                    for key in ('seat_bends_matched','seat_out_of_plane','seat_brake_clearance'):
+                        expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     fitted = json.loads((ROOT / 'examples/braced-diamond-study.json').read_text())

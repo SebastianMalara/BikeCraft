@@ -24,7 +24,7 @@ def _radial_outline(profile):
 
 
 def _convex_hull(vertices):
-    points = sorted(set(vertices))
+    points = sorted({(round(x, 9), round(y, 9)) for x, y in vertices})
 
     def half(sequence):
         hull = []
@@ -99,18 +99,32 @@ def draw_assembly(document, view="side", *, resolved=None):
 
 def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None, seating=None, drivetrain=None, brakes=None, accessories=None, fenders=None, pump=None, rack=None, cables=None, cargo=None):
     geometry = geometry if geometry is not None else solve(spec)
-    if geometry['coordinates'] == 'BB origin; X forward, Y left, Z up; millimetres':
+    pitch = None
+    if view in ("top", "seat_plan"):
+        family = "seat" if view == "seat_plan" else "chain"
+        stays = (geometry.get("rear_triangle") or {}).get("stays")
+        if stays:
+            chords = [sub(stays[role]["end_mm"], stays[role]["start_mm"]) for role in (family+"_left", family+"_drive")]
+            chord = add(*chords)
+        elif family == "seat":
+            proxy = geometry["study_proxies"]["seatstays"]["Left"]
+            chord = sub(proxy["end"], proxy["start"])
+        else:
+            path = geometry["chainstay_paths"]["Left"]["points"]
+            chord = sub(path[-1], path[0])
+        pitch = math.degrees(math.atan2(chord[2], -chord[0]))
+    if pitch is not None or geometry['coordinates'] == 'BB origin; X forward, Y left, Z up; millimetres':
         from ._reference_geometry import ground_scene
         geometry, mounted = ground_scene(geometry, dict(wheels=wheels, front_end=front_end,
             seating=seating, drivetrain=drivetrain, brakes=brakes, accessories=accessories,
-            fenders=fenders, pump=pump, rack=rack, cables=cables, cargo=cargo))
-        return draw_frame(spec, view, geometry=geometry,
-                          **{key:value for key,value in mounted.items() if key != 'geometry'})
+            fenders=fenders, pump=pump, rack=rack, cables=cables, cargo=cargo), pitch=pitch)
+        wheels, front_end, seating, drivetrain, brakes, accessories, fenders, pump, rack, cables, cargo = (
+            mounted[k] for k in ("wheels","front_end","seating","drivetrain","brakes","accessories","fenders","pump","rack","cables","cargo"))
     if view == "cockpit":
         if front_end is None: raise ValueError("Cockpit view requires a mounted front end")
         return draw_cockpit(spec, front_end)
-    if view not in {"side", "top"}:
-        raise ValueError("View must be side, top or cockpit")
+    if view not in {"side", "top", "seat_plan"}:
+        raise ValueError("View must be side, top, seat_plan or cockpit")
     points = geometry["points"]
     rear_triangle = geometry.get("rear_triangle")
     rear, front = points["rear_axle"], points["front_axle"]
@@ -178,9 +192,14 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
 
     def rear_projection():
         extents = []
-        for role, bucket, color in (("seat_left", "stays", "#829789"), ("seat_drive", "stays", "#698571"),
+        members = (("seat_left", "stays", "#829789"), ("seat_drive", "stays", "#698571"),
                                     ("chain_left", "stays", "#66836d"), ("chain_drive", "stays", "#496956"),
-                                    ("seat_bridge", "bridges", "#496956"), ("chain_bridge", "bridges", "#496956")):
+                                    ("seat_bridge", "bridges", "#496956"), ("chain_bridge", "bridges", "#496956"))
+        if view == "seat_plan":
+            members = members[2:4] + members[:2] + members[4:]
+        for role, bucket, color in members:
+            projected = bucket == "stays" and view != "side" and not role.startswith(family)
+            context = ' data-projected-stay="true" opacity=".42"' if projected else ''
             stay = rear_triangle.get(bucket, {}).get(role)
             if stay is None:
                 continue
@@ -199,7 +218,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                                    for x, y in ring_points]
                 rings.append(ring_points)
             shape = _swept_outline(rings)
-            markup.append(f'<g data-rear-part="{role}"><path d="{shape}" fill="{color}"/>')
+            markup.append(f'<g data-rear-part="{role}"{context}><path d="{shape}" fill="{color}"/>')
             if hole := stay.get("brake_hole"):
                 x1, y1 = project(hole["start_face_mm"])
                 x2, y2 = project(hole["end_face_mm"])
@@ -239,7 +258,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 markup.append(f'<rect x="{xmin:.3f}" y="{y:.3f}" width="{projected:.3f}" height="{thickness:.3f}" fill="{color}"/>')
                 extents.extend(((xmin, y), (xmax, y+thickness)))
             markup.append("</g>")
-        if view == "top":
+        if view in ("top", "seat_plan"):
             old_x, ds_x = min(axle_x, xmin)-22, xmax+24
             rear_dimension("old", f"OLD {old:g} mm", old_x, -old/2, old/2, "#48665a")
             rear_dimension("references", f"DS {d['reference_spacing_mm']:g} mm", ds_x, drive, left, "#825c3c")
@@ -303,7 +322,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                     points.append(project(world(section,y,z)))
                 path, controls = _smooth_closed_path(points)
                 markup.append('<g data-seating="saddle">')
-                if view == 'top':
+                if view in ('top', 'seat_plan'):
                     # Each section projects to an ellipse in the horizontal plane.
                     # Fill its projection as well as the longitudinal connecting
                     # polygon so tilt and thickness contribute to the silhouette.
@@ -375,7 +394,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 markup.append(f'<polygon points="{coords}" fill="#cfab88" fill-opacity=".72" stroke="#7a573c" stroke-width="1.2"/>')
                 extents.extend(vertices)
             elif ((family in ('accessory', 'pump', 'rack', 'cable-guide') and component['kind'] in ('annulus', 'cylinder'))
-                  or (family == 'drivetrain' and view == 'top' and component['id'].startswith('chainring_bolt_'))):
+                  or (family == 'drivetrain' and view in ('top', 'seat_plan') and component['id'].startswith('chainring_bolt_'))):
                 if component['kind'] == 'annulus':
                     axis, center = component['axis'], component['center_mm']
                     half = scale(axis, component['thickness_mm'] / 2)
@@ -397,7 +416,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                 if component['id'] == 'front_derailleur_clamp':
                     axis = component['axis']
                     half = component['thickness_mm'] / 2
-                    angles = [math.tau * i / 32 for i in range(32)] if view == 'top' else [0, math.pi]
+                    angles = [math.tau * i / 32 for i in range(32)] if view in ('top', 'seat_plan') else [0, math.pi]
                     vertices = [project([center[0] + offset*axis[0] + outer*axis[2]*math.cos(angle),
                                          center[1] + outer*math.sin(angle),
                                          center[2] + offset*axis[2] - outer*axis[0]*math.cos(angle)])
@@ -528,7 +547,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             tube_extents.extend(rear_projection())
         else:
             markup.append('<g data-view-part="seat_stays">')
-            polyline([points["seat_top"], rear], "#54735e", 16)
+            polyline([geometry["study_proxies"]["seatstays"]["Drive"]["start"], rear], "#54735e", 16)
             markup.append('</g><g data-view-part="chain_stays">')
             polyline(geometry["chainstay_paths"]["Drive"]["samples"], "#54735e", 19)
             markup.append("</g>")
@@ -559,6 +578,29 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             x0, x1 = min(x0, x-25), max(x1, x+25)
             z0, z1 = min(z0, -y-25), max(z1, -y+25)
         bounds = (x0, -z1, x1-x0, z1-z0)
+    elif view == "seat_plan":
+        width = spec.rear_tire_width or 50
+        if wheels:
+            wheel_projection(wheels["rear"])
+        else:
+            markup.append(f'<g data-wheel="wheel.rear"><rect x="{rear[0]-rear_radius:.3f}" y="{-width/2:.3f}" width="{2*rear_radius:.3f}" height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/></g>')
+        if rear_triangle:
+            extents = rear_projection()
+        else:
+            extents = []
+            for side in ("Left", "Drive"):
+                stay = geometry["study_proxies"]["seatstays"][side]
+                points = [stay["start"], stay["end"]]
+                markup.append(f'<g data-view-part="seat_stays" data-proxy-stay="seatstay_{side.lower()}">')
+                polyline(points, "#496956", stay["od"])
+                markup.append("</g>")
+                extents.extend(map(project, points))
+        if brakes:
+            extents.extend(mechanical_projection({"primitives":[p for p in brakes["primitives"] if p["id"].startswith("rear_")]}, "brake"))
+        x0, x1, half = rear[0]-50, rear[0]+rear_radius+25, spec.rear_old/2+50
+        for x, y in extents:
+            x0, x1, half = min(x0,x-25), max(x1,x+25), max(half,abs(y)+25)
+        bounds = tuple(round(mm, 3) for mm in (x0, -half, x1-x0, 2*half))
     else:
         width = spec.rear_tire_width or 50
         tire_front = rear[0] + rear_radius
@@ -573,8 +615,19 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                           f'height="{width:.3f}" rx="{width/2:.3f}" fill="#e0e9e0" stroke="#a4b9a9"/>')
             markup.append("</g>")
         markup.append('<g data-view-part="bb_shell">')
-        polyline([[0, -spec.bb_width/2, 0], [0, spec.bb_width/2, 0]], "#24392d", spec.bb_od)
+        markup.append(f'<rect x="{-spec.bb_od/2:.3f}" y="{-spec.bb_width/2:.3f}" width="{spec.bb_od:.3f}" height="{spec.bb_width:.3f}" fill="#24392d"/>')
         markup.append("</g>")
+        if drivetrain:
+            envelopes = {e["id"]: e for e in drivetrain.get("sprocket_outer_envelopes", [])}
+            for gear in drivetrain["primitives"]:
+                if gear["kind"] != "annulus" or not gear["id"].startswith("chainring_"):
+                    continue
+                outer = envelopes.get(gear["id"]+"_outer")
+                radius = outer["radius_mm"] if outer else gear["outer_radius_mm"]
+                x, y, _ = gear["center_mm"]
+                width_mm = gear["thickness_mm"]
+                basis = "outer" if outer else "pitch"
+                markup.append(f'<rect data-chainring-envelope="{basis}" x="{x-radius:.3f}" y="{-y-width_mm/2:.3f}" width="{2*radius:.3f}" height="{width_mm:.3f}" fill="#ac7141" fill-opacity=".45" stroke="#88562f" stroke-width=".7"/>')
         rear_extents = []
         if rear_triangle:
             rear_extents = rear_projection()
@@ -600,18 +653,18 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             label_base = max(spec.rear_old / 2 + 24, spec.bb_width / 2 + 44)
             half = max(half, _plan_chainline(markup, metrics, rear[0], label_base))
         bounds = (x0, -half, x1-x0, 2*half)
-    if cables:
+    if cables and view != "seat_plan":
         from .cable_drawing import schedule
         bounds = schedule(markup, cables, bounds)
     box = " ".join(f"{n:.3f}" for n in bounds)
-    title = "Profilo del telaio" if view == "side" else "Carro in pianta"
+    title = "Profilo del telaio" if view == "side" else "Piano foderi verticali" if view == "seat_plan" else "Piano foderi orizzontali"
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" role="img" aria-label="{title}">'
             f'<title>{title} · {escape(spec.name)}</title>'
             '<defs><pattern id="bike-grid" width="25" height="25" patternUnits="userSpaceOnUse">'
             '<path d="M25 0H0V25" fill="none" stroke="#dce6dc" stroke-width="1.5"/>'
             '</pattern></defs>'
-            f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="#f7faf6"/>'
-            f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]}" height="{bounds[3]}" fill="url(#bike-grid)"/>'
+            f'<rect x="{bounds[0]:.3f}" y="{bounds[1]:.3f}" width="{bounds[2]:.3f}" height="{bounds[3]:.3f}" fill="#f7faf6"/>'
+            f'<rect x="{bounds[0]:.3f}" y="{bounds[1]:.3f}" width="{bounds[2]:.3f}" height="{bounds[3]:.3f}" fill="url(#bike-grid)"/>'
             + "".join(markup) + '</svg>')
 
 

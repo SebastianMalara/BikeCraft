@@ -84,7 +84,7 @@ export function bakfietsFrameStrokes(result, frameDocument) {
   const headAxis = headLength > 0 ? scale(headVector, 1 / headLength) : null;
   const topJoint = headAxis ? subtract(headTop, scale(headAxis, numeric(geometry.top_joint_inset))) : headTop;
   const downJoint = headAxis ? add(headBottom, scale(headAxis, numeric(geometry.down_joint_inset))) : headBottom;
-  const seatInset = numeric(geometry.seat_joint_inset);
+  const seatInset = numeric(geometry.seat_joint_inset ?? 40);
   const seatBendHeight = numeric(geometry.seat_bend_height);
   const seatAngle = numeric(geometry.seat_angle) * Math.PI / 180;
   const seatBend = seatTop && seatBendHeight > 0 && seatAngle > 0 && seatAngle < Math.PI
@@ -114,7 +114,7 @@ export function bakfietsFrameStrokes(result, frameDocument) {
   const stayStart = (kind, side) => {
     if (kind === "chain") return [bb[0] - 15, side * (bbWidth / 2 - 8), bb[2]];
     if (!seatTop) return null;
-    return [seatTop[0] + 5, side * seatOd / 2, seatTop[2] - 20];
+    return [seatJoint[0], side * seatOd / 2, seatJoint[2]];
   };
   const hostPaths = new Map();
   if (seatPath.length > 1) hostPaths.set("seat_tube", seatPath);
@@ -356,6 +356,9 @@ export function bindBakfiets({entry, dialog, currentDocument, request, download,
     // Edits can be made during a calculation. Ignore the superseded result.
     if (pending) { ticket++; pending = false; }
     sync();
+  });
+  form.addEventListener("change",event=>{
+    if (dialog.open && event.target.type === "number" && form.checkValidity()) calculate(!configured);
   });
   form.addEventListener("invalid", event => {
     const group = event.target.closest("details");

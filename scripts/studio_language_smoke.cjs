@@ -109,6 +109,14 @@ async function checkCaptions(page, code) {
         assert.ok(title.trim() && !title.includes('frame.'), code + ' diagram ' + id);
         await header.press('Escape');
       }
+      await page.locator('#panel-drivetrain > summary').press('Enter');
+      const editor = page.locator('#drive-grid > summary');
+      assert.equal(await editor.textContent(), {it:'Corone e pacco pignoni', en:'Chainrings and cassette',
+        fr:'Plateaux et cassette', de:'Kettenblätter und Kassette', es:'Platos y cassette', pt:'Pratos e cassete'}[code]);
+      await editor.press('Space');
+      assert.ok(await page.locator('#attach-drivetrain').isVisible());
+      await editor.press('Space');
+      await editor.press('Escape');
       assert.equal(first.stored, null, 'first visit writes no preference');
       await page.locator('#file').setInputFiles(fixture);
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);

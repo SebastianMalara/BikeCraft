@@ -43,6 +43,7 @@ pub(crate) const FIELDS: &[&str] = &[
     "topology",
     "longtail",
     "front_cargo",
+    "tandem_variant",
     "source_id",
 ];
 pub(crate) const NUMERIC: &[&str] = &[
@@ -246,8 +247,22 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
         (payload, constraints(None)?, None, "legacy_v0.1")
     };
     let input = object(geometry_input, "Geometry must be an object")?;
-    let geometry = serde_json::to_value(models::frame_spec(geometry_input)?)
-        .map_err(|_| invalid("Invalid geometry"))?;
+    let mut spec = models::frame_spec(geometry_input)?;
+    // Older writers omitted zero but retained the provenance of deliberate edits.
+    if !input.contains_key("seat_joint_inset")
+        && evidence_input
+            .and_then(|e| e["seat_joint_inset"]["basis"].as_str())
+            .is_some_and(|basis| basis != "assumed")
+    {
+        spec.seat_joint_inset = 0.;
+    }
+    if !input.contains_key("seat_joint_inset") {
+        crate::geometry::reserve_seat_stays(&mut spec)?;
+    }
+    let mut geometry = serde_json::to_value(spec).map_err(|_| invalid("Invalid geometry"))?;
+    if !input.contains_key("seat_joint_inset") {
+        crate::geometry::follow_cargo_clamp(&mut geometry, None);
+    }
     let mut evidence = Map::new();
     if let Some(e) = evidence_input {
         for (field, entry) in object(e, "Evidence must be an object")? {
@@ -295,6 +310,7 @@ pub fn load_document(payload: &Value) -> CoreResult<Value> {
             "topology",
             "longtail",
             "front_cargo",
+            "tandem_variant",
         ]
         .contains(field)
             && geometry.get(*field).is_none()

@@ -52,7 +52,10 @@ def analytic(spec):
             hb[2]-uz*fork_axial+fz*spec['fork_offset'])
     joint = (ht[0]-ux*spec['top_joint_inset'], 0, ht[2]-uz*spec['top_joint_inset'])
     ett = spec['reach']+spec['stack']/math.tan(s)
-    top_angle = math.degrees(math.atan2(joint[2]-seat[2], joint[0]-seat[0]))
+    bend = (-spec['seat_bend_height']/math.tan(s)+spec['seat_bend_offset'], 0, spec['seat_bend_height'])
+    inset = spec.get('seat_joint_inset', 40)
+    start = [a - inset*(a-b)/math.dist(seat,bend) for a,b in zip(seat,bend)]
+    top_angle = math.degrees(math.atan2(joint[2]-start[2], joint[0]-start[0]))
     rf = spec['front_bsd']/2+spec['front_tire_height']
     rr = spec['rear_bsd']/2+spec['rear_tire_height']
     dx,dz = axle[0]-rear[0],axle[2]-rear[2]
@@ -101,7 +104,7 @@ def test_new_and_legacy_normalize_roundtrip():
     legacy = fixture('legacy_road')
     normalized = run('document.normalize', {'document':legacy})
     assert normalized['migrated'] is True
-    assert normalized['document']['geometry'] == legacy
+    assert normalized['document']['geometry'] == {**legacy, 'seat_joint_inset':40}
     assert normalized['document']['origin_format'] == 'legacy_v0.1'
     reopened = run('document.normalize', {'document':normalized['document']})
     assert reopened['migrated'] is False
@@ -251,7 +254,7 @@ def test_assembly_wheels_and_handlebar_witnesses(kind):
         assert center[2]-bottom[2] == pytest.approx(front['drop_depth_mm'],abs=MM, rel=0)
         assert bottom[1]-l[1] == pytest.approx(front['drop_depth_mm']*math.tan(math.radians(front['drop_flare_deg'])),abs=MM, rel=0)
     rebuilt = run('assembly.front_end', {'document':doc})['document']
-    assert rebuilt['frame']['geometry'] == doc['frame']['geometry']
+    assert rebuilt['frame']['geometry'] == {**doc['frame']['geometry'], 'seat_joint_inset':40}
     assert rebuilt['wheels'] == doc['wheels']
     assert rebuilt['front_end'] == {**doc['front_end'], 'fork_axle_diameter_mm':None}
     assert run('assembly.front_end', {'document':rebuilt})['document'] == rebuilt
@@ -309,7 +312,7 @@ def test_assembly_edits_roundtrip_preserve_geometry_wheels_and_constraints():
         'front_end_changes':{'handlebar_kind':'drop','drop_width_mm':440},
         'constraints':{'locked_fields':['reach']}})['document']
     assert doc == original
-    assert result['frame']['geometry'] == original['frame']['geometry']
+    assert result['frame']['geometry'] == {**original['frame']['geometry'], 'seat_joint_inset':40}
     assert result['frame']['constraints']['locked_fields'] == ['reach']
     assert result['wheels']['rear']['tire_height_mm'] == 47
     assert result['wheels']['rear']['tire_basis'] == 'assumed'
@@ -341,7 +344,7 @@ def test_assembly_front_end_promotes_frame_without_losing_geometry():
     frame = fixture('road'); before = copy.deepcopy(frame)
     result = run('assembly.front_end', {'document':frame, 'changes':{'handlebar_kind':'drop','drop_width_mm':420}})['document']
     assert frame == before
-    assert result['frame'] == frame
+    assert result['frame'] == run('document.normalize', {'document':frame})['document']
     assert result['front_end']['handlebar_kind'] == 'drop'
     assert result['front_end']['drop_width_mm'] == 420
     assert result['wheels']['rear']['tire_basis'] == 'assumed'
@@ -415,3 +418,46 @@ def test_tube_cut_conserves_stock_and_reverse_station():
     assert full['volume_mm3'] == pytest.approx(math.pi*radius**2*length-inner,abs=1e-3,rel=0)
     failure = execute(request('tube.cut', {'code':code,'length':length+1}))
     assert not failure['ok'] and failure['errors'] and 'result' not in failure
+
+
+@pytest.mark.parametrize('inset', [None, 0, 32])
+def test_seat_extension_migrates_and_follows_the_material_tangent(inset):
+    from bikecraft import native_runtime
+    doc = fixture('bent_seat')
+    if inset is not None:
+        doc['geometry']['seat_joint_inset'] = inset
+    expected = 40 if inset is None else inset
+    for engine in (run, native_runtime.run):
+        saved = engine('document.normalize', {'document':doc})['document']
+        assert saved['geometry']['seat_joint_inset'] == expected
+        edited = engine('project.geometry', {'document':saved, 'changes':{'seat_joint_inset': expected}})['document']
+        geo = engine('frame.solve', {'document':edited})
+        cap = geo['seat_curve']['samples'][-1]
+        joint = geo['tubes']['top_tube']['start']
+        assert math.dist(cap, joint) == pytest.approx(expected)
+        for stay in geo['study_proxies']['seatstays'].values():
+            assert stay['start'][::2] == pytest.approx(joint[::2])
+        assert geo['seat_clamp']['insufficient'] == (geo['seat_clamp']['clearance_mm'] < 15)
+        if expected in (0,40):
+            assert geo['seat_clamp']['insufficient'] == (expected == 0)
+
+
+def test_declared_stays_respect_a_new_collar_allowance_and_archived_zero():
+    from bikecraft import native_runtime
+    frame = fixture('bridge_miters')
+    for engine in (run, native_runtime.run):
+        baseline = copy.deepcopy(frame)
+        baseline['geometry'].pop('seat_joint_inset', None)
+        baseline['evidence'].pop('seat_joint_inset', None)
+        for key in ('seat_left', 'seat_drive'):
+            baseline['geometry']['rear_triangle']['stays'][key]['start_offset_mm'] = [0, 0, -3]
+        normalized = engine('document.normalize', {'document':baseline})['document']
+        for inset in (40, 52):
+            normalized = engine('project.geometry', {'document':normalized, 'changes':{'seat_joint_inset':inset}})['document']
+            geo = engine('frame.solve', {'document':normalized})
+            cap, axis = geo['points']['seat_top'], geo['seat_fit_datum']['axis']
+            for key in ('seat_left', 'seat_drive'):
+                start = geo['rear_triangle']['stays'][key]['start_mm']
+                assert sum((a-b)*d for a,b,d in zip(cap,start,axis)) == pytest.approx(inset)
+        baseline['evidence']['seat_joint_inset'] = {'basis':'declared','note':'Updated by geometry transaction.'}
+        assert engine('document.normalize', {'document':baseline})['document']['geometry']['seat_joint_inset'] == 0

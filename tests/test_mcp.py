@@ -379,7 +379,7 @@ async def test_real_stdio_domain_tools(tmp_path):
             result=decode_result(await s.call_tool('frame_solve',{'spec':{'reach':402}}))
             assert result['points']['head_top'][0]==402
             svg=decode_result(await s.call_tool('frame_draw',{'spec':{'chainstay_layout':'tubular'},'view':'top'}))
-            assert svg['view']=='top' and 'aria-label="Carro in pianta"' in svg['svg']
+            assert svg['view']=='top' and 'aria-label="Piano foderi orizzontali"' in svg['svg']
             frames=decode_result(await s.call_tool('frame_interfaces',{'spec':{}}))
             target=frames['datums']['head_bottom']
             placement=decode_result(await s.call_tool('component_place',{'request':{
