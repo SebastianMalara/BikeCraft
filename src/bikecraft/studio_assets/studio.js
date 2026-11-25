@@ -3686,8 +3686,8 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || appliedSpecial));
-  const sideCaption = !constraints.frame_locked && !appliedSpecial
+  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked));
+  const sideCaption = !constraints.frame_locked && handles.length
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
   const topCaption = !lastResult?.rear_triangle ? "drawing.topDefault"
@@ -5588,22 +5588,20 @@ $("#retry-build").addEventListener("click", () => {
 const tubeCard = bindTubeInspector({
   drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
-    if (id.startsWith("extra_tube_")) return frameTopology.open(id.slice(11));
-    if (["top_tube","down_tube","seat_tube"].includes(id)) {
+    const route = lastResult?.editable_parts?.[id]?.destination;
+    if (!route) return;
+    if (route.field === "open-topology") return frameTopology.open(id.slice("extra_tube_".length));
+    if (route.field === "edit-tube") {
       tubeMember.value = id;
       rearContext = false;
       syncTubeInspector();
-      return revealControl(tubeEditButton, true);
     }
-    if (id === "head_tube" || id === "bb_shell") return revealControl(inputs.get(id === "head_tube" ? "head_length" : "bb_width"), true);
-    const match = /^(seat|chain)(?:stay_(left|drive)|_(bridge))$/.exec(id);
-    if (match) {
-      const [, family, side, bridge] = match;
-      selectRearPart(family + "_" + (side ?? bridge));
-      const target = $("#" + family + "-stay-" + (bridge ? "bridge" : "side"));
-      if (target.disabled) inspectorPanels.get("panel-" + family + "-stays").summary.focus();
-      else revealControl(target, true);
+    if (route.panel === "seat-stays" || route.panel === "chain-stays") {
+      selectRearPart(id.replace("stay_", "_"));
     }
+    const target = document.getElementById(route.field);
+    if (target?.disabled) inspectorPanels.get("panel-" + route.panel).summary.focus();
+    else if (target) revealControl(target, true);
   },
 });
 

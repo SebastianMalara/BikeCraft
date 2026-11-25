@@ -51,6 +51,59 @@ fn layout(configuration: &Value) -> CoreResult<Value> {
     ]}))
 }
 
+/// The four corners share a rectangular deck. Moving its trailing edge changes
+/// length, moving its leading edge translates the deck relative to the axle.
+impl longtail::Configuration {
+    pub fn joint_drivers(&self, id: &str, side_view: bool) -> Option<Vec<String>> {
+        let x = match id {
+            "longtail-front-left" | "longtail-front-drive" => "deck_front_from_axle_mm",
+            "longtail-back-left" | "longtail-back-drive" => "deck_length_mm",
+            _ => return None,
+        };
+        let other = if side_view {
+            "deck_top_from_axle_mm"
+        } else {
+            "deck_width_mm"
+        };
+        Some(vec![format!("longtail/{x}"), format!("longtail/{other}")])
+    }
+}
+
+// The two braces slide on their declared hosts. Their attachment stations
+// belong to the saved topology, including after resizing the deck.
+fn preserve_brace_stations(expected: &mut Value, saved: &Value) {
+    if matches!(
+        expected["id"].as_str(),
+        Some("longtail-brace-left" | "longtail-brace-drive")
+    ) {
+        for end in ["start", "end"] {
+            expected[end]["fraction"] = saved[end]["fraction"].clone();
+        }
+    }
+}
+
+pub(crate) fn resize(geometry: &mut Value) -> CoreResult<()> {
+    let config: longtail::Configuration = serde_json::from_value(geometry["longtail"].clone())
+        .map_err(|e| CoreError::validation(e.to_string()))?;
+    config.validate()?;
+    let wanted = layout(&serde_json::to_value(config).unwrap())?;
+    for field in ["joints", "extra_tubes"] {
+        let members = geometry["topology"][field]
+            .as_array_mut()
+            .ok_or_else(|| CoreError::validation("Longtail project requires its tail topology"))?;
+        for generated in wanted[field].as_array().unwrap() {
+            let saved = members
+                .iter_mut()
+                .find(|m| m["id"] == generated["id"])
+                .ok_or_else(|| CoreError::validation("Missing generated longtail member"))?;
+            let mut next = generated.clone();
+            preserve_brace_stations(&mut next, saved);
+            *saved = next;
+        }
+    }
+    Ok(())
+}
+
 /// Keep a saved declaration and its generated members together. Ordinary frames are unaffected.
 pub(crate) fn validate(spec: &models::FrameSpec) -> CoreResult<()> {
     let Some(configuration) = &spec.longtail else {
@@ -64,7 +117,12 @@ pub(crate) fn validate(spec: &models::FrameSpec) -> CoreResult<()> {
             .as_array()
             .ok_or_else(|| CoreError::validation("Longtail project requires its tail topology"))?;
         for member in wanted[field].as_array().unwrap() {
-            if !actual.iter().any(|item| item == member) {
+            let saved = actual.iter().find(|item| item["id"] == member["id"]);
+            if !saved.is_some_and(|item| {
+                let mut expected = member.clone();
+                preserve_brace_stations(&mut expected, item);
+                *item == expected
+            }) {
                 return Err(CoreError::validation(format!("Longtail member {} is missing or changed; regenerate with project.longtail.apply",member["id"])));
             }
         }

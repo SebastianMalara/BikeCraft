@@ -17,7 +17,7 @@ pub struct Layer {
 }
 
 impl Layer {
-    fn include(&mut self, [x, y]: Point) {
+    pub(super) fn include(&mut self, [x, y]: Point) {
         let bounds = self.bounds.get_or_insert([x, y, x, y]);
         bounds[0] = bounds[0].min(x);
         bounds[1] = bounds[1].min(y);
