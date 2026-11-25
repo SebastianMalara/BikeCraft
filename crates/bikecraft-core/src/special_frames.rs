@@ -67,6 +67,11 @@ pub fn marker(value: &Value) -> CoreResult<Value> {
             "Longtail configuration belongs to its material frame geometry",
         ));
     }
+    if family == "wheel_deck" {
+        return Err(error(
+            "Over-wheel cargo belongs to its material frame geometry",
+        ));
+    }
     Ok(value.clone())
 }
 pub fn bare(document: &Value) -> Value {

@@ -150,7 +150,9 @@ pub fn apply(
     // The platform is an open tubular rack. Both crossbars have real width in plan.
     let half_width = if high { 250. } else { 230. } - 15.;
     let mut cross = Vec::new();
-    for (id, x) in [("back", rear_x), ("nose", front_x)] {
+    let cross_back_x = rear_x + 15.;
+    let cross_nose_x = front_x - 15.;
+    for (id, x) in [("back", cross_back_x), ("nose", cross_nose_x)] {
         let left = l.joint(&format!("deck-{id}-left"), x, half_width, deck_z - 15.);
         let right = l.joint(&format!("deck-{id}-right"), x, -half_width, deck_z - 15.);
         l.tube(&format!("cross-{id}"), &left, &right, 30., 1.5);
@@ -193,8 +195,8 @@ pub fn apply(
         }
     } else {
         // Straight, low beam. End bolsters carry the rack directly above it.
-        let back = l.joint("beam-back", rear_x, 0., deck_z - 58.);
-        let nose = l.joint("beam-nose", front_x, 0., deck_z - 58.);
+        let back = l.joint("beam-back", cross_back_x, 0., deck_z - 58.);
+        let nose = l.joint("beam-nose", cross_nose_x, 0., deck_z - 58.);
         l.tube("heel", &base, &back, 54., 2.);
         l.tube("cargo-spine", &back, &nose, 54., 2.);
         l.tube("head-riser", &nose, &head, 54., 2.);
@@ -317,6 +319,11 @@ mod tests {
                 let height = z(&deck["start"]) + bb_height + 15.;
                 assert!(
                     (height - preset["inputs"]["deck_height_mm"].as_f64().unwrap()).abs() < 1e-8
+                );
+                let deck_length = deck["length_mm"].as_f64().unwrap() + 30.;
+                assert_eq!(
+                    deck_length,
+                    preset["inputs"]["deck_length_mm"].as_f64().unwrap()
                 );
                 assert_eq!(z(&deck["start"]), z(&deck["end"]));
                 if family["id"] == "long_john" {
