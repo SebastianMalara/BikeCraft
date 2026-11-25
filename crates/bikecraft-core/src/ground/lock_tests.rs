@@ -8,6 +8,16 @@ fn resources() -> Resources {
     .unwrap()
 }
 
+fn tilted_mixte() -> Value {
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../../examples/mixte-mounted-assembly-study.json"
+    ))
+    .unwrap();
+    // A replacement fork on the stock level mixte makes this a pitched fixture.
+    doc["frame"]["geometry"]["fork_length"] = json!(410.);
+    doc
+}
+
 fn reading(doc: &Value, measured: &Value, key: &str) -> f64 {
     measured[key]
         .as_f64()
@@ -28,10 +38,7 @@ fn every_numeric_field_lock_against_every_field_edit() {
             + level["geometry"]["bb_drop"].as_f64().unwrap()
             - front_z
     );
-    let mixte: Value = serde_json::from_str(include_str!(
-        "../../../../examples/mixte-mounted-assembly-study.json"
-    ))
-    .unwrap();
+    let mixte: Value = tilted_mixte();
     let effective = assembly::effective_geometry(&mixte).unwrap();
     let mut mixed = documents::load_document(&effective).unwrap();
     for key in ["bb_bore", "head_upper_od", "seat_joint_inset"] {
@@ -99,18 +106,12 @@ fn active_inputs_and_locks_survive_reopen_at_zero_pitch_and_on_mounted_bikes() {
         level,
         assembly::normalize(
             &serde_json::from_str(include_str!(
-                "../../../../examples/albarda-custom-assembly.json"
+                "../../../../tests/fixtures/historical/albarda-custom-assembly.json"
             ))
             .unwrap(),
         )
         .unwrap(),
-        assembly::normalize(
-            &serde_json::from_str(include_str!(
-                "../../../../examples/mixte-mounted-assembly-study.json"
-            ))
-            .unwrap(),
-        )
-        .unwrap(),
+        assembly::normalize(&tilted_mixte()).unwrap(),
     ] {
         let initial = measure(&doc, &res).unwrap();
         let g = frame(&doc)["geometry"].clone();
@@ -168,13 +169,7 @@ fn active_inputs_and_locks_survive_reopen_at_zero_pitch_and_on_mounted_bikes() {
 #[test]
 fn locked_head_coordinates_with_alternate_front_drivers() {
     let res = resources();
-    let mut doc = assembly::normalize(
-        &serde_json::from_str(include_str!(
-            "../../../../examples/mixte-mounted-assembly-study.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
+    let mut doc = assembly::normalize(&tilted_mixte()).unwrap();
     let base = measure(&doc, &res).unwrap();
     let raw = assembly::solve(&doc, &res).unwrap();
     let g = &doc["frame"]["geometry"];
@@ -263,13 +258,7 @@ fn locked_head_coordinates_with_alternate_front_drivers() {
 #[test]
 fn component_edit_uses_active_cockpit_and_seating_controls_for_locks() {
     let res = resources();
-    let mut doc = assembly::normalize(
-        &serde_json::from_str(include_str!(
-            "../../../../examples/mixte-mounted-assembly-study.json"
-        ))
-        .unwrap(),
-    )
-    .unwrap();
+    let mut doc = assembly::normalize(&tilted_mixte()).unwrap();
     let local = assembly::solve(&doc, &res).unwrap();
     let saddle = &local["seating"]["datums"]["extended_saddle_reference"];
     doc["seating"]["position_control"] =

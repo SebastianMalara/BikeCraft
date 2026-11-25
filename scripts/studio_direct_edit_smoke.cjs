@@ -309,10 +309,24 @@ async function run(browser,width,height) {
     const mixed=(await snapshot(page)).ground_points;
     assert.ok(Math.abs(mixed.front_axle[2]-mixed.rear_axle[2]-20)<1e-7);
     await shot("ruote-di-raggio-diverso");
+    const gravel=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/gravel-seating.json")));
+    await open(gravel);
+    assert.ok(Math.abs((await snapshot(page)).metrics.pitch)<1e-9);
+    assert.equal(await page.locator("#status").innerText(),"Progetto aperto.");
+    await shot("gravel-in-piano");
+    const almostLevel=structuredClone(gravel);
+    almostLevel.frame.geometry.stack+=0.25;
+    await open(almostLevel);
+    const smallPitch=Math.abs((await snapshot(page)).metrics.pitch);
+    assert.ok(smallPitch>0.001 && smallPitch<0.05);
+    assert.equal(await page.locator("#status").innerText(),"Progetto aperto.");
+    await shot("scarto-inferiore-al-decimo");
     // The historical drawing has construction reach 382 mm and a different
     // ground reach. Exercise the actual lock button, the field and both gestures.
-    const historical=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/albarda-custom-assembly.json")));
+    const historical=JSON.parse(await fs.readFile(path.join(__dirname,"../tests/fixtures/historical/albarda-custom-assembly.json")));
     await open(historical);
+    assert.match(await page.locator("#status").innerText(),/inclinazione 0,4°/);
+    await shot("albarda-storica-inclinata");
     const geometryPanel=page.locator("#panel-geometry > summary");
     await geometryPanel.press("Enter");
     await next(()=>page.locator('[data-lock-field="reach"]').press("Enter"));
@@ -350,6 +364,7 @@ async function run(browser,width,height) {
     const axial=g.head_length+g.lower_headset_stack+Math.sqrt(g.fork_length**2-g.fork_offset**2);
     g.stack=g.bb_drop+axial*Math.sin(h)-g.fork_offset*Math.cos(h);
     const mixte=JSON.parse(await fs.readFile(path.join(__dirname,"../examples/mixte-mounted-assembly-study.json")));
+    mixte.frame.geometry.fork_length=410; // Simulate a replacement fork on the level stock bike.
     for (const [project,template] of [["piano",flat],["albarda",historical],["mixte",mixte]]) {
       for (const lock of ["reach","stack","head_angle","seat_angle","bb_drop"]) {
         const doc=structuredClone(template);

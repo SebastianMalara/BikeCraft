@@ -1,10 +1,10 @@
 # Esempi
 
-`albarda-m.json`: caso dimostrativo. Reach/stack/angoli/lunghezze principali provengono dalla geometria pubblicata Nordest. Forcella e pneumatici si riferiscono al setup discusso con l’utente; il calcolo non disegna questi componenti.
+I progetti con ruote sono predisposti per aprirsi con entrambi i punti di contatto sullo stesso piano e inclinazione zero nel riferimento di costruzione. La lunghezza nominale asse–sede corona nelle configurazioni dimostrative è quella necessaria per lo stack, la serie sterzo e le ruote indicate. Nelle bakfiets la forcella cargo è dimensionata per la ruota anteriore e il dislivello fra le basi sterzo. Il tandem di partenza ha entrambi i movimenti centrali alla stessa altezza. Lo studio dedicato al secondo movimento conserva il dislivello di 27 mm e la propria forcella nominale.
 
-**Assunzioni:** diametri e spessori dei tubi fuori dal catalogo, inizio/raggio della piega piantone, forma e attacchi dei foderi, yoke, punti di innesto sul tubo sterzo, spessore sotto la testa forcella. Il valore 12 mm dell’headset è una quota provvisoria, non il disegno di uno specifico Cane Creek. Va sostituito con una misura reale prima di dedurre l’assetto.
+`albarda-m.json` mantiene le quote principali pubblicate da Nordest. La forcella dimostrativa ha lunghezza nominale 397,77 mm e offset 53 mm. Il [riferimento storico](../tests/fixtures/historical/albarda-m.json) conserva la configurazione discussa con l’utente con forcella da 410 mm e serie sterzo provvisoria da 12 mm. I modelli Albarda personalizzati mantengono la forcella da 410 mm e adottano una quota inferiore nominale della serie sterzo di 4,87 mm. L’[assieme storico](../tests/fixtures/historical/albarda-custom-assembly.json) permette di riprodurre la posa precedente. Queste quote di studio sono calcolate, le altezze effettive degli pneumatici dipendono da cerchio e pressione.
 
-La lunghezza forcella è interpretata come distanza rettilinea asse–sede corona: confrontare il disegno del produttore prima di usare la previsione d’assetto. Le altezze pneumatico sono nominali e dipendono da cerchio/pressione.
+I diametri e spessori fuori catalogo, il raggio e l’inizio della piega piantone, i foderi, lo yoke e gli innesti sul tubo sterzo restano assunzioni di studio.
 
 `geometry-table.csv`: fixture sintetica per il formato tabellare dell’importatore; non un export acquisito da BikeCAD.
 

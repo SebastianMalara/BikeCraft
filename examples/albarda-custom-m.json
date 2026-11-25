@@ -33,7 +33,7 @@
     "down_joint_inset": 35.0,
     "fork_length": 410.0,
     "fork_offset": 53.0,
-    "lower_headset_stack": 12.0,
+    "lower_headset_stack": 4.87192357184,
     "front_bsd": 622.0,
     "front_tire_height": 55.88,
     "rear_bsd": 622.0,
@@ -130,7 +130,7 @@
     "lower_headset_stack": {
       "basis": "assumed",
       "reference": null,
-      "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+      "note": "Nominal study dimension calculated for both wheel contacts on level ground."
     },
     "top_tube": {
       "basis": "assumed",

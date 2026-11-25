@@ -35,7 +35,7 @@
       "seat_bend_offset": 0.0,
       "top_joint_inset": 25.0,
       "down_joint_inset": 35.0,
-      "fork_length": 410.0,
+      "fork_length": 365.017701729448,
       "fork_offset": 53.0,
       "lower_headset_stack": 12.0,
       "front_bsd": 622.0,
@@ -194,7 +194,7 @@
       "fork_length": {
         "basis": "assumed",
         "reference": null,
-        "note": "Demonstration default; not a measured dimension."
+        "note": "Nominal study dimension calculated for both wheel contacts on level ground."
       },
       "fork_offset": {
         "basis": "assumed",
@@ -256,7 +256,7 @@
   },
   "configuration": {
     "boom_x_mm": 805.0,
-    "stoker_bb_z_mm": 27.0,
+    "stoker_bb_z_mm": 0.0,
     "stoker_seat_length_mm": 480.0,
     "stoker_seat_angle_deg": 73.0,
     "captain_saddle_rise_mm": 170.0,

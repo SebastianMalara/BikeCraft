@@ -31,7 +31,7 @@
     "seat_bend_offset": 0.0,
     "top_joint_inset": 25.0,
     "down_joint_inset": 20.0,
-    "fork_length": 440.0,
+    "fork_length": 408.67188516619,
     "fork_offset": 45.0,
     "lower_headset_stack": 12.0,
     "front_bsd": 559.0,
@@ -416,9 +416,9 @@
       "note": "Provided value; not independently verified."
     },
     "fork_length": {
-      "basis": "declared",
+      "basis": "assumed",
       "reference": null,
-      "note": "Provided value; not independently verified."
+      "note": "Nominal study dimension calculated for both wheel contacts on level ground."
     },
     "fork_offset": {
       "basis": "declared",

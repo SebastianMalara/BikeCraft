@@ -88,7 +88,7 @@ def test_long_john_study_fixture():
                          (neutral['front_axle_mm'], config['front_tire_radius_mm'])):
         assert axle[0]*math.sin(pitch) + axle[2]*math.cos(pitch) - radius == pytest.approx(
             neutral['ground_z_mm'], abs=1e-8)
-    assert neutral['wheelbase_ground_mm'] == pytest.approx(1760.2248948132, abs=1e-6)
+    assert neutral['wheelbase_ground_mm'] == pytest.approx(1769.000860811642, abs=1e-6)
     assert [b-a for a,b in zip(neutral['bucket_min_mm'], neutral['bucket_max_mm'])] == pytest.approx(
         [670, 520, 340])
 

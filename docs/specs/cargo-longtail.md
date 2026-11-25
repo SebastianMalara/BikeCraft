@@ -116,7 +116,7 @@ File: [telaio](../../examples/longtail-559-406-frame.json) e
 [configurazione](../../examples/longtail-559-406-study.json).
 
 Il telaio è uno studio dichiarato, **non una replica Justlong**: reach 480, stack 650, angolo
-sterzo 68°, carro 650, BB drop 45, forcella 440/45. Le ruote sono 559 × 50 davanti e 406 × 50
+sterzo 68°, carro 650, BB drop 45, forcella 408,67/45. Le ruote sono 559 × 50 davanti e 406 × 50
 dietro; il piano è 800 × 150 × 25, con bordo anteriore 515 mm avanti all'asse e quota 297 mm sopra
 l'asse. La quota 297 è scelta perché, con ruota posteriore 406 × 50, porta il piano a circa
 550 mm da terra, la quota del disegno Justlong.
@@ -125,17 +125,17 @@ Valori risolti (tolleranza di prova 1e-6 mm salvo indicazione):
 
 | Grandezza | Valore |
 | --- | --- |
-| Interasse a terra | 1401,014795 mm |
-| Lunghezza totale con le ruote | 1983,514795 mm |
-| Lunghezza totale dell'inviluppo (piano compreso) | 2021,641989 mm |
-| Passo a terra | 1,194053° |
-| Altezza BB | 221,522398 mm |
-| Avancorsa | 92,226522 mm |
-| Quota piano all'asse | 549,935507 mm |
-| Quota fondo piano all'asse | 524,940936 mm |
-| Sbalzo posteriore | 291,127193 mm |
-| Lunghezza proiettata del piano | 799,826281 mm |
-| Distanza ruota-piano | 19,004127 mm |
+| Interasse a terra | 1390,502361 mm |
+| Lunghezza totale con le ruote | 1973,002361 mm |
+| Lunghezza totale dell'inviluppo (piano compreso) | 2005,002361 mm |
+| Inclinazione | 0° |
+| Altezza BB | 208 mm |
+| Avancorsa | 84,592578 mm |
+| Quota piano all'asse | 550 mm |
+| Quota fondo piano all'asse | 525 mm |
+| Sbalzo posteriore | 285 mm |
+| Lunghezza proiettata del piano | 800 mm |
+| Distanza ruota-piano | 19 mm |
 | Stato | `clear` |
 
 Confronto con le quote pubblicate Justlong: 1983,5 mm contro 1990 mm (differenza 6,5 mm), piano

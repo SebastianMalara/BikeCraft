@@ -48,26 +48,26 @@ def test_longtail_geometry_and_mixed_wheels():
     assert rear['ground']['height_mm'] == pytest.approx(rear['radius_mm'], abs=1e-9)
 
     ground = result['ground']
-    assert ground['pitch_deg'] != 0
-    assert ground['wheelbase_mm'] == pytest.approx(1401.0147953978753, abs=1e-6)
+    assert ground['pitch_deg'] == pytest.approx(0, abs=1e-9)
+    assert ground['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
     assert ground['wheelbase_mm'] == pytest.approx(
         ground['front_center_mm'] + ground['rear_center_mm'], abs=1e-9)
     assert ground['overall_length_wheels_mm'] == pytest.approx(
         ground['wheelbase_mm'] + front['radius_mm'] + rear['radius_mm'], abs=1e-9)
-    assert ground['bb_height_mm'] == pytest.approx(221.52239823187577, abs=1e-6)
+    assert ground['bb_height_mm'] == pytest.approx(208, abs=1e-6)
 
     deck = result['deck']
-    assert deck['ground']['top_at_axle_mm'] == pytest.approx(549.9355069406352, abs=1e-6)
-    assert deck['ground']['floor_at_axle_mm'] == pytest.approx(524.9409356493359, abs=1e-6)
-    assert deck['ground']['rear_overhang_mm'] == pytest.approx(291.12719325898706, abs=1e-6)
-    assert deck['ground']['length_mm'] == pytest.approx(799.8262813215761, abs=1e-6)
+    assert deck['ground']['top_at_axle_mm'] == pytest.approx(550, abs=1e-6)
+    assert deck['ground']['floor_at_axle_mm'] == pytest.approx(525, abs=1e-6)
+    assert deck['ground']['rear_overhang_mm'] == pytest.approx(285, abs=1e-6)
+    assert deck['ground']['length_mm'] == pytest.approx(800, abs=1e-6)
     assert deck['ground']['rear_x_mm'] < rear['ground']['x_mm']
     assert deck['frame']['front_mm'][0] < 0
     assert deck['frame']['width_mm'] == 150 and deck['frame']['thickness_mm'] == 25
 
     checks = result['checks']
     assert checks['state'] == 'clear'
-    assert checks['tire_deck_clearance_mm'] == pytest.approx(19.004126715, abs=1e-6)
+    assert checks['tire_deck_clearance_mm'] == pytest.approx(19, abs=1e-6)
     assert checks['tire_deck_clearance_mm'] > checks['required_clearance_mm']
     assert checks['deck_extends_behind_axle'] and checks['deck_behind_bottom_bracket']
 
@@ -107,8 +107,8 @@ def test_assembly_wheels_govern_mixed_bsd():
     result = run('project.longtail', {'document': assembly, 'configuration': fixture_study()})
     assert result['wheels']['front']['bsd_mm'] == 559
     assert result['wheels']['rear']['bsd_mm'] == 406
-    assert result['ground']['wheelbase_mm'] == pytest.approx(1401.0147953978753, abs=1e-6)
-    assert result['deck']['ground']['top_at_axle_mm'] == pytest.approx(549.9355069406352, abs=1e-6)
+    assert result['ground']['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
+    assert result['deck']['ground']['top_at_axle_mm'] == pytest.approx(550, abs=1e-6)
 
 
 def test_tire_conflict_is_reported_without_faking_a_build():
@@ -179,7 +179,7 @@ async def test_cli_mcp_and_svg_export(tmp_path):
         check=True, text=True, capture_output=True, env=env)
     cli_result = json.loads(cli.stdout)
     assert cli_result['layout'] == 'longtail'
-    assert cli_result['ground']['wheelbase_mm'] == pytest.approx(1401.0147953978753, abs=1e-6)
+    assert cli_result['ground']['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
     svg = svg_path.read_text()
     assert svg.startswith('<?xml') and '<svg' in svg and 'interasse 1401.0 mm' in svg
     root = ET.fromstring(svg)

@@ -1,6 +1,6 @@
 {
   "boom_x_mm": 805,
-  "stoker_bb_z_mm": 27,
+  "stoker_bb_z_mm": 0,
   "stoker_seat_length_mm": 480,
   "stoker_seat_angle_deg": 73,
   "captain_saddle_rise_mm": 170,

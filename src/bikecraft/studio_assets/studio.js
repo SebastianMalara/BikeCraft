@@ -4651,7 +4651,7 @@ async function replaceProject(load, options) {
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
-    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) > 0.001
+    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) >= 0.05
       ? text("project.opened") + " " + directText("grounded") + " " + number(result.metrics.pitch, 1) + "°."
       : message);
   } catch (error) {

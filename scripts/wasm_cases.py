@@ -53,7 +53,7 @@ def main():
     for model in ('road', 'gravel'):
         for op in ('frame.solve', 'frame.interfaces'):
             add(f'{model}-ground-{op}', op, {'document': documents[model], 'space':'ground'})
-    locked_albarda = json.loads((ROOT / 'examples/albarda-custom-assembly.json').read_text())
+    locked_albarda = json.loads((ROOT / 'tests/fixtures/historical/albarda-custom-assembly.json').read_text())
     locked_albarda['frame']['constraints'] = {'locked_fields':['reach']}
     for stack in (605, 607.4):
         add(f'ground-locked-reach-stack-{stack}', 'project.geometry', {

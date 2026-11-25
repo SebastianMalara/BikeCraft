@@ -44,7 +44,7 @@
       "seat_bend_offset": 0.0,
       "top_joint_inset": 25.0,
       "down_joint_inset": 35.0,
-      "fork_length": 410.0,
+      "fork_length": 365.017701729448,
       "fork_offset": 53.0,
       "lower_headset_stack": 12.0,
       "front_bsd": 622.0,
@@ -179,7 +179,7 @@
       },
       "fork_length": {
         "basis": "assumed",
-        "note": "Demonstration default; not a measured dimension."
+        "note": "Nominal study dimension calculated for both wheel contacts on level ground."
       },
       "fork_offset": {
         "basis": "assumed",
@@ -233,7 +233,7 @@
     "front_offset_z_mm": -105.0,
     "front_head_angle_deg": 79.0,
     "front_head_length_mm": 120.0,
-    "fork_length_mm": 315.0,
+    "fork_length_mm": 351.09476661515,
     "fork_offset_mm": 37.0,
     "front_tire_radius_mm": 250.0,
     "handlebar_arm_mm": 65.0,
