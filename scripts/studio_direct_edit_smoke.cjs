@@ -303,6 +303,12 @@ async function run(browser,width,height) {
     await checkRoute('[data-rear-part="seat_left"]', "seat-stays", "seat-stay-side", "seat_left");
     await checkRoute('[data-rear-part="chain_drive"]', "chain-stays", "chain-stay-side", "chain_drive");
     await checkRoute('[data-rear-part="chain_bridge"]', "chain-stays", "chain-stay-bridge");
+    await open({...baseline, rear_tire_height:35, front_tire_height:55, front_bsd:622, rear_bsd:622});
+    await drag("rear",2,-3);
+    await next(()=>handle("rear").press("ArrowUp"));
+    const mixed=(await snapshot(page)).ground_points;
+    assert.ok(Math.abs(mixed.front_axle[2]-mixed.rear_axle[2]-20)<1e-7);
+    await shot("ruote-di-raggio-diverso");
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {

@@ -657,6 +657,36 @@ mod tests {
         }
     }
     #[test]
+    fn mounted_driver_modes_share_ground_with_mixed_wheels() {
+        let resources = resources();
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-mounted-assembly-study.json"
+        ))
+        .unwrap();
+        for (front, rear, bb) in [
+            ("handlebar_xy", "rear_axle_seat_direct", "bb_drop"),
+            ("hand_polar", "rear_axle_seat_horizontal", "bb_height"),
+            ("handlebar_distances", "rear_wheel_gap", "pedal_axle_height"),
+        ] {
+            let c = &mut doc["frame"]["constraints"];
+            c["mode"] = json!(front);
+            c["rear_mode"] = json!(rear);
+            c["bb_mode"] = json!(bb);
+            let moved = move_by(&doc, "rear", [1., -1.], &resources).unwrap();
+            let rebuilt = super::super::preview(&moved["document"], "side", &resources).unwrap();
+            assert_eq!(moved["ground_points"], rebuilt["ground_points"]);
+            let contact = |side: &str| {
+                let wheel = &doc["wheels"][side];
+                moved["ground_points"][format!("{side}_axle")][2]
+                    .as_f64()
+                    .unwrap()
+                    - wheel["tire_bsd_mm"].as_f64().unwrap() / 2.
+                    - wheel["tire_height_mm"].as_f64().unwrap()
+            };
+            assert!((contact("front") - contact("rear")).abs() < 1e-8);
+        }
+    }
+    #[test]
     fn primary_nodes_obey_drivers_and_keep_document_valid() {
         let r = resources();
         let doc = bikecraft_core::documents::load_document(&json!({})).unwrap();
