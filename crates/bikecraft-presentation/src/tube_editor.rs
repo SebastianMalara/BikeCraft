@@ -114,6 +114,33 @@ fn dependencies(doc: &Value, host: &str) -> Vec<String> {
     for key in ["cables", "accessories", "pump", "rack", "cargo"] {
         scan(&doc[key], key, host, &mut found);
     }
+    for (member, support) in [
+        ("top_tube", "seat_tube"),
+        ("top_tube", "head_tube"),
+        ("down_tube", "bb_shell"),
+        ("down_tube", "head_tube"),
+        ("seat_tube", "bb_shell"),
+    ] {
+        if host == support && g["topology"][format!("omit_{member}")] != true {
+            found.push(member.into());
+        }
+    }
+    for family in ["seat", "chain"] {
+        let support = if family == "seat" {
+            "seat_tube"
+        } else {
+            "bb_shell"
+        };
+        if host != support {
+            continue;
+        }
+        for side in ["left", "drive"] {
+            let stay = format!("{family}_{side}");
+            if g["rear_triangle"]["stays"][&stay]["start_host"].is_null() {
+                found.push(format!("rear_triangle/{stay}"));
+            }
+        }
+    }
     if matches!(host, "down_tube" | "top_tube")
         && doc["cargo"]["frame_bag"].is_object()
         && !doc["cargo"]["frame_bag"]["outline_mm"].is_array()
@@ -128,7 +155,12 @@ pub(super) fn removal(doc: &Value, member: &str) -> Value {
     let host = member.strip_prefix("extra_tube_").unwrap_or(member);
     let extra = rows(&g["topology"], "extra_tubes").find(|t| t["id"] == host);
     let generated = g["longtail"].is_object() && host.starts_with("longtail-");
-    let deps = dependencies(doc, host);
+    let support = if host.starts_with("chainstay_") || host.starts_with("seatstay_") {
+        format!("rear_{}", host.replace("stay_", "_"))
+    } else {
+        host.into()
+    };
+    let deps = dependencies(doc, &support);
     let structural = extra.is_none()
         || generated
         || !deps.is_empty()

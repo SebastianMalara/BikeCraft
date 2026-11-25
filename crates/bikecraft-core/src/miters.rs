@@ -695,6 +695,29 @@ pub fn extra_host_envelope(
     host: &str,
 ) -> Option<([f64; 3], [f64; 3], [f64; 2])> {
     let points = &frame["points"];
+    if let Some(custom) = frame["tubing"].get(host) {
+        let [segment] = custom["path"]["segments"].as_array()?.as_slice() else {
+            return None;
+        };
+        if segment["kind"] != "line" {
+            return None;
+        }
+        let stations = custom["stations"].as_array()?;
+        let first = &stations.first()?["section"];
+        let start = decode_point(&segment["start_mm"]);
+        let end = decode_point(&segment["end_mm"]);
+        let length = norm(sub(end, start));
+        let d1 = first["width_mm"].as_f64()?;
+        let d2 = stations.last()?["section"]["width_mm"].as_f64()?;
+        for station in stations {
+            let section = &station["section"];
+            let nominal = d1 + (d2 - d1) * station["s_mm"].as_f64()? / length;
+            if section["kind"] != "round" || (section["width_mm"].as_f64()? - nominal).abs() > EPS {
+                return None;
+            }
+        }
+        return Some((start, end, [d1, d2]));
+    }
     match host {
         "head_tube" => Some((
             decode_point(&points["head_bottom"]),

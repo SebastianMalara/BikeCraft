@@ -31,7 +31,7 @@ function rows(id, result, row) {
     [directText("inclinations"),d.angles?.some(Number.isFinite) && d.angles.map(v => Number.isFinite(v) ? number(v,1) + "°" : "—").join(" / "),directText("angles")],
     [walls?.length ? directText("wall") : text("geometry.field.seat_wall"),walls?.map(([s,t]) => number(s,1) + " → " + mm(t)).join(" · ") || mm(d.wall)],
     [directText("section"),[shape && text("tube.kind."+shape),dims.length ? dims.join(" → ") + " mm" : diameters && "Ø " + diameters + " mm", d.bore && "ø " + mm(d.bore)].filter(Boolean).join(" · ")],
-    [text("shop.stock"),[row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
+    [text("shop.stock"),[d.material ? directText(d.material) : row?.stock?.code,row?.stock?.source].filter(Boolean).join(" · ")],
     [text("mass.material"),d.material && directText(d.material)], [directText("mass"),d.fabrication && "≈ "+number(d.fabrication.estimated_mass_g,1)+" g"],
     [directText("path"),radii.length ? radii.map(r => "R " + mm(r)).join(" · ") : directText("straight")],
     ...(d.material ? [...(d.member_clearances??[]), ...(d.clearances??[])].filter(r=>Number.isFinite(r.lower_mm))

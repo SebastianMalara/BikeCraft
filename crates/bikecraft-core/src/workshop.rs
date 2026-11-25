@@ -582,6 +582,43 @@ pub(crate) fn finish_members(spec: &FrameSpec, frame: &mut Value) -> CoreResult<
         frame["extra_tubes"][i]["fabrication"] = json!({"cuts":cuts,"finished":span,
             "estimated_mass_g":volume*density/1000., "assumed_density_g_cm3":density});
     }
+    // A previously fitted host has no complete cylindrical surface inside its end cuts.
+    // Bound the new joint footprint on that host before accepting either tube.
+    let tubes = frame["extra_tubes"].as_array().expect("resolved members");
+    for tube in tubes.iter().filter(|t| t["fabrication"].is_object()) {
+        let axis = unit(sub(vector(&tube["end"])?, vector(&tube["start"])?))?;
+        for end in ["start", "end"] {
+            let host_id = &tube[format!("{end}_host")];
+            let Some(host) = tubes
+                .iter()
+                .find(|h| h["id"] == *host_id && h["fabrication"].is_object())
+            else {
+                continue;
+            };
+            let origin = vector(&host["start"])?;
+            let host_axis = unit(sub(vector(&host["end"])?, origin))?;
+            let sine = norm(geometry::cross(axis, host_axis));
+            let radius_sum = (tube["diameter_mm"].as_f64().unwrap()
+                + host["diameter_mm"].as_f64().unwrap())
+                / 2.;
+            let margin = radius_sum / sine;
+            let station = dot(sub(vector(&tube[end])?, origin), host_axis);
+            let depth = |i: usize| {
+                let c = &host["fabrication"]["cuts"][i];
+                c["outer_depth_mm"][1]
+                    .as_f64()
+                    .unwrap()
+                    .max(c["inner_depth_mm"][1].as_f64().unwrap())
+            };
+            if station - margin <= depth(0)
+                || station + margin >= host["length_mm"].as_f64().unwrap() - depth(1)
+            {
+                return Err(CoreError::geometry(format!(
+                    "Attachment overlaps the fitted end of {host_id}"
+                )));
+            }
+        }
+    }
     Ok(())
 }
 
