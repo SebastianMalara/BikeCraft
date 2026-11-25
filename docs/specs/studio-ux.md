@@ -53,6 +53,8 @@ La barra sopra il disegno contiene 18 icone con nome accessibile suddivise in qu
 
 ### Studi di telai speciali in Topologia
 
+**Telai materiali nella 1.0.** Il wizard e la scheda Topologia aprono la stessa maschera per tandem, longtail e le due famiglie cargo anteriori. Quattro quote con lettere aggiornano lo schema e il passo. La conferma apre il telaio nel disegno principale. I dialoghi di studio descritti sotto servono alla cinematica, agli inviluppi e ai precedenti file salvati. [Topologie e limiti](special-frames.md)
+
 La palette **Topologia del telaio** separa i quattro preset del telaio dal gruppo **Studi di telai speciali**: Tandem, Long John · cargo anteriore e Longtail · cargo posteriore. Le voci del gruppo Studi restano distinte dalle nuove schede di applicazione: aprono un dialogo modale che lavora su una copia o su un proprio documento, senza transazioni sul progetto, e alla chiusura restituiscono il focus alla voce di Topologia. Funzionano anche nell’edizione online, in WebAssembly; un host che non dichiara la capacità `study_documents` mostra Tandem e Long John disattivati con il motivo scritto. Un host senza catena CAD (`capabilities.cad` falso) non disegna i comandi di generazione 3D e di export CAD, invece di lasciarli fallire: [BikeCraft online](../deploy/online.md#capacità-dichiarate). [Studio longtail](cargo-longtail.md#studio)
 
 Verifica: `node scripts/studio_longtail_smoke.cjs` (desktop, 390 px, reflow 720 px) e, sul bundle statico, la stessa prova con `--static`.
@@ -1521,16 +1523,18 @@ In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File 
 
 I quattro preset ordinari e le famiglie applicabili sono raggiungibili nella scheda anche dopo un blocco o il montaggio di componenti. Il core prova la configurazione di destinazione sul documento corrente. Se deve sostituire dati dichiarati, la conferma elenca i gruppi interessati, le quote incompatibili e i componenti mantenuti. Escape o Annulla conservano il documento corrente. Conferma crea un solo passo nella cronologia. Gli studi autonomi a trave e a motore mantengono il proprio editor.
 
-### Piano dei foderi orizzontali
+### Piani dei foderi orizzontali e verticali
 
-Da **Piano foderi orizzontali**, selezionare un fodero con clic, tocco o Invio.
+
+Da **Piano foderi orizzontali** o **Piano foderi verticali**, selezionare un fodero con clic, tocco o Invio.
+La coppia in chiaro è la proiezione dei foderi dell’altra famiglia. La legenda sopra il disegno la identifica. In **Parti visibili** si può nascondere ciascun lato.
 **Aggiungi piega** divide l’intervallo più lungo fra gli innesti e le pieghe già
 presenti. Il modello ammette tre raccordi circolari per lato. Trascinare il punto
 sull’arco cambia la posizione lungo la corda e lo scostamento laterale. Le
 frecce spostano il punto, Esc annulla il gesto e il rilascio registra una sola
 modifica. Durante il gesto si leggono le luci della gomma e delle corone.
 Sotto il disegno restano visibili gli intervalli di luce e lo sviluppo per lato.
-Le luci sono intervalli per gli ingombri di studio: il core usa la distanza
+Per la gomma e le corone le luci sono intervalli per gli ingombri di studio: il core usa la distanza
 dalla mezzeria meno il raggio esterno del fodero. In prossimità di un’estremità
 piana la distanza fra i solidi STEP può essere maggiore. Un valore negativo
 richiede di esaminare gli inviluppi nel rapporto del carro.
@@ -1553,6 +1557,13 @@ distinta di taglio e controlli di luce usano sempre il percorso tridimensionale.
 L’ingombro della corona usa il diametro esterno dichiarato quando disponibile
 e il primitivo negli altri casi. I riferimenti OLD e DS rimangono distinti.
 
+Nel piano verticale la corda parte dagli innesti sella dichiarati. La scheda
+**Foderi verticali** permette di modificare posizione, freccia laterale e
+verticale e raggio di ciascuna piega. Il disegno proietta il freno posteriore
+montato e aggiorna la luce su entrambi i lati. Il limite inferiore usa il raggio
+massimo del tubo e la distanza fra le sezioni. Il limite superiore usa punti
+della superficie esterna contro i solidi dichiarati del freno.
+
 Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
-per ciascuna edizione e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
+per ciascuna edizione, aggiungendo `--seat` per i verticali, e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
 salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.

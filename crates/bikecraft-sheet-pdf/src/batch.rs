@@ -70,7 +70,7 @@ pub fn encode(entries: Vec<Entry>, format: Format) -> Result<Archive, String> {
         let Entry { label, svg, sheet } = entry;
         let view = sheet["view"]
             .as_str()
-            .filter(|v| ["side", "top", "cockpit"].contains(v))
+            .filter(|v| ["side", "top", "seat_plan", "cockpit"].contains(v))
             .ok_or_else(|| super::page_error(index, "Vista della tavola non valida."))?;
         if svg.len() > super::MAX_SHEET_BYTES || label.chars().count() > 256 {
             return Err(super::page_error(

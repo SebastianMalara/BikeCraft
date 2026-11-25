@@ -165,7 +165,10 @@ async function exercise(page,label) {
     assert.deepEqual((await read(page)).document,state.document);
     assert.equal((await read(page)).transactions,state.transactions);
     await edit(page,async()=>{
+      await apply.press('Enter');
+      await page.locator('#front-cargo-dialog').waitFor({state:'visible'});
       await cargoApply.press('Enter');
+      await dialog.waitFor({state:'visible'});
       await dialog.locator('button[value="apply"]').press('Enter');
     });
     const result=(await read(page)).document;

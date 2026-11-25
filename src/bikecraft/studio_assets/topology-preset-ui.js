@@ -126,6 +126,7 @@ export function bindTopologyPresets({root, current, commit}) {
 const typeFields = {
   topology:"frame.graphChanges", rear_triangle:"frame.stayChanges", tube_overrides:"frame.bendChanges",
   constraints:"frame.lockChanges", drawing_annotations:"drawing.annotations", appearance:"appearance.title",
+  tandem_variant:"bikeWizard.use.tandem",
   front_cargo:"cargo.preset", special_frame:"special.catalog.title", longtail:"bikeWizard.use.longtail",
   seat_sleeve:"sleeve.group", seat_sleeve_lower:"sleeve.group", wheels:"frame.wheelParts",
   front_end:"frame.frontParts", seating:"panel.seating", drivetrain:"panel.drivetrain", brakes:"frame.brakeParts",

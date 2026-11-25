@@ -26,6 +26,7 @@ import {bindFit} from "./fit.js";
 import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
+import {bindStationLaunch} from "./station-launch.js";
 import {bindTandem} from "./tandem.js";
 import {bindLongtail} from "./longtail.js";
 import {LONGTAIL_PRESET} from "./longtail-preset.js";
@@ -767,15 +768,18 @@ const topologyPresetUI = bindTopologyPresets({
 });
 const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
 const cargoDialog = $("#front-cargo-dialog");
+const stationFields = bindStationLaunch($("#station-fields"),cargoPreview);
 const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
 let cargoLaunch;
 function openCargo(family, variant, apply) {
-  cargoLaunch={apply};
+  cargoLaunch={apply,fields:family.launch_fields?stationFields:cargoFields,family,variant};
   $("#front-cargo-error").hidden=true;
   bindMessage($("#front-cargo-title"),family.label_key);
   cargoDialog.showModal();
-  cargoFields.show(family,variant);
-  $("#front-cargo-fields select").focus();
+  cargoFields.show(family.cargo_presets?family:null,variant);
+  stationFields.show(family.launch_fields?family:null,variant);
+  $("#launch-cargo-cad").hidden=!family.cargo_presets;
+  (family.launch_fields?$("#station-fields > fieldset:not([hidden]) input"):$("#front-cargo-fields select")).focus();
 }
 cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -783,29 +787,36 @@ cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   if(!launch || submit.disabled) return;
   submit.disabled=true;
   try {
-    if(!(await cargoFields.valid()) || cargoLaunch!==launch) return;
-    const applied=await launch.apply(cargoFields.read(),error=>{
+    if(!(await launch.fields.valid()) || cargoLaunch!==launch) return;
+    const configuration=launch.fields.read();
+    let failure=null;
+    cargoDialog.close();
+    const applied=await launch.apply(configuration,error=>{failure=error;});
+    if(!applied && failure) {
+      cargoLaunch=launch;
+      launch.fields.show(launch.family.launch_fields?launch.family:null,launch.variant);
+      cargoDialog.showModal();
       const alert=$("#front-cargo-error");
-      alert.textContent=error.message;
-      alert.hidden=false;
-      alert.focus();
-    });
-    if(applied && cargoLaunch===launch) cargoDialog.close();
+      alert.textContent=failure.message; alert.hidden=false; alert.focus();
+    }
   }
   catch (error) {
+    cargoLaunch=launch;
+    launch.fields.show(launch.family.launch_fields?launch.family:null,launch.variant);
+    cargoDialog.showModal();
     const alert=$("#front-cargo-error");
     alert.textContent=error.message; alert.hidden=false; alert.focus();
   }
   finally { submit.disabled=false; }
 });
 $("#front-cargo-cancel").addEventListener("click",()=>cargoDialog.close());
-cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);});
+cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);stationFields.show(null);});
 const specialFrames = bindSpecialFrames({
   openCargo,
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
   commit:changeFrameType,
-  edit:family=>{const selector=family==="tandem"?"#open-tandem":"#open-bakfiets";$(selector).click();},
+  edit:family=>{const entry={beam:"#open-beam-study",power_unit:"#open-power-unit",tandem:"#open-tandem",long_john:"#open-bakfiets"}[family];if(entry)$(entry).click();},
 });
 const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
@@ -3147,6 +3158,23 @@ for (const id of ["panel-tubes", "panel-brakes", "panel-drivetrain"]) {
   inspectorPanels.get(id).content.append(link);
 }
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
+// Independent studies retain their own documents. Bind their primary dimensions
+// to the same keyboard-accessible letters used in component cards.
+const studyDiagrams = [
+  {id:"tandem-primary", description:"special.launch.tandem",
+    parts:["M70 90L60 45L64 44L75 86L192 86L180 38L184 37L198 92Z","M62 47L180 40L181 44L64 52Z"],
+    fields:[["#tandem-layout label:nth-child(1) input","M73 97V112H194V97",132,112],["#tandem-layout label:nth-child(2) input","M195 89H218V78L232 65",233,65]]},
+  {id:"bakfiets-primary",description:"cargo.linkage",
+    parts:["M60 62L66 60L85 106L80 108Z","M210 87L216 85L230 118L224 120Z","M78 107L81 102L216 85L218 89Z"],
+    fields:[["#bakfiets-angle","M59 58L46 48M59 58L68 44M49 50Q58 42 66 47",47,34],["#bakfiets-geometry label:nth-child(1) input","M83 113V129H214V96",148,129],["#bakfiets-geometry label:nth-child(2) input","M216 88H252V106H224",252,98]]},
+  {id:"power-unit-primary",description:"power.plot",
+    parts:["M99 85Q89 66 102 52L141 42Q154 40 166 49L190 76Q198 92 178 98L129 99Q110 98 99 85Z","M118 78a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"],
+    fields:[['[data-power-field="rotation_deg"]',"M125 78H206M125 78L199 49M185 78Q185 65 181 56",199,61]]},
+  {id:"longtail-primary",description:"special.launch.longtail",
+    parts:["M50 58H190V64H50Z","M95 107L128 62L134 62L101 111Z","M205 45H264V59H205Z"],
+    fields:[["#longtail-field-deck_front_from_axle_mm","M99 108V123H188V69",146,123],["#longtail-field-deck_length_mm","M50 54V36H190V54",120,36],["#longtail-field-deck_width_mm","M265 45H278V59H265",279,52],["#longtail-field-deck_top_from_axle_mm","M92 108H75V58",75,81]]}
+];
+mountEditorDiagrams(studyDiagrams.map(({id,...diagram})=>({id,diagrams:[diagram]})),control=>control.focus(),drawing);
 mountEditorDiagrams(panels.flatMap(panel => panel.editorDiagrams ?? []), revealControl, drawing);
 for (const side of ["front", "rear"]) {
   const hint = document.createElement("p");
@@ -3698,7 +3726,7 @@ function syncControls() {
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
   for (const handle of handles) {
-    const blocked = renderedView === "top" && handle.dataset.drag.startsWith("bend:chainstay_") &&
+    const blocked = ["top", "seat_plan"].includes(renderedView) && /^bend:(seat|chain)stay_/.test(handle.dataset.drag) &&
       constraints.locked_fields.includes("rear_triangle");
     handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || blocked));
   }
@@ -3716,6 +3744,7 @@ function syncControls() {
   }[previewState] ?? {
     side: sideCaption,
     top: topCaption,
+    seat_plan: "common.seatPlan",
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
   syncDiagrams(handlebarType.value);
@@ -5640,8 +5669,8 @@ const drawingHandles = bindDrawingHandles({
   request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
     payload:{document:base.document,node,target,snap,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result, node) {
-    const side = /^bend:chainstay_(left|drive):/.exec(node)?.[1];
-    const gaps = view === "top" ? rearTriangle.planeReadings(result, side && "chain_" + side) : "";
+    const member = /^bend:(chain|seat)stay_(left|drive):/.exec(node);
+    const gaps = ["top", "seat_plan"].includes(view) ? rearTriangle.planeReadings(result, member && member[1] + "_" + member[2]) : "";
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);

@@ -70,6 +70,7 @@ ASSETS = {
     "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
     "/front-cargo.js": ("front-cargo.js", "text/javascript; charset=utf-8"),
     "/longtail-wizard.js": ("longtail-wizard.js", "text/javascript; charset=utf-8"),
+    "/station-launch.js": ("station-launch.js", "text/javascript; charset=utf-8"),
     "/rider-profile.js": ("rider-profile.js", "text/javascript; charset=utf-8"),
     "/seat-sleeve.js": ("seat-sleeve.js", "text/javascript; charset=utf-8"),
     "/rider.js": ("rider.js", "text/javascript; charset=utf-8"),
@@ -171,8 +172,8 @@ def reference_preview(document, view="side"):
     local_front = geometry["points"]["front_axle"][0]
     local_geometry, local_assembly = geometry, resolved
     geometry, resolved = ground_scene(geometry, resolved)
-    drawing_geometry = local_geometry if view == "top" else geometry
-    drawing_assembly = local_assembly if view == "top" else resolved
+    drawing_geometry = local_geometry if view in ("top", "seat_plan") else geometry
+    drawing_assembly = local_assembly if view in ("top", "seat_plan") else resolved
     m = geometry["ground_metrics"]
     a = geometry["points"]["top_head_joint"]
     b = geometry["tubes"]["top_tube"]["start"] if spec.has_top_tube else geometry["points"]["top_seat_joint"]

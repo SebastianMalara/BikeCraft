@@ -145,7 +145,7 @@ def test_bike_wizard_defaults_keep_a_frame_and_reset_restores_defaults():
 
 
 @requires_core
-@pytest.mark.parametrize(('use', 'study', 'operation'), [('tandem', 'tandem', 'project.tandem'),
+@pytest.mark.parametrize(('use', 'study', 'operation'), [('tandem', None, 'project.special_frame.resolve'),
                                                          ('long_john', None, 'project.special_frame.resolve'),
                                                          ('wheel_deck', None, 'project.special_frame.resolve')])
 def test_bike_wizard_special_uses_skip_rider_and_hand_a_frame_to_the_real_study(use, study, operation):
@@ -227,7 +227,7 @@ def test_bike_wizard_minivelo_sets_small_wheels_on_a_rigid_frame(wheel):
 @requires_core
 def test_bike_wizard_lists_unmodelled_uses_only_as_unavailable():
     from bikecraft.project_wizard import USES, UNAVAILABLE_USES, WHEEL_BSD
-    assert set(UNAVAILABLE_USES) == {'folding','beam','power_unit'} and not set(UNAVAILABLE_USES) & set(USES)
+    assert set(UNAVAILABLE_USES) == {'folding','beam','power_unit','seatless','free_graph'} and not set(UNAVAILABLE_USES) & set(USES)
     assert WHEEL_BSD['406'] == 406 and WHEEL_BSD['451'] == 451
     for use in UNAVAILABLE_USES:
         with pytest.raises(ValueError):

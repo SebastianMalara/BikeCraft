@@ -20,7 +20,7 @@ impl Engine {
     pub fn capabilities(&self) -> String {
         let mut value = bikecraft_core::capabilities();
         value["engine"]["id"] = json!("rust-wasm");
-        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "comparison": 1, "morph": 1, "steering_animation": 1, "rider_animation": 1, "views": ["side", "top", "cockpit"]});
+        value["preview"] = json!({"version": 1, "sheet": 1, "construction": 1, "comparison": 1, "morph": 1, "steering_animation": 1, "rider_animation": 1, "views": ["side", "top", "seat_plan", "cockpit"]});
         value.to_string()
     }
     pub fn execute(&self, request_json: &str) -> String {

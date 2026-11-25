@@ -18,9 +18,16 @@ async function exercise(page,label){
   await locator.press((await option.textContent()).trim()[0]);
   assert.equal(await locator.inputValue(),value,'Keyboard selects requested variant');};
  page.setDefaultTimeout(90000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};});});
+ await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};window.specialNodes=e.detail.drawing_nodes;window.specialParts=e.detail.editable_parts;});});
  await page.goto(url);await page.locator('#save:enabled').waitFor();
  const read=()=>page.evaluate(()=>structuredClone(window.specialQA));
+ // Leader offsets and hit radii are in screen pixels and depend on the open palettes.
+ const drawing=()=>page.locator('#drawing').evaluate(el=>{
+  const svg=el.querySelector('svg').cloneNode(true);
+  const handles=[...svg.querySelectorAll('[data-drag]')].map(node=>[node.dataset.drag,node.getAttribute('aria-label')]);
+  svg.querySelectorAll('[data-drag],[data-handle-leader]').forEach(node=>node.remove());
+  return {svg:svg.outerHTML,handles,nodes:window.specialNodes,parts:window.specialParts};
+ });
  const initial=(await read()).document;
  const openTopology=async()=>{
   const panel=page.locator('#panel-topology');
@@ -45,28 +52,24 @@ async function exercise(page,label){
   if(family.capabilities.supports_rider){await next('rider');await next('posture');}
   await next('review');const beforeWizard=(await read()).sequence;
   await activate(page.locator('#bike-wizard-confirm'));await page.locator('#bike-wizard').waitFor({state:'hidden'});await changed(beforeWizard);
-  if(family.id==='tandem'){await page.locator('#'+(family.id==='tandem'?'tandem':'bakfiets')+'-dialog').waitFor({state:'visible'});await page.keyboard.press('Escape');}
   const wizard=(await read()).document;
   await openTopology();const selectionBefore=await read();await choose(page.locator(`[data-special-variant="${family.id}"]`),variant);
   await page.locator('#save:enabled').waitFor();assert.equal((await read()).sequence,selectionBefore.sequence,'Selecting a special variant makes no project transaction');
   const before=(await read()).sequence;
   await activate(page.locator(`[data-special-apply="${family.id}"]:enabled`));
-  if(family.cargo_presets){
-    await page.waitForFunction(()=>!!document.querySelector('#front-cargo-fields-wheelbase_mm').value);
+  if(family.cargo_presets||family.launch_fields){
+    const id=family.cargo_presets?'front-cargo-fields-wheelbase_mm':'station-fields-'+family.id+'-wheelbase_mm';
+    await page.waitForFunction(id=>!!document.getElementById(id)?.value,id);
     await activate(page.locator('#front-cargo-apply'));
   }
   await changedType(before);
   const topology=(await read()).document;assert.deepEqual(topology,wizard,`${family.id}/${variant} Wizard vs Topology`);
-  const svg=await page.locator('#drawing').innerHTML();
-  if(family.id==='tandem'){assert.ok(await page.locator('#drawing [data-special-member]').count()>10);assert.ok(await page.locator('#attach-drivetrain').isDisabled());}
+  const rendered=await drawing();const svg=rendered.svg;
   if(family.cargo_presets)assert.ok(svg.includes('steering-rod'));
   if(family.id==='longtail')assert.ok(svg.includes('longtail-'));
   else if(family.id==='tandem') {
-    const axles = await page.locator('#drawing [data-special-wheel]').evaluateAll(wheels => wheels.map(w => w.cx.baseVal.value));
-    const field = page.locator('#topology-wheelbase');
-    await page.locator('[data-for="topology-wheelbase"]:visible').press('Enter');
-    assert.ok(await field.evaluate(el => el === document.activeElement));
-    assert.ok(Math.abs(Number(await field.inputValue()) - Math.abs(axles[1] - axles[0])) < .01);
+    assert.equal(topology.geometry.tandem_variant,variant);
+    assert.ok(rendered.nodes['joint:captain-seat-top']&&svg.includes('timing-boom'));
   }
   const prefix=path.join(artifacts,`${family.id}-${variant}-${label}`);
   await fs.writeFile(prefix+'.json',JSON.stringify(topology,null,2));
@@ -75,7 +78,7 @@ async function exercise(page,label){
   const [download]=await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);await download.saveAs(prefix+'-saved.json');
   const n=(await read()).sequence;await page.locator('#file').setInputFiles(path.resolve(prefix+'-saved.json'));await changed(n);
   assert.deepEqual((await read()).document,topology,'Actual file download/reopen');
-  assert.equal(await page.locator('#drawing').innerHTML(),svg,'Reopened drawing exact');
+  assert.deepEqual(await drawing(),rendered,'Reopened frame, members and drawing handles');
   console.log(`PASS ${label} ${family.id}/${variant}: wizard = Topology = reopened`);
  }
  await openTopology();
@@ -83,20 +86,25 @@ async function exercise(page,label){
  // Application is one undo step and can be redone without losing the graph.
  const beforeUndo=(await read()).document;
  await choose(page.locator('[data-special-variant="longtail"]'),'diamond');let n=(await read()).sequence;
- await activate(page.locator('[data-special-apply="longtail"]:enabled'));await changedType(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
+ await activate(page.locator('[data-special-apply="longtail"]:enabled'));
+ if(await page.locator("#front-cargo-dialog").isVisible()) await activate(page.locator('#front-cargo-apply'));
+ await changedType(n);const afterApply=(await read()).document;assert.notDeepEqual(afterApply,beforeUndo,'Apply creates an undoable change');
  n=(await read()).sequence;await page.locator('#undo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,beforeUndo);
  n=(await read()).sequence;await page.locator('#redo-edit').press('Enter');await changed(n);assert.deepEqual((await read()).document,afterApply);
  if(label==='desktop'){
-  for(const [family,prefix,key,value]of[['tandem','tandem','boom_x_mm',805]]){
-   await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');let n=(await read()).sequence;
-   await page.locator(`[data-special-apply="${family}"]`).click();await changedType(n);
-   await page.locator(`[data-special-family="${family}"] button`).nth(1).click();
-   await page.locator(`#${prefix}-apply-project:enabled`).waitFor();
-   const input=page.locator(`#${prefix}-dialog label`).filter({has:page.locator(`[data-l10n="special.${prefix}.${key}"]`)}).locator('input');
-   await input.fill(String(value));await page.locator(`#${prefix}-calculate`).click();await page.locator(`#${prefix}-apply-project:enabled`).waitFor();
-   n=(await read()).sequence;await page.locator(`#${prefix}-apply-project`).click();await page.locator(`#${prefix}-dialog`).waitFor({state:'hidden'});await changed(n);
-   assert.equal((await read()).document.special_frame.configuration[key],value,'Family configuration persisted by canonical apply');
-  }
+  const family='tandem';
+  await openTopology();await page.locator(`[data-special-variant="${family}"]`).selectOption('mixte');
+  const beforeType=(await read()).sequence;
+  await page.locator(`[data-special-apply="${family}"]`).click();
+  await page.locator('#front-cargo-dialog').waitFor({state:'visible'});
+  await page.screenshot({path:path.join(artifacts,'tandem-config.png')});
+  await page.locator('#station-fields-tandem-boom_x_mm').fill('805');
+  await page.locator('#front-cargo-apply').press('Enter');
+  const confirmation=page.locator('#frame-type-confirm');await confirmation.waitFor({state:'visible'});
+  await page.screenshot({path:path.join(artifacts,'tandem-confirm.png')});
+  await confirmation.locator('[value="apply"]').press('Enter');await changedType(beforeType);
+  await page.screenshot({path:path.join(artifacts,'tandem-applied.png')});
+  assert.equal((await read()).document.geometry.topology.joints.find(j=>j.id==='captain-bb-left').position_mm[0],805);
  }
  if(label==='desktop'){
   const locked=structuredClone(initial);locked.constraints.frame_locked=true;

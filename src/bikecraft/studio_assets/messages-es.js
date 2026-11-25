@@ -1,5 +1,12 @@
 // Spanish interface copy. Keys and placeholders follow messages.js.
 export const spanish = {
+  "special.launch.tandem": "Dos puestos unidos por el tubo entre pedalieres.",
+  "special.launch.longtail": "Plataforma trasera apoyada en los tirantes, con anchura en planta.",
+  "special.launch.invalid": "Comprueba las cotas y el espacio para la rueda.",
+  "special.catalog.seatless": "Sin tubo de sillín",
+  "special.catalog.seatlessHelp": "Estudio con soportes explícitos. El documento define el apoyo del sillín y las uniones traseras.",
+  "special.catalog.free_graph": "Grafo libre",
+  "special.catalog.free_graphHelp": "Estudio de nodos y tubos por CLI o MCP. Los ejes y la posición sobre el suelo son opcionales.",
   "cargo.family.long_john": "Long john de plataforma baja",
   "cargo.family.wheel_deck": "Cargo con plataforma sobre la rueda",
   "cargo.help.long_john": "Plataforma entre ciclista y rueda delantera, con tirante bajo la viga.",
@@ -176,6 +183,10 @@ export const spanish = {
   "common.undo": "Deshacer",
   "common.redo": "Rehacer",
   "common.side": "Vista lateral",
+  "common.seatPlan": "Plano de los tirantes",
+  "frame.projectedChain": "Tubos claros · Vainas proyectadas",
+  "frame.projectedSeat": "Tubos claros · Tirantes proyectados",
+  "frame.rearBrake": "Freno trasero",
   "common.rearPlan": "Plano de las vainas",
   "common.cockpitPlan": "Planta del puesto de mando",
   "common.sideOnly": "Disponible en la vista lateral",

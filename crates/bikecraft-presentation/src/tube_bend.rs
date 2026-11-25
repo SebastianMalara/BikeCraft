@@ -112,9 +112,13 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     };
     let replacement = input.get("set_bends");
     if replacement.is_some()
-        && (remove.is_some() || !matches!(id, "chainstay_left" | "chainstay_drive"))
+        && (remove.is_some()
+            || !matches!(
+                id,
+                "chainstay_left" | "chainstay_drive" | "seatstay_left" | "seatstay_drive"
+            ))
     {
-        return Err(CoreError::validation("Expected one chainstay bend edit"));
+        return Err(CoreError::validation("Expected one stay bend edit"));
     }
     let mut changes = json!({});
     if id == "seat_tube" && !geometry["tube_overrides"][id].is_object() {
@@ -141,7 +145,8 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         let mut rear = geometry["rear_triangle"].clone();
         let role = id.replace("stay_", "_");
         if rear["stays"][&role].is_object() {
-            let planar = input["view"] == "top" && role.starts_with("chain_");
+            let planar = super::stay_plane::family(input["view"].as_str().unwrap_or("side"))
+                .is_some_and(|family| role.starts_with(family));
             let sign = if role.ends_with("_left") { 1. } else { -1. };
             let offsets = if planar { [sign * 10., 0.] } else { [0., 10.] };
             if let Some(value) = replacement {

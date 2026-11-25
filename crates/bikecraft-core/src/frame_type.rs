@@ -267,9 +267,10 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
         .ok_or_else(|| CoreError::validation("Missing frame family"))?;
     let variant = &payload["variant"];
     let cargo = crate::front_cargo::is_family(family);
-    if payload.get("configuration").is_some() && !cargo {
+    if payload.get("configuration").is_some() && !cargo && !matches!(family, "tandem" | "longtail")
+    {
         return Err(CoreError::validation(
-            "Cargo dimensions require a front cargo type",
+            "Dimensions require a compatible frame type",
         ));
     }
     let mut target = if family == "ordinary" {
@@ -306,11 +307,17 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
                 }
                 request["configuration"] = configuration.clone();
             }
+        } else if matches!(family, "tandem" | "longtail") {
+            if let Some(configuration) = payload.get("configuration") {
+                request["configuration"] = configuration.clone();
+            }
         }
         let config = if cargo {
             &Value::Null
         } else if family == "longtail" {
-            &before["geometry"]["longtail"]
+            payload
+                .get("configuration")
+                .unwrap_or(&before["geometry"]["longtail"])
         } else if before["special_frame"]["family"] == family {
             &before["special_frame"]["configuration"]
         } else {
@@ -385,5 +392,54 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn type_change_applies_longtail_and_tandem_launch_dimensions() {
+        let resources = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let source = projects::new("road", Some("Configured type"), &resources).unwrap();
+        let longtail_configuration: Value = serde_json::from_str(include_str!(
+            "../../../examples/longtail-559-406-study.json"
+        ))
+        .unwrap();
+        let longtail = change(
+            &json!({
+                "document":source,"family":"longtail","variant":"branched",
+                "configuration":longtail_configuration,"change_type":true
+            }),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(
+            longtail["document"]["geometry"]["longtail"]["deck_length_mm"].as_f64(),
+            Some(800.0)
+        );
+        assert_eq!(
+            validate(&longtail["document"], &resources).unwrap(),
+            longtail["document"]
+        );
+
+        let source = projects::new("road", Some("Configured type"), &resources).unwrap();
+        let tandem = change(
+            &json!({
+                "document":source,"family":"tandem","variant":"mixte",
+                "configuration":{"boom_x_mm":805},"change_type":true
+            }),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(tandem["document"]["geometry"]["tandem_variant"], "mixte");
+        assert_eq!(
+            tandem["document"]["geometry"]["topology"]["joints"][0]["position_mm"][0].as_f64(),
+            Some(805.0)
+        );
+        assert_eq!(
+            validate(&tandem["document"], &resources).unwrap(),
+            tandem["document"]
+        );
     }
 }

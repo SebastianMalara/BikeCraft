@@ -342,6 +342,14 @@ pub(crate) fn compose(
             "Plan des bases",
             "Plano das escoras inferiores",
         ),
+        "seat_plan" => language.choose(
+            "Piano foderi verticali",
+            "Seatstay plane",
+            "Sitzstrebenebene",
+            "Plano de los tirantes",
+            "Plan des haubans",
+            "Plano das escoras superiores",
+        ),
         "cockpit" => language.choose(
             "Pianta cockpit",
             "Cockpit plan",

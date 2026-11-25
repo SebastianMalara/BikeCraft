@@ -7,6 +7,12 @@ const {chromium} = require("playwright");
 const url = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const output = process.env.BIKECRAFT_UX_ARTIFACTS || "/tmp/bikecraft-chain-plane";
 const fixture = require("../tests/fixtures/rear_clearance_assumed_29.json");
+const vertical = process.argv.includes("--seat");
+const family = vertical ? "seat" : "chain";
+const view = vertical ? "seat_plan" : "top";
+const drive = family + "_drive", left = family + "_left";
+const matchedKey = family + "_bends_matched";
+if (vertical) fixture.brakes = {rear:{}};
 const config = preview => preview.document.frame.geometry.rear_triangle;
 
 async function exercise(browser,width,height) {
@@ -30,8 +36,8 @@ async function exercise(browser,width,height) {
   };
   const open = doc => change(() => page.locator("#file").setInputFiles({
     name:"chain-plane.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(doc))}));
-  const member = page.locator('#drawing [data-rear-part="chain_drive"]');
-  const bend = page.locator('#drawing [data-drag="bend:chainstay_drive:0"]');
+  const member = page.locator(`#drawing [data-rear-part="${drive}"]`);
+  const bend = page.locator(`#drawing [data-drag="bend:${family}stay_drive:0"]`);
   const card = page.locator("#drawing-tube-card");
   try {
     await page.addInitScript(() => document.addEventListener("bikecraft:preview", e => {
@@ -45,11 +51,21 @@ async function exercise(browser,width,height) {
     if (await banner.isVisible()) {await banner.click();await shot("edizione");}
     await open(fixture);
     await shot("assieme");
-    await change(() => page.locator('[data-view="top"]').click());
+    await change(() => page.locator(`[data-view="${view}"]`).click());
     await member.scrollIntoViewIfNeeded();
     const initial = await preview();
     assert.ok(await page.locator("#chain-bends-linked").isChecked());
-    assert.equal(await page.locator('#drawing [data-chainring-envelope="outer"]').count(),1);
+    if (vertical) assert.ok(await page.locator('#drawing [data-brake="rear"]').count());
+    else assert.equal(await page.locator('#drawing [data-chainring-envelope="outer"]').count(),1);
+    assert.equal(await page.locator("#drawing [data-projected-stay]").count(),2);
+    assert.ok(await page.locator("#projected-stay-legend").isVisible());
+    if (width === 1366) {
+      const tops = await page.locator(".board-header button:visible").evaluateAll(tabs => tabs.map(t => {
+        const r = t.getBoundingClientRect();
+        return r.top + r.height / 2;
+      }));
+      assert.ok(Math.max(...tops)-Math.min(...tops)<2);
+    }
     await shot("piano");
     await member.press("Enter");
     await card.locator("[data-bend-add]").waitFor();
@@ -61,7 +77,7 @@ async function exercise(browser,width,height) {
     await change(() => card.locator("[data-bend-add]").click());
     const baseline=await preview();
     for (const side of ["drive","left"]) {
-      const memberId = "chainstay_"+side;
+      const memberId = family+"stay_"+side;
       const part = baseline.editable_parts[memberId];
       for (const index of [0,1]) {
         const id = "bend:"+memberId+":"+index;
@@ -69,12 +85,12 @@ async function exercise(browser,width,height) {
         assert.ok(baseline.drawing_nodes[id].drivers.every(key => part.dimensions.includes(key)));
       }
     }
-    const before=config(baseline).stays.chain_drive.bends;
+    const before=config(baseline).stays[drive].bends;
     assert.equal(before.length,2);
     assert.ok(before[0].offset_y_mm*before[1].offset_y_mm<0);
     assert.equal(before[0].offset_z_mm,0);
     await bend.scrollIntoViewIfNeeded();
-    const readings=page.locator('#chain-plane-readings [data-stay-reading="chain_drive"]');
+    const readings=page.locator(`#chain-plane-readings [data-stay-reading="${drive}"]`);
     const summary=await readings.textContent();
     await shot("curva-s");
     if (width === 1366) {
@@ -112,7 +128,7 @@ async function exercise(browser,width,height) {
       const prior=await readings.textContent();
       if(touch) await gesture("touchMove",x,y);
       else await page.mouse.move(x,y);
-      await page.waitForFunction(old=>document.querySelector('[data-stay-reading="chain_drive"]').textContent!==old,prior);
+      await page.waitForFunction(([old,role])=>document.querySelector(`[data-stay-reading="${role}"]`).textContent!==old,[prior,drive]);
       if (touch) {
         const tip = await page.locator("#drawing-handle-values").boundingBox();
         const stay = await member.boundingBox();
@@ -122,7 +138,7 @@ async function exercise(browser,width,height) {
     }
     await change(()=>touch ? gesture("touchEnd") : page.mouse.up());
     const moved=await preview();
-    assert.equal(moved.chain_bends_matched,true);
+    assert.equal(moved[matchedKey],true);
     assert.notDeepEqual(config(moved),config(baseline));
     assert.notEqual(await readings.textContent(),summary);
     await shot("rilascio");
@@ -135,9 +151,9 @@ async function exercise(browser,width,height) {
     await shot("sganciati");
     await change(()=>bend.press("ArrowUp"));
     const solo=await preview();
-    assert.equal(solo.chain_bends_matched,false);
-    assert.deepEqual(config(solo).stays.chain_left,config(moved).stays.chain_left);
-    assert.notDeepEqual(config(solo).stays.chain_drive,config(moved).stays.chain_drive);
+    assert.equal(solo[matchedKey],false);
+    assert.deepEqual(config(solo).stays[left],config(moved).stays[left]);
+    assert.notDeepEqual(config(solo).stays[drive],config(moved).stays[drive]);
     await shot("tastiera");
     const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
     const saved=JSON.parse(await fs.readFile(await download.path(),"utf8"));
@@ -150,26 +166,26 @@ async function exercise(browser,width,height) {
     await member.press("Enter");
     await shot("rimozione");
     await change(()=>card.locator('[data-bend-remove="0"]').click());
-    assert.equal(config(await preview()).stays.chain_drive.bends.length,1);
+    assert.equal(config(await preview()).stays[drive].bends.length,1);
     await shot("rimossa");
-    const panel=page.locator("#panel-chain-stays");
+    const panel=page.locator("#panel-"+family+"-stays");
     if (!(await panel.evaluate(el=>el.open))) await panel.locator(":scope > summary").press("Enter");
     await shot("scheda-fodero");
-    await page.locator("#chain-stay-bends > summary").press("Enter");
-    const radius=page.locator('#chain-stay-bends [data-rear-value="radius_mm"]').first();
+    await page.locator("#"+family+"-stay-bends > summary").press("Enter");
+    const radius=page.locator('#'+family+'-stay-bends [data-rear-value="radius_mm"]').first();
     assert.equal(Number(await radius.inputValue()),80);
     await radius.fill("2");
-    await page.locator("#chain-stay-bends button").press("Enter");
-    await page.locator("#chain-stay-bends [role=alert]").filter({hasText:/.+/}).waitFor();
+    await page.locator("#"+family+"-stay-bends button").press("Enter");
+    await page.locator("#"+family+"-stay-bends [role=alert]").filter({hasText:/.+/}).waitFor();
     await shot("raggio-non-valido");
     await radius.fill("90");
-    await change(()=>page.locator("#chain-stay-bends button").press("Enter"));
-    assert.equal(config(await preview()).stays.chain_drive.bends[0].radius_mm,90);
+    await change(()=>page.locator("#"+family+"-stay-bends button").press("Enter"));
+    assert.equal(config(await preview()).stays[drive].bends[0].radius_mm,90);
     await shot("raggio-corretto");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    const result=({rear_triangle:r})=>({length:r.stays.chain_drive.length_mm,
-      gaps:r.clearance.rows.filter(v=>v.stay_id==="chain_drive" && ["rear_tire","chainring_0_outer"].includes(v.target_id))
+    const result=({rear_triangle:r,seat_brake_clearance})=>({brake:seat_brake_clearance?.[drive],length:r.stays[drive].length_mm,
+      gaps:r.clearance.rows.filter(v=>v.stay_id===drive && ["rear_tire","chainring_0_outer"].includes(v.target_id))
         .map(v=>[v.target_id,v.lower_mm,v.upper_mm])});
     await fs.writeFile(path.join(folder,"misure.json"),JSON.stringify({initial:result(initial),saved:result(solo)},null,2));
     console.log(width+" × "+height+" passed");

@@ -10,11 +10,30 @@ There are no separate special-family templates in the UI.
 
 | Family | Variants | Active project | Supported workflow |
 | --- | --- | --- | --- |
-| Tandem | Diamond, step-through, mixte, branched | Persisted family configuration plus its reference geometry | Full resolved member graph in side SVG; family controls, study JSON and family CAD |
+| Tandem | Diamond, step-through, mixte, branched | Material rear BB, captain BB shell and two seat tubes | Editable main drawing, side and plan, workshop, frame CAD/STEP |
 | Front cargo (low bed and over-wheel rack) | Diamond, step-through, mixte, branched | Two material families with editable topology | Main drawing, workshop and neutral linkage; CAD unavailable pending pivot interfaces. [Layouts](front-cargo.md) |
 | Longtail | Diamond, step-through, mixte, branched | Material frame with persisted `geometry.longtail`, declared tail nodes and members | Ordinary frame views, workshop and frame CAD/STEP |
 | Beam | Study | No complete-frame replacement | Explicit member/support study, study JSON and study CAD; no complete bicycle preset |
 | Power unit | Study | No complete-frame replacement | Housing, mounts and output study, study JSON and study CAD; no complete bicycle preset |
+| Seat-tube-less | Study | Explicit geometry with partial CAD | The document supplies the saddle support and rear interfaces |
+| Free graph | Study | Arbitrary CLI/MCP member graph | Wheel axes are optional |
+| Folding | Unavailable in wizard | No folding frame preset | Hinge geometry and folding motion are missing |
+
+## Tandem and longtail in the drawing
+
+The tandem wizard and Topology use the same four inputs: horizontal BB spacing,
+rear seat tube length, rear seat angle, and rear BB height relative to the front
+BB. The ordinary BB and rear stays belong to the rear rider. The captain's shell
+and seat tube are material topology members. Reach and stack are referenced to
+the rear BB. Historical drivetrain studies open from their own document.
+
+The longtail starts with deck length, height above the axle, forward projection
+from the axle and width. Moving a front corner lengthwise translates the deck relative to the axle.
+Moving a rear corner lengthwise changes the deck length at a fixed front station. Moving it sideways changes the width about the centre plane,
+and moving it vertically changes the height of the whole platform. These changes
+update the deck declaration and the four joints together, including in mounted
+projects. The rear wheel clearance check uses the resulting envelope. The brace
+attachments can slide along their respective stay and rail.
 
 ## Canonical application
 
@@ -36,7 +55,7 @@ previous project, including its locks, attachments and mounted components.
 Tandem and long john store a standalone frame. Their confirmation lists mounted
 components that the destination cannot carry.
 
-Tandem and historical long-john study projects retain `schema_version: 1` and add:
+Legacy tandem and long-john study projects retain `schema_version: 1` and add:
 
 ```json
 "special_frame": {
@@ -52,7 +71,7 @@ reference geometry. It also resolves material longtail projects. Normalizing and
 reopening a project validates and preserves the declaration. Old ordinary frame
 and assembly documents retain their serialization.
 
-The tandem and historical long-john study side view uses the resolved graph, including relocated
+The legacy tandem and long-john study side view uses the resolved graph, including relocated
 rear members for a tandem and the cargo extension for a long john. Reference
 frame dimensions remain visible but locked. Ordinary frame edits, attachment of
 ordinary components, ordinary workshop/sheets/DXF and generic frame CAD refuse

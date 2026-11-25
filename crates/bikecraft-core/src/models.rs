@@ -101,6 +101,8 @@ pub struct FrameSpec {
     pub longtail: Option<crate::longtail::Configuration>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub front_cargo: Option<FrontCargo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tandem_variant: Option<String>,
     pub source_id: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -162,6 +164,7 @@ impl Default for FrameSpec {
             topology: None,
             longtail: None,
             front_cargo: None,
+            tandem_variant: None,
             source_id: "nordest-albarda3".into(),
         }
     }
@@ -187,6 +190,17 @@ impl FrameSpec {
 
     pub fn validate(&self) -> CoreResult<()> {
         crate::longtail_project::validate(self)?;
+        if let Some(variant) = &self.tandem_variant {
+            if !matches!(
+                variant.as_str(),
+                "diamond" | "step-through" | "mixte" | "branched"
+            ) || self.longtail.is_some()
+                || self.front_cargo.is_some()
+                || self.topology.is_none()
+            {
+                return Err(CoreError::validation("Invalid tandem declaration"));
+            }
+        }
         if let Some(cargo) = &self.front_cargo {
             if !crate::front_cargo::is_family(&cargo.family)
                 || !matches!(
@@ -225,7 +239,10 @@ impl FrameSpec {
                     continue;
                 };
                 let Some(topology) = self.topology.as_ref().filter(|t| {
-                    t.omit_seat_tube || self.longtail.is_some() || self.front_cargo.is_some()
+                    t.omit_seat_tube
+                        || self.longtail.is_some()
+                        || self.front_cargo.is_some()
+                        || self.tandem_variant.is_some()
                 }) else {
                     return Err(CoreError::validation(format!(
                         "{role}: A stay start host requires a seat-tube-less topology"
@@ -242,7 +259,9 @@ impl FrameSpec {
                     "head_tube" | "bb_shell" => true,
                     "down_tube" => self.has_down_tube(),
                     "seat_tube" => {
-                        (self.longtail.is_some() || self.front_cargo.is_some())
+                        (self.longtail.is_some()
+                            || self.front_cargo.is_some()
+                            || self.tandem_variant.is_some())
                             && !topology.omit_seat_tube
                     }
                     id => topology.has_extra_tube(id),
@@ -264,7 +283,7 @@ impl FrameSpec {
             (
                 self.reach,
                 100.,
-                if self.front_cargo.is_some() {
+                if self.front_cargo.is_some() || self.tandem_variant.is_some() {
                     2400.
                 } else {
                     700.

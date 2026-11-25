@@ -1,8 +1,83 @@
 import {bindMessage, localizedOption} from "../i18n.js";
 import {measureField} from "./diagram.js";
 
+import {populateBendFields} from "../rear-triangle.js";
+
+function bendControls(context, side, family) {
+  const {content, rearTriangle, applyBends} = context;
+  const details = document.createElement("details");
+  details.className = "advanced-controls";
+  details.id = family + "-stay-bends";
+  const title = document.createElement("summary");
+  bindMessage(title, "rear.stay.bends");
+  const apply = document.createElement("button");
+  apply.type = "button";
+  bindMessage(apply, "rear.apply");
+  const error = document.createElement("p");
+  error.setAttribute("role", "alert");
+  const rows = document.createElement("div");
+  details.append(title, rows, apply, error);
+  content.append(details);
+  // Keep unfinished numeric edits when switching between the two sides.
+  const drafts = new Map();
+  let current, ready, activeDraft;
+  function sync() {
+    if (!current) return;
+    const role = side.value;
+    const bends = current.effective_geometry.rear_triangle?.stays[role].bends ?? [];
+    details.hidden = !bends.length;
+    const basis = JSON.stringify(bends);
+    let draft = drafts.get(role);
+    if (!draft || draft.basis !== basis) {
+      const groups = bends.map((bend, index) => {
+        const group = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        bindMessage(legend, "rear.stay.bend", {index:index+1});
+        const grid = document.createElement("div");
+        grid.className = "input-grid";
+        group.append(legend, grid);
+        return {group, fields:populateBendFields(grid, bend)};
+      });
+      draft = {basis, groups};
+      drafts.set(role, draft);
+    }
+    if (activeDraft !== draft) {
+      rows.replaceChildren(...draft.groups.map(row => row.group));
+      activeDraft = draft;
+      error.textContent = "";
+    }
+    const locked = !ready || current.constraints.frame_locked || current.constraints.locked_fields.includes("rear_triangle");
+    apply.disabled = locked;
+    for (const {group} of draft.groups) group.disabled = locked;
+  }
+  for (const event of ["input", "change"]) rows.addEventListener(event, e => e.stopPropagation());
+  apply.addEventListener("click", async () => {
+    const role = side.value;
+    const bends = structuredClone(current.effective_geometry.rear_triangle.stays[role].bends);
+    for (const [i,{fields}] of activeDraft.groups.entries()) {
+      for (const [key, field] of fields) {
+        if (!field.reportValidity()) return;
+        const v = field.valueAsNumber;
+        if (key !== "fraction") bends[i][key] = v;
+        else if (v !== bends[i].fraction * 100) bends[i].fraction = v / 100;
+      }
+    }
+    error.textContent = "";
+    await applyBends(role.replace("_", "stay_"), {set_bends:bends}, failure => {
+      error.textContent = rearTriangle.errorMessage(failure);
+    }, current.document);
+  });
+  side.addEventListener("change", sync);
+  return {
+    update(value, reset) { current = value; if (reset) drafts.clear(); sync(); },
+    setReady(value) { ready = value; sync(); },
+    sync,
+  };
+}
+
 // Both cards edit the same four-member rear-triangle transaction as the full editor.
-export function prepareStayCard({content, rearTriangle, applySection, advanced, refreshDiagrams}, family) {
+export function prepareStayCard(context, family) {
+  const {content, rearTriangle, applySection, advanced, refreshDiagrams} = context;
   const id = family + "-stay-";
   const grid = document.createElement("div");
   grid.className = "input-grid";
@@ -137,8 +212,10 @@ export function prepareStayCard({content, rearTriangle, applySection, advanced, 
       alert.hidden = true;
     }
   });
+  const bends = bendControls(context, side, family);
   return {
     update(result, reset) {
+      bends.update(result, reset);
       current = result;
       if (reset) {
         drafts.clear();
@@ -151,11 +228,12 @@ export function prepareStayCard({content, rearTriangle, applySection, advanced, 
     refreshLanguage() {
       if (clearance) rearTriangle.renderClearance(side.value, clearance);
     },
-    setReady(value) { ready = value; sync(); },
+    setReady(value) { ready = value; sync(); bends.setReady(value); },
     select(role) {
       if (role === family + "_left" || role === family + "_drive") side.value = role;
       if (clearance) rearTriangle.renderClearance(role, clearance);
       sync();
+      bends.sync();
       refreshDiagrams();
     },
   };

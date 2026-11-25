@@ -101,6 +101,7 @@ pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResul
             "topology",
             "longtail",
             "front_cargo",
+            "tandem_variant",
         ]
         .contains(&f)
     }) {

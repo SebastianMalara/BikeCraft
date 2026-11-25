@@ -574,6 +574,7 @@
           <div class="tabs" role="group" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views">
             <button class="with-icon" type="button" data-view="side" aria-pressed="true" disabled data-l10n="common.side"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-side"/></svg>Laterale</button>
             <button class="with-icon" type="button" data-view="top" aria-pressed="false" disabled data-l10n="common.rearPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi orizzontali</button>
+            <button class="with-icon" type="button" data-view="seat_plan" aria-pressed="false" disabled data-l10n="common.seatPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-top"/></svg>Piano foderi verticali</button>
             <button class="with-icon" type="button" data-view="cockpit" aria-pressed="false" disabled data-l10n="common.cockpitPlan"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cockpit"/></svg>Pianta cockpit</button>
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
@@ -629,8 +630,9 @@
           <span data-l10n="drawing.pointerHint">Alt + rotella: zoom · Alt + trascina: sposta</span>
           <span data-l10n="drawing.touchHint">Pizzica per lo zoom · Trascina con due dita per spostare</span>
         </p>
+        <small id="projected-stay-legend" hidden></small>
         <div id="drawing" role="group" aria-label="Vista del disegno" aria-describedby="drawing-gestures drawing-view-help" tabindex="0" data-l10n-aria-label="drawing.canvas"></div>
-        <section id="chain-plane-controls" aria-label="Foderi orizzontali" data-l10n-aria-label="frame.chainStays" hidden>
+        <section id="chain-plane-controls" aria-label="Viste del progetto" data-l10n-aria-label="drawing.views" hidden>
           <label><input type="checkbox" id="chain-bends-linked" checked> <span data-l10n="frame.mirrorBends">Rispecchia le pieghe sul fodero opposto</span></label>
           <button type="button" id="chain-plane-configure" data-l10n="rear.configure" hidden>Configura carro</button>
           <small id="chain-plane-projection" data-l10n="frame.projectedStays" hidden>Il percorso esce dal piano medio degli innesti. Lo sviluppo è tridimensionale.</small>
@@ -1282,12 +1284,13 @@
   <dialog id="power-unit-dialog" aria-labelledby="power-unit-title">
     <form>
       <h2 id="power-unit-title" data-l10n="power.title">Studio gruppo motore e batteria</h2>
+      <p data-l10n="special.catalog.power_unitHelp"></p>
       <p data-l10n="power.help">Il gruppo ruota attorno all’asse pedivelle. Il disegno mostra l’ingombro sul telaio di riferimento.</p>
-      <div class="input-grid">
+      <div id="power-unit-primary"><div class="input-grid">
         <label data-l10n="power.kind">Tipo di gruppo<select data-power-field="kind" disabled>
           <option value="mid_drive" data-l10n="power.mid">Motore centrale</option><option value="gearbox" data-l10n="power.gearbox">Gearbox</option><option value="motor_gearbox" data-l10n="power.motorGearbox">Motore con gearbox</option>
         </select></label>
-        <label data-l10n="power.rotation">Rotazione gruppo (°)<input data-power-field="rotation_deg" type="number" min="-90" max="90" step="any" required disabled></label>
+        <label data-l10n="power.rotation">Rotazione gruppo (°)<input data-power-field="rotation_deg" type="number" min="-90" max="90" step="any" required disabled></label></div>
       </div>
       <details class="advanced-controls">
         <summary data-l10n="power.housing">Corpo e uscita</summary>
@@ -1365,6 +1368,7 @@
   </dialog>
   <dialog id="beam-study-dialog" aria-labelledby="beam-study-title">
     <h2 id="beam-study-title" data-l10n="beam.title">Studio beam separato</h2>
+    <p data-l10n="special.catalog.beamHelp"></p>
     <p data-l10n="beam.help">Apri un documento beam esplicito. Il progetto corrente e la sua cronologia non cambiano.</p>
     <p id="beam-study-scope" data-l10n="beam.scope">Nessun piantone, reggisella, forcellino, ruota, giunto o saldatura standard è modellato. Non sono verificati supporto sella, montaggio o resistenza.</p>
     <label><span data-l10n="beam.file">Documento beam JSON</span><input id="beam-study-file" type="file" accept="application/json,.json"></label>
@@ -1395,7 +1399,7 @@
     <form>
       <h2 id="tandem-title" data-l10n="tandem.title">Studio tandem</h2>
       <p data-l10n="tandem.help">Il progetto aperto fornisce l’avantreno e il riferimento del carro. Qui puoi aggiungere e regolare la seconda postazione.</p>
-      <div id="tandem-layout" class="input-grid"></div>
+      <div id="tandem-primary"><div id="tandem-layout" class="input-grid"></div></div>
       <details class="advanced-controls">
         <summary data-l10n="tandem.fit">Selle e manubrio posteriore</summary>
         <div id="tandem-fit" class="input-grid"></div>
@@ -1465,14 +1469,15 @@
         <button id="longtail-use-project" type="button" data-l10n="longtail.useProject">Parti dal telaio aperto</button>
       </div>
       <p id="longtail-source" role="status"></p>
-      <fieldset>
-        <legend data-l10n="longtail.wheels">Ruote</legend>
+      <div id="longtail-primary"><div id="longtail-deck" class="input-grid"></div></div>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.wheels">Ruote</summary>
         <div id="longtail-wheels" class="input-grid"></div>
-      </fieldset>
-      <fieldset>
-        <legend data-l10n="longtail.deck">Piano posteriore</legend>
-        <div id="longtail-deck" class="input-grid"></div>
-      </fieldset>
+      </details>
+      <details class="advanced-controls">
+        <summary data-l10n="longtail.deck">Piano posteriore</summary>
+        <div id="longtail-deck-advanced" class="input-grid"></div>
+      </details>
       <details class="advanced-controls">
         <summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary>
         <div id="longtail-geometry" class="input-grid"></div>
@@ -1516,7 +1521,8 @@
   <dialog id="front-cargo-dialog" aria-labelledby="front-cargo-title">
     <form method="dialog"><h2 id="front-cargo-title"></h2>
       <div id="front-cargo-fields" class="front-cargo-form"></div>
-      <p data-l10n="cargo.cad"></p>
+      <div id="station-fields" class="front-cargo-form" hidden></div>
+      <p id="launch-cargo-cad" data-l10n="cargo.cad"></p>
       <p id="front-cargo-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions"><button type="submit" id="front-cargo-apply" data-l10n="special.catalog.apply"></button>
       <button type="button" id="front-cargo-cancel" data-l10n="common.cancel"></button></div>
@@ -1526,8 +1532,8 @@
     <form>
       <h2 id="bakfiets-title" data-l10n="bakfiets.title">Studio cargo a passo lungo</h2>
       <p data-l10n="bakfiets.help">Usa il telaio aperto come riferimento per il carro e l’asse centrale. Questo studio ha una ruota anteriore e uno sterzo propri.</p>
-      <label data-l10n="bakfiets.angle">Angolo manubrio (°)<input id="bakfiets-angle" type="number" min="-70" max="70" step="any" value="0" required></label>
-      <div id="bakfiets-geometry" class="input-grid"></div>
+      <div id="bakfiets-primary"><label data-l10n="bakfiets.angle">Angolo manubrio (°)<input id="bakfiets-angle" type="number" min="-70" max="70" step="any" value="0" required></label>
+      <div id="bakfiets-geometry" class="input-grid"></div></div>
       <details id="bakfiets-details" class="advanced-controls">
         <summary data-l10n="bakfiets.details">Forcella, tirante e cassone</summary>
         <div id="bakfiets-details-grid" class="input-grid"></div>
@@ -1941,14 +1947,7 @@
           <div id="bike-wizard-wheels" class="wizard-choices wizard-inline"></div>
           <p data-l10n="bikeWizard.miniveloNote">Geometria dedicata a ogni ruota, verificata con pedivelle da 170 mm e pedali da 90 × 90 × 18 mm per un giro completo, con almeno 50 mm di luce da terra. Verifica componenti reali e inclinazione dopo le modifiche. Telaio rigido, non pieghevole.</p>
         </fieldset>
-        <section id="bike-wizard-longtail" hidden aria-labelledby="bike-wizard-longtail-title">
-          <h3 id="bike-wizard-longtail-title" data-l10n="bikeWizard.longtail.title">Longtail del progetto</h3>
-          <p data-l10n="bikeWizard.longtail.scope">Il progetto conserva il piano posteriore e i tubi di supporto nominali. Nessuna verifica strutturale.</p>
-          <fieldset><legend data-l10n="longtail.wheels">Ruote</legend><div class="input-grid" data-longtail-wheels></div></fieldset>
-          <fieldset><legend data-l10n="longtail.deck">Piano posteriore</legend><div class="input-grid" data-longtail-deck></div></fieldset>
-          <details><summary data-l10n="longtail.geometry">Geometria del telaio di studio</summary><div class="input-grid" data-longtail-geometry></div></details>
-          <details><summary data-l10n="longtail.load">Inviluppo di carico (facoltativo)</summary><div class="input-grid" data-longtail-load></div></details>
-        </section>
+        <section id="bike-wizard-station" class="front-cargo-form" hidden></section>
         <section id="bike-wizard-cargo" class="front-cargo-form" hidden></section>
         <p id="bike-wizard-special" class="wizard-note" hidden></p>
         <label for="bike-wizard-name" data-l10n="project.name">Nome del progetto</label>
@@ -2532,7 +2531,7 @@
       <button id="sheet-pdf-add-current" type="button" disabled data-l10n="sheet.addCurrent">Aggiungi la tavola corrente</button>
       <label for="sheet-pdf-view" data-l10n="sheet.importView">Vista dei progetti aggiunti</label>
       <select id="sheet-pdf-view">
-        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
+        <option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="seat_plan" data-l10n="common.seatPlan">Piano foderi verticali</option><option value="cockpit" data-l10n="common.cockpitPlan">Pianta cockpit</option>
       </select>
       <label for="sheet-pdf-files" data-l10n="sheet.addFiles">Aggiungi progetti JSON</label>
       <input id="sheet-pdf-files" type="file" accept=".json,application/json" multiple>
@@ -2859,7 +2858,7 @@
     <form>
       <h2 id="preferences-heading" data-l10n="preferences.title">Preferenze di Studio</h2>
       <p data-l10n="preferences.scope">Si applicano a questo browser. Il file della bici rimane uguale.</p>
-      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option></select></label>
+      <label data-l10n="preferences.startView">Vista all’avvio<select id="preferences-start-view"><option value="side" data-l10n="common.side">Laterale</option><option value="top" data-l10n="common.rearPlan">Piano foderi orizzontali</option><option value="seat_plan" data-l10n="common.seatPlan">Piano foderi verticali</option></select></label>
       <label data-l10n="preferences.uiLanguage">Lingua dell’interfaccia<select id="preferences-ui-language"><option value="it" lang="it">Italiano</option><option value="en" lang="en">English</option><option value="de" lang="de">Deutsch</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="pt" lang="pt-PT">Português (Portugal)</option></select></label>
       <p data-l10n="preferences.languageHelp">Scegli la lingua di Studio. Il cartiglio ha un’impostazione separata.</p>
       <label class="choice" data-l10n="preferences.canvasGrid"><input id="preferences-canvas-grid" type="checkbox"> Griglia nel disegno di lavoro</label>

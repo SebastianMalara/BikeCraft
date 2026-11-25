@@ -1,5 +1,12 @@
 // French interface copy. Keys and placeholders follow messages.js.
 export const french = {
+  "special.launch.tandem": "Deux postes reliés par le tube entre les pédaliers.",
+  "special.launch.longtail": "Plateau arrière sur haubans, avec largeur en vue de dessus.",
+  "special.launch.invalid": "Vérifiez les cotes et le dégagement de la roue.",
+  "special.catalog.seatless": "Sans tube de selle",
+  "special.catalog.seatlessHelp": "Étude à supports explicites. Le document définit le support de selle et les liaisons arrière.",
+  "special.catalog.free_graph": "Graphe libre",
+  "special.catalog.free_graphHelp": "Étude de nœuds et tubes via CLI ou MCP. Les axes de roues et la pose au sol sont facultatifs.",
   "cargo.family.long_john": "Biporteur à plateau bas",
   "cargo.family.wheel_deck": "Cargo à plateau sur roue avant",
   "cargo.help.long_john": "Plateau entre le cycliste et la roue avant, biellette sous la poutre.",
@@ -176,6 +183,10 @@ export const french = {
   "common.undo": "Annuler",
   "common.redo": "Rétablir",
   "common.side": "Vue latérale",
+  "common.seatPlan": "Plan des haubans",
+  "frame.projectedChain": "Tubes clairs · Bases projetées",
+  "frame.projectedSeat": "Tubes clairs · Haubans projetés",
+  "frame.rearBrake": "Frein arrière",
   "common.rearPlan": "Plan des bases",
   "common.cockpitPlan": "Vue en plan du poste de pilotage",
   "common.sideOnly": "Disponible en vue latérale",

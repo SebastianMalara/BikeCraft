@@ -92,6 +92,7 @@ class FrameSpec(StrictModel):
     seat_sleeve_lower: SeatSleeve | None = Field(default=None, exclude_if=lambda v: v is None)
     rear_triangle: RearTriangle | None = Field(default=None, exclude_if=lambda v: v is None)
     topology: FrameTopology | None = Field(default=None, exclude_if=lambda v: v is None)
+    tandem_variant: Literal["diamond","step-through","mixte","branched"] | None = Field(default=None, exclude_if=lambda v: v is None)
     front_cargo: FrontCargo | None = Field(default=None, exclude_if=lambda v: v is None)
     longtail: LongtailConfiguration | None = Field(default=None, exclude_if=lambda v: v is None)
     source_id: str = "nordest-albarda3"
@@ -114,7 +115,9 @@ class FrameSpec(StrictModel):
 
     @model_validator(mode="after")
     def physical(self):
-        if self.front_cargo is None and self.reach >= 700 or self.front_cargo and self.longtail:
+        if ((not self.tandem_variant and not self.front_cargo and self.reach >= 700) or
+                sum(bool(v) for v in (self.longtail,self.tandem_variant,self.front_cargo)) > 1 or
+                (self.tandem_variant and self.topology is None)):
             raise ValueError("Invalid frame family or reach")
         if self.bb_bore is not None and self.bb_bore >= self.bb_od:
             raise ValueError("BB bore must be below shell OD")
@@ -133,13 +136,13 @@ class FrameSpec(StrictModel):
             host = stay.start_host
             if host is None:
                 continue
-            topology = self.topology if self.topology and (self.topology.omit_seat_tube or self.longtail or self.front_cargo) else None
+            topology = self.topology if self.topology and (self.topology.omit_seat_tube or self.longtail or self.front_cargo or self.tandem_variant) else None
             if topology is None:
                 raise ValueError(f"{role}: A stay start host requires a seat-tube-less topology")
             if (host.tube.startswith('rear_') and host.tube != 'rear_axle') or (topology.has_extra_tube(host.tube) and topology.depends_on_rear(host.tube)):
                 raise ValueError(f"{role}: A stay start host cannot depend on a declared rear stay")
             if not (host.tube in ('head_tube', 'bb_shell') or (host.tube == 'down_tube' and self.has_down_tube())
-                    or (host.tube == 'seat_tube' and (self.longtail or self.front_cargo) and not topology.omit_seat_tube)
+                    or (host.tube == 'seat_tube' and (self.longtail or self.front_cargo or self.tandem_variant) and not topology.omit_seat_tube)
                     or topology.has_extra_tube(host.tube)):
                 raise ValueError(f"{role}: Stay start host must be head_tube, bb_shell, down_tube or a declared extra tube")
         if 'seat_joint_inset' not in self.model_fields_set and 'seat_tube' in self.tube_overrides:
