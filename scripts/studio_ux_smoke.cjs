@@ -3298,11 +3298,13 @@ async function exerciseProjectArchive(page) {
   assert.equal(await archive.locator(':focus').getAttribute('id'),'archive-query');
   await save.press('Enter');
   await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  await page.locator('#archive-save:enabled').waitFor();
   await page.locator('#project-state').waitFor({state:'hidden'});
   const rows = archive.getByRole('listitem').filter({hasText:name});
   assert.equal(await rows.count(),1);
   await save.press('Enter');
   await status.filter({hasText:'già archiviata'}).waitFor();
+  await page.locator('#archive-save:enabled').waitFor();
   assert.equal(await rows.count(),1);
   const [file] = await Promise.all([page.waitForEvent('download'),
     rows.getByRole('button',{name:/^Scarica JSON/}).press('Enter')]);
@@ -3319,6 +3321,7 @@ async function exerciseProjectArchive(page) {
   await open();
   await save.press('Enter');
   await status.filter({hasText:'Revisione archiviata.'}).waitFor();
+  await page.locator('#archive-save:enabled').waitFor();
   assert.equal(await rows.count(),2);
   const compare = rows.getByRole('button',{name:new RegExp('^Confronta.*' + reference)});
   await page.route('**/api/archive/get', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
