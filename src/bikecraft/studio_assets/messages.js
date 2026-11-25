@@ -172,6 +172,7 @@ export const messages = {
   "common.side": {"it": "Laterale", "en": "Side view"},
   "common.rearPlan": {"it": "Pianta carro", "en": "Rear triangle plan"},
   "common.cockpitPlan": {"it": "Pianta cockpit", "en": "Cockpit plan"},
+  "drawing.more": {"it": "Altro", "en": "More"},
   "common.sideOnly": {"it": "Disponibile nella vista laterale", "en": "Available in the side view"},
   "core.loading": {"it": "Caricamento del motore di calcolo…", "en": "Loading the calculation engine…"},
   "core.recovery": {"it": "{reason} Seleziona Riprova per riavviare il calcolo.", "en": "{reason} Select Retry to restart the calculation."},

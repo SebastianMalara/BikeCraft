@@ -178,6 +178,7 @@ export const french = {
   "common.side": "Vue latérale",
   "common.rearPlan": "Vue en plan du triangle arrière",
   "common.cockpitPlan": "Vue en plan du poste de pilotage",
+  "drawing.more": "Plus",
   "common.sideOnly": "Disponible en vue latérale",
   "core.loading": "Chargement du moteur de calcul…",
   "core.recovery": "{reason} Sélectionner Réessayer pour relancer le calcul.",

@@ -578,14 +578,17 @@
             <button id="open-rider-view" type="button" aria-controls="panel-rider" disabled data-l10n="rider.view">Ciclista</button>
           </div>
           <div class="actions board-actions">
-            <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
             <button id="open-annotations" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.annotations">Quote e note</button>
             <button id="open-comparison" type="button" title="Disponibile nella vista laterale" disabled data-l10n-title="common.sideOnly" data-l10n="drawing.compare">Confronta</button>
-            <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
-            <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
-            <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
             <button id="open-sheet" type="button" disabled data-l10n="drawing.sheet">Tavola in scala</button>
             <button id="open-drawing-export" class="with-icon" type="button" disabled data-l10n="drawing.export"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-export"/></svg>Esporta disegno</button>
+            <button id="view-more" type="button" popovertarget="view-more-actions" data-l10n="drawing.more">Altro</button>
+            <div id="view-more-actions" popover role="group" aria-labelledby="view-more">
+              <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
+              <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
+              <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
+              <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
+            </div>
           </div>
         </div>
         <p id="detached-status" role="status" aria-live="polite"></p>

@@ -911,6 +911,26 @@ const clearInvalidControls = () => {
   }
 };
 $("#focus-drawing").addEventListener("click", () => drawing.focus());
+const moreViews = $("#view-more-actions");
+const moreViewsButton = $("#view-more");
+function positionViewActions() {
+  if (!moreViews.matches(":popover-open")) return;
+  const anchor = moreViewsButton.getBoundingClientRect();
+  const left = Math.min(anchor.right - moreViews.offsetWidth, innerWidth - moreViews.offsetWidth - 8);
+  moreViews.style.left = Math.max(8, left) + "px";
+  const top = anchor.bottom + 4;
+  moreViews.style.top = Math.max(8, top + moreViews.offsetHeight <= innerHeight - 8
+    ? top : anchor.top - moreViews.offsetHeight - 4) + "px";
+}
+moreViews.addEventListener("toggle", positionViewActions);
+window.addEventListener("resize", positionViewActions);
+window.addEventListener("scroll", positionViewActions, {passive: true});
+// The dialog or editor takes focus from its visible launcher and can return it there.
+moreViews.addEventListener("click", event => {
+  if (!event.target.closest("button")) return;
+  moreViews.hidePopover();
+  moreViewsButton.focus({preventScroll: true});
+}, true);
 $("#resume-editor").addEventListener("click", () => {
   if (lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled")) {
     revealControl(lastEditorControl, true);

@@ -178,6 +178,7 @@ export const german = {
   "common.side": "Seitenansicht",
   "common.rearPlan": "Draufsicht Hinterbau",
   "common.cockpitPlan": "Draufsicht Cockpit",
+  "drawing.more": "Mehr",
   "common.sideOnly": "In der Seitenansicht verfügbar",
   "core.loading": "Berechnungsmodul wird geladen…",
   "core.recovery": "{reason} Wählen Sie „Erneut versuchen“, um die Berechnung neu zu starten.",

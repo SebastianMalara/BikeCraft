@@ -31,6 +31,20 @@ function readStored() {
 }
 
 export function bindPalettes({dock}) {
+  const strip = dock.closest(".inspector");
+  const toolbar = document.querySelector(".board-header");
+  function updateFloor() {
+    const edge = (wide.matches ? toolbar : strip).getBoundingClientRect().bottom;
+    dock.style.setProperty("--palette-floor", Math.max(margin, edge + margin) + "px");
+  }
+  // A project message, a translated label or the Online banner can move the strip without resizing it.
+  const headerResize = new ResizeObserver(updateFloor);
+  for (const element of [document.body, ...document.querySelectorAll("main > *, .topbar"), strip, toolbar]) {
+    headerResize.observe(element);
+  }
+  window.addEventListener("scroll", updateFloor, {passive: true});
+  window.addEventListener("resize", updateFloor);
+  updateFloor();
   const stored = readStored();
   const positions = stored.positions; // moved by the user; the rest follow the cascade
   const palettes = new Map(); // id -> panel
@@ -86,16 +100,15 @@ export function bindPalettes({dock}) {
   function place(panel, position) {
     const {x, y} = clamp(panel, position.x, position.y);
     panel.style.left = x + "px";
-    panel.style.top = y + "px";
+    panel.style.setProperty("--palette-y", y + "px");
     panel.style.right = "auto";
-    // The panel never extends past the viewport, so its body scrolls instead of leaving the screen.
-    panel.style.maxHeight = Math.max(160, window.innerHeight - y - margin) + "px";
     stored.placed.set(panel.id, {x, y});
     return {x, y};
   }
 
   function clearPlacement(panel) {
-    for (const property of ["left", "top", "right", "maxHeight"]) panel.style[property] = "";
+    panel.style.removeProperty("--palette-y");
+    for (const property of ["left", "right"]) panel.style[property] = "";
   }
 
   // The default place is the CSS anchor beside the dock; later palettes step down and left from it.
@@ -103,9 +116,7 @@ export function bindPalettes({dock}) {
     clearPlacement(panel);
     const box = panel.getBoundingClientRect();
     const others = openPanels().filter(other => other !== panel).length % cascadeSlots;
-    const belowDock = dock.getBoundingClientRect().bottom + margin;
-    const top = Math.max(box.top, Math.min(belowDock, window.innerHeight * .36));
-    return {x: box.left - others * cascadeStep, y: top + others * cascadeStep};
+    return {x: box.left - others * cascadeStep, y: box.top + others * cascadeStep};
   }
 
   function layout() {
@@ -196,7 +207,7 @@ export function bindPalettes({dock}) {
   };
 
   function move(panel, dx, dy) {
-    const from = positions.get(panel.id) ?? current(panel);
+    const from = current(panel);
     save(panel, place(panel, {x: from.x + dx, y: from.y + dy}));
     announce(panel, "panel.moved");
   }

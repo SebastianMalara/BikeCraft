@@ -178,6 +178,7 @@ export const portuguese = {
   "common.side": "Vista lateral",
   "common.rearPlan": "Vista superior do triângulo traseiro",
   "common.cockpitPlan": "Vista superior do guiador",
+  "drawing.more": "Mais",
   "common.sideOnly": "Disponível na vista lateral",
   "core.loading": "A carregar o motor de cálculo…",
   "core.recovery": "{reason} Selecione Tentar novamente para reiniciar o cálculo.",

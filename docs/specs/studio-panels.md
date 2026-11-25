@@ -778,7 +778,7 @@ Le lettere delle quattro schede Telaio corrispondono a un assieme mixte con carr
 
 **Corone e pacco pignoni** apre l’editor nella stessa scheda mobile. Il telaio nudo offre **Aggiungi trasmissione**. Nell’assieme montato, A e B collegano lo schema alle linee catena degli elementi attivi. Le griglie scorrono orizzontalmente al loro interno. Preset e rimozione sono in **Avanzate** della singola griglia. La scheda usa la stessa larghezza delle altre e si richiude con Esc o dall’intestazione.
 
-Sotto il disegno restano la didascalia, le quote principali e le quote a terra. Il selettore del riferimento della linea catena e la relativa sovrapposizione sono in questa scheda, in vista **Pianta carro**. La tabella rapporti rimane accanto alla marcia attiva. I richiami a UCI e inclinazione sono nella barra delle viste e aprono i rispettivi dialoghi. I risultati 3D con i file scaricabili seguono la tavola quando disponibili.
+Sotto il disegno restano la didascalia, le quote principali e le quote a terra. Il selettore del riferimento della linea catena e la relativa sovrapposizione sono in questa scheda, in vista **Pianta carro**. La tabella rapporti rimane accanto alla marcia attiva. I richiami a UCI e inclinazione sono in **Altro** nella barra delle viste e aprono i rispettivi dialoghi. I risultati 3D con i file scaricabili seguono la tavola quando disponibili.
 
 **Passaggio cavi e tubi** si apre in **Borracce e accessori** anche dai richiami in Tubi, Freni e Trasmissione. Guide e percorsi mantengono i dialoghi con le proprie bozze. Masse, carichi, distinta e lavorazioni conservano gli ingressi nelle rispettive schede.
 
