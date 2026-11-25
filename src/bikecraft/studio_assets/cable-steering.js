@@ -13,6 +13,8 @@ export function bindCableSteering({entry, dialog, unavailable, current, request,
     const hasPoints = available(current());
     entry.disabled = !ready || !hasPoints;
     unavailable.hidden = hasPoints;
+    if (hasPoints) entry.removeAttribute("aria-describedby");
+    else entry.setAttribute("aria-describedby", unavailable.id);
     run.disabled = busy || !ready;
   };
   function clear(message = "") {

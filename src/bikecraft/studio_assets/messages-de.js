@@ -3960,7 +3960,7 @@ export const german = {
   "driveGrid.dimensions": "Studienmaße der aktiven Teile",
   "driveGrid.dimensionsHelp": "Kettenlinie, Dicke, Außenhülle und Schrauben des aktiven Kettenblatts und Ritzels. Zähnezahlen ändern sich nur in den Rastern.",
   "driveGrid.more": "Kurbeln, Umwerfer, Pedale und weitere Einstellungen",
-  "driveGrid.missing": "Der Antrieb wird unter der Zeichnung eingerichtet. Füge ihn dort hinzu, um Kurbeln, Pedale und Schaltwerke zu sehen.",
+  "driveGrid.missing": "Öffne Kettenblätter und Kassette, um einen Antrieb hinzuzufügen.",
   "driveGrid.rowLegend": "Aktives {part} · {count} Zähne",
   "driveGrid.scrollLeft": "Raster nach links scrollen",
   "driveGrid.scrollRight": "Raster nach rechts scrollen",

@@ -47,7 +47,7 @@ const chip = (page, key, teeth) => bar(page, key).locator(`.drive-chip[data-teet
 
 // Scroll the fixed ruler (as a person would) only when `teeth` is out of view, then return its viewport centre.
 async function cell(page, key, teeth) {
-  await bar(page, key).evaluate((node) => node.scrollIntoView({block: 'center'}));
+  await bar(page, key).evaluate((node) => node.querySelector('.drive-track').scrollIntoView({block: 'center'}));
   return page.evaluate(([name, count, cellWidth, pad, min]) => {
     const track = document.querySelector(`[data-drive-bar="${name}"] .drive-track`);
     const centre = pad + (count - min) * cellWidth + cellWidth / 2;
@@ -60,7 +60,7 @@ async function cell(page, key, teeth) {
 }
 
 async function centre(locator) {
-  await locator.evaluate((node) => node.closest('[data-drive-bar]').scrollIntoView({block: 'center'}));
+  await locator.evaluate((node) => node.closest('[data-drive-bar]').querySelector('.drive-track').scrollIntoView({block: 'center'}));
   const box = await locator.boundingBox();
   return {x: box.x + box.width / 2, y: box.y + box.height / 2};
 }
@@ -105,31 +105,45 @@ async function witness(page, mode) {
   const status = page.locator('[data-drive-status]');
   const shot = async (name) => {
     const file = path.join(artifacts, `drivetrain-grid-${name}-${mode}.png`);
-    if (mode !== 'zoom') return page.locator('#drive-grid').screenshot({path: file, animations: 'disabled'});
-    // Element screenshots ignore the browser zoom factor; capture the real 200% viewport instead.
-    await bar(page, 'chainrings').evaluate((node) => node.scrollIntoView({block: 'center'}));
-    await page.waitForTimeout(300);
+    if (mode !== 'zoom') return page.screenshot({path: file, animations: 'disabled'});
+    // Preserve the current scroll position and capture the real 200% viewport at high resolution.
     const session = await page.context().newCDPSession(page);
     const {data} = await session.send('Page.captureScreenshot', {format: 'png'});
     await session.detach();
     return fs.writeFileSync(file, Buffer.from(data, 'base64'));
   };
 
+  await shot('start');
+  const banner = page.locator('#static-demo-banner');
+  if (await banner.isVisible()) await banner.locator('button').press('Enter');
+  await page.locator('#panel-drivetrain > summary').press('Enter');
+  await shot('card');
+  await page.locator('#drive-grid > summary').press('Space');
+  await page.locator('#attach-drivetrain:visible').waitFor();
+  const placement = await page.locator('#panel-drivetrain').evaluate(panel => {
+    const box = panel.getBoundingClientRect();
+    const drawing = document.querySelector('#drawing');
+    const rect = drawing.getBoundingClientRect();
+    const mobile = innerWidth <= 760;
+    const right = Math.min(rect.right, mobile ? innerWidth : box.left);
+    const bottom = Math.min(rect.bottom, mobile ? box.top : innerHeight);
+    const top = Math.max(0,rect.top);
+    return {width:box.width, visible:bottom-top, hit:drawing.contains(document.elementFromPoint(
+      (rect.left + right)/2, (top + bottom)/2))};
+  });
+  assert.ok(placement.width <= 420 && placement.visible > 100 && placement.hit, JSON.stringify(placement));
+  await shot('add');
   // Mounting uses the generic default; both bars are populated from the document.
   let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));
   assert.deepEqual(rings(doc), [40, 24]);
   assert.equal(doc.drivetrain.cassette.length, 10);
   const original = doc;
 
-  // The sidebar no longer edits tooth counts, the active gear, or the parts list.
-  const sidebar = await page.evaluate(() => ({
-    buttons: [...document.querySelectorAll('#panel-drivetrain button')].map((button) => button.textContent.trim()),
-    editors: document.querySelectorAll('#panel-drivetrain .drive-bar, #panel-drivetrain [data-add-drivetrain], #panel-drivetrain [id^="drivetrain-chainrings"], #panel-drivetrain [id^="drivetrain-cassette"], #panel-drivetrain #drivetrain-selected_chainring, #panel-drivetrain #drivetrain-selected_cog').length,
-  }));
-  assert.equal(sidebar.editors, 0);
-  assert.equal(sidebar.buttons.some((label) => /Aggiungi (corona|pignone|trasmissione)|Rimuovi (corona|pignone)|Guarnitura|Cassetta/.test(label)), false, sidebar.buttons.join('|'));
-  assert.equal(await page.locator('#drive-grid [data-drive-bar]').count(), 2);
+  assert.equal(await page.locator('#panel-drivetrain[open] #drive-grid[open] [data-drive-bar]').count(), 2);
+  assert.equal(await page.locator('.board #drive-grid').count(), 0);
+  await shot('mounted');
 
+  for (const key of ['chainrings', 'cassette']) await bar(page, key).locator('details > summary').press('Enter');
   // Fixed scale: a part's cell does not move when other parts come and go.
   const left40 = await chip(page, 'chainrings', 40).evaluate((node) => node.style.left);
   const rulerWidth = await bar(page, 'chainrings').locator('.drive-ruler').evaluate((node) => node.style.width);
@@ -209,6 +223,7 @@ async function witness(page, mode) {
   doc = await changed(page, () => page.keyboard.press('Control+z'));
   assert.deepEqual(rings(doc), [50, 43]);
   await focusedChip(43);
+  await shot('undo');
   doc = await changed(page, () => page.keyboard.press('Control+Shift+z'));
   assert.deepEqual(rings(doc), [50, 38]);
   await focusedChip(38);
@@ -281,7 +296,7 @@ async function witness(page, mode) {
   assert.deepEqual(cogs(doc), [11, 13, 15, 17, 19]);
   await shot('cassette');
 
-  // Presets are separate per bar, reachable without opening anything, and editable afterwards.
+  // Each bar has its own presets under Advanced.
   doc = await changed(page, () => bar(page, 'chainrings').getByRole('button', {name: /2× 50\/34/}).click());
   assert.deepEqual(rings(doc), [50, 34]);
   doc = await changed(page, () => bar(page, 'cassette').getByRole('button', {name: /11–42 gravel/}).click());
@@ -302,7 +317,7 @@ async function witness(page, mode) {
   assert.match(await page.locator('[data-drive-ratio]').innerText(), /32 \/ 13/);
   assert.equal(await page.locator('#drivetrain-gears').count(), 1);
 
-  // Study dimensions of the active parts live with the grids, not in the sidebar.
+  // Study dimensions follow the selected elements in the card.
   await page.locator('.drive-dimensions > summary').press('Enter');
   const line = page.locator('#drivetrain-chainrings-1-chainline_mm');
   assert.equal(await line.isVisible(), true);
@@ -326,6 +341,7 @@ async function witness(page, mode) {
   assert.deepEqual(rings(await page.evaluate(() => window.__grid.document)), [40, 24]);
   doc = await changed(page, () => page.locator('#file').setInputFiles({name: 'bike.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved))}));
   assert.deepEqual(doc, saved);
+  await shot('reopened');
   assert.match(await page.locator('#drivetrain-chainrings fieldset:not([hidden]) legend').textContent(), /32 denti/, 'Reopen with the same row count updates the legend');
   assert.deepEqual(await chips(page, 'chainrings').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.teeth))), [32, 50]);
 
@@ -364,21 +380,26 @@ async function witness(page, mode) {
   assert.ok(await page.locator('#drive-grid').evaluate((node) => node.scrollWidth <= node.clientWidth), 'grid section overflows');
   // The tracks scroll inside themselves and are reachable from the keyboard.
   assert.equal(await bar(page, 'chainrings').locator('.drive-track').getAttribute('tabindex'), '0');
-  // The advanced entry point opens the sidebar for crank, pedals and derailleurs only.
+  // Return to the crank settings, then close the card from the keyboard.
   await page.locator('[data-drive-more]').press('Enter');
   assert.equal(await page.locator('#panel-drivetrain').getAttribute('open'), '');
-  assert.equal(await page.locator('#drivetrain-panel').evaluate((node) => node === document.activeElement), true);
+  assert.equal(await page.locator('#drivetrain-crank_length_mm:focus').count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#panel-drivetrain:not([open]) > summary:focus').count(), 1);
+  await shot('closed');
 }
 
 (async () => {
   fs.mkdirSync(artifacts, {recursive: true});
-  for (const mode of (process.env.GRID_MODES || "desktop,mobile,zoom").split(",")) {
+  const modes = (process.env.GRID_MODES || "desktop,mobile,zoom").split(",");
+  for (const mode of modes) {
     const zoom = mode === 'zoom';
     const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-grid-')) : null;
     const browser = zoom ? null : await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
     const context = zoom
-      ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null, args: ['--window-size=1440,1000']})
-      : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1100, height: 844}, hasTouch: mode === 'mobile'});
+      ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null,
+          args: ['--window-size=1440,1000', '--force-device-scale-factor=2']})
+      : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1366, height: mode === 'mobile' ? 844 : 768}, deviceScaleFactor: mode === 'mobile' ? 5 : 2, hasTouch: mode === 'mobile'});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
       if (zoom) {
@@ -395,7 +416,7 @@ async function witness(page, mode) {
       page.on('dialog', (dialog) => dialog.accept()); // Opening a file over unsaved edits asks before discarding.
       await page.goto(base);
       await page.waitForFunction(() => window.__grid && !document.querySelector('#save').disabled);
-      if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 2]);
+      if (zoom) assert.deepEqual(await page.evaluate(() => [innerWidth, devicePixelRatio]), [720, 4]);
       await witness(page, mode);
       assert.deepEqual(errors, []);
     } finally {
@@ -404,5 +425,5 @@ async function witness(page, mode) {
       if (profile) fs.rmSync(profile, {recursive: true, force: true});
     }
   }
-  console.log('Drivetrain grids passed on desktop, 390 px touch and Chrome 200%.');
+  console.log('Drivetrain grids passed (' + modes.join(', ') + ').');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

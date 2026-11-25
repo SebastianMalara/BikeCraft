@@ -122,6 +122,11 @@ export function bindRiderProfile({root, current, save}) {
     for (const input of [...Object.values(body.inputs), get("provenance"), get("posture")]) input.disabled = !editable;
     get("save").disabled = !editable || !dirty;
     get("revert").disabled = !editable || !dirty;
+    get("changes-hint").hidden = dirty;
+    for (const button of [get("save"), get("revert")]) {
+      if (dirty) button.removeAttribute("aria-describedby");
+      else button.setAttribute("aria-describedby", "rider-profile-changes-hint");
+    }
   }
   function load() {
     const documentState = current();

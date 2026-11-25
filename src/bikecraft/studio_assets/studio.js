@@ -330,9 +330,7 @@ const steering = bindSteering({
       openInspector("panel-rider");
       pedalFit.select("left");
     } else {
-      openInspector("panel-drivetrain");
-      attachDrivetrain.scrollIntoView({block: "nearest"});
-      attachDrivetrain.focus();
+      openDriveGrid();
     }
   },
 });
@@ -599,9 +597,7 @@ const lean = bindLean({
     }
   },
   openDrivetrain: () => {
-    openInspector("panel-drivetrain");
-    attachDrivetrain.scrollIntoView({block: "nearest"});
-    attachDrivetrain.focus();
+    openDriveGrid();
   },
 });
 const seatingInspector = inspectorPanels.get("panel-seating").content;
@@ -1054,10 +1050,19 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
+function openDriveGrid(part = "chainrings") {
+  openInspector("panel-drivetrain");
+  $("#drive-grid").open = true;
+  if (documentState?.drivetrain) driveGrid.focusBar(part);
+  else driveGrid.focusAttach();
+}
 const driveGrid = bindDrivetrainGrid({
   root: $("#drive-grid"),
   commit: (changes) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}),
-  advanced: () => { openInspector("panel-drivetrain"); $("#drivetrain-panel").focus(); },
+  advanced: () => {
+    $("#drive-grid").open = false;
+    revealControl($("#drivetrain-crank_length_mm"), true);
+  },
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
@@ -2090,7 +2095,7 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (!reveal) return;
   if (component === "crankset" || component === "cassette") {
-    driveGrid.focusBar(component === "crankset" ? "chainrings" : "cassette");
+    openDriveGrid(component === "crankset" ? "chainrings" : "cassette");
     return;
   }
   openInspector("panel-drivetrain");
@@ -2642,6 +2647,8 @@ for (const position of ["front", "rear"]) {
   select.addEventListener("click", () => {
     selectedWheel = position;
     applyWheelView();
+    const first = documentState?.wheels ? wheelInputs[position].rim_bsd_mm : inputs.get(position + "_bsd");
+    first.focus();
   });
   wheelPanel.append(select);
 }
@@ -3104,15 +3111,6 @@ for (const [ids, canonical] of [[["panel-fork", "panel-stem", "panel-headset"], 
   }
 }
 $("#drivetrain-advanced").append($("#drivetrain-details > p[data-l10n='drive.intro']"));
-const gridEntry = document.createElement("button");
-gridEntry.type = "button";
-bindMessage(gridEntry, "mounted.driveGrid");
-gridEntry.addEventListener("click", () => {
-  palettes.close(inspectorPanels.get("panel-drivetrain").panel);
-  if (documentState.drivetrain) driveGrid.focusBar("chainrings");
-  else driveGrid.focusAttach();
-});
-drivetrainPanel.prepend(gridEntry);
 const panelControllers = new Map();
 for (const panel of panels) {
   const controller = panel.prepare?.({
@@ -3588,7 +3586,9 @@ function syncControls() {
     link.hidden = canonical.hidden;
     link.disabled = canonical.disabled;
   }
-  attachDrivetrain.disabled = !ready || appliedSpecial;
+  $("#drive-attach-reason").hidden = !appliedSpecial;
+  if (appliedSpecial) attachDrivetrain.setAttribute("aria-describedby", "drive-attach-reason");
+  else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
@@ -4201,6 +4201,7 @@ function recordEdit(document) {
 async function restoreHistory(from, to, message, trigger) {
   const target = from.at(-1);
   const active = document.activeElement;
+  if (!trigger) driveGrid.rememberFocus(active);
   const reviewHadFocus = !trigger && (active === reviewProjectChecks || projectChecks.contains(active));
   replacing++;
   syncControls();
@@ -4533,7 +4534,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest(".drive-place, #plan-chainline, #rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === handlebarType || event.target === forkType) syncDiagrams(handlebarType.value);
@@ -4552,7 +4553,7 @@ function onFieldInput(event) {
   }
 }
 fields.addEventListener("input", onFieldInput);
-driveDimensions.addEventListener("input", onFieldInput);
+
 drawing.addEventListener("click", event => {
   const load = event.target.closest("[data-cargo]");
   if (load) {
