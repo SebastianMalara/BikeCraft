@@ -7,7 +7,7 @@ export function bindTubeBend({card,current,edit,ready}) {
   let pending=false;
   function render(id) {
     actions.replaceChildren();
-    if (!card.classList.contains("pinned")) return;
+    if (!card.classList.contains("pinned") || card.dataset.component) return;
     const r=current(), g=r.effective_geometry;
     const tube=g.tube_overrides?.[id], role=id.replace("stay_","_");
     const stay=g.rear_triangle?.stays?.[role], bridge=g.rear_triangle?.bridges?.[id];

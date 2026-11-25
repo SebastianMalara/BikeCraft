@@ -12,9 +12,12 @@ const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
 const installedWheelWitness = process.env.BIKECRAFT_INSTALLED_WHEEL_WITNESS;
 const forbiddenPosts = [];
 const pageErrors = [];
+const width = Number(process.env.BIKECRAFT_TEST_WIDTH || 0);
 
 async function newPage(browser, viewport) {
-  const page = await browser.newPage({locale: 'it-IT', viewport });
+  if (width) viewport = {width, height:width === 390 ? 844 : 768};
+  const deviceScaleFactor = Math.max(1650 / viewport.width, 962 / viewport.height) + 0.01;
+  const page = await browser.newPage({locale: 'it-IT', viewport, deviceScaleFactor});
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => {
     const pathname = new URL(request.url()).pathname;
@@ -23,6 +26,41 @@ async function newPage(browser, viewport) {
     }
   });
   return page;
+}
+
+// Observe the Studio fetch boundary. Online installs its in-page host by assigning
+// fetch after initialization, so the same probe can work with either delegate.
+async function probeHost(page, bootstrapFailures = []) {
+  await page.addInitScript(failures => {
+    let delegate = window.fetch.bind(window);
+    const probe = window.__studioHostProbe = { attempts:0, responses:{} };
+    Object.defineProperty(window, 'fetch', {
+      configurable:true,
+      get() {
+        const call = delegate;
+        return async (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : input, location.href);
+          const bootstrap = url.origin === location.origin && url.pathname === '/api/project';
+          const imported = url.origin === location.origin && /^\/api\/import-(bcad|csv)$/.test(url.pathname);
+          const failure = bootstrap ? failures[probe.attempts++] : null;
+          if (failure === 'unreachable') throw new TypeError('Injected unavailable Studio host');
+          const response = await call(input, init);
+          if (bootstrap && response.ok) {
+            const data = await response.clone().json();
+            if (failure === 'version') data.core.engine_version = '0.0.0-mismatch';
+            if (failure === 'fingerprint') data.core_resources_json += ' ';
+            probe.resources = data.core_resources_json;
+            if (failure) return Response.json(data, {status:response.status, headers:response.headers});
+          }
+          if (imported) (probe.responses[url.pathname] ??= []).push({
+            status:response.status, body:await response.clone().json(),
+          });
+          return response;
+        };
+      },
+      set(value) { delegate = value; },
+    });
+  }, bootstrapFailures);
 }
 
 async function waitReady(page) {
@@ -92,16 +130,7 @@ async function startup404(browser) {
 async function startupMismatch(browser) {
   // 720 × 500 CSS px is the reflow space at 200% on a 1440 × 1000 window.
   const page = await newPage(browser, { width: 720, height: 500 });
-  let attempts = 0;
-  await page.route('**/api/project', async (route) => {
-    attempts++;
-    if (attempts > 2) return route.continue();
-    const response = await route.fetch();
-    const bootstrap = await response.json();
-    if (attempts === 1) bootstrap.core.engine_version = '0.0.0-mismatch';
-    else bootstrap.core_resources_json += ' ';
-    return route.fulfill({ response, json: bootstrap });
-  });
+  await probeHost(page, ['version', 'fingerprint']);
   try {
     await page.goto(studioUrl.href);
     await waitFailure(page, /La versione del motore di calcolo è incompatibile/);
@@ -109,7 +138,7 @@ async function startupMismatch(browser) {
     await retry.click();
     await waitFailure(page, /Il catalogo dei tubi non corrisponde alla sua impronta/);
     await keyboardRetry(page);
-    assert.equal(attempts, 3);
+    assert.equal(await page.evaluate(() => window.__studioHostProbe.attempts), 3);
   } finally {
     await page.close();
   }
@@ -364,15 +393,7 @@ async function reopenProject(page, name, buffer, open = () => page.locator('#ope
 
 async function legacyProjectReplay(browser) {
   const page = await newPage(browser, { width: 1366, height: 768 });
-  let resources;
-  if (installedWheelWitness) {
-    await page.route('**/api/project', async route => {
-      const response = await route.fetch();
-      const bootstrap = await response.json();
-      resources = bootstrap.core_resources_json;
-      await route.fulfill({ response });
-    });
-  }
+  if (installedWheelWitness) await probeHost(page);
   const fixtures = [
     '../tests/fixtures/core_contract/v1/legacy_road.json',
     '../examples/step-through-study.json',
@@ -384,6 +405,7 @@ async function legacyProjectReplay(browser) {
     await page.goto(studioUrl.href);
     await waitReady(page);
     if (installedWheelWitness) {
+      const resources = await page.evaluate(() => window.__studioHostProbe.resources);
       assert.ok(resources);
       await page.evaluate(async resources => {
         const module = await import('/wasm/bikecraft_wasm.js');
@@ -454,15 +476,11 @@ async function legacyProjectReplay(browser) {
 async function legacyAssemblyEditReplay(browser) {
   const page = await newPage(browser, {width: 1366, height: 768});
   try {
-    let resources;
-    await page.route('**/api/project', async route => {
-      const response = await route.fetch();
-      resources = (await response.json()).core_resources_json;
-      await route.fulfill({response});
-    });
+    await probeHost(page);
     await observeProjectPreview(page);
     await page.goto(studioUrl.href);
     await waitReady(page);
+    const resources = await page.evaluate(() => window.__studioHostProbe.resources);
     assert.ok(resources);
     await page.evaluate(async resources => {
       const module = await import('/wasm/bikecraft_wasm.js');
@@ -548,6 +566,7 @@ async function hostImportReplay(browser) {
   for (const { format, source, preset, invalid, error, origin, reach } of cases) {
     const page = await newPage(browser, { width: 390, height: 844 });
     try {
+      await probeHost(page);
       await observeProjectPreview(page);
       await page.goto(studioUrl.href);
       await waitReady(page);
@@ -563,13 +582,14 @@ async function hostImportReplay(browser) {
         await dialog.locator('#bcad-preset').selectOption(preset);
       }
       async function review(status) {
-        const [response] = await Promise.all([
-          page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/import-' + format &&
-            reply.request().method() === 'POST'),
-          dialog.getByRole('button', { name: 'Verifica importazione' }).press('Enter'),
-        ]);
-        assert.equal(response.status(), status, format);
-        return response.json();
+        const endpoint = '/api/import-' + format;
+        const count = await page.evaluate(key => window.__studioHostProbe.responses[key]?.length || 0, endpoint);
+        await dialog.getByRole('button', { name: 'Verifica importazione' }).press('Enter');
+        await page.waitForFunction(([key, previous]) => window.__studioHostProbe.responses[key]?.length > previous,
+          [endpoint, count]);
+        const response = await page.evaluate(key => window.__studioHostProbe.responses[key].at(-1), endpoint);
+        assert.equal(response.status, status, format);
+        return response.body;
       }
       const accept = dialog.locator('#accept-csv');
       const bytes = await fs.readFile(path.resolve(__dirname, '..', source));
@@ -633,17 +653,8 @@ async function englishRecovery(browser) {
   const page = await newPage(browser, { width: 720, height: 500 });
   await page.addInitScript(() => localStorage.setItem('bikecraft:preferences:v1', JSON.stringify({preferences_version:1, ui_language:'en'})));
   await installWorkerProbe(page);
-  let attempts = 0;
   const wasm = '**/wasm/bikecraft_wasm_bg.wasm';
-  await page.route('**/api/project', async route => {
-    attempts++;
-    if (attempts === 1) return route.abort();
-    const response = await route.fetch();
-    const bootstrap = await response.json();
-    if (attempts === 2) bootstrap.core.engine_version = 'mismatch';
-    else if (attempts === 3) bootstrap.core_resources_json += ' ';
-    return route.fulfill({response, json: bootstrap});
-  });
+  await probeHost(page, ['unreachable', 'version', 'fingerprint']);
   try {
     await page.goto(studioUrl.href);
     const status = page.locator('#status');
@@ -666,7 +677,7 @@ async function englishRecovery(browser) {
     await retry.press('Enter');
     await waitReady(page);
     assert.equal(await retry.isVisible(), false);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 720);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width || 720);
   } finally { await page.close(); }
 }
 
@@ -702,6 +713,7 @@ async function realChromeZoom() {
     assert.deepEqual(zoom, { before: 1, after: 2 });
     await observeProjectPreview(page);
     const pageErrors = [];
+const width = Number(process.env.BIKECRAFT_TEST_WIDTH || 0);
     page.on('pageerror', error => pageErrors.push(error.message));
     const wasm = '**/wasm/bikecraft_wasm_bg.wasm';
     let failedLoads = 0;
@@ -773,7 +785,7 @@ async function realChromeZoom() {
 async function run() {
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium' });
-  const results = { browser: browser.version(), studio: studioUrl.origin, scenarios: [] };
+  const results = { browser: browser.version(), studio: studioUrl.origin, width:width || 'mixed', scenarios: [] };
   try {
     const outcomes = new Map();
     for (const scenario of [startup404, startupMismatch, revisionAndInterruption, offlineEditing,

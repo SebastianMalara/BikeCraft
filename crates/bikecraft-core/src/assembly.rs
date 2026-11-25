@@ -701,7 +701,7 @@ pub fn add_drivetrain(
     apply_assembly_changes(assembly, &json!({"drivetrain_changes": changes}), resources)
 }
 
-pub(crate) fn set_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
+pub fn set_rider(document: &Value, configuration: &Value) -> CoreResult<Value> {
     let mut assembly = if document.get("assembly_version").is_some() {
         Assembly::parse(document)?
     } else {

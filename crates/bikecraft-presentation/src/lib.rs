@@ -3,12 +3,14 @@ mod annotations;
 mod appearance;
 mod cable_drawing;
 pub mod comparison;
+pub mod component_edit;
 pub mod construction;
 pub mod direct_edit;
 mod editable_parts;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
+pub mod side_dimensions;
 mod special;
 mod stay_plane;
 pub mod steering_animation;
@@ -2071,13 +2073,14 @@ fn preview_inner(
         // The family SVG replaces the reference drawing in this document format.
         preview["tube_editor"] = json!({});
         preview["drawing_nodes"] = json!({});
-        preview["editable_parts"] = json!({"seat_tube":{
-            "nodes":[], "primary":[{"key":"seat_joint_inset","value":base["geometry"]["seat_joint_inset"]}],
-            "context":[], "destination":{"panel":"tubes","field":"field-seat_joint_inset"}
-        }});
         preview["drawing"] = Value::Null;
         preview["metrics"] = metrics;
         preview["reference_frame_controls"] = json!(true);
+        component_edit::special_parts(&mut preview);
+        preview["editable_parts"]["seat_tube"] = json!({
+            "nodes":[], "primary":[{"key":"seat_joint_inset","value":base["geometry"]["seat_joint_inset"]}],
+            "context":[], "destination":{"panel":"tubes","field":"field-seat_joint_inset"}
+        });
         return Ok(preview);
     }
     let SolvedDrawing {
@@ -2132,8 +2135,8 @@ fn preview_inner(
     let nodes = direct_edit::nodes(&doc, &spec, &geometry, view)?;
     let mut tube_editor = tube_editor::guides(&spec, &geometry, &effective, view);
 
-    let plane_scene = stay_plane::family(view).map(|family| {
-        let plane = stay_plane::pose(&geometry, family);
+    let plane_pose = stay_plane::family(view).map(|family| stay_plane::pose(&geometry, family));
+    let plane_scene = plane_pose.map(|plane| {
         let mut components = resolved.clone();
         if let Some(assembly) = &mut components {
             plane.components(assembly);
@@ -2221,6 +2224,13 @@ fn preview_inner(
         mark.origin = pose.place(mark.origin);
         mark.tangent = pose.place(mark.tangent);
     }
+    let rider = if view == "side" && doc["rider"].is_object() {
+        Some(bikecraft_core::rider_study(
+            &doc, None, None, None, resources,
+        )?)
+    } else {
+        None
+    };
     let geometry = pose.geometry(geometry);
     let draw = |style: Style| {
         let mut layer = if view == "side" {
@@ -2233,6 +2243,9 @@ fn preview_inner(
         } else {
             annotations::Layer::default()
         };
+        if let Some(report) = &rider {
+            component_edit::draw_rider(&mut layer, report, pose);
+        }
         if style.interactive() {
             // A free joint need not have incident tubes yet. It must still be
             // visible on first fit, even outside the extent of the material.
@@ -2348,6 +2361,18 @@ fn preview_inner(
     }
     result["ground_controls"] =
         bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
+    if let Some(report) = &rider {
+        if let Some(shoulder) = component_edit::rider_point(&report["pose"]["shoulder_xz_mm"], pose)
+        {
+            result["rider_shoulder"] = json!(shoulder);
+        }
+    }
+    let component_projection = plane_pose
+        .map(|plane| bikecraft_core::ground::GroundPose::from_pitch(plane.pitch - pose.pitch));
+    component_edit::handles(&mut result, view, component_projection);
+    if view == "side" {
+        side_dimensions::annotate(&mut result, &geometry, spec.bb_width);
+    }
     result["project_review"] = project_review(&result);
     Ok(result)
 }

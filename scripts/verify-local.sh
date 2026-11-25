@@ -90,6 +90,7 @@ curl --fail --silent "$BIKECRAFT_STUDIO_URL/" > /dev/null
 
 verify studio-ux "$node_bin" scripts/studio_ux_smoke.cjs
 verify direct-edit "$node_bin" scripts/studio_direct_edit_smoke.cjs
+verify component-edit "$node_bin" scripts/studio_component_edit_smoke.cjs
 if command -v "${BIKECRAFT_SOLIDCRAFT_CLI:-solidcraft-cli}" >/dev/null; then
   verify solidcraft-web "$node_bin" scripts/studio_solidcraft_web_smoke.cjs
 else

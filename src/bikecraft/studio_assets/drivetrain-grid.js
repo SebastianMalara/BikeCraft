@@ -675,10 +675,10 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       ready = value;
       sync();
     },
-    focusBar(key) {
+    focusBar(key,index) {
       const bar = bars[key];
-      (bar.chips.querySelector("[aria-pressed='true']") ?? bar.source).focus();
-
+      const chip = index == null ? null : bar.chips.querySelector('[data-index="'+CSS.escape(String(index))+'"]');
+      (chip ?? bar.chips.querySelector("[aria-pressed='true']") ?? bar.source).focus();
     },
     focusAttach() {
       (attach.hidden ? bars.chainrings.source : attach).focus();
