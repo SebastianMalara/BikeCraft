@@ -50,6 +50,12 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
     const box=el.getBoundingClientRect();
     const drawing=document.querySelector("#drawing");
     const tube=drawing.querySelector(selector);
+    const stage=drawing.closest(".drawing-stage").getBoundingClientRect();
+    const bars=[...document.querySelectorAll(".topbar, main > .project, .inspector, .board-header")];
+    const overlaps=node=>{
+      const r=node.getBoundingClientRect();
+      return box.left<r.right && box.right>r.left && box.top<r.bottom && box.bottom>r.top;
+    };
     const obstacles=[tube,...drawing.querySelectorAll("[data-drag]")];
     return {
       height:box.height,width:box.width,
@@ -57,16 +63,19 @@ async function checkCompactCard(card,width,selector='[data-tube="seat_tube"]') {
       clipped:el.scrollHeight-el.clientHeight,
       overflowY:getComputedStyle(el).overflowY,
       withinViewport:box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight,
-      covered:obstacles.filter(node=>{
-        const r=node.getBoundingClientRect();
-        return box.left<r.right && box.right>r.left && box.top<r.bottom && box.bottom>r.top;
-      }).map(node=>node.dataset.drag ?? selector),
+      withinStage:box.left>=stage.left && box.right<=stage.right && box.top>=stage.top && box.bottom<=stage.bottom,
+      bars:bars.filter(overlaps).map(node=>node.className),
+      covered:obstacles.filter(overlaps).map(node=>node.dataset.drag ?? selector),
       valueSize:getComputedStyle(el.querySelector("dd")).fontSize,
       labelSize:getComputedStyle(el.querySelector("dt")).fontSize,
     };
   },selector);
   assert.deepEqual(metrics.covered,[]);
-  assert.ok(metrics.withinViewport && metrics.width<=312,JSON.stringify(metrics));
+  assert.ok(metrics.width<=312,JSON.stringify(metrics));
+  if (width<=760) {
+    assert.ok(metrics.withinStage,JSON.stringify(metrics));
+    assert.deepEqual(metrics.bars,[]);
+  } else assert.ok(metrics.withinViewport,JSON.stringify(metrics));
   if (width===1366 || !metrics.pinned) assert.ok(metrics.clipped<=1,JSON.stringify(metrics));
   else assert.equal(metrics.overflowY,"auto");
   assert.equal(metrics.valueSize,metrics.labelSize);

@@ -31,6 +31,12 @@ async function checkHeader(page, code) {
     nodes.map(node => node.innerText.replace('●','').trim()));
   const online = await page.locator('.static-demo-help-link').count();
   assert.deepEqual(labels, online ? header[code] : header[code].slice(0,3));
+  if (online) {
+    assert.equal(await page.locator('.static-demo-help-link').getAttribute('href'),
+      code === 'it' ? 'guide.html' : `guide-${code}.html`);
+    assert.equal(await page.locator('.static-demo-privacy-link').getAttribute('href'), 'privacy.html');
+    assert.equal(await page.locator('#static-demo-banner a').textContent(), header[code][4]);
+  }
 }
 
 async function visit(browser, {locale, languages}) {
@@ -184,12 +190,43 @@ async function checkCaptions(page, code) {
     }
     // An explicit choice is saved and wins over the browser languages on the next visit.
     const {context, page, external, errors} = await visit(browser, {locale: 'en-GB'});
-    await page.locator('#open-preferences').click();
-    await page.locator('#preferences-ui-language').selectOption('de');
-    await page.locator('#preferences-save').click();
-    await page.locator('#preferences-dialog').waitFor({state: 'hidden'});
-    assert.equal((await state(page)).lang, 'de');
-    assert.equal(JSON.parse((await state(page)).stored).ui_language, 'de');
+    const online = await page.locator('.static-demo-help-link').count() > 0;
+    const diagnostics = new Map();
+    for (const [width,height] of [[1366,768], [390,844]]) {
+      await page.setViewportSize({width,height});
+      for (const code of ['it', 'en', 'fr', 'es', 'pt', 'de']) {
+        await page.locator('#open-preferences').click();
+        await page.locator('#preferences-ui-language').selectOption(code);
+        await page.locator('#preferences-save').click();
+        await page.locator('#preferences-dialog').waitFor({state: 'hidden'});
+        assert.equal((await state(page)).lang, code === 'pt' ? 'pt-PT' : code);
+        assert.equal(JSON.parse((await state(page)).stored).ui_language, code);
+        await checkHeader(page, code);
+        if (online) {
+          const [status, result] = await page.evaluate(async () => {
+            const {token} = await (await fetch('/api/project')).json();
+            const response = await fetch('/api/archive/list', {
+              method:'POST', headers:{'X-BikeCraft-Token':token}, body:JSON.stringify({limit:0}),
+            });
+            return [response.status, await response.json()];
+          });
+          assert.equal(status, 422);
+          assert.equal(result.code, 'archive_invalid');
+          assert.ok(result.error.includes('50'));
+          if (diagnostics.has(code)) assert.equal(result.error, diagnostics.get(code));
+          diagnostics.set(code, result.error);
+        }
+        if (code === 'en' && width === 1366) {
+          await page.screenshot({path:path.join(artifacts,'barra-inglese.png')});
+        }
+        console.log(`PASS live language change ${code} at ${width} × ${height}`);
+      }
+    }
+    if (online) {
+      assert.equal(new Set(diagnostics.values()).size, 6);
+      assert.equal(diagnostics.get('en'), 'Each page must contain between 1 and 50 revisions.');
+    }
+    await page.setViewportSize({width:1366,height:768});
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('#new').disabled);
     const reopened = await state(page);

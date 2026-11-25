@@ -378,8 +378,8 @@ def rewrite_index(source_index: str, build: str = "unstamped") -> str:
         raise BuildError("index.html must contain exactly one topbar-tools closing block")
     result = result.replace(
         tools_end,
-        '      <a class="static-demo-help-link" href="guide.html">Aiuto</a>\n'
-        '      <a class="static-demo-privacy-link" href="privacy.html">Privacy e dati locali</a>\n'
+        '      <a class="static-demo-help-link" href="guide.html" data-l10n="online.help">Aiuto</a>\n'
+        '      <a class="static-demo-privacy-link" href="privacy.html" data-l10n="online.privacy">Privacy e dati locali</a>\n'
         + tools_end,
         1,
     )
