@@ -439,7 +439,8 @@ async function exercisePanelDrag(page, label) {
   const a = await header.boundingBox();
   await page.mouse.move(a.x + 100, a.y + 20); await page.mouse.down(); await page.mouse.move(4, 4, {steps: 6}); await page.mouse.up();
   const topLeft = await box();
-  assert.ok(Math.abs(topLeft.x - 8) < 1 && Math.abs(topLeft.y - 8) < 1, `${label}: clamped at the top left`);
+  const floor = Math.max(8, (await page.locator('.board-header').boundingBox()).y + (await page.locator('.board-header').boundingBox()).height + 8);
+  assert.ok(Math.abs(topLeft.x - 8) < 1 && Math.abs(topLeft.y - floor) < 1, `${label}: clamped at the top left`);
   const b = await header.boundingBox();
   await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.mouse.move(viewport.width - 4, viewport.height - 4, {steps: 6}); await page.mouse.up();
   const bottomRight = await box();
@@ -459,7 +460,7 @@ async function exercisePanelDrag(page, label) {
   assert.match(await page.locator('#palette-tip').innerText(), /Alt\+frecce.*Alt\+Home/s, `${label}: the tooltip shows on keyboard focus`);
   const before = await box();
   await page.keyboard.press('Alt+ArrowUp');
-  assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= 8.5, `${label}: Alt+arrow moves by one step`);
+  assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= floor + .5, `${label}: Alt+arrow moves by one step`);
   await page.keyboard.press('Alt+Home');
   assert.ok(Math.abs((await box()).x - home.x) < 1 && Math.abs((await box()).y - home.y) < 1, `${label}: Alt+Home restores`);
   await page.keyboard.press('Alt+ArrowDown');
@@ -3167,6 +3168,7 @@ async function exerciseUci(page, capture = 'mobile') {
   await page.locator('#ground-metrics > summary').press('Enter');
   const entry = page.locator('#open-uci');
   const dialog = page.getByRole('dialog',{name:'Controlli geometrici UCI'});
+  await page.locator('#view-more').press('Enter');
   await entry.press('Enter');
   await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
   await dialog.locator('[data-rule="bb_height"]').waitFor();
@@ -3257,13 +3259,14 @@ async function exerciseUci(page, capture = 'mobile') {
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-uci-' + capture + '.png')});
   await dialog.getByRole('button',{name:'Chiudi'}).press('Enter');
-  assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await page.locator('#view-more').evaluate(el=>el===document.activeElement),true);
   const projectAfter = await save(page.locator('#save'));
   assert.deepEqual(JSON.parse(projectAfter), JSON.parse(projectBefore));
   const reopened = await editAndReadPreview(page, () => page.locator('#file').setInputFiles({
     name:'uci-project.json', mimeType:'application/json', buffer:projectAfter,
   }));
   assert.deepEqual(reopened.document, JSON.parse(projectBefore));
+  await page.locator('#view-more').press('Enter');
   await entry.press('Enter');
   await dialog.getByRole('status').filter({hasText:'da misurare'}).waitFor();
   assert.equal(await edition.getAttribute('value'),'uci-road-mass-2026-02');
@@ -5564,6 +5567,7 @@ async function exerciseLean(page) {
   await ground.locator('summary').press('Enter');
   const entry = page.locator('#open-lean');
   const dialog = page.getByRole('dialog', {name: 'Inclinazione e luce a terra'});
+  await page.locator('#view-more').press('Enter');
   await entry.press('Enter');
   await dialog.getByText('Posa a 0°.', {exact: true}).waitFor();
   await dialog.getByRole('button', {name: 'Configura trasmissione'}).press('Enter');
@@ -5572,6 +5576,7 @@ async function exerciseLean(page) {
   assert.equal(await mount.evaluate((button) => button === document.activeElement), true);
   const mounted = await editAndReadPreview(page, () => mount.press('Enter'));
 
+  await page.locator('#view-more').press('Enter');
   await entry.press('Enter');
   const angle = dialog.getByLabel('Angolo di inclinazione (°)', {exact: true});
   await dialog.getByText(/Primo contatto · Pedale destro/).waitFor();
@@ -5595,7 +5600,7 @@ async function exerciseLean(page) {
   await dialog.screenshot({path: path.join(artifacts, 'bikecraft-ux-lean-mobile.png')});
   await angle.press('Escape');
   await dialog.waitFor({state: 'hidden'});
-  assert.equal(await entry.evaluate((button) => button === document.activeElement), true);
+  assert.equal(await page.locator('#view-more').evaluate((button) => button === document.activeElement), true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), mounted.document);
 }
 
@@ -7939,6 +7944,7 @@ async function exerciseWorkshopEnglish(page) {
 
   await page.locator('#ground-metrics > summary').press('Enter');
   const uciEntry = page.locator('#open-uci');
+  await page.locator('#view-more').press('Enter');
   await uciEntry.press('Enter');
   const uci = page.getByRole('dialog',{name:'UCI geometry checks'});
   const result = uci.getByRole('list',{name:'Measurements checked'});
@@ -7961,8 +7967,9 @@ async function exerciseWorkshopEnglish(page) {
   assert.equal(bar.value,399.25);
   assert.equal(bar.label,'Larghezza esterna del manubrio');
   await uci.getByRole('button',{name:'Close',exact:true}).press('Enter');
-  assert.equal(await uciEntry.evaluate(el => el === document.activeElement),true);
+  assert.equal(await page.locator('#view-more').evaluate(el => el === document.activeElement),true);
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),original.document);
+  await page.locator('#view-more').press('Enter');
   await uciEntry.press('Enter');
   await uci.waitFor();
   await closeWithoutStealingFocus(uci,'#open-preferences');

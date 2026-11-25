@@ -165,6 +165,7 @@ async function run(browser,width,height) {
     assert.equal(await diagram.getAttribute("viewBox"),box);
     assert.equal(await page.evaluate(()=>window.outsideWheelPrevented),false);
 
+    await page.locator("#view-more").press("Enter");
     const [child] = await Promise.all([page.waitForEvent("popup"),page.locator("#open-detached-drawing").press("Enter")]);
     await child.setViewportSize({width,height});
     await checkView(child,"#drawing > svg","#drawing","#drawing-gestures","detached",shot,touch);

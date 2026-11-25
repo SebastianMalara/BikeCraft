@@ -182,16 +182,95 @@ async function exercise(browser, width, height, directory) {
   }
 }
 
+async function verifyHeaderLayout(browser, url, directory) {
+  const sample = require('../tests/fixtures/core_contract/v1/assembly_flat.json');
+  const review = {...sample, fenders:{rear:{fixed_inner_radius_mm:320}}, rack:{deck_height_mm:315}};
+  const moreLabels = {it:'Altro', en:'More', de:'Mehr', es:'Más', fr:'Plus', pt:'Mais'};
+  for (const [locale, moreLabel] of Object.entries(moreLabels)) {
+    for (const [width,height] of [[1366,768],[390,844]]) {
+      const page = await browser.newPage({locale, viewport:{width,height}, deviceScaleFactor:width === 390 ? 5 : 2});
+      page.on('dialog', dialog => dialog.accept());
+      const shot = state => page.screenshot({path:path.join(directory,`header-${locale}-${width}-${state}.png`)});
+      async function check(state) {
+        await page.evaluate(() => window.scrollTo(0,0));
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const geometry = await page.evaluate(() => {
+          const bar = document.querySelector('.inspector').getBoundingClientRect();
+          const card = document.querySelector('#panel-drivetrain').getBoundingClientRect();
+          const controls = [...document.querySelectorAll('.board-header button')].filter(el => el.checkVisibility());
+          const bounds = controls.map(el => el.getBoundingClientRect());
+          const control = document.querySelector('#open-drawing-export');
+          const rect = control.getBoundingClientRect();
+          return {gap:card.top-bar.bottom, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
+            exportHit:control.contains(document.elementFromPoint(rect.left + rect.width/2,rect.top + rect.height/2)),
+            overflow:document.documentElement.scrollWidth-innerWidth};
+        });
+        assert.ok(geometry.gap >= 7, JSON.stringify({locale,width,state,...geometry}));
+        assert.ok(geometry.overflow <= 1);
+        if (width === 1366) assert.ok(geometry.row && geometry.exportHit, JSON.stringify({locale,width,state,...geometry}));
+        await shot(state);
+      }
+      try {
+        await page.goto(url);
+        await page.locator('#save:enabled').waitFor();
+        if (await page.locator('#static-demo-banner').isVisible()) await page.locator('#static-demo-banner button').press('Enter');
+        await page.locator('#panel-drivetrain > summary').press('Enter');
+        await page.locator('#drive-grid > summary').press('Space');
+        await check('clean');
+        await page.locator('#attach-drivetrain').press('Enter');
+        await page.locator('#project-state:visible').waitFor();
+        await check('dirty');
+        await page.locator('#file').setInputFiles({name:'checks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
+        await page.locator('#review-project-checks:visible').waitFor();
+        await check('review');
+        await page.locator('#attach-drivetrain').press('Enter');
+        await page.locator('#project-state:visible').waitFor();
+        await page.locator('#review-project-checks:visible').waitFor();
+        await check('review-dirty');
+        // Stress a multiline localized notice while the same card remains open.
+        const lines = await page.locator('#status').evaluate(n => {
+          n.textContent = (n.textContent + ' ').repeat(16);
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          return range.getClientRects().length;
+        });
+        assert.ok(lines > 1, 'The status must actually wrap');
+        await check('wrapped');
+        await page.locator('#panel-drivetrain > summary').press('Escape');
+        assert.equal(await page.locator('#view-more').textContent(), moreLabel);
+        await page.locator('#view-more').press('Enter');
+        await page.locator('#view-more-actions:popover-open').waitFor();
+        await shot('more');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#view-more:focus').count(),1);
+        await page.locator('#view-more').press('Space');
+        await page.locator('#open-uci').press('Enter');
+        await page.locator('#uci-dialog:modal').waitFor();
+        await shot('uci');
+        await page.locator('#uci-close').press('Enter');
+        await page.locator('#view-more:focus').waitFor();
+        await page.locator('#open-drawing-export').press('Enter');
+        await page.locator('#drawing-export-dialog:modal').waitFor();
+        await shot('export');
+        console.log(`Header states and view actions passed at ${width} × ${height} (${locale})`);
+      } finally { await page.close(); }
+    }
+  }
+}
+
 async function main() {
   const directory = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp/bikecraft-mounted';
   await fs.mkdir(directory,{recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
+    const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+    if (!process.argv.includes('--commands-only')) await verifyHeaderLayout(browser, url, directory);
+    if (process.argv.includes('--header-only')) return;
     const {auditPanelCommands} = require('./studio_panel_commands.cjs');
     if (!process.argv.includes('--commands-only')) {
       for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
     }
-    await auditPanelCommands(browser, process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773', fixture, directory);
+    await auditPanelCommands(browser, url, fixture, directory);
   } finally {
     await browser.close();
   }
