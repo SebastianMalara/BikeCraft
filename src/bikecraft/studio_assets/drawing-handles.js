@@ -96,7 +96,10 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const dy = g.side ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
     return [dx, dy];
   }
-  function finish(g, result, message) {
+  function dimensionNode(g,result,stage) {
+    if (g.side) drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-node",{detail:{id:g.node,result,stage}}));
+  }
+  function finish(g, result, message, cancelled=false) {
     if (gesture !== g) return;
     gesture=null;
     if (g.pointer != null && drawing.hasPointerCapture(g.pointer)) drawing.releasePointerCapture(g.pointer);
@@ -107,6 +110,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       const anchor = g.side ? new DOMPoint(...originOffset(g,result)).matrixTransform(original) : null;
       commit(result,anchor,original.a);
     } else restore(g.base);
+    dimensionNode(g,result ?? g.base,cancelled || g.key || g.keyboard || message ? "finish" : "select");
     if (message) status(message,true);
     if (g.keyboard) drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]')?.focus({preventScroll:true});
   }
@@ -117,6 +121,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
     fields(result);
+    dimensionNode(g,result,"move");
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
@@ -205,7 +210,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     move(g,event); g.ended=true;
     if (!g.running) finish(g,g.last,g.failure);
   });
-  const cancel=() => {if (gesture) finish(gesture,null);};
+  const cancel=() => {if (gesture) finish(gesture,null,null,true);};
   drawing.addEventListener("pointercancel",cancel);
   drawing.addEventListener("lostpointercapture",event => {if (gesture?.pointer===event.pointerId && !gesture.ended) cancel();});
   window.addEventListener("blur",cancel);

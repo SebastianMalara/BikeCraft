@@ -5120,7 +5120,7 @@ async function exerciseBakfietsStudyDocument(page) {
   const current = await page.evaluate(() => window.__lastPreview.document);
   const undo = await page.locator('#undo-edit').isEnabled();
   await openPanel(page,'panel-cockpit','Enter');
-  await page.getByText('Cargo a passo lungo',{exact:true}).press('Enter');
+  await page.locator('details:has(> #open-bakfiets) > summary').press('Enter');
   await page.locator('#open-bakfiets').press('Enter');
   const dialog=page.locator('#bakfiets-dialog');
   await dialog.locator('#bakfiets-plot').waitFor();
@@ -5183,7 +5183,7 @@ async function exerciseBakfietsStudyDocument(page) {
 async function exerciseBakfiets(page, layout = 'mobile') {
   await openPanel(page,'panel-cockpit','Enter');
   const entry = page.locator('#open-bakfiets');
-  const details = page.getByText('Cargo a passo lungo',{exact:true});
+  const details = page.locator('details:has(> #open-bakfiets) > summary');
   await details.press('Enter');
   await entry.press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio cargo a passo lungo'});
@@ -5262,7 +5262,7 @@ async function exerciseFreecadStudyExports(page, layout) {
   async function open(kind, group) {
     if (!await page.locator('#panel-cockpit').evaluate(el => el.open)) await openPanel(page,'panel-cockpit','Enter');
     const entry = page.locator(`#open-${kind}`);
-    if (!await entry.isVisible()) await page.getByText(group,{exact:true}).press('Enter');
+    if (!await entry.isVisible()) await page.locator('#panel-cockpit').getByText(group,{exact:true}).press('Enter');
     await entry.press('Enter');
     const dialog = page.locator(`#${kind}-dialog`);
     await dialog.locator(`#${kind}-plot`).waitFor();
@@ -5320,7 +5320,7 @@ async function exerciseFreecadStudyExports(page, layout) {
   await main.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(() => document.activeElement?.id),'build');
   for (const [kind, group, profile, caption] of [
-    ['bakfiets','Cargo a passo lungo','nominal-long-john-v1','studio cargo a passo lungo'],
+    ['bakfiets','Cinematica del rinvio · studio','nominal-long-john-v1','studio cargo a passo lungo'],
     ['tandem','Tandem','nominal-planar-tandem-v1','studio tandem'],
   ]) {
     const dialog = await open(kind, group);
@@ -5424,7 +5424,7 @@ async function exerciseFreecadStudyExports(page, layout) {
   await page.keyboard.press('Escape');
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(
     path.resolve(__dirname,'../tests/fixtures/core_contract/v1/assembly_flat.json')));
-  for (const [kind, group] of [['bakfiets','Cargo a passo lungo'],['tandem','Tandem']]) {
+  for (const [kind, group] of [['bakfiets','Cinematica del rinvio · studio'],['tandem','Tandem']]) {
     const dialog = await open(kind, group);
     await dialog.locator(`#${kind}-freecad > summary`).press('Enter');
     assert.equal(await dialog.locator(`#${kind}-freecad-build`).isDisabled(),true);
@@ -5505,7 +5505,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await waitUntilReady(page);
   const before = await page.evaluate(() => structuredClone(window.__lastPreview.document));
   await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.getByText('Long-wheelbase cargo', {exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Steering linkage kinematics study', {exact:true}).press('Enter');
   await page.locator('#open-bakfiets').press('Enter');
   const cargo = page.getByRole('dialog', {name:'Long-wheelbase cargo study'});
   await cargo.getByText('Pose solved.', {exact:true}).waitFor();
@@ -10496,7 +10496,7 @@ async function exerciseTubeProfiles(page) {
   await page.keyboard.press('Escape');
 
   await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline'), 'polyline');
-  await page.locator('#drawing-tube-card').getByRole('button',{name:'Modifica nella scheda…'}).click();
+  await page.locator('#drawing-tube-card').getByRole('button',{name:'Apri la scheda…'}).click();
   assert.equal(await member.inputValue(), 'seat_tube');
   await assertOpenPanel(page, 'panel-tubes');
   await edit.press('Enter');

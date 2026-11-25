@@ -9,6 +9,7 @@ mod editable_parts;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
+pub mod side_dimensions;
 mod special;
 pub mod steering_animation;
 pub mod tube_bend;
@@ -2218,6 +2219,9 @@ fn preview_inner(
     result["ground_controls"] =
         bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
     result["tube_details"] = tube_details::details(&spec, &geometry);
+    if view == "side" {
+        side_dimensions::annotate(&mut result, &geometry, spec.bb_width);
+    }
     result["project_review"] = project_review(&result);
     Ok(result)
 }

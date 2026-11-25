@@ -2,6 +2,8 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
+import {createPartCard,dimensionField} from "./compact-part-card.js";
+
 const selector = '[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
 function member(element) {
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;
@@ -57,27 +59,18 @@ function clearsPaintedTube(el,left,top,width,height) {
   return shapes.length > 0 && [...shapes].every(shape => !svg.checkIntersection(shape,region));
 }
 
-export function bindTubeInspector({drawing, resources, edit, current}) {
-  const card = document.createElement("aside");
-  card.id = "drawing-tube-card";
-  card.hidden = true;
-  const title = document.createElement("strong");
-  title.id = "drawing-tube-name";
-  card.setAttribute("aria-labelledby",title.id);
-  const header = document.createElement("div");
-  header.className = "tube-heading";
+export function bindTubeInspector({drawing, resources, edit, current, applyDimension, previewDimension, finishSelection}) {
+  const {card,title,actions}=createPartCard("drawing-tube-card");
+  title.id="drawing-tube-name";card.setAttribute("aria-labelledby",title.id);
   const list = document.createElement("dl");
   const missing = document.createElement("p");
   missing.className = "tube-missing";
-  const actions = document.createElement("div");
-  actions.className = "tube-actions";
   const button = document.createElement("button");
   button.type = "button";
   const progress = document.createElement("small");
   progress.setAttribute("role","status");
   actions.append(button);
-  header.append(title,actions);
-  card.append(header,progress,list,missing);
+  card.append(progress,list,missing);
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
@@ -87,6 +80,17 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     const rect = el.getBoundingClientRect();
     const {width,height} = card.getBoundingClientRect();
     const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
+    // On a phone prefer the space beside the drawing toolbar or just below
+    // the board. Keep both endpoints and the editable chord inside the board.
+    if (pinned && innerWidth <= 760 && drawing.dataset.projection==="side") {
+      const board=drawing.getBoundingClientRect();
+      const top=board.bottom+4+height<=innerHeight-4 ? board.bottom+4 : board.top-height-4;
+      if(top>=4 && top+height<=innerHeight-4){
+        card.style.top=top+"px";
+        card.style.left=Math.max(4,Math.min(innerWidth-width-4,x-width/2))+"px";
+        return;
+      }
+    }
     const handles = [...drawing.querySelectorAll("[data-drag]")].map(h => h.getBoundingClientRect())
       .filter(box => box.width && box.height && box.right > 0 && box.bottom > 0
         && box.left < innerWidth && box.top < innerHeight);
@@ -144,14 +148,44 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     title.textContent = name;
     progress.hidden = !state;
     progress.textContent = state && text(state);
-    button.textContent = directText("editShort");
-    button.title = directText("edit");
+    button.textContent = directText("openPanel");
+    button.title = directText("openPanel");
     button.setAttribute("aria-label",button.title);
     button.hidden = !pinned;
     card.classList.toggle("pinned",Boolean(pinned));
+    const snapshot=current();
+    const side=pinned && drawing.dataset.projection==="side" && snapshot.editable_parts?.[id]?.side;
+    function field(key,value,label,unit) {
+      return dimensionField({key,label,value,unit,step:unit==="°"?.1:.5,disabled:snapshot.constraints.frame_locked,
+        preview:v=>previewDimension(id,key,v,null,snapshot.document),
+        apply:async v=>{
+          const ok=await applyDimension(id,key,v,null,snapshot.document);
+          if(ok){
+            const el=[...drawing.querySelectorAll(selector)].find(n=>member(n)===id);
+            if(el){select(el,null,true,true);card.querySelector('[data-dimension="'+key+'"] button')?.focus();}
+          }
+          return ok;
+        }});
+    }
+    if (list.contains(document.activeElement) && list.querySelector("input")) return;
     const undefinedFields = [];
     list.replaceChildren(...rows(id,current(),row).flatMap(([key,value,description]) => {
-      if (!value) {
+      let control,sectionDetail;
+      if (side && key===text("shop.cc")) control=field("length",side.length,directText("chord"),"mm");
+      if (side && key===directText("inclinations") && side.angle!=null) {
+        key=directText("sideAngle");control=field("angle",side.angle,key,"°");description=null;
+      }
+      if (side && key===directText("section") && side.section?.diameter) {
+        control=field("diameter",side.section.diameter.value,directText("outerDiameter"),"mm");
+        const info=snapshot.tube_details[id];
+        const remaining=[...new Set(info.diameters?.filter(d=>Number.isFinite(d) && d!==side.section.diameter.value))];
+        sectionDetail=[...remaining.map(d=>"Ø "+number(d,2)+" mm"),info.bore && "ø "+number(info.bore,2)+" mm"].filter(Boolean).join(" · ");
+        description=value;
+      }
+      if (side && [text("geometry.field.seat_wall"),directText("wall")].includes(key) && side.section?.wall) {
+        control=field("wall",side.section.wall.value,key,"mm");
+      }
+      if (!control && !value) {
         undefinedFields.push(key);
         return [];
       }
@@ -159,7 +193,10 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = key;
       if (description) {dt.title = description; dt.setAttribute("aria-label",description);}
-      dd.textContent = value;
+      if(control) {
+        dd.append(control);
+        if(sectionDetail)dd.append(" · "+sectionDetail);
+      }else dd.textContent=value;
       pair.append(dt,dd);
       return [pair];
     }));
@@ -171,7 +208,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     if (state === "shop.calculating") card.dispatchEvent(new CustomEvent("tube-selected",{detail:id}));
     position();
   }
-  async function select(el, point, pin) {
+  async function select(el, point, pin, settled=false) {
     const id = member(el);
     markNodes(id);
     active = id;
@@ -182,6 +219,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
     const snapshot = current()?.document;
     if (!snapshot) return;
     show(id,null,"shop.calculating");
+    if (pin && drawing.dataset.projection==="side") drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-member",{detail:{id,el,settled}}));
     // A read-only worker cannot supersede a geometry transaction on the Studio worker.
     if (reportDocument !== snapshot || !report) {
       if (!started) {
@@ -241,7 +279,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
       el?.focus();
     }
   });
-  button.addEventListener("click",() => { const id = active; close(); edit(id); });
+  button.addEventListener("click",() => { const id = active; close(); finishSelection(); edit(id); });
   function refresh() {
     close();
     for (const el of drawing.querySelectorAll(selector)) {
@@ -255,7 +293,7 @@ export function bindTubeInspector({drawing, resources, edit, current}) {
   document.addEventListener("bikecraft:preview",refresh);
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   document.addEventListener("pointerdown",event => {
-    if (!card.contains(event.target) && !drawing.contains(event.target)) close();
+    if (!card.contains(event.target) && !drawing.contains(event.target) && !event.target.closest("#drawing-side-dimensions")) close();
   },true);
   new MutationObserver(position).observe(drawing,{subtree:true,attributes:true,attributeFilter:["viewBox"]});
   window.addEventListener("resize",position);
