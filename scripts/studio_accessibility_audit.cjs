@@ -80,7 +80,16 @@ async function main() {
         throw Error('Missing tube fields must remain available to screen readers');
       }
       await record('tube-card');
-      await page.keyboard.press('Escape');
+      const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+      await field.getByRole('button').press('Enter');
+      const value=field.getByRole('spinbutton');
+      await record('side-dimension-input');
+      await value.fill('-1');
+      await value.press('Enter');
+      await field.locator('input[aria-invalid="true"]').waitFor();
+      await record('side-dimension-invalid');
+      await value.press('Escape');
+      await card.locator('.tube-actions > button[data-open-part]').first().press('Escape');
       await card.waitFor({state:'hidden'});
       if (!await tube.evaluate(el=>document.activeElement===el)) throw Error('Tube focus was lost');
       await page.locator('#panel-geometry > summary').press('Enter');

@@ -128,6 +128,9 @@ async function run(browser,width,height,existingContext) {
       throw new Error("No exposed pointer target: "+e.outerHTML.slice(0,150));
     });
   }
+  const touchEvent=(type,x,y,snap=false)=>touch.send("Input.dispatchTouchEvent",{type,
+      touchPoints:type==="touchEnd" ? [] : [{x,y,radiusX:2,radiusY:2}],
+      modifiers:snap ? 8 : 0});
   async function drag(id,dx,dy,{escape=false,snap=false,reject=false}={}){
     const start=await snapshot(page);
     const p=await point(handle(id));
@@ -136,11 +139,8 @@ async function run(browser,width,height,existingContext) {
     const n=await page.evaluate(()=>window.generation);
     const sequenceDrag=snap && id==="head";
     await shot("prima-"+id.replaceAll(":","-"));
-    const touchEvent=(type,x,y)=>touch.send("Input.dispatchTouchEvent",{type,
-      touchPoints:type==="touchEnd" ? [] : [{x,y,radiusX:2,radiusY:2}],
-      modifiers:snap ? 8 : 0});
-    const travel=(x,y)=>touch ? touchEvent("touchMove",x,y) : page.mouse.move(x,y);
-    if (touch) await touchEvent("touchStart",p.x,p.y);
+    const travel=(x,y)=>touch ? touchEvent("touchMove",x,y,snap) : page.mouse.move(x,y);
+    if (touch) await touchEvent("touchStart",p.x,p.y,snap);
     else {await page.mouse.move(p.x,p.y);await page.mouse.down();}
     if(snap) await page.keyboard.down("Shift");
     if (sequenceDrag) {
@@ -156,7 +156,7 @@ async function run(browser,width,height,existingContext) {
     if (groundBefore !== null) assert.ok(Math.abs(groundDuring-groundBefore)<0.75,id+" moved the ground during drag: "+groundBefore+" -> "+groundDuring);
     await shot("drag-"+id.replaceAll(":","-"));
     if(escape) await page.keyboard.press("Escape");
-    if (touch) await touchEvent("touchEnd"); else await page.mouse.up();
+    if (touch) await touchEvent("touchEnd",undefined,undefined,snap); else await page.mouse.up();
     if(snap) await page.keyboard.up("Shift");
     await ready(page);
     if(!reject) await page.waitForFunction(old=>window.generation>old,n);
@@ -170,9 +170,9 @@ async function run(browser,width,height,existingContext) {
     return result;
   }
 
-  async function familyNodes(baseline) {
+  async function familyNodes(baseline, cargoOnly=false) {
     const variants=JSON.parse(await fs.readFile(path.resolve(__dirname,"../src/bikecraft/data/special_frames.json"))).variants;
-    for (const variant of variants) {
+    for (const variant of cargoOnly ? [] : variants) {
       await open({...baseline,topology:variant.topology});
       const id=({"diamond":"head", "step-through":"seat_top", "mixte":"extra:longherone-destro:end",
         "branched":"extra:montante-ramo:start"})[variant.id];
@@ -180,7 +180,7 @@ async function run(browser,width,height,existingContext) {
       assert.equal(Boolean(moved.editable_parts.top_tube),!variant.topology?.omit_top_tube);
       assert.equal(Boolean(moved.editable_parts.down_tube),!variant.topology?.omit_down_tube);
     }
-    for (const family of ["longtail","tandem","long_john","wheel_deck"]) {
+    for (const family of cargoOnly ? ["long_john","wheel_deck"] : ["longtail","tandem","long_john","wheel_deck"]) {
       const panel=page.locator("#panel-topology");
       await panel.locator(":scope > summary").press("Enter");
       const advanced=page.locator("#frame-topology-advanced");
@@ -205,8 +205,8 @@ async function run(browser,width,height,existingContext) {
       const loaded=await snapshot(page);
       const geometry=frame(loaded.document);
       if (loaded.reference_frame_controls) {
-        assert.deepEqual(loaded.drawing_nodes,{});
-        assert.deepEqual(Object.keys(loaded.editable_parts),["seat_tube"]);
+        assert.ok(Object.keys(loaded.drawing_nodes).every(key=>key.startsWith("component/")));
+        assert.ok(loaded.editable_parts["wheel.front"]?.component);
         assert.deepEqual(loaded.editable_parts.seat_tube.destination,{panel:"tubes",field:"field-seat_joint_inset"});
         assert.equal(await page.locator("#drawing [data-drag]").count(),0);
         await shot(family+"-studio");
@@ -232,6 +232,25 @@ async function run(browser,width,height,existingContext) {
         const moved=await drag("joint:"+joint,3,-2);
         assert.notDeepEqual(frame(moved.document).topology.joints[index].position_mm,
           geometry.topology.joints[index].position_mm);
+        const corner="joint:deck-nose-left";
+        const rail=loaded.editable_parts["extra_tube_deck-rail-left"];
+        assert.ok(rail.nodes.includes(corner));
+        const shifted=await drag(corner,3,-2);
+        await shot(family+"-nodo-spostato");
+        assert.notDeepEqual(shifted.drawing_nodes[corner].point,loaded.drawing_nodes[corner].point);
+        const member="extra_tube_deck-rail-left";
+        await page.locator('#drawing [data-extra-tube="deck-rail-left"]').first().press("Enter");
+        const field=page.locator('#drawing-side-dimensions [data-dimension="length"]');
+        await field.locator("button").press("Enter");
+        const target=Math.round(shifted.editable_parts[member].side.length)+8;
+        await field.locator("input").fill(String(target));
+        await shot(family+"-quota-longherone");
+        await next(()=>field.locator("input").press("Enter"));
+        const changed=await snapshot(page);
+        assert.ok(Math.abs(changed.editable_parts[member].side.length-target)<0.002);
+        if(cargoOnly) await fs.writeFile(path.join(output,family+"-edited.json"),JSON.stringify(changed.document,null,2));
+        await shot(family+"-longherone-modificato");
+        await page.keyboard.press("Escape");
         continue;
       }
       const rail=page.locator('#drawing [data-extra-tube="longtail-rail-left"]').first();
@@ -259,6 +278,7 @@ async function run(browser,width,height,existingContext) {
       assert.deepEqual((await snapshot(page)).document,saved);
       if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
     }
+    if(cargoOnly)return;
     const withoutDownTube=JSON.parse(await fs.readFile(path.resolve(__dirname,"../examples/no-downtube-study.json")));
     await open(withoutDownTube);
     const braced=await drag("extra:contrafforte-destro:end",3,-2);
@@ -280,6 +300,7 @@ async function run(browser,width,height,existingContext) {
           assert.ok(legacy.reference_frame_controls, family);
           assert.ok(Object.keys(legacy.drawing_nodes).every(key=>key.startsWith("component/")));
           assert.ok(legacy.editable_parts["wheel.front"]?.component);
+          assert.deepEqual(legacy.editable_parts.seat_tube.destination,{panel:"tubes",field:"field-seat_joint_inset"});
           assert.equal(await page.locator("#drawing [data-drag]").count(),0);
           await page.locator('#drawing [data-drawing-component="wheel.front"][tabindex="0"]').press("Enter");
           await page.locator('#drawing-tube-card[data-component="wheel.front"]:visible').waitFor();
@@ -288,6 +309,98 @@ async function run(browser,width,height,existingContext) {
         }
       }
     }
+  }
+  async function sideDimensions(baseline){
+    await open(baseline);
+    const tube=page.locator('#drawing [data-tube="seat_tube"]').first();
+    const overlay=page.locator("#drawing-side-dimensions");
+    const card=page.locator("#drawing-tube-card");
+    const original=await snapshot(page);
+    await tube.press("Enter");
+    await overlay.waitFor();await shot("quote-piantone");
+    assert.ok((await overlay.innerText()).includes("73,4°"));
+    assert.ok((await overlay.innerText()).includes("Sporgenza"));
+    const measure=key=>overlay.locator('[data-dimension="'+key+'"]');
+    const length=original.editable_parts.seat_tube.side.length;
+    await measure("length").locator("button").press("Enter");
+    const input=measure("length").locator("input");
+    await input.fill("-1");await input.press("Enter");
+    await input.locator('xpath=self::*[@aria-invalid="true"]').waitFor();
+    assert.deepEqual((await snapshot(page)).document,original.document);
+    await shot("quota-rifiutata");
+    await input.fill(String(Math.round(length)+13));await shot("quota-in-linea");
+    await next(()=>input.press("Enter"));
+    const sized=await snapshot(page);
+    assert.ok(Math.abs(sized.editable_parts.seat_tube.side.length-(Math.round(length)+13))<0.003);
+    assert.equal(await overlay.locator(".relative-dimensions").isVisible(),false);
+    await shot("quota-applicata");
+    const angle=measure("angle").locator("button");
+    const pos=await point(angle);
+    if(touch)await touchEvent("touchStart",pos.x,pos.y);
+    else {await page.mouse.move(pos.x,pos.y);await page.mouse.down();}
+    if(touch)await touchEvent("touchMove",pos.x+12,pos.y);
+    else await page.mouse.move(pos.x+12,pos.y);
+    await page.locator("#drawing .dimension-preview").waitFor();
+    await shot("angolo-trascinato");
+    await next(async()=>{if(touch)await touchEvent("touchEnd");else await page.mouse.up();});
+    const turned=await snapshot(page);
+    assert.ok(Math.abs(turned.editable_parts.seat_tube.side.angle-sized.editable_parts.seat_tube.side.angle-1.2)<0.02);
+    await next(()=>page.locator("#undo-edit").press("Enter"));assert.deepEqual((await snapshot(page)).document,sized.document);
+    await tube.press("Enter");
+    const wall=card.locator('[data-dimension="wall"]');
+    await wall.locator("button").press("Enter");await wall.locator("input").fill("1.24");await shot("parete-scheda");
+    await next(()=>wall.locator("input").press("Enter"));
+    assert.equal((await snapshot(page)).effective_geometry.seat_wall,1.24);
+    await card.getByRole("button",{name:"Apri la scheda…"}).press("Escape");
+    await handle("front_axle").press("Enter");
+    assert.ok((await overlay.innerText()).includes("movimento centrale"));
+    await shot("quota-nodo");await page.keyboard.press("Escape");
+    assert.equal(await overlay.isVisible(),false);
+    const [download]=await Promise.all([page.waitForEvent("download"),page.locator("#save").press("Enter")]);
+    const saved=JSON.parse(await fs.readFile(await download.path(),"utf8"));
+    await fs.writeFile(path.join(output,"side-dimensions-edited.json"),JSON.stringify(saved,null,2));
+    await open(saved);
+    assert.deepEqual((await snapshot(page)).document,saved);
+  }
+  async function curvesOnly(baseline) {
+    const card=page.locator("#drawing-tube-card");
+    const selectView=async name=>{
+      const button=page.locator('[data-view="'+name+'"]');
+      if(await button.getAttribute("aria-pressed")!=="true") await next(()=>button.press("Enter"));
+    };
+    const addAndRemove=async(selector,id,dx,dy)=>{
+      const member=page.locator(selector).first();
+      await member.press("Enter");
+      await card.locator('[data-bend-add="'+id+'"]').click();
+      const bend="bend:"+id+":0";
+      await drag(bend,dx,dy);
+      await next(()=>handle(bend).press("ArrowRight"));
+      if(id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
+      await member.press("Enter");
+      await next(()=>card.locator("[data-bend-remove]").first().click());
+      assert.equal((await snapshot(page)).drawing_nodes[bend],undefined);
+    };
+    await open(baseline);
+    await selectView("side");
+    await addAndRemove('#drawing [data-tube="seat_tube"]',"seat_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="down_tube"]',"down_tube",2,2);
+    const topology=JSON.parse(await fs.readFile(path.resolve(__dirname,"../examples/mixte-hosted-joint-study.json")));
+    topology.topology.joints.push({id:"libero",position_mm:[80,20,240]});
+    topology.rear_triangle.bridges={chain_bridge:{from_dropout_mm:340,diameter_mm:14,wall_mm:1}};
+    await open(topology);
+    await selectView("side");
+    await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,-2);
+    await addAndRemove('#drawing [data-rear-part="seat_left"]',"seatstay_left",2,-2);
+    await addAndRemove('#drawing [data-rear-part="chain_bridge"]',"chain_bridge",2,0);
+    const extra=page.locator('#drawing [data-extra-tube="cross-left"]');
+    await extra.click();
+    const disabled=card.locator('[data-bend-add="extra_tube_cross-left"]');
+    await disabled.waitFor();
+    assert.equal(await disabled.isDisabled(),true);
+    assert.ok(await disabled.getAttribute("title"));
+    assert.deepEqual(errors,[]);
+    console.log("Side curves and dimensions passed at "+width+" × "+height);
   }
   try {
     await page.goto(url);
@@ -301,8 +414,12 @@ async function run(browser,width,height,existingContext) {
       await shot("avviso-edizione-chiuso");
     }
     const baseline={name:"Prova modifica diretta",seat_bend_offset:0,chainstay_layout:"tubular",seat_joint_inset:30};
-    if (process.argv.includes("--families-only")) {
-      await familyNodes(baseline);
+    if(process.argv.includes("--curves-only")) {await curvesOnly(baseline);return;}
+    if(process.argv.includes("--dimensions-only")){
+      await sideDimensions(baseline);assert.deepEqual(errors,[]);console.log("Side dimensions passed at "+width+" × "+height);return;
+    }
+    if (process.argv.includes("--families-only") || process.argv.includes("--cargo-only")) {
+      await familyNodes(baseline,process.argv.includes("--cargo-only"));
       assert.deepEqual(errors,[]);
       console.log("Family gestures passed at "+width+" × "+height);
       return;
@@ -388,6 +505,12 @@ async function run(browser,width,height,existingContext) {
       const el=page.locator(selector).first();
       await el.press("Enter");
       await next(()=>card.locator("[data-bend-add]").click());
+      if(await page.locator("#drawing").getAttribute("data-projection") === "side" &&
+        (id.startsWith("chainstay_") || id.startsWith("seatstay_"))) {
+        const role=id.replace(/^(chain|seat)stay/,"$1");
+        assert.ok(Math.abs((await snapshot(page)).effective_geometry.rear_triangle.stays[role].bends[0].offset_z_mm)>0,
+          "Side-view bend must affect the side-plane offset");
+      }
       await drag("bend:"+id+":0",dx,dy);
       await next(()=>handle("bend:"+id+":0").press("ArrowRight"));
       if (id==="top_tube") await fs.writeFile(path.join(output,"catalog-curved.json"),JSON.stringify((await snapshot(page)).document,null,2));
@@ -399,6 +522,16 @@ async function run(browser,width,height,existingContext) {
     await open(baseline);
     if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
     await addAndRemove('#drawing [data-tube="top_tube"]',"top_tube",2,-2);
+    await addAndRemove('#drawing [data-tube="down_tube"]',"down_tube",2,2);
+    await open(topology);
+    if (await page.locator('[data-view="side"]').getAttribute("aria-pressed")!=="true") await next(()=>page.locator('[data-view="side"]').press("Enter"));
+    await addAndRemove('#drawing [data-rear-part="chain_drive"]',"chainstay_drive",2,-2);
+    await addAndRemove('#drawing [data-rear-part="seat_left"]',"seatstay_left",2,-2);
+    const extra=page.locator('#drawing [data-extra-tube="cross-left"]');
+    await extra.press("Enter");
+    await card.locator('[data-bend-add="extra_tube_cross-left"]').waitFor();
+    assert.equal(await card.locator('[data-bend-add="extra_tube_cross-left"]').isDisabled(),true);
+    assert.ok(await card.locator('[data-bend-add="extra_tube_cross-left"]').getAttribute("title"));
     for (const id of ["head_tube","bb_shell"]) {
       const selector='[data-view-part="'+id+'"]';
       await page.locator('#drawing '+selector).first().press("Enter");
@@ -414,7 +547,8 @@ async function run(browser,width,height,existingContext) {
       await page.mouse.move(0, 0);
       const before = await snapshot(page);
       await page.locator("#drawing " + selector).first().press("Enter");
-      await card.getByRole("button", {name:"Modifica nella scheda…"}).press("Enter");
+      await card.getByRole("button", {name:"Apri la scheda…"}).press("Enter");
+      assert.equal(await page.locator("#drawing-side-dimensions").isVisible(),false);
       const owner = page.locator("#panel-" + panel + ".palette-front[open]");
       await owner.waitFor();
       const focused = owner.locator("#" + field);
@@ -525,11 +659,14 @@ async function run(browser,width,height,existingContext) {
       }
     }
     await familyNodes(baseline);
+    await sideDimensions(baseline);
     assert.deepEqual(errors,[]);
     console.log("Direct edit passed at "+width+" × "+height);
   } catch(e) {
-    await shot("errore");
-    console.error(await page.locator("#status").textContent(),errors);
+    if (!page.isClosed()) {
+      try { await shot("errore"); } catch { /* Keep the original test failure. */ }
+      console.error(await page.locator("#status").textContent(),errors);
+    }
     throw e;
   } finally {await context.close();}
 }

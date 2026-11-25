@@ -5,7 +5,7 @@ use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-fn front(c: &Value) -> [&'static str; 2] {
+pub(super) fn front(c: &Value) -> [&'static str; 2] {
     match c["mode"].as_str() {
         Some("effective_top_tube_stack") => ["effective_top_tube", "stack"],
         Some("effective_top_tube_angle") => ["effective_top_tube", "top_tube_angle"],
@@ -16,7 +16,7 @@ fn front(c: &Value) -> [&'static str; 2] {
         _ => ["reach", "stack"],
     }
 }
-fn rear(c: &Value) -> &str {
+pub(super) fn rear(c: &Value) -> &str {
     match c["rear_mode"].as_str().unwrap_or("chainstay") {
         "rear_axle_seat_direct" => "chainstay",
         "rear_axle_seat_horizontal" => "rear_horizontal",
@@ -284,12 +284,12 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
     Ok(nodes)
 }
 
-fn geometry_value(g: &Value, path: &str) -> f64 {
+pub(super) fn geometry_value(g: &Value, path: &str) -> f64 {
     g.pointer(&format!("/{path}"))
         .and_then(Value::as_f64)
         .unwrap_or(0.)
 }
-fn put(g: &mut Value, path: &str, value: f64) -> CoreResult<()> {
+pub(super) fn put(g: &mut Value, path: &str, value: f64) -> CoreResult<()> {
     let (parent, key) = path.rsplit_once('/').unwrap_or(("", path));
     let object = g
         .pointer_mut(&if parent.is_empty() {

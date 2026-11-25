@@ -16,7 +16,11 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit, repo
   const remove=document.createElement("button");
   remove.type="button";
   remove.id="drawing-remove-tube";
-  inspector.card.querySelector(".tube-actions").append(remove);
+  const addFromCard = document.createElement("button");
+  addFromCard.type = "button";
+  addFromCard.id = "drawing-add-tube-from-card";
+  addFromCard.addEventListener("click", () => add.click());
+  inspector.card.querySelector(".tube-actions").append(addFromCard, remove);
   let base, first, ghost, pending=false;
   const locked = () => current()?.constraints?.frame_locked || current()?.constraints?.locked_fields?.includes("topology");
   function hide() {
@@ -34,8 +38,13 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit, repo
     add.disabled=!ready() || Boolean(message) || pending;
     add.textContent=t("addTube"); reason.textContent=message; reason.hidden=!message;
     remove.textContent=t("removeTube");
-    remove.hidden=!inspector.card.classList.contains("pinned");
-    remove.disabled=!ready() || locked() || pending || !r?.tube_editor?.removal;
+    const pinnedTube = !inspector.card.dataset.component && inspector.card.classList.contains("pinned");
+    const removal = r?.tube_editor?.removal?.[inspector.selection()];
+    addFromCard.textContent = add.textContent;
+    addFromCard.hidden = !pinnedTube || !r?.tube_editor?.hosts;
+    addFromCard.disabled = add.disabled;
+    remove.hidden = !pinnedTube || !removal;
+    remove.disabled = !ready() || locked() || pending || !removal;
   }
   function choices() {
     const r=base;

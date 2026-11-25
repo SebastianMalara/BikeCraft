@@ -10,6 +10,7 @@ mod editable_parts;
 pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
+pub mod side_dimensions;
 mod special;
 mod stay_plane;
 pub mod steering_animation;
@@ -2369,6 +2370,9 @@ fn preview_inner(
     let component_projection = plane_pose
         .map(|plane| bikecraft_core::ground::GroundPose::from_pitch(plane.pitch - pose.pitch));
     component_edit::handles(&mut result, view, component_projection);
+    if view == "side" {
+        side_dimensions::annotate(&mut result, &geometry, spec.bb_width);
+    }
     result["project_review"] = project_review(&result);
     Ok(result)
 }

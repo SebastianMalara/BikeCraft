@@ -46,6 +46,7 @@ import {bindTubeBend} from "./tube-bend.js";
 import {componentInspector, componentControl} from "./component-inspector.js";
 import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
+import {bindSideDimensions} from "./side-dimensions.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -5683,6 +5684,18 @@ function openDrawingComponent(id,part) {
   if (target) revealControl(target,true);
 }
 
+function editSideDimension(member,dimension,value,node,doc) {
+  if ($("#save").disabled) return Promise.resolve(false);
+  return commitProjectEdit("studio.side_dimension",{member,dimension,value,node},{id:"geometry.edited"},
+    undefined,err=>{
+      let reason=geometryErrorMessage(err);
+      if(reason===err.message) reason=directText(err.message.startsWith("Locked geometry fields") ? "lockedDimensions"
+        : ["diameter","wall"].includes(dimension) ? "sectionLimit" : "groundLimit");
+      status(reason,true);
+    },
+    doc,{isCurrent:()=>documentState===doc});
+}
+const sideDimensions=bindSideDimensions({drawing,current:()=>lastResult,apply:editSideDimension,resources:()=>coreResources});
 const tubeCard = bindTubeInspector({
   components:componentCard,
   selectHandles(id) {
@@ -5694,6 +5707,7 @@ const tubeCard = bindTubeInspector({
       drawingParts.render(view,false);
     }
   },
+  applyDimension:editSideDimension,previewDimension:sideDimensions.previewValue,finishSelection:sideDimensions.close,
   drawing, current: () => lastResult, resources: () => coreResources,
   edit(id) {
     const part = lastResult?.editable_parts?.[id];

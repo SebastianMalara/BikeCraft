@@ -155,7 +155,7 @@ async function run(browser,width,height) {
     await open(JSON.parse(await fs.readFile(await download.path(),'utf8')),'riaperto');
     assert.equal((await doc()).front_end.stem_length_mm,97);
     await select('stem');
-    await card.locator('.tube-actions > button').press('Enter');
+    await card.locator('.tube-actions > button[data-open-part]').press('Enter');
     await page.locator('#panel-stem[open]').waitFor();
     assert.equal(await page.locator('#front-end-stem_length_mm').evaluate(e=>e===document.activeElement),true);
     await shot('campo-pannello');

@@ -112,7 +112,10 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const dy = g.side && !result.reference_frame_controls ? g.base.ground_controls.bb_height - result.ground_controls.bb_height : 0;
     return [dx, dy];
   }
-  function finish(g, result, message) {
+  function dimensionNode(g,result,stage) {
+    if (g.side && !g.node.startsWith("component/")) drawing.dispatchEvent(new CustomEvent("bikecraft:dimension-node",{detail:{id:g.node,result,stage}}));
+  }
+  function finish(g, result, message, cancelled=false) {
     if (gesture !== g) return;
     gesture=null;
     if (g.pointer != null && drawing.hasPointerCapture(g.pointer)) drawing.releasePointerCapture(g.pointer);
@@ -123,6 +126,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       const anchor = g.side ? new DOMPoint(...originOffset(g,result)).matrixTransform(original) : null;
       commit(result,anchor,original.a);
     } else restore(g.base, g.originalDrawing);
+    dimensionNode(g,result ?? g.base,cancelled || g.key || g.keyboard || message ? "finish" : "select");
     if (message) status(message,true);
     if (g.keyboard && result && g.node.startsWith("component/")) {
       showValues(g,result);
@@ -137,6 +141,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const [dx,dy] = originOffset(g,result);
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
+    dimensionNode(g,result,"move");
     showValues(g,result,fields(result, g.node));
   }
   function showValues(g,result,extra = "") {
@@ -158,6 +163,15 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,angle ? 2 : 1)
         +(angle ? "°" : " mm");
     }).join(" · ");
+    const point = result.drawing_nodes[g.node]?.point;
+    if (g.node.startsWith("component/") && point) {
+      const height = result.reference_frame_controls ? point[2] : point[2] + result.ground_controls.bb_height;
+      const context = [
+        directText("fromBB") + " " + number(point[0],1) + " mm",
+        text("geometry.groundHeight") + " " + number(height,1) + " mm",
+      ].join(" · ");
+      tip.append(document.createElement("br"), document.createTextNode(context));
+    }
     if (extra) {
       tip.append(document.createElement("br"), document.createTextNode(extra));
     }
@@ -248,7 +262,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     move(g,event); g.ended=true;
     if (!g.running) finish(g,g.last,g.failure);
   });
-  const cancel=() => {if (gesture) finish(gesture,null);};
+  const cancel=() => {if (gesture) finish(gesture,null,null,true);};
   drawing.addEventListener("pointercancel",cancel);
   drawing.addEventListener("lostpointercapture",event => {if (gesture?.pointer===event.pointerId && !gesture.ended) cancel();});
   window.addEventListener("blur",cancel);
