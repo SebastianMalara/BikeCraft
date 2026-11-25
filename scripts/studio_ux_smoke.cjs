@@ -1082,7 +1082,7 @@ async function exercisePedalFit(page) {
   await editAndReadPreview(page, () => mountDrivetrain(page));
   const panel = page.locator('#drivetrain-pedals');
   assert.equal(await panel.getAttribute('open'), null);
-  await page.getByRole('button', {name: 'Pedali', exact: true}).press('Space');
+  await page.locator('#panel-drivetrain').getByRole('button', {name: 'Pedali', exact: true}).press('Space');
   assert.equal(await panel.locator('#shoe-right').count(), 0, 'Shoes belong to Ciclista, pedals stay with the drivetrain');
   await openPanel(page, 'panel-rider', 'Enter');
   const right = page.locator('#shoe-right');
@@ -3820,7 +3820,7 @@ async function exerciseDriveEnglish(page) {
   assert.equal(await page.locator('#drivetrain-ratio').textContent(),gear.drivetrain.metrics.selected.ratio.toFixed(2));
   await page.getByText('Gear ratio and rollout table',{exact:true}).press('Enter');
   assert.equal(await page.locator('#drivetrain-gears [aria-current=true]').count(),1);
-  await page.getByRole('button',{name:'Rear derailleur',exact:true}).press('Enter');
+  await page.locator('#panel-drivetrain').getByRole('button',{name:'Rear derailleur',exact:true}).press('Enter');
   await editAndReadPreview(page, () => page.locator('#rear-derailleur-type').selectOption('study'));
   await page.getByText(/tooth sprocket · gap/).waitFor();
   await page.getByText('Chain and belt',{exact:true}).press('Enter');
