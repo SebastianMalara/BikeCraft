@@ -5511,7 +5511,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await waitUntilReady(page);
   const before = await page.evaluate(() => structuredClone(window.__lastPreview.document));
   await openPanel(page, 'panel-cockpit', 'Enter');
-  await page.getByText('Long-wheelbase cargo', {exact:true}).press('Enter');
+  await page.locator('#panel-cockpit').getByText('Steering linkage kinematics study', {exact:true}).press('Enter');
   await page.locator('#open-bakfiets').press('Enter');
   const cargo = page.getByRole('dialog', {name:'Long-wheelbase cargo study'});
   await cargo.getByText('Pose solved.', {exact:true}).waitFor();
