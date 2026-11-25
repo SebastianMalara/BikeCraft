@@ -87,6 +87,11 @@
       "basis": "declared",
       "reference": null,
       "note": "Quota di studio scelta per l'interasse longtail; non è una quota del produttore."
+    },
+    "fork_length": {
+      "basis": "assumed",
+      "reference": null,
+      "note": "Nominal study dimension calculated for both wheel contacts on level ground."
     }
   },
   "origin_format": "native_v1"

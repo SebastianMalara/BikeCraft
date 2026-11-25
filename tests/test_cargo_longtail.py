@@ -181,7 +181,7 @@ async def test_cli_mcp_and_svg_export(tmp_path):
     assert cli_result['layout'] == 'longtail'
     assert cli_result['ground']['wheelbase_mm'] == pytest.approx(1390.5023605147094, abs=1e-6)
     svg = svg_path.read_text()
-    assert svg.startswith('<?xml') and '<svg' in svg and 'interasse 1401.0 mm' in svg
+    assert svg.startswith('<?xml') and '<svg' in svg and 'interasse 1390.5 mm' in svg
     root = ET.fromstring(svg)
     assert root.attrib['width'].endswith('mm')
     assert root.attrib['height'].endswith('mm')

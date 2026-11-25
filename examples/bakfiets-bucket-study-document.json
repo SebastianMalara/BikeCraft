@@ -193,9 +193,9 @@
         "note": "Demonstration default; not a measured dimension."
       },
       "fork_length": {
-        "basis": "assumed",
+        "basis": "declared",
         "reference": null,
-        "note": "Nominal study dimension calculated for both wheel contacts on level ground."
+        "note": "Provided value; not independently verified."
       },
       "fork_offset": {
         "basis": "assumed",
