@@ -1503,3 +1503,7 @@ di sterzo e movimento centrale verifica anche il ritorno dallo schema al campo.
 ### Apertura dei risultati in SolidCraft web
 
 In **Risultati 3D** la Self-hosted affianca **Apri in SolidCraft web** a **File SolidCraft**. Il pulsante e le istruzioni compaiono quando il nativo è disponibile e seguono la lingua di Studio. Tab dal download porta al pulsante; Invio apre l’editor in una nuova scheda. La riga di aiuto indica **File → Open from computer** e spiega che BikeCraft non invia il progetto. Il download nativo resta disponibile per ripetere un salvataggio annullato. Verificati ricaricamento della pagina, sei lingue, risultato a 390 e 720 CSS px e zoom CSS al 200%. [Prova e perimetro Online](solidcraft-web-export.md#percorso-consegnato-nella-10)
+
+### Cambio di tipo dalla scheda Topologia
+
+I quattro preset ordinari e le famiglie applicabili sono raggiungibili nella scheda anche dopo un blocco o il montaggio di componenti. Il core prova la configurazione di destinazione sul documento corrente. Se deve sostituire dati dichiarati, la conferma elenca i gruppi interessati, le quote incompatibili e i componenti mantenuti. Escape o Annulla conservano il documento corrente. Conferma crea un solo passo nella cronologia. Gli studi autonomi a trave e a motore mantengono il proprio editor.

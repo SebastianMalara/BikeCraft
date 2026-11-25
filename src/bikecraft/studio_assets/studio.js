@@ -57,7 +57,7 @@ import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
 import {bindFrameTopology} from "./frame-topology.js";
 import {bindSpecialFrames} from "./special-frames.js";
-import {bindTopologyPresets} from "./topology-preset-ui.js";
+import {bindTopologyPresets, confirmFrameType} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
 
@@ -757,15 +757,21 @@ const beamStudy = bindBeamStudy({
   solve: payload => api("/api/beam-document", payload),
   build: study => api("/api/beam-build", {study, core:coreResources.core}),
 });
+async function changeFrameType(destination, snapshot, onError) {
+  const operation = "project.special_frame.apply";
+  const changes = {...destination, change_type:true};
+  const plan = await core.request(++revision, {operation, payload:{document:snapshot,...changes},resultOnly:true});
+  if (plan.reset.length && !await confirmFrameType(plan, destination)) return false;
+  return commitProjectEdit(operation, changes, {id:"topology.preset.applied"}, undefined, onError, snapshot);
+}
 const topologyPresetUI = bindTopologyPresets({
   root: $("#topology-presets"), current: () => documentState,
-  commit: (payload, snapshot, onError) => commitProjectEdit(
-    payload.operation, {changes:payload.changes}, {id:"topology.preset.applied"}, undefined, onError, snapshot),
+  commit: changeFrameType,
 });
 const specialFrames = bindSpecialFrames({
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
-  commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
+  commit:changeFrameType,
   edit:family=>{const selector=family==="tandem"?"#open-tandem":"#open-bakfiets";$(selector).click();},
 });
 const frameTopology = bindFrameTopology({
@@ -3596,7 +3602,7 @@ function syncControls() {
   projectArchive.setReady(ready);
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
-  topologyPresetUI.setReady(ready && !frameFieldLocked("topology"));
+  topologyPresetUI.setReady(ready);
   frameConnectivity.setReady(ready && !appliedSpecial);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   experimentalSleeve?.notify();

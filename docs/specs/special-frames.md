@@ -23,13 +23,18 @@ There are no separate special-family templates in the UI.
 configuration use catalog/family defaults. It validates and solves the result
 before returning a new document. It never modifies the supplied document.
 
-This operation **replaces the whole frame with the family's starting preset**.
-It does not adapt an arbitrary existing frame. The UI explains that name and
-geometry reset; one Undo restores the previous project. An assembly, a frame lock
-or any locked dimension refuses replacement. Unsupported families, variants,
-configuration fields, impossible geometry and unsupported member graphs refuse
-without changing the active project. The wizard creates with the same operation;
-Topology supplies the active project as the replacement preflight.
+Wizard creation uses the family’s starting preset. A call supplying a source
+document on this path requires an unlocked, unmounted frame.
+
+Studio’s Topology panel passes `change_type: true`, the source `document`,
+and the destination `family` and `variant` to this operation. The `ordinary`
+family selects one of the four front-frame topologies. The core returns a solved
+`document`, the fields or component groups that would be `reset`, and
+`kept_components`. The panel asks for confirmation when declared data would
+change. Cancel leaves the source in place. One Undo restores the complete
+previous project, including its locks, attachments and mounted components.
+Tandem and long john store a standalone frame. Their confirmation lists mounted
+components that the destination cannot carry.
 
 Tandem and long john retain `schema_version: 1` and add:
 

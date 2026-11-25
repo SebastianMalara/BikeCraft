@@ -19,6 +19,7 @@ mod drivetrain;
 mod fenders;
 mod fit;
 mod fork_travel;
+mod frame_type;
 pub mod frontend;
 mod general_graph;
 pub mod geometry;
@@ -246,6 +247,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.special_frame.apply" => &[
             "document",
             "family",
+            "change_type",
             "variant",
             "configuration",
             "geometry",
@@ -420,6 +422,12 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     }
     match operation {
         "project.special_frame.catalog" => Ok(special_frames::catalog()),
+        "project.special_frame.apply" if p.get("change_type").is_some() => {
+            if p["change_type"] != true {
+                return Err(CoreError::validation("change_type must be true"));
+            }
+            frame_type::change(p, resources)
+        }
         "project.special_frame.apply" => special_frames::apply(p, resources),
         "project.special_frame.resolve" => {
             special_frames::resolve(object_member(p, "document")?, resources)

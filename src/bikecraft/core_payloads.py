@@ -116,6 +116,7 @@ class LongtailApplyPayload(ContractModel):
 
 
 class SpecialFramePayload(ContractModel):
+    change_type: Literal[True] | None = None
     document: dict | None = None
     family: StrictStr
     variant: StrictStr | None = None

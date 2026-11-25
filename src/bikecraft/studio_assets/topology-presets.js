@@ -317,8 +317,13 @@ function resourceBlockers(document, frame, geometry, omits) {
   return blockers;
 }
 
+/** Destinations for an undoable frame type replacement, including from special families. */
+export function topologyChoices() {
+  return PRESET_DEFINITIONS.map(definition => ({...definition, topology:topologyFor(definition.id)}));
+}
+
 /**
- * Describe all presets for the current document.
+ * Describe presets applicable through a topology-only geometry edit.
  *
  * Every entry has stable `id`, `order`, `labelKey`, `descriptionKey`,
  * `applyKey`, `touchHintKey`, `available` and `blockers`. Blockers are explicit
