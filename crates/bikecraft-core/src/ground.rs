@@ -342,14 +342,16 @@ pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreRe
                     "Ground dimension needs an active numeric driver",
                 ));
             }
-            Ok((
-                path,
-                key,
-                value
-                    .as_f64()
-                    .filter(|x| x.is_finite())
-                    .ok_or_else(|| CoreError::validation("Invalid ground dimension"))?,
-            ))
+            let target = value
+                .as_f64()
+                .filter(|x| x.is_finite())
+                .ok_or_else(|| CoreError::validation("Invalid ground dimension"))?;
+            if key == "bb_to_hands_angle" && (target <= -180. || target > 180.) {
+                return Err(CoreError::geometry(
+                    "Hand distance must be positive and angle in (-180, 180]",
+                ));
+            }
+            Ok((path, key, target))
         })
         .collect::<CoreResult<Vec<_>>>()?;
     let solve = |p: &Value| -> CoreResult<(Value, Value)> {

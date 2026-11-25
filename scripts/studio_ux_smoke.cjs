@@ -6060,6 +6060,15 @@ async function exerciseHandlebarPosition(page) {
   assert.equal(await handContact.isVisible(), false);
   await editAndReadPreview(page, () => page.locator('#front-end-handlebar_kind').selectOption('drop'));
   assert.equal(await handContact.inputValue(), 'hoods');
+  // At the default 120 mm depth this ground angle would require a reach
+  // below the frame's allowed range. Keep the fitted project until restored.
+  const beforeDrops = await page.evaluate(() => window.__lastPreview.document);
+  await handContact.selectOption('drops');
+  await page.locator('#front-end-drop_hand_position[aria-invalid="true"]').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__lastPreview.document), beforeDrops);
+  await page.locator('#restore-geometry').press('Enter');
+  await waitUntilReady(page);
+  await editAndReadPreview(page, () => page.locator('#front-end-drop_depth_mm').fill('80'));
   const altered = await editAndReadPreview(page, () => handContact.selectOption('drops'));
   assert.ok(Math.abs(altered.controls.bb_to_hands - aimed.controls.bb_to_hands) < 1e-8);
   assert.ok(Math.abs(altered.ground_controls.bb_to_hands_angle - newAngle) < 1e-6);

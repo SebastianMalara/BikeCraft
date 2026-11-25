@@ -85,14 +85,17 @@ async function run(browser,width,height) {
   await page.addInitScript(()=>document.addEventListener("bikecraft:preview",e=>{window.lastDrawing=e.detail;window.generation=(window.generation||0)+1;}));
   let sequence=0;
   const checkDrawing=async()=>{
-    const gap=await page.evaluate(()=>{
+    const heights=await page.evaluate(()=>{
       if(document.querySelector("#drawing").dataset.projection !== "side") return null;
       const wheels=["rear","front"].map(side=>document.querySelector('#drawing [data-wheel="wheel.'+side+'"] [data-wheel-part="tire"] circle'));
       if(wheels.some(w=>!w)) throw new Error("Missing tire in side projection");
       const baseline=wheels.map(e=>new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value+e.r.baseVal.value).matrixTransform(e.getScreenCTM()).y);
-      return Math.abs(baseline[0]-baseline[1]);
+      return baseline;
     });
-    if(gap!==null) assert.ok(gap<0.003,"Screen tire contact difference "+gap);
+    if (heights === null) return null;
+    const gap = Math.abs(heights[0]-heights[1]);
+    assert.ok(gap<0.003,"Screen tire contact difference "+gap);
+    return heights[0];
   };
   const shot=async name=>page.screenshot({path:path.join(output,width+"-"+String(++sequence).padStart(3,"0")+"-"+name+".png")});
   const next=async action=>{
@@ -123,6 +126,7 @@ async function run(browser,width,height) {
   async function drag(id,dx,dy,{escape=false,snap=false,reject=false}={}){
     const start=await snapshot(page);
     const p=await point(handle(id));
+    const groundBefore=await checkDrawing();
     const scale=await handle(id).evaluate(e=>e.getScreenCTM().a);
     const n=await page.evaluate(()=>window.generation);
     const sequenceDrag=snap && id==="head";
@@ -143,7 +147,8 @@ async function run(browser,width,height) {
     if (sequenceDrag) await page.waitForFunction(v=>Number(document.querySelector("#field-reach").value)===v,Math.round(start.ground_controls.reach+dx));
     if(reject) await page.waitForFunction(()=>document.querySelector("#status").classList.contains("error"));
     else await page.locator("#drawing-handle-values:not([hidden])").waitFor({timeout:12000});
-    await checkDrawing();
+    const groundDuring=await checkDrawing();
+    if (groundBefore !== null) assert.ok(Math.abs(groundDuring-groundBefore)<0.75,id+" moved the ground during drag: "+groundBefore+" -> "+groundDuring);
     await shot("drag-"+id.replaceAll(":","-"));
     if(escape) await page.keyboard.press("Escape");
     if (touch) await touchEvent("touchEnd"); else await page.mouse.up();
@@ -154,7 +159,8 @@ async function run(browser,width,height) {
     if(escape || reject) assert.deepEqual(result.document,start.document,id);
     else assert.notDeepEqual(frame(result.document),frame(start.document),id);
     checkGround(result);
-    await checkDrawing();
+    const groundAfter=await checkDrawing();
+    if (groundBefore !== null) assert.ok(Math.abs(groundAfter-groundBefore)<0.75,id+" moved the ground on release: "+groundBefore+" -> "+groundAfter);
     return result;
   }
   try {

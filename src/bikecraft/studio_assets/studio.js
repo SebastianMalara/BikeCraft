@@ -2775,7 +2775,6 @@ function geometryErrorMessage(error) {
     const key = groundFailure[1];
     if (constraints.rear_mode === rearGapKey && ["bb_height", "pedal_axle_height"].includes(key))
       return text("geometry.clearance.noUniqueGap");
-    if (key === "bb_to_hands_angle") return text("geometry.error.handDistance");
     return directText("groundLimit") + " · " + (fieldLabel(key) || key);
   }
   if (message === "Ground dimensions conflict with the active driving mode or locks") return directText("groundLimit");
@@ -5568,6 +5567,9 @@ const drawingHandles = bindDrawingHandles({
   request: (base,node,target,snap) => core.request(++revision, {operation:"studio.move_node",view,
     payload:{document:base.document,node,target,snap,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result) {
+    syncBoardMetrics(result);
+    for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
+      panelControllers.get(id)?.update(result, false);
     for (const [k, input] of inputs) {
       const value = result.ground_controls?.[k] ?? result.controls[k] ?? result.effective_geometry[k];
       if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
@@ -5579,11 +5581,11 @@ const drawingHandles = bindDrawingHandles({
     translateDrawing(drawing.querySelector("svg"));
     drawingParts.render(view,false);
   },
-  commit(result,anchor) {
+  commit(result,anchor,scale) {
     recordEdit(result.document);
     render(result,false);
-    if (anchor) drawingView.placeOriginAt(anchor);
     syncControls(); status({id:"geometry.edited"});
+    if (anchor) drawingView.placeOriginAt(anchor,scale);
   },
   restore(result) { render(result,false); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
