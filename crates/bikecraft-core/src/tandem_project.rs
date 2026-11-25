@@ -155,6 +155,7 @@ pub(crate) fn apply(
     crate::longtail_project::material_rear(g.as_object_mut().unwrap());
     doc = documents::load_document(&doc)?;
     let frame = geometry::solve(&models::frame_spec(&doc["geometry"])?, resources)?;
+    let frame = crate::ground::GroundPose::for_geometry(&frame).geometry(frame);
     Ok(
         json!({"family":"tandem","variant":variant,"document":doc,"tandem":{"inputs":inputs,"points":frame["points"],"members":frame["extra_tubes"],"wheelbase_mm":frame["ground_metrics"]["wheelbase_mm"]}}),
     )

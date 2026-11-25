@@ -1,15 +1,18 @@
 import {bindMessage} from './i18n.js';
 import {mountDiagrams} from './panels/diagram.js';
 
-// Schematic in frame coordinates: the extension above the axle is measured
-// here, while the wheelbase readout comes from the core's ground pose.
+// Member endpoints and axle centres share the ground pose used by the main drawing.
 function draw(svg, result) {
   const tandem=result.family==='tandem';
   const {points:p,members}=result.tandem || result.launch_drawing;
   const g=result.document.geometry;
   const rr=g.rear_bsd/2+g.rear_tire_height, rf=g.front_bsd/2+g.front_tire_height;
-  const scale=276/(p.front_axle[0]+rf-p.rear_axle[0]+rr);
-  const x=a=>12+(a[0]-p.rear_axle[0]+rr)*scale;
+  const width=p.front_axle[0]+rf-p.rear_axle[0]+rr;
+  const ground=p.rear_axle[2]-rr;
+  const top=Math.max(p.head_top[2],p.seat_top[2],p.front_axle[2]+rf,p.rear_axle[2]+rr,
+    ...members.flatMap(m=>[m.start[2]+m.diameter_mm/2,m.end[2]+m.diameter_mm/2]));
+  const scale=Math.min(276/width,98/(top-ground));
+  const x=a=>(306-width*scale)/2+(a[0]-p.rear_axle[0]+rr)*scale;
   const y=a=>119-(a[2]-p.rear_axle[2]+rr)*scale;
   const pos=a=>[x(a),y(a)];
   const circle=(a,r)=>'M'+(x(a)-r)+','+y(a)+'a'+r+','+r+' 0 1 0 '+2*r+',0a'+r+','+r+' 0 1 0 '+(-2*r)+',0Z';
@@ -69,7 +72,7 @@ function mount(root,family,preview){
     if(i<4)Object.assign(input,{min:f.min,max:f.max,value:f.default,required:true});
     label.append(caption,input);grid.append(label);return input;
   });
-  const sync=mountDiagrams([{id:root.id,diagrams:[{mount:'#'+root.id,description:family.description_key,parts:['','',''],guides:'',fields:controls.map(c=>[c.id,'',0,0])}]}],c=>c.focus(),root);
+  const sync=mountDiagrams([{id:root.id,diagrams:[{mount:'#'+root.id,description:family.description_key,parts:['','',''],guides:'M10 119H296',fields:controls.map(c=>[c.id,'',0,0])}]}],c=>c.focus(),root);
   let serial=0,variant,pending,valid=false;
   const read=()=>Object.fromEntries(family.launch_fields.map((f,i)=>[f.key,controls[i].valueAsNumber]));
   function update(){

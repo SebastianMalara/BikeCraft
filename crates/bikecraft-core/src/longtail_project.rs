@@ -295,6 +295,7 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
     }
     let spec = models::frame_spec(&document["geometry"])?;
     let frame = geometry::solve(&spec, resources)?;
+    let frame = crate::ground::GroundPose::for_geometry(&frame).geometry(frame);
     let graph = connectivity::report(&spec)?;
     if graph["status"] != "nominal_connected" {
         return Err(CoreError::geometry(

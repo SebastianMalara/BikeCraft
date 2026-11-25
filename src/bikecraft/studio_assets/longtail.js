@@ -114,7 +114,7 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
   function sync() {
     entry.disabled = !ready;
     for (const control of form.querySelectorAll("input, select, button")) {
-      if (control.id !== "longtail-close") control.disabled = !ready || pending;
+      if (control.id !== "longtail-close") control.disabled = !ready || (pending && !control.matches("input[type=number], select"));
     }
     get("save").disabled = !ready || pending || !result || stale;
     get("export-svg").disabled = !ready || pending || !result || stale;
@@ -189,12 +189,15 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
     if (failure.stage === "geometry") return ["longtail.error.geometry"];
     return ["longtail.error.core", {message}];
   }
-  async function calculate({focusResult = false} = {}) {
+  let refreshTimer;
+  async function calculate({focusResult = false, background = false} = {}) {
+    clearTimeout(refreshTimer);
     if (!form.reportValidity()) return;
     const mine = ++ticket;
     pending = true; error(); sync();
     try {
       const changes = geometryChanges();
+      const configuration = readConfiguration();
       let candidate = frame;
       if (Object.keys(changes).length) {
         try {
@@ -204,7 +207,7 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
         }
       }
       if (mine !== ticket || !dialog.open) return;
-      const solved = await request({document: candidate, configuration: readConfiguration()});
+      const solved = await request({document: candidate, configuration});
       if (mine !== ticket || !dialog.open) return;
       frame = candidate;
       present(solved);
@@ -216,6 +219,7 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
       bindMessage(get("freshness"), result ? "longtail.lastValid" : "");
       // Re-enable fields before moving focus to the rejected control.
       pending = false; sync();
+      if (background) return;
       if (focus) {
         const input = inputs.get(focus);
         const group = input?.closest("details");
@@ -243,12 +247,13 @@ export function bindLongtail({entry, dialog, request, geometry, currentDocument,
   form.addEventListener("submit", event => { event.preventDefault(); calculate({focusResult: true}); });
   form.addEventListener("input", event => {
     if (event.target === get("file")) return;
+    ++ticket;pending=false;clearTimeout(refreshTimer);
     stale = true; error();
+    if (form.checkValidity()) refreshTimer=setTimeout(()=>{
+      if(dialog.open)calculate({background:true});
+    },180);
     if (result) bindMessage(get("freshness"), "longtail.stale");
     sync();
-  });
-  form.addEventListener("change",event=>{
-    if (dialog.open && event.target.type === "number" && form.checkValidity()) calculate();
   });
   form.addEventListener("invalid", event => {
     const group = event.target.closest("details");

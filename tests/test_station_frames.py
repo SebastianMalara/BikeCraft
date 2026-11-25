@@ -7,7 +7,12 @@ from bikecraft import native_runtime as core
 
 @pytest.mark.parametrize('family,node', [('tandem','captain-seat-top'), ('longtail','longtail-front-left')])
 def test_node_moves_in_project_exports(family,node):
-    doc=core.run('project.special_frame.apply',{'family':family})['document']
+    applied=core.run('project.special_frame.apply',{'family':family})
+    doc=applied['document']
+    launch=applied.get('launch_drawing') or applied['tandem']
+    ground=core.run('frame.solve',{'document':doc,'space':'ground'})
+    assert launch['points']==ground['points']
+    assert launch['members']==ground['extra_tubes']
     topology=deepcopy(doc['geometry']['topology'])
     joint=next(j for j in topology['joints'] if j['id']==node)
     joint['position_mm'][0]+=24
