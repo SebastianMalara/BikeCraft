@@ -2040,6 +2040,9 @@ def main():
                         expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
+    for view in ('side', 'seat_plan'):
+        previews.append({'label':'gravel-lowered-'+view, 'document':dropped, 'view':view,
+                         'reference':native_preview(dropped,view),'reference_engine':'rust-native'})
     fitted = json.loads((ROOT / 'examples/braced-diamond-study.json').read_text())
     fitted['topology']['extra_tubes'][0]['material'] = 'steel'
     for view in ('side', 'top'):
