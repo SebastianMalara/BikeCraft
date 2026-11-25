@@ -17,7 +17,7 @@
       "reach": 385.0,
       "stack": 555.0,
       "head_angle": 73.0,
-      "head_length": 140.0,
+      "head_length": 141.7,
       "seat_angle": 73.5,
       "seat_length": 500.0,
       "chainstay": 410.0,
@@ -233,7 +233,7 @@
   },
   "configuration": {
     "boom_x_mm": 805.0,
-    "stoker_bb_z_mm": 27.0,
+    "stoker_bb_z_mm": 0,
     "stoker_seat_length_mm": 480.0,
     "stoker_seat_angle_deg": 73.0,
     "captain_saddle_rise_mm": 170.0,

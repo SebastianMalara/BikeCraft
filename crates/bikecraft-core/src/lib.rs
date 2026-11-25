@@ -46,6 +46,7 @@ mod seating;
 pub mod special_frames;
 mod steering;
 mod tandem;
+mod tandem_project;
 pub mod templates;
 mod topology;
 pub mod tubing;

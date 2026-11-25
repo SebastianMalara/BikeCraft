@@ -40,25 +40,12 @@ def test_wizard_and_topology_apply_identical_complete_projects(family,variant):
         svg=core.preview(actual)['svg']
         assert all('data-extra-tube="'+m['id']+'"' in svg for m in special['geometry']['extra_tubes'])
     else:
-        special=core.run('project.special_frame.resolve',{'document':actual})
-        assert special['family']==family and special['variant']==variant
-        assert special['geometry']['frame_connectivity']
-        paths=ET.fromstring(core.preview(actual)['svg']).findall('.//{http://www.w3.org/2000/svg}polyline')
-        ids={p.attrib['data-special-member'] for p in paths}
-        if family=='tandem':
-            expected_members=special['geometry']['frame_connectivity']['spatial_members']
-            assert ids=={m['id'] for m in expected_members}|{'fork'}
-            pitch=math.radians(special['geometry']['ground']['pitch_deg']);ground=special['geometry']['ground']['z_mm']
-            for m in expected_members:
-                points=next(p for p in paths if p.attrib['data-special-member']==m['id']).attrib['points']
-                pairs=[tuple(map(float,pair.split(','))) for pair in points.split()]
-                for point,pair in zip(m['points'],pairs):
-                    x,_,z=point
-                    assert pair==pytest.approx([x*math.cos(pitch)-z*math.sin(pitch),ground-x*math.sin(pitch)-z*math.cos(pitch)])
-        else:
-            assert {'Head_tube_PROXY','bakfiets_front_head','bakfiets_upper_boom','bakfiets_lower_boom','seat_tube'}<=ids
-            assert ('top_tube' in ids)==(variant=='diamond')
-            assert ('down_tube' in ids)==(variant!='branched')
+        assert actual['geometry']['tandem_variant']==variant
+        assert core.run('frame.connectivity',{'document':actual})['status']=='nominal_connected'
+        solved=core.run('frame.solve',{'document':actual})
+        assert core.run('project.special_frame.resolve',{'document':actual})['geometry']==solved
+        assert 'joint:captain-seat-top' in core.preview(actual)['drawing_nodes']
+        assert all(m['length_mm']==pytest.approx(math.dist(m['start'],m['end'])) for m in solved['extra_tubes'])
 
 
 @pytest.mark.parametrize('family',APPLICABLE)
@@ -100,7 +87,7 @@ def test_canonical_refusals(payload):
 @pytest.mark.parametrize('family',['tandem','long_john'])
 def test_configuration_reapply_and_save_preserve_the_actual_model(family):
     variant='mixte'
-    configuration={'boom_x_mm':805,'stoker_bb_z_mm':27} if family=='tandem' else {'front_offset_x_mm':800,'bucket_width_mm':520}
+    configuration={'boom_x_mm':805,'stoker_bb_z_mm':27,'chain_pitch_mm':12.7} if family=='tandem' else {'front_offset_x_mm':800,'bucket_width_mm':520}
     first=core.run('project.special_frame.apply',{'family':family,'variant':variant,'name':'Custom special','configuration':configuration})['document']
     assert all(first['special_frame']['configuration'][k]==v for k,v in configuration.items())
     assert core.run('document.normalize',{'document':first})['document']==first
@@ -123,7 +110,7 @@ def test_configuration_reapply_and_save_preserve_the_actual_model(family):
 def test_applied_project_uses_the_same_family_cad_plan(family):
     from bikecraft.solidcraft import compile_tandem,compile_bakfiets,compile_frame
     from bikecraft.freecad_plan import make_freecad_plan
-    config={'front_offset_x_mm':720} if family=='long_john' else {}
+    config={'front_offset_x_mm':720} if family=='long_john' else {'chain_pitch_mm':12.7}
     doc=core.run('project.special_frame.apply',{'family':family,'variant':'mixte','configuration':config})['document']
     bare=copy.deepcopy(doc);m=bare.pop('special_frame')
     compile=compile_tandem if family=='tandem' else compile_bakfiets

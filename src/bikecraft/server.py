@@ -1517,7 +1517,7 @@ def project_annotations(document: dict, annotations: AnnotationList) -> dict:
 
 
 @mcp.tool()
-def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+def drawing_sheet(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
                   paper: Literal["a4", "a3", "letter"] = "a4",
                   orientation: Literal["landscape", "portrait"] = "landscape",
                   scale: int | None = None, units: Literal["mm", "in"] = "mm",
@@ -1533,7 +1533,7 @@ def drawing_sheet(document: dict, view: Literal["side", "top", "cockpit"] = "sid
 
 
 @mcp.tool()
-def drawing_dxf(document: dict, view: Literal["side", "top", "cockpit"] = "side") -> dict:
+def drawing_dxf(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side") -> dict:
     """Export the resolved view as metric 1:1 DXF linework with its project revision."""
     return native_runtime.drawing_dxf(document, view)
 
@@ -1608,7 +1608,7 @@ def rider_gif(document: dict, configuration: dict | None = None,
 
 
 @mcp.tool()
-def drawing_image(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+def drawing_image(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
                   format: Literal["png", "jpg", "bmp"] = "png",
                   width_px: int | None = None, dpi: int | None = None,
                   settings: dict | None = None) -> dict:
@@ -1623,7 +1623,7 @@ def project_review(document: dict) -> dict:
 
 
 @mcp.tool()
-def project_drawing(document: dict, view: Literal["side", "top", "cockpit"] = "side",
+def project_drawing(document: dict, view: Literal["side", "top", "seat_plan", "cockpit"] = "side",
                     chainline: Literal["active", "mean"] | None = None) -> dict:
     """Render the project as SVG. The top view can include the active or mean chainline."""
     result = native_runtime.preview(document, view, chainline=chainline)
@@ -1648,7 +1648,7 @@ def assembly_solve(document: AssemblyDocument) -> dict:
 
 @mcp.tool()
 def assembly_draw(document: AssemblyDocument, view: str = 'side') -> dict:
-    """Draw side, rear top, or cockpit XY plan (requires an attached front end)."""
+    """Draw the side view, either stay plane, or the cockpit plan with an attached front end."""
     return {'view':view,'svg':native_runtime.preview(document.model_dump(mode='json'),view)['svg']}
 
 @mcp.tool()

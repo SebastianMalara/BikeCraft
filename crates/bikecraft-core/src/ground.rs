@@ -167,13 +167,20 @@ impl GroundPose {
         }
     }
 
-    pub fn geometry(self, mut local: Value) -> Value {
+    pub fn geometry_in_axes(self, mut local: Value) -> Value {
         self.spatial_fields(&mut local);
-        local["points"] = local["ground_points"].clone();
+        for point in local["points"].as_object_mut().unwrap().values_mut() {
+            self.vector(point);
+        }
         if let Some(dropouts) = local.pointer_mut("/rear_triangle/dropouts") {
             dropouts["plate_x_axis"] = json!(self.place([1., 0., 0.]));
             dropouts["plate_z_axis"] = json!(self.place([0., 0., 1.]));
         }
+        local
+    }
+
+    pub fn geometry(self, local: Value) -> Value {
+        let mut local = self.geometry_in_axes(local);
         local["coordinates"] =
             json!("BB origin; X horizontal forward, Y left, Z vertical; millimetres");
         local
@@ -294,7 +301,25 @@ fn measure(document: &Value, res: &crate::Resources) -> CoreResult<Value> {
     if let Some(a) = &mut assembly {
         pose.components(a);
     }
-    Ok(controls(&spec, &pose.geometry(geometry), assembly.as_ref()))
+    let mut readings = controls(&spec, &pose.geometry(geometry), assembly.as_ref());
+    if let Some(a) = assembly {
+        if let Ok(hand) = serde_json::from_value(a["front_end"]["datums"]["hand_left"].clone()) {
+            readings["bb_to_hands"] = json!(crate::frontend::hand_polar(hand).0);
+        }
+        if let (Ok(bar), Ok(seat)) = (
+            serde_json::from_value(a["front_end"]["datums"]["handlebar_center"].clone()),
+            serde_json::from_value(a["seating"]["datums"]["extended_saddle_reference"].clone()),
+        ) {
+            let (bb, saddle) = crate::frontend::handlebar_distances(bar, seat);
+            readings["bb_to_handlebar"] = json!(bb);
+            readings["saddle_to_handlebar"] = json!(saddle);
+        }
+    }
+    readings["rear_axle_to_seat_tube"] = json!(crate::projects::rear_axle_to_seat_tube(&spec));
+    if frame(document)["constraints"]["rear_mode"] == "rear_wheel_gap" {
+        readings["rear_wheel_gap"] = crate::rear_gap::measure(&spec)["rear_wheel_gap_mm"].clone();
+    }
+    Ok(readings)
 }
 
 pub fn check_locks(before: &Value, after: &Value, resources: &crate::Resources) -> CoreResult<()> {
@@ -319,104 +344,23 @@ pub fn check_locks(before: &Value, after: &Value, resources: &crate::Resources) 
     Ok(())
 }
 
-/// Translate editable ground readings back to fabrication drivers by probing
-/// ordinary, validated transactions on the original document. Iterations never
-/// escape to undo history or persistence. A non-invertible request is atomic.
-pub fn edit(document: &Value, payload: &Value, res: &crate::Resources) -> CoreResult<Value> {
-    let targets = payload["ground_targets"]
-        .as_object()
-        .ok_or_else(|| CoreError::validation("Expected ground dimension targets"))?;
-    let mut trial = payload.clone();
-    trial.as_object_mut().unwrap().remove("ground_targets");
-    let drivers = targets
-        .iter()
-        .map(|(key, value)| {
-            let path = match key.as_str() {
-                "saddle_x" | "clamp_x" => "/seating_changes/position_control/x_mm".to_owned(),
-                "saddle_z" | "clamp_z" => "/seating_changes/position_control/z_mm".to_owned(),
-                _ if trial["values"][key].is_number() => format!("/values/{key}"),
-                _ => format!("/changes/{key}"),
-            };
-            if !trial.pointer(&path).is_some_and(Value::is_number) {
-                return Err(CoreError::validation(
-                    "Ground dimension needs an active numeric driver",
-                ));
-            }
-            let target = value
-                .as_f64()
-                .filter(|x| x.is_finite())
-                .ok_or_else(|| CoreError::validation("Invalid ground dimension"))?;
-            if key == "bb_to_hands_angle" && (target <= -180. || target > 180.) {
-                return Err(CoreError::geometry(
-                    "Hand distance must be positive and angle in (-180, 180]",
-                ));
-            }
-            Ok((path, key, target))
-        })
-        .collect::<CoreResult<Vec<_>>>()?;
-    let solve = |p: &Value| -> CoreResult<(Value, Value)> {
-        let doc = crate::assembly::apply_geometry(document, p, res)?;
-        let readings = measure(&doc, res)?;
-        Ok((doc, readings))
-    };
-    let (mut fitted, mut readings) = solve(&trial)?;
-    for _ in 0..24 {
-        let mut satisfied = true;
-        for (path, key, target) in &drivers {
-            let key = key.as_str();
-            let current = readings[key]
-                .as_f64()
-                .ok_or_else(|| CoreError::validation("Unknown ground dimension"))?;
-            let error = target - current;
-            if error.abs() < 0.000001 {
-                continue;
-            }
-            satisfied = false;
-            let base = trial.pointer(path).unwrap().as_f64().unwrap();
-            let mut probe = trial.clone();
-            let mut slope = None;
-            for h in [0.001, -0.001] {
-                *probe.pointer_mut(path).unwrap() = json!(base + h);
-                if let Ok((_, measured)) = solve(&probe) {
-                    let gradient = (measured[key].as_f64().unwrap() - current) / h;
-                    if gradient.abs() > 1e-8 {
-                        slope = Some(gradient);
-                        break;
-                    }
-                }
-            }
-            let step = error
-                / slope.ok_or_else(|| {
-                    CoreError::geometry(format!(
-                        "Cannot satisfy ground dimension {key} with the active constraints"
-                    ))
-                })?;
-            let mut found = None;
-            for fraction in [1., 0.5, 0.25, 0.125, 0.0625] {
-                *probe.pointer_mut(path).unwrap() = json!(base + fraction * step);
-                if let Ok((d, m)) = solve(&probe) {
-                    if (target - m[key].as_f64().unwrap()).abs() < error.abs() {
-                        found = Some((d, m));
-                        break;
-                    }
-                }
-            }
-            (fitted, readings) = found.ok_or_else(|| {
-                CoreError::geometry(format!(
-                    "Ground dimension {key} is outside the allowed geometry"
-                ))
-            })?;
-            *trial.pointer_mut(path).unwrap() = probe.pointer(path).unwrap().clone();
-        }
-        if satisfied {
-            check_locks(document, &fitted, res)?;
-            return Ok(fitted);
-        }
-    }
-    Err(CoreError::geometry(
-        "Ground dimensions conflict with the active driving mode or locks",
-    ))
+mod inverse;
+pub use inverse::edit;
+
+fn frame(document: &Value) -> &Value {
+    document.get("frame").unwrap_or(document)
 }
+
+fn frame_mut(document: &mut Value) -> &mut Value {
+    if document.get("frame").is_some() {
+        &mut document["frame"]
+    } else {
+        document
+    }
+}
+
+#[cfg(test)]
+mod lock_tests;
 
 #[cfg(test)]
 mod tests {

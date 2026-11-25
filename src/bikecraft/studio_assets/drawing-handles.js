@@ -71,8 +71,13 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const scale = svg.getScreenCTM()?.a || 1;
     const spacing = Math.max(10, 11 / scale);
     const existing = new Map([...svg.querySelectorAll("[data-drag]")].map(e => [e.dataset.drag,e]));
+    const projected = new Set([...svg.querySelectorAll("[data-projected-stay]")].map(el => el.dataset.rearPart));
     for (const [id,{xy,drivers,component}] of Object.entries(result.drawing_nodes ?? {})) {
-      if (component && component !== drawing.dataset.componentSelection) {
+      const [kind,member] = id.split(":");
+      const hiddenComponent = component && component !== drawing.dataset.componentSelection;
+      const outsideSeatPlane = !component && drawing.dataset.projection === "seat_plan" &&
+        !["stay","bend","bridge","dropout","axle"].includes(kind);
+      if (hiddenComponent || outsideSeatPlane || (member && projected.has(member.replace("stay_", "_")))) {
         existing.get(id)?.remove();
         continue;
       }
@@ -117,7 +122,7 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
       const original = g.transform.inverse();
       const anchor = g.side ? new DOMPoint(...originOffset(g,result)).matrixTransform(original) : null;
       commit(result,anchor,original.a);
-    } else restore(g.base);
+    } else restore(g.base, g.originalDrawing);
     if (message) status(message,true);
     if (g.keyboard && result && g.node.startsWith("component/")) {
       showValues(g,result);
@@ -132,10 +137,9 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     const [dx,dy] = originOffset(g,result);
     paint(result, mount);
     drawing.querySelector("svg").setAttribute("viewBox",[g.box[0]-dx,g.box[1]-dy,...g.box.slice(2)].join(" "));
-    fields(result);
-    showValues(g,result);
+    showValues(g,result,fields(result, g.node));
   }
-  function showValues(g,result) {
+  function showValues(g,result,extra = "") {
     const node = drawing.querySelector('[data-drag="'+CSS.escape(g.node)+'"]');
     if (!node) return;
     const rect = node.getBoundingClientRect();
@@ -146,12 +150,25 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
         const unit=key.endsWith("_deg") ? "°" : key.endsWith("/teeth") ? "" : " mm";
         return dimensionName(key).replace(/\s*\((?:mm|°)\)$/, "")+" "+number(v,2)+unit;
       }
-      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,key.includes("angle") ? 2 : 1)
-        +(key.includes("angle") ? "°" : " mm");
+      if (fraction && !g.side && /^bend:(chain|seat)stay_/.test(g.node)) {
+        return directText("station")+" "+number(v*100,2)+"%";
+      }
+      if (!g.side && key.endsWith("/offset_y_mm")) return text("rear.field.bendY")+" "+number(v,1);
+      const angle = key.split("/").at(-1).includes("angle");
+      return dimensionName(key)+" "+number(fraction ? v*result.handle_scales[k] : v,angle ? 2 : 1)
+        +(angle ? "°" : " mm");
     }).join(" · ");
+    if (extra) {
+      tip.append(document.createElement("br"), document.createTextNode(extra));
+    }
     tip.hidden=!tip.textContent;
     tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-6,rect.right+5))+"px";
-    tip.style.top=Math.max(4,rect.top-tip.offsetHeight-4)+"px";
+    let top = Math.max(4, rect.top - tip.offsetHeight - 4);
+    if (extra && innerWidth <= 600) {
+      // Leave the whole pair of stays visible under the finger.
+      top = rect.top > innerHeight / 2 ? 6 : innerHeight - tip.offsetHeight - 6;
+    }
+    tip.style.top = top + "px";
   }
   async function pump(g) {
     if (g.running) return;
@@ -180,11 +197,12 @@ export function bindDrawingHandles({drawing,current,ready,busy,request,commit,re
     tip.hidden=true;
     const base=current();
     if (base.constraints?.frame_locked) { status(text("drawing.sideLocked"),true); return; }
+    if (node.getAttribute("aria-disabled") === "true") { status(directText("locked"),true); return; }
     const info=base.drawing_nodes?.[node.dataset.drag];
     if (!info) return;
     const svg=node.ownerSVGElement;
     const transform=svg.getScreenCTM().inverse(), box=svg.viewBox.baseVal;
-    const g={base,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy,motionNode:info.motion_node ?? node.dataset.drag};
+    const g={base,originalDrawing:svg,side:drawing.dataset.projection==="side",node:node.dataset.drag,transform,box:[box.x,box.y,box.width,box.height],xy:info.xy,motionNode:info.motion_node ?? node.dataset.drag};
     gesture=g; busy(true);
     if (event.pointerId != null) {
       g.start=new DOMPoint(event.clientX,event.clientY).matrixTransform(transform);

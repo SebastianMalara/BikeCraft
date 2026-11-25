@@ -2,7 +2,7 @@ import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
-const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
+const selector = '[data-drawing-component],[data-tube]:not([data-seat-sleeve]),[data-extra-tube],[data-proxy-stay],[data-rear-part]:not([data-rear-part^="dropout"],[data-projected-stay]),[data-view-part="head_tube"],[data-view-part="bb_shell"],[data-view-part="chain_stays"],[data-view-part="seat_stays"]';
 function member(element) {
   if (element.dataset.drawingComponent) return element.dataset.drawingComponent;
   const {tube, extraTube, rearPart, viewPart, proxyStay} = element.dataset;

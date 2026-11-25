@@ -69,9 +69,12 @@ impl longtail::Configuration {
     }
 }
 
-// The two braces slide on their declared hosts. Their attachment stations
-// belong to the saved topology, including after resizing the deck.
-fn preserve_brace_stations(expected: &mut Value, saved: &Value) {
+// Wall gauges and the stations of the two sliding braces belong to the saved
+// members. Deck geometry determines the outside diameters and the brace hosts.
+fn preserve_member_settings(expected: &mut Value, saved: &Value) {
+    if let Some(wall) = saved.get("wall_mm") {
+        expected["wall_mm"] = wall.clone();
+    }
     if matches!(
         expected["id"].as_str(),
         Some("longtail-brace-left" | "longtail-brace-drive")
@@ -97,7 +100,7 @@ pub(crate) fn resize(geometry: &mut Value) -> CoreResult<()> {
                 .find(|m| m["id"] == generated["id"])
                 .ok_or_else(|| CoreError::validation("Missing generated longtail member"))?;
             let mut next = generated.clone();
-            preserve_brace_stations(&mut next, saved);
+            preserve_member_settings(&mut next, saved);
             *saved = next;
         }
     }
@@ -120,7 +123,7 @@ pub(crate) fn validate(spec: &models::FrameSpec) -> CoreResult<()> {
             let saved = actual.iter().find(|item| item["id"] == member["id"]);
             if !saved.is_some_and(|item| {
                 let mut expected = member.clone();
-                preserve_brace_stations(&mut expected, item);
+                preserve_member_settings(&mut expected, item);
                 *item == expected
             }) {
                 return Err(CoreError::validation(format!("Longtail member {} is missing or changed; regenerate with project.longtail.apply",member["id"])));
@@ -263,7 +266,8 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         ));
     }
     let spec = models::frame_spec(&document["geometry"])?;
-    geometry::solve(&spec, resources)?;
+    let frame = geometry::solve(&spec, resources)?;
+    let frame = crate::ground::GroundPose::for_geometry(&frame).geometry(frame);
     let graph = connectivity::report(&spec)?;
     if graph["status"] != "nominal_connected" {
         return Err(CoreError::geometry(
@@ -276,7 +280,7 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
         .chain(configuration.as_object().unwrap().clone())
         .collect();
     Ok(
-        json!({"document":document,"longtail":{"inputs":inputs,"configuration":configuration,
+        json!({"document":document,"launch_drawing":{"points":frame["points"],"members":frame["extra_tubes"]},"longtail":{"inputs":inputs,"configuration":configuration,
         "connectivity_status":graph["status"],"member_ids":generated["extra_tubes"].as_array().unwrap().iter().map(|v|v["id"].clone()).collect::<Vec<_>>(),
         "clearance_mm":study["checks"]["tire_deck_clearance_mm"],"wheelbase_mm":study["ground"]["wheelbase_mm"]}}),
     )

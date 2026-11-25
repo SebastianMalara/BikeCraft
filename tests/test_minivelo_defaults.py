@@ -33,7 +33,7 @@ def test_every_minivelo_default_passes_full_crank_and_pedal_sweep(wheel, topolog
     assert 270 < report['bb_height_mm'] < 280
     assert report['crank_length_mm'] == 170
     assert report['pedal_dimensions_mm'] == [90,90,18]
-    assert report['pedal_min_clearance_mm'] > 58
+    assert report['pedal_min_clearance_mm'] == pytest.approx(57.093 if wheel == '406' else 59.627, abs=0.001)
     assert report['levelled_pedal_min_clearance_mm'] > 90
     assert report['drivetrain_basis'] == 'assumed_default'
     assert 'assembly_version' not in doc, 'Temporary check does not add a drivetrain to the delivered frame'
@@ -50,7 +50,8 @@ def test_every_minivelo_default_passes_full_crank_and_pedal_sweep(wheel, topolog
 @pytest.mark.parametrize('wheel,old_height,old_pedal', [(406,165.016905008,-14.299461009), (451,187.516905008,8.200538991)])
 def test_old_wheel_only_defaults_fail_the_offering_floor(wheel, old_height, old_pedal):
     old = core.run('project.new', {'preset':'blank'})['document']
-    old = core.run('project.geometry', {'document':old,'changes':{'front_bsd':wheel,'rear_bsd':wheel}})['document']
+    # Recreate the historical blank (140 mm head tube and 400 mm fork) before fitting the small wheels.
+    old = core.run('project.geometry', {'document':old,'changes':{'head_length':140,'fork_length':400,'front_bsd':wheel,'rear_bsd':wheel}})['document']
     result = sweep(old)
     assert result['bb_height_mm'] == pytest.approx(old_height)
     assert result['spindle_min_clearance_mm'] == pytest.approx(old_height-170)

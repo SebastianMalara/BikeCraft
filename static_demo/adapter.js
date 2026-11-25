@@ -217,7 +217,7 @@
     city: ["gravel", "step-through", null],
     minivelo: ["minivelo_406", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", "front_cargo", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", "front_cargo", "tandem", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -350,6 +350,7 @@
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
+      tandem: value.tandem ?? null,
       front_cargo: value.front_cargo ?? null,
       longtail: value.longtail ?? null,
       posture: value.posture ?? null,
@@ -388,6 +389,12 @@
     if (answers.wheel_format !== null) {
       if (answers.use !== "minivelo") invalid("Le ruote da 406 e 451 mm sono disponibili solo per il minivelo.");
       if (!["406", "451"].includes(answers.wheel_format)) invalid("Formato ruote del minivelo non valido.");
+    }
+    if (answers.tandem !== null) {
+      if (answers.use !== "tandem") invalid("Invalid tandem dimensions.");
+      plainObject(answers.tandem,"Tandem");
+      for (const [key,n] of Object.entries(answers.tandem))
+        if (!["boom_x_mm","stoker_seat_length_mm","stoker_seat_angle_deg","stoker_bb_z_mm"].includes(key)||!Number.isFinite(n)) invalid("Invalid tandem dimensions.");
     }
     if (answers.front_cargo !== null) {
       if (!["long_john","wheel_deck"].includes(answers.use)) invalid("Cargo inputs require a front cargo frame.");
@@ -445,10 +452,11 @@
     if (wheel) preset = "minivelo_" + wheel;
     const specialCatalog = await execute("project.special_frame.catalog", {});
     const family = specialCatalog.families.find(family => family.id === use && family.apply);
-    let document, frontCargo=null, longtail = null;
+    let document, tandem=null, frontCargo=null, longtail = null;
     if (family) {
       const payload = {family:use, variant:topology};
       if (values.name) payload.name = values.name;
+      if (use==="tandem") payload.configuration=values.tandem || {};
       if (family.cargo_presets) payload.configuration=values.front_cargo || {};
       if (use === "longtail") {
         const inputs = values.longtail || {};
@@ -457,6 +465,7 @@
         payload.geometry = Object.fromEntries(Object.entries(inputs).filter(([key]) => !configKeys.includes(key)));
       }
       const result = await execute("project.special_frame.apply", payload);
+      tandem=result.tandem;
       frontCargo=result.front_cargo;
       document=result.document; longtail=result.longtail || null;
     } else {
@@ -504,7 +513,8 @@
       avatar: rider ? Object.fromEntries(AVATAR_FIELDS.map((key) => [key, rider[key] ?? null])) : null,
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
-      special_study: frontCargo ? null : special,
+      special_study: frontCargo || tandem ? null : special,
+      ...(tandem ? {tandem:{inputs:tandem.inputs,wheelbase_mm:tandem.wheelbase_mm}} : {}),
       ...(frontCargo ? {front_cargo:{inputs:frontCargo.inputs,wheelbase_mm:frontCargo.wheelbase_mm}} : {}),
       ...(longtail === null ? {} : {longtail}),
       ...(minivelo === null ? {} : {minivelo}),
@@ -540,6 +550,7 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if ("use" in patch && merged.use!=="tandem") merged.tandem=null;
         if ("use" in patch && !("front_cargo" in patch)) merged.front_cargo=null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && USE_DEFAULTS[merged.use || "gravel"]?.[2]) {

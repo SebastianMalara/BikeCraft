@@ -89,7 +89,7 @@
     {
       "id": "tandem",
       "label_key": "bikeWizard.use.tandem",
-      "description_key": "special.catalog.replace",
+      "description_key": "special.launch.tandem",
       "apply": true,
       "base_preset": "gravel",
       "study_operation": "project.tandem",
@@ -189,14 +189,45 @@
         "save_project": true,
         "save_study": true,
         "cad_study": true,
-        "cad_frame": false,
+        "cad_frame": true,
         "complete_frame_preset": true,
         "supports_rider": false,
-        "ordinary_frame_tools": false,
+        "ordinary_frame_tools": true,
         "views": [
-          "side"
+          "side",
+          "top"
         ]
-      }
+      },
+      "launch_fields": [
+        {
+          "key": "boom_x_mm",
+          "label_key": "special.tandem.boom_x_mm",
+          "default": 730,
+          "min": 420,
+          "max": 1050
+        },
+        {
+          "key": "stoker_seat_length_mm",
+          "label_key": "special.tandem.stoker_seat_length_mm",
+          "default": 480,
+          "min": 280,
+          "max": 700
+        },
+        {
+          "key": "stoker_seat_angle_deg",
+          "label_key": "special.tandem.stoker_seat_angle_deg",
+          "default": 73,
+          "min": 60,
+          "max": 88
+        },
+        {
+          "key": "stoker_bb_z_mm",
+          "label_key": "special.tandem.stoker_bb_z_mm",
+          "default": 0,
+          "min": -120,
+          "max": 120
+        }
+      ]
     },
     {
       "id": "long_john",
@@ -299,7 +330,7 @@
     {
       "id": "longtail",
       "label_key": "bikeWizard.use.longtail",
-      "description_key": "special.catalog.replace",
+      "description_key": "special.launch.longtail",
       "apply": true,
       "base_preset": "longtail",
       "study_operation": "project.longtail",
@@ -324,7 +355,37 @@
           "side",
           "top"
         ]
-      }
+      },
+      "launch_fields": [
+        {
+          "key": "deck_length_mm",
+          "label_key": "longtail.field.deck_length_mm",
+          "default": 800,
+          "min": 200,
+          "max": 1500
+        },
+        {
+          "key": "deck_top_from_axle_mm",
+          "label_key": "longtail.field.deck_top_from_axle_mm",
+          "default": 297,
+          "min": 50,
+          "max": 700
+        },
+        {
+          "key": "deck_front_from_axle_mm",
+          "label_key": "longtail.field.deck_front_from_axle_mm",
+          "default": 515,
+          "min": -300,
+          "max": 900
+        },
+        {
+          "key": "deck_width_mm",
+          "label_key": "longtail.field.deck_width_mm",
+          "default": 150,
+          "min": 80,
+          "max": 700
+        }
+      ]
     },
     {
       "id": "beam",
@@ -346,6 +407,38 @@
       "id": "power_unit",
       "label_key": "special.catalog.power_unit",
       "description_key": "special.catalog.power_unitHelp",
+      "apply": false,
+      "variants": [
+        "study"
+      ],
+      "default_variant": "study",
+      "capabilities": {
+        "study": true,
+        "save_study": true,
+        "cad_study": true,
+        "complete_frame_preset": false
+      }
+    },
+    {
+      "id": "seatless",
+      "label_key": "special.catalog.seatless",
+      "description_key": "special.catalog.seatlessHelp",
+      "apply": false,
+      "variants": [
+        "study"
+      ],
+      "default_variant": "study",
+      "capabilities": {
+        "study": true,
+        "save_study": true,
+        "cad_study": true,
+        "complete_frame_preset": false
+      }
+    },
+    {
+      "id": "free_graph",
+      "label_key": "special.catalog.free_graph",
+      "description_key": "special.catalog.free_graphHelp",
       "apply": false,
       "variants": [
         "study"

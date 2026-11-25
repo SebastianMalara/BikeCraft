@@ -91,22 +91,23 @@ async function exercise(page, label, files) {
   await page.locator('#longtail-result').waitFor({state: 'visible'});
   assert.equal(await page.locator('#longtail-field-front_bsd').inputValue(), '559');
   assert.equal(await page.locator('#longtail-field-rear_bsd').inputValue(), '406');
-  assert.equal(await metric(page, 'wheelbase'), '1401 mm');
-  assert.equal(await metric(page, 'deckTop'), '549,9 mm');
+  assert.equal(await metric(page, 'wheelbase'), '1390,5 mm');
+  assert.equal(await metric(page, 'deckTop'), '550 mm');
   assert.match(await metric(page, 'clearance'), /19 mm · libera/);
   assert.equal(await page.locator('#longtail-plot [data-name="deck"]').count(), 1);
   assert.equal(await page.locator('#longtail-plot [data-name="rear_wheel"]').count(), 1);
-  assert.match(await page.locator('#longtail-plot').innerHTML(), /interasse 1401/);
+  assert.match(await page.locator('#longtail-plot').innerHTML(), /interasse 1390,5/);
   assert.match(await page.locator('#longtail-scope').innerText(), /Nessun CAD, nessuna verifica strutturale/);
   await page.screenshot({path: path.join(artifacts, `longtail-${label}.png`)});
   await noOverflow(page, label);
   await page.locator('#longtail-plot').screenshot({path: path.join(artifacts, `longtail-plot-${label}.png`)});
 
   // Wheels and deck edits recalculate; values stay within the validated limits.
+  await page.locator('#longtail-dialog details:has(#longtail-wheels) > summary').press('Enter');
   await page.locator('#longtail-field-rear_bsd').selectOption('451');
   await page.locator('#longtail-field-deck_top_from_axle_mm').fill('320');
   await calculated(page, () => page.locator('#longtail-calculate').click());
-  assert.notEqual(await metric(page, 'deckTop'), '549,9 mm');
+  assert.notEqual(await metric(page, 'deckTop'), '550 mm');
   assert.match(await page.locator('#longtail-wheels-summary').innerText(), /451 mm dietro/);
   // Geometry of the study frame (advanced detail): a longer chainstay lengthens the wheelbase.
   await page.locator('#longtail-dialog details:has(#longtail-geometry) > summary').click();
@@ -154,7 +155,7 @@ async function exercise(page, label, files) {
   assert.equal(study.document.geometry.chainstay, 680);
   assert.equal(study.configuration.deck_top_from_axle_mm, 320);
   await page.locator('#longtail-use-preset').click();
-  await page.waitForFunction(() => document.querySelector('#longtail-metric-wheelbase').textContent === '1401 mm');
+  await page.waitForFunction(() => document.querySelector('#longtail-metric-wheelbase').textContent === '1390,5 mm');
   await page.locator('#longtail-file').setInputFiles(file);
   await page.locator('#longtail-status').filter({hasText: 'riaperto'}).waitFor();
   assert.equal(await metric(page, 'wheelbase'), saved);

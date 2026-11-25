@@ -15,22 +15,22 @@ from .specifications import FieldEvidence, SpecDocument, from_geometry
 
 _PRESETS = {
     'blank': ('Vuoto / personalizzato', 'Un punto di partenza neutro per un telaio personalizzato.',
-              dict(reach=390, stack=580, head_angle=71, head_length=140,
+              dict(reach=390, stack=580, head_angle=71, head_length=147.7,
                    seat_angle=73, seat_length=480, chainstay=430, bb_drop=70,
                    fork_length=400, fork_offset=50, front_tire_height=35,
                    rear_tire_height=35, rear_tire_width=35)),
     'road': ('Strada', 'Geometria indicativa da strada con forcella rigida.',
-             dict(reach=385, stack=555, head_angle=73, head_length=140,
+             dict(reach=385, stack=555, head_angle=73, head_length=141.7,
                   seat_angle=73.5, seat_length=500, chainstay=410, bb_drop=70,
                   fork_length=370, fork_offset=45, front_tire_height=28,
                   rear_tire_height=28, rear_tire_width=28)),
     'gravel': ('Gravel', 'Geometria indicativa per percorsi misti e pneumatici più larghi.',
-               dict(reach=395, stack=590, head_angle=71, head_length=150,
+               dict(reach=395, stack=590, head_angle=71, head_length=153.0,
                     seat_angle=73, seat_length=490, chainstay=435, bb_drop=75,
                     fork_length=400, fork_offset=50, front_tire_height=42,
                     rear_tire_height=42, rear_tire_width=42)),
     'rigid_mtb': ('MTB rigida', 'Geometria indicativa da mountain bike con forcella rigida.',
-                  dict(reach=440, stack=620, head_angle=68, head_length=120,
+                  dict(reach=440, stack=620, head_angle=68, head_length=144.8,
                        seat_angle=74, seat_length=450, chainstay=445, bb_drop=60,
                        fork_length=470, fork_offset=50, front_tire_height=60,
                        rear_tire_height=60, rear_tire_width=60, rear_old=148,
@@ -62,7 +62,7 @@ def create_project(preset='blank', name=None) -> SpecDocument:
                                          'seat_bend_offset': 0})
     # These are starting assumptions, including fields filled by model defaults.
     evidence = {field: FieldEvidence(basis='assumed', note='Illustrative starting value; not a measured dimension.')
-                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo'}}
+                for field in FrameSpec.model_fields if field not in {'seat_joint_inset', 'seat_sleeve', 'seat_sleeve_lower', 'topology', 'longtail', 'front_cargo', 'tandem_variant'}}
     evidence['name'] = FieldEvidence(basis='declared' if name is not None else 'assumed')
     evidence['source_id'] = FieldEvidence(basis='declared', note='Created as a new project.')
     solve(geometry)

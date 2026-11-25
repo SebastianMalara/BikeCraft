@@ -52,6 +52,11 @@ async function main() {
         await close(dialog);
       };
       await record('editor');
+      await page.locator('#panel-drivetrain > summary').press('Enter');
+      await page.locator('#drive-grid > summary').press('Space');
+      await record('empty-drivetrain-editor');
+      await page.locator('#drive-grid > summary').press('Space');
+      await page.keyboard.press('Escape');
       for (const name of ['accessories','mass','rider','project']) {
         const summary = page.locator('#panel-' + name + ' > summary');
         await summary.press('Enter');
@@ -102,6 +107,12 @@ async function main() {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         await page.locator(`[data-for="${field}"]:visible`).focus();
         await record(id === 'cockpit' ? 'handlebar-dimensions' : 'mounted-' + id);
+        if (id === 'drivetrain') {
+          await page.locator('#drive-grid > summary').press('Enter');
+          await record('chainring-and-cassette-editor');
+          await page.locator('#drive-grid .drive-dimensions > summary').press('Enter');
+          await record('drivetrain-part-dimensions');
+        }
         await page.keyboard.press('Escape');
       }
       const review = page.locator('#review-project-checks');

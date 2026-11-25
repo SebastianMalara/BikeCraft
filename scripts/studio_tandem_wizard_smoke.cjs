@@ -52,7 +52,10 @@ async function openTandem(page) {
   if (!await panel.evaluate(n => n.open)) await panel.locator(':scope > summary').press('Enter');
   else await panel.locator(':scope > summary').focus();
   if (!await page.locator('#frame-topology-advanced').evaluate(el => el.open)) await page.locator('#frame-topology-advanced > summary').press('Enter');
-  await nextResult(page, () => page.locator('#topology-study-tandem').press('Enter'));
+  if((await state(page)).document?.geometry?.tandem_variant) {
+    await page.locator('#topology-study-tandem').press('Enter');
+    await page.locator('#tandem-study-file').waitFor();
+  } else await nextResult(page, () => page.locator('#topology-study-tandem').press('Enter'));
 }
 async function disclosure(page) {
   const details = page.locator('#tandem-study-details');
@@ -78,16 +81,15 @@ async function wizard(page, topology) {
   await page.locator('#bike-wizard-next').click();
   await page.locator('input[name="bike-topology"][value="' + topology + '"]').check();
   await page.locator('#bike-wizard-next').click();
-  await nextResult(page, () => page.locator('#bike-wizard-confirm').click());
-  await page.locator('#tandem-result').waitFor({state:'visible'});
-  // The dialog remembers station edits between openings. Normalize the
-  // comparison images to the audit's 730 mm / zero-height configuration.
-  if ((await state(page)).result.configuration.boom_x_mm !== 730
-      || (await state(page)).result.configuration.stoker_bb_z_mm !== 0) {
-    await page.locator('#tandem-layout input').nth(0).fill('730');
-    await page.locator('#tandem-layout input').nth(1).fill('0');
-    await nextResult(page, () => page.locator('#tandem-calculate').click());
-  }
+  await page.locator('#bike-wizard-confirm').click();
+  await page.waitForFunction(v=>window.tandemQA.document?.geometry?.tandem_variant===v,topology);
+  await openTandem(page);
+  const study=JSON.parse(await fs.readFile(path.join(root,'examples/tandem-study-document.json'),'utf8'));
+  const catalog=JSON.parse(await fs.readFile(path.join(root,'src/bikecraft/data/special_frames.json'),'utf8'));
+  const front=catalog.families.find(f=>f.id==='tandem').topology_overrides[topology];
+  if(front)study.document.geometry.topology=front;
+  else delete study.document.geometry.topology;
+  await nextResult(page,()=>page.locator('#tandem-study-file').setInputFiles({name:'study.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(study))}));
 }
 async function run() {
   await fs.mkdir(out, {recursive:true});
@@ -113,7 +115,8 @@ async function run() {
         await fs.writeFile(path.join(out, name + '.svg'), await plot.evaluate(n => n.outerHTML));
         await fs.writeFile(path.join(out, name + '.solve.json'), JSON.stringify(initial.result,null,2));
         const saved = await save(page, name);
-        assert.deepEqual(saved.study.document, initial.document);
+        assert.equal(initial.document.geometry.tandem_variant,topology);
+        assert.equal(saved.study.document.geometry.tandem_variant,undefined);
         await page.keyboard.press('Escape');
         await openTandem(page);
         await disclosure(page);

@@ -32,7 +32,7 @@ def test_cargo_document_pose_roundtrip_and_legacy_unchanged():
     source, result = load_bakfiets_document(json.loads(json.dumps(made)))
     direct = native_runtime.run('project.bakfiets', {'document':made['document'], 'configuration':made['configuration'], 'handlebar_deg':32})
     assert result == direct and source.handlebar_deg == 32
-    assert result['pose']['fork_deg'] == pytest.approx(21.7814875592)
+    assert result['pose']['fork_deg'] == pytest.approx(21.4307953830)
     noncanonical = copy.deepcopy(made); noncanonical['configuration']['front_offset_x_mm'] = 820
     normalized, _ = load_bakfiets_document(noncanonical)
     assert type(normalized.configuration['front_offset_x_mm']) is float

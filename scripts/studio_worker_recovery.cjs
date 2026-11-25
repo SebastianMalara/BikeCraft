@@ -342,7 +342,7 @@ async function waitProjectOpened(page, count) {
     if (window.__projectPreviews.length <= previous) return false;
     const pitch = window.__projectPreviews.at(-1).metrics.pitch;
     const angle = new Intl.NumberFormat('it-IT', {maximumFractionDigits:1}).format(pitch);
-    const expected = Math.abs(pitch) > 0.001
+    const expected = Math.abs(pitch) >= 0.05
       ? `Progetto aperto. Posa su entrambe le ruote, inclinazione ${angle}°.` : 'Progetto aperto.';
     const status = document.querySelector('#status');
     return !status.classList.contains('error') && status.textContent === expected;
@@ -474,7 +474,7 @@ async function legacyAssemblyEditReplay(browser) {
     await page.context().setOffline(true);
     await page.context().route('**/*', route => route.abort());
     const name = 'albarda-custom-assembly.json';
-    const bytes = await fs.readFile(path.resolve(__dirname, '../examples', name));
+    const bytes = await fs.readFile(path.resolve(__dirname, '../tests/fixtures/historical', name));
     const source = JSON.parse(bytes);
     assert.equal(source.frame.constraints, undefined);
     assert.equal(source.front_end, undefined);
@@ -506,23 +506,24 @@ async function legacyAssemblyEditReplay(browser) {
     assert.equal(wasmDenied.result, undefined);
 
     count = await page.evaluate(() => window.__projectPreviews.length);
-    const nextStack = original.controls.stack + 5;
+    const nextStack = 605;
     await page.locator('#field-stack').fill(String(nextStack));
     await page.locator('#field-stack').press('Tab');
     await page.waitForFunction(({previous, next}) => window.__projectPreviews.length > previous &&
-      window.__projectPreviews.at(-1).controls.stack === next, {previous:count, next:nextStack});
+      Math.abs(window.__projectPreviews.at(-1).ground_controls.stack - next) < 1e-6, {previous:count, next:nextStack});
     await waitReady(page);
     const edited = await page.evaluate(() => window.__projectPreviews.at(-1));
     assert.deepEqual(edited.document.frame.constraints.locked_fields, ['reach']);
-    assert.equal(edited.document.frame.geometry.reach, frame.geometry.reach);
-    assert.equal(edited.document.frame.geometry.stack, nextStack);
+    assert.ok(Math.abs(edited.ground_controls.reach - original.ground_controls.reach) < 1e-6);
+    assert.ok(Math.abs(edited.ground_controls.stack - nextStack) < 1e-6);
+    assert.ok(Math.abs(edited.document.frame.geometry.stack - 604.048997) < 1e-6);
     assert.deepEqual(edited.document.wheels, original.document.wheels);
     assert.equal(edited.document.front_end, null);
     for (const [field, evidence] of Object.entries(frame.evidence)) {
-      if (field !== 'stack') assert.deepEqual(edited.document.frame.evidence[field], evidence, 'preserved evidence: ' + field);
+      if (['reach','stack'].includes(field)) {
+        assert.deepEqual(edited.document.frame.evidence[field], {...evidence, note:'Updated by geometry transaction.'});
+      } else assert.deepEqual(edited.document.frame.evidence[field], evidence, 'preserved evidence: ' + field);
     }
-    assert.equal(edited.document.frame.evidence.stack.basis, frame.evidence.stack.basis);
-    assert.equal(edited.document.frame.evidence.stack.note, 'Updated by geometry transaction.');
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
     const savedBytes = await fs.readFile(await download.path());
     const saved = JSON.parse(savedBytes);

@@ -53,6 +53,14 @@ def main():
     for model in ('road', 'gravel'):
         for op in ('frame.solve', 'frame.interfaces'):
             add(f'{model}-ground-{op}', op, {'document': documents[model], 'space':'ground'})
+    locked_albarda = json.loads((ROOT / 'tests/fixtures/historical/albarda-custom-assembly.json').read_text())
+    locked_albarda['frame']['constraints'] = {'locked_fields':['reach']}
+    for stack in (605, 607.4):
+        add(f'ground-locked-reach-stack-{stack}', 'project.geometry', {
+            'document':locked_albarda, 'mode':'reach_stack', 'values':{'reach':382, 'stack':600},
+            'ground_targets':{'stack':stack}})
+    add('ground-locked-reach-explicit-refusal', 'project.geometry', {
+        'document':locked_albarda, 'changes':{'reach':382}, 'ground_targets':{'reach':383}})
     add('special-catalog', 'project.special_frame.catalog', {})
     for family in SPECIAL_CATALOG['families']:
         if not family['apply']:
@@ -69,11 +77,18 @@ def main():
             if family['id'] in ('long_john', 'wheel_deck'):
                 if doc['geometry']['front_cargo']['family'] != family['id']:
                     raise RuntimeError('Expected a material front cargo frame: ' + label)
-                add(label+'-frame-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
-                add(label+'-frame-solve','frame.solve',{'document':doc})
-            elif family['id'] != 'longtail':
-                add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
-                add(label+'-no-reference-solve','frame.solve',{'document':doc})
+                add(label+'-reach-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+            if family['id'] == 'longtail':
+                deck = copy.deepcopy(doc['geometry']['longtail'])
+                deck['deck_length_mm'] += 12
+                changes = {'longtail': deck}
+            else:
+                topology = copy.deepcopy(doc['geometry']['topology'])
+                joint = next(j for j in topology['joints'] if 'position_mm' in j)
+                joint['position_mm'][0] += 12
+                changes = {'topology': topology}
+            add(label+'-frame-edit','project.geometry',{'document':doc,'changes':changes})
+            add(label+'-frame-solve','frame.solve',{'document':doc})
         for constraints in [{'frame_locked':True},{'locked_fields':['reach']}]:
             doc=native_execute({'contract_version':1,'operation':'project.new','payload':{'preset':'road'}})['result']['document']
             doc['constraints'].update(constraints)
@@ -81,14 +96,19 @@ def main():
         mounted=json.loads((ROOT/'examples/gravel-seating.json').read_text())
         add('special-'+family['id']+'-assembly', 'project.special_frame.apply',{'family':family['id'],'document':mounted})
         add('special-'+family['id']+'-unknown-variant', 'project.special_frame.apply',{'family':family['id'],'variant':'missing'})
-    for family,configuration,geometry in [
-        ('tandem',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
-        ('long_john',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
-        ('longtail',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
+    for family,scenario,configuration,geometry in [
+        ('tandem','custom',{'boom_x_mm':805,'stoker_bb_z_mm':27},{}),
+        ('tandem','legacy',{'boom_x_mm':805,'stoker_bb_z_mm':27,'chain_pitch_mm':12.7},{}),
+        ('long_john','custom',{'front_offset_x_mm':800,'bucket_width_mm':520},{}),
+        ('longtail','custom',{'deck_top_from_axle_mm':330,'deck_length_mm':900},{'rear_bsd':451})]:
         payload={'family':family,'variant':'mixte','configuration':configuration,'geometry':geometry}
-        label='special-'+family+'-custom'
+        label='special-'+family+'-'+scenario
         add(label,'project.special_frame.apply',payload)
-        special_documents[label]=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+        doc=native_execute({'contract_version':1,'operation':'project.special_frame.apply','payload':payload})['result']['document']
+        special_documents[label]=doc
+        if doc.get('special_frame'):
+            add(label+'-no-reference-edit','project.geometry',{'document':doc,'changes':{'reach':420}})
+            add(label+'-no-reference-solve','frame.solve',{'document':doc})
     for i,payload in enumerate([{'family':'missing'},{'family':'tandem','configuration':{'boom_x_mm':0}},
         {'family':'long_john','configuration':{'unknown':1}},{'family':'longtail','configuration':{'deck_top_from_axle_mm':100}},
         {'family':'long_john','geometry':{'reach':'400'}},{'family':'tandem','unexpected':1}]):
@@ -1987,7 +2007,10 @@ def main():
     previews = []
     for name, document in documents.items():
         model = load_project(document)
-        for view in ('side', 'top', 'cockpit'):
+        views = ['side', 'top', 'cockpit']
+        if name in ('assembly_brakes', 'assembly_drivetrain', 'assembly_rim_brakes'):
+            views.append('seat_plan')
+        for view in views:
             if view == 'cockpit' and not name.startswith('assembly_'): continue
             # The Python reference checks the sleeve in frame.solve. Its older rear-gap
             # solver does not support a tapered seat tube in the full preview.
@@ -2000,6 +2023,12 @@ def main():
                 # Keep the independent Python reference for geometry and SVG.
                 for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'project_review'):
                     expected[key] = production[key]
+                if view == 'top':
+                    for key in ('chain_bends_matched', 'chain_out_of_plane'):
+                        expected[key] = production[key]
+                if view == 'seat_plan':
+                    for key in ('seat_bends_matched','seat_out_of_plane','seat_brake_clearance'):
+                        expected[key] = production[key]
             previews.append({'label':name+'-'+view, 'document':document, 'view':view,
                              'reference':expected, 'reference_engine':'rust-native' if native else 'python-reference + rust-native metadata'})
     for label,document in special_documents.items():

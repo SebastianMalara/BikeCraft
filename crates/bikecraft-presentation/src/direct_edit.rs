@@ -42,9 +42,17 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
     ];
     let pose = bikecraft_core::ground::GroundPose::for_geometry(g);
     let mut aliases = Vec::new();
+    let drawing_pose = if side {
+        pose
+    } else {
+        super::stay_plane::pose(
+            g,
+            super::stay_plane::family(view)
+                .ok_or_else(|| CoreError::validation("Unknown drawing view"))?,
+        )
+    };
     let mut add = |id: String, point: [f64; 3], drivers: Vec<String>| {
-        let point = pose.place(point);
-        nodes[id] = json!({"xy":project(point,side),"point":point,"drivers":drivers});
+        nodes[id] = json!({"xy":project(drawing_pose.place(point),side),"point":pose.place(point),"drivers":drivers});
     };
     let pts = &g["points"];
     if side {
@@ -426,8 +434,11 @@ fn coupled_lock_target(
     for key in drivers {
         values[key] = measured["controls"][key].clone();
     }
-    let mut doc =
-        assembly::apply_geometry(&source, &json!({"mode":c["mode"],"values":values}), res)?;
+    let mut doc = assembly::apply_geometry(
+        &source,
+        &json!({"mode":c["mode"],"values":values,"ground_targets":{}}),
+        res,
+    )?;
     let frame = if doc.get("frame").is_some() {
         &mut doc["frame"]
     } else {
@@ -536,9 +547,27 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
+        if let Some(family) =
+            super::stay_plane::family(view).filter(|_| input["link_stays"] == true)
+        {
+            if let Some((side, _)) = id
+                .strip_prefix(&format!("bend:{family}stay_"))
+                .and_then(|s| s.split_once(':'))
+            {
+                super::stay_plane::mirror(
+                    &mut changes["rear_triangle"],
+                    &format!("{family}_{side}"),
+                );
+            }
+        }
         let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});
         if let Some(targets) = targets {
             payload["ground_targets"] = targets.clone();
+        } else if c["locked_fields"]
+            .as_array()
+            .is_some_and(|locks| !locks.is_empty())
+        {
+            payload["ground_targets"] = json!({});
         }
         let updated = assembly::apply_geometry(&base.doc, &payload, resources)?;
         let resolved = solve_drawing(&updated, resources)?;
@@ -621,7 +650,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
             if (q[i] - original[i]).abs() < 1e-8 {
                 continue;
             }
-            let step = if d.contains("angle") {
+            let step = if d.rsplit('/').next().unwrap().contains("angle") {
                 0.5
             } else {
                 1. / scales[i]
@@ -850,6 +879,52 @@ mod tests {
                         }
                     }
                 }
+            }
+        }
+    }
+    #[test]
+    fn unlocked_node_motion_preserves_each_ground_lock() {
+        let r = resources();
+        let mut doc = bikecraft_core::documents::load_document(&json!({
+            "seat_joint_inset":20.,"bb_bore":34.,"head_upper_od":51.,"rear_tire_width":42.
+        }))
+        .unwrap();
+        let base = super::super::preview(&doc, "side", &r).unwrap();
+        let keys = base["document"]["geometry"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, v)| v.is_number())
+            .map(|(k, _)| k.as_str());
+        for key in keys {
+            doc["constraints"]["locked_fields"] = json!([key]);
+            for node in [
+                "head",
+                "head_bottom",
+                "seat_top",
+                "bb",
+                "rear",
+                "top_head_joint",
+                "down_head_joint",
+                "top_seat_joint",
+            ] {
+                let movement = move_by(&doc, node, [2., -1.], &r);
+                if base["drawing_nodes"][node]["drivers"] == json!([key]) {
+                    assert!(movement.unwrap_err().message.contains(key));
+                    continue;
+                }
+                let result = movement.unwrap_or_else(|e| panic!("{key} × {node}: {}", e.message));
+                let reading = |p: &Value| {
+                    p["ground_controls"][key]
+                        .as_f64()
+                        .or_else(|| p["document"]["geometry"][key].as_f64())
+                        .unwrap()
+                };
+                assert!(
+                    (reading(&base) - reading(&result)).abs() < 1e-7,
+                    "{key} × {node}"
+                );
+                assert_ne!(result["document"]["geometry"], doc["geometry"]);
             }
         }
     }

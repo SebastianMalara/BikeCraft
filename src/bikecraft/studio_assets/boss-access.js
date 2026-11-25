@@ -35,6 +35,8 @@ export function bindBossAccess({panel, current, request, onCoreError}) {
   function availability() {
     fields.disabled = !ready || !mount.options.length;
     get("unavailable").hidden = Boolean(mount.options.length);
+    if (mount.options.length) run.removeAttribute("aria-describedby");
+    else run.setAttribute("aria-describedby", get("unavailable").id);
   }
 
   function clear(message) {

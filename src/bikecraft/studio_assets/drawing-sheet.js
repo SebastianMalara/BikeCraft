@@ -3,7 +3,7 @@ import {number, plural, text} from "./i18n.js";
 import {imageTypes} from "./drawing-export.js";
 
 const maxPages = 20;
-const viewNames = {side:"common.side", top:"common.rearPlan", cockpit:"common.cockpitPlan"};
+const viewNames = {side:"common.side", top:"common.rearPlan", seat_plan:"common.seatPlan", cockpit:"common.cockpitPlan"};
 
 export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);

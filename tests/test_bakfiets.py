@@ -66,7 +66,7 @@ def test_long_john_study_fixture():
     assert result['state'] == 'solved'
     assert result['configuration'] == config
     pose, neutral = result['pose'], result['neutral']
-    assert pose['fork_deg'] == pytest.approx(21.7814875592, abs=1e-8)
+    assert pose['fork_deg'] == pytest.approx(21.4307953830, abs=1e-8)
     assert math.dist(result['input_pin_mm'], pose['fork_pin_mm']) == pytest.approx(
         result['tie_rod_length_mm'], abs=1e-8)
     assert abs(pose['front_axle_mm'][1]) > 10
@@ -88,7 +88,7 @@ def test_long_john_study_fixture():
                          (neutral['front_axle_mm'], config['front_tire_radius_mm'])):
         assert axle[0]*math.sin(pitch) + axle[2]*math.cos(pitch) - radius == pytest.approx(
             neutral['ground_z_mm'], abs=1e-8)
-    assert neutral['wheelbase_ground_mm'] == pytest.approx(1760.2248948132, abs=1e-6)
+    assert neutral['wheelbase_ground_mm'] == pytest.approx(1747.291110730183, abs=1e-6)
     assert [b-a for a,b in zip(neutral['bucket_min_mm'], neutral['bucket_max_mm'])] == pytest.approx(
         [670, 520, 340])
 

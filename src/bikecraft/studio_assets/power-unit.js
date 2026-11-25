@@ -217,6 +217,11 @@ export function bindPowerUnit({entry, dialog, currentDocument, request, download
     pending = false;
     sync();
   });
+  form.addEventListener("change",event=>{
+    if (dialog.open && configuration && event.target.matches("[data-power-field]") && form.checkValidity()) {
+      calculate(formConfiguration());
+    }
+  });
   form.addEventListener("invalid",event=>{
     const group = event.target.closest("details");
     if (group) group.open = true;

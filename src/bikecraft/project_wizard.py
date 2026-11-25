@@ -161,6 +161,7 @@ class BikeWizardAnswers(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
+    tandem: dict[str, StrictFloat] | None = None
     front_cargo: dict[str, StrictFloat] | None = None
     longtail: dict[str, StrictFloat] | None = None
     # Body measurements (mm), each optional; the method is BikeCraft's body protocol v1.
@@ -194,6 +195,8 @@ class BikeWizardAnswers(BaseModel):
             raise ValueError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
+        if self.tandem is not None and (self.use != 'tandem' or self.tandem.keys() - {f['key'] for f in FAMILIES['tandem']['launch_fields']}):
+            raise ValueError('Invalid tandem dimensions.')
         if self.front_cargo is not None and not FAMILIES.get(self.use, {}).get('cargo_presets'):
             raise ValueError('Cargo inputs require a front cargo frame.')
         if self.longtail is not None and self.use != 'longtail':
@@ -242,13 +245,15 @@ def _resolve_bike(answers):
     wheel = (answers.wheel_format or '406') if use == 'minivelo' else None
     if wheel:
         preset = 'minivelo_' + wheel
-    front_cargo = longtail = None
+    tandem = front_cargo = longtail = None
     if use in APPLICABLE:
         payload = {'family':use, 'variant':topology}
         if answers.name:
             payload['name'] = answers.name
         if FAMILIES[use].get('cargo_presets'):
             payload['configuration'] = answers.front_cargo or {}
+        if use == 'tandem':
+            payload['configuration'] = answers.tandem or {}
         if use == 'longtail':
             from .longtail_configuration import LongtailConfiguration
             inputs = answers.longtail or {}
@@ -256,6 +261,7 @@ def _resolve_bike(answers):
             payload['configuration'] = {k:v for k,v in inputs.items() if k in config_fields}
             payload['geometry'] = {k:v for k,v in inputs.items() if k not in config_fields}
         generated = native_runtime.run('project.special_frame.apply', payload)
+        tandem = generated.get('tandem')
         front_cargo = generated.get('front_cargo')
         document, longtail = generated['document'], generated.get('longtail')
     else:
@@ -301,12 +307,14 @@ def _resolve_bike(answers):
         'avatar': {key: rider[key] for key in AVATAR_FIELDS} if rider else None,
         'rider_saved': saves_rider,
         'document_kind': 'assembly' if 'assembly_version' in document else 'frame',
-        'special_study': None if front_cargo else special,
+        'special_study': None if front_cargo or tandem else special,
         'reach_mm': geometry['reach'], 'stack_mm': geometry['stack'],
         'front_bsd_mm': geometry['front_bsd'], 'rear_bsd_mm': geometry['rear_bsd'],
     }
     if minivelo is not None:
         summary['minivelo'] = minivelo
+    if tandem:
+        summary["tandem"] = {k:tandem[k] for k in ("inputs","wheelbase_mm")}
     if front_cargo:
         summary['front_cargo'] = {k:front_cargo[k] for k in ('inputs','wheelbase_mm')}
     if longtail is not None:
@@ -328,6 +336,8 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
+            if 'use' in patch and merged['use'] != 'tandem':
+                merged['tandem'] = None
             if 'use' in patch and 'front_cargo' not in patch:
                 merged['front_cargo'] = None
             if 'use' in patch and merged['use'] != 'longtail':

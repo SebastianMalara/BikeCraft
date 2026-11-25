@@ -160,7 +160,7 @@ fn projections_and_rejected_edits_keep_component_identity() {
 fn study_wheels_and_forks_follow_their_own_ground_datums() {
     let res = resources();
     for (family, config, field) in [
-        ("tandem", json!({}), "front_bsd"),
+        ("tandem", json!({"chain_pitch_mm":12.7}), "front_bsd"),
         (
             "long_john",
             json!({"front_offset_x_mm":720.}),

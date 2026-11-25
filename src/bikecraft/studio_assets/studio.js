@@ -26,6 +26,7 @@ import {bindFit} from "./fit.js";
 import {bindUci} from "./uci.js";
 import {bindLean} from "./lean.js";
 import {bindPowerUnit} from "./power-unit.js";
+import {bindStationLaunch} from "./station-launch.js";
 import {bindTandem} from "./tandem.js";
 import {bindLongtail} from "./longtail.js";
 import {LONGTAIL_PRESET} from "./longtail-preset.js";
@@ -331,9 +332,7 @@ const steering = bindSteering({
       openInspector("panel-rider");
       pedalFit.select("left");
     } else {
-      openInspector("panel-drivetrain");
-      attachDrivetrain.scrollIntoView({block: "nearest"});
-      attachDrivetrain.focus();
+      openDriveGrid();
     }
   },
 });
@@ -600,9 +599,7 @@ const lean = bindLean({
     }
   },
   openDrivetrain: () => {
-    openInspector("panel-drivetrain");
-    attachDrivetrain.scrollIntoView({block: "nearest"});
-    attachDrivetrain.focus();
+    openDriveGrid();
   },
 });
 const seatingInspector = inspectorPanels.get("panel-seating").content;
@@ -766,15 +763,18 @@ const topologyPresetUI = bindTopologyPresets({
 });
 const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
 const cargoDialog = $("#front-cargo-dialog");
+const stationFields = bindStationLaunch($("#station-fields"),cargoPreview);
 const cargoFields = bindFrontCargo($("#front-cargo-fields"),cargoPreview);
 let cargoLaunch;
 function openCargo(family, variant, apply) {
-  cargoLaunch={apply};
+  cargoLaunch={apply,fields:family.launch_fields?stationFields:cargoFields};
   $("#front-cargo-error").hidden=true;
   bindMessage($("#front-cargo-title"),family.label_key);
   cargoDialog.showModal();
-  cargoFields.show(family,variant);
-  $("#front-cargo-fields select").focus();
+  cargoFields.show(family.cargo_presets?family:null,variant);
+  stationFields.show(family.launch_fields?family:null,variant);
+  $("#launch-cargo-cad").hidden=!family.cargo_presets;
+  (family.launch_fields?$("#station-fields > fieldset:not([hidden]) input"):$("#front-cargo-fields select")).focus();
 }
 cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -782,8 +782,8 @@ cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   if(!launch || submit.disabled) return;
   submit.disabled=true;
   try {
-    if(!(await cargoFields.valid()) || cargoLaunch!==launch) return;
-    const applied=await launch.apply(cargoFields.read(),error=>{
+    if(!(await launch.fields.valid()) || cargoLaunch!==launch) return;
+    const applied=await launch.apply(launch.fields.read(),error=>{
       const alert=$("#front-cargo-error");
       alert.textContent=error.message;
       alert.hidden=false;
@@ -794,13 +794,13 @@ cargoDialog.querySelector("form").addEventListener("submit",async event=>{
   finally { submit.disabled=false; }
 });
 $("#front-cargo-cancel").addEventListener("click",()=>cargoDialog.close());
-cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);});
+cargoDialog.addEventListener("close",()=>{cargoLaunch=null;cargoFields.show(null);stationFields.show(null);});
 const specialFrames = bindSpecialFrames({
   openCargo,
   root:$("#special-frames"),current:()=>documentState,
   load:()=>core.request(++revision,{operation:"project.special_frame.catalog",payload:{},resultOnly:true}),
   commit:(payload,snapshot,onError)=>commitProjectEdit("project.special_frame.apply",payload,{id:"special.catalog.applied"},undefined,onError,snapshot),
-  edit:family=>{const selector=family==="tandem"?"#open-tandem":"#open-bakfiets";$(selector).click();},
+  edit:family=>{const entry={beam:"#open-beam-study",power_unit:"#open-power-unit",tandem:"#open-tandem",long_john:"#open-bakfiets"}[family];if(entry)$(entry).click();},
 });
 const frameTopology = bindFrameTopology({
   entry: $("#open-topology"),
@@ -1055,10 +1055,19 @@ const seatingPositionTargets = {
 const seatingReferenceDefaults = {saddle_reference_offset_x_mm: 0, saddle_reference_offset_z_mm: 0};
 let selectedSeating = "post";
 let lastDropperSettings;
+function openDriveGrid(part = "chainrings", index) {
+  openInspector("panel-drivetrain");
+  $("#drive-grid").open = true;
+  if (documentState?.drivetrain) driveGrid.focusBar(part, index);
+  else driveGrid.focusAttach();
+}
 const driveGrid = bindDrivetrainGrid({
   root: $("#drive-grid"),
   commit: (changes) => commitProjectEdit("assembly.drivetrain", {changes}, {id:"drive.updated"}),
-  advanced: () => { openInspector("panel-drivetrain"); $("#drivetrain-panel").focus(); },
+  advanced: () => {
+    $("#drive-grid").open = false;
+    revealControl($("#drivetrain-crank_length_mm"), true);
+  },
 });
 const drivetrainPanel = $("#drivetrain-panel");
 drivetrainInspector.append(drivetrainPanel);
@@ -2091,7 +2100,7 @@ function selectDrivetrain(component, reveal = false) {
   }
   if (!reveal) return;
   if (component === "crankset" || component === "cassette") {
-    driveGrid.focusBar(component === "crankset" ? "chainrings" : "cassette");
+    openDriveGrid(component === "crankset" ? "chainrings" : "cassette");
     return;
   }
   openInspector("panel-drivetrain");
@@ -2643,6 +2652,8 @@ for (const position of ["front", "rear"]) {
   select.addEventListener("click", () => {
     selectedWheel = position;
     applyWheelView();
+    const first = documentState?.wheels ? wheelInputs[position].rim_bsd_mm : inputs.get(position + "_bsd");
+    first.focus();
   });
   wheelPanel.append(select);
 }
@@ -2805,11 +2816,12 @@ const rearGapReasons = new Map([
 function geometryErrorMessage(error) {
   const message = error.message;
   const groundFailure = /^(?:Cannot satisfy ground dimension|Ground dimension) (\w+)/.exec(message);
-  if (groundFailure) {
-    const key = groundFailure[1];
-    if (constraints.rear_mode === rearGapKey && ["bb_height", "pedal_axle_height"].includes(key))
+  const coupledFailure = /^Cannot satisfy ground dimensions with the active driving mode or locks: (.+)$/.exec(message);
+  const fields = coupledFailure?.[1].split(", ") ?? (groundFailure ? [groundFailure[1]] : []);
+  if (fields.length) {
+    if (constraints.rear_mode === rearGapKey && fields.some(key => ["bb_height", "pedal_axle_height"].includes(key)))
       return text("geometry.clearance.noUniqueGap");
-    return directText("groundLimit") + " · " + (fieldLabel(key) || key);
+    return directText("groundLimit") + " · " + fields.map(key => fieldLabel(key) || key).join(", ");
   }
   if (message === "Ground dimensions conflict with the active driving mode or locks") return directText("groundLimit");
   if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
@@ -3105,21 +3117,13 @@ for (const [ids, canonical] of [[["panel-fork", "panel-stem", "panel-headset"], 
   }
 }
 $("#drivetrain-advanced").append($("#drivetrain-details > p[data-l10n='drive.intro']"));
-const gridEntry = document.createElement("button");
-gridEntry.type = "button";
-bindMessage(gridEntry, "mounted.driveGrid");
-gridEntry.addEventListener("click", () => {
-  palettes.close(inspectorPanels.get("panel-drivetrain").panel);
-  if (documentState.drivetrain) driveGrid.focusBar("chainrings");
-  else driveGrid.focusAttach();
-});
-drivetrainPanel.prepend(gridEntry);
 const panelControllers = new Map();
 for (const panel of panels) {
   const controller = panel.prepare?.({
     content: inspectorPanels.get(panel.id).content, rearTriangle,
     refreshDiagrams: () => syncDiagrams(handlebarType.value),
     mountDraftDiagram: (id, spec) => mountDiagrams([{id, diagrams:[spec]}], revealControl, drawing),
+    applyBends: editTubeBends,
     applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
       {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
   });
@@ -3139,6 +3143,23 @@ for (const id of ["panel-tubes", "panel-brakes", "panel-drivetrain"]) {
   inspectorPanels.get(id).content.append(link);
 }
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
+// Independent studies retain their own documents. Bind their primary dimensions
+// to the same keyboard-accessible letters used in component cards.
+const studyDiagrams = [
+  {id:"tandem-primary", description:"special.launch.tandem",
+    parts:["M70 90L60 45L64 44L75 86L192 86L180 38L184 37L198 92Z","M62 47L180 40L181 44L64 52Z"],
+    fields:[["#tandem-layout label:nth-child(1) input","M73 97V112H194V97",132,112],["#tandem-layout label:nth-child(2) input","M195 89H218V78L232 65",233,65]]},
+  {id:"bakfiets-primary",description:"cargo.linkage",
+    parts:["M60 62L66 60L85 106L80 108Z","M210 87L216 85L230 118L224 120Z","M78 107L81 102L216 85L218 89Z"],
+    fields:[["#bakfiets-angle","M59 58L46 48M59 58L68 44M49 50Q58 42 66 47",47,34],["#bakfiets-geometry label:nth-child(1) input","M83 113V129H214V96",148,129],["#bakfiets-geometry label:nth-child(2) input","M216 88H252V106H224",252,98]]},
+  {id:"power-unit-primary",description:"power.plot",
+    parts:["M99 85Q89 66 102 52L141 42Q154 40 166 49L190 76Q198 92 178 98L129 99Q110 98 99 85Z","M118 78a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"],
+    fields:[['[data-power-field="rotation_deg"]',"M125 78H206M125 78L199 49M185 78Q185 65 181 56",199,61]]},
+  {id:"longtail-primary",description:"special.launch.longtail",
+    parts:["M50 58H190V64H50Z","M95 107L128 62L134 62L101 111Z","M205 45H264V59H205Z"],
+    fields:[["#longtail-field-deck_front_from_axle_mm","M99 108V123H188V69",146,123],["#longtail-field-deck_length_mm","M50 54V36H190V54",120,36],["#longtail-field-deck_width_mm","M265 45H278V59H265",279,52],["#longtail-field-deck_top_from_axle_mm","M92 108H75V58",75,81]]}
+];
+mountEditorDiagrams(studyDiagrams.map(({id,...diagram})=>({id,diagrams:[diagram]})),control=>control.focus(),drawing);
 mountEditorDiagrams(panels.flatMap(panel => panel.editorDiagrams ?? []), revealControl, drawing);
 for (const side of ["front", "rear"]) {
   const hint = document.createElement("p");
@@ -3589,7 +3610,9 @@ function syncControls() {
     link.hidden = canonical.hidden;
     link.disabled = canonical.disabled;
   }
-  attachDrivetrain.disabled = !ready || appliedSpecial;
+  $("#drive-attach-reason").hidden = !appliedSpecial;
+  if (appliedSpecial) attachDrivetrain.setAttribute("aria-describedby", "drive-attach-reason");
+  else attachDrivetrain.removeAttribute("aria-describedby");
   driveGrid.setReady(ready && !appliedSpecial);
   brakes.setReady(ready && !appliedSpecial);
   accessories.setReady(ready && !appliedSpecial);
@@ -3687,7 +3710,11 @@ function syncControls() {
     tab.setAttribute("aria-pressed", String(tab.dataset.view === renderedView));
   }
   const handles = [...drawing.querySelectorAll("[data-drag]")];
-  for (const handle of handles) handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked));
+  for (const handle of handles) {
+    const blocked = ["top", "seat_plan"].includes(renderedView) && /^bend:(seat|chain)stay_/.test(handle.dataset.drag) &&
+      constraints.locked_fields.includes("rear_triangle");
+    handle.setAttribute("aria-disabled", String(!ready || constraints.frame_locked || blocked));
+  }
   const sideCaption = !constraints.frame_locked && handles.length
     ? "drawing.sideDrag"
     : "drawing.sideLocked";
@@ -3702,6 +3729,7 @@ function syncControls() {
   }[previewState] ?? {
     side: sideCaption,
     top: topCaption,
+    seat_plan: "common.seatPlan",
     cockpit: "drawing.cockpitCaption",
   }[renderedView];
   syncDiagrams(handlebarType.value);
@@ -3803,8 +3831,7 @@ function syncGeometry(spec, wheels) {
   for (const [key, input] of inputs) {
     const mountedWheel = Boolean(wheels) && wheelDriven.has(key);
     const drivenField = handlebarFields.get(key) ?? (key === pedalHeightKey ? "bb_drop" : key === axleSeatKey ? "seat_bend_offset" : key);
-    const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(drivenField)
-      || ((barDistanceFields.has(key) || handFields.has(key)) && ["reach", "stack"].some((field) => constraints.locked_fields.includes(field)));
+    const locked = frameFieldLocked(drivenField) || constraints.locked_fields.includes(key);
     const customized = customizedTubeRole(key) || (key === "chainstay_layout" && Boolean(spec.rear_triangle));
     const field = input.closest(".geometry-field");
     const missingComponent = (key === pedalHeightKey && !pedalAvailable) || (handlebarFields.has(key) && !barAvailable)
@@ -3968,7 +3995,7 @@ function syncProjectChecks(result, reset) {
   }));
 }
 
-function render(result, resetInputs) {
+function render(result, resetInputs, originalDrawing) {
   const previousControls = lastResult && {...lastResult.controls, ...lastResult.ground_controls};
   clearInvalidControls();
   documentState = result.document;
@@ -3996,10 +4023,16 @@ function render(result, resetInputs) {
     pose:suspension ? " · " + text("wheel.forkCompression", {value:suspension.compression_mm}) : "",
   }));
   if (resetInputs) tubeCard.close();
-  drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
-  drawingHandles.mount(result);
-  translateDrawing(drawing.querySelector("svg"));
-  drawingView.render(renderedView, resetInputs);
+  if (originalDrawing) {
+    // The camera and handle layout still belong to this last committed SVG.
+    // A drag preview only replaced the visible element.
+    drawing.replaceChildren(originalDrawing);
+  } else {
+    drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+    drawingHandles.mount(result);
+    translateDrawing(drawing.querySelector("svg"));
+    drawingView.render(renderedView, resetInputs);
+  }
   if (resetInputs) rearContext = Boolean(result.rear_triangle);
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
@@ -4119,7 +4152,8 @@ function previewPayload() {
       (Object.keys(frontChanges).length || Object.keys(groundTargets).length || Object.keys(wheelChanges).length ||
        Object.entries(controls).some(([key, value]) => value !== geometryControls[key]))) {
     for (const key of active) {
-      if (["handlebar_x", "handlebar_z", "bb_to_hands_angle"].includes(key))
+      if (!constraints.locked_fields.some(k => k === "reach" || k === "stack") &&
+          ["handlebar_x", "handlebar_z", "bb_to_hands_angle"].includes(key))
         groundTargets[key] ??= lastResult.ground_controls[key];
     }
   }
@@ -4155,7 +4189,7 @@ function previewPayload() {
   return {
     document: documentState,
     changes,
-    ...((Object.keys(groundTargets).length || (solveControls && constraints.locked_fields.length)) && {ground_targets: groundTargets}),
+    ...((Object.keys(groundTargets).length || constraints.locked_fields.length) && {ground_targets: groundTargets}),
     ...(solveControls && {mode: constraints.mode, values: controls}),
     wheel_changes: wheelChanges,
     ...(documentState.front_end && {
@@ -4203,6 +4237,7 @@ function recordEdit(document) {
 async function restoreHistory(from, to, message, trigger) {
   const target = from.at(-1);
   const active = document.activeElement;
+  if (!trigger) driveGrid.rememberFocus(active);
   const reviewHadFocus = !trigger && (active === reviewProjectChecks || projectChecks.contains(active));
   replacing++;
   syncControls();
@@ -4369,7 +4404,10 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
   status(pendingStatus);
   let succeeded = false;
   try {
-    const result = await core.request(++revision, {operation, view, payload: {document: documentState, ...changes}});
+    const groundedEdit = operation === "project.geometry" && !changes.constraints && constraints.locked_fields.length;
+    const result = await core.request(++revision, {operation, view, payload: {
+      document: documentState, ...(groundedEdit && {ground_targets:{}}), ...changes,
+    }});
     // The Worker can reply after cancellation, a project replacement or lock change.
     if (!guardCurrent()) { restoreGuardedStatus(); return false; }
     recordEdit(result.document);
@@ -4535,7 +4573,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
-  if (event.target === seatingPositionMode || event.target.closest("#rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
+  if (event.target === seatingPositionMode || event.target.closest(".drive-place, #plan-chainline, #rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
   if (event.target === handlebarType || event.target === forkType) syncDiagrams(handlebarType.value);
@@ -4554,7 +4592,7 @@ function onFieldInput(event) {
   }
 }
 fields.addEventListener("input", onFieldInput);
-driveDimensions.addEventListener("input", onFieldInput);
+
 drawing.addEventListener("click", event => {
   const load = event.target.closest("[data-cargo]");
   if (load) {
@@ -4684,7 +4722,7 @@ async function replaceProject(load, options) {
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
-    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) > 0.001
+    status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) >= 0.05
       ? text("project.opened") + " " + directText("grounded") + " " + number(result.metrics.pitch, 1) + "°."
       : message);
   } catch (error) {
@@ -5609,8 +5647,7 @@ function openDrawingComponent(id,part) {
   if (cargoCheckTargets.has(kind)) cargo.open(kind);
   if (kind.startsWith("shoe_")) pedalFit.select(kind.slice(5));
   if (kind==="cassette" || kind==="chainring") {
-    selectDrivetrain(kind==="cassette" ? "cassette" : "crankset",true);
-    driveGrid.focusBar(kind==="cassette" ? "cassette" : "chainrings",instance);
+    openDriveGrid(kind==="cassette" ? "cassette" : "chainrings",instance);
     return;
   }
   if (target) revealControl(target,true);
@@ -5648,17 +5685,25 @@ const tubeCard = bindTubeInspector({
   },
 });
 
+function editTubeBends(member, changes, failure, snapshot) {
+  return commitProjectEdit("studio.tube_bend", {member, ...changes, link_stays:rearTriangle.linkedBends(),
+    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},
+    {id:"geometry.edited"}, undefined, failure, snapshot);
+}
+
 bindTubeBend({card:tubeCard.card, current: () => lastResult, ready: () => !$("#save").disabled,
-  edit: (member,remove) => commitProjectEdit("studio.tube_bend",{member,...(remove!==undefined && {remove}),
-    values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},{id:"geometry.edited"}),
+  edit: (member,remove) => editTubeBends(member, remove === undefined ? {} : {remove}),
 });
 
 const drawingHandles = bindDrawingHandles({
   drawing, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
   request: (base,node,target,snap,increment) => core.request(++revision, {operation:"studio.move_node",view,
-    payload:{document:base.document,node,target,snap,increment,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
-  fields(result) {
+    payload:{document:base.document,node,target,snap,increment,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+  fields(result, node) {
+    const member = /^bend:(chain|seat)stay_(left|drive):/.exec(node);
+    const gaps = !node.startsWith("component/") && ["top", "seat_plan"].includes(view)
+      ? rearTriangle.planeReadings(result, member && member[1] + "_" + member[2]) : "";
     syncBoardMetrics(result);
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);
@@ -5666,6 +5711,7 @@ const drawingHandles = bindDrawingHandles({
       const value = result.ground_controls?.[k] ?? result.controls[k] ?? result.effective_geometry[k];
       if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
     }
+    return gaps;
   },
   paint(result, mount) {
     drawing.innerHTML = result.svg;
@@ -5679,7 +5725,7 @@ const drawingHandles = bindDrawingHandles({
     syncControls(); status({id:"geometry.edited"});
     if (anchor) drawingView.placeOriginAt(anchor,scale);
   },
-  restore(result) { render(result,false); syncControls(); },
+  restore(result, originalDrawing) { render(result,false,originalDrawing); syncControls(); },
   error(err) { if (err instanceof CoreUnavailableError) coreFailed(err); return geometryErrorMessage(err); },
   status, label:fieldLabel,
 });

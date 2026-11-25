@@ -90,7 +90,7 @@ pub(super) fn special_parts(r: &mut Value) {
             r["editable_parts"][id] = json!({"component":true,"primary":fields,"dimensions":[],"nodes":[],"context":[],"destination":{"panel":"topology","field":format!("bakfiets-{}",keys[0])}});
         }
     }
-    handles(r, "side");
+    handles(r, "side", None);
 }
 
 fn special_anchor(r: &Value, id: &str, key: &str) -> Option<Point> {
@@ -142,6 +142,9 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
         return special_anchor(r, id, key);
     }
     let side = view == "side";
+    if view == "seat_plan" && id != "wheel.rear" {
+        return None;
+    }
     if view == "cockpit" && !matches!(id, "stem" | "handlebar" | "headset") {
         return None;
     }
@@ -362,7 +365,7 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
     Some(pt)
 }
 
-pub(super) fn handles(result: &mut Value, view: &str) {
+pub(super) fn handles(result: &mut Value, view: &str, projection: Option<ground::GroundPose>) {
     let control = result["document"]["seating"]["position_control"].clone();
     if let Some(mode) = control["mode"]
         .as_str()
@@ -403,7 +406,7 @@ pub(super) fn handles(result: &mut Value, view: &str) {
             let key = field["key"].as_str().unwrap();
             if let Some(pt) = anchor(result, view, id, key) {
                 let name = format!("component/{id}/{key}");
-                let xy = project(pt, view == "side");
+                let xy = project(projection.map_or(pt, |axes| axes.place(pt)), view == "side");
                 additions.push((
                     id.clone(),
                     name.clone(),

@@ -11,6 +11,7 @@ pub mod morph;
 pub mod rider_animation;
 pub mod sheet;
 mod special;
+mod stay_plane;
 pub mod steering_animation;
 pub mod tube_bend;
 mod tube_details;
@@ -118,6 +119,12 @@ fn samples(v: &Value) -> Vec<[f64; 3]> {
     v.as_array().unwrap().iter().map(p).collect()
 }
 fn convex_hull(mut points: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    // Rigid transforms can split coincident coordinates by a few ulps.
+    // Use the same sub-nanometre grid before sorting silhouette vertices.
+    for (x, y) in &mut points {
+        *x = (*x * 1e9).round() / 1e9 + 0.;
+        *y = (*y * 1e9).round() / 1e9 + 0.;
+    }
     points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     points.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
     fn half<'a>(points: impl Iterator<Item = &'a (f64, f64)>) -> Vec<(f64, f64)> {
@@ -451,19 +458,31 @@ fn plan_chainline(
 fn rear_projection(
     markup: &mut String,
     rear: &Value,
-    side: bool,
+    view: &str,
     style: Style,
     look: &Appearance,
 ) -> Vec<(f64, f64)> {
+    let side = view == "side";
     let mut extents = Vec::new();
-    for (role, bucket, color) in [
+    let mut members = [
         ("seat_left", "stays", "#829789"),
         ("seat_drive", "stays", "#698571"),
         ("chain_left", "stays", "#66836d"),
         ("chain_drive", "stays", "#496956"),
         ("seat_bridge", "bridges", "#496956"),
         ("chain_bridge", "bridges", "#496956"),
-    ] {
+    ];
+    if view == "seat_plan" {
+        members[..4].rotate_left(2);
+    }
+    for (role, bucket, color) in members {
+        let projected = bucket == "stays"
+            && stay_plane::family(view).is_some_and(|family| !role.starts_with(family));
+        let context = if projected {
+            r#" data-projected-stay="true" opacity=".42""#
+        } else {
+            ""
+        };
         let stay = &rear[bucket][role];
         if stay.is_null() {
             continue;
@@ -511,7 +530,7 @@ fn rear_projection(
         let path = swept_outline(&rings);
         write!(
             markup,
-            "<g data-rear-part=\"{role}\"><path d=\"{path}\" fill=\"{color}\"/>"
+            "<g data-rear-part=\"{role}\"{context}><path d=\"{path}\" fill=\"{color}\"/>"
         )
         .unwrap();
         if let Some(hole) = stay.get("brake_hole") {
@@ -1243,8 +1262,10 @@ fn render(
             style,
         );
     }
-    if view != "side" && view != "top" {
-        return Err(CoreError::validation("View must be side, top or cockpit"));
+    if view != "side" && stay_plane::family(view).is_none() {
+        return Err(CoreError::validation(
+            "View must be side, top, seat_plan or cockpit",
+        ));
     }
     let side = view == "side";
     let pts = &g["points"];
@@ -1426,7 +1447,7 @@ fn render(
             );
             m.push_str("</g>");
         } else {
-            tube_extents.extend(rear_projection(&mut m, rear_triangle, true, style, look));
+            tube_extents.extend(rear_projection(&mut m, rear_triangle, view, style, look));
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
         ring(
@@ -1530,6 +1551,54 @@ fn render(
             z1 = z1.max(-y + 25.);
         }
         [x0, -z1, x1 - x0, z1 - z0]
+    } else if view == "seat_plan" {
+        let width = spec.rear_tire_width.unwrap_or(50.);
+        if let Some(w) = wheels {
+            wheel(&mut m, &w["rear"], false);
+        } else {
+            write!(m, r##"<g data-wheel="wheel.rear"><rect x="{:.3}" y="{:.3}" width="{:.3}" height="{width:.3}" rx="{:.3}" fill="#e0e9e0" stroke="#a4b9a9"/></g>"##, rear[0]-rr,-width/2.,2.*rr,width/2.).unwrap();
+        }
+        let mut extents = if rear_triangle.is_null() {
+            let mut ends = Vec::new();
+            for (side, stay) in g["study_proxies"]["seatstays"].as_object().unwrap() {
+                let points = [p(&stay["start"]), p(&stay["end"])];
+                write!(
+                    m,
+                    r#"<g data-view-part="seat_stays" data-proxy-stay="seatstay_{}">"#,
+                    side.to_lowercase()
+                )
+                .unwrap();
+                poly(
+                    &mut m,
+                    &points,
+                    false,
+                    look.color("seat_stays", "#496956"),
+                    n(&stay["od"]),
+                );
+                m.push_str("</g>");
+                ends.extend(points.map(|pt| project(pt, false)));
+            }
+            ends
+        } else {
+            rear_projection(&mut m, rear_triangle, view, style, look)
+        };
+        let rear_brake = brakes.map(|b| json!({"primitives": b["primitives"].as_array().into_iter().flatten().filter(|p|p["id"].as_str().is_some_and(|id| id.starts_with("rear_"))).collect::<Vec<_>>() }));
+        extents.extend(mechanical_projection(
+            &mut m,
+            rear_brake.as_ref(),
+            false,
+            "brake",
+        )?);
+        let mut x0 = rear[0] - 50.;
+        let mut x1 = rear[0] + rr + 25.;
+        let mut half = spec.rear_old / 2. + 50.;
+        for (x, y) in extents {
+            x0 = x0.min(x - 25.);
+            x1 = x1.max(x + 25.);
+            half = half.max(y.abs() + 25.);
+        }
+        // Use the SVG viewBox precision for the backing grid on all math runtimes.
+        [x0, -half, x1 - x0, 2. * half].map(|mm| (mm * 1000.).round() / 1000.)
     } else {
         let width = spec.rear_tire_width.unwrap_or(50.);
         let tf = rear[0] + rr;
@@ -1543,14 +1612,20 @@ fn render(
             m.push_str("</g>");
         }
         m.push_str(r#"<g data-view-part="bb_shell">"#);
-        poly(
-            &mut m,
-            &[[0., -spec.bb_width / 2., 0.], [0., spec.bb_width / 2., 0.]],
-            false,
-            look.color("bb_shell", "#24392d"),
+        write!(
+            m,
+            r#"<rect x="{:.3}" y="{:.3}" width="{:.3}" height="{:.3}" fill="{}"/>"#,
+            -spec.bb_od / 2.,
+            -spec.bb_width / 2.,
             spec.bb_od,
-        );
+            spec.bb_width,
+            look.color("bb_shell", "#24392d")
+        )
+        .unwrap();
         m.push_str("</g>");
+        if let Some(drive) = drivetrain {
+            stay_plane::chainring_envelopes(&mut m, drive);
+        }
         let rear_extents = if rear_triangle.is_null() {
             m.push_str(r#"<g data-view-part="chain_stays">"#);
             for (side, stay) in g["chainstay_paths"].as_object().unwrap() {
@@ -1582,7 +1657,7 @@ fn render(
             m.push_str("</g>");
             Vec::new()
         } else {
-            rear_projection(&mut m, rear_triangle, false, style, look)
+            rear_projection(&mut m, rear_triangle, view, style, look)
         };
         let font = style.font(13.);
         let value = draw_length(style, spec.bb_width);
@@ -1638,7 +1713,7 @@ fn render(
         [x0, -half, x1 - x0, 2. * half]
     };
     let mut bounds = layer.extend_viewbox(bounds);
-    if let Some(layout) = cables.filter(|_| !style.overlay) {
+    if let Some(layout) = cables.filter(|_| !style.overlay && view != "seat_plan") {
         cable_drawing::schedule(&mut m, layout, style, &mut bounds);
     }
     m.push_str(&layer.svg);
@@ -1651,14 +1726,23 @@ fn render(
             "Vue latérale du cadre",
             "Vista lateral do quadro",
         ]
+    } else if view == "seat_plan" {
+        [
+            "Piano foderi verticali",
+            "Seatstay plane",
+            "Sitzstrebenebene",
+            "Plano de los tirantes",
+            "Plan des haubans",
+            "Plano das escoras superiores",
+        ]
     } else {
         [
-            "Carro in pianta",
-            "Rear triangle plan",
-            "Hinterbau-Draufsicht",
-            "Planta del triángulo trasero",
-            "Triangle arrière en plan",
-            "Vista superior da traseira",
+            "Piano foderi orizzontali",
+            "Chainstay plane",
+            "Kettenstrebenebene",
+            "Plano de las vainas",
+            "Plan des bases",
+            "Plano das escoras inferiores",
         ]
     };
     let (aria, copy, title) = drawing_title(style, labels, &spec.name);
@@ -2043,6 +2127,14 @@ fn preview_inner(
     }
     let pose = bikecraft_core::ground::GroundPose::for_geometry(&geometry);
     let nodes = direct_edit::nodes(&doc, &spec, &geometry, view)?;
+    let plane_pose = stay_plane::family(view).map(|family| stay_plane::pose(&geometry, family));
+    let plane_scene = plane_pose.map(|plane| {
+        let mut components = resolved.clone();
+        if let Some(assembly) = &mut components {
+            plane.components(assembly);
+        }
+        (plane.geometry_in_axes(geometry.clone()), components)
+    });
     let mut placed_assembly = resolved.clone();
     if let Some(assembly) = &mut placed_assembly {
         pose.components(assembly);
@@ -2155,21 +2247,28 @@ fn preview_inner(
                 }
             }
         }
+        let component = |key: &str, ground| match &plane_scene {
+            Some((_, scene)) => scene
+                .as_ref()
+                .and_then(|a| a.get(key))
+                .filter(|v| !v.is_null()),
+            None => ground,
+        };
         let result = render(
             &spec,
-            &geometry,
-            wheels,
-            front_end,
-            seating,
+            plane_scene.as_ref().map_or(&geometry, |(g, _)| g),
+            component("wheels", wheels),
+            component("front_end", front_end),
+            component("seating", seating),
             [
-                drivetrain,
-                brakes,
-                accessories,
-                fenders,
-                pump,
-                rack,
-                cables,
-                cargo,
+                component("drivetrain", drivetrain),
+                component("brakes", brakes),
+                component("accessories", accessories),
+                component("fenders", fenders),
+                component("pump", pump),
+                component("rack", rack),
+                component("cables", cables),
+                component("cargo", cargo),
             ],
             (
                 view,
@@ -2210,6 +2309,16 @@ fn preview_inner(
         }
     }
     result["editable_parts"] = editable_parts::index(&doc, &nodes);
+    if let Some(family) = stay_plane::family(view) {
+        let rear = &effective["rear_triangle"];
+        result[format!("{family}_bends_matched")] = json!(stay_plane::matched(rear, family));
+        let (plane, _) = plane_scene.as_ref().unwrap();
+        result[format!("{family}_out_of_plane")] = json!(stay_plane::out_of_plane(plane, family));
+        if family == "seat" {
+            result["seat_brake_clearance"] =
+                bikecraft_core::rear_clearance::seat_brake(&geometry["rear_triangle"], brakes);
+        }
+    }
     result["drawing_nodes"] = nodes;
     result["ground_points"] = geometry["points"].clone();
     if let Some(seat) = local_assembly
@@ -2235,7 +2344,9 @@ fn preview_inner(
             result["rider_shoulder"] = json!(shoulder);
         }
     }
-    component_edit::handles(&mut result, view);
+    let component_projection = plane_pose
+        .map(|plane| bikecraft_core::ground::GroundPose::from_pitch(plane.pitch - pose.pitch));
+    component_edit::handles(&mut result, view, component_projection);
     result["tube_details"] = tube_details::details(&spec, &geometry);
     result["project_review"] = project_review(&result);
     Ok(result)
@@ -2361,7 +2472,7 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, italian, english) in [
             ("side", "Profilo del telaio", "Frame side view"),
-            ("top", "Carro in pianta", "Rear triangle plan"),
+            ("top", "Piano foderi orizzontali", "Chainstay plane"),
             ("cockpit", "Cockpit in pianta", "Cockpit plan"),
         ] {
             let mut original = preview(&assembly, view, &resources).unwrap();
@@ -2415,7 +2526,7 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, label) in [
             ("side", "Rahmen-Seitenansicht"),
-            ("top", "Hinterbau-Draufsicht"),
+            ("top", "Kettenstrebenebene"),
             ("cockpit", "Cockpit-Draufsicht"),
         ] {
             let mut base = preview(&assembly, view, &resources).unwrap();
@@ -2498,7 +2609,7 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, label) in [
             ("side", "Vista lateral del cuadro"),
-            ("top", "Planta del triángulo trasero"),
+            ("top", "Plano de las vainas"),
             ("cockpit", "Planta del cockpit"),
         ] {
             let mut base = preview(&assembly, view, &resources).unwrap();
@@ -2595,7 +2706,7 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, label) in [
             ("side", "Vue latérale du cadre"),
-            ("top", "Triangle arrière en plan"),
+            ("top", "Plan des bases"),
             ("cockpit", "Poste de pilotage en plan"),
         ] {
             let mut base = preview(&assembly, view, &resources).unwrap();
@@ -2692,7 +2803,7 @@ mod tests {
         let assembly = assembly::add_front_end(&document, &json!({}), &resources).unwrap();
         for (view, label) in [
             ("side", "Vista lateral do quadro"),
-            ("top", "Vista superior da traseira"),
+            ("top", "Plano das escoras inferiores"),
             ("cockpit", "Vista superior do guiador"),
         ] {
             let mut base = preview(&assembly, view, &resources).unwrap();
