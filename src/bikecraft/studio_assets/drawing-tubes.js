@@ -154,7 +154,12 @@ export function bindDrawingTubes({drawing, inspector, current, ready, edit, repo
   }
   remove.addEventListener("click",erase);
   document.addEventListener("keydown",event=>{
-    if(event.key==="Escape" && base && !pending) {event.preventDefault();hide();add.focus();return;}
+    if(event.key==="Escape" && base && !pending) {
+      event.preventDefault();
+      hide();
+      get("view-more").focus({preventScroll:true});
+      return;
+    }
     if(event.key==="Delete" && !event.repeat && !event.target.closest("input,select,textarea,[contenteditable=true],dialog") && !inspector.card.hidden) {
       event.preventDefault(); erase();
     }

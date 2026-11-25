@@ -933,6 +933,45 @@ const clearInvalidControls = () => {
   }
 };
 $("#focus-drawing").addEventListener("click", () => drawing.focus());
+const drawingStage = $(".drawing-stage");
+const gestureNote = $("#drawing-gestures");
+new ResizeObserver(() => {
+  drawingStage.style.setProperty("--gesture-space", (gestureNote.offsetHeight + 6) + "px");
+}).observe(gestureNote);
+const drawingToolButtons = $(".drawing-tool-buttons");
+drawingToolButtons.addEventListener("toggle", event => {
+  const tool = event.target;
+  if (tool.parentElement === drawingToolButtons && tool.open && matchMedia("(max-width: 760px)").matches) {
+    tool.querySelector(".drawing-tool-content").scrollIntoView({block: "nearest"});
+  }
+}, true);
+drawingToolButtons.addEventListener("keydown", event => {
+  const tool = event.target.closest(".drawing-tool-buttons > details[open]");
+  if (event.key !== "Escape" || !tool || event.defaultPrevented) return;
+  event.preventDefault();
+  tool.open = false;
+  tool.querySelector("summary").focus();
+});
+const moreViews = $("#view-more-actions");
+const moreViewsButton = $("#view-more");
+function positionViewActions() {
+  if (!moreViews.matches(":popover-open")) return;
+  const anchor = moreViewsButton.getBoundingClientRect();
+  const left = Math.min(anchor.right - moreViews.offsetWidth, innerWidth - moreViews.offsetWidth - 8);
+  moreViews.style.left = Math.max(8, left) + "px";
+  const top = anchor.bottom + 4;
+  moreViews.style.top = Math.max(8, top + moreViews.offsetHeight <= innerHeight - 8
+    ? top : anchor.top - moreViews.offsetHeight - 4) + "px";
+}
+moreViews.addEventListener("toggle", positionViewActions);
+window.addEventListener("resize", positionViewActions);
+window.addEventListener("scroll", positionViewActions, {passive: true});
+// The dialog or editor takes focus from its visible launcher and can return it there.
+moreViews.addEventListener("click", event => {
+  if (!event.target.closest("button")) return;
+  moreViews.hidePopover();
+  moreViewsButton.focus({preventScroll: true});
+}, true);
 $("#resume-editor").addEventListener("click", () => {
   if (lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled")) {
     revealControl(lastEditorControl, true);
@@ -3609,6 +3648,7 @@ function status(message, error = false) {
   } else {
     bindMessage(node, message.id, message.values);
   }
+  node.scrollTop = 0;
   node.classList.toggle("error", error);
 }
 

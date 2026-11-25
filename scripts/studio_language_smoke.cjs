@@ -17,8 +17,24 @@ const TUBE_COMMANDS = {
   fr: ['Ajouter un tube', 'Supprimer le tube'], pt: ['Adicionar tubo', 'Eliminar tubo'],
 };
 
+const header = {
+  it: ['Progetto locale', 'Vai a un’attività', 'Preferenze', 'Aiuto', 'Privacy e dati locali'],
+  en: ['Local project', 'Go to a task', 'Preferences', 'Help', 'Privacy and local data'],
+  de: ['Lokales Projekt', 'Zu einer Aufgabe', 'Einstellungen', 'Hilfe', 'Datenschutz und lokale Daten'],
+  es: ['Proyecto local', 'Ir a una tarea', 'Preferencias', 'Ayuda', 'Privacidad y datos locales'],
+  fr: ['Projet local', 'Aller à une tâche', 'Préférences', 'Aide', 'Confidentialité et données locales'],
+  pt: ['Projeto local', 'Ir para uma tarefa', 'Preferências', 'Ajuda', 'Privacidade e dados locais'],
+};
+
+async function checkHeader(page, code) {
+  const labels = await page.locator('.topbar-tools > *').evaluateAll(nodes =>
+    nodes.map(node => node.innerText.replace('●','').trim()));
+  const online = await page.locator('.static-demo-help-link').count();
+  assert.deepEqual(labels, online ? header[code] : header[code].slice(0,3));
+}
+
 async function visit(browser, {locale, languages}) {
-  const context = await browser.newContext({locale, viewport: {width: 1366, height: 768}});
+  const context = await browser.newContext({locale, viewport: {width: 1366, height: 768}, deviceScaleFactor: 2});
   const external = [];
   context.on('request', request => { if (!request.url().startsWith(origin)) external.push(request.url()); });
   if (languages) {
@@ -65,8 +81,18 @@ async function checkCaptions(page, code) {
     ]) {
       const {context, page, external, errors} = await visit(browser, {locale, languages});
       const first = await state(page);
-      assert.deepEqual(await Promise.all(['#drawing-add-tube', '#drawing-remove-tube']
-        .map(selector => page.locator(selector).textContent())), TUBE_COMMANDS[code]);
+      const checkViewCommands = async () => {
+        await checkHeader(page, code);
+        await page.locator('#view-more').press('Enter');
+        await page.locator('#drawing-add-tube:visible').waitFor();
+        assert.deepEqual(await Promise.all(['#drawing-add-tube', '#drawing-remove-tube']
+          .map(selector => page.locator(selector).textContent())), TUBE_COMMANDS[code]);
+        await page.keyboard.press('Escape');
+      };
+      await checkViewCommands();
+      await page.setViewportSize({width:390,height:844});
+      await checkViewCommands();
+      await page.setViewportSize({width:1366,height:768});
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
       const attribution = {it:'Fonti e attribuzione', en:'Sources and attribution', fr:'Sources et attribution',
@@ -147,6 +173,7 @@ async function checkCaptions(page, code) {
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('#new').disabled);
     const reopened = await state(page);
+    await checkHeader(page, 'de');
     assert.equal(reopened.lang, 'de'); assert.equal(reopened.label, NEW.de);
     await page.screenshot({path: path.join(artifacts, 'language-manual-de.png')});
     assert.deepEqual(external, []); assert.deepEqual(errors, []);

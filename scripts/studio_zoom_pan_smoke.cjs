@@ -159,12 +159,15 @@ async function run(browser,width,height) {
     await page.locator("#drawing-view-tools > summary").scrollIntoViewIfNeeded();
     await page.locator("#drawing-view-tools > summary").hover();
     await page.keyboard.down("Alt");
-    await page.mouse.wheel(0,75);
+    // Keep the pointer over the toolbar for the entire native scroll gesture.
+    await page.mouse.wheel(0,4);
     await page.keyboard.up("Alt");
     await nextPaint(page);
+    await page.waitForFunction(() => typeof window.outsideWheelPrevented === "boolean");
     assert.equal(await diagram.getAttribute("viewBox"),box);
     assert.equal(await page.evaluate(()=>window.outsideWheelPrevented),false);
 
+    await page.locator("#view-more").press("Enter");
     const [child] = await Promise.all([page.waitForEvent("popup"),page.locator("#open-detached-drawing").press("Enter")]);
     await child.setViewportSize({width,height});
     await checkView(child,"#drawing > svg","#drawing","#drawing-gestures","detached",shot,touch);

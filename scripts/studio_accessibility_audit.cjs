@@ -33,11 +33,14 @@ async function main() {
   try {
     for (const [width,height] of [[390,844],[1366,768]]) {
       // The local audit injects axe only into this disposable browser context.
-      const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},bypassCSP:true});
+      const page = await browser.newPage({locale: 'it-IT', viewport:{width,height},deviceScaleFactor:width === 390 ? 5 : 2,bypassCSP:true});
       await page.goto(base);
       await page.waitForFunction(()=>!document.querySelector('#save').disabled);
       await page.addScriptTag({path:axePath});
-      const record = async surface => reports.push(await audit(page,surface,width,browser));
+      const record = async surface => {
+        reports.push(await audit(page,surface,width,browser));
+        await page.screenshot({path:path.join(out,`a11y-${width}-${surface}.png`)});
+      };
       const open = async (entry, dialog) => {
         await page.locator(entry).press('Enter');
         await page.locator(dialog + '[open]').waitFor();
@@ -100,6 +103,12 @@ async function main() {
         && !document.querySelector('#save').disabled,fixtureName);
       await page.getByRole('status').filter({hasText:'Progetto aperto.'}).first().waitFor();
       await page.waitForFunction(() => !document.querySelector('#seating-post_kind').disabled);
+      for (const id of ['drawing-view-tools', 'drawing-parts']) {
+        const summary = page.locator('#' + id + ' > summary');
+        await summary.press('Enter');
+        await record(id);
+        await summary.press('Escape');
+      }
       for (const [id, field] of cards) {
         await page.locator('#panel-' + id + ' > summary').press('Enter');
         await page.locator(`[data-for="${field}"]:visible`).focus();

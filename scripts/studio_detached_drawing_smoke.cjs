@@ -31,6 +31,7 @@ async function loadProject(page, project) {
 
 async function openView(page) {
   await page.bringToFront();
+  await page.locator('#view-more').press('Enter');
   const [child] = await Promise.all([
     page.waitForEvent('popup'), page.locator('#open-detached-drawing').press('Enter'),
   ]);
@@ -119,9 +120,11 @@ async function checkNavigationAndBlockedPopup(first) {
   await navigated.close();
 
   await first.evaluate(() => { window.__openSaved = window.open; window.open = () => null; });
+  await first.locator('#view-more').press('Enter');
   await first.locator('#open-detached-drawing').press('Enter');
   await first.locator('#detached-status').filter({hasText: 'Consenti le finestre'}).waitFor();
   await first.evaluate(() => { window.open = () => { throw new Error('denied'); }; });
+  await first.locator('#view-more').press('Enter');
   await first.locator('#open-detached-drawing').press('Enter');
   await first.locator('#detached-status').filter({hasText: 'Consenti le finestre'}).waitFor();
   await first.evaluate(() => { window.open = window.__openSaved; });
