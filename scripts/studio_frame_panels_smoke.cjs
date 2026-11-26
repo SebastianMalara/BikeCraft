@@ -92,6 +92,17 @@ async function exercise(browser, width, height) {
       })).violations.map(v => [v.id, v.nodes.map(n => n.target)]));
       assert.deepEqual(violations, [], name + " accessibility");
     }
+    if (name === "topology") {
+      const advanced = card.locator("#frame-topology-advanced > summary");
+      await advanced.press("Enter");
+      const detail = await card.locator("#frame-topology-advanced[open]").boundingBox();
+      const presets = await card.locator("#topology-presets").boundingBox();
+      const families = await card.locator("#special-frames").boundingBox();
+      assert.ok(detail.y >= Math.max(presets.y + presets.height, families.y + families.height) - 1,
+        "Advanced topology controls leave the presets and families visible");
+      await shot("topology-advanced");
+      await advanced.press("Enter");
+    }
     if (name === "tubes") {
       await card.locator(".diagram-selector select").selectOption({index:2});
       await card.locator('[data-for="field-bb_od"]:visible').press("Enter");

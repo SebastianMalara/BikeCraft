@@ -1543,6 +1543,7 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   }
   #panel-topology[open][data-panel-layout="wide"] > .section-content > #frame-topology-advanced[open] {
     grid-column: 1 / -1;
+    grid-row: 5;
   }
   #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets {
     grid-column: 2;
