@@ -102,8 +102,11 @@ export function bindPalettes({dock, reset}) {
       .map(panel => [panel.id, panel.paletteState.offset]))});
   }
 
-  function persistPlacements() {
-    writeStorage("localStorage", layoutKey, {panels: Object.fromEntries(placements)});
+  function persistPlacement(id) {
+    const panels = {...readStorage("localStorage", layoutKey).panels};
+    if (placements.has(id)) panels[id] = placements.get(id);
+    else delete panels[id];
+    writeStorage("localStorage", layoutKey, {panels});
   }
 
   function setPosition(panel, x, y, allowClipping = false) {
@@ -258,14 +261,14 @@ export function bindPalettes({dock, reset}) {
   function remember(panel) {
     placements.set(panel.id, {...current(panel), manual: true, pinned: false});
     applyPlacement(panel);
-    persistPlacements();
+    persistPlacement(panel.id);
   }
 
   function restorePosition(panel) {
     placements.delete(panel.id);
     panel.paletteState.offset = undefined;
     applyPlacement(panel);
-    persistPlacements();
+    persistPlacement(panel.id);
     persist();
     announce(panel, "panel.restored");
   }
@@ -413,7 +416,7 @@ export function bindPalettes({dock, reset}) {
         placements.set(panel.id, {...current(panel), pinned: true, manual: placement?.manual === true});
       }
       applyPlacement(panel);
-      persistPlacements();
+      persistPlacement(panel.id);
     });
     content.addEventListener("scroll", () => {
       // Native details may reset its hidden content's scrollTop before the open observer runs.
@@ -537,7 +540,7 @@ export function bindPalettes({dock, reset}) {
       stack.push(panel.id);
       applyPlacement(panel);
     }
-    persistPlacements();
+    writeStorage("localStorage", layoutKey, {panels: {}});
     persist();
     reset.nextElementSibling.textContent = text("panel.layoutRestored");
   });
@@ -555,7 +558,9 @@ export function bindPalettes({dock, reset}) {
       onOpenChange(panel);
     }
     restoring = false;
-    persistPlacements();
+    if (!saved.panels && placements.size) {
+      writeStorage("localStorage", layoutKey, {panels: Object.fromEntries(placements)});
+    }
     persist();
     updateFloor();
   }
