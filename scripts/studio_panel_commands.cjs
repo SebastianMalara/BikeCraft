@@ -20,7 +20,8 @@ async function auditPanelCommands(browser, url, fixture, directory) {
     window.commandDocument = e.detail.document;
     window.commandRevision = (window.commandRevision || 0) + 1;
   }));
-  const controls = 'button, a[href], [role="button"]:not(button), summary';
+  // Panel chrome has its own gesture, persistence and focus smoke.
+  const controls = 'button:not(.palette-resize, .palette-pin), a[href], [role="button"]:not(button), summary';
   async function reset(project) {
     await page.waitForFunction(()=>!document.querySelector('#open').disabled);
     const revision = await page.evaluate(()=>window.commandRevision);
