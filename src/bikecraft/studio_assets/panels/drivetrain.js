@@ -1,7 +1,7 @@
 import {circle, horizontal as h, vertical as v} from "./mounted-geometry.js";
 
 export const drivetrain = {
-  id: "panel-drivetrain", copy: "mounted.drivetrain", icon: "drivetrain",
+  id: "panel-drivetrain", copy: "mounted.drivetrain", icon: "drivetrain", format: "wide",
 
   diagrams: [{
     mount: "#drivetrain-details", description: "mounted.drivetrain",

@@ -5,7 +5,7 @@ const resultKeys = [...groups.map(group => "mass.group." + group), "mass.frontRe
 
 // Stable output nodes keep focus and diagram associations when the mass report is recalculated.
 export const loads = {
-  id: "panel-mass", copy: "panel.mass", icon: "mass",
+  id: "panel-mass", copy: "panel.mass", icon: "mass", format: "wide",
   prepare() {
     const list = document.getElementById("mass-load-results");
     for (const key of resultKeys) {

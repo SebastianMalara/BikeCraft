@@ -1,6 +1,6 @@
 const widthMark = '#drawing[data-projection="cockpit"] [data-view-part="dimensions"] text:first-of-type';
 export const handlebar = {
-  id: "panel-cockpit", copy: "mounted.handlebar", icon: "cockpit",
+  id: "panel-cockpit", copy: "mounted.handlebar", icon: "cockpit", format: "wide",
   layout: [
     {mount: "#front-end-handlebar", before: "#hand-contact", rows: {advanced: [
       "label:has(> #front-end-handlebar_clamp_diameter_mm)", "#front-end-handlebar > .component-notes",

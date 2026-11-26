@@ -1,7 +1,7 @@
 import {horizontal as h, vertical as v} from "./mounted-geometry.js";
 
 export const saddle = {
-  id: "panel-seating", copy: "mounted.saddle", icon: "saddle",
+  id: "panel-seating", copy: "mounted.saddle", icon: "saddle", format: "wide",
   layout: [{mount: "#seating-details", rows: {advanced: [
     "#seating-details > p[data-l10n='equipment.seatingIntro']", "#seating-fit-reference",
     ".seating-metrics", "#seating-saddle > p",

@@ -168,7 +168,7 @@ const loadPosition = detail("rack-load", "cargo.load.position", [
 
 const editors = [bottle, boss, rack, rackMounts, pump, pumpPose, fender, stay, guide, clock, route, bag, bagPosition, luggage, loadPosition, ...panniers];
 export const accessories = {
-  id: "panel-accessories", copy: "equipmentPanel.accessories", icon: "bottle",
+  id: "panel-accessories", copy: "equipmentPanel.accessories", icon: "bottle", format: "wide",
   prepare() {
     const section = document.querySelector("#panel-accessories > .section-content");
     const controls = document.getElementById("accessories-panel");

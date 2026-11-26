@@ -1,5 +1,5 @@
 export const fork = {
-  id: "panel-fork", copy: "mounted.fork", icon: "fork",
+  id: "panel-fork", copy: "mounted.fork", icon: "fork", format: "wide",
   layout: [
     {mount: "#front-end-fork", rows: {advanced: ["#front-end-fork > .component-notes"]}},
   ],

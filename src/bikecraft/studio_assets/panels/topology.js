@@ -56,7 +56,7 @@ function frameParts(topology = {}, bounds = [0, 0, 306, 152]) {
 }
 
 export const topology = {
-  id: "panel-topology", copy: "frame.topology", icon: "topology",
+  id: "panel-topology", copy: "frame.topology", icon: "topology", format: "wide",
   prepare({content}) {
     const refs = document.createElement("div");
     refs.className = "input-grid";

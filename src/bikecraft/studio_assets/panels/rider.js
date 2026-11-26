@@ -34,7 +34,7 @@ function shoe(side) {
 }
 
 export const rider = {
-  id: "panel-rider", copy: "panel.rider", icon: "rider",
+  id: "panel-rider", copy: "panel.rider", icon: "rider", format: "wide",
   layout: [{mount: "#rider-profile", rows: {advanced: [
     "#rider-panel > [data-l10n='rider.panelHelp']", "#rider-profile > [data-l10n='riderProfile.help']",
     "#rider-profile .protocol-note", ...["height", "inseam", "torso", "arm", "foot"].map(

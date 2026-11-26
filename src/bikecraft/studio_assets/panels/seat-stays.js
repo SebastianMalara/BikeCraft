@@ -250,7 +250,7 @@ export function sectionDiagram(mount, family) {
 }
 const mount = "#panel-seat-stays > .section-content";
 export const seatStays = {
-  id:"panel-seat-stays", copy:"frame.seatStays", icon:"seat-stays", diagramSelector:true,
+  id:"panel-seat-stays", copy:"frame.seatStays", icon:"seat-stays", format:"wide", diagramSelector:true,
   prepare: context => prepareStayCard(context, "seat"),
   diagrams:[{mount, description:"frame.side",
     parts:[

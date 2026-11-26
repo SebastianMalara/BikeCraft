@@ -1304,3 +1304,825 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .board > .drawing-stage { order: -2; }
   .workspace:not(:has(.inspector-section[open])) .drawing-stage > #drawing { height: max(280px, calc(35dvh + var(--gesture-space, 24px))); }
 }
+
+/* Horizontal (wide) panels on desktop: shared mechanism activated by `format: "wide"` on any panel definition.
+   On viewports >= 900px the panel docks cleanly below the drawing (which reclaims full width and fits above it)
+   and lays out its diagram beside multi-column controls. Below 900px (and on mobile) every panel uses the tall format. */
+@media (min-width: 900px) {
+  .inspector-section[open][data-panel-layout="wide"] {
+    --wide-panel-w: min(1438px, calc(100vw - 32px));
+    width: var(--wide-panel-w);
+    left: max(16px, calc((100vw - var(--wide-panel-w)) / 2));
+    right: auto;
+    top: auto;
+    bottom: 8px;
+    max-height: min(46dvh, calc(100dvh - var(--palette-floor, 240px) - 210px));
+  }
+  .inspector-section[open][data-panel-layout="wide"][data-panel-placed="true"] {
+    top: var(--palette-top);
+    bottom: auto;
+    max-height: max(120px, calc(100dvh - var(--palette-top) - 8px));
+  }
+  .inspector-section[open][data-panel-layout="wide"] > summary {
+    padding: 4px 8px 4px 22px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > summary::after {
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 22px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > .section-content {
+    padding: 8px 14px 10px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] .component-diagram {
+    height: 140px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] .group {
+    margin: 0;
+  }
+  .inspector-section[open][data-panel-layout="wide"] .group h3 {
+    margin: 0 0 4px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] :is(.advanced-controls, .brake-side) {
+    margin-top: 3px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] :is(.advanced-controls, .brake-side) > summary {
+    padding: 3px 0;
+  }
+  .inspector-section[open][data-panel-layout="wide"] .diagram-selector {
+    margin-bottom: 2px;
+  }
+  .inspector-section[open][data-panel-layout="wide"] .diagram-selector select {
+    margin-bottom: 0;
+    min-height: 26px;
+    padding: 2px 6px;
+  }
+  /* Shared default horizontal card layout: any panel with `format: "wide"` and a direct diagram gets
+     diagram-left + controls-right automatically without per-panel CSS. */
+  .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) > .diagram-selector {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) > .component-diagram {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) > :not(.diagram-selector):not(.component-diagram):not(.visually-hidden) {
+    grid-column: 2;
+  }
+  .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) > details[open] {
+    grid-column: 1 / -1;
+  }
+  /* Drawing adapts to bottom-docked wide panel: full width, fits cleanly above it with zero overlap. */
+  .workspace[data-panel-dock="bottom"]:has(.inspector-section[open]) #drawing {
+    min-height: 210px;
+    height: clamp(210px, var(--drawing-wide-height, 276px), 620px);
+    padding-right: 0;
+  }
+
+  /* Dimensioni primarie (3 columns: diagram | Posizione 2-col | Carro) */
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content {
+    grid-template-columns: 274px minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:first-of-type {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:first-of-type > .input-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    row-gap: 3px;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:nth-of-type(2) {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > #dimensions-position-advanced {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > #dimensions-rear-advanced {
+    grid-column: 3;
+    grid-row: 3;
+  }
+
+  /* Tubi e costruzione (4 columns: diagram | primary fields | profiles | miter & workshop) */
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content {
+    grid-template-columns: 264px minmax(0, 1.25fr) minmax(0, .95fr) minmax(0, .8fr);
+    column-gap: 14px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > .input-grid {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    gap: 1px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > .input-grid input,
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > .input-grid select {
+    min-height: 26px;
+    padding: 2px 6px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > .input-grid .dimension-hint {
+    font-size: 11px;
+    line-height: 1.15;
+    margin: 0;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > .input-grid a {
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #tube-profiles {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #tube-profiles .editor-label {
+    margin-top: 4px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #tube-profiles #edit-tube {
+    margin-top: 5px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #frame-tubes-advanced {
+    grid-column: 3;
+    grid-row: 4;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #miter-entry {
+    grid-column: 4;
+    grid-row: 1 / span 2;
+    display: grid;
+    gap: 4px;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > #workshop-entry {
+    grid-column: 4;
+    grid-row: 3;
+  }
+  #panel-tubes[open][data-panel-layout="wide"] > .section-content > button {
+    grid-column: 4;
+    grid-row: 4;
+    justify-self: start;
+  }
+
+  /* Foderi verticali e orizzontali (3 columns: diagram | 2-col fields | actions) */
+  :is(#panel-seat-stays, #panel-chain-stays)[open][data-panel-layout="wide"] > .section-content {
+    grid-template-columns: 266px minmax(0, 1.55fr) 206px;
+    column-gap: 14px;
+    grid-auto-flow: dense;
+  }
+  :is(#panel-seat-stays, #panel-chain-stays)[open][data-panel-layout="wide"] > .section-content > .input-grid {
+    grid-column: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 3px;
+  }
+  #panel-seat-stays[open][data-panel-layout="wide"] > .section-content > .input-grid:first-of-type {
+    grid-row: 1 / span 4;
+  }
+  #panel-seat-stays[open][data-panel-layout="wide"] > .section-content > .input-grid:nth-of-type(2) {
+    grid-row: 5;
+  }
+  #panel-chain-stays[open][data-panel-layout="wide"] > .section-content > .input-grid:first-of-type {
+    grid-row: 1;
+  }
+  #panel-chain-stays[open][data-panel-layout="wide"] > .section-content > .input-grid:nth-of-type(2) {
+    grid-row: 2 / span 4;
+  }
+  :is(#panel-seat-stays, #panel-chain-stays)[open][data-panel-layout="wide"] > .section-content > .input-grid > label:has(> select) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  :is(#panel-seat-stays, #panel-chain-stays)[open][data-panel-layout="wide"] > .section-content > :is(button, p.dialog-error, details) {
+    grid-column: 3;
+  }
+  :is(#panel-seat-stays, #panel-chain-stays)[open][data-panel-layout="wide"] > .section-content > details[open] {
+    grid-column: 1 / -1;
+  }
+
+  /* Topologia e telai speciali (3 columns: diagram+refs | presets | 4x2 special frames grid) */
+  #panel-topology[open][data-panel-layout="wide"] > .section-content {
+    grid-template-columns: 232px 236px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 3px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > .component-diagram {
+    grid-column: 1;
+    grid-row: 1;
+    height: 112px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > .input-grid {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #open-topology {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    min-height: 26px;
+    padding: 2px 9px;
+    font-size: 12px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #frame-topology-advanced {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #frame-topology-advanced[open] {
+    grid-column: 1 / -1;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets h3 {
+    margin: 0 0 4px;
+    font-size: 12.5px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets .topology-presets {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    margin: 0;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets .topology-preset {
+    padding: 4px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets button {
+    min-height: 26px;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames {
+    grid-column: 3;
+    grid-row: 1 / span 4;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    align-items: stretch;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > :is(h3, p) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > h3 {
+    font-size: 12.5px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > p {
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > .topology-preset {
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > .topology-preset h4 {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > .topology-preset select,
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > .topology-preset button {
+    font-size: 11.5px;
+    min-height: 22px;
+    padding: 1px 5px;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #special-frames > .topology-preset p {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+
+  /* Forcella (two side-by-side diagram+fields blocks) */
+  #panel-fork[open][data-panel-layout="wide"] > .section-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  #panel-fork[open][data-panel-layout="wide"] :is(#fork-dimensions, #front-end-fork) {
+    display: grid;
+    grid-template-columns: 228px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-fork[open][data-panel-layout="wide"] :is(#fork-dimensions, #front-end-fork) > .component-diagram {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+  }
+  #panel-fork[open][data-panel-layout="wide"] :is(#fork-dimensions, #front-end-fork) > :not(.component-diagram) {
+    grid-column: 2;
+  }
+  #panel-fork[open][data-panel-layout="wide"] #front-end-fork > details[open] {
+    grid-column: 1 / -1;
+  }
+
+  /* Manubrio */
+  #panel-cockpit[open][data-panel-layout="wide"] > .section-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] > .section-content > #front-end-panel {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] > .section-content > :not(#front-end-panel):not(.visually-hidden) {
+    grid-column: 2;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] #front-end-handlebar {
+    display: grid;
+    grid-template-columns: 274px minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] #front-end-handlebar > .component-diagram {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] #front-end-handlebar > :not(.component-diagram) {
+    grid-column: 2;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] #front-end-handlebar > .input-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    margin-top: 4px;
+  }
+  #panel-cockpit[open][data-panel-layout="wide"] #front-end-handlebar > details[open] {
+    grid-column: 1 / -1;
+  }
+
+  /* Sella */
+  #panel-seating[open][data-panel-layout="wide"] #seating-details:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-saddle {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    display: grid;
+    grid-template-columns: 274px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-saddle > .component-diagram {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-saddle > :not(.component-diagram) {
+    grid-column: 2;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-details > :not(#seating-saddle) {
+    grid-column: 2;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-position {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  #panel-seating[open][data-panel-layout="wide"] #seating-details > details[open],
+  #panel-seating[open][data-panel-layout="wide"] #seating-saddle > details[open] {
+    grid-column: 1 / -1;
+  }
+
+  /* Pedivelle e trasmissione (4 columns + side-by-side chainring/cassette grids when expanded) */
+  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: center;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content > #drivetrain-panel {
+    grid-column: 1 / -1;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid {
+    margin: 0 0 4px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] [data-drive-body]:not([hidden]) {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 8px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] #mounted-chainline-view {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] #mounted-chainline-view > .component-diagram {
+    height: 112px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid[open] .drive-bars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details:not([hidden]) {
+    display: grid;
+    grid-template-columns: 294px minmax(0, 1.1fr) minmax(0, .95fr) minmax(0, .95fr);
+    column-gap: 14px;
+    row-gap: 3px;
+    align-items: start;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > .component-diagram {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > .actions {
+    grid-column: 1;
+    grid-row: 6;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > .actions button {
+    padding: 2px 6px;
+    font-size: 11.5px;
+    min-height: 26px;
+    white-space: nowrap;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > #drivetrain-primary {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    margin-top: 0;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-primary > label:not(:has(> .measure-letter)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 67px 23px;
+    align-items: center;
+    gap: 4px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > #drivetrain-chainline {
+    grid-column: 2;
+    grid-row: 6;
+    margin: 2px 0 0;
+    font-size: 11.5px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > .drivetrain-metrics {
+    grid-column: 3;
+    grid-row: 1 / span 5;
+    margin: 0;
+    gap: 3px 10px;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > p[data-l10n="drive.intro"] {
+    grid-column: 3;
+    grid-row: 6;
+    margin: 2px 0 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > details {
+    grid-column: 4;
+    margin-top: 0;
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] #drivetrain-details > details[open] {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content > button {
+    min-height: 26px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+
+  /* Freni */
+  #panel-brakes[open][data-panel-layout="wide"] > .section-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] #brake-panel {
+    display: contents;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] #brake-front {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] #brake-rear {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] #brake-panel > details.advanced-controls {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] #brake-panel > details.advanced-controls[open] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  #panel-brakes[open][data-panel-layout="wide"] > .section-content > button {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    min-height: 26px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+  @supports selector(::details-content) {
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      column-gap: 12px;
+      row-gap: 3px;
+      align-items: start;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open]::details-content {
+      display: contents;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] > summary {
+      grid-column: 1 / -1;
+      margin-bottom: 2px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] > label {
+      grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] > :is(#brake-front-disc-editor, #brake-front-rim-editor, #brake-rear-disc-editor, #brake-rear-rim-editor):not([hidden]) {
+      display: contents;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] :is(#brake-front-disc-editor, #brake-front-rim-editor, #brake-rear-disc-editor, #brake-rear-rim-editor) > .component-diagram {
+      grid-column: 1;
+      grid-row: 2 / span 6;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] :is(#brake-front-disc-editor, #brake-front-rim-editor, #brake-rear-disc-editor, #brake-rear-rim-editor) > :not(.component-diagram) {
+      grid-column: 2;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] .input-grid > label:has(> select) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] select {
+      min-height: 26px;
+      padding: 2px 6px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] p {
+      margin: 2px 0;
+      font-size: 11.5px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] > .brake-actions {
+      grid-column: 2;
+      margin: 2px 0 0;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] > .brake-actions button {
+      min-height: 26px;
+      padding: 2px 8px;
+      font-size: 12px;
+    }
+    #panel-brakes[open][data-panel-layout="wide"] .brake-side[open] details[open] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Borracce e accessori (diagram left + 3-column hardware grid) */
+  #panel-accessories[open][data-panel-layout="wide"] > .section-content > .component-diagram {
+    grid-row: 1 / span 3;
+  }
+  #panel-accessories[open][data-panel-layout="wide"] > .section-content > #accessories-panel[open] {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  @supports selector(::details-content) {
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 14px;
+      row-gap: 4px;
+      align-items: start;
+      grid-auto-flow: dense;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open]::details-content {
+      display: contents;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > summary {
+      grid-column: 1 / -1;
+      margin-bottom: 2px;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > :is(#accessory-new, #accessory-list, #boss-access, #cable-panel) {
+      grid-column: 1;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > :is(h3:nth-of-type(1), .actions, #fender-summary, h3:nth-of-type(2), #pump-open) {
+      grid-column: 2;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > :is(h3:nth-of-type(3), #rack-open, #cargo-panel, details.advanced-controls:last-of-type) {
+      grid-column: 3;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > :is(#accessory-new, #pump-open, #rack-open) {
+      justify-self: start;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > h3 {
+      margin: 2px 0;
+      font-size: 12px;
+    }
+    #panel-accessories[open][data-panel-layout="wide"] #accessories-panel[open] > details[open] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Masse e carichi */
+  #panel-mass[open][data-panel-layout="wide"] #mass-panel {
+    display: grid;
+    grid-template-columns: 266px minmax(0, 1fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .9fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: start;
+    grid-auto-flow: dense;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-summary {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    margin: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > label.editor-label {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-item {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-item-status {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 2px 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > .actions {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-load-analysis {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-extra {
+    grid-column: 3;
+    grid-row: 2;
+    margin-top: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > #mass-reports {
+    grid-column: 3;
+    grid-row: 3;
+    margin-top: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > details:last-of-type {
+    grid-column: 3;
+    grid-row: 4;
+    margin-top: 0;
+  }
+  #panel-mass[open][data-panel-layout="wide"] #mass-details > details[open] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  /* Ciclista */
+  #panel-rider[open][data-panel-layout="wide"] #rider-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-panel > #rider-panel-title {
+    display: none;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin: 0;
+    padding: 0;
+    border-bottom: 0;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1.05fr) minmax(0, .95fr);
+    column-gap: 12px;
+    row-gap: 3px;
+    align-items: start;
+    grid-auto-flow: dense;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > #rider-profile-title {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0 0 2px;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields {
+    display: contents;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .component-diagram {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field {
+    grid-column: 2;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field:nth-of-type(1) { grid-row: 2; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field:nth-of-type(2) { grid-row: 3; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field:nth-of-type(3) { grid-row: 4; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field:nth-of-type(4) { grid-row: 5; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile-fields > .body-field:nth-of-type(5) { grid-row: 6; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > label:first-of-type { grid-column: 3; grid-row: 2; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > #rider-profile-provenance { grid-column: 3; grid-row: 3; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > label:nth-of-type(2) { grid-column: 3; grid-row: 4; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > #rider-profile-posture { grid-column: 3; grid-row: 5; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > .actions { grid-column: 3; grid-row: 6; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > :is(small, p, details) { grid-column: 3; }
+  #panel-rider[open][data-panel-layout="wide"] #rider-profile > details[open] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-panel > .actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-shoes {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-shoes p,
+  #panel-rider[open][data-panel-layout="wide"] #rider-mass > p {
+    margin: 2px 0 4px;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-mass {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] > p {
+    margin: 2px 0 4px;
+    font-size: 11.5px;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-study:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
+    gap: 14px;
+    align-items: start;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-result:not([hidden]) {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 4px;
+    align-items: start;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-result > :is(.rider-playback, #rider-gestures, #rider-plot, .rider-legend) {
+    grid-column: 1;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-result > :is(#rider-metrics, #rider-cycle, details) {
+    grid-column: 2;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-metrics {
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] #rider-plot {
+    height: 150px;
+    margin-top: 2px;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] .rider-playback {
+    margin-top: 0;
+  }
+  #panel-rider[open][data-panel-layout="wide"] #rider-dialog[open] > .actions {
+    margin-top: 6px;
+  }
+}

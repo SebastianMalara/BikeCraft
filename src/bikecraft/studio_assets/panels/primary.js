@@ -1,6 +1,6 @@
 // Coordinates in the side elevation. A dimension ends at a witness tick on each datum.
 export const primary = {
-  id: "panel-geometry", copy: "panel.geometry", icon: "geometry",
+  id: "panel-geometry", copy: "panel.geometry", icon: "geometry", format: "wide",
   sections: [
     ["position", ["reach", "stack", "handlebar_x", "handlebar_z", "bb_to_handlebar", "saddle_to_handlebar", "bb_to_hands", "bb_to_hands_angle", "effective_top_tube", "top_tube_angle", "front_center", "head_angle", "head_length", "seat_angle", "seat_length"]],
     ["rear", ["chainstay", "rear_horizontal", "rear_wheel_gap", "rear_axle_to_seat_tube", "bb_drop", "bb_height", "pedal_axle_height", "rear_old", "rear_tire_width", "bb_width", "bb_bore", "bb_od", "chainstay_layout"]],

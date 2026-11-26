@@ -3,7 +3,7 @@ import {bridgeDiagram, prepareStayCard, sectionDiagram} from "./seat-stays.js";
 
 const mount = "#panel-chain-stays > .section-content";
 export const chainStays = {
-  id:"panel-chain-stays", copy:"frame.chainStays", icon:"chain-stays", diagramSelector:true,
+  id:"panel-chain-stays", copy:"frame.chainStays", icon:"chain-stays", format:"wide", diagramSelector:true,
   prepare(context) {
     const grid = document.createElement("div");
     grid.className = "input-grid";

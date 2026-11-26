@@ -16,6 +16,7 @@ const gripZone = 24;
 const baseZ = 40;
 const storageKey = "bikecraft.palettes";
 const wide = window.matchMedia("(min-width: 761px)");
+const horizontal = window.matchMedia("(min-width: 900px)");
 
 function readStored() {
   try {
@@ -32,16 +33,22 @@ function readStored() {
 
 export function bindPalettes({dock}) {
   const strip = dock.closest(".inspector");
+  const workspace = dock.closest(".workspace");
   const toolbar = document.querySelector(".board-header");
+  const isWide = (panel) => panel?.dataset.panelFormat === "wide" && horizontal.matches;
+  const syncLayout = (panel) => { panel.dataset.panelLayout = isWide(panel) ? "wide" : "tall"; };
+  let updateCanvasDock = () => {};
   function updateFloor() {
     const edge = (wide.matches ? toolbar : strip).getBoundingClientRect().bottom;
     dock.style.setProperty("--palette-floor", Math.max(margin, edge + margin) + "px");
+    updateCanvasDock();
   }
   // A project message, a translated label or the Online banner can move the strip without resizing it.
   const headerResize = new ResizeObserver(updateFloor);
   for (const element of [document.body, ...document.querySelectorAll("main > *, .topbar"), strip, toolbar]) {
     headerResize.observe(element);
   }
+  const panelResize = new ResizeObserver(() => updateCanvasDock());
   window.addEventListener("scroll", updateFloor, {passive: true});
   window.addEventListener("resize", updateFloor);
   updateFloor();
@@ -82,7 +89,13 @@ export function bindPalettes({dock}) {
       // `placed` records where every open palette currently sits, so a reload gives the same layout even for
       // palettes that were never moved by hand (their cascade slot depends on the opening order).
       const placed = Object.fromEntries(stored.placed);
-      if (wide.matches) for (const id of stack) placed[id] = current(palettes.get(id));
+      if (wide.matches) {
+        for (const id of stack) {
+          const panel = palettes.get(id);
+          if (!isWide(panel) || panel.dataset.panelPlaced === "true") placed[id] = current(panel);
+          else delete placed[id];
+        }
+      }
       sessionStorage.setItem(storageKey, JSON.stringify({positions: Object.fromEntries(positions), placed, open: stack}));
     } catch {
       // The layout is a session convenience; memory alone is enough.
@@ -91,13 +104,15 @@ export function bindPalettes({dock}) {
 
   function clamp(panel, x, y) {
     const width = panel.offsetWidth;
+    const minVisible = isWide(panel) ? Math.min(panel.offsetHeight || 160, 140) : 160;
     return {
       x: Math.min(Math.max(x, margin), Math.max(margin, window.innerWidth - width - margin)),
-      y: Math.min(Math.max(y, margin), Math.max(margin, window.innerHeight - 160 - margin)),
+      y: Math.min(Math.max(y, margin), Math.max(margin, window.innerHeight - minVisible - margin)),
     };
   }
 
   function place(panel, position) {
+    panel.dataset.panelPlaced = "true";
     const {x, y} = clamp(panel, position.x, position.y);
     panel.style.left = x + "px";
     panel.style.setProperty("--palette-y", y + "px");
@@ -107,17 +122,47 @@ export function bindPalettes({dock}) {
   }
 
   function clearPlacement(panel) {
+    delete panel.dataset.panelPlaced;
     panel.style.removeProperty("--palette-y");
     for (const property of ["left", "right"]) panel.style[property] = "";
   }
 
-  // The default place is the CSS anchor beside the dock; later palettes step down and left from it.
+  // The default place is the CSS anchor (beside the dock for tall panels, below the drawing for wide ones);
+  // later palettes step away from it so headers stay reachable.
   function cascadePosition(panel) {
     clearPlacement(panel);
     const box = panel.getBoundingClientRect();
-    const others = openPanels().filter(other => other !== panel).length % cascadeSlots;
+    if (isWide(panel)) {
+      const others = openPanels().filter(other => other !== panel && isWide(other)).length % cascadeSlots;
+      return {x: box.left - others * 16, y: box.top - others * cascadeStep};
+    }
+    const others = openPanels().filter(other => other !== panel && !isWide(other)).length % cascadeSlots;
     return {x: box.left - others * cascadeStep, y: box.top + others * cascadeStep};
   }
+
+  updateCanvasDock = function syncCanvasDock() {
+    if (!workspace) return;
+    if (!wide.matches || !stack.length) {
+      workspace.removeAttribute("data-panel-dock");
+      workspace.style.removeProperty("--drawing-wide-height");
+      return;
+    }
+    const active = palettes.get(stack.at(-1));
+    if (active && isWide(active)) {
+      workspace.dataset.panelDock = "bottom";
+      if (active.dataset.panelPlaced !== "true") {
+        const edge = toolbar.getBoundingClientRect().bottom;
+        const panelH = active.getBoundingClientRect().height;
+        const available = Math.max(200, Math.floor(window.innerHeight - edge - panelH - 12));
+        workspace.style.setProperty("--drawing-wide-height", available + "px");
+      } else {
+        workspace.style.removeProperty("--drawing-wide-height");
+      }
+    } else {
+      workspace.dataset.panelDock = "right";
+      workspace.style.removeProperty("--drawing-wide-height");
+    }
+  };
 
   function layout() {
     const front = stack.at(-1);
@@ -145,12 +190,24 @@ export function bindPalettes({dock}) {
       select.value = panel.id;
     }
     dock.dataset.openCount = String(stack.length);
+    updateCanvasDock();
     persist();
   }
 
   function applyPlacement(panel) {
+    syncLayout(panel);
     if (!panel.open || !wide.matches) {
       clearPlacement(panel);
+      return;
+    }
+    if (isWide(panel)) {
+      const manual = positions.get(panel.id);
+      const restored = restoring ? stored.placed.get(panel.id) : undefined;
+      const otherWide = openPanels().filter(other => other !== panel && isWide(other)).length;
+      if (manual) place(panel, manual);
+      else if (restored) place(panel, restored);
+      else if (otherWide > 0) place(panel, cascadePosition(panel));
+      else clearPlacement(panel);
       return;
     }
     const restored = stored.placed.get(panel.id);
@@ -250,6 +307,8 @@ export function bindPalettes({dock}) {
     });
     summary.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
     bindAriaLabel(summary, copy);
+    syncLayout(panel);
+    panelResize.observe(panel);
     palettes.set(panel.id, panel);
     summary.addEventListener("click", () => {
       if (panel.open || wide.matches) return;
@@ -338,7 +397,12 @@ export function bindPalettes({dock}) {
       if (!active.started) return;
       suppressClick = true;
       if (cancelled) {
-        place(panel, active.origin);
+        if (!active.before && isWide(panel) && openPanels().filter(other => other !== panel && isWide(other)).length === 0) {
+          clearPlacement(panel);
+        } else {
+          place(panel, active.origin);
+        }
+        updateCanvasDock();
         return;
       }
       save(panel, current(panel));
@@ -400,11 +464,16 @@ export function bindPalettes({dock}) {
   }
 
   const refit = () => {
+    for (const panel of palettes.values()) syncLayout(panel);
     for (const panel of openPanels()) applyPlacement(panel);
     layout();
   };
   window.addEventListener("resize", refit);
   wide.addEventListener("change", refit);
+  horizontal.addEventListener("change", () => {
+    stored.placed.clear();
+    refit();
+  });
 
   // Reopen what the session had open, in its stacking order.
   function restore() {

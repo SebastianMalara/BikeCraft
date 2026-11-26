@@ -2,7 +2,7 @@ import {bindAriaLabel, bindMessage, text} from "../i18n.js";
 
 const mount = "#panel-tubes > .section-content";
 export const tubes = {
-  id: "panel-tubes", copy: "panel.tubes", icon: "tubes", diagramSelector: true,
+  id: "panel-tubes", copy: "panel.tubes", icon: "tubes", format: "wide", diagramSelector: true,
   prepare({content, mountDraftDiagram}) {
     document.getElementById("tube-roll").dataset.measureUnit = "°";
     const primary = document.createElement("div");

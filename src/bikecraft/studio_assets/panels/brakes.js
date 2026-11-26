@@ -59,7 +59,7 @@ function diagrams(side) {
   }];
 }
 export const brakes = {
-  id: "panel-brakes", copy: "mounted.brakes", icon: "brakes",
+  id: "panel-brakes", copy: "mounted.brakes", icon: "brakes", format: "wide",
   letterGroups: ["#brake-front", "#brake-rear"],
   diagrams: [...diagrams("front"), ...diagrams("rear"), {
     mount: "#brake-hardware", description: "brake.hardware",

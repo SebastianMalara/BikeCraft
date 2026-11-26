@@ -250,10 +250,11 @@ bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
 const palettes = bindPalettes({dock: launchers});
-function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy}) {
+function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy, format = "tall"}) {
   const panel = document.createElement("details");
   panel.id = id;
   panel.className = "inspector-section";
+  panel.dataset.panelFormat = format;
 
   const summary = document.createElement("summary");
   const label = document.createElement("span");
