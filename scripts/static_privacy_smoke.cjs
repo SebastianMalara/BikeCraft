@@ -28,6 +28,7 @@ const KNOWN = new Set([
   "bikecraft.construction.columns.v1",
   "bikecraft:visibility-defaults:v1",
   "bikecraft:studio-builds:v1",
+  "bikecraft.paletteLayout",
   "bikecraft.palettes",
   "bikecraft-static-demo-archive-v1",
 ]);

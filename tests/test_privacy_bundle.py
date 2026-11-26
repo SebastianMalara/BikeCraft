@@ -29,6 +29,7 @@ def collect_source_storage_keys() -> set[str]:
         "bikecraft.construction.columns.v1",
         "bikecraft:visibility-defaults:v1",
         "bikecraft:studio-builds:v1",
+        "bikecraft.paletteLayout",
         "bikecraft.palettes",
         "bikecraft-static-demo-archive-v1",
     }

@@ -268,7 +268,7 @@ launchers.setAttribute("role", "group");
 bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
-const palettes = bindPalettes({dock: launchers});
+const palettes = bindPalettes({dock: launchers, reset: $("#reset-palette-layout")});
 function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy, format = "tall"}) {
   const panel = document.createElement("details");
   panel.id = id;

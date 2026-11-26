@@ -271,6 +271,7 @@ async function exercise(browser,width,height) {
     await change(()=>page.locator("#"+family+"-stay-bends button").press("Enter"));
     assert.equal(config(await preview()).stays[drive].bends[0].radius_mm,90);
     await shot("raggio-corretto");
+    await panel.locator(":scope > summary").press("Escape");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     const result=({rear_triangle:r,seat_brake_clearance})=>({brake:seat_brake_clearance?.[drive],length:r.stays[drive].length_mm,

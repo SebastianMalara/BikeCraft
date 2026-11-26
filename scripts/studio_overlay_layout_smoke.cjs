@@ -251,6 +251,32 @@ async function exercise(browser,width,height) {
       }
     }
     for(const member of parts) assert.ok(covered.includes("side-"+member),member);
+    await view("side");
+    const saddle='[data-drawing-component="saddle"]';
+    await select(saddle,"scheda-compatta-iniziale");
+    const title=card.locator("#drawing-tube-name");
+    const footprint=()=>board.evaluate(el=>{
+      const {width,height}=el.getBoundingClientRect();
+      return {width,height,viewBox:el.querySelector("svg").getAttribute("viewBox")};
+    });
+    const original=await footprint();
+    if(width>=761) {
+      const {x,y,width:w,height:h}=await title.boundingBox();
+      await page.mouse.move(x+w/2,y+h/2);
+      await page.mouse.down();
+      await page.mouse.move(x+w/2,16,{steps:8});
+      await page.mouse.up();
+      assert.ok((await card.boundingBox()).y<28,"The compact card can cover the project toolbar");
+    } else {
+      await title.press("Alt+Shift+ArrowUp");
+    }
+    assert.equal(await card.getAttribute("data-manual-position"),"");
+    assert.deepEqual(await footprint(),original);
+    await shot("scheda-compatta-spostata");
+    await title.press("Alt+Home");
+    await layout();
+    await clearance(page,saddle);
+    await shot("scheda-compatta-ripristinata");
     assert.deepEqual(errors,[]);
     await fs.writeFile(path.join(dir,"sagome-verificate.json"),JSON.stringify(covered,null,2)+"\n");
     console.log(width+" × "+height+": zero overlap, "+covered.length+" selections");

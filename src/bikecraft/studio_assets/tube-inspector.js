@@ -53,11 +53,51 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   document.body.append(card);
   let timer, active, pinned, anchor, reportDocument, report, worker, started, ticket = 0;
 
-  overlays.watch(card,"card",()=>overlayPartIds(active,anchor?.el.dataset.drag,current()),()=>{
+  const moveCard=overlays.watch(card,"card",()=>overlayPartIds(active,anchor?.el.dataset.drag,current()),()=>{
     if (!anchor?.el.isConnected) return null;
     const {el,fx,fy}=anchor;
     const rect=el.getBoundingClientRect();
     return {x:rect.left+rect.width*fx,y:rect.top+rect.height*fy};
+  });
+  let drag;
+  function clearCardPosition() {
+    if (card.hasAttribute("data-manual-position")) moveCard(null);
+  }
+  title.dataset.l10nTitle="panel.movePart";
+  title.title=text("panel.movePart");
+  title.setAttribute("aria-keyshortcuts","Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
+  title.addEventListener("keydown",event=>{
+    if (!event.altKey) return;
+    const step=event.shiftKey ? 64 : 16;
+    const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[event.key];
+    if (event.key==="Home") {
+      event.preventDefault();
+      clearCardPosition();
+    } else if (delta) {
+      event.preventDefault();
+      const {x,y}=card.getBoundingClientRect();
+      moveCard({x:x+delta[0],y:y+delta[1]});
+    }
+  });
+  title.addEventListener("pointerdown",event=>{
+    if (!pinned || event.button!==0 || drag) return;
+    const origin=card.getBoundingClientRect();
+    drag={id:event.pointerId,origin,x:event.clientX,y:event.clientY,manual:card.hasAttribute("data-manual-position")};
+    moveCard(origin);
+    title.focus({preventScroll:true});
+    title.setPointerCapture(event.pointerId);
+  });
+  title.addEventListener("pointermove",event=>{
+    if (drag?.id!==event.pointerId) return;
+    moveCard({x:drag.origin.x+event.clientX-drag.x,y:drag.origin.y+event.clientY-drag.y});
+  });
+  title.addEventListener("pointerup",event=>{
+    if (drag?.id===event.pointerId) drag=undefined;
+  });
+  title.addEventListener("lostpointercapture",event=>{
+    if (drag?.id!==event.pointerId) return;
+    moveCard(drag.manual ? drag.origin : null);
+    drag=undefined;
   });
   function markNodes(id) {
     for (const shape of drawing.querySelectorAll("[data-drawing-component]"))
@@ -77,6 +117,9 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     active = pinned = null;
     card.hidden = true;
     card.classList.remove("pinned");
+    title.tabIndex=-1;
+    drag=undefined;
+    clearCardPosition();
     card.dispatchEvent(new Event("tube-selected"));
   }
   function show(id, row, state = "") {
@@ -154,6 +197,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   async function select(el, point, pin) {
     clearTimeout(timer);
     const id = member(el);
+    if (id!==active) clearCardPosition();
     if (el.dataset.drawingComponent || drawing.dataset.componentSelection) selectHandles(el.dataset.drawingComponent);
     markNodes(id);
     active = id;
@@ -161,6 +205,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
       anchor?.el.removeAttribute("data-selected-part");
       el.setAttribute("data-selected-part", "");
       pinned = id;
+      title.tabIndex=0;
     }
     const rect = el.getBoundingClientRect();
     anchor = {el,fx:point && rect.width ? (point[0]-rect.left)/rect.width : .5,

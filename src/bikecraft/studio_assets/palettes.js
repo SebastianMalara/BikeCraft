@@ -1,62 +1,72 @@
 import {bindAriaLabel, bindMessage, localizedOption, text} from "./i18n.js";
 
-// Category panels are independent palettes. Each one stays open until its header, its dock entry or Esc
-// closes it; opening another changes nothing about the rest (state, position, scroll). On wide screens a
-// palette comes to the front when it is opened, focused, clicked or dragged, new ones cascade from the default
-// place, and the header is a drag handle (Pointer Events) with keyboard equivalents. On narrow screens the
-// palettes keep their open state but one is shown at a time as a bottom sheet, with a selector to switch.
+// Desktop palettes float over Studio. Narrow screens keep one bottom sheet visible.
 const margin = 8;
-const cascadeStep = 28;
-const cascadeSlots = 6;
+const cascadeX = 26;
+const cascadeY = 36;
 const keyStep = 16;
 const keyStepLarge = 64;
 const dragThreshold = 4;
-const closeZone = 52;
 const gripZone = 24;
+const headerReach = 96;
 const baseZ = 40;
-const storageKey = "bikecraft.palettes";
-const wide = window.matchMedia("(min-width: 761px)");
+const sessionKey = "bikecraft.palettes";
+const layoutKey = "bikecraft.paletteLayout";
+const desktop = window.matchMedia("(min-width: 761px)");
 const horizontal = window.matchMedia("(min-width: 900px)");
+const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
+const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+const edges = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+const current = (panel) => {
+  const {x, y, width, height} = panel.getBoundingClientRect();
+  return {x, y, width, height};
+};
+const sizeIsValid = (value) => Number.isFinite(value) && value > 0;
+const positionIsValid = (entry) => Number.isFinite(entry?.x) && Number.isFinite(entry?.y);
 
-function readStored() {
+function readStorage(storage, key) {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? "{}");
-    const positions = new Map(Object.entries(stored.positions ?? {})
-      .filter(([, p]) => Number.isFinite(p?.x) && Number.isFinite(p?.y)));
-    const placed = new Map(Object.entries(stored.placed ?? {})
-      .filter(([, p]) => Number.isFinite(p?.x) && Number.isFinite(p?.y)));
-    return {positions, placed, open: Array.isArray(stored.open) ? stored.open.filter(id => typeof id === "string") : []};
+    const value = JSON.parse(window[storage].getItem(key) ?? "{}");
+    return value && typeof value === "object" ? value : {};
   } catch {
-    return {positions: new Map(), placed: new Map(), open: []};
+    return {};
   }
 }
 
-export function bindPalettes({dock}) {
-  const strip = dock.closest(".inspector");
-  const workspace = dock.closest(".workspace");
-  const toolbar = document.querySelector(".board-header");
-  const isWide = (panel) => panel?.dataset.panelFormat === "wide" && horizontal.matches;
-  const syncLayout = (panel) => { panel.dataset.panelLayout = isWide(panel) ? "wide" : "tall"; };
-  let updateCanvasDock = () => {};
-  function updateFloor() {
-    const edge = (wide.matches ? toolbar : strip).getBoundingClientRect().bottom;
-    dock.style.setProperty("--palette-floor", Math.max(margin, edge + margin) + "px");
-    updateCanvasDock();
+function writeStorage(storage, key, value) {
+  try {
+    window[storage].setItem(key, JSON.stringify(value));
+  } catch {
+    // The in-memory layout works when browser storage is unavailable.
   }
-  // A project message, a translated label or the Online banner can move the strip without resizing it.
+}
+
+export function bindPalettes({dock, reset}) {
+  const strip = dock.closest(".inspector");
+  const session = readStorage("sessionStorage", sessionKey);
+  const saved = readStorage("localStorage", layoutKey);
+  const placements = new Map();
+  for (const [id, entry] of Object.entries(saved.panels ?? session.positions ?? {})) {
+    if (!positionIsValid(entry)) continue;
+    const sized = sizeIsValid(entry.width) && sizeIsValid(entry.height);
+    placements.set(id, sized
+      ? {x: entry.x, y: entry.y, width: entry.width, height: entry.height, pinned: entry.pinned === true,
+        manual: entry.manual === true}
+      : {x: entry.x, y: entry.y, manual: true});
+  }
+  const palettes = new Map();
+  let stack = [];
+  let restoring = false;
+  function updateFloor() {
+    if (!desktop.matches) {
+      dock.style.setProperty("--palette-floor", Math.max(margin, strip.getBoundingClientRect().bottom + margin) + "px");
+    }
+  }
   const headerResize = new ResizeObserver(updateFloor);
-  for (const element of [document.body, ...document.querySelectorAll("main > *, .topbar"), strip, toolbar]) {
+  for (const element of [document.body, ...document.querySelectorAll("main > *, .topbar"), strip]) {
     headerResize.observe(element);
   }
-  const panelResize = new ResizeObserver(() => updateCanvasDock());
   window.addEventListener("scroll", updateFloor, {passive: true});
-  window.addEventListener("resize", updateFloor);
-  updateFloor();
-  const stored = readStored();
-  const positions = stored.positions; // moved by the user; the rest follow the cascade
-  const palettes = new Map(); // id -> panel
-  let stack = []; // open palette ids, back to front
-  let restoring = false;
 
   // One shared, localized tooltip explains the move shortcuts. It shows for keyboard focus and for a short hover
   // on a palette header, and every open header points to it with aria-describedby.
@@ -71,7 +81,7 @@ export function bindPalettes({dock}) {
   const hideTip = () => { clearTimeout(tipTimer); tip.hidden = true; };
   const showTip = (trigger, copy) => {
     const header = trigger.matches("details[open] > summary");
-    if (header && !wide.matches) return;
+    if (header && !desktop.matches) return;
 
     bindMessage(tip, header ? "panel.shortcutsTip" : copy);
     const box = trigger.getBoundingClientRect();
@@ -80,86 +90,112 @@ export function bindPalettes({dock}) {
     tip.style.top = Math.min(box.bottom + 6, window.innerHeight - tip.offsetHeight - margin) + "px";
   };
 
-  const openPanels = () => stack.map(id => palettes.get(id)).filter(Boolean);
-  const label = (panel) => panel.querySelector(":scope > summary > span")?.firstChild?.textContent?.trim() ?? panel.id;
+  const openPanels = () => stack.map(id => palettes.get(id));
+  const isPinned = (panel) => placements.get(panel.id)?.pinned === true;
+  const panelIsWide = (panel, width) => horizontal.matches && (width === undefined
+    ? panel.dataset.panelFormat === "wide" : width >= 780);
 
   function persist() {
     if (restoring) return;
-    try {
-      // `placed` records where every open palette currently sits, so a reload gives the same layout even for
-      // palettes that were never moved by hand (their cascade slot depends on the opening order).
-      const placed = Object.fromEntries(stored.placed);
-      if (wide.matches) {
-        for (const id of stack) {
-          const panel = palettes.get(id);
-          placed[id] = {
-            ...current(panel), layout: panel.dataset.panelLayout,
-            anchored: isWide(panel) && panel.dataset.panelPlaced !== "true",
-          };
-        }
-      }
-      sessionStorage.setItem(storageKey, JSON.stringify({positions: Object.fromEntries(positions), placed, open: stack}));
-    } catch {
-      // The layout is a session convenience; memory alone is enough.
-    }
+    writeStorage("sessionStorage", sessionKey, {open: stack, offsets: Object.fromEntries(openPanels()
+      .filter(panel => panel.paletteState.offset !== undefined)
+      .map(panel => [panel.id, panel.paletteState.offset]))});
   }
 
-  function clamp(panel, x, y) {
-    const width = panel.offsetWidth;
-    const minVisible = isWide(panel) ? Math.min(panel.offsetHeight || 160, 140) : 160;
+  function persistPlacement(id) {
+    const panels = {...readStorage("localStorage", layoutKey).panels};
+    if (placements.has(id)) panels[id] = placements.get(id);
+    else delete panels[id];
+    writeStorage("localStorage", layoutKey, {panels});
+  }
+
+  function setPosition(panel, x, y, allowClipping = false) {
+    const {width, height} = current(panel);
+    const header = panel.firstElementChild.offsetHeight + 2;
+    const reach = Math.min(headerReach, width);
+    x = clamp(x, allowClipping ? margin + reach - width : margin,
+      innerWidth - margin - (allowClipping ? reach : width));
+    y = clamp(y, margin, innerHeight - margin - (allowClipping ? header : height));
+    panel.style.left = x + "px";
+    panel.style.top = y + "px";
+    panel.style.setProperty("--palette-clipped-right", Math.max(0, x + width + margin - innerWidth) + "px");
+  }
+
+  function setSize(panel, width, height) {
+    const set = (property, value) => panel.style.setProperty(property, value === undefined ? "" : value + "px");
+    if (width !== undefined) width = clamp(width, 340, innerWidth - 2 * margin);
+    panel.dataset.panelLayout = desktop.matches && panelIsWide(panel, width) ? "wide" : "tall";
+    set("--palette-width", width);
+    if (height !== undefined) height = clamp(height, panel.firstElementChild.offsetHeight + 2, innerHeight - 2 * margin);
+    set("--palette-height", height);
+  }
+
+  function minimumHeight(panel) {
+    return panel.firstElementChild.offsetHeight + (panel.dataset.panelLayout === "wide" ? 168 : 194);
+  }
+
+  function center(panel, offset) {
+    const {width, height} = current(panel);
     return {
-      x: Math.min(Math.max(x, margin), Math.max(margin, window.innerWidth - width - margin)),
-      y: Math.min(Math.max(y, margin), Math.max(margin, window.innerHeight - minVisible - margin)),
+      x: clamp((innerWidth - width) / 2 - offset * cascadeX, margin, innerWidth - width - margin),
+      y: clamp((innerHeight - height) / 2 + offset * cascadeY, margin, innerHeight - height - margin),
     };
   }
 
-  function place(panel, position) {
-    panel.dataset.panelPlaced = "true";
-    const {x, y} = clamp(panel, position.x, position.y);
-    panel.style.left = x + "px";
-    panel.style.setProperty("--palette-y", y + "px");
-    panel.style.right = "auto";
-    stored.placed.set(panel.id, {x, y});
-    return {x, y};
-  }
+  function cascade(panel) {
+    const {width, height} = current(panel);
+    const peers = openPanels().filter(other => other !== panel && other.open);
+    const boxes = peers.map(current);
+    const initial = center(panel, 0);
+    if (!boxes.some(box => initial.x < box.x + box.width && initial.x + width > box.x
+      && initial.y < box.y + box.height && initial.y + height > box.y)) return 0;
 
-  function clearPlacement(panel) {
-    delete panel.dataset.panelPlaced;
-    panel.style.removeProperty("--palette-y");
-    for (const property of ["left", "right"]) panel.style[property] = "";
-  }
-
-  // The default place is the CSS anchor (beside the dock for tall panels, below the drawing for wide ones);
-  // later palettes step away from it so headers stay reachable.
-  function cascadePosition(panel) {
-    clearPlacement(panel);
-    const box = panel.getBoundingClientRect();
-    if (isWide(panel)) {
-      const others = openPanels().filter(other => other !== panel && isWide(other)).length % cascadeSlots;
-      return {x: box.left - others * 16, y: box.top - others * cascadeStep};
+    // Cascade down and left so the title and right-hand controls of earlier windows stay exposed.
+    let best = 1;
+    let leastCovered = Infinity;
+    const headers = peers.map(peer => current(peer.firstElementChild));
+    for (let offset = 1; offset < palettes.size; offset++) {
+      const {x, y} = center(panel, offset);
+      const covered = headers.reduce((sum, header) => {
+        const w = Math.max(0, Math.min(header.x + header.width, x + width) - Math.max(header.x, x));
+        const h = Math.max(0, Math.min(header.y + header.height, y + height) - Math.max(header.y, y));
+        return sum + w * h;
+      }, 0);
+      if (!covered) return offset;
+      if (covered < leastCovered) {
+        best = offset;
+        leastCovered = covered;
+      }
     }
-    const others = openPanels().filter(other => other !== panel && !isWide(other)).length % cascadeSlots;
-    return {x: box.left - others * cascadeStep, y: box.top + others * cascadeStep};
+    return best;
   }
 
-  updateCanvasDock = function syncCanvasDock() {
-    if (!workspace) return;
-    if (!wide.matches || !stack.length) {
-      workspace.removeAttribute("data-panel-dock");
-      workspace.style.removeProperty("--drawing-wide-height");
+  function applyPlacement(panel) {
+    const placement = placements.get(panel.id);
+    const {pin, handles} = panel.paletteState;
+    pin.setAttribute("aria-pressed", String(isPinned(panel)));
+    for (const handle of handles) handle.disabled = isPinned(panel);
+    setSize(panel, desktop.matches ? placement?.width : undefined, desktop.matches ? placement?.height : undefined);
+    if (!panel.open || !desktop.matches) {
+      panel.style.left = panel.style.top = "";
+      panel.style.removeProperty("--palette-clipped-right");
       return;
     }
-    workspace.dataset.panelDock = isWide(palettes.get(stack.at(-1))) ? "bottom" : "right";
-    const docked = openPanels().filter(panel => isWide(panel) && !positions.has(panel.id)
-      && !panel.classList.contains("panel-dragging"));
-    if (docked.length) {
-      const edge = Math.min(...docked.map(panel => panel.getBoundingClientRect().top));
-      const drawingTop = toolbar.getBoundingClientRect().bottom;
-      workspace.style.setProperty("--drawing-wide-height", Math.floor(edge - drawingTop - 4) + "px");
-    } else {
-      workspace.style.removeProperty("--drawing-wide-height");
+    if (placement) {
+      setPosition(panel, placement.x, placement.y, placement.width !== undefined);
+      return;
     }
-  };
+    panel.paletteState.offset ??= cascade(panel);
+    const {x, y} = center(panel, panel.paletteState.offset);
+    setPosition(panel, x, y);
+  }
+
+  const panelResize = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      if (target.open && desktop.matches && !placements.has(target.id)
+        && !target.classList.contains("panel-dragging")) applyPlacement(target);
+    }
+  });
 
   function layout() {
     const front = stack.at(-1);
@@ -187,29 +223,7 @@ export function bindPalettes({dock}) {
       select.value = panel.id;
     }
     dock.dataset.openCount = String(stack.length);
-    updateCanvasDock();
     persist();
-  }
-
-  function applyPlacement(panel) {
-    syncLayout(panel);
-    if (!panel.open || !wide.matches) {
-      clearPlacement(panel);
-      return;
-    }
-    if (isWide(panel)) {
-      const manual = positions.get(panel.id);
-      const restored = restoring ? stored.placed.get(panel.id) : undefined;
-      const otherWide = openPanels().filter(other => other !== panel && isWide(other)).length;
-      if (manual) place(panel, manual);
-      else if (restored?.layout === "wide" && restored.anchored) clearPlacement(panel);
-      else if (restored?.layout === "wide") place(panel, restored);
-      else if (otherWide > 0) place(panel, cascadePosition(panel));
-      else clearPlacement(panel);
-      return;
-    }
-    const restored = stored.placed.get(panel.id);
-    place(panel, positions.get(panel.id) ?? restored ?? cascadePosition(panel));
   }
 
   function front(panel) {
@@ -232,7 +246,8 @@ export function bindPalettes({dock}) {
       }
     } else if (stack.includes(id)) {
       stack = stack.filter(other => other !== id);
-      clearPlacement(panel);
+      panel.paletteState.offset = undefined;
+      applyPlacement(panel);
     }
     layout();
   }
@@ -243,35 +258,124 @@ export function bindPalettes({dock}) {
     requestAnimationFrame(() => { status.textContent = text(id); });
   }
 
-  function save(panel, position) {
-    positions.set(panel.id, position);
-    layout();
+  function remember(panel) {
+    placements.set(panel.id, {...current(panel), manual: true, pinned: false});
+    applyPlacement(panel);
+    persistPlacement(panel.id);
   }
 
   function restorePosition(panel) {
-    positions.delete(panel.id);
-    stored.placed.delete(panel.id);
+    placements.delete(panel.id);
+    panel.paletteState.offset = undefined;
     applyPlacement(panel);
-    layout();
+    persistPlacement(panel.id);
+    persist();
     announce(panel, "panel.restored");
   }
 
-  const current = (panel) => {
-    const box = panel.getBoundingClientRect();
-    return {x: box.left, y: box.top};
-  };
-
   function move(panel, dx, dy) {
-    const from = current(panel);
-    save(panel, place(panel, {x: from.x + dx, y: from.y + dy}));
-    announce(panel, "panel.moved");
+    const {x, y} = current(panel);
+    setPosition(panel, x + dx, y + dy, true);
+  }
+
+  function resize(panel, origin, edge, dx, dy) {
+    const width = clamp(origin.width, 340, innerWidth - 2 * margin);
+    const height = Math.min(origin.height, innerHeight - 2 * margin);
+    const left = clamp(origin.x, margin, innerWidth - width - margin);
+    const top = clamp(origin.y, margin, innerHeight - height - margin);
+    const right = left + width;
+    const bottom = top + height;
+    const west = edge.includes("w"), east = edge.includes("e");
+    const north = edge.includes("n"), south = edge.includes("s");
+    const nextWidth = west ? clamp(width - dx, 340, right - margin)
+      : east ? clamp(width + dx, 340, innerWidth - left - margin) : width;
+    setSize(panel, nextWidth, height);
+    const minHeight = minimumHeight(panel);
+    const nextHeight = north ? clamp(height - dy, minHeight, bottom - margin)
+      : south ? clamp(height + dy, minHeight, innerHeight - top - margin) : height;
+    setSize(panel, nextWidth, nextHeight);
+    const actual = current(panel);
+    setPosition(panel, west ? right - actual.width : left, north ? bottom - actual.height : top);
+  }
+
+  function stepFor(event) {
+    return (event.shiftKey ? keyStepLarge : keyStep);
+  }
+
+  function addHandles(panel) {
+    return edges.map(edge => {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "palette-resize";
+      handle.dataset.edge = edge;
+      const horizontalEdge = /[ew]/.test(edge);
+      const verticalEdge = /[ns]/.test(edge);
+      handle.setAttribute("aria-keyshortcuts", [
+        ...(horizontalEdge ? ["ArrowLeft", "ArrowRight"] : []),
+        ...(verticalEdge ? ["ArrowUp", "ArrowDown"] : []),
+      ].join(" "));
+      bindAriaLabel(handle, "panel.resize." + edge);
+      handle.dataset.l10nTitle = "panel.resizeTip";
+      handle.title = text("panel.resizeTip");
+      panel.append(handle);
+      handle.addEventListener("keydown", event => {
+        const direction = arrows[event.key];
+        if (!direction || handle.disabled || event.altKey || event.metaKey || event.ctrlKey) return;
+        if ((direction[0] && !horizontalEdge) || (direction[1] && !verticalEdge)) return;
+        event.preventDefault();
+        resize(panel, current(panel), edge, ...direction.map(value => value * stepFor(event)));
+        remember(panel);
+        announce(panel, "panel.resized");
+      });
+      bindDrag(panel, handle, (origin, dx, dy) => resize(panel, origin, edge, dx, dy));
+      return handle;
+    });
+  }
+
+  function bindDrag(panel, handle, update, canStart = () => true) {
+    let drag, suppressClick = false;
+    handle.addEventListener("click", event => {
+      if (!suppressClick || !event.detail) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    handle.addEventListener("pointerdown", event => {
+      suppressClick = false;
+      if (drag || !panel.open || !desktop.matches || isPinned(panel) || event.button !== 0 || !canStart(event)) return;
+      drag = {id: event.pointerId, x: event.clientX, y: event.clientY, origin: current(panel), started: false};
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.started && Math.hypot(dx, dy) < dragThreshold) return;
+      drag.started = true;
+      panel.classList.add("panel-dragging");
+      update(drag.origin, dx, dy);
+    });
+    function finish(event, cancelled) {
+      if (!drag || (event.type !== "keydown" && drag.id !== event.pointerId)) return;
+      const {started} = drag;
+      drag = undefined;
+      panel.classList.remove("panel-dragging");
+      if (!started) return;
+      suppressClick = true;
+      if (cancelled) applyPlacement(panel);
+      else remember(panel);
+    }
+    handle.addEventListener("pointerup", event => finish(event, false));
+    handle.addEventListener("pointercancel", event => finish(event, true));
+    handle.addEventListener("lostpointercapture", event => finish(event, true));
+    handle.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !drag?.started) return;
+      event.preventDefault();
+      finish(event, true);
+    });
   }
 
   function register(panel, copy, caption = copy) {
     const summary = panel.querySelector(":scope > summary");
     const content = panel.querySelector(":scope > .section-content");
-    // The only persistent control is the narrow-screen selector. Move/reset shortcuts are explained once, in the
-    // shared tooltip below, so no instruction row or repeated buttons appear in the palettes.
     const tools = document.createElement("div");
     tools.className = "panel-tools";
     const status = document.createElement("span");
@@ -298,23 +402,35 @@ export function bindPalettes({dock}) {
     // palette must not insert a row above the user's scroll anchor.
     content.before(tools);
     content.append(status);
-    panel.paletteState = {status, switcher, select, copy, scroll: 0};
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = "palette-pin";
+    bindAriaLabel(pin, "panel.pin");
+    pin.dataset.l10nTitle = "panel.pin";
+    pin.title = text("panel.pin");
+    summary.after(pin);
+    const handles = addHandles(panel);
+    panel.paletteState = {status, switcher, select, copy, pin, handles, scroll: 0};
+    pin.addEventListener("click", () => {
+      const placement = placements.get(panel.id);
+      if (placement?.pinned) {
+        if (placement.manual) placement.pinned = false;
+        else placements.delete(panel.id);
+      } else {
+        placements.set(panel.id, {...current(panel), pinned: true, manual: placement?.manual === true});
+      }
+      applyPlacement(panel);
+      persistPlacement(panel.id);
+    });
     content.addEventListener("scroll", () => {
       // Native details may reset its hidden content's scrollTop before the open observer runs.
       if (panel.open) panel.paletteState.scroll = content.scrollTop;
     });
     summary.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
     bindAriaLabel(summary, copy);
-    syncLayout(panel);
+    applyPlacement(panel);
     panelResize.observe(panel);
     palettes.set(panel.id, panel);
-    summary.addEventListener("click", () => {
-      if (panel.open || wide.matches) return;
-      requestAnimationFrame(() => {
-        if (panel.open) document.getElementById("drawing").scrollIntoView({block: "start"});
-      });
-    });
-
     // A name in the dock marks an open palette; pressing it brings the palette forward (it may be buried).
     const slot = panel.parentElement;
     const slotButton = document.createElement("button");
@@ -337,82 +453,31 @@ export function bindPalettes({dock}) {
 
     // Alt+arrows on the header move the palette; Alt+Home restores it.
     summary.addEventListener("keydown", (event) => {
-      if (!event.altKey || !panel.open || !wide.matches) return;
-      const step = event.shiftKey ? keyStepLarge : keyStep;
-      const delta = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[event.key];
-      if (delta) {
-        event.preventDefault();
-        move(panel, ...delta);
-      } else if (event.key === "Home") {
+      if (!event.altKey || !panel.open || !desktop.matches) return;
+      if (event.key === "Home") {
         event.preventDefault();
         restorePosition(panel);
+      } else if (arrows[event.key]) {
+        event.preventDefault();
+        if (isPinned(panel)) return;
+        move(panel, ...arrows[event.key].map(value => value * stepFor(event)));
+        remember(panel);
+        announce(panel, "panel.moved");
       }
     });
 
-    // Any press, focus or drag inside a palette brings it to the front.
     panel.addEventListener("pointerdown", () => front(panel), true);
     panel.addEventListener("focusin", () => front(panel));
 
-    let drag;
-    let suppressClick = false;
-    const inGrip = (event) => panel.open && wide.matches && event.detail > 0
+    const inGrip = (event) => panel.open && desktop.matches && event.detail > 0
       && event.clientX < summary.getBoundingClientRect().left + gripZone;
     summary.addEventListener("click", (event) => {
-      // The press was a drag, or it landed on the grip, which is a handle and not a toggle.
-      if (!(suppressClick && event.detail > 0) && !inGrip(event)) return;
-      suppressClick = false;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
-    // Double-clicking the grip puts the palette back at its default place.
+      if (inGrip(event)) event.preventDefault();
+    });
     summary.addEventListener("dblclick", (event) => { if (inGrip(event)) restorePosition(panel); });
-    summary.addEventListener("pointerdown", (event) => {
-      suppressClick = false; // A new press is independent of a previous cancelled drag.
-      if (!panel.open || !wide.matches || event.button !== 0 || event.target.closest("button, input, select, textarea, a")) return;
-      const box = summary.getBoundingClientRect();
-      if (event.clientX > box.right - closeZone) return;
-      drag = {id: event.pointerId, startX: event.clientX, startY: event.clientY, origin: current(panel), started: false,
-        before: positions.get(panel.id)};
-      // Capture from the press so a fast move that leaves the header is still followed.
-      try { summary.setPointerCapture(event.pointerId); } catch { /* the drag then ends with the pointer */ }
-    });
-    summary.addEventListener("pointermove", (event) => {
-      if (!drag || drag.id !== event.pointerId) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      if (!drag.started) {
-        if (Math.hypot(dx, dy) < dragThreshold) return;
-        drag.started = true;
-        panel.classList.add("panel-dragging");
-      }
-      place(panel, {x: drag.origin.x + dx, y: drag.origin.y + dy});
-    });
-    const finish = (event, cancelled) => {
-      if (!drag || (event && drag.id !== event.pointerId)) return;
-      const active = drag;
-      drag = undefined;
-      panel.classList.remove("panel-dragging");
-      if (!active.started) return;
-      suppressClick = true;
-      if (cancelled) {
-        if (!active.before && isWide(panel) && openPanels().filter(other => other !== panel && isWide(other)).length === 0) {
-          clearPlacement(panel);
-        } else {
-          place(panel, active.origin);
-        }
-        updateCanvasDock();
-        return;
-      }
-      save(panel, current(panel));
-    };
-    summary.addEventListener("pointerup", (event) => finish(event, false));
-    summary.addEventListener("pointercancel", (event) => finish(event, true));
-    summary.addEventListener("lostpointercapture", (event) => finish(event, true));
-    // Escape during a drag puts the palette back where it was; it does not close it.
-    summary.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !drag?.started) return;
-      event.preventDefault();
-      finish(undefined, true);
+    bindDrag(panel, summary, ({x, y}, dx, dy) => setPosition(panel, x + dx, y + dy, true), (event) => {
+      const right = Math.min(summary.getBoundingClientRect().right, innerWidth - margin);
+      return event.clientX <= right - 48;
     });
 
     for (const trigger of [summary, slotButton]) {
@@ -451,7 +516,7 @@ export function bindPalettes({dock}) {
       ? panel.returnFocusTo : panel.querySelector(":scope > summary");
     panel.returnFocusTo = undefined;
     panel.open = false;
-    back.focus();
+    back.focus({preventScroll: true});
   }
 
   function show(id) {
@@ -462,42 +527,48 @@ export function bindPalettes({dock}) {
   }
 
   const refit = () => {
-    for (const panel of palettes.values()) syncLayout(panel);
-    for (const panel of openPanels()) applyPlacement(panel);
-    layout();
+    updateFloor();
+    for (const panel of palettes.values()) applyPlacement(panel);
   };
   window.addEventListener("resize", refit);
-  wide.addEventListener("change", refit);
-  horizontal.addEventListener("change", () => {
-    stored.placed.clear();
-    refit();
+  reset.addEventListener("click", () => {
+    placements.clear();
+    for (const panel of palettes.values()) {
+      panel.paletteState.offset = undefined;
+      if (panel.open) continue;
+      applyPlacement(panel);
+    }
+    // Rebuild the open positions in their original stacking order.
+    const open = openPanels();
+    stack = [];
+    for (const panel of open) {
+      stack.push(panel.id);
+      applyPlacement(panel);
+    }
+    writeStorage("localStorage", layoutKey, {panels: {}});
+    persist();
+    reset.nextElementSibling.textContent = text("panel.layoutRestored");
   });
 
-  // Reopen what the session had open, in its stacking order.
+  // Restore the tab's open set separately from the browser's saved manual layouts.
   function restore() {
     restoring = true;
-    for (const id of stored.open) {
+    const open = Array.isArray(session.open) ? session.open : [];
+    for (const id of new Set(open)) {
       const panel = palettes.get(id);
-      if (panel && !panel.open) panel.open = true;
+      if (!panel) continue;
+      const offset = Object.hasOwn(session.offsets ?? {}, id) ? session.offsets[id] : undefined;
+      if (Number.isInteger(offset) && offset >= 0 && offset < palettes.size) panel.paletteState.offset = offset;
+      panel.open = true;
+      onOpenChange(panel);
     }
-    // Reapply session positions during the open observers, then persist the restored stack.
-    queueMicrotask(() => queueMicrotask(() => {
-      restoring = false;
-      layout();
-    }));
+    restoring = false;
+    if (!saved.panels && placements.size) {
+      writeStorage("localStorage", layoutKey, {panels: Object.fromEntries(placements)});
+    }
+    persist();
+    updateFloor();
   }
 
-  return {register, show, front, close, restore, snapshot: () => ({open: [...stack], positions: Object.fromEntries(positions)}),
-    apply(layoutState) {
-      // Hook for saved layouts: positions first, then the open set; stacking follows the saved order.
-      positions.clear();
-      stored.placed.clear();
-      for (const [id, p] of Object.entries(layoutState.positions ?? {})) positions.set(id, p);
-      const wanted = (layoutState.open ?? []).filter(id => palettes.has(id));
-      for (const [id, panel] of palettes) panel.open = wanted.includes(id);
-      queueMicrotask(() => queueMicrotask(() => {
-        stack = wanted.filter(id => palettes.get(id).open);
-        refit();
-      }));
-    }};
+  return {register, show, front, close, restore};
 }

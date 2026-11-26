@@ -220,6 +220,7 @@ async function exercise(browser, width, height) {
   }));
   await open("chain-stays");
   const chain = page.locator("#panel-chain-stays");
+  await page.mouse.move(1, 1);
   await chain.locator(".diagram-selector select").selectOption({index:1});
   for (const [id, kind] of [["tire","tire"],["ring","sprocket_outer_envelope"]]) {
     await chain.locator('[data-for="chain-stay-' + id + '"]:visible').press("Enter");

@@ -107,6 +107,29 @@ async function run(browser, width, height) {
     await open(gravel);
     await checkReadings(expected);
     await capture("gravel");
+    const canvas = () => page.locator("#drawing svg").evaluate(svg => ({
+      rect:svg.getBoundingClientRect().toJSON(), viewBox:svg.getAttribute("viewBox"),
+    }));
+    const beforePalette = await canvas();
+    const drivetrain = page.locator("#panel-drivetrain > summary");
+    await drivetrain.press("Enter");
+    await page.locator("#panel-drivetrain[open]").waitFor();
+    assert.deepEqual(await canvas(),beforePalette);
+    await checkReadings(expected);
+    await capture("scheda-galleggiante");
+    await parts.click();
+    await centerlines.click();
+    await axis.first().waitFor({state:"hidden"});
+    await centerlines.click();
+    await dropdown.click();
+    await option("stack").click();
+    await checkReadings(expected.filter(id => id !== "stack"));
+    await capture("scheda-e-opzioni-quote");
+    await option("stack").click();
+    await parts.click();
+    await drivetrain.press("Escape");
+    await page.locator("#panel-drivetrain[open]").waitFor({state:"hidden"});
+    await checkReadings(expected);
     if (!phone) { await svgExport(true); await pdfExport(true); }
     await parts.press("Enter");
     await capture("parti-visibili");
@@ -195,14 +218,17 @@ async function run(browser, width, height) {
     await page.keyboard.press("Escape");
 
     const seat = page.locator('#drawing [data-tube="seat_tube"]').first();
-    if (phone) await seat.press("Enter");
-    else {
-      const p = await seat.locator("[data-tube-centerline]").evaluate(el => {
-        const {x,y} = el.getPointAtLength(el.getTotalLength() * .6);
-        return new DOMPoint(x,y).matrixTransform(el.getScreenCTM()).toJSON();
-      });
-      await page.mouse.click(p.x,p.y);
-    }
+    const headset = page.locator("#panel-headset > summary");
+    await headset.press("Enter");
+    await page.locator("#panel-headset[open]").waitFor();
+    await capture("serie-sterzo-aperta");
+    const point = await seat.locator("[data-tube-centerline]").evaluate(el => {
+      const {x,y} = el.getPointAtLength(el.getTotalLength() * .6);
+      const p = new DOMPoint(x,y).matrixTransform(el.getScreenCTM());
+      return {x:p.x,y:p.y,reachable:el.parentElement.contains(document.elementFromPoint(p.x,p.y))};
+    });
+    if (!phone && point.reachable) await page.mouse.click(point.x,point.y);
+    else await seat.press("Enter");
     const edit = page.locator("#drawing-tube-card [data-dimension=length]");
     await edit.locator("button").press("Enter");
     const length = await page.evaluate(() => window.drawingDisplay.editable_parts.seat_tube.side.length);
@@ -214,8 +240,11 @@ async function run(browser, width, height) {
     await input.fill(String(Math.round(length)+5));
     await render(() => input.press("Enter"));
     assert.ok(Math.abs(await page.evaluate(() => window.drawingDisplay.editable_parts.seat_tube.side.length) - Math.round(length)-5)<.01);
+    assert.equal(await page.locator("#panel-headset[open]").count(),1);
     await capture("quota-modificata");
     await page.keyboard.press("Escape");
+    await headset.press("Escape");
+    await page.locator("#panel-headset[open]").waitFor({state:"hidden"});
 
     const handle = page.locator('#drawing [data-drag="head"]');
     await handle.scrollIntoViewIfNeeded();
