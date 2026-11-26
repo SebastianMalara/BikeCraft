@@ -12553,9 +12553,10 @@ async function run() {
     await exerciseMassEnglish(massEnglishPage);
     await massEnglishPage.close();
 
-    const downloadPromise = page.waitForEvent('download');
-    await page.locator('#save').click();
-    const download = await downloadPromise;
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#save').press('Enter'),
+    ]);
     const bytes = await fs.readFile(await download.path());
     const saved = JSON.parse(bytes);
     assert.equal(saved.frame.constraints.mode, 'effective_top_tube_stack');
