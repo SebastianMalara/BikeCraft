@@ -3,7 +3,7 @@
  * Browser proof for the Italian user guide in the static bundle.
  *
  * It starts the bundled Node static host (no Python, no API server), verifies
- * the generated Aiuto link, every index anchor, the Privacy link, desktop and
+ * the project guide link, every index anchor, the Privacy link, desktop and
  * mobile layout, absence of horizontal overflow and third-party requests, and
  * optionally runs an axe-core WCAG 2.0/2.1/2.2 A/AA audit.
  *
@@ -132,14 +132,14 @@ async function guideChecks(page, label) {
   check(await page.locator("#indice").count() === 1, `${label}: missing desktop index`);
   check(await page.locator(".toc-mobile").count() === 1, `${label}: missing mobile index`);
   const anchors = await page.locator('#indice a[href^="#"], .toc-mobile a[href^="#"]').count();
-  check(anchors === 24, `${label}: expected 24 index links, found ${anchors}`);
+  check(anchors === 32, `${label}: expected 32 index links, found ${anchors}`);
   const unresolved = await page.evaluate(() =>
     [...document.querySelectorAll('#indice a[href^="#"], .toc-mobile a[href^="#"]')]
       .map((link) => link.getAttribute("href").slice(1))
       .filter((id) => !document.getElementById(id)),
   );
   check(unresolved.length === 0, `${label}: unresolved index anchors: ${unresolved.join(", ")}`);
-  check(await page.locator('a[href="privacy.html"]').count() >= 3, `${label}: Privacy link is not reachable from guide header, body and footer`);
+  check(await page.locator('#privacy a[href="privacy.html?lang=it"]').count() === 1, `${label}: missing Privacy link`);
   await assertNoHorizontalOverflow(page, label);
 }
 
@@ -167,20 +167,24 @@ async function main() {
       browser = await chromium.launch({ headless: !headed, channel: "chrome" });
     }
 
-    // Desktop: link in the generated header, full guide, index navigation, privacy.
-    const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "it-IT" });
-    const page = await desktop.newPage();
+    // Desktop: project link, full guide, index navigation and privacy.
+    const desktop = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1.5, locale: "it-IT" });
+    const studio = await desktop.newPage();
     const desktopState = { failures: [], external: [] };
-    monitor(page, origin, desktopState);
-    await page.goto(url, { waitUntil: "domcontentloaded" });
-    const help = page.locator("a.static-demo-help-link");
+    monitor(studio, origin, desktopState);
+    await studio.goto(url, { waitUntil: "domcontentloaded" });
+    await studio.locator("#new:enabled").waitFor();
+    const help = studio.getByRole("link", { name: "Guida", exact: true });
     await help.waitFor({ state: "visible", timeout: 30000 });
-    check(await help.innerText() === "Aiuto", "Aiuto link has the wrong text");
-    check(await help.getAttribute("href") === "guide.html", "Aiuto link does not point to guide.html");
-    check(await page.locator("a.static-demo-privacy-link").count() === 1, "Privacy link missing from Studio header");
-    report.checks.push("Studio header exposes Aiuto -> guide.html and Privacy -> privacy.html");
+    check(await help.innerText() === "?", "Guide link has the wrong text");
+    check(await help.getAttribute("href") === "guide.html", "Guide link does not point to guide.html");
+    check(await studio.locator("a.static-demo-privacy-link").count() === 1, "Privacy link missing from Studio header");
+    report.checks.push("Studio exposes the ? in the project bar and Privacy in the header");
 
-    await Promise.all([page.waitForURL(/guide\.html$/), help.click()]);
+    const [page] = await Promise.all([studio.waitForEvent("popup"), help.click()]);
+    monitor(page, origin, desktopState);
+    check(studio.url() === url, "Studio changed tabs");
+    await page.waitForURL(guideUrl);
     await page.locator("h1").waitFor();
     await guideChecks(page, "desktop");
     check(await page.locator("#indice").isVisible(), "desktop: index is not visible");
@@ -188,7 +192,7 @@ async function main() {
     check(tocPosition === "sticky", `desktop: index is not sticky (${tocPosition})`);
     check(await page.locator(".toc-mobile").isHidden(), "desktop: mobile index should be hidden");
     await assertNoHorizontalOverflow(page, "desktop");
-    report.checks.push("desktop 1440x1000: sticky index, 12 sections, no horizontal overflow");
+    report.checks.push("desktop 1366x768: sticky index, 16 sections, no horizontal overflow");
 
     // Skip link is the first tab stop and targets the main content.
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -204,21 +208,21 @@ async function main() {
     report.checks.push("keyboard: skip link is the first focus target, moves focus to #contenuto and reaches main");
 
     // A real index jump, with active-section state after smooth scrolling.
-    await page.locator('#indice a[href="#trasmissione"]').click();
-    await page.waitForFunction(() => location.hash === "#trasmissione", null, { timeout: 5000 });
+    await page.locator('#indice a[href="#elaborati"]').click();
+    await page.waitForFunction(() => location.hash === "#elaborati", null, { timeout: 5000 });
     await page.waitForFunction(() => {
-      const node = document.querySelector("#trasmissione");
+      const node = document.querySelector("#elaborati");
       const top = node.getBoundingClientRect().top;
       return top >= 0 && top < 200;
     }, null, { timeout: 5000 });
     await page.waitForFunction(
-      () => document.querySelector('#indice a[href="#trasmissione"]')?.getAttribute("aria-current") === "location",
+      () => document.querySelector('#indice a[href="#elaborati"]')?.getAttribute("aria-current") === "location",
       null,
       { timeout: 5000 },
     );
-    const transmissionTop = await page.locator("#trasmissione").evaluate((node) => node.getBoundingClientRect().top);
-    check(transmissionTop >= 0 && transmissionTop < 200, `desktop: index jump landed off target (${transmissionTop})`);
-    report.checks.push("index navigation: #trasmissione focused, scroll position and aria-current verified");
+    const sectionTop = await page.locator("#elaborati").evaluate((node) => node.getBoundingClientRect().top);
+    check(sectionTop >= 0 && sectionTop < 200, `desktop: index jump landed off target (${sectionTop})`);
+    report.checks.push("index navigation: #elaborati focused, scroll position and aria-current verified");
 
     await page.evaluate(() => {
       document.documentElement.style.scrollBehavior = "auto";
@@ -230,8 +234,16 @@ async function main() {
     await page.screenshot({ path: desktopShot, fullPage: false });
     report.screenshots.push(desktopShot);
 
+    await page.locator('#indice a[href="#geometria"]').click();
+    const photo = page.locator('#geometria img');
+    await photo.scrollIntoViewIfNeeded();
+    await page.waitForFunction(img => img.complete && img.naturalWidth > 0, await photo.elementHandle());
+    const figureShot = join(artifacts, "guide-figure.png");
+    await page.screenshot({ path: figureShot });
+    report.screenshots.push(figureShot);
+
     // Privacy link in the guide, then back.
-    await Promise.all([page.waitForURL(/privacy\.html$/), page.locator('a[href="privacy.html"]').first().click()]);
+    await Promise.all([page.waitForURL(/privacy\.html\?lang=it$/), page.locator('a[href="privacy.html?lang=it"]').first().click()]);
     check((await page.locator("h1").innerText()).includes("Privacy"), "privacy page did not open from guide");
     await page.goBack();
     await page.locator("h1").waitFor();
@@ -241,26 +253,28 @@ async function main() {
     check(desktopState.external.length === 0, `desktop third-party requests: ${desktopState.external.join(", ")}`);
     await desktop.close();
 
-    // The generated Aiuto link must also fit the narrow Studio header without
-    // horizontal overflow.
+    // The project link also fits the narrow Studio viewport.
     const headerContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
       locale: "it-IT",
       isMobile: true,
       hasTouch: true,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: 4.5,
     });
     const home = await headerContext.newPage();
     await home.goto(url, { waitUntil: "domcontentloaded" });
-    const mobileHelp = home.locator("a.static-demo-help-link");
+    await home.locator("#new:enabled").waitFor();
+    const mobileHelp = home.getByRole("link", { name: "Guida", exact: true });
     await mobileHelp.waitFor({ state: "visible", timeout: 30000 });
-    check(await mobileHelp.innerText() === "Aiuto", "mobile Studio: Aiuto link has the wrong text");
+    check(await mobileHelp.innerText() === "?", "mobile Studio: wrong guide sign");
+    const hit = await mobileHelp.boundingBox();
+    check(hit.width >= 44 && hit.height >= 44, "mobile Studio: touch target smaller than 44px");
     check(await home.locator("a.static-demo-privacy-link").isVisible(), "mobile Studio: Privacy link is not visible");
     const headerSize = await assertNoHorizontalOverflow(home, "mobile Studio header");
     const mobileHeaderShot = join(artifacts, "studio-mobile-header.png");
-    await home.screenshot({ path: mobileHeaderShot, clip: { x: 0, y: 0, width: 390, height: 180 } });
+    await home.screenshot({ path: mobileHeaderShot, fullPage: false });
     report.screenshots.push(mobileHeaderShot);
-    report.checks.push(`mobile Studio 390px: Aiuto and Privacy links visible, no overflow (${headerSize.clientWidth}px)`);
+    report.checks.push(`mobile Studio 390px: Guide and Privacy links visible, no overflow (${headerSize.clientWidth}px)`);
     await headerContext.close();
 
     // Mobile guide: native disclosure index, one-column layout, no horizontal overflow.
@@ -269,7 +283,7 @@ async function main() {
       locale: "it-IT",
       isMobile: true,
       hasTouch: true,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: 4.5,
     });
     const phone = await mobile.newPage();
     const mobileState = { failures: [], external: [] };
@@ -280,6 +294,9 @@ async function main() {
     check(await phone.locator("#indice").isHidden(), "mobile: desktop index should be hidden");
     check(await phone.locator(".toc-mobile").isVisible(), "mobile: disclosure index is not visible");
     await assertNoHorizontalOverflow(phone, "mobile 390x844");
+    const mobileStart = join(artifacts, "guide-mobile-start.png");
+    await phone.screenshot({ path: mobileStart });
+    report.screenshots.push(mobileStart);
     await phone.locator(".toc-mobile > summary").click();
     check(await phone.locator(".toc-mobile[open]").count() === 1, "mobile: index does not open");
     const mobileIndexShot = join(artifacts, "guide-mobile-index.png");
@@ -307,26 +324,26 @@ async function main() {
       locale: "it-IT",
       isMobile: true,
       hasTouch: true,
-      deviceScaleFactor: 2,
+      deviceScaleFactor: 4.5,
       javaScriptEnabled: false,
     });
-    const basic = await noScript.newPage();
-    await basic.goto(url, { waitUntil: "domcontentloaded" });
-    const basicHelp = basic.locator("a.static-demo-help-link");
+    const bareStudio = await noScript.newPage();
+    await bareStudio.goto(url, { waitUntil: "domcontentloaded" });
+    const basicHelp = bareStudio.locator("#project-guide");
     await basicHelp.waitFor({ state: "visible", timeout: 30000 });
-    await Promise.all([basic.waitForURL(/guide\.html$/), basicHelp.click()]);
+    const [basic] = await Promise.all([bareStudio.waitForEvent("popup"), basicHelp.click()]);
     await basic.locator("h1").waitFor();
     check(await basic.locator("html").getAttribute("lang") === "it", "no-JS: guide is not Italian");
-    check(await basic.locator('#indice a[href^="#"]').count() === 12, "no-JS: desktop index links missing");
+    check(await basic.locator('#indice a[href^="#"]').count() === 16, "no-JS: desktop index links missing");
     await basic.locator(".toc-mobile > summary").click();
     await basic.locator('.toc-mobile a[href="#wizard"]').click();
     await basic.waitForFunction(() => location.hash === "#wizard", null, { timeout: 5000 });
     await assertNoHorizontalOverflow(basic, "no-JS mobile guide");
-    report.checks.push("no-JS 390px: generated Aiuto link and native guide index work");
+    report.checks.push("no-JS 390px: project link and native guide index work");
     await noScript.close();
 
-    // Reflow proxy at 720x500 (same width family as 200% zoom on a 1440px window).
-    const reflow = await browser.newContext({ viewport: { width: 720, height: 500 }, locale: "it-IT" });
+    // Narrow reflow and dark theme, plus the six guide variants.
+    const reflow = await browser.newContext({ viewport: { width: 720, height: 500 }, deviceScaleFactor: 2.5, colorScheme: "dark", locale: "it-IT" });
     const narrow = await reflow.newPage();
     await narrow.goto(guideUrl, { waitUntil: "domcontentloaded" });
     await guideChecks(narrow, "reflow 720x500");
@@ -334,7 +351,32 @@ async function main() {
     await narrow.locator(".toc-mobile > summary").click();
     const reflowSize = await assertNoHorizontalOverflow(narrow, "reflow 720x500 with index open");
     report.checks.push(`reflow 720x500: one-column layout with index open (${reflowSize.clientWidth}px viewport)`);
+    const dark = join(artifacts, "guide-dark-reflow.png");
+    await narrow.screenshot({path: dark});
+    report.screenshots.push(dark);
     await reflow.close();
+
+    const localized = await browser.newContext({
+      viewport: {width: 1366, height: 768}, deviceScaleFactor: 1.5, locale: "en-GB",
+    });
+    const translated = await localized.newPage();
+    const localizedState = { failures: [], external: [] };
+    monitor(translated, origin, localizedState);
+    for (const code of ["en", "de", "es", "fr", "pt"]) {
+      await translated.goto(new URL(`guide-${code}.html`, url).href);
+      check(await translated.locator("html").getAttribute("lang") === (code === "pt" ? "pt-PT" : code), code + ": wrong document language");
+      check(await translated.locator("main > section").count() === 16, code + ": incomplete guide");
+      check(await translated.locator("main figure img").count() === 6, code + ": missing figures");
+      if (code === "en") {
+        const english = join(artifacts, "guide-english.png");
+        await translated.screenshot({path: english});
+        report.screenshots.push(english);
+      }
+    }
+    check(localizedState.failures.length === 0, localizedState.failures.join(" | "));
+    check(localizedState.external.length === 0, localizedState.external.join(" | "));
+    await localized.close();
+    report.checks.push("six complete translations with the same sections and figures");
 
     // Optional axe-core audit at desktop and mobile widths; injected only in
     // disposable contexts with CSP bypass so the local audit script can run.
@@ -391,7 +433,7 @@ async function main() {
     report.finishedAt = new Date().toISOString();
     writeFileSync(join(artifacts, "guide-verification.json"), JSON.stringify(report, null, 2) + "\n");
     if (report.ok) {
-      console.log("OK guide: Aiuto link, 12-section index, privacy, desktop/mobile/reflow and link checks");
+      console.log("OK guide: project link, 16 sections in six languages, privacy, keyboard and responsive layout");
       console.log(`Report: ${join(artifacts, "guide-verification.json")}`);
       for (const screenshot of report.screenshots) console.log(`Screenshot: ${screenshot}`);
       if (report.axe) console.log(`axe: ${report.axe.violations} violations (${report.axe.file})`);

@@ -42,7 +42,7 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         self.tags.append((tag, attrs))
         if tag == "section":
-            self.section = attrs["id"]
+            self.section = attrs.get("id")
         if tag == "li" and self.section:
             self.steps[self.section] += 1
         if "data-ui" in attrs:
