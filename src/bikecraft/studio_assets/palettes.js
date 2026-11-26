@@ -312,6 +312,9 @@ export function bindPalettes({dock, reset}) {
       handle.addEventListener("keydown", event => {
         const direction = arrows[event.key];
         if (!direction || handle.disabled || event.altKey || event.metaKey || event.ctrlKey) return;
+        const horizontalEdge = /[ew]/.test(edge);
+        const verticalEdge = /[ns]/.test(edge);
+        if ((direction[0] && !horizontalEdge) || (direction[1] && !verticalEdge)) return;
         event.preventDefault();
         resize(panel, current(panel), edge, ...direction.map(value => value * stepFor(event)));
         remember(panel);
@@ -505,7 +508,7 @@ export function bindPalettes({dock, reset}) {
       ? panel.returnFocusTo : panel.querySelector(":scope > summary");
     panel.returnFocusTo = undefined;
     panel.open = false;
-    back.focus();
+    back.focus({preventScroll: true});
   }
 
   function show(id) {
