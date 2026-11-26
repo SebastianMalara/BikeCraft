@@ -613,6 +613,13 @@
               <div class="drawing-tool-content">
                 <p data-l10n="drawing.partsHelp">Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.</p>
                 <label><input id="drawing-centerlines" type="checkbox" checked> <span data-l10n="drawing.centerlines">Mezzerie dei tubi</span></label>
+                <div id="drawing-standard-options">
+                  <label><input id="drawing-standard-dimensions" type="checkbox" checked> <span data-l10n="drawing.standardDimensions">Quote standard</span></label>
+                  <details id="drawing-standard-details" class="advanced-controls">
+                    <summary data-l10n="drawing.standardDimensions.choose">Scegli le quote</summary>
+                    <div id="drawing-standard-list"></div>
+                  </details>
+                </div>
                 <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
                 <label id="drawing-parts-separate-row" hidden>
                   <input type="checkbox" aria-labelledby="drawing-parts-separate-name" aria-describedby="drawing-parts-separate-help" disabled>

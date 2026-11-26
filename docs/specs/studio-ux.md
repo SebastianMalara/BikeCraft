@@ -1593,3 +1593,17 @@ della superficie esterna contro i solidi dichiarati del freno.
 Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
 per ciascuna edizione, aggiungendo `--seat` per i verticali, e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
 salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.
+
+### Mezzerie e quote standard nel disegno
+
+In **Parti visibili**, **Mezzerie dei tubi** attiva le linee tratto-punto in
+laterale e nei piani dei foderi. La scelta vale anche per gli SVG del disegno e
+per le tavole SVG e PDF. Le sfumature dei tubi aiutano a distinguerli in Studio.
+Gli export usano la verniciatura del progetto.
+
+**Quote standard** accende le quote di geometria nella vista laterale.
+**Scegli le quote** permette di spegnerle singolarmente. Le due opzioni
+principali partono accese e le scelte di visualizzazione restano nel browser.
+Sul telefono rimangono stack, reach, BB drop e passo, dove applicabili. Una
+quota utente sugli stessi riferimenti ha precedenza. Per modificare una quota
+del telaio sul posto, seleziona il tubo o la maniglia come nelle altre viste.

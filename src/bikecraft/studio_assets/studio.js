@@ -49,6 +49,7 @@ import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
 import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
+import {bindStandardDimensions} from "./standard-dimensions.js";
 import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -70,6 +71,8 @@ import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
+const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
+  $("#drawing-standard-details"), $("#drawing-standard-list"));
 const centerlines = $("#drawing-centerlines");
 const centerlinePreference = "bikecraft.drawing.centerlines";
 try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}
@@ -91,6 +94,7 @@ const preferences = bindPreferences({
   onChange: values => {
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
+    standardDimensions.refresh();
     rearTriangle.refreshLanguage();
     for (const controller of panelControllers.values()) controller.refreshLanguage?.();
     syncMountedWheelTitles(documentState?.wheels);
@@ -4154,6 +4158,8 @@ function render(result, resetInputs, originalDrawing) {
   rearTriangle.sync(result, resetInputs, renderedView);
   for (const controller of panelControllers.values()) controller.update?.(result, resetInputs);
   drawingParts.render(renderedView, resetInputs);
+  $("#drawing-standard-options").hidden = renderedView !== "side";
+  standardDimensions.render(result);
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
@@ -5342,6 +5348,8 @@ function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
   translateDrawing(svg, {forExport:true});
+  for (const layer of svg.querySelectorAll("[data-standard-dimension-layer]")) layer.remove();
+  svg.querySelector("[data-standard-replaced]")?.removeAttribute("data-standard-replaced");
   for (const member of svg.querySelectorAll("[data-shaded-member]")) member.removeAttribute("data-shaded-member");
   for (const shape of svg.querySelectorAll("[data-studio-shade]")) {
     shape.style.removeProperty("--tube-shade");
@@ -5802,6 +5810,7 @@ const tubeCard = bindTubeInspector({
     if (lastResult) {
       drawingHandles.mount(lastResult);
       drawingParts.render(view,false);
+    standardDimensions.render(result);
     }
   },
   applyDimension:editSideDimension,previewDimension:sideDimensions.previewValue,finishSelection:sideDimensions.close,
@@ -5867,6 +5876,7 @@ const drawingHandles = bindDrawingHandles({
     componentCard.decorate(drawing);
     translateDrawing(drawing.querySelector("svg"));
     drawingParts.render(view,false);
+    standardDimensions.render(result);
   },
   commit(result,anchor,scale) {
     recordEdit(result.document);

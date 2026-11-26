@@ -4,6 +4,7 @@
 
 - Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.
 - Le sfumature del telaio nel disegno di Studio distinguono i tubi anche quando si incrociano. Ogni tubo mantiene la sfumatura quando se ne aggiungono o rimuovono altri.
+- La vista laterale mostra le quote standard di geometria dal primo avvio. In Parti visibili si può disattivare il preset o nascondere una singola quota.
 
 ## 1.1.0
 
