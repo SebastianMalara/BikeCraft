@@ -163,7 +163,7 @@ async function main() {
       ...cases,
       cases: cases.cases.map(({label, request}) => ({label, request})),
       previews: cases.previews.map(({label, document, view, reference}) =>
-        ({label, document, view, reference: {svg:reference.svg}})),
+        ({label, document, view, reference: {svg:reference.svg, native_svg:reference.native_svg}})),
       sheets: cases.sheets.map(({payload, native}) =>
         ({payload, native: native.ok ? {ok:true, result:{svg:native.result.svg}} : {ok:false}})),
       entry_errors: cases.entry_errors.map(({label, entry, payload}) => ({label, entry, payload})),
