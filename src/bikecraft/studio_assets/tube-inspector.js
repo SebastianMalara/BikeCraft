@@ -155,9 +155,10 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
           return ok;
         }});
     }
+    // A workshop response can arrive between keydown and keyup on a
+    // dimension button. Keep focused fields in place until editing finishes.
     if (!card.hidden && card.dataset.member===id &&
-        (list.querySelector("[data-dimension-gesture]") ||
-         (list.contains(document.activeElement) && list.querySelector("input")))) return;
+        (list.querySelector("[data-dimension-gesture]") || list.contains(document.activeElement))) return;
     const measurements = rows(id,snapshot,row,plan);
     if (drop) measurements.unshift([dropLabel, number(drop.value,plan ? 1 : 2)+" mm"]);
     list.replaceChildren(...measurements.flatMap(([key,value,description]) => {
