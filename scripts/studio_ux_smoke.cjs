@@ -2172,7 +2172,10 @@ async function exerciseRack(page) {
   await section.getByText(/Parafango · Almeno/).waitFor();
 
   await closeOpenPanels(page);
-  await page.locator('[data-rack-part="deck"] polygon').click();
+  const deck = page.locator('[data-rack-part="deck"] polygon');
+  const {width, height: deckHeight} = await deck.boundingBox();
+  // The dimension label lies over the centre of the deck in this mobile view.
+  await deck.click({position: {x: width / 4, y: deckHeight / 2}});
   await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
   await editor.waitFor();
   await height.fill('348');
@@ -8738,7 +8741,7 @@ async function exerciseSavedHeadTaper(page) {
   if (!await upper.isVisible()) await summary.press('Enter');
   const cleared = await editAndReadPreview(page, () => upper.fill(''));
   assert.equal(cleared.document.geometry.head_upper_od,undefined);
-  assert.equal(await page.locator('#drawing [data-view-part="head_tube"] polyline').count(),1);
+  assert.equal(await page.locator('#drawing [data-view-part="head_tube"] polyline:not([data-tube-centerline])').count(),1);
 }
 
 async function exerciseRearMiters(page) {
@@ -10608,7 +10611,7 @@ async function exerciseTubeProfiles(page) {
   assert.equal(await page.locator('#drawing svg').innerHTML(), ovalDrawing);
   await page.keyboard.press('Escape');
 
-  await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline'), 'polyline');
+  await clickDrawingStroke(page, page.locator('#drawing [data-tube="seat_tube"] polyline:not([data-tube-centerline])'), 'polyline');
   await page.locator('#drawing-tube-card').getByRole('button',{name:'Apri la scheda…'}).click();
   assert.equal(await member.inputValue(), 'seat_tube');
   await assertOpenPanel(page, 'panel-tubes');
