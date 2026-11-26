@@ -1316,12 +1316,13 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 @media (min-width: 900px) {
   .inspector-section[open][data-panel-layout="wide"] {
     --wide-panel-w: min(1438px, calc(100vw - 32px));
+    --wide-drawing-reserve: 210px;
     width: var(--wide-panel-w);
     left: max(16px, calc((100vw - var(--wide-panel-w)) / 2));
     right: auto;
     top: auto;
     bottom: 8px;
-    max-height: clamp(120px, calc(100dvh - var(--palette-floor, 240px) - 210px), 46dvh);
+    max-height: clamp(120px, calc(100dvh - var(--palette-floor, 240px) - var(--wide-drawing-reserve)), 46dvh);
   }
   .inspector-section[open][data-panel-layout="wide"][data-panel-placed="true"] {
     top: var(--palette-top);
@@ -1709,6 +1710,10 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   }
 
   /* Pedivelle e trasmissione (4 columns + side-by-side chainring/cassette grids when expanded) */
+  /* The mounted controls fit with the extra project-header row in Self-hosted. */
+  #panel-drivetrain[open][data-panel-layout="wide"] {
+    --wide-drawing-reserve: 180px;
+  }
   #panel-drivetrain[open][data-panel-layout="wide"] > .section-content {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

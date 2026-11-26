@@ -114,6 +114,17 @@ async function exercise(browser, width, height, directory) {
     await close();
     for (const [id, field, geometry] of cards) {
       await open(id);
+      if (id === 'drivetrain' && width >= 1366) {
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const fit = await front(id).evaluate(panel => {
+          const body = panel.querySelector(':scope > .section-content');
+          const drawing = document.querySelector('#drawing svg').getBoundingClientRect();
+          return {scroll:body.scrollHeight-body.clientHeight, drawingHeight:drawing.height,
+            drawingBottom:drawing.bottom, panelTop:panel.getBoundingClientRect().top};
+        });
+        assert.equal(fit.scroll, 0, JSON.stringify(fit));
+        assert.ok(fit.drawingHeight > 0 && fit.drawingBottom <= fit.panelTop, JSON.stringify(fit));
+      }
       await check(id, field);
       await close();
       await page.locator('#open-studio-tasks').press('Enter');
