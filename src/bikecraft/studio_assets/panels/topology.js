@@ -110,7 +110,7 @@ export const topology = {
 
 function specialParts(svg) {
   // Special-frame previews already contain the solved family members, including the chosen variant.
-  const lines = [...document.querySelectorAll("#drawing [data-special-member]")].map(line =>
+  const lines = [...document.querySelectorAll("#drawing [data-special-member] > polyline:first-child")].map(line =>
     [...line.points].map(point => [point.x, point.y]));
   const axles = [...document.querySelectorAll("#drawing [data-special-wheel]")].map(wheel =>
     [wheel.cx.baseVal.value, wheel.cy.baseVal.value]).sort((a, b) => a[0] - b[0]);
