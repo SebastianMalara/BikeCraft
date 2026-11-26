@@ -42,7 +42,7 @@ async function run(browser, width, height) {
   const reading = id => page.locator(`#drawing [data-standard-dimension="${id}"]`);
   const line = id => page.locator(`#drawing [data-standard-dimension-line="${id}"]`);
   const option = id => page.locator(`[data-standard-dimension-option="${id}"]`);
-  const expected = phone ? ["stack","reach","bb_drop","wheelbase"] : keys;
+  const expected = phone ? ["stack","reach","bb_drop","wheelbase","seat_angle","head_angle"] : keys;
   const ready = () => page.locator("#save:enabled").waitFor();
   const revision = () => page.evaluate(() => window.drawingRevision);
   async function render(action) {
@@ -60,11 +60,15 @@ async function run(browser, width, height) {
       const overlap = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       const collision = boxes.some((a,i) => boxes.slice(i+1).some(b => overlap(a,b)));
       const tubes = [...document.querySelectorAll("#drawing [data-studio-shade]")].map(el => el.getBoundingClientRect());
+      const bounds = document.querySelector("#drawing svg").getBoundingClientRect();
       return {ids:els.map(el => el.dataset.standardDimension), collision,
+        clipped:boxes.some(box => box.left < bounds.left || box.right > bounds.right ||
+          box.top < bounds.top || box.bottom > bounds.bottom),
         tubeCollision:boxes.some(a => tubes.some(b => overlap(a,b)))};
     });
     assert.deepEqual(result.ids.sort(), [...ids].sort());
     assert.equal(result.collision, false);
+    assert.equal(result.clipped, false);
     assert.equal(result.tubeCollision, false);
   }
   async function checkLabels() {
@@ -92,6 +96,28 @@ async function run(browser, width, height) {
       const line = document.querySelector(`[data-standard-dimension-line="${id}"]`);
       return label && line && [label,line].every(el => Number(getComputedStyle(el).opacity) === opacity);
     }, {id, opacity});
+  }
+  async function checkPhoneAngle(name) {
+    const before = Number(await reading("seat_angle").getAttribute("data-value"));
+    const seat = page.locator('#drawing [data-tube="seat_tube"]').first();
+    await seat.press("Enter");
+    const edit = page.locator("#drawing-tube-card [data-dimension=angle]");
+    await edit.locator("button").press("Enter");
+    const input = edit.locator("input");
+    await checkEmphasis("seat_angle",1);
+    const target = Number(await input.inputValue()) + .5;
+    await input.fill(String(target));
+    await render(() => input.press("Enter"));
+    const result = await page.evaluate(() => ({
+      chord:window.drawingDisplay.editable_parts.seat_tube.side.angle,
+      ground:window.drawingDisplay.ground_controls.seat_angle,
+    }));
+    assert.ok(Math.abs(result.chord - target) < .01);
+    assert.notEqual(result.ground, before);
+    await page.waitForFunction(angle =>
+      Number(document.querySelector('[data-standard-dimension="seat_angle"]')?.dataset.value) === angle, result.ground);
+    await capture(name + "-angolo-sella-modificato");
+    await edit.locator("button").press("Escape");
   }
   const shades = () => page.locator("#drawing [data-studio-shade]").evaluateAll(els => els.map(el => [
     Object.values(el.closest("[data-shaded-member]").dataset).join("|"),
@@ -168,6 +194,11 @@ async function run(browser, width, height) {
       /Stack serie sterzo inferiore\s*LHS/);
     await capture("legenda");
     await legend.locator("summary").click();
+    if (phone) {
+      await checkPhoneAngle("gravel");
+      await open(gravel);
+      await checkReadings(expected);
+    }
     await page.evaluate(() => window.scrollTo(0,0));
     const canvas = () => page.locator("#drawing svg").evaluate(svg => ({
       rect:svg.getBoundingClientRect().toJSON(), viewBox:svg.getAttribute("viewBox"),
@@ -239,10 +270,14 @@ async function run(browser, width, height) {
 
     await open(mixte);
     await checkReadings(expected.filter(id => id !== "top_tube"));
+    await checkLabels();
     await capture("mixte");
+    if (phone) await checkPhoneAngle("mixte");
     await open(albarda);
     await checkReadings(expected);
+    await checkLabels();
     await capture("albarda");
+    if (phone) await checkPhoneAngle("albarda");
     const project = JSON.parse(await fs.readFile(albarda,"utf8"));
     project.drawing_annotations = [
       {id:"measured-reach", kind:"horizontal", label:"Riferimento reach", offset_mm:45,

@@ -28,7 +28,7 @@ const memberEdits = {
   fork: {fork_length:"fork_length", fork_offset:"fork_offset"},
   headset: {lower_headset_stack:"lower_headset_stack"},
 };
-const phoneKeys = new Set(["stack", "reach", "bb_drop", "wheelbase"]);
+const phoneKeys = new Set(["stack", "reach", "bb_drop", "wheelbase", "seat_angle", "head_angle"]);
 const measureContext = document.createElement("canvas").getContext("2d");
 measureContext.font = "600 12px system-ui";
 

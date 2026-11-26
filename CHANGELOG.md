@@ -4,7 +4,7 @@
 
 - Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.
 - Le sfumature del telaio nel disegno di Studio distinguono i tubi anche quando si incrociano. Ogni tubo mantiene la sfumatura quando se ne aggiungono o rimuovono altri.
-- La vista laterale mostra le quote standard di geometria dal primo avvio, con sigle richiamate dalla tabella e linee e testo attenuati. In Parti visibili si può disattivare il preset o nascondere una singola quota.
+- La vista laterale mostra le quote standard di geometria dal primo avvio, con sigle richiamate dalla tabella e linee e testo attenuati. Sul telefono il preset mostra fino a sei quote, inclusi gli angoli di sterzo (HA) e sella (SA). In Parti visibili si può disattivare il preset o nascondere una singola quota.
 - Le schede di Studio sostituiscono l’aggancio della 1.1.0 con finestre galleggianti centrate e sfalsate quando si sovrappongono. Il disegno mantiene dimensioni e scala. Le schede si spostano, si ridimensionano da bordi e angoli e si possono fissare. Il browser conserva le disposizioni personali, ripristinabili dalle Preferenze.
 
 ## 1.1.0
