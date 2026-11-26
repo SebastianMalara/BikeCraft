@@ -96,12 +96,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 #view-more-actions {
   position: fixed; inset: auto; margin: 0; padding: 4px;
+  width: max-content; height: max-content;
   max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto;
   border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
   box-shadow: var(--shadow-panel);
 }
-#view-more-actions:popover-open { display: grid; }
-#view-more-actions button { text-align: start; min-height: 32px; }
+#view-more-actions:popover-open { display: flex; flex-direction: column; }
+#view-more-actions > :not([hidden]) { flex: none; }
+#view-more-actions button { text-align: start; min-height: 32px; overflow-wrap: anywhere; }
+@media (max-width: 760px), (pointer: coarse) {
+  #view-more-actions button { min-height: 44px; }
+}
 .metrics { margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-top: 1px solid var(--line); }
 .metrics div { padding: 12px 14px; }
 .metrics dd { font-size: 21px; }

@@ -5,6 +5,7 @@
 - Le 13 schede di Studio più ricche di campi, griglie e schemi (fra cui Trasmissione, Dimensioni primarie, Topologia, Tubi, Foderi, Forcella, Manubrio, Sella, Freni, Accessori, Masse e Ciclista) si aprono in formato orizzontale su schermo largo (≥ 900 CSS px), agganciate sotto il disegno con schema a lato e campi su più colonne per ridurre lo scorrimento verticale.
 - Le cinque schede brevi (Serie sterzo, Attacco, Reggisella, Ruote e Progetto) mantengono il formato alto compatto sul margine destro; sotto 900 CSS px e su telefono tutte le schede conservano il formato alto esistente.
 - Quando è aperta una scheda orizzontale, il disegno utilizza l’intera larghezza dell’area di lavoro e si riadatta sopra la scheda senza sovrapposizioni né copertura della parte selezionata.
+- Il menu «Altro» della barra delle viste si adatta all’altezza delle voci, resta accanto al pulsante entro la finestra e offre bersagli di almeno 44 px su telefono.
 
 ## 1.0.0
 

@@ -960,14 +960,30 @@ const moreViews = $("#view-more-actions");
 const moreViewsButton = $("#view-more");
 function positionViewActions() {
   if (!moreViews.matches(":popover-open")) return;
+  const margin = 8;
+  const gap = 4;
   const anchor = moreViewsButton.getBoundingClientRect();
-  const left = Math.min(anchor.right - moreViews.offsetWidth, innerWidth - moreViews.offsetWidth - 8);
-  moreViews.style.left = Math.max(8, left) + "px";
-  const top = anchor.bottom + 4;
-  moreViews.style.top = Math.max(8, top + moreViews.offsetHeight <= innerHeight - 8
-    ? top : anchor.top - moreViews.offsetHeight - 4) + "px";
+  const below = Math.max(margin, anchor.bottom + gap);
+  const above = Math.min(innerHeight - margin, anchor.top - gap);
+  const spaceBelow = innerHeight - margin - below;
+  const spaceAbove = above - margin;
+  const border = moreViews.offsetHeight - moreViews.clientHeight;
+  const contentHeight = moreViews.scrollHeight + border;
+  const placeBelow = contentHeight <= spaceBelow || spaceBelow >= spaceAbove;
+  const maxHeight = Math.max(0, placeBelow ? spaceBelow : spaceAbove);
+  moreViews.style.maxHeight = maxHeight + "px";
+  const {width, height} = moreViews.getBoundingClientRect();
+  const left = Math.min(anchor.right, innerWidth - margin) - width;
+  moreViews.style.left = Math.max(margin, left) + "px";
+  moreViews.style.top = (placeBelow ? below : above - height) + "px";
 }
+moreViews.addEventListener("beforetoggle", event => {
+  if (event.newState === "open") moreViews.style.removeProperty("max-height");
+});
 moreViews.addEventListener("toggle", positionViewActions);
+const viewActionsResize = new ResizeObserver(positionViewActions);
+viewActionsResize.observe(moreViews);
+viewActionsResize.observe(moreViewsButton);
 window.addEventListener("resize", positionViewActions);
 window.addEventListener("scroll", positionViewActions, {passive: true});
 // The dialog or editor takes focus from its visible launcher and can return it there.
