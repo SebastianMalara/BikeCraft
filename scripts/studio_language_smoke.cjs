@@ -17,26 +17,72 @@ const TUBE_COMMANDS = {
   fr: ['Ajouter un tube', 'Supprimer le tube'], pt: ['Adicionar tubo', 'Eliminar tubo'],
 };
 
+const GUIDE = {it:'Guida', en:'Guide', de:'Anleitung', es:'Guía', fr:'Guide', pt:'Guia'};
+
 const header = {
-  it: ['Progetto locale', 'Vai a un’attività', 'Preferenze', 'Aiuto', 'Privacy e dati locali'],
-  en: ['Local project', 'Go to a task', 'Preferences', 'Help', 'Privacy and local data'],
-  de: ['Lokales Projekt', 'Zu einer Aufgabe', 'Einstellungen', 'Hilfe', 'Datenschutz und lokale Daten'],
-  es: ['Proyecto local', 'Ir a una tarea', 'Preferencias', 'Ayuda', 'Privacidad y datos locales'],
-  fr: ['Projet local', 'Aller à une tâche', 'Préférences', 'Aide', 'Confidentialité et données locales'],
-  pt: ['Projeto local', 'Ir para uma tarefa', 'Preferências', 'Ajuda', 'Privacidade e dados locais'],
+  it: ['Progetto locale', 'Vai a un’attività', 'Preferenze', 'Privacy e dati locali'],
+  en: ['Local project', 'Go to a task', 'Preferences', 'Privacy and local data'],
+  de: ['Lokales Projekt', 'Zu einer Aufgabe', 'Einstellungen', 'Datenschutz und lokale Daten'],
+  es: ['Proyecto local', 'Ir a una tarea', 'Preferencias', 'Privacidad y datos locales'],
+  fr: ['Projet local', 'Aller à une tâche', 'Préférences', 'Confidentialité et données locales'],
+  pt: ['Projeto local', 'Ir para uma tarefa', 'Preferências', 'Privacidade e dados locais'],
 };
 
 async function checkHeader(page, code) {
   const labels = await page.locator('.topbar-tools > *').evaluateAll(nodes =>
     nodes.map(node => node.innerText.replace('●','').trim()));
-  const online = await page.locator('.static-demo-help-link').count();
+  const online = await page.locator('.static-demo-privacy-link').count();
   assert.deepEqual(labels, online ? header[code] : header[code].slice(0,3));
   if (online) {
-    assert.equal(await page.locator('.static-demo-help-link').getAttribute('href'),
-      code === 'it' ? 'guide.html' : `guide-${code}.html`);
     assert.equal(await page.locator('.static-demo-privacy-link').getAttribute('href'), 'privacy.html');
-    assert.equal(await page.locator('#static-demo-banner a').textContent(), header[code][4]);
+    assert.equal(await page.locator('#static-demo-banner a').textContent(), header[code][3]);
   }
+  const guide = page.getByRole('link', {name: GUIDE[code], exact: true});
+  assert.equal(await guide.innerText(), '?');
+  assert.equal(await guide.getAttribute('title'), GUIDE[code]);
+  assert.equal(await guide.getAttribute('href'), code === 'it' ? 'guide.html' : `guide-${code}.html`);
+  assert.equal(await guide.getAttribute('rel'), 'noopener');
+  assert.ok(await guide.isVisible());
+  const layout = await page.locator('.project').evaluate(project => {
+    const guide = project.querySelector('#project-guide');
+    const hit = guide.getBoundingClientRect();
+    const boxes = [...project.querySelectorAll('.actions > button, #project-name, #status, #project-state')]
+      .filter(control => control.getClientRects().length).map(control => control.getBoundingClientRect());
+    const fits = boxes.every(box => box.right <= innerWidth && box.left >= 0);
+    const clear = boxes.every(box => box.right <= hit.left || hit.right <= box.left
+      || box.bottom <= hit.top || hit.bottom <= box.top);
+    return {fits, clear, width: hit.width, height: hit.height};
+  });
+  assert.ok(layout.fits && layout.clear, code + ' guide clears the project controls');
+  if (page.viewportSize().width === 390) {
+    assert.ok(layout.width >= 44 && layout.height >= 44, code + ' guide touch target');
+  }
+  return guide;
+}
+
+async function openGuide(page, code, guide) {
+  const readProject = () => page.evaluate(() => ({
+    name: document.querySelector('#project-name').textContent,
+    unsaved: document.querySelector('#project-state').hidden,
+    reach: document.querySelector('#field-reach').value,
+  }));
+  const before = await readProject();
+  await page.keyboard.press('Tab');
+  await guide.focus();
+  assert.ok(await guide.evaluate(link => link.matches(':focus-visible') &&
+    getComputedStyle(link).outlineStyle !== 'none'));
+  const [tab] = await Promise.all([page.waitForEvent('popup'), guide.press('Enter')]);
+  try {
+    const tag = code === 'pt' ? 'pt-PT' : code;
+    await tab.locator('h1').waitFor();
+    assert.equal(await tab.locator('html').getAttribute('lang'), tag);
+    assert.equal(await tab.locator('main > section').count(), 16);
+    assert.equal(await tab.evaluate(() => window.opener), null);
+  } finally {
+    await tab.close();
+  }
+  assert.equal(page.url(), url);
+  assert.deepEqual(await readProject(), before);
 }
 
 async function visit(browser, {locale, languages}) {
@@ -190,7 +236,7 @@ async function checkCaptions(page, code) {
     }
     // An explicit choice is saved and wins over the browser languages on the next visit.
     const {context, page, external, errors} = await visit(browser, {locale: 'en-GB'});
-    const online = await page.locator('.static-demo-help-link').count() > 0;
+    const online = await page.locator('.static-demo-privacy-link').count() > 0;
     const diagnostics = new Map();
     for (const [width,height] of [[1366,768], [390,844]]) {
       await page.setViewportSize({width,height});
@@ -201,7 +247,8 @@ async function checkCaptions(page, code) {
         await page.locator('#preferences-dialog').waitFor({state: 'hidden'});
         assert.equal((await state(page)).lang, code === 'pt' ? 'pt-PT' : code);
         assert.equal(JSON.parse((await state(page)).stored).ui_language, code);
-        await checkHeader(page, code);
+        const guide = await checkHeader(page, code);
+        await openGuide(page, code, guide);
         if (online) {
           const [status, result] = await page.evaluate(async () => {
             const {token} = await (await fetch('/api/project')).json();

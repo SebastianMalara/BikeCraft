@@ -113,9 +113,9 @@ async function main() {
       const saved = await page.evaluate(() => localStorage.getItem("bikecraft:preferences:v1"));
       if (saved !== null) throw new Error(`${locale}: first visit wrote preferences without a manual save`);
       if (locale === "it-IT") await checkPanelOverNotice(page);
-      await page.locator(".static-demo-help-link").click();
+      const [guide] = await Promise.all([page.waitForEvent("popup"), page.locator("#project-guide").click()]);
       const guideLang = expected.split("-")[0];
-      if (await htmlLanguage(page) !== guideLang || !(await page.locator("main").innerText()).includes("SolidCraft web")) {
+      if (await htmlLanguage(guide) !== expected || !(await guide.locator("main").innerText()).includes("SolidCraft web")) {
         throw new Error(`${locale}: local guide does not describe the SolidCraft handoff in ${guideLang}`);
       }
       await context.close();
