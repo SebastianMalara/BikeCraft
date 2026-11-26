@@ -2032,6 +2032,9 @@ def main():
             production = native_preview(document, view)
             expected = production if native else preview(model, view)
             if not native:
+                # Check the whole native SVG as well as the independent baseline
+                # projection, whose frozen renderer doesn't include tube centerlines.
+                expected['native_svg'] = production['svg']
                 # Direct-edit metadata and the review report are produced by the Rust presenter.
                 # Keep the independent Python reference for geometry and SVG.
                 for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review'):
@@ -2095,6 +2098,10 @@ def main():
         sheets.append({'label':label,'payload':payload,'native':native_execute({
             'contract_version':1,'operation':'studio.sheet','payload':payload,
         })})
+    payload = {'document':painted, 'view':'top', 'centerlines':True}
+    with_axes = native_execute({'contract_version':1,'operation':'studio.sheet','payload':payload})
+    assert with_axes['ok'] and 'data-tube-centerline' in with_axes['result']['svg']
+    sheets.append({'label':'centerlines-sheet', 'payload':payload, 'native':with_axes})
     german_sheet = next(case['native'] for case in sheets if case['label'] == 'german-cockpit')
     if not german_sheet['ok'] or 'Technische Zeichnung' not in german_sheet['result']['svg']:
         raise RuntimeError('German sheet did not contain the expected label')

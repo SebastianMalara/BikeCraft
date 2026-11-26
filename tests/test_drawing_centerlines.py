@@ -1,0 +1,49 @@
+"""Tube axes follow the resolved stock and the scaled sheet option."""
+import json
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from bikecraft import native_runtime
+
+EXAMPLES = Path("examples")
+MARKER = "data-tube-centerline"
+
+
+def load(name):
+    return json.loads((EXAMPLES / f"{name}.json").read_text())
+
+
+def axes(svg):
+    return [el for el in ET.fromstring(svg).iter() if MARKER in el.attrib]
+
+
+def test_bent_stays_expose_axes_in_both_planes():
+    document = load("albarda-custom-assembly")
+    for view in ("side", "top", "seat_plan"):
+        lines = axes(native_runtime.preview(document, view)["svg"])
+        assert any(len(line.get("points").split()) > 2 for line in lines)
+        assert all(line.get("pointer-events") == "none" for line in lines)
+
+
+def test_extra_member_and_tandem_have_axes():
+    side = ET.fromstring(native_runtime.preview(load("braced-diamond-study"))["svg"])
+    extra = next(el for el in side.iter() if "data-extra-tube" in el.attrib)
+    assert any(MARKER in child.attrib for child in extra)
+    tandem = ET.fromstring(native_runtime.preview(load("tandem-study-document"))["svg"])
+    assert sum(MARKER in el.attrib for el in tandem) == sum("data-special-member" in el.attrib for el in tandem)
+
+
+def test_sheet_axes_reach_the_pdf_without_changing_sheet_geometry():
+    document = load("albarda-m")
+    payload = {"document": document, "view": "side", "settings": {"scale": 10}}
+    plain = native_runtime.run("studio.sheet", payload)
+    dashed = native_runtime.run("studio.sheet", {**payload, "centerlines": True})
+    assert not axes(plain["svg"])
+    assert axes(dashed["svg"])
+    assert plain["sheet"] == dashed["sheet"]
+
+    def pdf(sheet):
+        page = {"svg": sheet["svg"], "sheet": sheet["sheet"]}
+        return native_runtime.drawing_pdf([page])["content_base64"]
+
+    assert pdf(plain) != pdf(dashed)

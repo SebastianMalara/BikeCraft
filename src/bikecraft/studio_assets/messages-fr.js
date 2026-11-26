@@ -962,6 +962,7 @@ export const french = {
   "drawing.touchHint": "Pincez pour zoomer · Déplacez à deux doigts",
   "drawing.zoomHelp": "Sur la zone de dessin, utiliser + ou − pour zoomer, 0 pour ajuster et les flèches pour déplacer.",
   "drawing.parts": "Éléments visibles",
+  "drawing.centerlines": "Axes des tubes",
   "drawing.partsHelp": "Ces réglages s’appliquent dans Studio et aux exports de dessin. Pour les réutiliser, ouvrir Projet → Modèles réutilisables.",
   "drawing.partsOverlay": "Pour la selle et la transmission, activer leurs superpositions en vue de dessus dans le panneau du triangle arrière.",
   "drawing.partsSeparate": "Filtres séparés pour la vue de dessus",

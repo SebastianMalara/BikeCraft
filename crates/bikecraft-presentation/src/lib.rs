@@ -167,6 +167,27 @@ fn swept_outline(rings: &[Vec<(f64, f64)>]) -> String {
         .join(" ")
 }
 
+fn centerline(
+    m: &mut String,
+    points: impl IntoIterator<Item = [f64; 3]>,
+    side: bool,
+    style: Style,
+) {
+    if !style.centerlines() {
+        return;
+    }
+    let mut coords = String::new();
+    for point in points {
+        let (x, y) = project(point, side);
+        write!(coords, "{x:.3},{y:.3} ").unwrap();
+    }
+    centerline_svg(m, coords.trim_end());
+}
+
+fn centerline_svg(m: &mut String, coords: &str) {
+    write!(m, r##"<polyline data-tube-centerline="" aria-hidden="true" pointer-events="none" points="{coords}" fill="none" stroke="#f8fff9" stroke-width="2.6" stroke-opacity=".87" stroke-dasharray="11 4 2 4"/>"##).unwrap();
+}
+
 fn tube_projection(
     markup: &mut String,
     role: &str,
@@ -174,6 +195,7 @@ fn tube_projection(
     legacy_path: &[[f64; 3]],
     diameter: f64,
     color: &str,
+    style: Style,
 ) -> Vec<(f64, f64)> {
     let painted = if color == "#24392d" {
         ""
@@ -183,6 +205,7 @@ fn tube_projection(
     write!(markup, "<g data-tube=\"{role}\"{painted}>").unwrap();
     let Some(sections) = resolved["sections"].as_array() else {
         poly(markup, legacy_path, true, color, diameter);
+        centerline(markup, legacy_path.iter().copied(), true, style);
         markup.push_str("</g>");
         return Vec::new();
     };
@@ -206,7 +229,14 @@ fn tube_projection(
         })
         .collect();
     let path = swept_outline(&rings);
-    write!(markup, "<path d=\"{path}\" fill=\"{color}\"/></g>").unwrap();
+    write!(markup, "<path d=\"{path}\" fill=\"{color}\"/>").unwrap();
+    centerline(
+        markup,
+        sections.iter().map(|s| p(&s["origin_mm"])),
+        true,
+        style,
+    );
+    markup.push_str("</g>");
     rings.into_iter().flatten().collect()
 }
 
@@ -215,6 +245,7 @@ fn extra_tube_projection(
     geometry: &Value,
     side: bool,
     look: &Appearance,
+    style: Style,
 ) -> Vec<(f64, f64)> {
     let mut bounds = Vec::new();
     for tube in geometry["extra_tubes"].as_array().into_iter().flatten() {
@@ -234,6 +265,7 @@ fn extra_tube_projection(
             look.color("extra_tubes", "#375d49"),
             diameter,
         );
+        centerline(markup, points, side, style);
         markup.push_str("</g>");
         for point in points {
             let (x, y) = project(point, side);
@@ -266,6 +298,7 @@ fn implicit_stay_projection(
     g: &Value,
     view: &str,
     look: &Appearance,
+    style: Style,
 ) -> Vec<(f64, f64)> {
     let side = view == "side";
     let plane = stay_plane::family(view);
@@ -306,6 +339,7 @@ fn implicit_stay_projection(
                 look.color(&format!("{family}_stays"), color),
                 diameter,
             );
+            centerline(markup, points.iter().copied(), side, style);
             markup.push_str("</g>");
             ends.extend(points.into_iter().map(|pt| project(pt, side)));
         }
@@ -589,6 +623,16 @@ fn rear_projection(
             "<g data-rear-part=\"{role}\"{context}><path d=\"{path}\" fill=\"{color}\"/>"
         )
         .unwrap();
+        centerline(
+            markup,
+            stay["sections"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| p(&s["origin_mm"])),
+            side,
+            style,
+        );
         if let Some(hole) = stay.get("brake_hole") {
             let (x1, y1) = project(p(&hole["start_face_mm"]), side);
             let (x2, y2) = project(p(&hole["end_face_mm"]), side);
@@ -1368,9 +1412,10 @@ fn render(
                     esc(group)
                 )
                 .unwrap();
+                let axis = [p(&c["start_mm"]), p(&c["end_mm"])];
                 poly(
                     &mut m,
-                    &[p(&c["start_mm"]), p(&c["end_mm"])],
+                    &axis,
                     true,
                     if group == "fork" {
                         look.color("fork", "#718b7b")
@@ -1379,6 +1424,9 @@ fn render(
                     },
                     n(&c["diameter_mm"]),
                 );
+                if group == "fork" {
+                    centerline(&mut m, axis, true, style);
+                }
                 m.push_str("</g>");
             }
         } else {
@@ -1390,6 +1438,7 @@ fn render(
                 look.color("fork", "#8b9f92"),
                 12.,
             );
+            centerline(&mut m, [p(&pts["fork_crown"]), front_ax], true, style);
             m.push_str("</g>");
         }
         m.push_str(r#"<g data-view-part="head_tube">"#);
@@ -1418,6 +1467,7 @@ fn render(
             )
             .unwrap();
         }
+        centerline(&mut m, [start, end], true, style);
         m.push_str("</g>");
         let mut tube_extents = Vec::new();
         for (role, t) in g["tubes"].as_object().unwrap() {
@@ -1433,6 +1483,7 @@ fn render(
                     0.
                 },
                 look.color(role, "#24392d"),
+                style,
             ));
         }
         tube_extents.extend(tube_projection(
@@ -1442,6 +1493,7 @@ fn render(
             &samples(&g["seat_curve"]["samples"]),
             spec.seat_od,
             look.color("seat_tube", "#24392d"),
+            style,
         ));
         for (key, labels) in [
             (
@@ -1483,9 +1535,9 @@ fn render(
             write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title{copy}>{label}</title></polygon></g>"##).unwrap();
             tube_extents.extend(points);
         }
-        tube_extents.extend(extra_tube_projection(&mut m, g, true, look));
+        tube_extents.extend(extra_tube_projection(&mut m, g, true, look, style));
         if rear_triangle.is_null() {
-            tube_extents.extend(implicit_stay_projection(&mut m, g, view, look));
+            tube_extents.extend(implicit_stay_projection(&mut m, g, view, look, style));
         } else {
             tube_extents.extend(rear_projection(&mut m, rear_triangle, view, style, look));
         }
@@ -1599,7 +1651,7 @@ fn render(
             write!(m, r##"<g data-wheel="wheel.rear"><rect x="{:.3}" y="{:.3}" width="{:.3}" height="{width:.3}" rx="{:.3}" fill="#e0e9e0" stroke="#a4b9a9"/></g>"##, rear[0]-rr,-width/2.,2.*rr,width/2.).unwrap();
         }
         let mut extents = if rear_triangle.is_null() {
-            implicit_stay_projection(&mut m, g, view, look)
+            implicit_stay_projection(&mut m, g, view, look, style)
         } else {
             rear_projection(&mut m, rear_triangle, view, style, look)
         };
@@ -1643,12 +1695,18 @@ fn render(
             look.color("bb_shell", "#24392d")
         )
         .unwrap();
+        centerline(
+            &mut m,
+            [[0., -spec.bb_width / 2., 0.], [0., spec.bb_width / 2., 0.]],
+            false,
+            style,
+        );
         m.push_str("</g>");
         if let Some(drive) = drivetrain {
             stay_plane::chainring_envelopes(&mut m, drive);
         }
         let rear_extents = if rear_triangle.is_null() {
-            let ends = implicit_stay_projection(&mut m, g, view, look);
+            let ends = implicit_stay_projection(&mut m, g, view, look, style);
             m.push_str(r#"<g data-view-part="dimensions">"#);
             dimension(
                 &mut m,
@@ -1686,7 +1744,7 @@ fn render(
         }
         for (x, y) in rear_extents
             .into_iter()
-            .chain(extra_tube_projection(&mut m, g, false, look))
+            .chain(extra_tube_projection(&mut m, g, false, look, style))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(
                 &mut m,
@@ -2069,7 +2127,7 @@ fn preview_inner(
         let resolved = bikecraft_core::special_frames::resolve(&normalized, resources)?;
         let base = bikecraft_core::special_frames::bare(&normalized);
         let mut preview = preview_inner(&base, view, resources, None, style)?;
-        let (svg, metrics) = special::svg(&normalized, &resolved)?;
+        let (svg, metrics) = special::svg(&normalized, &resolved, style)?;
         preview["document"] = normalized;
         preview["svg"] = json!(svg);
         preview["special_frame"] = resolved;

@@ -962,6 +962,7 @@ export const spanish = {
   "drawing.touchHint": "Pellizca para ampliar · Mueve con dos dedos",
   "drawing.zoomHelp": "En el área de dibujo usar + o − para el zoom, 0 para ajustar y las flechas para desplazar.",
   "drawing.parts": "Partes visibles",
+  "drawing.centerlines": "Ejes de los tubos",
   "drawing.partsHelp": "Estos ajustes se aplican en Studio y a las exportaciones del dibujo. Para reutilizarlos, abrir Proyecto → Plantillas reutilizables.",
   "drawing.partsOverlay": "Para el sillín y la transmisión, activar sus capas de planta en el panel del triángulo trasero.",
   "drawing.partsSeparate": "Filtros separados para la vista en planta",

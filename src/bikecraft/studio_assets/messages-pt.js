@@ -962,6 +962,7 @@ export const portuguese = {
   "drawing.touchHint": "Faça pinça para ampliar · Mova com dois dedos",
   "drawing.zoomHelp": "Na área de desenho use + ou − para ampliar, 0 para ajustar e as setas para deslocar.",
   "drawing.parts": "Peças visíveis",
+  "drawing.centerlines": "Eixos dos tubos",
   "drawing.partsHelp": "Estas definições aplicam-se no Studio e às exportações de desenho. Para as reutilizar, abra Projeto → Modelos reutilizáveis.",
   "drawing.partsOverlay": "Para o selim e a transmissão, ative as respetivas sobreposições no painel do triângulo traseiro.",
   "drawing.partsSeparate": "Filtros separados para a vista superior",

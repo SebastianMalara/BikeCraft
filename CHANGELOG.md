@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## 1.2.0
+
+- Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.
+
 ## 1.1.0
 
 - Le 13 schede di Studio più ricche di campi, griglie e schemi (fra cui Trasmissione, Dimensioni primarie, Topologia, Tubi, Foderi, Forcella, Manubrio, Sella, Freni, Accessori, Masse e Ciclista) si aprono in formato orizzontale su schermo largo (≥ 900 CSS px), agganciate sotto il disegno con schema a lato e campi su più colonne per ridurre lo scorrimento verticale.

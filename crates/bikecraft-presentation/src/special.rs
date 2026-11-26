@@ -14,7 +14,11 @@ fn path(value: &Value) -> Vec<Point> {
         .map(p)
         .collect()
 }
-pub(crate) fn svg(document: &Value, resolved: &Value) -> CoreResult<(String, Value)> {
+pub(crate) fn svg(
+    document: &Value,
+    resolved: &Value,
+    style: super::Style,
+) -> CoreResult<(String, Value)> {
     let study = &resolved["geometry"];
     let base = &resolved["base_geometry"];
     let tandem = resolved["family"] == "tandem";
@@ -168,6 +172,9 @@ pub(crate) fn svg(document: &Value, resolved: &Value) -> CoreResult<(String, Val
             ""
         };
         write!(svg,r##"<polyline{seat} data-special-member="{}" points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
+        if style.centerlines() {
+            super::centerline_svg(&mut svg, &coords);
+        }
     }
     for (i, (point, r)) in wheels.iter().enumerate() {
         let [x, y] = project(*point);

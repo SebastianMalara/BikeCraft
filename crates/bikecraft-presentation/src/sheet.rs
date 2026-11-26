@@ -117,6 +117,8 @@ pub(crate) struct Settings {
     language: Language,
     #[serde(skip)]
     feedback_language: Language,
+    #[serde(skip)]
+    centerlines: bool,
 }
 
 #[derive(Deserialize)]
@@ -176,6 +178,7 @@ pub(crate) struct Style {
     pub chainline: Option<super::PlanChainline>,
     pub language: Language,
     pub switchable_labels: bool,
+    centerlines: bool,
     units: Units,
     grid: bool,
 }
@@ -186,6 +189,10 @@ impl Style {
             overlay: true,
             ..Self::default()
         }
+    }
+
+    pub fn centerlines(self) -> bool {
+        self.interactive() || self.centerlines
     }
 
     pub fn interactive(self) -> bool {
@@ -251,10 +258,9 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     let p = payload
         .as_object()
         .ok_or_else(|| invalid("/payload", "Expected object"))?;
-    if let Some(key) = p
-        .keys()
-        .find(|key| !["document", "view", "settings", "ui_language"].contains(&key.as_str()))
-    {
+    if let Some(key) = p.keys().find(|key| {
+        !["document", "view", "settings", "ui_language", "centerlines"].contains(&key.as_str())
+    }) {
         return Err(invalid(
             &format!("/payload/{}", key.replace('~', "~0").replace('/', "~1")),
             "Unknown field",
@@ -274,6 +280,11 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
         |value| read_settings(value, feedback),
     )?;
     settings.feedback_language = feedback;
+    settings.centerlines = p.get("centerlines").map_or(Ok(false), |value| {
+        value
+            .as_bool()
+            .ok_or_else(|| invalid("/payload/centerlines", "Expected boolean"))
+    })?;
     if settings
         .scale
         .is_some_and(|scale| !(1..=200).contains(&scale))
@@ -380,6 +391,7 @@ pub(crate) fn compose(
             chainline: None,
             language,
             switchable_labels: false,
+            centerlines: settings.centerlines,
             units: settings.units,
             grid: settings.grid,
         };

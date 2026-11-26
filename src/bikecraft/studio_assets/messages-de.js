@@ -962,6 +962,7 @@ export const german = {
   "drawing.touchHint": "Finger spreizen: zoomen · Mit zwei Fingern ziehen",
   "drawing.zoomHelp": "Verwenden Sie auf der Zeichenfläche + oder − zum Zoomen, 0 zum Einpassen und die Pfeiltasten zum Verschieben.",
   "drawing.parts": "Sichtbare Teile",
+  "drawing.centerlines": "Rohrmittellinien",
   "drawing.partsHelp": "Diese Einstellungen gelten in Studio und für Zeichnungsexporte. Zur Wiederverwendung öffnen Sie Projekt → Wiederverwendbare Vorlagen.",
   "drawing.partsOverlay": "Aktivieren Sie für Sattel und Antrieb ihre Überlagerungen in der Draufsicht im Hinterbau-Bereich.",
   "drawing.partsSeparate": "Separate Filter für die Draufsicht",

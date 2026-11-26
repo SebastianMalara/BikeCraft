@@ -212,7 +212,12 @@ async function main() {
       const svgErrors = previews.map((preview, index) => {
         if (!preview.ok) return JSON.stringify(preview.errors);
         try {
-          svgEqual(preview.result.svg, cases.previews[index].reference.svg);
+          const reference = cases.previews[index].reference;
+          if (reference.native_svg) svgEqual(preview.result.svg, reference.native_svg);
+          const projection = reference.native_svg
+            ? preview.result.svg.replace(/<polyline data-tube-centerline=""[^>]*\/>/g, '')
+            : preview.result.svg;
+          svgEqual(projection, reference.svg);
           return null;
         } catch (error) {
           return String(error);
@@ -370,7 +375,7 @@ async function main() {
     for (let i=0;i<cases.previews.length;i++) {
       const c=cases.previews[i], r=result.previews[i]; if (result.svgErrors[i]) throw Error(`${c.label}: ${result.svgErrors[i]}`);
       if (!r.ok || r.engine?.id !== 'rust-wasm' || r.contract_version !== 1) throw Error(`${c.label}: invalid preview envelope`);
-      const actual={...r.result}, expected={...c.reference}; delete expected.svg;
+      const actual={...r.result}, expected={...c.reference}; delete expected.svg; delete expected.native_svg;
       compare(actual,expected,[c.label]);
     }
     for (let i=0;i<cases.sheets.length;i++) {

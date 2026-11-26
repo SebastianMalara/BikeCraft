@@ -69,6 +69,19 @@ import {bindMassSupport} from "./mass-support.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
+const centerlines = $("#drawing-centerlines");
+const centerlinePreference = "bikecraft.drawing.centerlines";
+try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}
+function applyCenterlines() {
+  for (const axis of drawing.querySelectorAll("[data-tube-centerline]")) {
+    if (centerlines.checked) axis.removeAttribute("display");
+    else axis.setAttribute("display", "none");
+  }
+}
+centerlines.addEventListener("change", () => {
+  applyCenterlines();
+  try { localStorage.setItem(centerlinePreference, centerlines.checked ? "on" : "off"); } catch {}
+});
 const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel());
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing});
 const fields = $("#fields");
@@ -120,7 +133,7 @@ const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
   current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
   render: (document, view, settings) => core.request(++revision, {
-    operation: "studio.sheet", view, payload: {document, settings, ui_language:preferences.current().ui_language},
+    operation: "studio.sheet", view, payload: {document, settings, centerlines:centerlines.checked, ui_language:preferences.current().ui_language},
   }),
   makePdf: pages => core.request(++revision, {operation: "studio.pdf", payload: {pages}}),
   makeBatch: (entries, format) => core.request(++revision, {operation: "studio.batch", payload: {entries, format}}),
@@ -4125,6 +4138,7 @@ function render(result, resetInputs, originalDrawing) {
     drawing.replaceChildren(originalDrawing);
   } else {
     drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
+    applyCenterlines();
     drawingHandles.mount(result);
     translateDrawing(drawing.querySelector("svg"));
     drawingView.render(renderedView, resetInputs);
@@ -5326,6 +5340,9 @@ function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
   translateDrawing(svg, {forExport:true});
+  if (!centerlines.checked) {
+    for (const axis of svg.querySelectorAll("[data-tube-centerline]")) axis.remove();
+  }
   for (const layer of svg.querySelectorAll('[data-plan-chainline][display="none"]')) layer.remove();
   const grid = svg.querySelector('rect[fill="url(#bike-grid)"]');
   if (drawing.dataset.grid === "hide" && grid?.getAttribute("display") === "none") {
@@ -5836,6 +5853,7 @@ const drawingHandles = bindDrawingHandles({
   },
   paint(result, mount) {
     drawing.innerHTML = result.svg;
+    applyCenterlines();
     mount(result);
     componentCard.decorate(drawing);
     translateDrawing(drawing.querySelector("svg"));

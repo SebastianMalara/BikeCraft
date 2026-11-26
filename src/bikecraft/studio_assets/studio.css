@@ -204,10 +204,10 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 #drawing [data-wheel] { cursor: pointer; }
 #drawing [data-component], #drawing [data-seating], #drawing [data-drivetrain] { cursor: pointer; }
 #drawing [data-tube] { cursor: pointer; }
-#drawing .selected-tube:not([data-painted]) > polyline { stroke: var(--accent); }
+#drawing .selected-tube:not([data-painted]) > polyline:not([data-tube-centerline]) { stroke: var(--accent); }
 #drawing .selected-tube:not([data-painted]) > path { fill: var(--accent); }
 #drawing .selected-tube[data-painted] { filter: drop-shadow(0 0 1.5px #ffffff) drop-shadow(0 0 2px #24513b); }
-#drawing .selected-component > polyline { stroke: var(--accent); }
+#drawing .selected-component > polyline:not([data-tube-centerline]) { stroke: var(--accent); }
 #drawing .selected-seating, #drawing .selected-drivetrain { filter: drop-shadow(0 0 2px var(--accent)); }
 #drawing .selected-wheel [data-wheel-part="tire"] > * { stroke: var(--accent); stroke-width: 5; }
 dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius); }
