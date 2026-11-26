@@ -203,6 +203,14 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 .wheel-panel input[type="checkbox"] { width: auto; margin: 4px 0 10px; }
 #drawing [data-wheel] { cursor: pointer; }
 #drawing [data-component], #drawing [data-seating], #drawing [data-drivetrain] { cursor: pointer; }
+#drawing [data-studio-shade="fill"] { fill: var(--tube-shade); }
+#drawing [data-studio-shade="stroke"] { stroke: var(--tube-shade); }
+@media (hover: hover) {
+  #drawing [data-shaded-member]:hover { filter: drop-shadow(0 0 2px #287864); }
+}
+#drawing :is([data-selected-part], [data-selected-component], .selected-tube, .selected-rear)[data-shaded-member] {
+  filter: drop-shadow(0 0 1px white) drop-shadow(0 0 2px #226840);
+}
 #drawing [data-tube] { cursor: pointer; }
 #drawing .selected-tube:not([data-painted]) > polyline:not([data-tube-centerline]) { stroke: var(--accent); }
 #drawing .selected-tube:not([data-painted]) > path { fill: var(--accent); }

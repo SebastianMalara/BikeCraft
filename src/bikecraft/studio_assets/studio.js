@@ -49,6 +49,7 @@ import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
 import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
+import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
 import {bindPreferences} from "./preferences.js";
@@ -4139,6 +4140,7 @@ function render(result, resetInputs, originalDrawing) {
   } else {
     drawing.innerHTML = result.svg; // Produced by the local SVG renderer, which escapes document text.
     applyCenterlines();
+    applyTubeShades(drawing.querySelector("svg"), result.document);
     drawingHandles.mount(result);
     translateDrawing(drawing.querySelector("svg"));
     drawingView.render(renderedView, resetInputs);
@@ -5340,6 +5342,12 @@ function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
   translateDrawing(svg, {forExport:true});
+  for (const member of svg.querySelectorAll("[data-shaded-member]")) member.removeAttribute("data-shaded-member");
+  for (const shape of svg.querySelectorAll("[data-studio-shade]")) {
+    shape.style.removeProperty("--tube-shade");
+    if (!shape.style.length) shape.removeAttribute("style");
+    delete shape.dataset.studioShade;
+  }
   if (!centerlines.checked) {
     for (const axis of svg.querySelectorAll("[data-tube-centerline]")) axis.remove();
   }
@@ -5854,6 +5862,7 @@ const drawingHandles = bindDrawingHandles({
   paint(result, mount) {
     drawing.innerHTML = result.svg;
     applyCenterlines();
+    applyTubeShades(drawing.querySelector("svg"), result.document);
     mount(result);
     componentCard.decorate(drawing);
     translateDrawing(drawing.querySelector("svg"));
