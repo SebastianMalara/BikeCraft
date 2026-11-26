@@ -29,7 +29,10 @@ def test_extra_member_and_tandem_have_axes():
     side = ET.fromstring(native_runtime.preview(load("braced-diamond-study"))["svg"])
     extra = next(el for el in side.iter() if "data-extra-tube" in el.attrib)
     assert any(MARKER in child.attrib for child in extra)
-    tandem = ET.fromstring(native_runtime.preview(load("tandem-study-document"))["svg"])
+    legacy = native_runtime.run("project.special_frame.apply", {
+        "family": "tandem", "variant": "mixte", "configuration": {"chain_pitch_mm": 12.7},
+    })["document"]
+    tandem = ET.fromstring(native_runtime.preview(legacy)["svg"])
     assert sum(MARKER in el.attrib for el in tandem) == sum("data-special-member" in el.attrib for el in tandem)
 
 
@@ -42,8 +45,6 @@ def test_sheet_axes_reach_the_pdf_without_changing_sheet_geometry():
     assert axes(dashed["svg"])
     assert plain["sheet"] == dashed["sheet"]
 
-    def pdf(sheet):
-        page = {"svg": sheet["svg"], "sheet": sheet["sheet"]}
-        return native_runtime.drawing_pdf([page])["content_base64"]
-
-    assert pdf(plain) != pdf(dashed)
+    assert native_runtime.drawing_pdf([payload])["content_base64"] != native_runtime.drawing_pdf([
+        {**payload, "centerlines": True},
+    ])["content_base64"]
