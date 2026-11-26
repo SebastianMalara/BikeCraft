@@ -8,6 +8,7 @@ const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const python = process.env.BIKECRAFT_PYTHON || 'python3';
+const online = process.argv.includes('--online');
 
 async function main() {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
@@ -54,23 +55,28 @@ async function main() {
     const selected = archive.locator('#archive-list > li').filter({hasText:name});
     const share = selected.getByRole('button',{name:/^Condividi cifrato/});
     await selected.waitFor({timeout:10000});
-    await page.route('**/api/archive/get', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
-    await share.press('Enter');
-    await archive.locator('#archive-error').filter({hasText:'Archivio non disponibile'}).waitFor();
-    assert.deepEqual(await page.evaluate(() => window.__archiveSharePreview.document), current);
-    let releaseRequest, startedRequest;
-    const started = new Promise(resolve => { startedRequest = resolve; });
-    const held = new Promise(resolve => { releaseRequest = resolve; });
-    await page.route('**/api/archive/get', async route => {
-      startedRequest();
-      await held;
-      await route.continue();
-    }, {times:1});
-    await share.press('Enter');
-    await started;
-    await page.keyboard.press('Escape');
-    assert.equal(await archive.evaluate(el => el.open), true);
-    releaseRequest();
+    if (online) {
+      // Online reads the revision from localStorage via the in-page adapter.
+      await share.press('Enter');
+    } else {
+      await page.route('**/api/archive/get', route => route.fulfill({status:503,json:{error:'Archivio non disponibile.'}}), {times:1});
+      await share.press('Enter');
+      await archive.locator('#archive-error').filter({hasText:'Archivio non disponibile'}).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.__archiveSharePreview.document), current);
+      let releaseRequest, startedRequest;
+      const started = new Promise(resolve => { startedRequest = resolve; });
+      const held = new Promise(resolve => { releaseRequest = resolve; });
+      await page.route('**/api/archive/get', async route => {
+        startedRequest();
+        await held;
+        await route.continue();
+      }, {times:1});
+      await share.press('Enter');
+      await started;
+      await page.keyboard.press('Escape');
+      assert.equal(await archive.evaluate(el => el.open), true);
+      releaseRequest();
+    }
     const dialog = page.locator('#encrypted-share-dialog');
     await dialog.waitFor();
     assert.match(await dialog.locator('#share-archive-source').textContent(), new RegExp(id + '[0-9a-f]{52}'));
