@@ -6,11 +6,40 @@ Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi edito
 
 ## Come aggiungere una scheda
 
-1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG e `diagrams`. [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)
+1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`). [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)
 2. Definire in `layout` i gruppi di righe canoniche da spostare. Ogni gruppo accetta `mount` (di default il corpo della scheda) e `rows: {primary: [...], advanced: [...]}`. I selettori individuano l’intera riga con etichetta, input e blocco. Il renderer sposta i nodi già collegati al modello e costruisce il dettaglio Avanzate. Per un selettore di sottocomponenti conservare il contenitore che abilita e nasconde i campi.
 3. Ogni schema usa un piano locale di 306 × 152, una lista di sagome chiuse originali `parts`, eventuali proiezioni `guides`, una chiave localizzata `description` e una lista `fields`. Ogni voce ha ID del campo, percorso della quota, coordinate del cerchio e selettore facoltativo della quota corrispondente nel disegno principale. Il selettore deve includere la proiezione. Le lunghezze sono in mm e gli angoli in gradi. Usare `diagramSelector: true` per più viste dello stesso gruppo. [Renderer](../../src/bikecraft/studio_assets/panels/diagram.js)
 4. Importare il modulo nel [registro](../../src/bikecraft/studio_assets/panels/index.js) e inserirlo in ordine nel gruppo di appartenenza di `panelGroups`. Il registro ricava da questi gruppi sia i launcher sia le definizioni da montare. Conservare l’ID della scheda quando si modificano titolo o icona, così le posizioni salvate restano valide. Ogni modulo richiede una riga letterale in [ASSETS](../../src/bikecraft/studio.py), comune all’host e alla build statica.
 5. Verificare gli ingressi da barra, compiti, disegno ed errore. Provare misura → campo con Invio e campo → misura con focus e puntatore. Verificare varianti, gruppi chiusi, lingua, cambio vista, quote bloccate, annulla e salvataggio/riapertura. Il runner mirato è `node scripts/studio_ux_smoke.cjs --component-panels-only`. Per lo zoom effettivo usare `--component-panels-zoom`.
+
+## Formato delle schede (alto e orizzontale)
+
+Ogni modulo di scheda sceglie il proprio formato con la proprietà `format` (`"tall"` predefinito oppure `"wide"`), propagata su `data-panel-format` in [studio.js](../../src/bikecraft/studio_assets/studio.js) e risolta in `data-panel-layout` da [palettes.js](../../src/bikecraft/studio_assets/palettes.js) secondo lo spazio disponibile:
+
+- **Formato `tall` (alto, 390 CSS px, agganciato a destra):** per le schede il cui contenuto principale sta già interamente senza scorrimento verticale a 1366 × 768 (`scrollPx = 0`) o è un breve elenco verticale. Il disegno si inquadra a sinistra della scheda (`padding-right: min(408px, 43%)`).
+- **Formato `wide` (orizzontale, largo fino a `min(1438px, 100vw - 32px)`, agganciato in basso sotto il disegno):** attivo su viewport ≥ 900 CSS px per le schede con griglie, righelli o gruppi paralleli che nel formato stretto costringerebbero a scorrere in verticale. Lo schema quotato sta a sinistra e i campi/gruppi sono affiancati su più colonne, mantenendo l’ordine DOM di lettura (e quindi Tab e lettere A, B, C…). Quando la scheda orizzontale è in primo piano e agganciata in basso, `#drawing` recupera l’intera larghezza disponibile (`padding-right: 0`) e riadatta l’altezza sopra la scheda così da restare completamente scoperto e con il centro del disegno sempre libero.
+- **Sotto 900 CSS px e su telefono (≤ 760 CSS px):** tutte le schede risolvono `data-panel-layout="tall"` e su telefono restano ancorate in basso nel formato foglio compatto, senza scorrimento orizzontale della pagina. Trascinamento (Pointer Events), `Alt+frecce`, `Alt+Home`, doppio clic sulla maniglia, cascata e persistenza per categoria valgono per entrambi i formati.
+
+| Scheda | ID | Formato | Motivazione |
+|---|---|:---:|---|
+| Topologia e telai speciali | `panel-topology` | `wide` | Schema, 4 preset e 8 telai speciali in griglia 4 × 2 (da 1708 px verticali a 0 scroll) |
+| Dimensioni primarie | `panel-geometry` | `wide` | Schema a sinistra; 6 quote Posizione su 2 colonne + Carro e movimento a destra |
+| Tubi e costruzione | `panel-tubes` | `wide` | Schema, 5 quote/selettori, Profili e curve, Sgolature e Officina affiancati |
+| Foderi verticali | `panel-seat-stays` | `wide` | Schema a sinistra; 8 campi su 2 colonne e azioni a destra |
+| Foderi orizzontali | `panel-chain-stays` | `wide` | Schema a sinistra; 7 campi su 2 colonne e azioni a destra |
+| Forcella | `panel-fork` | `wide` | Due schemi quotati (laterale e frontale) affiancati con i rispettivi campi |
+| Serie sterzo | `panel-headset` | `tall` | Contenuto breve (322 px), già 0 scroll a 1366 × 768 |
+| Attacco | `panel-stem` | `tall` | Contenuto breve (323 px), già 0 scroll a 1366 × 768 |
+| Manubrio | `panel-cockpit` | `wide` | Schema piatto/drop a sinistra; tipo, quote su 2 colonne e sterzata a destra |
+| Sella | `panel-seating` | `wide` | Schema a sinistra; quote sella e posizione a piena estensione affiancate |
+| Reggisella | `panel-seatpost` | `tall` | Contenuto breve (414 px), già 0 scroll a 1366 × 768 |
+| Ruote | `panel-wheels` | `tall` | Contenuto breve (383 px), già 0 scroll a 1366 × 768 |
+| Pedivelle e trasmissione | `panel-drivetrain` | `wide` | Schema pedivelle, campi, metriche rapporti e dettagli affiancati; corone e pignoni affiancati quando espansi |
+| Freni | `panel-brakes` | `wide` | Schema disco/pattino a lato dei controlli; lato anteriore e posteriore affiancati |
+| Borracce e accessori | `panel-accessories` | `wide` | Schema a sinistra; attacchi, parafanghi, pompa, portapacchi e borse su 3 colonne |
+| Masse e carichi | `panel-mass` | `wide` | Schema baricentro, riepilogo masse, selettore distinta e dettagli affiancati |
+| Ciclista | `panel-rider` | `wide` | Schema corporeo, misure, selettori, scarpe e massa affiancati; studio pedalata su 3 colonne sotto |
+| Progetto e libreria | `panel-project` | `tall` | Elenco breve di azioni sul documento (246 px), già 0 scroll |
 
 ### Contratto per i tre thread
 
