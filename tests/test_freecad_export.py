@@ -106,7 +106,7 @@ async def test_constant_custom_fillet_cli_mcp_and_reopened_roll(tmp_path):
             assert not response.isError, response.content
             mcp = decode_result(response)
     assert cli['bodies'] == mcp['bodies']
-    solved = run('frame.solve', {'document':document})['tubing']
+    solved = run('frame.solve', {'document':document, 'space':'ground'})['tubing']
     for name, diameters in [('top_tube',(26,36)), ('down_tube',(36,36))]:
         a,b = [value/2 for value in diameters]
         expected_volume = math.pi*(a*b-(a-.8)*(b-.8))*solved[name]['path']['length_mm']
@@ -151,7 +151,7 @@ async def test_constant_custom_multiple_bends_native_reopen(tmp_path):
                                        {'fraction':.65,'offset_mm':25,'radius_mm':75}])
     for station in monotone['stations']:
         station.update(kind='oval', width_mm=36, height_mm=26)
-    solved = run('frame.solve', {'document':document})['tubing']
+    solved = run('frame.solve', {'document':document, 'space':'ground'})['tubing']
     for name, expected_sign in [('top_tube',-1), ('down_tube',1)]:
         arc_normals = [segment['normal'][1] for segment in solved[name]['path']['segments']
                        if segment['kind'] == 'arc']

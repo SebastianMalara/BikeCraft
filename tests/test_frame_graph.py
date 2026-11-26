@@ -20,6 +20,7 @@ import pytest
 
 from bikecraft import native_runtime
 from bikecraft.freecad_export import build_freecad, build_freecad_step
+from bikecraft.freecad_runtime import run_freecad_script
 from bikecraft.frame_graph import FrameGraphError, frame_to_graph
 from bikecraft.solidcraft import decode_result
 
@@ -213,15 +214,34 @@ def test_other_document_kinds_are_not_frames(name):
 def test_real_step_of_the_derived_graph_matches_the_frame_bodies(tmp_path):
     document = source()
     graph = frame_to_graph(document)['graph']
-    frame_bodies = build_freecad(document, tmp_path / 'frame.FCStd')['bodies']
+    frame_native = tmp_path / 'frame.FCStd'
+    frame_bodies = build_freecad(document, frame_native)['bodies']
     native = build_freecad(graph, tmp_path / 'graph.FCStd')
     assert native['profile'] == 'explicit-general-graph-v1' and len(native['bodies']) == 5
     pairs = {'bb-shell': 'bb_shell', 'head-tube': 'head_tube', 'seat-tube': 'seat_tube',
              'montante-ramo': 'extra_montante-ramo', 'trave-principale': 'extra_trave-principale'}
+    # The frame export is ground-aligned, but the derived graph describes
+    # members in construction axes. Undo the pitch before measuring bounds.
+    pitch = native_runtime.run('frame.solve', {'document': document})['ground_pitch_deg']
+    probe = tmp_path / 'frame_bounds.py'
+    probe.write_text("""import json, sys
+import FreeCAD as App
+doc = App.openDocument(sys.argv[1])
+bounds = {}
+for name, object_name in json.loads(sys.argv[2]).items():
+    shape = doc.getObject(object_name).Shape.copy()
+    shape.rotate(App.Vector(), App.Vector(0, 1, 0), float(sys.argv[3]))
+    box = shape.optimalBoundingBox(False, False)
+    bounds[name] = [[box.XMin, box.YMin, box.ZMin], [box.XMax, box.YMax, box.ZMax]]
+print(json.dumps(bounds))
+""")
+    objects = {name: frame_bodies[name]['object'] for name in pairs.values()}
+    measured = run_freecad_script(probe, [str(frame_native), json.dumps(objects), str(pitch)])
+    bounds = json.loads(measured.stdout)
     for graph_name, frame_name in pairs.items():
         mine, theirs = native['bodies'][graph_name], frame_bodies[frame_name]
         assert mine['volume_mm3'] == pytest.approx(theirs['volume_mm3'], rel=1e-6)
-        for low_high_mine, low_high_theirs in zip(mine['bbox_mm'], theirs['bbox_mm']):
+        for low_high_mine, low_high_theirs in zip(mine['bbox_mm'], bounds[frame_name], strict=True):
             assert low_high_mine == pytest.approx(low_high_theirs, abs=1e-6)
     step = build_freecad_step(graph, tmp_path / 'graph.step')
     assert step['solid_count'] == step['validated_bodies'] == 5 and step['matching'] == 'geometry_multiset'
