@@ -20,7 +20,12 @@ class Node_ {
 }
 globalThis.Node = {TEXT_NODE: 3};
 const root = new Node_('html');
-globalThis.document = {documentElement: root, createElement: tag => new Node_(tag), querySelectorAll: () => []};
+globalThis.document = {
+  documentElement: root,
+  createElement: tag => new Node_(tag),
+  getElementById: () => null,
+  querySelectorAll: () => [],
+};
 
 (async () => {
   const dir = path.join(__dirname, '../src/bikecraft/studio_assets');
