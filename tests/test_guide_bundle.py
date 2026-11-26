@@ -23,7 +23,7 @@ SECTIONS = dict(zip(
     ("wizard", "interfaccia", "geometria", "disegno", "viste", "foderi-ribassati", "ruote-a-terra",
      "telai-speciali", "profilo-avatar", "cavi", "json-archivio", "elaborati", "edizioni",
      "privacy", "problemi", "glossario"),
-    (4, 4, 3, 5, 3, 3, 3, 3, 4, 3, 4, 3, 3, 3, 4, 12),
+    (4, 4, 3, 8, 3, 3, 3, 3, 4, 3, 4, 3, 3, 3, 4, 12),
 ))
 FIGURES = [f"guide-figures/{name}.webp" for name in ("workspace", "dimensions", "tube", "node", "bend", "results")]
 
