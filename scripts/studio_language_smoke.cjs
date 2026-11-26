@@ -71,7 +71,10 @@ async function openGuide(page, code, guide) {
   await page.keyboard.press('Tab');
   assert.ok(await guide.evaluate(link => link.matches(':focus-visible') &&
     getComputedStyle(link).outlineStyle !== 'none'));
-  const [tab] = await Promise.all([page.waitForEvent('popup'), guide.press('Enter')]);
+  const opening = page.waitForEvent('popup');
+  const activation = guide.press('Enter');
+  // Chromium can defer completing the key press until the new tab is closed.
+  const tab = await Promise.race([opening, activation.then(() => opening)]);
   try {
     const tag = code === 'pt' ? 'pt-PT' : code;
     await tab.locator('h1').waitFor();
@@ -81,6 +84,7 @@ async function openGuide(page, code, guide) {
   } finally {
     await tab.close();
   }
+  await activation;
   assert.equal(page.url(), url);
   assert.deepEqual(await readProject(), before);
 }
