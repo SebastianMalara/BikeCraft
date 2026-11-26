@@ -49,6 +49,7 @@ async function main() {
     assert.notDeepEqual(current, original);
     const undoBefore = await page.locator('#undo-edit').isEnabled();
     const redoBefore = await page.locator('#redo-edit').isEnabled();
+    await geometry.locator(':scope > summary').press('Escape');
     if (await projectPanel.getAttribute('open') === null) await projectPanel.locator(':scope > summary').press('Enter');
     await page.locator('#open-project-archive:enabled').press('Enter');
     await archive.waitFor();
