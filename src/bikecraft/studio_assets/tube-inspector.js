@@ -68,6 +68,7 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
   }
   function close() {
     clearTimeout(timer);
+    anchor?.el.removeAttribute("data-selected-part");
     if (active) markNodes(null);
     if (drawing.dataset.componentSelection) selectHandles(null);
     if (card.dataset.component) list.replaceChildren();
@@ -156,7 +157,11 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     if (el.dataset.drawingComponent || drawing.dataset.componentSelection) selectHandles(el.dataset.drawingComponent);
     markNodes(id);
     active = id;
-    if (pin) pinned = id;
+    if (pin) {
+      anchor?.el.removeAttribute("data-selected-part");
+      el.setAttribute("data-selected-part", "");
+      pinned = id;
+    }
     const rect = el.getBoundingClientRect();
     anchor = {el,fx:point && rect.width ? (point[0]-rect.left)/rect.width : .5,
       fy:point && rect.height ? (point[1]-rect.top)/rect.height : .5};

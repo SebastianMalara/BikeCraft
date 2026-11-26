@@ -5811,7 +5811,7 @@ const tubeCard = bindTubeInspector({
     if (lastResult) {
       drawingHandles.mount(lastResult);
       drawingParts.render(view,false);
-    standardDimensions.render(result);
+      standardDimensions.refresh();
     }
   },
   applyDimension:editSideDimension,previewDimension:sideDimensions.previewValue,finishSelection:sideDimensions.close,
