@@ -80,7 +80,7 @@ async function exercise(page, layout) {
 
   // Invalid edit marks the previous result stale and hides the front content;
   // the user's open state survives the recalculation.
-  const boom = dialog.getByLabel('Distanza orizzontale movimenti (mm)');
+  const boom = dialog.getByRole('spinbutton', {name: 'Distanza orizzontale movimenti (mm)', exact: true});
   await boom.evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', {bubbles: true})); });
   assert.equal(await members.isVisible(), false);
   assert.match(await outer.locator('#tandem-connectivity-state').innerText(), /Risultato precedente/);
