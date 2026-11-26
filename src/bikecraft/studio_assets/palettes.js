@@ -92,7 +92,9 @@ export function bindPalettes({dock}) {
       if (wide.matches) {
         for (const id of stack) {
           const panel = palettes.get(id);
-          if (!isWide(panel) || panel.dataset.panelPlaced === "true") placed[id] = current(panel);
+          if (!isWide(panel) || panel.dataset.panelPlaced === "true") {
+            placed[id] = {...current(panel), layout: panel.dataset.panelLayout};
+          }
           else delete placed[id];
         }
       }
@@ -147,19 +149,14 @@ export function bindPalettes({dock}) {
       workspace.style.removeProperty("--drawing-wide-height");
       return;
     }
-    const active = palettes.get(stack.at(-1));
-    if (active && isWide(active)) {
-      workspace.dataset.panelDock = "bottom";
-      if (active.dataset.panelPlaced !== "true") {
-        const edge = toolbar.getBoundingClientRect().bottom;
-        const panelH = active.getBoundingClientRect().height;
-        const available = Math.max(200, Math.floor(window.innerHeight - edge - panelH - 12));
-        workspace.style.setProperty("--drawing-wide-height", available + "px");
-      } else {
-        workspace.style.removeProperty("--drawing-wide-height");
-      }
+    workspace.dataset.panelDock = isWide(palettes.get(stack.at(-1))) ? "bottom" : "right";
+    const docked = openPanels().filter(panel => isWide(panel) && !positions.has(panel.id)
+      && !panel.classList.contains("panel-dragging"));
+    if (docked.length) {
+      const edge = Math.min(...docked.map(panel => panel.getBoundingClientRect().top));
+      const drawingTop = toolbar.getBoundingClientRect().bottom;
+      workspace.style.setProperty("--drawing-wide-height", Math.floor(edge - drawingTop - 4) + "px");
     } else {
-      workspace.dataset.panelDock = "right";
       workspace.style.removeProperty("--drawing-wide-height");
     }
   };
@@ -205,7 +202,7 @@ export function bindPalettes({dock}) {
       const restored = restoring ? stored.placed.get(panel.id) : undefined;
       const otherWide = openPanels().filter(other => other !== panel && isWide(other)).length;
       if (manual) place(panel, manual);
-      else if (restored) place(panel, restored);
+      else if (restored?.layout === "wide") place(panel, restored);
       else if (otherWide > 0) place(panel, cascadePosition(panel));
       else clearPlacement(panel);
       return;
@@ -478,16 +475,15 @@ export function bindPalettes({dock}) {
   // Reopen what the session had open, in its stacking order.
   function restore() {
     restoring = true;
-    try {
-      for (const id of stored.open) {
-        const panel = palettes.get(id);
-        if (panel && !panel.open) panel.open = true;
-      }
-    } finally {
-      restoring = false;
+    for (const id of stored.open) {
+      const panel = palettes.get(id);
+      if (panel && !panel.open) panel.open = true;
     }
-    // MutationObserver callbacks are microtasks; persist once they have run.
-    queueMicrotask(() => queueMicrotask(layout));
+    // Reapply session positions during the open observers, then persist the restored stack.
+    queueMicrotask(() => queueMicrotask(() => {
+      restoring = false;
+      layout();
+    }));
   }
 
   return {register, show, front, close, restore, snapshot: () => ({open: [...stack], positions: Object.fromEntries(positions)}),
