@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## 1.2.0
+
+- Le schede di Studio sostituiscono l’aggancio della 1.1.0 con finestre galleggianti centrate e sfalsate quando si sovrappongono. Il disegno mantiene dimensioni e scala. Le schede si spostano, si ridimensionano da bordi e angoli e si possono fissare. Il browser conserva le disposizioni personali, ripristinabili dalle Preferenze.
+
 ## 1.1.0
 
 - Le 13 schede di Studio più ricche di campi, griglie e schemi (fra cui Trasmissione, Dimensioni primarie, Topologia, Tubi, Foderi, Forcella, Manubrio, Sella, Freni, Accessori, Masse e Ciclista) si aprono in formato orizzontale su schermo largo (≥ 900 CSS px), agganciate sotto il disegno con schema a lato e campi su più colonne per ridurre lo scorrimento verticale.
