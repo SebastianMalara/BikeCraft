@@ -82,7 +82,11 @@ async function exercise(browser, width, height, directory) {
     const letter = await input.evaluate(node => node.labels[0].querySelector('.measure-letter').textContent);
     assert.equal(await mark.locator('text').textContent(), letter);
     assert.match(letter, /^[A-Z]+$/);
-    assert.ok((await front(id).boundingBox()).width <= 420);
+    const box = await front(id).boundingBox();
+    const layout = await front(id).getAttribute('data-panel-layout');
+    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem'].includes(id);
+    assert.equal(layout, expectWide ? 'wide' : 'tall', id + ' layout');
+    assert.ok(expectWide ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   };
   try {

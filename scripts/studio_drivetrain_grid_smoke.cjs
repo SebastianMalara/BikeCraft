@@ -134,14 +134,18 @@ async function witness(page, mode) {
     const box = panel.getBoundingClientRect();
     const drawing = document.querySelector('#drawing');
     const rect = drawing.getBoundingClientRect();
-    const mobile = innerWidth <= 760;
-    const right = Math.min(rect.right, mobile ? innerWidth : box.left);
-    const bottom = Math.min(rect.bottom, mobile ? box.top : innerHeight);
+    const bottomDocked = innerWidth <= 760 || panel.dataset.panelLayout === 'wide';
+    const right = Math.min(rect.right, bottomDocked ? innerWidth : box.left);
+    const bottom = Math.min(rect.bottom, bottomDocked ? box.top : innerHeight);
     const top = Math.max(0,rect.top);
-    return {width:box.width, visible:bottom-top, hit:drawing.contains(document.elementFromPoint(
+    return {width:box.width, x:box.x, right:box.right, layout:panel.dataset.panelLayout, innerWidth, visible:bottom-top, hit:drawing.contains(document.elementFromPoint(
       (rect.left + right)/2, (top + bottom)/2))};
   });
-  assert.ok(placement.width <= 420 && placement.visible > 100 && placement.hit, JSON.stringify(placement));
+  const wide = placement.innerWidth >= 900;
+  assert.equal(placement.layout, wide ? 'wide' : 'tall');
+  const widthOk = wide ? placement.width > 420 : placement.width <= 420;
+  assert.ok(widthOk && placement.x >= 0 && placement.right <= placement.innerWidth
+    && placement.visible > 100 && placement.hit, JSON.stringify(placement));
   await shot('add');
   // Mounting uses the generic default; both bars are populated from the document.
   let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));

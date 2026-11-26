@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Browser proof for the Studio bike wizard: toolbar and dock entries, Topologia first in the dock,
 // use → topology → rider → posture → review, cancel without changes, minivelo wheels,
-// unavailable uses, tandem/long-john handover to the separate studies, keyboard and 390 px layout.
+// unavailable uses, materialized special frames, keyboard and 390 px layout.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -213,23 +213,24 @@ async function exercise(page, label) {
   assert.equal(city.rider.torso_deg, 40, 'posture preference sets no angle');
   assert.equal(city.seating, null); assert.equal(city.front_end, null); assert.equal(city.drivetrain, null);
 
-  // 5. Tandem and long-john: base frame, then the separate study opens; rider steps are skipped.
-  for (const [use, study] of [['tandem', '#tandem-dialog'], ['long_john', null],['wheel_deck',null]]) {
+  // 5. Special frames open directly in the drawing and skip the rider steps.
+  for (const use of ['tandem', 'long_john', 'wheel_deck']) {
     await page.locator('#open-bike-wizard').click(); await step(page, 'use');
     await page.locator(`input[name="bike-use"][value="${use}"]`).check();
-    await page.locator(study?'#bike-wizard-special':'#bike-wizard-cargo').waitFor({state: 'visible'});
-    if(!study)await page.waitForFunction(()=>!!document.querySelector('#bike-wizard-cargo-wheelbase_mm').value);
+    const settings = use === 'tandem' ? '#bike-wizard-station-tandem' : '#bike-wizard-cargo';
+    await page.locator(settings).waitFor({state: 'visible'});
+    await page.waitForFunction(id => Number(document.querySelector(id + '-wheelbase_mm')?.value) > 0, settings);
     await next(page, 'topology');
     await next(page, 'review');
     assert.equal(await page.locator('#bike-wizard-progress li').count(), 3, use + ' skips rider and posture');
-    assert.equal(await page.locator('#bike-wizard-review-study').isVisible(), Boolean(study));
+    assert.equal(await page.locator('#bike-wizard-review-study').isVisible(), false);
     const frame = await edit(page, () => page.locator('#bike-wizard-confirm').click());
     assert.equal(frame.assembly_version, undefined, use + ' base is a frame');
-    if(!study){assert.equal(frame.geometry.front_cargo.family,use);await capture(page,label,use);continue;}
-    await page.locator(study).waitFor({state: 'visible'});
+    if (use === 'tandem') assert.ok(frame.geometry.tandem_variant, 'tandem topology is stored in the frame');
+    else assert.equal(frame.geometry.front_cargo.family, use);
+    await page.locator('#drawing svg').waitFor();
+    await page.locator('dialog:modal').waitFor({state: 'hidden'});
     await capture(page, label, use);
-    await page.keyboard.press('Escape');
-    await page.locator(study).waitFor({state: 'hidden'});
     await closeAll(page);
   }
 

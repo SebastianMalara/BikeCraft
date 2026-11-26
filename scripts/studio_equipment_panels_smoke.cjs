@@ -48,9 +48,13 @@ async function exercise(browser, width, height) {
     assert.equal(await item('#' + field).evaluate(el => el.labels[0].querySelector('.measure-letter').textContent), letter);
   }
   async function checkLayout(name) {
-    const bounds = await item('#panel-' + name).boundingBox();
-    assert.ok(bounds.width <= 420 && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
-    assert.ok(await item('#panel-' + name).evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    const panel = item('#panel-' + name);
+    const bounds = await panel.boundingBox();
+    const layout = await panel.getAttribute('data-panel-layout');
+    const expectWide = width >= 900 && name !== 'project';
+    assert.equal(layout, expectWide ? 'wide' : 'tall', name + ' layout');
+    assert.ok((expectWide ? bounds.width > 420 : bounds.width <= 420) && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   }
   try {
     await page.goto(base);

@@ -105,7 +105,10 @@ async function exercise(page,label){
   const viewport=await page.evaluate(()=>({w:innerWidth,h:innerHeight}));
   for(const id of ['panel-topology','panel-rider']){
     await raise(id);const b=await box(panel(id)),header=await box(tile(id));
-    assert.ok(b.right-b.x<=420,`${id} exceeds the compact width`);
+    const expectWide=viewport.w>=900;
+    assert.equal(await panel(id).getAttribute('data-panel-layout'),expectWide?'wide':'tall',id);
+    if(expectWide)assert.ok(b.right-b.x>420,`${id} should use wide layout`);
+    else assert.ok(b.right-b.x<=420,`${id} exceeds the compact width`);
     assert.ok(b.x>=0&&b.y>=0&&b.right<=viewport.w+1&&b.bottom<=viewport.h+1,`${id} clipped`);
     assert.ok(header.y>=b.y-1&&header.bottom<=b.bottom+1,`${id} header clipped`);
   }

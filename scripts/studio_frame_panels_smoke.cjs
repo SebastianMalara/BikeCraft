@@ -63,7 +63,14 @@ async function exercise(browser, width, height) {
       await card.locator(".diagram-selector select").selectOption({index:0});
     }
     await shot(name);
-    assert.ok((await card.boundingBox()).width <= 420, name + " card width");
+    const cardBox = await card.boundingBox();
+    const layout = await card.getAttribute("data-panel-layout");
+    assert.equal(layout, width >= 900 ? "wide" : "tall", name + " card layout");
+    if (layout === "wide") {
+      assert.ok(cardBox.width > 420 && cardBox.x >= 0 && cardBox.x + cardBox.width <= width + 1, name + " wide card width");
+    } else {
+      assert.ok(cardBox.width <= 420, name + " card width");
+    }
     const measure = card.locator('[data-for="' + field + '"]:visible');
     const input = page.locator("#" + field);
     await measure.press("Enter");
