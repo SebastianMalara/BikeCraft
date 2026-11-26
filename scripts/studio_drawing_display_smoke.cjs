@@ -87,7 +87,7 @@ async function run(browser, width, height) {
   async function pdfExport(hasAxes) {
     await page.locator("#open-sheet").press("Enter");
     await page.locator("#sheet-calculate").press("Enter");
-    await page.locator("#sheet-preview svg").waitFor();
+    await page.locator("#sheet-preview > svg").waitFor();
     assert.equal(await page.locator("#sheet-preview [data-tube-centerline]").count() > 0,hasAxes);
     await capture(hasAxes ? "tavola-con-mezzerie" : "tavola-senza-mezzerie");
     const [file] = await Promise.all([page.waitForEvent("download"),page.locator("#sheet-download-pdf").press("Enter")]);

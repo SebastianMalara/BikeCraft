@@ -87,7 +87,8 @@ centerlines.addEventListener("change", () => {
   try { localStorage.setItem(centerlinePreference, centerlines.checked ? "on" : "off"); } catch {}
 });
 const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel());
-bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing});
+bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing,
+  paint:svg => applyTubeShades(svg, lastResult?.document)});
 const fields = $("#fields");
 const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,

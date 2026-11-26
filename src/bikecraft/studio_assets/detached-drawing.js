@@ -28,7 +28,7 @@ export function cloneSafeSvg(svg) {
 
 // Each Studio window holds only its own direct window reference: no shared
 // channel, storage, project serialization, or background network service.
-export function bindDetachedDrawing({entry, status, drawing}) {
+export function bindDetachedDrawing({entry, status, drawing, paint}) {
   let detached = null;
   let scheduled = false;
   let camera;
@@ -60,6 +60,7 @@ export function bindDetachedDrawing({entry, status, drawing}) {
       const svg = drawing.querySelector('svg');
       if (!svg) { target.replaceChildren(); return; }
       const copy = cloneSafeSvg(svg);
+      paint?.(copy);
       target.replaceChildren(copy);
       const box = copy.getAttribute('viewBox');
       camera.render(target.dataset.projection, sourceBox !== box);

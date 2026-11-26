@@ -69,7 +69,7 @@ function standardReadings(result, svg) {
     row("reach", cargo ? null : g.reach, bb, head, "horizontal", -62, datumPair("horizontal","bb","head_top")),
     row("bb_drop", g.bb_drop, bb, rear, "vertical", 18, datumPair("vertical","bb","rear_axle")),
     row("front_center", g.front_center, bb, front, "horizontal", 48, datumPair("horizontal","bb","front_axle")),
-    row("chainstay", tandem ? null : spec.chainstay, rear, bb, "aligned", 26),
+    row("chainstay", tandem ? null : spec.chainstay, rear, bb, "aligned", 26, datumPair("aligned","rear_axle","bb")),
     row("effective_top_tube", cargo || tandem ? null : g.effective_top_tube,
       [head[0] - g.effective_top_tube, head[1]], head, "horizontal", -38),
     row("top_tube", cargo || tandem ? null : chord?.length, chord?.points[0], chord?.points[1],

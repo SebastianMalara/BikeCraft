@@ -2557,6 +2557,30 @@ mod tests {
         assert!(preview(&document, "cockpit", &resources).is_err());
     }
     #[test]
+    fn centerlines_follow_the_same_projection_in_preview_and_sheet() {
+        let resources = resources();
+        let document = bikecraft_core::projects::new("blank", None, &resources).unwrap();
+        let axis = r#"data-tube-centerline="" aria-hidden="true" pointer-events="none""#;
+        for view in ["side", "top", "seat_plan"] {
+            let result = preview(&document, view, &resources).unwrap();
+            let count = result["svg"].as_str().unwrap().matches(axis).count();
+            assert!(count >= 4, "{view}");
+            let render = |enabled| {
+                sheet::from_payload(
+                    &json!({"document":document,"view":view,"centerlines":enabled}),
+                    &resources,
+                )
+                .unwrap()
+            };
+            let dashed = render(true);
+            let plain = render(false);
+            assert_eq!(dashed["svg"].as_str().unwrap().matches(axis).count(), count);
+            assert!(!plain["svg"].as_str().unwrap().contains(axis));
+            assert_eq!(dashed["sheet"], plain["sheet"]);
+        }
+    }
+
+    #[test]
     fn drawing_language_changes_labels_without_changing_project_data() {
         let resources = resources();
         let document =
