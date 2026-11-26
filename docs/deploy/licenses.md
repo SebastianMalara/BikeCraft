@@ -152,7 +152,7 @@ Prova del 24 novembre: in copie private sono stati cambiati i binari OCCT TKDEST
 | `data/assets/openframe-dl0009-v02/DL0009-as-assembled.step` | MIT, copyright 2025 openframe-cc. Riproduzione consentita con l’adiacente LICENSE.txt, uso sperimentale indicato nel catalogo |
 | `crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf` e `DejaVuSansMono.ttf` | Bitstream Vera / Arev, modifiche DejaVu in pubblico dominio. Inclusi nei binari e nei WASM. Distribuibili con avvisi, limiti ai nomi modificati e alla vendita del solo font. Testo originale in `src/bikecraft/data/licenses/DejaVuSans.txt` |
 | Font CSS di Studio (Inter, SF Pro Text, Segoe UI, fallback di sistema) | Selezione del font disponibile sul dispositivo. I corrispondenti file font non sono inclusi |
-| Icone di Studio e `static_demo/favicon.svg` | SVG, segni e controlli inclusi nei sorgenti. Nessun pacchetto di icone o icon font esterno identificato. Materiali originali BikeCraft sotto MIT OR Apache-2.0 |
+| Icone di Studio e `src/bikecraft/studio_assets/favicon.svg` | SVG, segni e controlli inclusi nei sorgenti. Nessun pacchetto di icone o icon font esterno identificato. Materiali originali BikeCraft sotto MIT OR Apache-2.0 |
 
 ### Decisione sulle fonti del catalogo
 

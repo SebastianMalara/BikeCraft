@@ -24,8 +24,7 @@ consegna era basata su `cb0543746cf1b91bfa172ad27185c2326a6bf0a8`.
   browser (localStorage), copia cifrata locale.
 - Export del disegno e delle tavole prodotti dal browser (SVG, PDF, DXF,
   immagini), component library e preferenze locali.
-- Guida utente italiana (`guide.html`) con indice interno, link Aiuto
-  nell'header generato e rimando alla pagina Privacy.
+- Guida utente in sei lingue, accessibile dal **?** nella barra del progetto.
 - Import BCAD e CSV: file letti nel browser, quote calcolate dal motore.
 - Studi tandem, long john, longtail e motore/batteria (Topologia → Studi di
   telai speciali, Trasmissione): calcolo nel motore WebAssembly, disegno
@@ -87,41 +86,27 @@ resta provvisoria finché non viene compilato. Dettagli e verifica in
 
 ## Guida utente
 
-Il bundle include `guide.html`, una guida italiana autoconsistente con indice
-delle dodici sezioni nella pagina. Il link fisso **Aiuto** è inserito
-nell'header dell'`index.html` generato, accanto a **Privacy e dati locali**;
-la guida rimanda alla pagina Privacy dalla testata, dalla sezione dedicata e
-dal footer.
+Il **?** nella barra del progetto apre la guida in una nuova scheda, nella
+lingua scelta in Studio. Le 16 sezioni e le sei figure sono disponibili in
+italiano, inglese, tedesco, spagnolo, francese e portoghese.
 
-I file sorgente sono `static_demo/guide.html`, `guide.css` e `guide.js`. La
-build li copia nel bundle e registra `guide.page`, `guide.language` e
-`guide.privacy_page` nel manifest. Restano invariati `index.html`, `studio.js`,
-`studio.py` e gli schemi del wizard: l'iniezione del link avviene solo
-nell'`index.html` generato, come per il link Privacy.
-
-La pagina usa landmark, un solo `h1`, collegamenti di salto, tabelle con
-didascalia e intestazioni, focus visibile e testi alternativi non necessari
-(nessuna immagine). Su schermi stretti le tabelle diventano schede verticali;
-l'indice desktop diventa un disclosure nativo. `guide.js` è un miglioramento
-progressivo: evidenzia la sezione corrente e chiude l'indice mobile dopo un
-salto, senza storage, cookie o richieste di rete. La pagina resta leggibile e
-navigabile con JavaScript disabilitato.
-
-Verifica:
+Online e Self-hosted distribuiscono gli stessi file da
+[`studio_assets`](../../src/bikecraft/studio_assets). Il manifest Online
+elenca le lingue in `guide.languages`. La guida funziona anche senza
+JavaScript. Le figure vengono richieste dalla pagina della guida durante la
+lettura. I riferimenti ai comandi usano `data-ui` per verificare i nomi contro
+i cataloghi di Studio.
 
 ```sh
-python3 -m pytest tests/test_guide_bundle.py -q
+BIKECRAFT_STATIC_BUNDLE=dist/bikecraft-static python3 -m pytest tests/test_guide_bundle.py -q
 NODE_PATH=/percorso/node_modules node scripts/static_guide_smoke.cjs \
-  --bundle dist/bikecraft-static \
-  --axe /percorso/axe.min.js
+  --bundle dist/bikecraft-static --artifacts build/guide-verification
 ```
 
-La prova browser controlla il link Aiuto nell'header di Studio a desktop e
-390 px, le 24 ancore dell'indice (12 per l'indice desktop e 12 per quello
-mobile), il link Privacy, l'assenza di overflow orizzontale, il salto con
-`aria-current`, il primo focus sul collegamento di salto e, se `--axe` è
-fornito, le regole WCAG 2.0/2.1/2.2 A/AA. Salva rapporto e schermate in
-`build/guide-verification/`.
+Per provare il **?** su entrambe le edizioni, esegui
+`node scripts/studio_language_smoke.cjs` una volta per ogni
+`BIKECRAFT_STUDIO_URL`. Passa `--axe /percorso/axe.min.js` allo smoke della
+guida per il controllo automatico WCAG.
 
 ## Avvio e prova browser
 

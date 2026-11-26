@@ -55,11 +55,11 @@ Il 24 novembre il sito serviva il commit `515c229b915adf15078690bfd555a5e7c3adae
 
 ## Privacy — P0 risolta, testo 1.0 approvato
 
-La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Il 25 novembre 2026 il titolare ha approvato il testo 1.0 per i visitatori, con le note per chi prepara il sito riservate alla bozza. [Configurazione](../../static_demo/privacy-config.json) · [Procedura](privacy.md)
+La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Il 25 novembre 2026 il titolare ha approvato il testo 1.0 per i visitatori, con le note per chi prepara il sito riservate alla bozza. [Configurazione](../../src/bikecraft/studio_assets/privacy-config.json) · [Procedura](privacy.md)
 
 ### Proposta per BikeCraft Online · 24 novembre 2026
 
-La [proposta JSON](privacy-config.proposta.json) riguarda `bikecraft-online.jebysblog.workers.dev`. Il titolare ha fornito nome ed email per la pubblicazione. Il modello usato nelle build ordinarie resta la [configurazione provvisoria](../../static_demo/privacy-config.json). I valori contrattuali proposti si riferiscono a un account Cloudflare self-serve standard.
+La [proposta JSON](privacy-config.proposta.json) riguarda `bikecraft-online.jebysblog.workers.dev`. Il titolare ha fornito nome ed email per la pubblicazione. Il modello usato nelle build ordinarie resta la [configurazione provvisoria](../../src/bikecraft/studio_assets/privacy-config.json). I valori contrattuali proposti si riferiscono a un account Cloudflare self-serve standard.
 
 | Campo | Valore proposto | Fonte | Che cosa deve confermare il titolare |
 | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ Cloudflare riceve comunque l’IP per consegnare i file e tratta dati propri di 
 
 La conclusione si basa sull’architettura e sul controllo del titolare. Un deploy Wrangler 4.168.0 da solo non certifica lo stato remoto: l’upload dei soli asset omette i campi di osservabilità e, nel percorso Versions, l’aggiornamento separato delle impostazioni può fallire con un avviso. [Upload](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.168.0/packages/deploy-helpers/src/deploy/helpers/create-worker-upload-form.ts#L99-L114) · [Aggiornamento impostazioni](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.168.0/packages/deploy-helpers/src/deploy/deploy.ts#L585-L601)
 
-**Persona fisica.** La pagina presenta il nome del titolare e il collegamento alla sua email. Indirizzo, PEC e contatto aggiuntivo compaiono solo se valorizzati. Questa regola vale anche quando l’informativa è definitiva e per tutte e sei le lingue. [Pagina](../../src/bikecraft/studio_assets/privacy.html#L160) · [Visualizzazione e campi obbligatori](../../static_demo/privacy.js)
+**Persona fisica.** La pagina presenta il nome del titolare e il collegamento alla sua email. Indirizzo, PEC e contatto aggiuntivo compaiono solo se valorizzati. Questa regola vale anche quando l’informativa è definitiva e per tutte e sei le lingue. [Pagina](../../src/bikecraft/studio_assets/privacy.html#L160) · [Visualizzazione e campi obbligatori](../../src/bikecraft/studio_assets/privacy.js)
 
 Con le date del rilascio la proposta 1.0 ha tutti i campi obbligatori. Al momento della pubblicazione `--privacy-final` imposta lo stato definitivo e scrive in entrambe le date il giorno UTC del rilascio. L’approvazione del titolare è registrata separatamente in `notes`. Per verificare localmente la stessa pagina si usa `--no-deploy --privacy-final`. [Comandi di rilascio](online.md#rilascio)
 

@@ -4,7 +4,7 @@ BikeCraft è uno studio parametrico per progettare biciclette. Parti da un telai
 
 ## Online
 
-[Apri BikeCraft Online](https://bikecraft-online.jebysblog.workers.dev/). Il motore WebAssembly calcola nel browser. Puoi lavorare in 2D, importare un progetto e scaricare disegni e tavole senza creare un account. Per conservare una copia indipendente dai dati del browser, usa **Salva JSON**. Per generare il modello 3D, apri quel file nella Self-hosted. [Guida utente](static_demo/guide.html) · [Edizione Online e privacy](docs/deploy/online.md)
+[Apri BikeCraft Online](https://bikecraft-online.jebysblog.workers.dev/). Il motore WebAssembly calcola nel browser. Puoi lavorare in 2D, importare un progetto e scaricare disegni e tavole senza creare un account. Per conservare una copia indipendente dai dati del browser, usa **Salva JSON**. Per generare il modello 3D, apri quel file nella Self-hosted. [Guida utente](src/bikecraft/studio_assets/guide.html) · [Edizione Online e privacy](docs/deploy/online.md)
 
 ## Self-hosted
 
