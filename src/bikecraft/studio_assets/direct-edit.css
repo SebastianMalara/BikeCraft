@@ -6,6 +6,8 @@
   font: .78125rem/1.2 system-ui,sans-serif; pointer-events: none;
 }
 .drawing-part-card.pinned { pointer-events: auto; }
+/* The active part editor must stay reachable when it overlaps a palette. */
+.drawing-part-card.pinned:not([data-manual-position]) { z-index: 58; }
 .drawing-part-card[data-manual-position] { z-index: 39; }
 .drawing-part-card[data-manual-position]:focus-within { z-index: 59; }
 .drawing-part-card .tube-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }

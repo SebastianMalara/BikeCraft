@@ -121,6 +121,9 @@ async function run(browser, width, height) {
     await centerlines.click();
     await axis.first().waitFor({state:"hidden"});
     await centerlines.click();
+    await standards.click();
+    await layer.first().waitFor({state:"hidden"});
+    await standards.click();
     await dropdown.click();
     await option("stack").click();
     await checkReadings(expected.filter(id => id !== "stack"));
@@ -230,7 +233,7 @@ async function run(browser, width, height) {
     if (!phone && point.reachable) await page.mouse.click(point.x,point.y);
     else await seat.press("Enter");
     const edit = page.locator("#drawing-tube-card [data-dimension=length]");
-    await edit.locator("button").press("Enter");
+    await edit.locator("button").click();
     const length = await page.evaluate(() => window.drawingDisplay.editable_parts.seat_tube.side.length);
     const input = edit.locator("input");
     await input.fill("-1");
