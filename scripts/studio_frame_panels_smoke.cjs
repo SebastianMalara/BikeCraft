@@ -59,7 +59,10 @@ async function exercise(browser, width, height) {
   for (const [name, field] of Object.entries(cards)) {
     const card = page.locator("#panel-" + name);
     await open(name);
+    await page.locator("#panel-" + name + ".palette-front[open]").waitFor();
     if (name.endsWith("-stays")) {
+      // The previous hover must not select a different diagram while the cards move.
+      await page.mouse.move(0, 0);
       await card.locator(".diagram-selector select").selectOption({index:0});
     }
     await shot(name);

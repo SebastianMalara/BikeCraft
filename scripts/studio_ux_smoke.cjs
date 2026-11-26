@@ -184,13 +184,15 @@ async function exerciseLaunchers(page, label) {
   const drawingBox = await page.locator('#drawing').boundingBox();
   const previewsBefore = await page.evaluate(() => window.__previewSequence);
 
-  // Keyboard opens one floating panel inside the viewport; opening another replaces it.
+  // Keyboard opens one floating panel inside the viewport.
   await openPanel(page, 'panel-geometry', 'Enter');
   const viewport = page.viewportSize();
   const box = await page.locator('#panel-geometry').boundingBox();
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 0.5 && box.y + box.height <= viewport.height + 0.5,
     `${label}: the panel stays inside the viewport ${JSON.stringify(box)}`);
-  assert.ok(box.width <= 420);
+  const geoLayout = await page.locator('#panel-geometry').getAttribute('data-panel-layout');
+  assert.equal(geoLayout, viewport.width >= 900 ? 'wide' : 'tall');
+  assert.ok(geoLayout === 'wide' ? box.width > 420 : box.width <= 420);
   await checkLauncherName(page.locator('#panel-geometry + .slot-label'), 'Dimensioni primarie');
   assert.equal(await page.locator('#panel-geometry').evaluate((panel) => getComputedStyle(panel).position), 'fixed');
   await assertNoHorizontalOverflow(page);
@@ -216,9 +218,8 @@ async function exerciseLaunchers(page, label) {
   await page.keyboard.press('Escape');
   await assertNoOpenPanels(page);
 
-  // The drawing stays in place and the edit path still works through the panel.
+  // Closing the palettes restores the canvas size and the edit path still works.
   const after = await page.locator('#drawing').boundingBox();
-  // Opening panels never reflows the drawing (only the page scroll position may differ).
   assert.deepEqual([after.width, after.height], [drawingBox.width, drawingBox.height]);
   const edited = await editAndReadPreview(page, async () => {
     await openPanel(page, 'panel-geometry', 'Enter');
@@ -261,7 +262,10 @@ async function exerciseDimensionCards(page, label) {
   const active = field => page.locator(`[data-for="${field}"]:visible`);
   const ownsFocus = control => control.evaluate(el => el === document.activeElement);
   await openPanel(page, 'panel-geometry', 'Enter');
-  assert.ok((await page.locator('#panel-geometry').boundingBox()).width <= 420);
+  const geoBox = await page.locator('#panel-geometry').boundingBox();
+  const expectWide = await page.evaluate(() => innerWidth >= 900);
+  assert.equal(await page.locator('#panel-geometry').getAttribute('data-panel-layout'), expectWide ? 'wide' : 'tall');
+  assert.ok(expectWide ? geoBox.width > 420 : geoBox.width <= 420);
   const geometry = page.locator('#panel-geometry');
   await assertDimensionAlphabet(geometry);
   assert.deepEqual(await geometry.locator('.measure-letter:visible').allTextContents(), [...'ABCDEFGH']);
@@ -400,6 +404,14 @@ async function exercisePanelDrag(page, label) {
   const geometry = page.locator('#panel-geometry');
   const header = page.locator('#panel-geometry > summary');
   const box = () => geometry.evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; });
+  const isWide = viewport.width >= 900;
+  const tubesCard = page.locator('#panel-tubes');
+  let tubesHome;
+  if (isWide) {
+    await tubesCard.locator(':scope > summary').press('Enter');
+    tubesHome = await tubesCard.boundingBox();
+    await tubesCard.locator(':scope > summary').press('Enter');
+  }
   await header.click();
   const home = await box();
   if (viewport.width <= 760) {
@@ -414,14 +426,17 @@ async function exercisePanelDrag(page, label) {
     await closeOpenPanels(page);
     return;
   }
+  assert.equal(await geometry.getAttribute('data-panel-layout'), isWide ? 'wide' : 'tall');
   const h = await header.boundingBox();
   const grab = {x: h.x + 120, y: h.y + h.height / 2};
+  const dragDx = isWide ? 0 : -150;
+  const dragDy = isWide ? -60 : 40;
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
-  await page.mouse.move(grab.x - 150, grab.y + 40, {steps: 8});
+  await page.mouse.move(grab.x + dragDx, grab.y + dragDy, {steps: 8});
   await page.mouse.up();
   const moved = await box();
-  assert.ok(Math.abs(moved.x - home.x + 150) < 2 && Math.abs(moved.y - home.y - 40) < 2, `${label}: the header drags the panel`);
+  assert.ok(Math.abs(moved.x - (home.x + dragDx)) < 2 && Math.abs(moved.y - (home.y + dragDy)) < 2, `${label}: the header drags the panel`);
   assert.notEqual(await geometry.getAttribute('open'), null, `${label}: a drag does not toggle the panel`);
   // Closing and reopening keeps the position; other categories keep their own.
   await header.click();
@@ -430,8 +445,15 @@ async function exercisePanelDrag(page, label) {
   assert.ok(Math.abs(kept.x - moved.x) < 1 && Math.abs(kept.y - moved.y) < 1, `${label}: position kept per category`);
   await page.locator('#panel-tubes > summary').click();
   // A second palette opens from the default place, stepped by one cascade slot, independent of the moved one.
-  const tubes = await page.locator('#panel-tubes').evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y}; });
-  assert.ok(Math.abs(tubes.x - (home.x - 28)) < 1 && Math.abs(tubes.y - (home.y + 28)) < 1, `${label}: another category cascades from the default, not from the moved one`);
+  const tubes = await tubesCard.boundingBox();
+  if (isWide) {
+    assert.ok(Math.abs(tubes.y - (tubesHome.y - 28)) < 1 && Math.abs(tubes.x - Math.max(8, tubesHome.x - 16)) < 1,
+      `${label}: a second wide category cascades from its own bottom anchor`);
+    await page.waitForFunction(() => document.querySelector('#drawing').getBoundingClientRect().bottom
+      <= document.querySelector('#panel-tubes').getBoundingClientRect().top + 1);
+  } else {
+    assert.ok(Math.abs(tubes.x - (home.x - 28)) < 1 && Math.abs(tubes.y - (home.y + 28)) < 1, `${label}: another category cascades from the default, not from the moved one`);
+  }
   const stillMoved = await box();
   assert.ok(Math.abs(stillMoved.x - moved.x) < 1 && Math.abs(stillMoved.y - moved.y) < 1, `${label}: opening another palette leaves this one where it was`);
   await page.locator('#panel-tubes > summary').click();
@@ -463,10 +485,17 @@ async function exercisePanelDrag(page, label) {
   assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= floor + .5, `${label}: Alt+arrow moves by one step`);
   await page.keyboard.press('Alt+Home');
   assert.ok(Math.abs((await box()).x - home.x) < 1 && Math.abs((await box()).y - home.y) < 1, `${label}: Alt+Home restores`);
-  await page.keyboard.press('Alt+ArrowDown');
-  await page.keyboard.press('Alt+Shift+ArrowLeft');
-  const stepped = await box();
-  assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: small and large steps`);
+  if (isWide) {
+    await page.keyboard.press('Alt+ArrowUp');
+    await page.keyboard.press('Alt+Shift+ArrowUp');
+    const stepped = await box();
+    assert.ok(Math.abs(stepped.y - (home.y - 80)) < 1.5, `${label}: small and large steps`);
+  } else {
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.keyboard.press('Alt+Shift+ArrowLeft');
+    const stepped = await box();
+    assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: small and large steps`);
+  }
   await geometry.getByRole('status').filter({hasText: 'Pannello spostato.'}).waitFor({state: 'attached'});
   // A double click on the grip (the left edge of the header) is the mouse route back to the default place.
   const g = await header.boundingBox();
@@ -561,10 +590,18 @@ async function exercisePalettes(page, label) {
   const boxes = await Promise.all(categories.map(box));
   assert.equal(new Set(boxes.map((b) => `${b.x},${b.y}`)).size, 3, `${label}: palettes cascade instead of overlapping exactly`);
   for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.right <= viewport.width && b.bottom <= viewport.height, `${label}: inside the viewport`);
+  if (viewport.width >= 900) {
+    await page.waitForFunction(ids => document.querySelector('#drawing').getBoundingClientRect().bottom
+      <= Math.min(...ids.map(id => document.getElementById(id).getBoundingClientRect().top)) + 1, categories);
+  }
   const z = await Promise.all(categories.map((id) => page.locator(`#${id}`).evaluate((el) => Number(el.style.zIndex))));
   assert.ok(z[0] < z[1] && z[1] < z[2], `${label}: stacking follows opening order`);
   // Independence: scrolling one and opening another changes neither state, position nor scroll.
   await page.locator('#panel-tubes').locator('xpath=..').locator('.slot-label').click();
+  if (viewport.width >= 900) {
+    // In the horizontal layout the primary fields fit. Expand the advanced controls to test scrolling.
+    await page.locator('#frame-tubes-advanced > summary').press('Enter');
+  }
   await page.locator('#panel-tubes .section-content').hover();
   await page.mouse.wheel(0, 150);
   await page.waitForFunction(() => document.querySelector('#panel-tubes .section-content').scrollTop > 0);
@@ -12299,6 +12336,10 @@ async function run() {
     const focusedStudy = process.argv.includes('--lean-only') ? exerciseLean
       : process.argv.includes('--drivetrain-editor-only') ? exerciseDrivetrain
       : process.argv.includes('--component-panels-only') ? exerciseDimensionCards
+      : process.argv.includes('--palette-layout-only') ? exercisePanelDrag
+      : process.argv.includes('--palette-stack-only') ? exercisePalettes
+      : process.argv.includes('--palette-launchers-only') ? exerciseLaunchers
+      : process.argv.includes('--palette-bounds-only') ? exercisePanelBounds
       : process.argv.includes('--beam-rear-only') ? exerciseBeamRearSupport
       : process.argv.includes('--beam-study-only') ? exerciseBeamStudyDocument
       : process.argv.includes('--independent-seat-fit-only') ? exerciseIndependentSeatFit

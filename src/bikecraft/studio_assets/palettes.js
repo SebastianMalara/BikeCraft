@@ -92,10 +92,10 @@ export function bindPalettes({dock}) {
       if (wide.matches) {
         for (const id of stack) {
           const panel = palettes.get(id);
-          if (!isWide(panel) || panel.dataset.panelPlaced === "true") {
-            placed[id] = {...current(panel), layout: panel.dataset.panelLayout};
-          }
-          else delete placed[id];
+          placed[id] = {
+            ...current(panel), layout: panel.dataset.panelLayout,
+            anchored: isWide(panel) && panel.dataset.panelPlaced !== "true",
+          };
         }
       }
       sessionStorage.setItem(storageKey, JSON.stringify({positions: Object.fromEntries(positions), placed, open: stack}));
@@ -202,6 +202,7 @@ export function bindPalettes({dock}) {
       const restored = restoring ? stored.placed.get(panel.id) : undefined;
       const otherWide = openPanels().filter(other => other !== panel && isWide(other)).length;
       if (manual) place(panel, manual);
+      else if (restored?.layout === "wide" && restored.anchored) clearPlacement(panel);
       else if (restored?.layout === "wide") place(panel, restored);
       else if (otherWide > 0) place(panel, cascadePosition(panel));
       else clearPlacement(panel);
