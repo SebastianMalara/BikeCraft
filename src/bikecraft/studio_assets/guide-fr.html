@@ -91,23 +91,24 @@
         <h2 id="wizard-title">Partir d’un vélo exemple</h2>
         <p>Créez en quelques étapes un cadre à modifier sur le dessin.</p>
         <ol>
-          <li>Ouvrez Studio. Dans la barre du projet, choisissez <strong data-ui="bikeWizard.entry">Assistant</strong>, puis <strong data-ui="bikeWizard.use.gravel">Gravel</strong>. Remplissez <strong data-ui="project.name">Nom du projet</strong> et cliquez sur <strong data-ui="wizard.next">Suivant</strong>.</li>
-          <li>Gardez la topologie proposée et cliquez sur <strong data-ui="wizard.next">Suivant</strong>. Laissez les mensurations vides pour travailler uniquement sur le cadre. Cliquez sur <strong data-ui="wizard.next">Suivant</strong> jusqu’au récapitulatif.</li>
+          <li>Ouvrez Studio. Dans la barre du projet, choisissez <strong data-ui="bikeWizard.entry">Assistant</strong> pour la configuration pas à pas, puis <strong data-ui="bikeWizard.use.gravel">Gravel</strong>. Remplissez <strong data-ui="project.name">Nom du projet</strong> et cliquez sur <strong data-ui="wizard.next">Suivant</strong>.</li>
+          <li>Gardez la topologie proposée (la disposition des tubes principaux du cadre) et cliquez sur <strong data-ui="wizard.next">Suivant</strong>. Laissez les mensurations vides pour travailler uniquement sur le cadre. Cliquez sur <strong data-ui="wizard.next">Suivant</strong> jusqu’au récapitulatif.</li>
           <li>Vérifiez l’usage et la topologie. Cliquez sur <strong data-ui="bikeWizard.confirm">Confirmer et créer</strong>. Attendez que le dessin du cadre apparaisse avec le nom choisi.</li>
-          <li>Si un projet est déjà ouvert, téléchargez-le avec <strong data-ui="project.save">Enregistrer en JSON</strong> avant d’en créer un autre.</li>
+          <li><strong data-ui="project.new">Nouveau</strong> crée un cadre aussitôt à partir d’un nom et d’une géométrie de départ, sans les étapes de topologie et de cycliste de <strong data-ui="bikeWizard.entry">Assistant</strong>. Lorsque <strong data-ui="shell.unsaved">Modifications non enregistrées</strong> apparaît près du titre, téléchargez une copie avec <strong data-ui="project.save">Enregistrer en JSON</strong> avant de créer ou d’ouvrir un autre projet, ou de recharger ou fermer l’onglet, sinon vos changements seront perdus.</li>
         </ol>
       </section>
 
       <section id="interfaccia" aria-labelledby="interfaccia-title">
         <h2 id="interfaccia-title">Se repérer dans Studio</h2>
-        <p>Repérez les trois zones dont vous aurez besoin pour dessiner.</p>
+        <p>Repérez les trois zones de travail, comment cadrer le dessin et où lire les cotes.</p>
         <ol>
-          <li>La barre du projet en haut rassemble les commandes de création, d’ouverture et d’enregistrement. Le ? nommé <strong data-ui="project.guide">Guide</strong> ouvre cette page dans un nouvel onglet. Revenez à l’onglet Studio pour reprendre votre projet.</li>
-          <li>La barre des 18 panneaux se trouve au-dessus du dessin. Ouvrez <strong data-ui="panel.geometry">Dimensions principales</strong> par l’icône du triangle gradué. Si vous ne voyez que les icônes, survolez-les ou utilisez Tab pour lire les noms. Vous pouvez aussi chercher le panneau dans <strong data-ui="tasks.entry">Aller à une tâche</strong>.</li>
+          <li>Dans la barre sombre tout en haut se trouve <strong data-ui="tasks.entry">Aller à une tâche</strong> pour accéder directement à un réglage. Juste dessous, la barre du projet rassemble les commandes de création, d’ouverture et d’enregistrement. Le bouton ? tout à droite (libellé <strong data-ui="project.guide">Guide</strong>) ouvre cette page dans un nouvel onglet ; revenez à l’onglet Studio pour reprendre le projet.</li>
+          <li>Au-dessus du dessin, la barre des 18 panneaux regroupe les réglages par thème sous des noms courts (comme <strong data-ui="bikeWizard.step.topology">Topologie</strong>, <strong data-ui="strip.tubes">Tubes</strong>, <strong data-ui="drawingLayers.group.accessories">Accessoires</strong> et <strong data-ui="panel.project">Projet</strong>). Ouvrez <strong data-ui="panel.geometry">Dimensions principales</strong> par l’icône du triangle gradué ; si seules les icônes s’affichent, survolez-les ou utilisez Tab pour lire leurs noms. Dans chaque panneau, chaque lettre du schéma mène au champ portant la même lettre ; fermez le panneau avec × ou Échap.</li>
           <li>
-            Chaque lettre du schéma mène au champ portant la même lettre. Fermez le panneau compact avec × ou Échap. La barre de vues près du dessin change le point de vue.
+            Juste au-dessus du dessin figure la barre de vues. À droite des vues, l’icône de loupe (<strong data-ui="drawing.viewTools">Zoom et déplacement</strong>) ouvre les boutons + et − pour zoomer, <strong data-ui="drawing.fit">Ajuster à la vue</strong> pour recentrer le vélo et <strong data-ui="drawing.pan">Déplacer la vue</strong> pour glisser le dessin. Sur le dessin, Alt + molette zoome et Alt + glisser déplace la vue (pincez ou glissez à deux doigts sur écran tactile).
             <figure><img src="guide-figures/workspace.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Vue initiale du projet Gravel."><figcaption>Trois zones repérées dans Studio. 1 barre du projet, 2 barre de panneaux, 3 dessin et commandes de vue.</figcaption></figure>
           </li>
+          <li>Sous le dessin, la ligne de synthèse affiche en permanence les cotes clés du cadre (empattement, abaissement du pédalier, bases et hauteur du pédalier), mises à jour à chaque modification. Dépliez <strong data-ui="metrics.ground">Cotes par rapport au sol</strong> pour lire aussi la chasse (trail), la hauteur d’enjambement et l’angle de direction effectif.</li>
         </ol>
       </section>
 
@@ -115,10 +116,10 @@
         <h2 id="geometria-title">Modifier une cote dans un panneau</h2>
         <p>Allongez le tube de direction du cadre Gravel de 5 mm et observez le résultat.</p>
         <ol>
-          <li>Ouvrez <strong data-ui="panel.geometry">Dimensions principales</strong>. Repérez <strong data-ui="geometry.field.head_length">Longueur de la douille de direction</strong> et sa lettre. Vous pouvez sélectionner la lettre sur le schéma pour atteindre le champ.</li>
+          <li>Ouvrez <strong data-ui="panel.geometry">Dimensions principales</strong> dans la barre de panneaux. Repérez <strong data-ui="geometry.field.head_length">Longueur de la douille de direction</strong> et sa lettre. Vous pouvez sélectionner la lettre sur le schéma pour atteindre le champ.</li>
           <li>Ajoutez 5 à la valeur en millimètres et appuyez sur Entrée. Attendez la mise à jour du dessin et vérifiez la cote.</li>
           <li>
-            Si Studio refuse la valeur, lisez le message et essayez une valeur plus proche de l’originale. Utilisez <strong data-ui="common.undo">Annuler</strong> dans la barre des panneaux pour revenir en arrière.
+            Si Studio refuse la valeur, lisez le message et essayez une valeur plus proche de l’originale. Utilisez <strong data-ui="common.undo">Annuler</strong> à droite de la barre des panneaux pour revenir en arrière.
             <figure><img src="guide-figures/dimensions.webp" width="395" height="480" loading="lazy" decoding="async" alt="Les lettres relient le schéma aux champs des Dimensions principales. Le champ du tube de direction a le focus."></figure>
           </li>
         </ol>
@@ -129,16 +130,16 @@
         <p>Lisez les cotes d’une pièce, déplacez un nœud ou changez le nombre de tubes.</p>
         <ol>
           <li>
-            Dans <strong data-ui="common.side">Vue latérale</strong>, cliquez sur le tube de selle, entre la selle et le pédalier. La fiche compacte s’ouvre. Faites de même pour un composant monté. Au clavier, atteignez la pièce avec Tab et appuyez sur Entrée.
-            <figure><img src="guide-figures/tube.webp" width="883" height="455" loading="lazy" decoding="async" alt="Tube de selle sélectionné en vue latérale, avec la fiche compacte et les cotes à côté."></figure>
+            Dans <strong data-ui="common.side">Vue latérale</strong>, cliquez sur le tube de selle, entre la selle et le pédalier. La carte rapide s’ouvre à côté du tube. Faites de même pour un composant monté. Au clavier, atteignez la pièce avec Tab et appuyez sur Entrée.
+            <figure><img src="guide-figures/tube.webp" width="883" height="455" loading="lazy" decoding="async" alt="Tube de selle sélectionné en vue latérale, avec la carte rapide et les cotes à côté."></figure>
           </li>
-          <li>Dans la fiche, cliquez sur la valeur à côté de <strong data-ui="shop.cc">Entre centres</strong> quand la cote est modifiable. Saisissez la valeur et appuyez sur Entrée. Les cotes voisines indiquent aussi des distances et des angles par rapport aux autres pièces. <strong data-ui="direct.openPanel">Ouvrir le panneau…</strong> ouvre le panneau complet.</li>
+          <li>Dans la carte rapide, cliquez sur la valeur à côté de <strong data-ui="shop.cc">Entre centres</strong> quand la cote est modifiable. Saisissez la valeur et appuyez sur Entrée. Les cotes voisines indiquent aussi des distances et des angles par rapport aux autres pièces. <strong data-ui="direct.openPanel">Ouvrir le panneau…</strong> ouvre le panneau complet correspondant.</li>
           <li>
             Gardez le tube de selle sélectionné. Saisissez le nœud du haut au contour en pointillé, au sommet du tube de selle, et déplacez-le légèrement. Relâchez quand l’aperçu indique la cote souhaitée. Vous pouvez aussi atteindre le nœud avec Tab et utiliser les flèches. Maj arrondit les cotes et Échap annule un glissement en cours.
             <figure><img src="guide-figures/node.webp" width="883" height="455" loading="lazy" decoding="async" alt="Glissement du nœud supérieur du tube de selle. Les cotes d’aperçu s’affichent près de la poignée."></figure>
           </li>
-          <li>Utilisez <strong data-ui="direct.addBend">Ajouter un cintrage</strong> si le tube sélectionné peut être cintré. Pour essayer sur une base, suivez la section sur les vues en plan.</li>
-          <li>Pour ajouter un renfort, ouvrez <strong data-ui="drawing.more">Plus</strong> près des vues et choisissez <strong data-ui="direct.addTube">Ajouter un tube</strong>. Désignez le premier ancrage sur le dessin, puis le second. Vous pouvez aussi choisir chaque ancrage dans <strong data-ui="direct.tubeTarget">Tube ou nœud</strong> et appuyer sur <strong data-ui="direct.choosePoint">Utiliser ce point</strong>. Pour retirer un tube ajouté, sélectionnez-le et choisissez <strong data-ui="direct.removeTube">Supprimer le tube</strong> dans sa fiche.</li>
+          <li>Utilisez <strong data-ui="direct.addBend">Ajouter un cintrage</strong> dans la carte rapide si le tube sélectionné peut être cintré. Pour essayer sur une base, suivez la section sur les vues en plan.</li>
+          <li>Pour ajouter un renfort, ouvrez <strong data-ui="drawing.more">Plus</strong> tout à droite de la barre de vues et choisissez <strong data-ui="direct.addTube">Ajouter un tube</strong>. Cliquez sur le premier ancrage sur le dessin, puis sur le second. Sinon, dans la barre qui apparaît au-dessus du dessin, choisissez un tube ou un nœud dans la liste déroulante, réglez le pourcentage le long du tube et cliquez sur <strong data-ui="direct.choosePoint">Utiliser ce point</strong> pour le premier ancrage ; choisissez ensuite le second et cliquez sur <strong data-ui="direct.addTube">Ajouter un tube</strong>. Pour retirer un tube ajouté, sélectionnez-le et choisissez <strong data-ui="direct.removeTube">Supprimer le tube</strong> dans sa carte rapide.</li>
         </ol>
       </section>
 
@@ -147,10 +148,10 @@
         <p>Isolez le triangle arrière et réglez un cintrage en contrôlant le passage du pneu et des plateaux.</p>
         <ol>
           <li>Utilisez <strong data-ui="common.side">Vue latérale</strong> pour voir le profil du vélo. Passez à <strong data-ui="common.rearPlan">Plan des bases</strong> pour voir les tubes entre le pédalier et l’axe arrière. Utilisez <strong data-ui="common.seatPlan">Plan des haubans</strong> pour les tubes entre le tube de selle et l’axe arrière. Les tubes clairs appartiennent à l’autre paire.</li>
-          <li>Pour essayer sur le cadre Gravel, ouvrez <strong data-ui="common.rearPlan">Plan des bases</strong>. Cliquez sur une base au premier plan. Dans la fiche, cliquez sur <strong data-ui="direct.addBend">Ajouter un cintrage</strong>. Si le triangle utilise un joug, ouvrez <strong data-ui="rear.configure">Configurer le triangle arrière</strong> pour passer à des bases tubulaires.</li>
+          <li>Pour essayer sur le cadre Gravel, ouvrez <strong data-ui="common.rearPlan">Plan des bases</strong>. Cliquez sur une base au premier plan. Dans la carte rapide, cliquez sur <strong data-ui="direct.addBend">Ajouter un cintrage</strong>. Si le triangle utilise un joug, cliquez sur <strong data-ui="rear.configure">Configurer le triangle arrière</strong> sous le dessin (ou dans le panneau <strong data-ui="frame.chainStays">Bases</strong>) pour passer à des bases tubulaires.</li>
           <li>
-            Tirez le nouveau point de la courbe légèrement vers l’extérieur. Lisez sous le dessin les dégagements et la longueur développée de chaque côté. Pour modifier un seul côté, désactivez <strong data-ui="frame.mirrorBends">Reporter les cintrages en miroir sur la base opposée</strong> avant de tirer. Utilisez <strong data-ui="direct.removeBend">Retirer le cintrage</strong> dans la fiche pour effacer une courbe.
-            <figure><img src="guide-figures/bend.webp" width="1334" height="548" loading="lazy" decoding="async" alt="Plan des bases avec la base droite sélectionnée, un point de cintrage et les dégagements indiqués."></figure>
+            Tirez le nouveau point de la courbe légèrement vers l’extérieur. Lisez sous le dessin les dégagements et la longueur développée de chaque côté. Pour modifier un seul côté, désactivez <strong data-ui="frame.mirrorBends">Reporter les cintrages en miroir sur la base opposée</strong> avant de tirer. Pour effacer une courbe, cliquez sur son bouton numéroté dans la carte rapide (par exemple <strong data-ui="direct.removeBend">Retirer le cintrage</strong> 1).
+            <figure><img src="guide-figures/bend.webp" width="1332" height="897" loading="lazy" decoding="async" alt="Plan des bases avec une base sélectionnée, un point de cintrage, la carte rapide et les dégagements bien lisibles sous le dessin."></figure>
           </li>
         </ol>
       </section>
@@ -159,9 +160,9 @@
         <h2 id="foderi-ribassati-title">Abaisser la jonction des haubans</h2>
         <p>Choisissez où les haubans rejoignent le tube de selle.</p>
         <ol>
-          <li>Dans <strong data-ui="common.side">Vue latérale</strong>, ouvrez <strong data-ui="frame.seatStays">Haubans</strong>. Sur le cadre Gravel la jonction est déjà abaissée.</li>
+          <li>Dans <strong data-ui="common.side">Vue latérale</strong>, ouvrez <strong data-ui="frame.seatStays">Haubans</strong> dans la barre de panneaux. Sur le cadre Gravel la jonction est déjà abaissée.</li>
           <li>Modifiez <strong data-ui="geometry.field.seat_stay_drop">Abaissement des haubans</strong> et appuyez sur Entrée. Une valeur plus grande abaisse la jonction. Regardez où les tubes se rejoignent.</li>
-          <li>Pour modifier le dépassement du tube de selle, ouvrez <strong data-ui="panel.tubes">Tubes et construction</strong> et cherchez <strong data-ui="geometry.field.seat_joint_inset">Prolongement du tube de selle</strong>. Avant la coupe, vérifiez la place du collier sur la pièce réelle.</li>
+          <li>Pour modifier le dépassement du tube de selle, ouvrez <strong data-ui="strip.tubes">Tubes</strong> dans la barre de panneaux et cherchez <strong data-ui="geometry.field.seat_joint_inset">Prolongement du tube de selle</strong>. Avant la coupe, vérifiez la place du collier sur la pièce réelle.</li>
         </ol>
       </section>
 
@@ -169,9 +170,9 @@
         <h2 id="ruote-a-terra-title">Garder les roues au sol et verrouiller une cote</h2>
         <p>Conservez une cote quand le cadre change, même avec des roues de diamètres différents.</p>
         <ol>
-          <li>Travaillez dans <strong data-ui="common.side">Vue latérale</strong>. Les deux pneus reposent sur la même ligne. Si vous changez un diamètre de roue, le cadre peut s’incliner par rapport au sol.</li>
+          <li>Travaillez dans <strong data-ui="common.side">Vue latérale</strong>. Les deux pneus reposent sur la même ligne. Pour changer un diamètre de roue ou un pneu, ouvrez <strong data-ui="mounted.wheels">Roues</strong> dans la barre de panneaux : avec des roues différentes, le cadre peut s’incliner par rapport au sol.</li>
           <li>Ouvrez <strong data-ui="panel.geometry">Dimensions principales</strong>. Fermez le cadenas de la cote à conserver. Modifiez une autre cote et vérifiez la valeur verrouillée.</li>
-          <li>Si deux contraintes s’opposent, déverrouillez la cote qui peut changer. Utilisez <strong data-ui="inspector.lock">Verrouiller le cadre</strong> pour protéger tout le cadre et <strong data-ui="inspector.unlock">Déverrouiller le cadre</strong> pour reprendre les modifications.</li>
+          <li>Si deux contraintes s’opposent, déverrouillez la cote qui peut changer. Utilisez <strong data-ui="inspector.lock">Verrouiller le cadre</strong> à droite de la barre de panneaux pour protéger tout le cadre, et <strong data-ui="inspector.unlock">Déverrouiller le cadre</strong> au même endroit pour reprendre les modifications.</li>
         </ol>
       </section>
 
@@ -179,7 +180,7 @@
         <h2 id="telai-speciali-title">Créer un tandem ou un vélo cargo</h2>
         <p>Choisissez une base à deux places, à arrière allongé ou à plateforme avant.</p>
         <ol>
-          <li>Ouvrez <strong data-ui="frame.topology">Topologie et cadres spéciaux</strong>. Dans <strong data-ui="special.catalog.title">Cadres spéciaux</strong>, choisissez <strong data-ui="bikeWizard.use.tandem">Tandem</strong> pour deux personnes, <strong data-ui="bikeWizard.use.longtail">Longtail</strong> pour un arrière porte-charge, <strong data-ui="cargo.family.long_john">Biporteur à plateau bas</strong> pour une plateforme basse ou <strong data-ui="cargo.family.wheel_deck">Cargo à plateau sur roue avant</strong> pour une plateforme au-dessus de la roue.</li>
+          <li>Ouvrez <strong data-ui="bikeWizard.step.topology">Topologie</strong> dans la barre de panneaux. Dans <strong data-ui="special.catalog.title">Cadres spéciaux</strong>, choisissez <strong data-ui="bikeWizard.use.tandem">Tandem</strong> pour deux personnes, <strong data-ui="bikeWizard.use.longtail">Longtail</strong> pour un arrière porte-charge, <strong data-ui="cargo.family.long_john">Biporteur à plateau bas</strong> pour une plateforme basse ou <strong data-ui="cargo.family.wheel_deck">Cargo à plateau sur roue avant</strong> pour une plateforme au-dessus de la roue.</li>
           <li>Choisissez la variante. Si <strong data-ui="cargo.configure">Configurer le cadre…</strong> apparaît, ouvrez-le et vérifiez les cotes. Choisissez <strong data-ui="special.catalog.apply">Appliquer au projet</strong> et lisez le récapitulatif avant de confirmer. Gardez une copie JSON du projet de départ, car des cotes ou des pièces peuvent changer.</li>
           <li>Utilisez les cotes de la famille et les poignées du dessin. Les deux cargos à chargement avant sont modifiables en 2D. <strong data-ui="direct.addTube">Ajouter un tube</strong> et les sorties 3D sont indisponibles sur ces cadres.</li>
         </ol>
@@ -187,11 +188,12 @@
 
       <section id="profilo-avatar" aria-labelledby="profilo-avatar-title">
         <h2 id="profilo-avatar-title">Vérifier la position du cycliste</h2>
-        <p>Conservez les mensurations et comparez une position sur le vélo.</p>
+        <p>Conservez les mensurations, montez les composants de base et comparez une position sur le vélo.</p>
         <ol>
-          <li>Ouvrez <strong data-ui="panel.rider">Cycliste</strong>, remplissez <strong data-ui="riderProfile.title">Profil du cycliste</strong> et cliquez sur <strong data-ui="riderProfile.save">Enregistrer le profil</strong>. La posture souhaitée est enregistrée dans le profil. Le vélo garde ses cotes.</li>
-          <li>Pour étudier la position, montez la selle, le cintre et la transmission. Ouvrez <strong data-ui="fit.rider">Avatar : relevé articulaire</strong> et entrez les longueurs des segments du corps. Utilisez <strong data-ui="equipment.fit">Assistant de positionnement</strong> pour comparer les cotes de position.</li>
-          <li>Choisissez <strong data-ui="rider.view">Cycliste</strong> dans la barre de vues pour examiner le pédalage quand l’étude est disponible. Changez la phase avec <strong data-ui="rider.phase">Angle de rotation de la manivelle droite</strong> et gardez les réglages avec <strong data-ui="rider.save">Enregistrer dans le projet</strong>.</li>
+          <li>Ouvrez le panneau <strong data-ui="panel.rider">Cycliste</strong> dans la barre de panneaux (groupe Équipement et projet), remplissez <strong data-ui="riderProfile.title">Profil du cycliste</strong> et cliquez sur <strong data-ui="riderProfile.save">Enregistrer le profil</strong>. La posture souhaitée est enregistrée dans le profil et le vélo garde ses cotes.</li>
+          <li>Un cadre créé par l’Assistant démarre nu : avant d’étudier la position, montez les composants de base depuis la barre de panneaux. Ouvrez <strong data-ui="mounted.handlebar">Cintre</strong> (ou <strong data-ui="mounted.fork">Fourche</strong>) et cliquez sur <strong data-ui="equipment.attachFront">Ajouter une fourche et un poste de pilotage</strong> ; ouvrez <strong data-ui="mounted.saddle">Selle</strong> et cliquez sur <strong data-ui="equipment.attachSeating">Ajouter une selle et une tige de selle</strong> ; ouvrez <strong data-ui="panel.drivetrain">Transmission</strong>, dépliez <strong data-ui="mounted.driveGrid">Plateaux et cassette</strong> et cliquez sur <strong data-ui="drive.attach">Ajouter une transmission</strong>.</li>
+          <li>Revenez au panneau <strong data-ui="panel.rider">Cycliste</strong>, ouvrez <strong data-ui="fit.rider">Avatar : relevé articulaire</strong> et entrez les longueurs entre articulations (cuisse, jambe, tronc, bras). Utilisez <strong data-ui="equipment.fit">Assistant de positionnement</strong> pour comparer les cotes de position.</li>
+          <li>Cliquez sur <strong data-ui="rider.view">Cycliste</strong> dans la barre de vues au-dessus du dessin (à droite de <strong data-ui="common.side">Vue latérale</strong>) pour examiner le pédalage quand l’étude est disponible. Changez l’angle avec <strong data-ui="rider.phase">Angle de rotation de la manivelle droite</strong> et gardez les réglages avec <strong data-ui="rider.save">Enregistrer dans le projet</strong>.</li>
         </ol>
       </section>
 
@@ -199,7 +201,7 @@
         <h2 id="cavi-title">Tracer le passage des câbles</h2>
         <p>Indiquez le trajet des gaines, des câbles et des durites de frein.</p>
         <ol>
-          <li>Ouvrez <strong data-ui="equipmentPanel.accessories">Bidons et accessoires</strong>, puis <strong data-ui="cables.routing.title">Passage des câbles et durites</strong>. Choisissez <strong data-ui="cables.guide.add">Ajouter un guide</strong>. Indiquez le tube, la position et le type de fixation, par exemple <strong data-ui="cables.kind.clip">Clip ouvert</strong>. Cliquez sur <strong data-ui="cables.guide.save">Enregistrer le guide</strong>.</li>
+          <li>Ouvrez <strong data-ui="drawingLayers.group.accessories">Accessoires</strong> dans la barre de panneaux, puis <strong data-ui="cables.routing.title">Passage des câbles et durites</strong>. Choisissez <strong data-ui="cables.guide.add">Ajouter un guide</strong>. Indiquez le tube, la position et le type de fixation, par exemple <strong data-ui="cables.kind.clip">Clip ouvert</strong>. Cliquez sur <strong data-ui="cables.guide.save">Enregistrer le guide</strong>.</li>
           <li>Choisissez <strong data-ui="cables.route.add">Ajouter un parcours</strong>. Définissez le premier et le dernier point. Pour utiliser une fixation existante, choisissez <strong data-ui="cables.point.guideChannel">Canal du guide</strong> et sélectionnez le guide. Avec <strong data-ui="cables.route.addPoint">Ajouter un point</strong>, insérez les points intermédiaires dans l’ordre du trajet.</li>
           <li>Pour un tronçon interne, créez deux guides de type <strong data-ui="cables.kind.port">Entrée interne</strong> et ajoutez-les au trajet. Dans <strong data-ui="cables.routing.label">Cheminement</strong>, choisissez <strong data-ui="cables.routing.mixed">Mixte</strong>. Cliquez sur <strong data-ui="cables.routing.addSpan">Ajouter un tronçon interne</strong> et indiquez les orifices d’entrée et de sortie. Cliquez sur <strong data-ui="cables.route.save">Enregistrer le parcours</strong> et vérifiez le dessin.</li>
         </ol>
@@ -211,19 +213,19 @@
         <ol>
           <li>Cliquez sur <strong data-ui="project.save">Enregistrer en JSON</strong>. Rangez le fichier .json dans un dossier facile à retrouver. Il contient les cotes modifiables du projet.</li>
           <li>Cliquez sur <strong data-ui="project.open">Ouvrir un JSON</strong> et choisissez ce fichier. Vérifiez le nom et une cote que vous avez modifiée. Le même fichier s’ouvre dans les deux éditions.</li>
-          <li>Ouvrez <strong data-ui="equipmentPanel.project">Projet et bibliothèque</strong>. Dans <strong data-ui="inspector.archive">Archive des projets</strong>, choisissez <strong data-ui="archive.save">Archiver la révision actuelle</strong> pour conserver une révision. Utilisez <strong data-ui="archive.download">Télécharger le JSON</strong> pour garder une copie hors des archives.</li>
+          <li>Ouvrez <strong data-ui="panel.project">Projet</strong> dans la barre de panneaux. Dans <strong data-ui="inspector.archive">Archive des projets</strong>, choisissez <strong data-ui="archive.save">Archiver la révision actuelle</strong> pour conserver une révision. Utilisez <strong data-ui="archive.download">Télécharger le JSON</strong> pour garder une copie hors des archives.</li>
           <li>Dans le même panneau, ouvrez <strong data-ui="inspector.library">Bibliothèque de pièces</strong> pour conserver et réutiliser vos pièces. Utilisez <strong data-ui="library.transfer">Importer ou exporter la bibliothèque</strong> pour transférer la collection vers une autre installation ou un autre navigateur.</li>
         </ol>
       </section>
 
       <section id="elaborati" aria-labelledby="elaborati-title">
         <h2 id="elaborati-title">Préparer des plans et fichiers pour l’atelier</h2>
-        <p>Téléchargez un plan à l’échelle ou un modèle CAO selon votre édition.</p>
+        <p>Téléchargez un plan à l’échelle ou un modèle 3D selon votre édition.</p>
         <ol>
-          <li>Choisissez la vue à imprimer. Ouvrez <strong data-ui="drawing.sheet">Plan à l’échelle</strong>, réglez le papier et l’échelle, puis cliquez sur <strong data-ui="sheet.prepare">Préparer le plan</strong>. Vérifiez l’aperçu et choisissez <strong data-ui="sheet.downloadPdf">Télécharger le PDF</strong> ou <strong data-ui="sheet.downloadSvg">Télécharger le plan en SVG</strong>. Imprimez à 100 % et mesurez une cote connue sur le papier.</li>
-          <li><span class="edition">Self-hosted uniquement</span> Ouvrez <strong data-ui="build.generate">Générer la 3D</strong> et choisissez <strong data-ui="build.dialog.stepAction">Créer STEP</strong> si l’extension OCP est installée. Quand <strong data-ui="freecad.downloadStep">Télécharger le STEP</strong> apparaît, téléchargez le fichier. La fenêtre de génération indique les formes prises en charge.</li>
+          <li>Choisissez la vue à imprimer. Ouvrez <strong data-ui="drawing.sheet">Plan à l’échelle</strong> dans la barre de vues, réglez le papier et l’échelle, puis cliquez sur <strong data-ui="sheet.prepare">Préparer le plan</strong>. Vérifiez l’aperçu et choisissez <strong data-ui="sheet.downloadPdf">Télécharger le PDF</strong> pour imprimer ou <strong data-ui="sheet.downloadSvg">Télécharger le plan en SVG</strong> pour un fichier vectoriel modifiable. Imprimez à 100 % et mesurez une cote connue sur le papier.</li>
+          <li><span class="edition">Self-hosted uniquement</span> Ouvrez <strong data-ui="build.generate">Générer la 3D</strong> dans la barre du projet et choisissez <strong data-ui="build.dialog.stepAction">Créer STEP</strong> si le module 3D optionnel est activé sur votre installation (voir la section sur les éditions). Quand <strong data-ui="freecad.downloadStep">Télécharger le STEP</strong> apparaît, téléchargez le fichier. La fenêtre de génération indique les formes prises en charge.</li>
           <li>
-            <span class="edition">Self-hosted uniquement</span> Avec SolidCraft configuré, choisissez <strong data-ui="build.dialog.solidcraftAction">Générer avec SolidCraft</strong>. Attendez la fin de la génération. Dans <strong data-ui="build.results">Résultats 3D</strong>, utilisez <strong data-ui="build.native">Fichier SolidCraft</strong> pour le fichier natif ou <strong data-ui="build.solidcraftWeb.open">Ouvrir dans SolidCraft web</strong> pour le télécharger et ouvrir l’éditeur web. Dans l’onglet SolidCraft, choisissez File → Open from computer et sélectionnez le fichier téléchargé. Vous décidez quand l’ouvrir. Pour faire pivoter le modèle, ouvrez <strong data-ui="cadPreview.open">Explorer le modèle 3D</strong> et faites-le glisser.
+            <span class="edition">Self-hosted uniquement</span> Si SolidCraft (un éditeur CAO 3D externe) est configuré, choisissez <strong data-ui="build.dialog.solidcraftAction">Générer avec SolidCraft</strong> et attendez la fin de la génération. Dans <strong data-ui="build.results">Résultats 3D</strong>, utilisez <strong data-ui="build.native">Fichier SolidCraft</strong> pour télécharger le fichier natif modifiable ou <strong data-ui="build.solidcraftWeb.open">Ouvrir dans SolidCraft web</strong> pour le télécharger et ouvrir l’éditeur web SolidCraft dans un nouvel onglet. BikeCraft n’envoie jamais le fichier automatiquement : dans le menu anglais de SolidCraft, choisissez File → Open from computer (« Ouvrir depuis l’ordinateur ») et sélectionnez le fichier téléchargé. Pour faire pivoter l’aperçu 3D dans Studio, ouvrez <strong data-ui="cadPreview.open">Explorer le modèle 3D</strong> et faites-le glisser.
             <figure><img src="guide-figures/results.webp" width="931" height="704" loading="lazy" decoding="async" alt="Aperçu CAO du cadre généré dans Self-hosted, ouvert depuis les résultats 3D."></figure>
           </li>
         </ol>
@@ -233,19 +235,19 @@
         <h2 id="edizioni-title">Choisir une édition</h2>
         <p>Utilisez la même géométrie dans Studio avec les fonctions dont vous avez besoin.</p>
         <ol>
-          <li><span class="edition">Online uniquement</span> Ouvrez Online dans le navigateur pour dessiner en 2D, examiner les cotes et préparer les plans. WebAssembly permet au navigateur de faire les calculs sur votre appareil.</li>
-          <li><span class="edition">Self-hosted uniquement</span> Lancez Self-hosted depuis une archive d’installation ou avec Docker. Vous pouvez travailler en 2D, produire de la CAO 3D et du STEP avec les programmes requis, utiliser des commandes de terminal (CLI) ou relier des outils compatibles MCP.</li>
-          <li>Pour changer d’édition, téléchargez le projet avec <strong data-ui="project.save">Enregistrer en JSON</strong>. Ouvrez-le avec <strong data-ui="project.open">Ouvrir un JSON</strong> dans l’autre édition.</li>
+          <li><span class="edition">Online uniquement</span> Fonctionne dans le navigateur sans installation pour dessiner en 2D, examiner les cotes et préparer les plans à l’échelle. Utilise WebAssembly, une technologie du navigateur qui exécute les calculs sur votre appareil sans envoyer le projet à un serveur.</li>
+          <li><span class="edition">Self-hosted uniquement</span> S’installe sur votre ordinateur ou serveur d’atelier depuis l’archive prête à l’emploi ou avec Docker (un outil qui exécute le programme dans un conteneur préconfiguré). Ajoute la CAO 3D et le STEP via OCP (le module optionnel de géométrie 3D) ou SolidCraft/FreeCAD, les commandes en terminal (CLI) et MCP (un protocole reliant des assistants et outils externes).</li>
+          <li>Pour passer d’une édition à l’autre à tout moment, téléchargez le projet avec <strong data-ui="project.save">Enregistrer en JSON</strong> et ouvrez-le avec <strong data-ui="project.open">Ouvrir un JSON</strong> dans l’autre édition.</li>
         </ol>
       </section>
 
       <section id="privacy" aria-labelledby="privacy-title">
         <h2 id="privacy-title">Gérer les données du projet</h2>
-        <p>Choisissez quoi conserver et avec qui partager les mesures et fichiers.</p>
+        <p>Choisissez où restent vos données et ce que vous partagez avec d’autres.</p>
         <ol>
-          <li><span class="edition">Online uniquement</span> Les modifications et révisions locales restent dans le navigateur. Gardez une copie JSON avant d’effacer les données du site. Consultez <a href="privacy.html?lang=fr">Notice de confidentialité d’Online</a> pour connaître les données conservées et leur suppression.</li>
-          <li><span class="edition">Self-hosted uniquement</span> Utilisez une installation dont vous connaissez le responsable. Le navigateur envoie des requêtes au serveur Studio. Demandez comment sont stockées les révisions et les résultats. Le guide et les figures sont lisibles sans Internet si le serveur est accessible.</li>
-          <li>Avant de remettre un JSON, vérifiez s’il contient les mensurations du cycliste. Partagez les seules données utiles.</li>
+          <li><span class="edition">Online uniquement</span> Les projets et révisions archivées restent dans les données de site de ce navigateur : gardez une copie JSON avant d’effacer les données du navigateur. Consultez <a href="privacy.html?lang=fr">Notice de confidentialité d’Online</a> pour voir ce qui est conservé et comment l’effacer.</li>
+          <li><span class="edition">Self-hosted uniquement</span> Les révisions et résultats 3D sont stockés sur le serveur hébergeant Studio : utilisez une installation dont vous connaissez le responsable et demandez comment sont conservés ou supprimés les fichiers. Le guide et les figures restent lisibles sans Internet tant que ce serveur est accessible.</li>
+          <li>Avant de remettre un fichier JSON, vérifiez s’il contient les mensurations du cycliste et partagez les seules données utiles.</li>
         </ol>
       </section>
 
@@ -253,7 +255,7 @@
         <h2 id="problemi-title">Résoudre les problèmes courants</h2>
         <p>Retrouvez une pièce, annulez un changement ou identifiez la cause d’une commande inactive.</p>
         <ol>
-          <li>Si une pièce manque, revenez à <strong data-ui="common.side">Vue latérale</strong> et vérifiez <strong data-ui="drawing.parts">Éléments visibles</strong>. Si un panneau la masque, fermez-le avec Échap et sélectionnez de nouveau le tube.</li>
+          <li>Si une pièce manque, revenez à <strong data-ui="common.side">Vue latérale</strong> et ouvrez l’icône des calques superposés à côté de la loupe (<strong data-ui="drawing.parts">Éléments visibles</strong>) dans la barre de vues. Si un panneau la masque, fermez-le avec Échap et sélectionnez de nouveau le tube.</li>
           <li>Si une cote ou une poignée est immobile, lisez le message près du champ. Vérifiez les cadenas. Utilisez <strong data-ui="common.undo">Annuler</strong> pour annuler un changement appliqué.</li>
           <li>Si un JSON ne s’ouvre pas, vérifiez qu’il provient de BikeCraft. Si le calcul ne se charge pas, utilisez <strong data-ui="common.retry">Réessayer</strong> et rechargez Studio. Enregistrez d’abord le travail si possible.</li>
           <li>Si <strong data-ui="build.generate">Générer la 3D</strong> manque, consultez les sections sur les fichiers d’atelier et les cadres spéciaux. Vérifiez votre édition et votre famille de cadre.</li>
@@ -262,7 +264,7 @@
 
       <section id="glossario" aria-labelledby="glossario-title">
         <h2 id="glossario-title">Glossaire</h2>
-        <p>Identifiez les mesures et pièces que vous rencontrerez dans Studio.</p>
+        <p>Identifiez les mesures, les pièces et les termes de Studio.</p>
         <ol>
           <li>Triangle arrière. Les tubes et attaches entre l’axe arrière et le cadre.</li>
           <li>Bases et haubans. Deux paires de tubes rejoignant l’axe arrière. Les bases partent du pédalier et les haubans du tube de selle.</li>
@@ -271,6 +273,11 @@
           <li>Abaissement du pédalier. Écart du centre du pédalier sous la ligne des axes de roue dans la géométrie de référence.</li>
           <li>Nœud, corde et longueur développée. Un nœud est un point d’attache. La corde relie les extrémités en ligne droite. La longueur développée suit les courbes.</li>
           <li>Dégagement, joug et patte. Le dégagement est l’espace libre entre pièces. Le joug relie les bases près du pédalier. La patte accueille l’axe de roue.</li>
+          <li>Topologie. La disposition des tubes principaux du cadre (par exemple diamant, cadre ouvert, mixte, tandem ou cargo).</li>
+          <li>Assistant (Wizard) et révision. L’Assistant est la configuration guidée pas à pas pour créer un nouveau projet. Une révision est un instantané du projet archivé pour pouvoir le retrouver plus tard.</li>
+          <li>Avatar, Assistant de positionnement et phase de manivelle. L’Avatar est le mannequin articulé construit à partir des longueurs des segments du corps. L’Assistant de positionnement compare les cotes du vélo avec la posture du cycliste. La phase de manivelle est l’angle de la manivelle droite sur le cycle de pédalage.</li>
+          <li>Canal du guide. Le passage ménagé dans une fixation du cadre (comme un clip ou une entrée interne) où circule un câble ou une durite.</li>
+          <li>JSON, STEP et fichier natif. Le JSON (.json) est le fichier léger où BikeCraft enregistre un projet modifiable. Le STEP est un format 3D standard échangeable entre logiciels de CAO. Un fichier natif est un modèle 3D enregistré dans le format propre à un logiciel de CAO (comme SolidCraft ou FreeCAD).</li>
         </ol>
       </section>
     </main>
