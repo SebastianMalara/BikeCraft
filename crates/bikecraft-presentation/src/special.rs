@@ -171,10 +171,11 @@ pub(crate) fn svg(
         } else {
             ""
         };
-        write!(svg,r##"<polyline{seat} data-special-member="{}" points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
+        write!(svg,r##"<g{seat} data-special-member="{}"><polyline points="{coords}" fill="none" stroke="#345644" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>"##,esc(id)).unwrap();
         if style.centerlines() {
             super::centerline_svg(&mut svg, &coords);
         }
+        svg.push_str("</g>");
     }
     for (i, (point, r)) in wheels.iter().enumerate() {
         let [x, y] = project(*point);

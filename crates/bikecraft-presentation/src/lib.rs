@@ -1532,7 +1532,15 @@ fn render(
                 .collect::<Vec<_>>()
                 .join(" ");
             let (label, copy) = drawing_copy(style, labels, "text");
-            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title{copy}>{label}</title></polygon></g>"##).unwrap();
+            write!(m, r##"<g data-tube="seat_tube" data-seat-sleeve="{key}"><polygon points="{coords}" fill="#6d8c76"><title{copy}>{label}</title></polygon>"##).unwrap();
+            let sleeve = &g[key];
+            centerline(
+                &mut m,
+                [p(&sleeve["start_mm"]), p(&sleeve["end_mm"])],
+                true,
+                style,
+            );
+            m.push_str("</g>");
             tube_extents.extend(points);
         }
         tube_extents.extend(extra_tube_projection(&mut m, g, true, look, style));

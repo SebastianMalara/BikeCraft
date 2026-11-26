@@ -33,7 +33,9 @@ def test_extra_member_and_tandem_have_axes():
         "family": "tandem", "variant": "mixte", "configuration": {"chain_pitch_mm": 12.7},
     })["document"]
     tandem = ET.fromstring(native_runtime.preview(legacy)["svg"])
-    assert sum(MARKER in el.attrib for el in tandem) == sum("data-special-member" in el.attrib for el in tandem)
+    members = [el for el in tandem if "data-special-member" in el.attrib]
+    assert members
+    assert all(any(MARKER in child.attrib for child in member) for member in members)
 
 
 def test_sheet_axes_reach_the_pdf_without_changing_sheet_geometry():
