@@ -172,8 +172,16 @@ async function main() {
     const studio = await desktop.newPage();
     const desktopState = { failures: [], external: [] };
     monitor(studio, origin, desktopState);
+    const earlyGuideRequests = [];
+    const watchGuide = request => {
+      if (/\/guide(?:[.-]|\/)/.test(new URL(request.url()).pathname)) earlyGuideRequests.push(request.url());
+    };
+    desktop.on("request", watchGuide);
     await studio.goto(url, { waitUntil: "domcontentloaded" });
     await studio.locator("#new:enabled").waitFor();
+    await studio.waitForLoadState("networkidle");
+    desktop.off("request", watchGuide);
+    check(earlyGuideRequests.length === 0, "Studio requested guide assets during startup");
     const help = studio.getByRole("link", { name: "Guida", exact: true });
     await help.waitFor({ state: "visible", timeout: 30000 });
     check(await help.innerText() === "?", "Guide link has the wrong text");
