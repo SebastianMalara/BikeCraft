@@ -192,8 +192,8 @@ module.exports={exercise,observe};
 if(require.main===module)(async()=>{
   await fs.mkdir(artifacts,{recursive:true});
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
-  try{for(const [label,width,height] of [['desktop',1650,962],['mobile',390,844]]) {
-    const page=await browser.newPage({locale: 'it-IT', viewport:{width,height},hasTouch:label==='mobile',deviceScaleFactor:label==='mobile'?5:1});
+  try{for(const [label,width,height] of [['desktop',1366,768],['mobile',390,844],['large',1650,962]]) {
+    const page=await browser.newPage({locale: 'it-IT', viewport:{width,height},hasTouch:label==='mobile',deviceScaleFactor:label==='mobile'?5:2});
     try{await exercise(page,label);console.log(`PASS topology presets ${label}`);}finally{await page.close();}
   }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
