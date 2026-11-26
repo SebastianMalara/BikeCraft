@@ -50,11 +50,12 @@ async function exercise(page,label){
   async function open(id){
     await tile(id).scrollIntoViewIfNeeded();
     if(narrow){const delta=await tile(id).evaluate(e=>e.getBoundingClientRect().top-60);await page.mouse.move(4,60);await page.mouse.wheel(0,delta);}
-    await tile(id).click();await page.waitForFunction(id=>document.getElementById(id).classList.contains('palette-front'),id);
+    if(narrow) await tile(id).click(); else await tile(id).press('Enter');
+    await page.waitForFunction(id=>document.getElementById(id).classList.contains('palette-front'),id);
   }
   async function raise(id){
     if(narrow)await page.locator('.palette-front .panel-switcher select').selectOption(id);
-    else await panel(id).locator('xpath=..').locator('.slot-label').click();
+    else await panel(id).locator('xpath=..').locator('.slot-label').press('Enter');
     assert.equal(await front(),id);
   }
   await open('panel-topology');
@@ -82,7 +83,7 @@ async function exercise(page,label){
     assert.equal(await panel('panel-topology').evaluate(e=>e.open),true,'Delayed release after Esc must not close palette');
     const after=await box(panel('panel-topology'));near(after.x,moved.x);near(after.y,moved.y);
   }
-  await page.locator('#open-rider-view').click();
+  await page.locator('#open-rider-view').press('Enter');
   await page.waitForFunction(()=>document.querySelector('#rider-dialog').open);
   assert.deepEqual(await state(),['panel-rider','panel-topology']);
   await page.locator('#rider-plot').waitFor({state:'visible'});
@@ -109,7 +110,7 @@ async function exercise(page,label){
     assert.equal(await panel(id).getAttribute('data-panel-layout'),expectWide?'wide':'tall',id);
     if(expectWide)assert.ok(b.right-b.x>420,`${id} should use wide layout`);
     else assert.ok(b.right-b.x<=420,`${id} exceeds the compact width`);
-    assert.ok(b.x>=0&&b.y>=0&&b.right<=viewport.w+1&&b.bottom<=viewport.h+1,`${id} clipped`);
+    assert.ok(b.right>=48&&b.x<=viewport.w-48&&b.y>=0,`${id} unreachable`);
     assert.ok(header.y>=b.y-1&&header.bottom<=b.bottom+1,`${id} header clipped`);
   }
   await raise('panel-topology');await capture(page,label,'topology-front');

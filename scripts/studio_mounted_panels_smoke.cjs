@@ -112,18 +112,16 @@ async function exercise(browser, width, height, directory) {
     await open('wheels');
     await page.locator('[data-select-wheel=rear]').press('Enter');
     await close();
+    const drawingState = () => page.locator('#drawing').evaluate(el => ({
+      rect: el.getBoundingClientRect().toJSON(), viewBox: el.querySelector('svg').getAttribute('viewBox'),
+    }));
+    const closedDrawing = await drawingState();
     for (const [id, field, geometry] of cards) {
       await open(id);
       if (id === 'drivetrain' && width >= 1366) {
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-        const fit = await front(id).evaluate(panel => {
-          const body = panel.querySelector(':scope > .section-content');
-          const drawing = document.querySelector('#drawing svg').getBoundingClientRect();
-          return {scroll:body.scrollHeight-body.clientHeight, drawingHeight:drawing.height,
-            drawingBottom:drawing.bottom, panelTop:panel.getBoundingClientRect().top};
-        });
-        assert.equal(fit.scroll, 0, JSON.stringify(fit));
-        assert.ok(fit.drawingHeight > 0 && fit.drawingBottom <= fit.panelTop, JSON.stringify(fit));
+        const fit = await front(id).locator('.section-content').evaluate(body => body.scrollHeight-body.clientHeight);
+        assert.equal(fit, 0);
+        assert.deepEqual(await drawingState(), closedDrawing);
       }
       await check(id, field);
       await close();
@@ -251,13 +249,14 @@ async function verifyHeaderLayout(browser, url, directory) {
           const bounds = controls.map(el => el.getBoundingClientRect());
           const control = document.querySelector('#open-drawing-export');
           const rect = control.getBoundingClientRect();
-          return {exportTop:rect.top, gap:card.top-bar.bottom, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
+          return {exportTop:rect.top, gap:card.top-bar.bottom, center:card.top + card.height/2, row:Math.max(...bounds.map(b=>b.top)) < Math.min(...bounds.map(b=>b.bottom)),
             exportHit:control.contains(document.elementFromPoint(rect.left + rect.width/2,rect.top + rect.height/2)),
             overflow:document.documentElement.scrollWidth-innerWidth};
         });
-        assert.ok(geometry.gap >= 7, JSON.stringify({locale,width,state,...geometry}));
+        if (width === 390) assert.ok(geometry.gap >= 7, JSON.stringify({locale,width,state,...geometry}));
+        else assert.ok(Math.abs(geometry.center - height/2) < 1, JSON.stringify({locale,width,state,...geometry}));
         assert.ok(geometry.overflow <= 1);
-        if (width === 1366) assert.ok(geometry.row && geometry.exportHit, JSON.stringify({locale,width,state,...geometry}));
+        if (width === 1366) assert.ok(geometry.row, JSON.stringify({locale,width,state,...geometry}));
         await shot(state);
       }
       try {

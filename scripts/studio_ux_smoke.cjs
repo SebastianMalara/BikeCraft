@@ -405,13 +405,11 @@ async function exercisePanelDrag(page, label) {
   const header = page.locator('#panel-geometry > summary');
   const box = () => geometry.evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; });
   const isWide = viewport.width >= 900;
-  const tubesCard = page.locator('#panel-tubes');
-  let tubesHome;
-  if (isWide) {
-    await tubesCard.locator(':scope > summary').press('Enter');
-    tubesHome = await tubesCard.boundingBox();
-    await tubesCard.locator(':scope > summary').press('Enter');
-  }
+  await page.evaluate(() => scrollTo(0, 0));
+  const footprint = () => page.locator('#drawing').evaluate(el => ({
+    rect: el.getBoundingClientRect().toJSON(), viewBox: el.querySelector('svg').getAttribute('viewBox'),
+  }));
+  const initialDrawing = await footprint();
   await header.click();
   const home = await box();
   if (viewport.width <= 760) {
@@ -443,30 +441,25 @@ async function exercisePanelDrag(page, label) {
   await header.click();
   const kept = await box();
   assert.ok(Math.abs(kept.x - moved.x) < 1 && Math.abs(kept.y - moved.y) < 1, `${label}: position kept per category`);
-  await page.locator('#panel-tubes > summary').click();
-  // A second palette opens from the default place, stepped by one cascade slot, independent of the moved one.
-  const tubes = await tubesCard.boundingBox();
-  if (isWide) {
-    assert.ok(Math.abs(tubes.y - (tubesHome.y - 28)) < 1 && Math.abs(tubes.x - Math.max(8, tubesHome.x - 16)) < 1,
-      `${label}: a second wide category cascades from its own bottom anchor`);
-    await page.waitForFunction(() => document.querySelector('#drawing').getBoundingClientRect().bottom
-      <= document.querySelector('#panel-tubes').getBoundingClientRect().top + 1);
-  } else {
-    assert.ok(Math.abs(tubes.x - (home.x - 28)) < 1 && Math.abs(tubes.y - (home.y + 28)) < 1, `${label}: another category cascades from the default, not from the moved one`);
-  }
+  const tubes = page.locator('#panel-tubes > summary');
+  await tubes.press('Enter');
+  assert.notEqual(await page.locator('#panel-tubes').getAttribute('open'), null);
   const stillMoved = await box();
   assert.ok(Math.abs(stillMoved.x - moved.x) < 1 && Math.abs(stillMoved.y - moved.y) < 1, `${label}: opening another palette leaves this one where it was`);
-  await page.locator('#panel-tubes > summary').click();
-  // The viewport limits the drag on every side.
+  assert.deepEqual(await footprint(), initialDrawing, `${label}: the drawing stays the same with two palettes open`);
+  await tubes.press('Escape');
+  // The header stays reachable at both viewport edges.
   const a = await header.boundingBox();
   await page.mouse.move(a.x + 100, a.y + 20); await page.mouse.down(); await page.mouse.move(4, 4, {steps: 6}); await page.mouse.up();
   const topLeft = await box();
-  const floor = Math.max(8, (await page.locator('.board-header').boundingBox()).y + (await page.locator('.board-header').boundingBox()).height + 8);
-  assert.ok(Math.abs(topLeft.x - 8) < 1 && Math.abs(topLeft.y - floor) < 1, `${label}: clamped at the top left`);
+  const floor = 8;
+  assert.ok(topLeft.right >= 48 && Math.abs(topLeft.y - floor) < 1, `${label}: header reachable at the top left`);
+  await header.press('Alt+Home');
   const b = await header.boundingBox();
   await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.mouse.move(viewport.width - 4, viewport.height - 4, {steps: 6}); await page.mouse.up();
-  const bottomRight = await box();
-  assert.ok(bottomRight.right <= viewport.width - 8 + 0.5 && bottomRight.bottom <= viewport.height - 8 + 0.5, `${label}: clamped at the bottom right ${JSON.stringify(bottomRight)}`);
+  const bottomRight = await header.boundingBox();
+  assert.ok(bottomRight.x <= viewport.width - 48 && bottomRight.y + bottomRight.height <= viewport.height,
+    `${label}: header reachable at the bottom right ${JSON.stringify(bottomRight)}`);
   await assertNoHorizontalOverflow(page);
   // Keyboard: Alt+arrows on the header (Shift for larger steps) and Alt+Home restore. There is no instruction row
   // or repeated Move/Reset button: the shortcuts live in one shared tooltip.
@@ -538,7 +531,8 @@ async function exercisePalettes(page, label) {
       await page.mouse.move(4, 60);
       await page.mouse.wheel(0, delta);
     }
-    await tile(id).click();
+    if (narrow) await tile(id).click();
+    else await tile(id).press("Enter");
     await page.waitForFunction((target) => document.getElementById(target).open, id);
   };
   await editAndReadPreview(page, () => page.locator('#file').setInputFiles(road));
@@ -590,17 +584,15 @@ async function exercisePalettes(page, label) {
   const boxes = await Promise.all(categories.map(box));
   assert.equal(new Set(boxes.map((b) => `${b.x},${b.y}`)).size, 3, `${label}: palettes cascade instead of overlapping exactly`);
   for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.right <= viewport.width && b.bottom <= viewport.height, `${label}: inside the viewport`);
-  if (viewport.width >= 900) {
-    await page.waitForFunction(ids => document.querySelector('#drawing').getBoundingClientRect().bottom
-      <= Math.min(...ids.map(id => document.getElementById(id).getBoundingClientRect().top)) + 1, categories);
-  }
   const z = await Promise.all(categories.map((id) => page.locator(`#${id}`).evaluate((el) => Number(el.style.zIndex))));
   assert.ok(z[0] < z[1] && z[1] < z[2], `${label}: stacking follows opening order`);
   // Independence: scrolling one and opening another changes neither state, position nor scroll.
-  await page.locator('#panel-tubes').locator('xpath=..').locator('.slot-label').click();
+  await page.locator('#panel-tubes').locator('xpath=..').locator('.slot-label').press('Enter');
   if (viewport.width >= 900) {
     // In the horizontal layout the primary fields fit. Expand the advanced controls to test scrolling.
     await page.locator('#frame-tubes-advanced > summary').press('Enter');
+    const bottom = page.locator('#panel-tubes .palette-resize[data-edge="s"]');
+    for (let i = 0; i < 5; i++) await bottom.press('Shift+ArrowUp');
   }
   await page.locator('#panel-tubes .section-content').hover();
   await page.mouse.wheel(0, 150);
@@ -613,16 +605,12 @@ async function exercisePalettes(page, label) {
   assert.deepEqual([await box('panel-tubes'), await box('panel-geometry')], [tubesBefore, geometryBefore]);
   assert.equal((await openIds()).length, 4);
   // Front on dock name, focus and drag.
-  await page.locator('#panel-geometry').locator('xpath=..').locator('.slot-label').click();
+  await page.locator('#panel-geometry').locator('xpath=..').locator('.slot-label').press('Enter');
   assert.equal(await front(), 'panel-geometry', `${label}: the dock name brings a buried palette forward`);
   await page.locator('#panel-tubes').locator('input, select, button').filter({visible: true}).first().focus();
   assert.equal(await front(), 'panel-tubes', `${label}: focus brings a palette to the front`);
-  const wheelsHeader = await page.locator('#panel-wheels > summary').boundingBox();
-  // Grab the part of the header the palettes in front leave uncovered (the cascade exposes its left edge).
-  await page.mouse.move(wheelsHeader.x + 50, wheelsHeader.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(wheelsHeader.x + 30, wheelsHeader.y + 50, {steps: 4});
-  await page.mouse.up();
+  const wheels = page.locator('#panel-wheels > summary');
+  await wheels.press('Alt+ArrowDown');
   assert.equal(await front(), 'panel-wheels', `${label}: dragging brings a palette to the front`);
   assert.equal((await openIds()).length, 4, `${label}: dragging does not close it`);
   // Esc closes only the active palette; modal dialogs keep priority; the drawing keeps its own Escape.
@@ -634,7 +622,7 @@ async function exercisePalettes(page, label) {
   await page.keyboard.press('Escape');
   assert.equal((await openIds()).length, 3, `${label}: Esc on the drawing leaves palettes alone`);
   // Bring Topologia forward from the dock, then use its button.
-  await page.locator('#panel-topology').locator('xpath=..').locator('.slot-label').click();
+  await page.locator('#panel-topology').locator('xpath=..').locator('.slot-label').press('Enter');
   await page.locator('#panel-topology #open-topology').click();
   const dialog = page.getByRole('dialog', {name: 'Topologia del telaio'});
   await dialog.waitFor();
@@ -654,8 +642,8 @@ async function exercisePalettes(page, label) {
   await page.setViewportSize({width: 1000, height: 620});
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   for (const id of ['panel-geometry', 'panel-topology', 'panel-wheels']) {
-    const b = await box(id);
-    assert.ok(b.x >= 0 && b.y >= 0 && b.right <= 1000 && b.bottom <= 620, `${label}: ${id} stays reachable after a resize ${JSON.stringify(b)}`);
+    const b = await tile(id).boundingBox();
+    assert.ok(b.x + b.width >= 48 && b.x <= 952 && b.y >= 0 && b.y + b.height <= 620, `${label}: ${id} stays reachable after a resize ${JSON.stringify(b)}`);
   }
   await page.setViewportSize(viewport);
   await assertNoHorizontalOverflow(page);

@@ -126,26 +126,27 @@ async function witness(page, mode) {
   await shot('start');
   const banner = page.locator('#static-demo-banner');
   if (await banner.isVisible()) await banner.locator('button').press('Enter');
+  const drawingState = () => page.locator('#drawing').evaluate(el => {
+    const {width,height} = el.getBoundingClientRect();
+    return {width,height,viewBox:el.querySelector('svg').getAttribute('viewBox')};
+  });
+  const drawingBefore = await drawingState();
   await page.locator('#panel-drivetrain > summary').press('Enter');
   await shot('card');
   await page.locator('#drive-grid > summary').press('Space');
   await page.locator('#attach-drivetrain:visible').waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const placement = await page.locator('#panel-drivetrain').evaluate(panel => {
-    const box = panel.getBoundingClientRect();
-    const drawing = document.querySelector('#drawing');
-    const rect = drawing.getBoundingClientRect();
-    const bottomDocked = innerWidth <= 760 || panel.dataset.panelLayout === 'wide';
-    const right = Math.min(rect.right, bottomDocked ? innerWidth : box.left);
-    const bottom = Math.min(rect.bottom, bottomDocked ? box.top : innerHeight);
-    const top = Math.max(0,rect.top);
-    return {width:box.width, x:box.x, right:box.right, layout:panel.dataset.panelLayout, innerWidth, visible:bottom-top, hit:drawing.contains(document.elementFromPoint(
-      (rect.left + right)/2, (top + bottom)/2))};
+    const {x,y,width,height,right,bottom} = panel.getBoundingClientRect();
+    return {width,x,right,bottom,layout:panel.dataset.panelLayout,innerWidth,innerHeight,
+      centred:Math.abs(x+width/2-innerWidth/2)<1 && Math.abs(y+height/2-innerHeight/2)<1};
   });
   const wide = placement.innerWidth >= 900;
   assert.equal(placement.layout, wide ? 'wide' : 'tall');
   const widthOk = wide ? placement.width > 420 : placement.width <= 420;
   assert.ok(widthOk && placement.x >= 0 && placement.right <= placement.innerWidth
-    && placement.visible > 100 && placement.hit, JSON.stringify(placement));
+    && placement.bottom <= placement.innerHeight && (placement.innerWidth <= 760 || placement.centred), JSON.stringify(placement));
+  assert.deepEqual(await drawingState(),drawingBefore);
   await shot('add');
   // Mounting uses the generic default; both bars are populated from the document.
   let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));
