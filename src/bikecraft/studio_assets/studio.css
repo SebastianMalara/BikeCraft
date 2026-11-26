@@ -897,11 +897,51 @@ dialog p { color: var(--muted); }
   .launcher-slot:has(> .inspector-section[open]) > .slot-label { min-height: 56px; padding: 8px; align-items: flex-start; font-size: 12px; }
 }
 
+.palette-pin, .palette-resize { display: none; }
+@media (min-width: 761px) {
+  .inspector-section[open] > .palette-pin {
+    position: absolute; display: grid; place-items: center; z-index: 3;
+    top: 7px; right: calc(49px + var(--palette-clipped-right, 0px));
+    width: 32px; min-height: 28px; padding: 0;
+  }
+  .palette-pin::before {
+    content: ""; width: 13px; height: 16px; background: currentColor;
+    clip-path: polygon(23% 0, 77% 0, 77% 48%, 98% 72%, 58% 72%, 58% 90%, 50% 100%, 42% 90%, 42% 72%, 2% 72%, 23% 48%, 23% 0, 33% 12%, 33% 54%, 20% 65%, 80% 65%, 67% 54%, 67% 12%, 33% 12%);
+  }
+  .palette-pin[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent); }
+  .palette-pin[aria-pressed="true"]::before {
+    clip-path: polygon(23% 0, 77% 0, 77% 48%, 98% 72%, 58% 72%, 58% 90%, 50% 100%, 42% 90%, 42% 72%, 2% 72%, 23% 48%);
+  }
+  .inspector-section[open] > .palette-resize:enabled {
+    --handle-edge: 7px;
+    --handle-corner: 16px;
+    display: block; position: absolute; z-index: 4; touch-action: none;
+    min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  }
+  .inspector-section[open] > .palette-resize:is(:hover, :focus-visible) {
+    background: var(--accent); outline-offset: -2px;
+  }
+  .palette-resize[data-edge="n"] { inset: 0 var(--handle-corner) auto; height: var(--handle-edge); cursor: ns-resize; }
+  .palette-resize[data-edge="s"] { inset: auto var(--handle-corner) 0; height: var(--handle-edge); cursor: ns-resize; }
+  .palette-resize[data-edge="e"] { inset: var(--handle-corner) 0 var(--handle-corner) auto; width: var(--handle-edge); cursor: ew-resize; }
+  .palette-resize[data-edge="w"] { inset: var(--handle-corner) auto var(--handle-corner) 0; width: var(--handle-edge); cursor: ew-resize; }
+  .palette-resize[data-edge="ne"], .palette-resize[data-edge="se"],
+  .palette-resize[data-edge="sw"], .palette-resize[data-edge="nw"] { width: var(--handle-corner); height: var(--handle-corner); }
+  .palette-resize[data-edge="ne"] { inset: 0 0 auto auto; cursor: nesw-resize; }
+  .palette-resize[data-edge="se"] { inset: auto 0 0 auto; cursor: nwse-resize; }
+  .palette-resize[data-edge="sw"] { inset: auto auto 0 0; cursor: nesw-resize; }
+  .palette-resize[data-edge="nw"] { inset: 0 auto auto 0; cursor: nwse-resize; }
+  .inspector-section[open] > .section-content { scrollbar-gutter: stable; overflow-wrap: anywhere; }
+}
+@media (min-width: 761px) and (pointer: coarse) {
+  .inspector-section[open] > .palette-resize:enabled { --handle-edge: 12px; --handle-corner: 24px; }
+  .inspector-section[open] > .section-content { padding-inline: 16px; }
+}
+
 /* One shared tooltip for the palette shortcuts (keyboard focus or a short hover on a header). */
 .palette-tip { position: fixed; z-index: 90; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: var(--shell); color: var(--shell-text); font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgb(14 26 43 / 28%); pointer-events: none; }
 /* On narrow screens an open sheet covers the dock; extra page height lets the launchers scroll clear of it. */
 @media(max-width: 760px) {
-  body:has(.inspector-section[open]) { padding-bottom: 66dvh; }
   /* The sheet leaves the top of the screen free so another launcher can be scrolled into reach. */
   .inspector-section[open] {
     bottom: min(8px, calc(100dvh - var(--palette-floor, 8px)));
@@ -1012,13 +1052,20 @@ dialog p { color: var(--muted); }
 .inspector-section[open] { width: min(390px,calc(100vw - 16px)); }
 @media(min-width:761px) {
   .inspector-section[open] {
-    --palette-top: max(var(--palette-floor, 8px), var(--palette-y, var(--panel-top)));
-    top: var(--palette-top);
-    right: max(12px,calc((100vw - 1450px)/2));
-    max-height: max(0px, calc(100dvh - var(--palette-top) - 8px));
+    inset: 8px auto auto 8px;
+    width: var(--palette-width, 351px);
+    height: var(--palette-height, auto);
+    max-height: calc(100dvh - 16px);
   }
-  .workspace:has(.inspector-section[open]) #drawing {
-    height: clamp(280px,48dvh,550px); padding-right: min(408px,43%);
+  .inspector-section[open] > summary {
+    cursor: grab;
+  }
+  .inspector-section[open] > summary > span { padding-inline-end: 36px; }
+  .inspector-section[open] > summary::after {
+    translate: calc(-1 * var(--palette-clipped-right, 0px));
+  }
+  .inspector-section[open]:has(> .palette-pin[aria-pressed="true"]) > summary {
+    cursor: pointer;
   }
 }
 @media(max-width:760px) {
@@ -1077,10 +1124,6 @@ dialog p { color: var(--muted); }
 .inspector > .actions { margin-left: 0; }
 .diagram-selector { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .diagram-selector select { width: auto; flex: 1; min-width: 0; margin-bottom: 4px; font-size: inherit; }
-
-@media(max-width:760px) {
-  .workspace:has(.inspector-section[open]) #drawing { min-height: 0; height: min(32dvh,300px); }
-}
 
 .component-notes { grid-column: 1 / -1; }
 .disclosure-context { margin-inline-start: .65em; font-weight: 400; }
@@ -1302,32 +1345,18 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   font-size: 12px; line-height: 1.3; pointer-events: none;
 }
 .drawing-stage > #drawing { padding-block-start: var(--gesture-space, 24px); }
-.workspace:not(:has(.inspector-section[open])) .drawing-stage > #drawing { height: clamp(360px, 66dvh, 760px); }
+.drawing-stage > #drawing { height: clamp(360px, 66dvh, 760px); }
 /* On narrow screens the tool menus open below the canvas. */
 @media (max-width: 760px) {
   .board { display: flex; flex-direction: column; reading-flow: flex-visual; }
   .board > .drawing-stage { order: -2; }
-  .workspace:not(:has(.inspector-section[open])) .drawing-stage > #drawing { height: max(280px, calc(35dvh + var(--gesture-space, 24px))); }
+  .drawing-stage > #drawing { height: max(280px, calc(35dvh + var(--gesture-space, 24px))); }
 }
 
-/* Horizontal (wide) panels on desktop: shared mechanism activated by `format: "wide"` on any panel definition.
-   On viewports >= 900px the panel docks cleanly below the drawing (which reclaims full width and fits above it)
-   and lays out its diagram beside multi-column controls. Below 900px (and on mobile) every panel uses the tall format. */
+/* Wide palettes use the same floating chrome and place their diagram beside their controls. */
 @media (min-width: 900px) {
   .inspector-section[open][data-panel-layout="wide"] {
-    --wide-panel-w: min(1438px, calc(100vw - 32px));
-    --wide-drawing-reserve: 210px;
-    width: var(--wide-panel-w);
-    left: max(16px, calc((100vw - var(--wide-panel-w)) / 2));
-    right: auto;
-    top: auto;
-    bottom: 8px;
-    max-height: clamp(120px, calc(100dvh - var(--palette-floor, 240px) - var(--wide-drawing-reserve)), 46dvh);
-  }
-  .inspector-section[open][data-panel-layout="wide"][data-panel-placed="true"] {
-    top: var(--palette-top);
-    bottom: auto;
-    max-height: max(120px, calc(100dvh - var(--palette-top) - 8px));
+    width: var(--palette-width, min(1294.2px, calc(90vw - 28.8px)));
   }
   .inspector-section[open][data-panel-layout="wide"] > summary {
     padding: 4px 8px 4px 22px;
@@ -1386,15 +1415,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .inspector-section[open][data-panel-layout="wide"] > .section-content:has(> .component-diagram) > details[open] {
     grid-column: 1 / -1;
   }
-  /* Drawing adapts to bottom-docked wide panel: full width, fits cleanly above it with zero overlap. */
-  .workspace:has(.inspector-section[open][data-panel-layout="wide"]) #drawing {
-    min-height: 96px;
-    height: clamp(96px, var(--drawing-wide-height, 276px), 620px);
-  }
-  .workspace[data-panel-dock="bottom"]:has(.inspector-section[open]) #drawing {
-    padding-right: 0;
-  }
-
   /* Dimensioni primarie (3 columns: diagram | Posizione 2-col | Carro) */
   #panel-geometry[open][data-panel-layout="wide"] > .section-content {
     grid-template-columns: 274px minmax(0, 1.55fr) minmax(0, 1fr);

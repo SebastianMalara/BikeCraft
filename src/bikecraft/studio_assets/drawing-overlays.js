@@ -115,7 +115,19 @@ export function bindDrawingOverlays(drawing) {
     const chrome=[...document.querySelectorAll(".inspector, .board-header, #drawing-gestures, .topbar, main > .project")]
       .map(el=>el.getBoundingClientRect()).filter(r=>visible(r) && overlap(r,viewport));
     const docked=[], placed=[];
-    for (const {box,kind,anchor} of active) {
+    for (const {box,kind,anchor,position:manual} of active) {
+      if (manual) {
+        attach(box,document.body);
+        const {width}=box.getBoundingClientRect();
+        const header=box.firstElementChild.offsetHeight+8;
+        const x=Math.min(innerWidth-56,Math.max(56-width,manual.x));
+        const y=Math.min(innerHeight-header-5,Math.max(5,manual.y));
+        box.style.left=x+"px";
+        box.style.top=y+"px";
+        occupied.push(inflate(box.getBoundingClientRect(),5));
+        placed.push(box);
+        continue;
+      }
       const onStage=kind==="card" && narrow.matches;
       // A dimension scrub owns pointer capture on a button in this box.
       if (box.querySelector("[data-dimension-gesture]")) {
@@ -186,6 +198,11 @@ export function bindDrawingOverlays(drawing) {
       if (kind==="card") entries.unshift(entry);
       else entries.push(entry);
       resize.observe(box);
+      return position => {
+        entry.position=position;
+        box.toggleAttribute("data-manual-position",Boolean(position));
+        layout();
+      };
     },
     update,
     layout,

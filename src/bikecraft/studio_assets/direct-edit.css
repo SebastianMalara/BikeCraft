@@ -6,8 +6,11 @@
   font: .78125rem/1.2 system-ui,sans-serif; pointer-events: none;
 }
 .drawing-part-card.pinned { pointer-events: auto; }
+.drawing-part-card[data-manual-position] { z-index: 39; }
+.drawing-part-card[data-manual-position]:focus-within { z-index: 59; }
 .drawing-part-card .tube-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
 .drawing-part-card .tube-heading strong { margin-inline-end: auto; overflow-wrap: anywhere; }
+.drawing-part-card.pinned .tube-heading strong { cursor: grab; touch-action: none; }
 .drawing-part-card dl { display: flex; flex-wrap: wrap; gap: 1px 8px; margin: 1px 0; }
 .drawing-part-card dl > div { max-width: 100%; overflow-wrap: anywhere; }
 .drawing-part-card :is(dt,dd) { display: inline; margin: 0; font: inherit; }
