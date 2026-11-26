@@ -308,6 +308,12 @@ export function bindPalettes({dock, reset}) {
       handle.type = "button";
       handle.className = "palette-resize";
       handle.dataset.edge = edge;
+      const horizontalEdge = /[ew]/.test(edge);
+      const verticalEdge = /[ns]/.test(edge);
+      handle.setAttribute("aria-keyshortcuts", [
+        ...(horizontalEdge ? ["ArrowLeft", "ArrowRight"] : []),
+        ...(verticalEdge ? ["ArrowUp", "ArrowDown"] : []),
+      ].join(" "));
       bindAriaLabel(handle, "panel.resize." + edge);
       handle.dataset.l10nTitle = "panel.resizeTip";
       handle.title = text("panel.resizeTip");
@@ -315,8 +321,6 @@ export function bindPalettes({dock, reset}) {
       handle.addEventListener("keydown", event => {
         const direction = arrows[event.key];
         if (!direction || handle.disabled || event.altKey || event.metaKey || event.ctrlKey) return;
-        const horizontalEdge = /[ew]/.test(edge);
-        const verticalEdge = /[ns]/.test(edge);
         if ((direction[0] && !horizontalEdge) || (direction[1] && !verticalEdge)) return;
         event.preventDefault();
         resize(panel, current(panel), edge, ...direction.map(value => value * stepFor(event)));
@@ -453,8 +457,9 @@ export function bindPalettes({dock, reset}) {
       if (event.key === "Home") {
         event.preventDefault();
         restorePosition(panel);
-      } else if (arrows[event.key] && !isPinned(panel)) {
+      } else if (arrows[event.key]) {
         event.preventDefault();
+        if (isPinned(panel)) return;
         move(panel, ...arrows[event.key].map(value => value * stepFor(event)));
         remember(panel);
         announce(panel, "panel.moved");
