@@ -223,8 +223,8 @@ async function migrate(browser, version, state, width, height) {
 async function touch(browser) {
   const page = await browser.newPage({locale:'it-IT',viewport:{width:1366,height:768},hasTouch:true,deviceScaleFactor:2});
   try {
-    await page.goto(url);
-    await page.locator('#save:enabled').waitFor({state:'attached'});
+    await observe(page.context());
+    await load(page);
     const p = panel(page,'drivetrain');
     await open(p);
     const before = await p.boundingBox();

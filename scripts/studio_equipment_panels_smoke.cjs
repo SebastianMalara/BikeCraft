@@ -54,7 +54,7 @@ async function exercise(browser, width, height) {
     const expectWide = width >= 900 && name !== 'project';
     assert.equal(layout, expectWide ? 'wide' : 'tall', name + ' layout');
     assert.ok((expectWide ? bounds.width > 420 : bounds.width <= 420) && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
-    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    assert.ok(await panel.locator(':scope > .section-content').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   }
   try {
     await page.goto(base);
