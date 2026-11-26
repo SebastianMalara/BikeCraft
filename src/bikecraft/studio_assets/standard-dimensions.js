@@ -65,8 +65,8 @@ function standardReadings(result, svg) {
   const tandem = Boolean(spec.tandem_variant);
   return [
     row("wheelbase", metrics.wheelbase, rear, front, "horizontal", 155, datumPair("horizontal","rear_axle","front_axle")),
-    row("stack", cargo ? null : g.stack, bb, head, "vertical", -115, datumPair("vertical","bb","head_top")),
-    row("reach", cargo ? null : g.reach, bb, head, "horizontal", -62, datumPair("horizontal","bb","head_top")),
+    row("stack", cargo || tandem ? null : g.stack, bb, head, "vertical", -115, datumPair("vertical","bb","head_top")),
+    row("reach", cargo || tandem ? null : g.reach, bb, head, "horizontal", -62, datumPair("horizontal","bb","head_top")),
     row("bb_drop", g.bb_drop, bb, rear, "vertical", 18, datumPair("vertical","bb","rear_axle")),
     row("front_center", g.front_center, bb, front, "horizontal", 48, datumPair("horizontal","bb","front_axle")),
     row("chainstay", tandem ? null : spec.chainstay, rear, bb, "aligned", 26, datumPair("aligned","rear_axle","bb")),
