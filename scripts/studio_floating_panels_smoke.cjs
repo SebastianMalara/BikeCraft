@@ -22,7 +22,12 @@ function same(a, b) {
 async function drawing(page) {
   return page.locator('#drawing').evaluate(el => {
     const svg = el.querySelector('svg');
-    return {rect:el.getBoundingClientRect().toJSON(), svg:svg.getBoundingClientRect().toJSON(), viewBox:svg.getAttribute('viewBox')};
+    // Focusing a part can scroll the page. Compare the drawing in document coordinates.
+    const pageBox = element => {
+      const {x,y,width,height} = element.getBoundingClientRect();
+      return {x:x+scrollX,y:y+scrollY,width,height};
+    };
+    return {rect:pageBox(el), svg:pageBox(svg), viewBox:svg.getAttribute('viewBox')};
   });
 }
 async function open(p) {
