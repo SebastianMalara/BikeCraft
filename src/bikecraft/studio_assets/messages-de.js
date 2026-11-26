@@ -3647,7 +3647,7 @@ export const german = {
   "catalog.attribution": "Quellen und Herkunft",
   "catalog.notice": "Die Kataloge enthalten Sachangaben aus öffentlichen Quellen. Namen und Marken gehören den jeweiligen Herstellern. BikeCraft ist mit ihnen nicht verbunden. Wer Rechte an einer Quelle hat, kann eine Berichtigung oder die Entfernung der betreffenden Daten beantragen.",
   "catalog.issues": "Anfrage auf GitHub stellen",
-  "online.help": "Hilfe",
+  "project.guide": "Anleitung",
   "online.privacy": "Datenschutz und lokale Daten",
   "catalog.privacyContact": "Kontakt zum Betreiber von BikeCraft Online",
   "catalog.sourcePage": "{source}, Seite {page}",

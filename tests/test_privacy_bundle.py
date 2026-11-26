@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = Path(os.environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
-SOURCE_CONFIG = ROOT / "static_demo" / "privacy-config.json"
+SOURCE_CONFIG = ROOT / "src/bikecraft/studio_assets" / "privacy-config.json"
 
 
 def load_build_module():
@@ -92,7 +92,7 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 
 
 def test_privacy_sources_cover_real_storage_keys():
-    privacy = (ROOT / "static_demo" / "privacy.js").read_text(encoding="utf-8")
+    privacy = (ROOT / "src/bikecraft/studio_assets" / "privacy.js").read_text(encoding="utf-8")
     source = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "bikecraft" / "studio_assets").glob("*.js"))
     source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
     keys = collect_source_storage_keys()
@@ -102,8 +102,8 @@ def test_privacy_sources_cover_real_storage_keys():
 
 
 def test_privacy_translations_cover_all_page_keys():
-    privacy = (ROOT / "static_demo" / "privacy.js").read_text(encoding="utf-8")
-    html = (ROOT / "static_demo" / "privacy.html").read_text(encoding="utf-8")
+    privacy = (ROOT / "src/bikecraft/studio_assets" / "privacy.js").read_text(encoding="utf-8")
+    html = (ROOT / "src/bikecraft/studio_assets" / "privacy.html").read_text(encoding="utf-8")
     html_keys = set(re.findall(r'data-i18n="([^"]+)"', html))
     for language in ("it", "en", "de", "es", "fr", "pt"):
         block = privacy.split(f"    {language}: {{", 1)[1].split("\n    },", 1)[0]
@@ -113,7 +113,7 @@ def test_privacy_translations_cover_all_page_keys():
 
 def test_privacy_assets_have_no_remote_scripts_or_styles():
     for name in ("privacy.html", "index.html"):
-        path = ROOT / "static_demo" / name if name == "privacy.html" else None
+        path = ROOT / "src/bikecraft/studio_assets" / name if name == "privacy.html" else None
         if path is None:
             continue
         text = path.read_text(encoding="utf-8")

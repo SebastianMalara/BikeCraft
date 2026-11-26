@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Benutzeranleitung · BikeCraft Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenuto">Zum Inhalt</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="brand">BikeCraft Studio</span>
+      <a href="./">Zurück zu Studio</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="toc" id="indice" aria-labelledby="toc-title">
+      <p id="toc-title">Inhalt</p>
+      <ol>
+          <li><a href="#wizard">Mit einem Beispielrad beginnen</a></li>
+          <li><a href="#interfaccia">Sich in Studio zurechtfinden</a></li>
+          <li><a href="#geometria">Ein Maß im Bedienfeld ändern</a></li>
+          <li><a href="#disegno">Direkt in der Zeichnung bearbeiten</a></li>
+          <li><a href="#viste">Streben in den Ebenenansichten prüfen</a></li>
+          <li><a href="#foderi-ribassati">Den Sitzstrebenanschluss absenken</a></li>
+          <li><a href="#ruote-a-terra">Beide Räder am Boden halten und ein Maß sperren</a></li>
+          <li><a href="#telai-speciali">Ein Tandem oder Lastenrad erstellen</a></li>
+          <li><a href="#profilo-avatar">Die Sitzposition prüfen</a></li>
+          <li><a href="#cavi">Züge und Leitungen verlegen</a></li>
+          <li><a href="#json-archivio">Arbeit speichern, wieder öffnen und wiederverwenden</a></li>
+          <li><a href="#elaborati">Zeichnungen und Dateien für die Werkstatt vorbereiten</a></li>
+          <li><a href="#edizioni">Eine Edition wählen</a></li>
+          <li><a href="#privacy">Projektdaten verwalten</a></li>
+          <li><a href="#problemi">Häufige Probleme lösen</a></li>
+          <li><a href="#glossario">Glossar</a></li>
+      </ol>
+    </nav>
+    <main id="contenuto" tabindex="-1">
+      <header class="page-header">
+        <h1>Benutzeranleitung</h1>
+        <nav class="languages" aria-label="Sprachen der Anleitung">
+          <a lang="it" hreflang="it" href="guide.html">Italiano</a>
+          <a lang="en" hreflang="en" href="guide-en.html">English</a>
+          <a lang="de" hreflang="de" href="guide-de.html" aria-current="page">Deutsch</a>
+          <a lang="es" hreflang="es" href="guide-es.html">Español</a>
+          <a lang="fr" hreflang="fr" href="guide-fr.html">Français</a>
+          <a lang="pt-PT" hreflang="pt-PT" href="guide-pt.html">Português</a>
+        </nav>
+        <p class="figure-language">Die Bildschirmfotos zeigen Studio auf Italienisch.</p>
+      </header>
+      <details class="toc-mobile">
+        <summary>Inhalt</summary>
+        <nav aria-label="Inhalt">
+          <ol>
+          <li><a href="#wizard">Mit einem Beispielrad beginnen</a></li>
+          <li><a href="#interfaccia">Sich in Studio zurechtfinden</a></li>
+          <li><a href="#geometria">Ein Maß im Bedienfeld ändern</a></li>
+          <li><a href="#disegno">Direkt in der Zeichnung bearbeiten</a></li>
+          <li><a href="#viste">Streben in den Ebenenansichten prüfen</a></li>
+          <li><a href="#foderi-ribassati">Den Sitzstrebenanschluss absenken</a></li>
+          <li><a href="#ruote-a-terra">Beide Räder am Boden halten und ein Maß sperren</a></li>
+          <li><a href="#telai-speciali">Ein Tandem oder Lastenrad erstellen</a></li>
+          <li><a href="#profilo-avatar">Die Sitzposition prüfen</a></li>
+          <li><a href="#cavi">Züge und Leitungen verlegen</a></li>
+          <li><a href="#json-archivio">Arbeit speichern, wieder öffnen und wiederverwenden</a></li>
+          <li><a href="#elaborati">Zeichnungen und Dateien für die Werkstatt vorbereiten</a></li>
+          <li><a href="#edizioni">Eine Edition wählen</a></li>
+          <li><a href="#privacy">Projektdaten verwalten</a></li>
+          <li><a href="#problemi">Häufige Probleme lösen</a></li>
+          <li><a href="#glossario">Glossar</a></li>
+          </ol>
+        </nav>
+      </details>
+      <nav class="quick-paths" aria-labelledby="paths-title">
+        <h2 id="paths-title">Schnelleinstieg</h2>
+        <ul>
+          <li><a href="#wizard">Mit einem Beispielrad beginnen</a></li>
+          <li><a href="#geometria">Ein Maß im Bedienfeld ändern</a></li>
+          <li><a href="#viste">Streben in den Ebenenansichten prüfen</a></li>
+          <li><a href="#json-archivio">Arbeit speichern, wieder öffnen und wiederverwenden</a></li>
+        </ul>
+      </nav>
+
+      <section id="wizard" aria-labelledby="wizard-title">
+        <h2 id="wizard-title">Mit einem Beispielrad beginnen</h2>
+        <p>Erstelle in wenigen Schritten einen Rahmen, den du in der Zeichnung bearbeiten kannst.</p>
+        <ol>
+          <li>Öffne Studio. Wähle in der Projektleiste <strong data-ui="bikeWizard.entry">Assistent</strong> und dann <strong data-ui="bikeWizard.use.gravel">Gravel</strong>. Fülle <strong data-ui="project.name">Projektname</strong> aus und drücke <strong data-ui="wizard.next">Weiter</strong>.</li>
+          <li>Behalte die vorgeschlagene Rahmenform bei und drücke <strong data-ui="wizard.next">Weiter</strong>. Lass die Körpermaße leer, wenn du nur am Rahmen arbeiten willst. Drücke <strong data-ui="wizard.next">Weiter</strong>, bis die Zusammenfassung erscheint.</li>
+          <li>Prüfe Einsatzzweck und Rahmenform. Drücke <strong data-ui="bikeWizard.confirm">Bestätigen und erstellen</strong>. Warte, bis die Rahmenzeichnung mit dem gewählten Namen erscheint.</li>
+          <li>Ist schon ein Projekt geöffnet, lade es vor dem Anlegen eines neuen mit <strong data-ui="project.save">JSON speichern</strong> herunter.</li>
+        </ol>
+      </section>
+
+      <section id="interfaccia" aria-labelledby="interfaccia-title">
+        <h2 id="interfaccia-title">Sich in Studio zurechtfinden</h2>
+        <p>Lerne die drei Arbeitsbereiche kennen.</p>
+        <ol>
+          <li>Die Projektleiste oben enthält die Befehle zum Erstellen, Öffnen und Speichern. Das Fragezeichen <strong data-ui="project.guide">Anleitung</strong> öffnet diese Seite in einem neuen Tab. Wechsle zum bisherigen Studio-Tab zurück, um weiterzuarbeiten.</li>
+          <li>Über der Zeichnung liegt die Leiste für 18 Bedienfelder. Öffne <strong data-ui="panel.geometry">Hauptmaße</strong> über das Dreieck mit den Teilstrichen. Bei reinen Symbolen zeigen Mauszeiger oder Tab den Namen. Du findest das Feld auch über <strong data-ui="tasks.entry">Zu einer Aufgabe</strong>.</li>
+          <li>
+            Jeder Buchstabe in der Skizze führt zum gleich markierten Feld. Schließe das kompakte Bedienfeld mit × oder Esc. Die Leiste an der Zeichnung wechselt die Ansicht.
+            <figure><img src="guide-figures/workspace.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Drei markierte Bereiche in Studio. 1 Projektleiste, 2 Bedienfelder, 3 Zeichnung und Ansichten."><figcaption>Drei markierte Bereiche in Studio. 1 Projektleiste, 2 Bedienfelder, 3 Zeichnung und Ansichten.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="geometria" aria-labelledby="geometria-title">
+        <h2 id="geometria-title">Ein Maß im Bedienfeld ändern</h2>
+        <p>Verlängere das Steuerrohr des Gravel-Rahmens um 5 mm und sieh dir die Änderung an.</p>
+        <ol>
+          <li>Öffne <strong data-ui="panel.geometry">Hauptmaße</strong>. Suche <strong data-ui="geometry.field.head_length">Steuerrohrlänge</strong> und merke dir den Buchstaben. Du kannst den Buchstaben in der Skizze auswählen, um zum Feld zu gelangen.</li>
+          <li>Addiere 5 zum Wert in Millimetern und drücke die Eingabetaste. Warte auf die neue Zeichnung und prüfe den Wert.</li>
+          <li>
+            Wird der Wert abgelehnt, lies die Meldung und versuche einen Wert näher am Ausgangswert. Mit <strong data-ui="common.undo">Rückgängig</strong> in der Leiste gehst du zurück.
+            <figure><img src="guide-figures/dimensions.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Buchstaben verbinden Skizze und Felder der Hauptmaße. Das Feld für das Steuerrohr ist fokussiert."><figcaption>Buchstaben verbinden Skizze und Felder der Hauptmaße. Das Feld für das Steuerrohr ist fokussiert.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="disegno" aria-labelledby="disegno-title">
+        <h2 id="disegno-title">Direkt in der Zeichnung bearbeiten</h2>
+        <p>Lies Maße an einem Bauteil ab, verschiebe einen Knoten oder ändere die Zahl der Rohre.</p>
+        <ol>
+          <li>
+            Klicke in <strong data-ui="common.side">Seitenansicht</strong> auf das Sitzrohr zwischen Sattel und Tretlager. Die kompakte Karte öffnet sich. Das gilt auch für montierte Komponenten. Mit der Tastatur erreichst du das Teil per Tab und öffnest die Karte mit der Eingabetaste.
+            <figure><img src="guide-figures/tube.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Ausgewähltes Sitzrohr in der Seitenansicht mit kompakter Karte und Maßen."><figcaption>Ausgewähltes Sitzrohr in der Seitenansicht mit kompakter Karte und Maßen.</figcaption></figure>
+          </li>
+          <li>Klicke in der Karte auf <strong data-ui="direct.chord">Mitte–Mitte-Länge</strong>, wenn das Feld verfügbar ist. Gib das Maß ein und drücke die Eingabetaste. In der Nähe stehen auch Abstände und Winkel zu anderen Teilen. <strong data-ui="direct.openPanel">Bedienfeld öffnen…</strong> öffnet das vollständige Bedienfeld.</li>
+          <li>
+            Lass das Sitzrohr ausgewählt. Ziehe den gestrichelt umrandeten Knoten am oberen Ende des Sitzrohrs ein Stück nach oben oder unten. Lass los, wenn die Vorschau das gewünschte Maß zeigt. Alternativ erreichst du den Knoten per Tab und bewegst ihn mit den Pfeiltasten. Umschalt rundet die Maße und Esc bricht den laufenden Zug ab.
+            <figure><img src="guide-figures/node.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Beim Ziehen des oberen Sitzrohrknotens erscheinen die Vorschauwerte neben dem Griff."><figcaption>Beim Ziehen des oberen Sitzrohrknotens erscheinen die Vorschauwerte neben dem Griff.</figcaption></figure>
+          </li>
+          <li>Verwende <strong data-ui="direct.addBend">Biegung hinzufügen</strong>, wenn das gewählte Rohr eine Biegung zulässt. Der Abschnitt zu den Strebenansichten zeigt ein Beispiel.</li>
+          <li>Öffne neben den Ansichten <strong data-ui="drawing.more">Mehr</strong> und wähle <strong data-ui="direct.addTube">Rohr hinzufügen</strong>. Markiere nacheinander beide Anschlüsse in der Zeichnung. Alternativ wähle jeden Anschluss in <strong data-ui="direct.tubeTarget">Rohr oder Knoten</strong> und drücke <strong data-ui="direct.choosePoint">Diesen Punkt verwenden</strong>. Wähle ein zusätzliches Rohr aus und nutze <strong data-ui="direct.removeTube">Rohr entfernen</strong>, um es zu entfernen.</li>
+        </ol>
+      </section>
+
+      <section id="viste" aria-labelledby="viste-title">
+        <h2 id="viste-title">Streben in den Ebenenansichten prüfen</h2>
+        <p>Betrachte den Hinterbau und passe eine Biegung an. Prüfe dabei den Platz für Reifen und Kettenblätter.</p>
+        <ol>
+          <li><strong data-ui="common.side">Seitenansicht</strong> zeigt das Fahrrad im Profil. <strong data-ui="common.rearPlan">Kettenstrebenebene</strong> zeigt die Rohre zwischen Tretlager und Hinterachse. <strong data-ui="common.seatPlan">Sitzstrebenebene</strong> zeigt die Rohre zwischen Sitzrohr und Hinterachse. Die hellen Rohre gehören zum anderen Paar.</li>
+          <li>Öffne beim Gravel-Rahmen <strong data-ui="common.rearPlan">Kettenstrebenebene</strong>. Klicke auf eine Strebe im Vordergrund und drücke in der kompakten Karte <strong data-ui="direct.addBend">Biegung hinzufügen</strong>. Bei einem Hinterbau mit Joch wechselst du über <strong data-ui="rear.configure">Hinterbau konfigurieren</strong> zu Rohrstreben.</li>
+          <li>
+            Ziehe den neuen Punkt am Bogen etwas nach außen. Unter der Zeichnung stehen Freiräume und Abwicklung für jede Seite. Deaktiviere vor dem Ziehen <strong data-ui="frame.mirrorBends">Biegungen auf die Gegenstrebe spiegeln</strong>, um nur eine Seite zu ändern. Mit <strong data-ui="direct.removeBend">Biegung entfernen</strong> löschst du eine Biegung in der Karte.
+            <figure><img src="guide-figures/bend.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Kettenstrebenebene mit ausgewählter rechter Strebe, Biegepunkt und angezeigten Freiräumen."><figcaption>Kettenstrebenebene mit ausgewählter rechter Strebe, Biegepunkt und angezeigten Freiräumen.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="foderi-ribassati" aria-labelledby="foderi-ribassati-title">
+        <h2 id="foderi-ribassati-title">Den Sitzstrebenanschluss absenken</h2>
+        <p>Bestimme, wo die Sitzstreben das Sitzrohr treffen.</p>
+        <ol>
+          <li>Öffne in <strong data-ui="common.side">Seitenansicht</strong> das Bedienfeld <strong data-ui="frame.seatStays">Sitzstreben</strong>. Beim Gravel-Rahmen ist der Anschluss bereits abgesenkt.</li>
+          <li>Ändere <strong data-ui="geometry.field.seat_stay_drop">Sitzstrebenabsenkung</strong> und drücke die Eingabetaste. Ein größerer Wert senkt den Anschluss. Prüfe in der Zeichnung, wo die Rohre zusammentreffen.</li>
+          <li>Für den Überstand des Sitzrohrs öffne <strong data-ui="panel.tubes">Rohre und Konstruktion</strong> und suche <strong data-ui="geometry.field.seat_joint_inset">Sitzrohrüberstand</strong>. Prüfe vor dem Zuschnitt den Platz für die Klemme am Werkstück.</li>
+        </ol>
+      </section>
+
+      <section id="ruote-a-terra" aria-labelledby="ruote-a-terra-title">
+        <h2 id="ruote-a-terra-title">Beide Räder am Boden halten und ein Maß sperren</h2>
+        <p>Halte ein Maß bei Änderungen am Rahmen, auch bei unterschiedlichen Raddurchmessern.</p>
+        <ol>
+          <li>Arbeite in <strong data-ui="common.side">Seitenansicht</strong>. Beide Reifen stehen auf derselben Bodenlinie. Wenn du einen Raddurchmesser änderst, kann sich der Rahmen zum Boden neigen.</li>
+          <li>Öffne <strong data-ui="panel.geometry">Hauptmaße</strong>. Schließe das Schloss neben dem Maß, das gleich bleiben soll. Ändere ein anderes Maß und prüfe das gesperrte Maß.</li>
+          <li>Wenn sich zwei Vorgaben widersprechen, entsperre das Maß, das sich ändern darf. Mit <strong data-ui="inspector.lock">Rahmen sperren</strong> schützt du den ganzen Rahmen, mit <strong data-ui="inspector.unlock">Rahmen entsperren</strong> bearbeitest du ihn weiter.</li>
+        </ol>
+      </section>
+
+      <section id="telai-speciali" aria-labelledby="telai-speciali-title">
+        <h2 id="telai-speciali-title">Ein Tandem oder Lastenrad erstellen</h2>
+        <p>Wähle einen Rahmen mit zwei Sitzplätzen, langem Heck oder vorderer Ladefläche.</p>
+        <ol>
+          <li>Öffne <strong data-ui="frame.topology">Topologie und Sonderrahmen</strong>. Wähle unter <strong data-ui="special.catalog.title">Spezialrahmen</strong> <strong data-ui="bikeWizard.use.tandem">Tandem</strong> für zwei Personen, <strong data-ui="bikeWizard.use.longtail">Longtail</strong> für ein langes Heck, <strong data-ui="cargo.family.long_john">Long John mit tiefer Ladefläche</strong> für eine tiefe Ladefläche oder <strong data-ui="cargo.family.wheel_deck">Lastenrad mit Plattform über dem Vorderrad</strong> für eine Plattform über dem Rad.</li>
+          <li>Wähle die Variante. Öffne <strong data-ui="cargo.configure">Rahmen konfigurieren…</strong>, wenn der Befehl angezeigt wird, und prüfe die Maße. Wähle <strong data-ui="special.catalog.apply">Auf Projekt anwenden</strong> und lies die Zusammenfassung vor dem Bestätigen. Sichere eine JSON-Kopie des Ausgangsprojekts, da sich Maße oder Teile ändern können.</li>
+          <li>Verwende die Maße für diese Familie und die Griffe in der Zeichnung. Beide Lastenräder mit Frontplattform sind in 2D bearbeitbar. Bei diesen Rahmen fehlen <strong data-ui="direct.addTube">Rohr hinzufügen</strong> und die 3D-Ausgabe.</li>
+        </ol>
+      </section>
+
+      <section id="profilo-avatar" aria-labelledby="profilo-avatar-title">
+        <h2 id="profilo-avatar-title">Die Sitzposition prüfen</h2>
+        <p>Bewahre Körpermaße auf und beurteile die Sitzposition auf dem Rad.</p>
+        <ol>
+          <li>Öffne <strong data-ui="panel.rider">Fahrer</strong>, fülle <strong data-ui="riderProfile.title">Fahrerprofil</strong> aus und drücke <strong data-ui="riderProfile.save">Profil speichern</strong>. Die gewünschte Haltung wird im Profil gespeichert. Die Fahrradmaße bleiben erhalten.</li>
+          <li>Montiere Sattel, Lenker und Antrieb, um die Haltung zu untersuchen. Öffne <strong data-ui="fit.rider">Avatar: Gelenkaufnahme</strong> und trage die Längen der Körpersegmente ein. Vergleiche Positionsmaße über <strong data-ui="equipment.fit">Fit-Assistent</strong>.</li>
+          <li>Wähle <strong data-ui="rider.view">Fahrer</strong> in der Ansichtsleiste, sobald die Studie verfügbar ist. Ändere die Kurbelstellung über <strong data-ui="rider.phase">Winkel der rechten Kurbel</strong>. Mit <strong data-ui="rider.save">Im Projekt speichern</strong> behältst du die Einstellungen.</li>
+        </ol>
+      </section>
+
+      <section id="cavi" aria-labelledby="cavi-title">
+        <h2 id="cavi-title">Züge und Leitungen verlegen</h2>
+        <p>Lege den Verlauf von Zügen, Hüllen und Bremsleitungen fest.</p>
+        <ol>
+          <li>Öffne <strong data-ui="equipmentPanel.accessories">Trinkflaschen und Zubehör</strong> und dann <strong data-ui="cables.routing.title">Zug- und Leitungsführung</strong>. Wähle <strong data-ui="cables.guide.add">Führung hinzufügen</strong>. Gib Rohr, Position am Rohr und Haltertyp an, etwa <strong data-ui="cables.kind.clip">Offener Clip</strong>. Drücke <strong data-ui="cables.guide.save">Führung speichern</strong>.</li>
+          <li>Wähle <strong data-ui="cables.route.add">Zugverlauf hinzufügen</strong>. Lege den ersten und letzten Punkt fest. Für eine vorhandene Halterung wähle <strong data-ui="cables.point.guideChannel">Führungskanal</strong> und die passende Führung. Füge mit <strong data-ui="cables.route.addPoint">Punkt hinzufügen</strong> die Zwischenpunkte in der Reihenfolge des Verlaufs ein.</li>
+          <li>Erstelle für einen innen liegenden Abschnitt zwei Führungen vom Typ <strong data-ui="cables.kind.port">Öffnung für interne Führung</strong> und füge sie dem Verlauf hinzu. Wähle unter <strong data-ui="cables.routing.label">Verlegung</strong> die Option <strong data-ui="cables.routing.mixed">Gemischt</strong>. Drücke <strong data-ui="cables.routing.addSpan">Innenabschnitt hinzufügen</strong> und bestimme Ein- und Austrittsöffnung. Drücke <strong data-ui="cables.route.save">Zugverlauf speichern</strong> und prüfe die Zeichnung.</li>
+        </ol>
+      </section>
+
+      <section id="json-archivio" aria-labelledby="json-archivio-title">
+        <h2 id="json-archivio-title">Arbeit speichern, wieder öffnen und wiederverwenden</h2>
+        <p>Bewahre dein Projekt als Datei auf und finde frühere Stände und oft genutzte Teile wieder.</p>
+        <ol>
+          <li>Drücke <strong data-ui="project.save">JSON speichern</strong>. Lege die .json-Datei an einem Ort ab, den du wiederfindest. Sie enthält die bearbeitbaren Maße.</li>
+          <li>Drücke <strong data-ui="project.open">JSON öffnen</strong> und wähle diese Datei. Prüfe den Namen und ein geändertes Maß. Beide Editionen können dieselbe Datei öffnen.</li>
+          <li>Öffne <strong data-ui="equipmentPanel.project">Projekt und Bibliothek</strong>. Wähle in <strong data-ui="inspector.archive">Projektarchiv</strong> den Befehl <strong data-ui="archive.save">Aktuelle Revision archivieren</strong>, um einen Stand abzulegen. Mit <strong data-ui="archive.download">JSON herunterladen</strong> speicherst du eine Kopie außerhalb des Archivs.</li>
+          <li>Öffne im selben Bedienfeld <strong data-ui="inspector.library">Bauteilbibliothek</strong>, um Teile zu speichern und wiederzuverwenden. Mit <strong data-ui="library.transfer">Bauteilbibliothek importieren oder exportieren</strong> überträgst du die Sammlung in eine andere Installation oder einen anderen Browser.</li>
+        </ol>
+      </section>
+
+      <section id="elaborati" aria-labelledby="elaborati-title">
+        <h2 id="elaborati-title">Zeichnungen und Dateien für die Werkstatt vorbereiten</h2>
+        <p>Lade eine maßstäbliche Zeichnung oder je nach Edition ein CAD-Modell herunter.</p>
+        <ol>
+          <li>Wähle die Ansicht zum Drucken. Öffne <strong data-ui="drawing.sheet">Maßstabsblatt</strong>, stelle Papier und Maßstab ein und drücke <strong data-ui="sheet.prepare">Blatt vorbereiten</strong>. Prüfe die Vorschau und wähle <strong data-ui="sheet.downloadPdf">PDF herunterladen</strong> oder <strong data-ui="sheet.downloadSvg">Blatt-SVG herunterladen</strong>. Drucke bei 100 % und miss ein bekanntes Maß auf dem Papier.</li>
+          <li><span class="edition">Nur Self-hosted</span> Öffne <strong data-ui="build.generate">3D erzeugen</strong> und wähle <strong data-ui="build.dialog.stepAction">STEP erstellen</strong>, wenn die OCP-Erweiterung installiert ist. Wenn <strong data-ui="freecad.downloadStep">STEP herunterladen</strong> erscheint, lade die Datei herunter. Der Dialog nennt die unterstützten Formen.</li>
+          <li>
+            <span class="edition">Nur Self-hosted</span> Ist SolidCraft eingerichtet, wähle <strong data-ui="build.dialog.solidcraftAction">Mit SolidCraft erzeugen</strong>. Warte auf das Ergebnis. Unter <strong data-ui="build.results">3D-Ergebnisse</strong> lädt <strong data-ui="build.native">SolidCraft-Datei</strong> die native Datei herunter. <strong data-ui="build.solidcraftWeb.open">In SolidCraft web öffnen</strong> lädt sie herunter und öffnet den Webeditor. Wähle im SolidCraft-Tab File → Open from computer und die heruntergeladene Datei. Du entscheidest, wann du sie öffnest.
+            <figure><img src="guide-figures/results.webp" width="1366" height="768" loading="lazy" decoding="async" alt="3D-Ergebnisse der Self-hosted-Edition mit Modell, Download und Öffnen in SolidCraft web."><figcaption>3D-Ergebnisse der Self-hosted-Edition mit Modell, Download und Öffnen in SolidCraft web.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="edizioni" aria-labelledby="edizioni-title">
+        <h2 id="edizioni-title">Eine Edition wählen</h2>
+        <p>Nutze dieselbe Rahmengeometrie mit den Funktionen, die du brauchst.</p>
+        <ol>
+          <li><span class="edition">Nur Online</span> Öffne Online im Browser für 2D-Entwurf, Maße und maßstäbliche Zeichnungen. Mit WebAssembly rechnet der Browser auf deinem Gerät.</li>
+          <li><span class="edition">Nur Self-hosted</span> Starte Self-hosted aus dem Archiv oder mit Docker. Du kannst in 2D arbeiten, mit den erforderlichen Programmen 3D-CAD und STEP erzeugen, Terminalbefehle (CLI) ausführen und MCP-kompatible Werkzeuge verbinden.</li>
+          <li>Lade das Projekt zum Wechseln mit <strong data-ui="project.save">JSON speichern</strong> herunter. Öffne es in der anderen Edition mit <strong data-ui="project.open">JSON öffnen</strong>.</li>
+        </ol>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Projektdaten verwalten</h2>
+        <p>Entscheide, was du speicherst und mit wem du Maße und Dateien teilst.</p>
+        <ol>
+          <li><span class="edition">Nur Online</span> Änderungen und lokale Stände bleiben im Browser. Speichere vor dem Löschen der Website-Daten eine JSON-Kopie. Unter <a href="privacy.html?lang=de">Datenschutzhinweise für Online</a> steht, was Online speichert und wie du es löschst.</li>
+          <li><span class="edition">Nur Self-hosted</span> Nutze eine Installation mit bekanntem Betreiber. Der Browser sendet Anfragen an den Studio-Server. Frage den Betreiber, wie Stände und Ergebnisse gespeichert werden. Die Anleitung und Bilder sind ohne Internet lesbar, solange der Server erreichbar ist.</li>
+          <li>Prüfe eine JSON-Datei vor der Weitergabe auf Körpermaße. Teile nur die benötigten Daten.</li>
+        </ol>
+      </section>
+
+      <section id="problemi" aria-labelledby="problemi-title">
+        <h2 id="problemi-title">Häufige Probleme lösen</h2>
+        <p>Finde ein Bauteil, mache eine Änderung rückgängig oder prüfe einen inaktiven Befehl.</p>
+        <ol>
+          <li>Fehlt ein Teil, kehre zu <strong data-ui="common.side">Seitenansicht</strong> zurück und prüfe <strong data-ui="drawing.parts">Sichtbare Teile</strong>. Verdeckt ein Bedienfeld das Teil, schließe es mit Esc und wähle das Rohr erneut.</li>
+          <li>Bewegt sich ein Maß oder Griff nicht, lies die Meldung am Feld. Prüfe die Schlösser. Mit <strong data-ui="common.undo">Rückgängig</strong> nimmst du eine bereits übernommene Änderung zurück.</li>
+          <li>Lässt sich eine JSON-Datei nicht öffnen, prüfe, ob sie aus BikeCraft stammt. Lädt die Berechnung nicht, nutze <strong data-ui="common.retry">Erneut versuchen</strong> und lade Studio neu. Speichere vorher, wenn möglich.</li>
+          <li>Fehlt <strong data-ui="build.generate">3D erzeugen</strong>, lies die Abschnitte zu Werkstattdateien und Sonderrahmen. Prüfe Edition und Rahmenfamilie.</li>
+        </ol>
+      </section>
+
+      <section id="glossario" aria-labelledby="glossario-title">
+        <h2 id="glossario-title">Glossar</h2>
+        <p>Lerne die Maße und Bauteile kennen, die in Studio vorkommen.</p>
+        <ol>
+          <li>Hinterbau. Rohre und Anschlüsse zwischen Hinterachse und Rahmen.</li>
+          <li>Ketten- und Sitzstreben. Zwei Rohrpaare zur Hinterachse. Kettenstreben beginnen am Tretlager. Sitzstreben beginnen am Sitzrohr.</li>
+          <li>Sitzrohr und Steuerrohr. Das Sitzrohr nimmt die Sattelstütze auf. Das Steuerrohr trägt die Gabel über den Steuersatz.</li>
+          <li>Reach und Stack. Waagerechter und senkrechter Abstand von der Tretlagermitte zum oberen Ende des Steuerrohrs.</li>
+          <li>Tretlagerabsenkung. Abstand der Tretlagermitte unter der Linie durch die Radachsen in der Referenzgeometrie.</li>
+          <li>Knoten, Sehne und Abwicklung. Der Knoten ist ein Anschlusspunkt. Die Sehne verbindet die Enden geradlinig. Die Abwicklung folgt auch den Bögen.</li>
+          <li>Freiraum, Joch und Ausfallende. Freiraum ist der Abstand zwischen Teilen. Das Joch verbindet die Streben am Tretlager. Das Ausfallende nimmt die Radachse auf.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

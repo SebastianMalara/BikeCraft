@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>User guide · BikeCraft Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenuto">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="brand">BikeCraft Studio</span>
+      <a href="./">Back to Studio</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="toc" id="indice" aria-labelledby="toc-title">
+      <p id="toc-title">Contents</p>
+      <ol>
+          <li><a href="#wizard">Start with a sample bike</a></li>
+          <li><a href="#interfaccia">Find your way around Studio</a></li>
+          <li><a href="#geometria">Change a dimension in a panel</a></li>
+          <li><a href="#disegno">Edit directly on the drawing</a></li>
+          <li><a href="#viste">Check stays in the plan views</a></li>
+          <li><a href="#foderi-ribassati">Lower the seatstay joint</a></li>
+          <li><a href="#ruote-a-terra">Keep both wheels on the ground and lock a dimension</a></li>
+          <li><a href="#telai-speciali">Create a tandem or cargo frame</a></li>
+          <li><a href="#profilo-avatar">Check the rider’s position</a></li>
+          <li><a href="#cavi">Lay out cables and hoses</a></li>
+          <li><a href="#json-archivio">Save, reopen and reuse your work</a></li>
+          <li><a href="#elaborati">Prepare drawings and files for the workshop</a></li>
+          <li><a href="#edizioni">Choose an edition</a></li>
+          <li><a href="#privacy">Manage project data</a></li>
+          <li><a href="#problemi">Fix common problems</a></li>
+          <li><a href="#glossario">Glossary</a></li>
+      </ol>
+    </nav>
+    <main id="contenuto" tabindex="-1">
+      <header class="page-header">
+        <h1>User guide</h1>
+        <nav class="languages" aria-label="Guide languages">
+          <a lang="it" hreflang="it" href="guide.html">Italiano</a>
+          <a lang="en" hreflang="en" href="guide-en.html" aria-current="page">English</a>
+          <a lang="de" hreflang="de" href="guide-de.html">Deutsch</a>
+          <a lang="es" hreflang="es" href="guide-es.html">Español</a>
+          <a lang="fr" hreflang="fr" href="guide-fr.html">Français</a>
+          <a lang="pt-PT" hreflang="pt-PT" href="guide-pt.html">Português</a>
+        </nav>
+        <p class="figure-language">The screenshots show Studio in Italian.</p>
+      </header>
+      <details class="toc-mobile">
+        <summary>Contents</summary>
+        <nav aria-label="Contents">
+          <ol>
+          <li><a href="#wizard">Start with a sample bike</a></li>
+          <li><a href="#interfaccia">Find your way around Studio</a></li>
+          <li><a href="#geometria">Change a dimension in a panel</a></li>
+          <li><a href="#disegno">Edit directly on the drawing</a></li>
+          <li><a href="#viste">Check stays in the plan views</a></li>
+          <li><a href="#foderi-ribassati">Lower the seatstay joint</a></li>
+          <li><a href="#ruote-a-terra">Keep both wheels on the ground and lock a dimension</a></li>
+          <li><a href="#telai-speciali">Create a tandem or cargo frame</a></li>
+          <li><a href="#profilo-avatar">Check the rider’s position</a></li>
+          <li><a href="#cavi">Lay out cables and hoses</a></li>
+          <li><a href="#json-archivio">Save, reopen and reuse your work</a></li>
+          <li><a href="#elaborati">Prepare drawings and files for the workshop</a></li>
+          <li><a href="#edizioni">Choose an edition</a></li>
+          <li><a href="#privacy">Manage project data</a></li>
+          <li><a href="#problemi">Fix common problems</a></li>
+          <li><a href="#glossario">Glossary</a></li>
+          </ol>
+        </nav>
+      </details>
+      <nav class="quick-paths" aria-labelledby="paths-title">
+        <h2 id="paths-title">Quick paths</h2>
+        <ul>
+          <li><a href="#wizard">Start with a sample bike</a></li>
+          <li><a href="#geometria">Change a dimension in a panel</a></li>
+          <li><a href="#viste">Check stays in the plan views</a></li>
+          <li><a href="#json-archivio">Save, reopen and reuse your work</a></li>
+        </ul>
+      </nav>
+
+      <section id="wizard" aria-labelledby="wizard-title">
+        <h2 id="wizard-title">Start with a sample bike</h2>
+        <p>Create a frame you can edit on the drawing in a few steps.</p>
+        <ol>
+          <li>Open Studio. In the project bar, choose <strong data-ui="bikeWizard.entry">Wizard</strong>, then <strong data-ui="bikeWizard.use.gravel">Gravel</strong>. Fill in <strong data-ui="project.name">Project name</strong> and press <strong data-ui="wizard.next">Next</strong>.</li>
+          <li>Keep the suggested topology and press <strong data-ui="wizard.next">Next</strong>. Leave the rider measurements blank if you only want to work on the frame. Press <strong data-ui="wizard.next">Next</strong> until you reach the review.</li>
+          <li>Check the bike use and topology. Press <strong data-ui="bikeWizard.confirm">Confirm and create</strong>. Wait for the frame drawing to appear with the name you chose.</li>
+          <li>If you have a project open, download it with <strong data-ui="project.save">Save JSON</strong> before creating a new one.</li>
+        </ol>
+      </section>
+
+      <section id="interfaccia" aria-labelledby="interfaccia-title">
+        <h2 id="interfaccia-title">Find your way around Studio</h2>
+        <p>Get to know the three areas you use when designing.</p>
+        <ol>
+          <li>The project bar at the top has the commands for creating, opening and saving. The ? labelled <strong data-ui="project.guide">Guide</strong> opens this page in a new tab. To return to the project, switch back to the Studio tab.</li>
+          <li>The 18 panels open from the strip above the drawing. Open <strong data-ui="panel.geometry">Primary dimensions</strong> using the triangle ruler icon. If you see only icons, hover or use Tab to read their names. You can also open <strong data-ui="tasks.entry">Go to a task</strong> and find the panel there.</li>
+          <li>
+            In the compact panel, each letter in the diagram leads to the field with the same letter. Close the panel with × or Esc when you finish. Use the view bar by the drawing to change the view.
+            <figure><img src="guide-figures/workspace.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Studio with three areas marked. 1 project bar, 2 panel strip, 3 drawing and view controls."><figcaption>Studio with three areas marked. 1 project bar, 2 panel strip, 3 drawing and view controls.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="geometria" aria-labelledby="geometria-title">
+        <h2 id="geometria-title">Change a dimension in a panel</h2>
+        <p>Lengthen the Gravel head tube by 5 mm and see the frame update.</p>
+        <ol>
+          <li>Open <strong data-ui="panel.geometry">Primary dimensions</strong>. Find <strong data-ui="geometry.field.head_length">Head tube length</strong> and look at its letter. You can also select the letter in the diagram to reach the field.</li>
+          <li>Add 5 to the value in millimetres and press Enter. Wait for the drawing to update and check the field again.</li>
+          <li>
+            If Studio rejects the value, read the message and try a value closer to the original. To go back, use <strong data-ui="common.undo">Undo</strong> in the panel strip.
+            <figure><img src="guide-figures/dimensions.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Letters in Primary dimensions connect the diagram and fields. The head tube field has focus."><figcaption>Letters in Primary dimensions connect the diagram and fields. The head tube field has focus.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="disegno" aria-labelledby="disegno-title">
+        <h2 id="disegno-title">Edit directly on the drawing</h2>
+        <p>Read dimensions beside a part, move a joint or change the number of tubes.</p>
+        <ol>
+          <li>
+            In <strong data-ui="common.side">Side view</strong>, click the seat tube between the saddle and the bottom bracket. The compact card opens. You can do the same with a mounted component. From the keyboard, reach the part with Tab and press Enter.
+            <figure><img src="guide-figures/tube.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Seat tube selected in side view, with a compact card and dimensions beside the tube."><figcaption>Seat tube selected in side view, with a compact card and dimensions beside the tube.</figcaption></figure>
+          </li>
+          <li>On the tube card, click <strong data-ui="direct.chord">Centre-to-centre length</strong> to set a length when the field is available. Enter the dimension and press Enter. The nearby dimensions also show gaps and angles to other parts. <strong data-ui="direct.openPanel">Open panel…</strong> takes you to the full panel.</li>
+          <li>
+            Keep the seat tube selected. Grab the dashed joint at the top of the seat tube, and move it slightly up or down. Release when the preview shows the dimension you want. You can also reach the joint with Tab and use the arrow keys. Shift snaps dimensions and Esc cancels a drag in progress.
+            <figure><img src="guide-figures/node.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Dragging the upper seat tube joint. Preview dimensions appear next to the handle."><figcaption>Dragging the upper seat tube joint. Preview dimensions appear next to the handle.</figcaption></figure>
+          </li>
+          <li>Use <strong data-ui="direct.addBend">Add bend</strong> to bend the selected tube when available. To try it on a stay, follow the steps in the section on plan views.</li>
+          <li>To add a brace, open <strong data-ui="drawing.more">More</strong> by the views and choose <strong data-ui="direct.addTube">Add tube</strong>. Pick the first attachment on the drawing and then the second. You can also pick from <strong data-ui="direct.tubeTarget">Tube or node</strong> and press <strong data-ui="direct.choosePoint">Use this point</strong> for each attachment. To remove an added tube, select it and choose <strong data-ui="direct.removeTube">Delete tube</strong> in its card.</li>
+        </ol>
+      </section>
+
+      <section id="viste" aria-labelledby="viste-title">
+        <h2 id="viste-title">Check stays in the plan views</h2>
+        <p>Isolate the rear triangle and adjust a bend while checking tyre and chainring clearance.</p>
+        <ol>
+          <li>Use <strong data-ui="common.side">Side view</strong> for the bike’s profile. Switch to <strong data-ui="common.rearPlan">Chainstay plane</strong> to see the tubes between the bottom bracket and rear axle. Use <strong data-ui="common.seatPlan">Seatstay plane</strong> for the tubes between the seat tube and rear axle. Lighter tubes belong to the other pair.</li>
+          <li>To try this on the Gravel frame, open <strong data-ui="common.rearPlan">Chainstay plane</strong>. Click one of the stays in the foreground. In the compact card, press <strong data-ui="direct.addBend">Add bend</strong>. If the rear triangle uses a yoke, open <strong data-ui="rear.configure">Configure rear triangle</strong> to switch to tubular stays.</li>
+          <li>
+            Grab the new point on the curve and move it slightly outwards. Read the clearances and developed length for each side below the drawing. To edit one side only, turn off <strong data-ui="frame.mirrorBends">Mirror bends to the opposite stay</strong> before dragging. Use <strong data-ui="direct.removeBend">Remove bend</strong> in the card to delete a curve.
+            <figure><img src="guide-figures/bend.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Chainstay plan with the right stay selected, a bend point and clearance readings."><figcaption>Chainstay plan with the right stay selected, a bend point and clearance readings.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="foderi-ribassati" aria-labelledby="foderi-ribassati-title">
+        <h2 id="foderi-ribassati-title">Lower the seatstay joint</h2>
+        <p>Choose where the seatstays meet the seat tube.</p>
+        <ol>
+          <li>In <strong data-ui="common.side">Side view</strong>, open <strong data-ui="frame.seatStays">Seatstays</strong>. The Gravel frame already has a lowered joint.</li>
+          <li>Change <strong data-ui="geometry.field.seat_stay_drop">Seatstay drop</strong> and press Enter. A larger value moves the joint lower. Check where the tubes meet on the drawing.</li>
+          <li>To change the seat tube extension, open <strong data-ui="panel.tubes">Tubes and construction</strong> and find <strong data-ui="geometry.field.seat_joint_inset">Seat tube extension</strong>. Check the space for the clamp on the actual part before cutting.</li>
+        </ol>
+      </section>
+
+      <section id="ruote-a-terra" aria-labelledby="ruote-a-terra-title">
+        <h2 id="ruote-a-terra-title">Keep both wheels on the ground and lock a dimension</h2>
+        <p>Hold a dimension as the frame changes, even with different wheel diameters.</p>
+        <ol>
+          <li>Work in <strong data-ui="common.side">Side view</strong>. Both tyres rest on the same line. If you change one wheel diameter, the frame can pitch relative to the ground.</li>
+          <li>Open <strong data-ui="panel.geometry">Primary dimensions</strong>. Use the padlock beside the dimension you want to keep. Change another dimension and check the locked value.</li>
+          <li>If two constraints conflict, unlock the dimension that may change. Use <strong data-ui="inspector.lock">Lock frame</strong> to protect the whole frame and <strong data-ui="inspector.unlock">Unlock frame</strong> to resume editing.</li>
+        </ol>
+      </section>
+
+      <section id="telai-speciali" aria-labelledby="telai-speciali-title">
+        <h2 id="telai-speciali-title">Create a tandem or cargo frame</h2>
+        <p>Choose a starting frame with two riders, a long rear deck or a front platform.</p>
+        <ol>
+          <li>Open <strong data-ui="frame.topology">Topology and special frames</strong>. Under <strong data-ui="special.catalog.title">Special frames</strong>, choose <strong data-ui="bikeWizard.use.tandem">Tandem</strong> for two riders, <strong data-ui="bikeWizard.use.longtail">Longtail</strong> for a long rear deck, <strong data-ui="cargo.family.long_john">Low-bed long john</strong> for a low platform or <strong data-ui="cargo.family.wheel_deck">Over-wheel platform cargo</strong> for a platform above the wheel.</li>
+          <li>Choose the variant. If you see <strong data-ui="cargo.configure">Set up frame…</strong>, open it and check the dimensions. Choose <strong data-ui="special.catalog.apply">Apply to project</strong> and read the summary before confirming. Keep a JSON copy of the original because dimensions or parts can change.</li>
+          <li>Use the dimensions for that frame family and the handles on the drawing. You can work in 2D on both front-loading cargo frames. On these frames <strong data-ui="direct.addTube">Add tube</strong> and 3D output are unavailable.</li>
+        </ol>
+      </section>
+
+      <section id="profilo-avatar" aria-labelledby="profilo-avatar-title">
+        <h2 id="profilo-avatar-title">Check the rider’s position</h2>
+        <p>Keep the rider’s measurements and compare a position on the bike.</p>
+        <ol>
+          <li>Open <strong data-ui="panel.rider">Rider</strong>, fill in <strong data-ui="riderProfile.title">Rider profile</strong> and press <strong data-ui="riderProfile.save">Save profile</strong>. The posture preference is recorded in the profile. The bike keeps its dimensions.</li>
+          <li>To study the position, fit a saddle, handlebars and drivetrain. Open <strong data-ui="fit.rider">Avatar: joint survey</strong> and enter the rider’s segment lengths. Use <strong data-ui="equipment.fit">Fit assistant</strong> to compare position dimensions.</li>
+          <li>Use <strong data-ui="rider.view">Rider</strong> in the view bar to inspect pedalling when the study is available. Change the phase with <strong data-ui="rider.phase">Right crank phase</strong> and use <strong data-ui="rider.save">Save to project</strong> to keep the settings.</li>
+        </ol>
+      </section>
+
+      <section id="cavi" aria-labelledby="cavi-title">
+        <h2 id="cavi-title">Lay out cables and hoses</h2>
+        <p>Mark where cables, housings and brake hoses run.</p>
+        <ol>
+          <li>Open <strong data-ui="equipmentPanel.accessories">Bottles and accessories</strong>, then <strong data-ui="cables.routing.title">Cable and hose routing</strong>. Choose <strong data-ui="cables.guide.add">Add guide</strong>. Set the tube, position along it and type of fitting, for example <strong data-ui="cables.kind.clip">Open clip</strong>. Press <strong data-ui="cables.guide.save">Save guide</strong>.</li>
+          <li>Choose <strong data-ui="cables.route.add">Add route</strong>. Set the first and last points. To use an existing fitting, choose <strong data-ui="cables.point.guideChannel">Guide channel</strong> and select the guide. Use <strong data-ui="cables.route.addPoint">Add point</strong> to insert the intermediate points in route order.</li>
+          <li>For an internal section, first create two guides of the type <strong data-ui="cables.kind.port">Internal port</strong> and add them to the route. In <strong data-ui="cables.routing.label">Routing</strong> choose <strong data-ui="cables.routing.mixed">Mixed</strong>. Press <strong data-ui="cables.routing.addSpan">Add internal section</strong> and set the entry and exit ports. Press <strong data-ui="cables.route.save">Save route</strong> and check the drawing.</li>
+        </ol>
+      </section>
+
+      <section id="json-archivio" aria-labelledby="json-archivio-title">
+        <h2 id="json-archivio-title">Save, reopen and reuse your work</h2>
+        <p>Keep the project in a file and find revisions and parts you use often.</p>
+        <ol>
+          <li>Press <strong data-ui="project.save">Save JSON</strong>. Keep the .json file somewhere you can find it. It contains the editable dimensions for the project.</li>
+          <li>Press <strong data-ui="project.open">Open JSON</strong> and choose that file. Check the name and one of the dimensions you changed. The same file opens in either edition.</li>
+          <li>Open <strong data-ui="equipmentPanel.project">Project and library</strong>. In <strong data-ui="inspector.archive">Project archive</strong>, choose <strong data-ui="archive.save">Archive current revision</strong> to keep a revision. Use <strong data-ui="archive.download">Download JSON</strong> to keep a copy outside the archive.</li>
+          <li>In the same panel, open <strong data-ui="inspector.library">Parts library</strong> to keep and reuse parts. Use <strong data-ui="library.transfer">Import or export library</strong> to move the collection to another installation or browser.</li>
+        </ol>
+      </section>
+
+      <section id="elaborati" aria-labelledby="elaborati-title">
+        <h2 id="elaborati-title">Prepare drawings and files for the workshop</h2>
+        <p>Download a scale drawing or a CAD model, depending on your edition.</p>
+        <ol>
+          <li>Choose the view you want to print. Open <strong data-ui="drawing.sheet">Scaled drawing sheet</strong>, set the paper and scale, then press <strong data-ui="sheet.prepare">Prepare sheet</strong>. Check the preview and use <strong data-ui="sheet.downloadPdf">Download PDF</strong> or <strong data-ui="sheet.downloadSvg">Download sheet SVG</strong>. To preserve the scale, print at 100% and measure a known dimension on paper.</li>
+          <li><span class="edition">Self-hosted only</span> Open <strong data-ui="build.generate">Generate 3D</strong> and choose <strong data-ui="build.dialog.stepAction">Create STEP</strong> if the OCP add-on is installed. When <strong data-ui="freecad.downloadStep">Download STEP</strong> appears, download the file. The generation dialog lists the supported shapes.</li>
+          <li>
+            <span class="edition">Self-hosted only</span> With SolidCraft configured, choose <strong data-ui="build.dialog.solidcraftAction">Generate with SolidCraft</strong>. Wait for it to finish. In <strong data-ui="build.results">3D results</strong>, use <strong data-ui="build.native">SolidCraft file</strong> for the native file or <strong data-ui="build.solidcraftWeb.open">Open in SolidCraft web</strong> to download it and open the web editor. In the new SolidCraft tab, choose File → Open from computer and select the file you downloaded. You decide when to open the file.
+            <figure><img src="guide-figures/results.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Self-hosted 3D results with the model and the commands to download the native file or open it in SolidCraft web."><figcaption>Self-hosted 3D results with the model and the commands to download the native file or open it in SolidCraft web.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="edizioni" aria-labelledby="edizioni-title">
+        <h2 id="edizioni-title">Choose an edition</h2>
+        <p>Use the same geometry in Studio with the features you need.</p>
+        <ol>
+          <li><span class="edition">Online only</span> Open Online in a browser to design in 2D, review dimensions and prepare scale drawings. WebAssembly lets the browser do the calculations on your device.</li>
+          <li><span class="edition">Self-hosted only</span> Run a Self-hosted installation from an archive or Docker. You can use Studio in 2D, generate 3D CAD and STEP with the required programs, run terminal commands (CLI), or connect MCP-compatible tools.</li>
+          <li>To move between editions, download the project with <strong data-ui="project.save">Save JSON</strong>. Open it using <strong data-ui="project.open">Open JSON</strong> in the other edition.</li>
+        </ol>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Manage project data</h2>
+        <p>Choose what to keep and who can see your measurements and files.</p>
+        <ol>
+          <li><span class="edition">Online only</span> Edits and local revisions stay in the browser. Save a JSON copy before clearing site data. See <a href="privacy.html?lang=en">Online privacy notice</a> for the data Online keeps and how to clear it.</li>
+          <li><span class="edition">Self-hosted only</span> Use an installation whose operator you know. The browser sends requests to the server hosting Studio. Ask the operator how revisions and results are stored. The guide and figures are readable without Internet access while the server is reachable.</li>
+          <li>Before handing over a JSON file, check it for rider measurements. Share only the data needed.</li>
+        </ol>
+      </section>
+
+      <section id="problemi" aria-labelledby="problemi-title">
+        <h2 id="problemi-title">Fix common problems</h2>
+        <p>Find a part, undo a change or find out why a command is unavailable.</p>
+        <ol>
+          <li>If a part is missing from the drawing, return to <strong data-ui="common.side">Side view</strong> and check <strong data-ui="drawing.parts">Visible parts</strong>. If a panel covers the part, close it with Esc and select the tube again.</li>
+          <li>If a dimension or handle cannot move, read the message by the field. Check the padlocks. Use <strong data-ui="common.undo">Undo</strong> to undo a change you already applied.</li>
+          <li>If a JSON file will not open, check that BikeCraft saved it. If the calculation engine fails to load, use <strong data-ui="common.retry">Retry</strong> and reload Studio. Save your work first if you can.</li>
+          <li>If <strong data-ui="build.generate">Generate 3D</strong> is missing, check your edition and frame family in the workshop and special-frame sections.</li>
+        </ol>
+      </section>
+
+      <section id="glossario" aria-labelledby="glossario-title">
+        <h2 id="glossario-title">Glossary</h2>
+        <p>Recognise the measurements and parts you will encounter in Studio.</p>
+        <ol>
+          <li>Rear triangle. The tubes and attachments that connect the rear axle to the frame.</li>
+          <li>Chainstays and seatstays. The two pairs of tubes reaching the rear axle. The chainstays start at the bottom bracket. The seatstays start at the seat tube.</li>
+          <li>Seat tube and head tube. The seat tube holds the seatpost. The head tube supports the fork through the headset.</li>
+          <li>Reach and stack. Horizontal and vertical distances from the centre of the bottom bracket to the top of the head tube.</li>
+          <li>BB drop. The distance the bottom bracket centre sits below the line through the wheel axles in the reference geometry.</li>
+          <li>Joint, chord and developed length. A joint is an attachment point. The chord connects the ends in a straight line. Developed length follows the path through the curves.</li>
+          <li>Clearance, yoke and dropout. Clearance is the free space between parts. The yoke joins the stays near the bottom bracket. The dropout holds the wheel axle.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

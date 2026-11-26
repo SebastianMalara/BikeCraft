@@ -31,6 +31,25 @@ from .project_archive import ArchiveNotFound, ArchiveUnavailable, ProjectArchive
 
 
 ASSETS = {
+    "/guide.html": ("guide.html", "text/html; charset=utf-8"),
+    "/guide-en.html": ("guide-en.html", "text/html; charset=utf-8"),
+    "/guide-de.html": ("guide-de.html", "text/html; charset=utf-8"),
+    "/guide-es.html": ("guide-es.html", "text/html; charset=utf-8"),
+    "/guide-fr.html": ("guide-fr.html", "text/html; charset=utf-8"),
+    "/guide-pt.html": ("guide-pt.html", "text/html; charset=utf-8"),
+    "/guide.css": ("guide.css", "text/css; charset=utf-8"),
+    "/guide.js": ("guide.js", "text/javascript; charset=utf-8"),
+    "/guide-figures/workspace.webp": ("guide-figures/workspace.webp", "image/webp"),
+    "/guide-figures/dimensions.webp": ("guide-figures/dimensions.webp", "image/webp"),
+    "/guide-figures/tube.webp": ("guide-figures/tube.webp", "image/webp"),
+    "/guide-figures/node.webp": ("guide-figures/node.webp", "image/webp"),
+    "/guide-figures/bend.webp": ("guide-figures/bend.webp", "image/webp"),
+    "/guide-figures/results.webp": ("guide-figures/results.webp", "image/webp"),
+    "/privacy.html": ("privacy.html", "text/html; charset=utf-8"),
+    "/privacy.css": ("privacy.css", "text/css; charset=utf-8"),
+    "/privacy.js": ("privacy.js", "text/javascript; charset=utf-8"),
+    "/privacy-config.json": ("privacy-config.json", "application/json"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
     # Panel definitions and six-language catalog fragments shared by both editions.
     "/panels/catalogs.js": ("panels/catalogs.js", "text/javascript; charset=utf-8"),
     "/panels/accessories.js": ("panels/accessories.js", "text/javascript; charset=utf-8"),

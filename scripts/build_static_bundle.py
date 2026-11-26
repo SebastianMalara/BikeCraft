@@ -48,9 +48,7 @@ CONFIG_FORMAT = "bikecraft-static-demo-v1"
 STATIC_TOKEN = "static-demo-no-server"
 FORBIDDEN = ("/private/tmp", "/Users/", "/Volumes/", "BIKECRAFT_CORE_BINARY", "BIKECRAFT_WASM_BINDGEN")
 COMPILED = ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm")
-PRIVACY_FILES = ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json")
 GUIDE_LANGUAGES = ("it", "en", "de", "es", "fr", "pt")
-GUIDE_FILES = ("guide.html", "guide.css", "guide.js", *(f"guide-{lang}.html" for lang in GUIDE_LANGUAGES if lang != "it"))
 GUIDE_META = {"page": "guide.html", "language": "it", "languages": list(GUIDE_LANGUAGES), "privacy_page": "privacy.html"}
 EDITION = "online"
 VERSION_FORMAT = "bikecraft-online-version-v1"
@@ -206,7 +204,7 @@ def _defined(value) -> bool:
 
 
 def load_privacy_config(source: Path, path: str | None = None) -> tuple[dict, dict]:
-    config_path = Path(path).resolve() if path else source / "static_demo" / "privacy-config.json"
+    config_path = Path(path).resolve() if path else source / "src/bikecraft/studio_assets/privacy-config.json"
     try:
         config = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -378,13 +376,10 @@ def rewrite_index(source_index: str, build: str = "unstamped") -> str:
         raise BuildError("index.html must contain exactly one topbar-tools closing block")
     result = result.replace(
         tools_end,
-        '      <a class="static-demo-help-link" href="guide.html" data-l10n="online.help">Aiuto</a>\n'
         '      <a class="static-demo-privacy-link" href="privacy.html" data-l10n="online.privacy">Privacy e dati locali</a>\n'
         + tools_end,
         1,
     )
-    if result.count("static-demo-help-link") != 1:
-        raise BuildError("Generated index.html must contain exactly one guide link")
     if result.count("static-demo-privacy-link") != 1:
         raise BuildError("Generated index.html must contain exactly one privacy link")
     return result
@@ -613,10 +608,7 @@ def build(args: argparse.Namespace) -> Path:
             shutil.copyfile(source / "static_demo" / name, temp / name)
         shutil.copyfile(source / "static_demo" / "demo.css", temp / "static-demo.css")
         shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
-        for name in PRIVACY_FILES:
-            shutil.copyfile(source / "static_demo" / name, temp / name)
-        for name in (*GUIDE_FILES, "404.html", "favicon.svg"):
-            shutil.copyfile(source / "static_demo" / name, temp / name)
+        shutil.copyfile(source / "static_demo" / "404.html", temp / "404.html")
         if args.privacy_config:
             shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")
         (temp / "_headers").write_text(headers_file(), encoding="utf-8")

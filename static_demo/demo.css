@@ -1,4 +1,4 @@
-/* BikeCraft online: chrome added around the unchanged Studio. Which Studio
+/* BikeCraft online: chrome added around Studio. Which Studio
    controls exist in this edition is decided by the host capabilities in the
    bootstrap (see studio.css, [data-host-*]), not here. */
 .static-demo-banner {
@@ -19,8 +19,7 @@
   text-transform: uppercase;
 }
 
-.topbar-tools .static-demo-privacy-link,
-.topbar-tools .static-demo-help-link {
+.topbar-tools .static-demo-privacy-link {
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
@@ -33,21 +32,18 @@
   white-space: nowrap;
 }
 
-.topbar-tools .static-demo-privacy-link:hover,
-.topbar-tools .static-demo-help-link:hover {
+.topbar-tools .static-demo-privacy-link:hover {
   border-color: #3a4d6b;
   background: #1b2a42;
 }
 
-.topbar-tools .static-demo-privacy-link:focus-visible,
-.topbar-tools .static-demo-help-link:focus-visible {
+.topbar-tools .static-demo-privacy-link:focus-visible {
   outline: 2px solid var(--signal, #8fb0ff);
   outline-offset: 2px;
 }
 
 @media (max-width: 520px) {
-  .topbar-tools .static-demo-privacy-link,
-  .topbar-tools .static-demo-help-link {
+  .topbar-tools .static-demo-privacy-link {
     padding-inline: 7px;
     font-size: 0.78rem;
   }

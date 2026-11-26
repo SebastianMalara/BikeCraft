@@ -946,18 +946,7 @@
     pt: ["O cálculo e os projetos ficam neste navegador: guarde o JSON para os conservar. Para 3D e CAD, abra o JSON na edição auto-hospedada. Gere o quadro e escolha «Abrir no SolidCraft web».", "Privacidade e dados locais", "Fechar esta nota"],
   };
 
-  function installGuideLink() {
-    const link = document.querySelector(".static-demo-help-link");
-    function update() {
-      const lang = language();
-      link.setAttribute("href", lang === "it" ? "guide.html" : `guide-${lang}.html`);
-    }
-    update();
-    new MutationObserver(update).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
-  }
-
   function installBanner() {
-    installGuideLink();
     const catalogContact = document.getElementById("catalog-privacy-contact");
     catalogContact.href = new URL("privacy.html#controller", document.baseURI).href;
     catalogContact.parentElement.hidden = false;

@@ -1221,6 +1221,23 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .project-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
 .project-heading h1 { margin: 0; }
 .project-heading #project-state { margin: 0; }
+#project-guide {
+  display: inline-grid; place-items: center; flex: none;
+  inline-size: 32px; block-size: 32px; padding: 0;
+  border-color: var(--accent); color: var(--accent-strong);
+  font-size: 18px; font-weight: 750; text-decoration: none;
+}
+@media (max-width: 540px) {
+  .project {
+    display: grid;
+    grid-template: "heading guide" auto "feedback guide" auto "actions actions" auto / minmax(0, 1fr) 44px;
+    gap: 4px 8px;
+  }
+  .project-heading { grid-area: heading; }
+  .project > .project-feedback { grid-area: feedback; }
+  .project > .actions { grid-area: actions; }
+  #project-guide { grid-area: guide; inline-size: 44px; block-size: 44px; }
+}
 .project > .project-feedback { flex: 1 1 180px; margin: 0; gap: 4px; min-width: 0; }
 .project > .project-feedback #status {
   flex-basis: auto; margin: 0; min-width: 0; padding-block: 3px;

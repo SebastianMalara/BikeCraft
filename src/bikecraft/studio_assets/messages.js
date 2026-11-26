@@ -3650,7 +3650,7 @@ export const messages = {
   "catalog.attribution": {"it": "Fonti e attribuzione", "en": "Sources and attribution"},
   "catalog.notice": {"it": "I cataloghi riportano dati di fatto raccolti da fonti pubbliche. I nomi e i marchi appartengono ai rispettivi produttori. BikeCraft non è affiliato a loro. Chi detiene i diritti su una fonte può chiedere una correzione o la rimozione dei dati.", "en": "The catalogs contain facts collected from public sources. Names and trademarks belong to their respective manufacturers. BikeCraft is not affiliated with them. Rights holders can request a correction or the removal of data from their source."},
   "catalog.issues": {"it": "Apri una segnalazione su GitHub", "en": "Open an issue on GitHub"},
-  "online.help": {"it": "Aiuto", "en": "Help"},
+  "project.guide": {"it": "Guida", "en": "Guide"},
   "online.privacy": {"it": "Privacy e dati locali", "en": "Privacy and local data"},
   "catalog.privacyContact": {"it": "Contatta il titolare di BikeCraft Online", "en": "Contact the BikeCraft Online publisher"},
   "catalog.sourcePage": {"it": "{source}, pagina {page}", "en": "{source}, page {page}"},

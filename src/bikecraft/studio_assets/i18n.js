@@ -68,6 +68,8 @@ export function localizedOption(id, value, values) {
 export function setLanguage(next) {
   language = supportedLanguages.includes(next) ? next : "it";
   document.documentElement.lang = localeTag(language);
+  const guide = document.getElementById("project-guide");
+  if (guide) guide.setAttribute("href", language === "it" ? "guide.html" : `guide-${language}.html`);
   for (const node of document.querySelectorAll("[data-l10n], " + attributes.map(([binding]) => "[" + binding + "]").join(", "))) {
     translateNode(node);
   }

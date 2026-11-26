@@ -182,7 +182,7 @@ Fatta una volta, il 16 novembre 2026, per il primo rilascio:
    Il token sta in un file privato della macchina che pubblica, mai nel
    repository o in una chat.
 
-**Privacy.** Non è un passo di sblocco. `static_demo/privacy-config.json` ha
+**Privacy.** Non è un passo di sblocco. `src/bikecraft/studio_assets/privacy-config.json` ha
 `policy.status: "draft"` e i campi del titolare e dell'hosting a `null`; la
 pagina pubblicata lo dichiara come informativa provvisoria e mostra «Da
 definire» senza inventare nulla. Il requisito esistente del progetto riguarda

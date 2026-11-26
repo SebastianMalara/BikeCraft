@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Guia do utilizador · BikeCraft Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#contenuto">Ir para o conteúdo</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="brand">BikeCraft Studio</span>
+      <a href="./">Voltar ao Studio</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="toc" id="indice" aria-labelledby="toc-title">
+      <p id="toc-title">Índice</p>
+      <ol>
+          <li><a href="#wizard">Começar com uma bicicleta de exemplo</a></li>
+          <li><a href="#interfaccia">Orientar-se no Studio</a></li>
+          <li><a href="#geometria">Alterar uma medida no painel</a></li>
+          <li><a href="#disegno">Alterar diretamente no desenho</a></li>
+          <li><a href="#viste">Verificar as escoras nas vistas em plano</a></li>
+          <li><a href="#foderi-ribassati">Baixar a união das escoras superiores</a></li>
+          <li><a href="#ruote-a-terra">Manter as rodas no chão e bloquear uma cota</a></li>
+          <li><a href="#telai-speciali">Criar um tandem ou uma bicicleta de carga</a></li>
+          <li><a href="#profilo-avatar">Ver a posição do ciclista</a></li>
+          <li><a href="#cavi">Traçar o percurso dos cabos</a></li>
+          <li><a href="#json-archivio">Guardar, reabrir e reutilizar o trabalho</a></li>
+          <li><a href="#elaborati">Preparar desenhos e ficheiros para a oficina</a></li>
+          <li><a href="#edizioni">Escolher uma edição</a></li>
+          <li><a href="#privacy">Gerir os dados do projeto</a></li>
+          <li><a href="#problemi">Resolver problemas comuns</a></li>
+          <li><a href="#glossario">Glossário</a></li>
+      </ol>
+    </nav>
+    <main id="contenuto" tabindex="-1">
+      <header class="page-header">
+        <h1>Guia do utilizador</h1>
+        <nav class="languages" aria-label="Idiomas do guia">
+          <a lang="it" hreflang="it" href="guide.html">Italiano</a>
+          <a lang="en" hreflang="en" href="guide-en.html">English</a>
+          <a lang="de" hreflang="de" href="guide-de.html">Deutsch</a>
+          <a lang="es" hreflang="es" href="guide-es.html">Español</a>
+          <a lang="fr" hreflang="fr" href="guide-fr.html">Français</a>
+          <a lang="pt-PT" hreflang="pt-PT" href="guide-pt.html" aria-current="page">Português</a>
+        </nav>
+        <p class="figure-language">As capturas mostram o Studio em italiano.</p>
+      </header>
+      <details class="toc-mobile">
+        <summary>Índice</summary>
+        <nav aria-label="Índice">
+          <ol>
+          <li><a href="#wizard">Começar com uma bicicleta de exemplo</a></li>
+          <li><a href="#interfaccia">Orientar-se no Studio</a></li>
+          <li><a href="#geometria">Alterar uma medida no painel</a></li>
+          <li><a href="#disegno">Alterar diretamente no desenho</a></li>
+          <li><a href="#viste">Verificar as escoras nas vistas em plano</a></li>
+          <li><a href="#foderi-ribassati">Baixar a união das escoras superiores</a></li>
+          <li><a href="#ruote-a-terra">Manter as rodas no chão e bloquear uma cota</a></li>
+          <li><a href="#telai-speciali">Criar um tandem ou uma bicicleta de carga</a></li>
+          <li><a href="#profilo-avatar">Ver a posição do ciclista</a></li>
+          <li><a href="#cavi">Traçar o percurso dos cabos</a></li>
+          <li><a href="#json-archivio">Guardar, reabrir e reutilizar o trabalho</a></li>
+          <li><a href="#elaborati">Preparar desenhos e ficheiros para a oficina</a></li>
+          <li><a href="#edizioni">Escolher uma edição</a></li>
+          <li><a href="#privacy">Gerir os dados do projeto</a></li>
+          <li><a href="#problemi">Resolver problemas comuns</a></li>
+          <li><a href="#glossario">Glossário</a></li>
+          </ol>
+        </nav>
+      </details>
+      <nav class="quick-paths" aria-labelledby="paths-title">
+        <h2 id="paths-title">Percursos rápidos</h2>
+        <ul>
+          <li><a href="#wizard">Começar com uma bicicleta de exemplo</a></li>
+          <li><a href="#geometria">Alterar uma medida no painel</a></li>
+          <li><a href="#viste">Verificar as escoras nas vistas em plano</a></li>
+          <li><a href="#json-archivio">Guardar, reabrir e reutilizar o trabalho</a></li>
+        </ul>
+      </nav>
+
+      <section id="wizard" aria-labelledby="wizard-title">
+        <h2 id="wizard-title">Começar com uma bicicleta de exemplo</h2>
+        <p>Crie em poucos passos um quadro que pode alterar no desenho.</p>
+        <ol>
+          <li>Abra o Studio. Na barra do projeto, escolha <strong data-ui="bikeWizard.entry">Assistente</strong> e depois <strong data-ui="bikeWizard.use.gravel">Gravel</strong>. Preencha <strong data-ui="project.name">Nome do projeto</strong> e carregue em <strong data-ui="wizard.next">Seguinte</strong>.</li>
+          <li>Mantenha a topologia proposta e carregue em <strong data-ui="wizard.next">Seguinte</strong>. Deixe as medidas do ciclista em branco se quiser trabalhar só no quadro. Carregue em <strong data-ui="wizard.next">Seguinte</strong> até chegar ao resumo.</li>
+          <li>Confira a utilização e a topologia. Carregue em <strong data-ui="bikeWizard.confirm">Confirmar e criar</strong>. Aguarde pelo desenho do quadro com o nome que escolheu.</li>
+          <li>Se já tiver um projeto aberto, descarregue-o com <strong data-ui="project.save">Guardar JSON</strong> antes de criar um novo.</li>
+        </ol>
+      </section>
+
+      <section id="interfaccia" aria-labelledby="interfaccia-title">
+        <h2 id="interfaccia-title">Orientar-se no Studio</h2>
+        <p>Identifique as três zonas que vai usar para desenhar.</p>
+        <ol>
+          <li>A barra do projeto, em cima, reúne os comandos para criar, abrir e guardar. O ? com o nome <strong data-ui="project.guide">Guia</strong> abre esta página num novo separador. Volte ao separador do Studio para retomar o projeto.</li>
+          <li>A barra dos 18 painéis fica acima do desenho. Abra <strong data-ui="panel.geometry">Dimensões principais</strong> pelo ícone do triângulo graduado. Se vir só os ícones, passe o ponteiro ou use Tab para ler os nomes. Também pode procurar o painel em <strong data-ui="tasks.entry">Ir para uma tarefa</strong>.</li>
+          <li>
+            Cada letra no esquema leva ao campo com a mesma letra. Feche o painel compacto com × ou Esc quando terminar. Use a barra de vistas junto ao desenho para mudar de vista.
+            <figure><img src="guide-figures/workspace.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Studio com três zonas assinaladas. 1 barra do projeto, 2 barra de painéis, 3 desenho e comandos de vista."><figcaption>Studio com três zonas assinaladas. 1 barra do projeto, 2 barra de painéis, 3 desenho e comandos de vista.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="geometria" aria-labelledby="geometria-title">
+        <h2 id="geometria-title">Alterar uma medida no painel</h2>
+        <p>Alongue 5 mm o tubo de direção do quadro Gravel e veja o desenho mudar.</p>
+        <ol>
+          <li>Abra <strong data-ui="panel.geometry">Dimensões principais</strong>. Procure <strong data-ui="geometry.field.head_length">Comprimento do tubo da direção</strong> e veja a sua letra. Também pode selecionar a letra no esquema para chegar ao campo.</li>
+          <li>Some 5 ao valor em milímetros e prima Enter. Aguarde pela atualização do desenho e confira o campo.</li>
+          <li>
+            Se o Studio recusar o valor, leia a mensagem e experimente um valor mais próximo do original. Use <strong data-ui="common.undo">Anular</strong> na barra de painéis para voltar atrás.
+            <figure><img src="guide-figures/dimensions.webp" width="1366" height="768" loading="lazy" decoding="async" alt="As letras ligam o esquema aos campos das Dimensões principais. O foco está no campo do tubo de direção."><figcaption>As letras ligam o esquema aos campos das Dimensões principais. O foco está no campo do tubo de direção.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="disegno" aria-labelledby="disegno-title">
+        <h2 id="disegno-title">Alterar diretamente no desenho</h2>
+        <p>Leia as cotas junto de uma peça, mova uma união ou altere o número de tubos.</p>
+        <ol>
+          <li>
+            Em <strong data-ui="common.side">Vista lateral</strong>, clique no tubo do selim, entre o selim e o movimento central. Abre-se a ficha compacta. Pode fazer o mesmo com um componente montado. Com o teclado, chegue à peça com Tab e prima Enter.
+            <figure><img src="guide-figures/tube.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Tubo do selim selecionado na vista lateral, com a ficha compacta e cotas junto ao tubo."><figcaption>Tubo do selim selecionado na vista lateral, com a ficha compacta e cotas junto ao tubo.</figcaption></figure>
+          </li>
+          <li>Na ficha, clique em <strong data-ui="direct.chord">Comprimento entre centros</strong> se o campo estiver disponível. Introduza a cota e prima Enter. As cotas próximas mostram também distâncias e ângulos em relação às outras peças. <strong data-ui="direct.openPanel">Abrir painel…</strong> abre o painel completo.</li>
+          <li>
+            Mantenha o tubo do selim selecionado. Agarre o nó superior com contorno tracejado, no topo do tubo do selim, e mova-o um pouco para cima ou para baixo. Solte quando a pré-visualização mostrar a cota pretendida. Também pode chegar ao nó com Tab e usar as setas. Shift arredonda as cotas e Esc cancela o arrasto em curso.
+            <figure><img src="guide-figures/node.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Arrasto do nó superior do tubo do selim. As cotas de pré-visualização aparecem junto ao manípulo."><figcaption>Arrasto do nó superior do tubo do selim. As cotas de pré-visualização aparecem junto ao manípulo.</figcaption></figure>
+          </li>
+          <li>Use <strong data-ui="direct.addBend">Adicionar curva</strong> se o tubo selecionado admitir uma curva. Para experimentar numa escora, siga a secção das vistas em plano.</li>
+          <li>Para acrescentar um reforço, abra <strong data-ui="drawing.more">Mais</strong> junto às vistas e escolha <strong data-ui="direct.addTube">Adicionar tubo</strong>. Assinale no desenho o primeiro encaixe e depois o segundo. Também pode escolher cada encaixe em <strong data-ui="direct.tubeTarget">Tubo ou nó</strong> e carregar em <strong data-ui="direct.choosePoint">Usar este ponto</strong>. Para retirar um tubo acrescentado, selecione-o e escolha <strong data-ui="direct.removeTube">Eliminar tubo</strong> na ficha.</li>
+        </ol>
+      </section>
+
+      <section id="viste" aria-labelledby="viste-title">
+        <h2 id="viste-title">Verificar as escoras nas vistas em plano</h2>
+        <p>Isole o triângulo traseiro e ajuste uma curva enquanto verifica o espaço para o pneu e os pratos.</p>
+        <ol>
+          <li>Use <strong data-ui="common.side">Vista lateral</strong> para ver o perfil da bicicleta. Abra <strong data-ui="common.rearPlan">Plano das escoras inferiores</strong> para ver os tubos entre o movimento central e o eixo traseiro. Use <strong data-ui="common.seatPlan">Plano das escoras superiores</strong> para os tubos entre o tubo do selim e o eixo traseiro. Os tubos mais claros pertencem ao outro par.</li>
+          <li>Para experimentar no Gravel, abra <strong data-ui="common.rearPlan">Plano das escoras inferiores</strong>. Clique numa das escoras em primeiro plano. Na ficha, carregue em <strong data-ui="direct.addBend">Adicionar curva</strong>. Se o triângulo traseiro usar um jugo, abra <strong data-ui="rear.configure">Configurar triângulo traseiro</strong> para passar a escoras tubulares.</li>
+          <li>
+            Puxe o novo ponto da curva ligeiramente para fora. Leia por baixo do desenho as folgas e o comprimento desenvolvido de cada lado. Para editar um só lado, desative <strong data-ui="frame.mirrorBends">Espelhar curvas na escora oposta</strong> antes de arrastar. Use <strong data-ui="direct.removeBend">Remover curva</strong> na ficha para retirar uma curva.
+            <figure><img src="guide-figures/bend.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Plano das escoras inferiores com a direita selecionada, ponto de curvatura e leituras de folga."><figcaption>Plano das escoras inferiores com a direita selecionada, ponto de curvatura e leituras de folga.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="foderi-ribassati" aria-labelledby="foderi-ribassati-title">
+        <h2 id="foderi-ribassati-title">Baixar a união das escoras superiores</h2>
+        <p>Escolha onde as escoras superiores se unem ao tubo do selim.</p>
+        <ol>
+          <li>Em <strong data-ui="common.side">Vista lateral</strong>, abra <strong data-ui="frame.seatStays">Escoras superiores</strong>. No quadro Gravel a união já está rebaixada.</li>
+          <li>Altere <strong data-ui="geometry.field.seat_stay_drop">Rebaixamento dos tirantes</strong> e prima Enter. Quanto maior o valor, mais baixa fica a união. Veja onde os tubos se encontram no desenho.</li>
+          <li>Para alterar a saliência do tubo do selim, abra <strong data-ui="panel.tubes">Tubos e construção</strong> e procure <strong data-ui="geometry.field.seat_joint_inset">Prolongamento do tubo do selim</strong>. Antes de cortar, verifique a folga da abraçadeira na peça real.</li>
+        </ol>
+      </section>
+
+      <section id="ruote-a-terra" aria-labelledby="ruote-a-terra-title">
+        <h2 id="ruote-a-terra-title">Manter as rodas no chão e bloquear uma cota</h2>
+        <p>Preserve uma medida quando o quadro muda, mesmo com rodas de diâmetros diferentes.</p>
+        <ol>
+          <li>Trabalhe em <strong data-ui="common.side">Vista lateral</strong>. Os dois pneus assentam na mesma linha. Se alterar um diâmetro de roda, o quadro pode inclinar-se em relação ao chão.</li>
+          <li>Abra <strong data-ui="panel.geometry">Dimensões principais</strong>. Feche o cadeado junto à medida que quer manter. Altere outra medida e confira o valor bloqueado.</li>
+          <li>Se duas restrições entrarem em conflito, desbloqueie a medida que pode variar. Use <strong data-ui="inspector.lock">Bloquear quadro</strong> para proteger todo o quadro e <strong data-ui="inspector.unlock">Desbloquear quadro</strong> para retomar a edição.</li>
+        </ol>
+      </section>
+
+      <section id="telai-speciali" aria-labelledby="telai-speciali-title">
+        <h2 id="telai-speciali-title">Criar um tandem ou uma bicicleta de carga</h2>
+        <p>Escolha uma base de dois lugares, com traseira longa ou com plataforma dianteira.</p>
+        <ol>
+          <li>Abra <strong data-ui="frame.topology">Topologia e quadros especiais</strong>. Em <strong data-ui="special.catalog.title">Quadros especiais</strong>, escolha <strong data-ui="bikeWizard.use.tandem">Tandem</strong> para duas pessoas, <strong data-ui="bikeWizard.use.longtail">Longtail</strong> para carga atrás, <strong data-ui="cargo.family.long_john">Long john com plataforma baixa</strong> para uma plataforma baixa ou <strong data-ui="cargo.family.wheel_deck">Cargo com plataforma sobre a roda</strong> para uma plataforma acima da roda.</li>
+          <li>Escolha a variante. Se vir <strong data-ui="cargo.configure">Configurar quadro…</strong>, abra-o e confira as cotas. Escolha <strong data-ui="special.catalog.apply">Aplicar ao projeto</strong> e leia o resumo antes de confirmar. Guarde uma cópia JSON do projeto inicial, pois algumas cotas ou peças podem mudar.</li>
+          <li>Use as cotas da família e os manípulos do desenho. Pode editar os dois quadros de carga dianteira em 2D. Nesses quadros <strong data-ui="direct.addTube">Adicionar tubo</strong> e os resultados 3D estão indisponíveis.</li>
+        </ol>
+      </section>
+
+      <section id="profilo-avatar" aria-labelledby="profilo-avatar-title">
+        <h2 id="profilo-avatar-title">Ver a posição do ciclista</h2>
+        <p>Guarde as medidas da pessoa e compare a posição sobre a bicicleta.</p>
+        <ol>
+          <li>Abra <strong data-ui="panel.rider">Ciclista</strong>, preencha <strong data-ui="riderProfile.title">Perfil do ciclista</strong> e carregue em <strong data-ui="riderProfile.save">Guardar perfil</strong>. A preferência de postura fica registada no perfil. A bicicleta mantém as cotas.</li>
+          <li>Para estudar a posição, monte selim, guiador e transmissão. Abra <strong data-ui="fit.rider">Avatar: levantamento articular</strong> e indique os comprimentos dos segmentos do corpo. Use <strong data-ui="equipment.fit">Assistente de ajuste</strong> para comparar as cotas de posição.</li>
+          <li>Use <strong data-ui="rider.view">Ciclista</strong> na barra de vistas para observar a pedalada quando o estudo estiver disponível. Altere a fase com <strong data-ui="rider.phase">Fase da pedivela direita</strong> e use <strong data-ui="rider.save">Guardar no projeto</strong> para guardar as definições.</li>
+        </ol>
+      </section>
+
+      <section id="cavi" aria-labelledby="cavi-title">
+        <h2 id="cavi-title">Traçar o percurso dos cabos</h2>
+        <p>Indique por onde passam os cabos, as bichas e os tubos do travão.</p>
+        <ol>
+          <li>Abra <strong data-ui="equipmentPanel.accessories">Bidões e acessórios</strong> e depois <strong data-ui="cables.routing.title">Passagem de cabos e mangueiras</strong>. Escolha <strong data-ui="cables.guide.add">Adicionar guia</strong>. Indique o tubo, a posição no tubo e o tipo de apoio, por exemplo <strong data-ui="cables.kind.clip">Clipe aberto</strong>. Carregue em <strong data-ui="cables.guide.save">Guardar guia</strong>.</li>
+          <li>Escolha <strong data-ui="cables.route.add">Adicionar percurso</strong>. Defina o primeiro e o último ponto. Para usar um apoio existente, escolha <strong data-ui="cables.point.guideChannel">Canal da guia</strong> e selecione a guia. Use <strong data-ui="cables.route.addPoint">Adicionar ponto</strong> para inserir os pontos intermédios pela ordem do percurso.</li>
+          <li>Para um troço interno, crie duas guias do tipo <strong data-ui="cables.kind.port">Passagem interna</strong> e adicione-as ao percurso. Em <strong data-ui="cables.routing.label">Encaminhamento</strong>, escolha <strong data-ui="cables.routing.mixed">Misto</strong>. Carregue em <strong data-ui="cables.routing.addSpan">Adicionar troço interno</strong> e indique os orifícios de entrada e saída. Carregue em <strong data-ui="cables.route.save">Guardar percurso</strong> e confira o desenho.</li>
+        </ol>
+      </section>
+
+      <section id="json-archivio" aria-labelledby="json-archivio-title">
+        <h2 id="json-archivio-title">Guardar, reabrir e reutilizar o trabalho</h2>
+        <p>Guarde o projeto num ficheiro e encontre revisões e peças que usa muitas vezes.</p>
+        <ol>
+          <li>Carregue em <strong data-ui="project.save">Guardar JSON</strong>. Guarde o ficheiro .json numa pasta fácil de encontrar. O ficheiro contém as cotas editáveis.</li>
+          <li>Carregue em <strong data-ui="project.open">Abrir JSON</strong> e escolha esse ficheiro. Confira o nome e uma das cotas alteradas. O mesmo ficheiro abre em ambas as edições.</li>
+          <li>Abra <strong data-ui="equipmentPanel.project">Projeto e biblioteca</strong>. Em <strong data-ui="inspector.archive">Arquivo de projetos</strong>, escolha <strong data-ui="archive.save">Arquivar revisão atual</strong> para guardar uma revisão. Use <strong data-ui="archive.download">Descarregar JSON</strong> para guardar uma cópia fora do arquivo.</li>
+          <li>No mesmo painel, abra <strong data-ui="inspector.library">Biblioteca de peças</strong> para guardar e reutilizar peças. Use <strong data-ui="library.transfer">Importar ou exportar biblioteca</strong> para passar a coleção para outra instalação ou navegador.</li>
+        </ol>
+      </section>
+
+      <section id="elaborati" aria-labelledby="elaborati-title">
+        <h2 id="elaborati-title">Preparar desenhos e ficheiros para a oficina</h2>
+        <p>Descarregue um desenho à escala ou um modelo CAD, conforme a edição.</p>
+        <ol>
+          <li>Escolha a vista a imprimir. Abra <strong data-ui="drawing.sheet">Folha de desenho à escala</strong>, ajuste o papel e a escala, e carregue em <strong data-ui="sheet.prepare">Preparar folha</strong>. Confira a pré-visualização e use <strong data-ui="sheet.downloadPdf">Descarregar PDF</strong> ou <strong data-ui="sheet.downloadSvg">Descarregar folha em SVG</strong>. Imprima a 100 % e meça uma cota conhecida no papel.</li>
+          <li><span class="edition">Só Self-hosted</span> Abra <strong data-ui="build.generate">Gerar 3D</strong> e escolha <strong data-ui="build.dialog.stepAction">Criar STEP</strong> se a extensão OCP estiver instalada. Quando aparecer <strong data-ui="freecad.downloadStep">Descarregar STEP</strong>, descarregue o ficheiro. A janela de geração indica as formas suportadas.</li>
+          <li>
+            <span class="edition">Só Self-hosted</span> Com o SolidCraft configurado, escolha <strong data-ui="build.dialog.solidcraftAction">Gerar com SolidCraft</strong> e aguarde. Em <strong data-ui="build.results">Resultados 3D</strong>, use <strong data-ui="build.native">Ficheiro SolidCraft</strong> para o ficheiro nativo ou <strong data-ui="build.solidcraftWeb.open">Abrir no SolidCraft web</strong> para o descarregar e abrir o editor web. No separador SolidCraft, escolha File → Open from computer e selecione o ficheiro descarregado. A decisão de o abrir é sua.
+            <figure><img src="guide-figures/results.webp" width="1366" height="768" loading="lazy" decoding="async" alt="Resultados 3D da Self-hosted com o modelo e os comandos para descarregar e abrir no SolidCraft web."><figcaption>Resultados 3D da Self-hosted com o modelo e os comandos para descarregar e abrir no SolidCraft web.</figcaption></figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="edizioni" aria-labelledby="edizioni-title">
+        <h2 id="edizioni-title">Escolher uma edição</h2>
+        <p>Use a mesma geometria no Studio com as funções de que precisa.</p>
+        <ol>
+          <li><span class="edition">Só Online</span> Abra Online no navegador para desenhar em 2D, rever cotas e preparar desenhos à escala. WebAssembly permite ao navegador calcular no seu dispositivo.</li>
+          <li><span class="edition">Só Self-hosted</span> Inicie a Self-hosted a partir de um arquivo de instalação ou com Docker. Pode trabalhar em 2D, gerar CAD 3D e STEP com os programas necessários, executar comandos de terminal (CLI) ou ligar ferramentas compatíveis com MCP.</li>
+          <li>Para mudar de edição, descarregue o projeto com <strong data-ui="project.save">Guardar JSON</strong>. Abra-o com <strong data-ui="project.open">Abrir JSON</strong> na outra edição.</li>
+        </ol>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Gerir os dados do projeto</h2>
+        <p>Decida o que guardar e com quem partilhar medidas e ficheiros.</p>
+        <ol>
+          <li><span class="edition">Só Online</span> As alterações e revisões locais ficam no navegador. Guarde uma cópia JSON antes de limpar os dados do sítio. Consulte <a href="privacy.html?lang=pt">Aviso de privacidade da edição Online</a> para saber que dados são guardados e como os apagar.</li>
+          <li><span class="edition">Só Self-hosted</span> Use uma instalação cujo responsável conheça. O navegador envia pedidos ao servidor do Studio. Pergunte como são guardadas as revisões e os resultados. Pode ler o guia e ver as figuras sem Internet enquanto conseguir aceder ao servidor.</li>
+          <li>Antes de entregar um JSON, veja se inclui medidas do ciclista. Partilhe apenas os dados necessários.</li>
+        </ol>
+      </section>
+
+      <section id="problemi" aria-labelledby="problemi-title">
+        <h2 id="problemi-title">Resolver problemas comuns</h2>
+        <p>Encontre uma peça, desfaça uma alteração ou descubra por que motivo um comando está inativo.</p>
+        <ol>
+          <li>Se faltar uma peça, volte a <strong data-ui="common.side">Vista lateral</strong> e confira <strong data-ui="drawing.parts">Peças visíveis</strong>. Se um painel tapar a peça, feche-o com Esc e selecione o tubo de novo.</li>
+          <li>Se uma cota ou um manípulo não se mover, leia a mensagem junto ao campo. Verifique os cadeados. Use <strong data-ui="common.undo">Anular</strong> para desfazer uma alteração aplicada.</li>
+          <li>Se um JSON não abrir, confirme que foi guardado pelo BikeCraft. Se o cálculo não carregar, use <strong data-ui="common.retry">Tentar novamente</strong> e recarregue o Studio. Se puder, guarde primeiro o trabalho.</li>
+          <li>Se <strong data-ui="build.generate">Gerar 3D</strong> não aparecer, confira a edição e a família do quadro nas secções sobre ficheiros de oficina e quadros especiais.</li>
+        </ol>
+      </section>
+
+      <section id="glossario" aria-labelledby="glossario-title">
+        <h2 id="glossario-title">Glossário</h2>
+        <p>Reconheça as medidas e as peças que aparecem no Studio.</p>
+        <ol>
+          <li>Triângulo traseiro. Tubos e encaixes que ligam o eixo traseiro ao quadro.</li>
+          <li>Escoras inferiores e superiores. Os dois pares de tubos que chegam ao eixo traseiro. As inferiores saem do movimento central. As superiores saem do tubo do selim.</li>
+          <li>Tubo do selim e tubo de direção. O primeiro recebe o espigão do selim. O segundo suporta a forqueta através da caixa de direção.</li>
+          <li>Reach e stack. Distâncias horizontal e vertical do centro do movimento pedaleiro ao topo do tubo de direção.</li>
+          <li>Queda do movimento central. Distância do seu centro abaixo da linha dos eixos das rodas na geometria de referência.</li>
+          <li>Nó, corda e comprimento desenvolvido. O nó é um ponto de encaixe. A corda une os extremos em linha reta. O comprimento desenvolvido segue as curvas.</li>
+          <li>Folga, jugo e ponteira. Folga é o espaço livre. O jugo liga as escoras junto ao movimento central. A ponteira recebe o eixo da roda.</li>
+        </ol>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
