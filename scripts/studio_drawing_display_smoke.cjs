@@ -184,10 +184,15 @@ async function run(browser, width, height) {
     assert.ok(!before.some(([,shade])=>shade===added.find(([id])=>id.includes("tube-1"))[1]));
     await capture("tubo-aggiunto");
     await extra.press("Enter");
+    assert.ok(await extra.evaluate(el => el.hasAttribute("data-selected-part") && getComputedStyle(el).filter !== "none"));
     await capture("tubo-selezionato");
     await render(() => page.locator("#drawing-remove-tube").press("Enter"));
     assert.deepEqual(await shades(),before);
     await capture("tubo-rimosso");
+    await page.locator('#drawing [data-drawing-component="wheel.front"][tabindex="0"]').press("Enter");
+    await page.locator('#drawing-tube-card[data-component="wheel.front"]:visible').waitFor();
+    await capture("ruota-selezionata");
+    await page.keyboard.press("Escape");
 
     const seat = page.locator('#drawing [data-tube="seat_tube"]').first();
     if (phone) await seat.press("Enter");

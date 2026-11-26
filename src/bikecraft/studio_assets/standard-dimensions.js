@@ -241,8 +241,9 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
     const standard = drawing.dataset.projection === "side" ? standardReadings(scene, svg)
       .filter(row => Number.isFinite(row.value) && row.a && row.b) : [];
     const frame = scene.document.frame ?? scene.document;
-    const custom = (frame.drawing_annotations ?? []).filter(annotation =>
-      scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved"));
+    const annotationsVisible = svg.querySelector("[data-drawing-annotations]")?.getAttribute("display") !== "none";
+    const custom = annotationsVisible ? (frame.drawing_annotations ?? []).filter(annotation =>
+      scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved")) : [];
     for (const [id, input] of inputs) input.disabled = !standard.some(row => row.id === id);
     const drop = standard.length ? svg.querySelector("[data-view-part=dimensions]") : null;
     // Keep the original BB reading when the preset is off, with a single
