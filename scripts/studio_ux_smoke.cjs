@@ -802,8 +802,13 @@ async function exerciseForkTravel(page, capture) {
   assert.equal(await page.evaluate(() => window.__previewSequence), before);
 }
 
-async function assertLabeledIcons(page) {
-  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Genera 3D', 'Laterale', 'Piano foderi orizzontali', 'Pianta cockpit', 'Esporta disegno'];
+async function assertLabeledIcons(page, online) {
+  const labels = ['Nuovo', 'Apri JSON', 'Importa', 'Salva JSON', 'Laterale', 'Piano foderi orizzontali', 'Pianta cockpit', 'Esporta disegno'];
+  if (online) {
+    assert.equal(await page.locator('#build').isHidden(), true, 'Online hides Generate 3D');
+  } else {
+    labels.push('Genera 3D');
+  }
   for (const name of labels) {
     const button = page.getByRole('button', { name, exact: true });
     assert.equal(await button.isVisible(), true, name);
@@ -12384,13 +12389,21 @@ async function run() {
       console.log('Focused Studio study passed on desktop, 390 px mobile, and 720 px reflow.');
       return;
     }
-    const page = await browser.newPage({locale: 'it-IT', viewport: { width: 1366, height: 768 } });
+    const online = process.argv.includes('--online');
+    async function openStudio(page) {
+      await page.goto(studioUrl.href);
+      await waitUntilReady(page);
+      await assertLabeledIcons(page, online);
+      if (online) {
+        const notice = page.locator('#static-demo-banner button');
+        if (await notice.isVisible()) await notice.press('Enter');
+      }
+    }
+    const page = await browser.newPage({locale: 'it-IT', viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2 });
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(page);
-    await page.goto(studioUrl.href);
-    await waitUntilReady(page);
+    await openStudio(page);
     await assertNoOpenPanels(page);
-    await assertLabeledIcons(page);
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(artifacts, 'bikecraft-ux-inspector-desktop.png') });
     await openPanel(page, 'panel-geometry', 'Space');
@@ -12609,13 +12622,11 @@ async function run() {
 
     await page.close();
 
-    const mobileContext = await browser.newContext({locale: 'it-IT', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+    const mobileContext = await browser.newContext({locale: 'it-IT', viewport: { width: 390, height: 844 }, deviceScaleFactor: 5 });
     const mobile = await mobileContext.newPage();
     mobile.on('pageerror', (error) => pageErrors.push(error.message));
     await observePreview(mobile);
-    await mobile.goto(studioUrl.href);
-    await waitUntilReady(mobile);
-    await assertLabeledIcons(mobile);
+    await openStudio(mobile);
     const viewButtons = mobile.locator('[data-view]');
     assert.deepEqual(await viewButtons.evaluateAll(buttons => buttons.map(button => button.dataset.view)),
       ['side', 'top', 'seat_plan', 'cockpit']);
@@ -12654,6 +12665,15 @@ async function run() {
     await assertNoHorizontalOverflow(mobile);
     await mobile.locator('#front-end-handlebar_kind').scrollIntoViewIfNeeded();
     await mobile.screenshot({ path: path.join(artifacts, 'bikecraft-ux-mobile.png') });
+    if (online) {
+      // The shared journey above exercises editing, recovery, and save/reopen.
+      // The rest of this runner includes CAD, HTTP fixtures and host-side exports.
+      await mobileContext.close();
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(serverCalculations, []);
+      console.log('Studio Online editing and project round trip passed at 1366 × 768 and 390 × 844.');
+      return;
+    }
     await exerciseBuildJobs(mobile);
     await mobileContext.close();
     const updatePage = await browser.newPage({locale: 'it-IT', viewport: { width: 390, height: 844 } });

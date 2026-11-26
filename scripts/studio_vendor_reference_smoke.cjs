@@ -6,6 +6,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+const artifacts=process.env.BIKECRAFT_UX_ARTIFACTS;
 (async()=>{
   const zoom=process.env.BIKECRAFT_VENDOR_ZOOM==='1';
   const desktop=process.env.BIKECRAFT_VENDOR_VIEWPORT==='desktop';
@@ -14,20 +15,53 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
   const browser=zoom ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chrome',headless:true,viewport:null,args:['--window-size=1440,1000']})
     : await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium'});
   try {
-    const page=zoom ? browser.pages()[0] : await browser.newPage({locale: 'it-IT', viewport});
+    const page=zoom ? browser.pages()[0] : await browser.newPage({locale: 'it-IT', viewport, deviceScaleFactor:desktop ? 2 : 5});
+    const shot = async name => {
+      if (!artifacts) return;
+      fs.mkdirSync(artifacts, {recursive:true});
+      await page.screenshot({path:path.join(artifacts, `vendor-${zoom ? 'zoom' : viewport.width}-${name}.png`)});
+    };
     if(zoom){await page.goto('chrome://settings/');await page.waitForFunction(()=>typeof chrome.settingsPrivate?.setDefaultZoom==='function');await page.evaluate(()=>chrome.settingsPrivate.setDefaultZoom(2));}
     else assert.equal(await page.evaluate(()=>innerWidth),viewport.width);
+    const online = process.argv.includes('--online');
     let bootstrapCount=0;
-    await page.route('**/api/project',async route=>{
-      bootstrapCount++;
-      if(bootstrapCount!==1) return route.continue();
-      const response=await route.fetch(), data=await response.json();
-      data.catalog_references=null;
-      await route.fulfill({response,json:data});
-    });
+    if (online) {
+      // Online resolves /api/project inside the page. Inject one missing
+      // catalog after its real adapter returns, then exercise the actual retry.
+      await page.route('**/static-demo-adapter.js', async route => {
+        const response = await route.fetch();
+        const fault = `
+          (() => {
+            const adapterFetch = window.fetch;
+            window.__vendorBootstrapCalls = 0;
+            window.fetch = async (input, init) => {
+              const response = await adapterFetch(input, init);
+              const url = input instanceof Request ? input.url : input;
+              if (new URL(url, location.href).pathname === '/api/project' &&
+                  ++window.__vendorBootstrapCalls === 1) {
+                const data = await response.json();
+                data.catalog_references = null;
+                return Response.json(data, {status: response.status});
+              }
+              return response;
+            };
+          })();
+        `;
+        await route.fulfill({response, body: (await response.text()) + fault});
+      });
+    } else {
+      await page.route('**/api/project',async route=>{
+        bootstrapCount++;
+        if(bootstrapCount!==1) return route.continue();
+        const response=await route.fetch(), data=await response.json();
+        data.catalog_references=null;
+        await route.fulfill({response,json:data});
+      });
+    }
     await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{window.__vendorPreview=e.detail;}));
     await page.goto(base);await page.waitForFunction(()=>window.__vendorPreview&&!document.querySelector('#save').disabled);
     if(zoom)assert.deepEqual(await page.evaluate(()=>[innerWidth,devicePixelRatio]),[720,2]);
+    await shot('studio');
     const original=await page.evaluate(()=>window.__vendorPreview.document);
     const panel=page.locator('#panel-project');if(await panel.getAttribute('open')===null)await panel.locator(':scope > summary').press('Enter');
     await page.locator('#open-component-library').press('Enter');
@@ -36,9 +70,12 @@ const base=process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
     await refs.locator(':scope > summary').press('Enter');
     await refs.locator('#vendor-status').filter({hasText:'Riferimenti non disponibili'}).waitFor();
     assert.equal(await refs.locator('#vendor-retry').isVisible(),true);
+    await shot('unavailable');
     await refs.locator('#vendor-retry').press('Enter');
     await refs.locator('#vendor-status').filter({hasText:'Risultati:'}).waitFor();
     assert.equal(await refs.locator('#vendor-retry').isHidden(),true);
+    assert.equal(online ? await page.evaluate(() => window.__vendorBootstrapCalls) : bootstrapCount, 2);
+    await shot('recovered');
     const requests=[];page.on('request',r=>requests.push(r.url()));
     await page.context().setOffline(true);
     const query=refs.locator('#vendor-search');await query.fill('shimano RT-6B750');
