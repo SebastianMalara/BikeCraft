@@ -21,11 +21,12 @@ async function exercise(page,label){
  await page.addInitScript(()=>{window.specialQA={sequence:0,document:null};document.addEventListener('bikecraft:preview',e=>{window.specialQA={sequence:window.specialQA.sequence+1,document:e.detail.document};window.specialNodes=e.detail.drawing_nodes;window.specialParts=e.detail.editable_parts;});});
  await page.goto(url);await page.locator('#save:enabled').waitFor();
  const read=()=>page.evaluate(()=>structuredClone(window.specialQA));
- // Leader offsets and hit radii are in screen pixels and depend on the open palettes.
+ // Handles and standard dimensions are laid out in CSS pixels and reflow
+ // when the palette closes. Compare the tube projection and handle identities.
  const drawing=()=>page.locator('#drawing').evaluate(el=>{
   const svg=el.querySelector('svg').cloneNode(true);
   const handles=[...svg.querySelectorAll('[data-drag]')].map(node=>[node.dataset.drag,node.getAttribute('aria-label')]);
-  svg.querySelectorAll('[data-drag],[data-handle-leader]').forEach(node=>node.remove());
+  svg.querySelectorAll('[data-drag],[data-handle-leader],[data-standard-dimension-layer]').forEach(node=>node.remove());
   return {svg:svg.outerHTML,handles,nodes:window.specialNodes,parts:window.specialParts};
  });
  const initial=(await read()).document;
