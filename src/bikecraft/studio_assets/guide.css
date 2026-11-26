@@ -81,7 +81,7 @@ main section li:has(figure) { max-inline-size: 100%; }
   border-radius: .25em; background: var(--tint); color: var(--ink); font-weight: 700; font-size: .875em;
 }
 figure { margin: .8rem 0 1rem; max-inline-size: 60rem; }
-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .4rem; }
+figure img { display: block; max-inline-size: 100%; height: auto; border: 1px solid var(--line); border-radius: .4rem; }
 figcaption { margin-top: .35rem; color: var(--muted); font-size: .9rem; max-inline-size: 70ch; }
 
 @media (max-width: 55rem) {

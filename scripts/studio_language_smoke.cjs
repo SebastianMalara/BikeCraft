@@ -67,8 +67,8 @@ async function openGuide(page, code, guide) {
     reach: document.querySelector('#field-reach').value,
   }));
   const before = await readProject();
+  await page.locator('.project > .actions > button:visible:enabled').last().focus();
   await page.keyboard.press('Tab');
-  await guide.focus();
   assert.ok(await guide.evaluate(link => link.matches(':focus-visible') &&
     getComputedStyle(link).outlineStyle !== 'none'));
   const [tab] = await Promise.all([page.waitForEvent('popup'), guide.press('Enter')]);
