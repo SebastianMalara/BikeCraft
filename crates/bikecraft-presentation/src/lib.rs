@@ -177,9 +177,12 @@ fn centerline(
         return;
     }
     let mut coords = String::new();
+    // Snap sub-nanometre solver noise before rounding to SVG precision.
+    // Native and WASM can land on opposite sides of a half-micron tie.
+    let svg_mm = |mm: f64| ((mm * 1e6).round() / 1e3).round() / 1e3 + 0.;
     for point in points {
         let (x, y) = project(point, side);
-        write!(coords, "{x:.3},{y:.3} ").unwrap();
+        write!(coords, "{:.3},{:.3} ", svg_mm(x), svg_mm(y)).unwrap();
     }
     centerline_svg(m, coords.trim_end());
 }
