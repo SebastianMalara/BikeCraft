@@ -968,6 +968,7 @@ export const german = {
   "drawing.standardDimensions.virtualTop": "Virtuelles Oberrohr",
   "drawing.standardDimensions.topChord": "Oberrohr M–M",
   "drawing.standardDimensions.wheelbase": "Radstand",
+  "drawing.standardDimensions.units": "Die Kürzel entsprechen den Maßen in der Zeichnung. Längen sind in mm und Winkel in ° angegeben. LHS steht für die untere Steuersatz-Bauhöhe.",
   "drawing.partsHelp": "Diese Einstellungen gelten in Studio und für Zeichnungsexporte. Zur Wiederverwendung öffnen Sie Projekt → Wiederverwendbare Vorlagen.",
   "drawing.partsOverlay": "Aktivieren Sie für Sattel und Antrieb ihre Überlagerungen in der Draufsicht im Hinterbau-Bereich.",
   "drawing.partsSeparate": "Separate Filter für die Draufsicht",

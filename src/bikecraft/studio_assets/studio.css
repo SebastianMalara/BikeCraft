@@ -212,9 +212,14 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
   filter: drop-shadow(0 0 1px white) drop-shadow(0 0 2px #226840);
 }
 #drawing [data-standard-replaced] { display: none; }
-#drawing [data-standard-dimension-layer] path { fill: none; stroke: #637d8e; stroke-width: 1; stroke-opacity: .73; }
+#drawing [data-standard-dimension-line] { fill: none; stroke: #637d8e; stroke-width: 1; opacity: .8; }
+#drawing [data-standard-dimension] { pointer-events: visiblePainted; }
 #drawing [data-standard-dimension] rect { fill: #fafcff; stroke: #a6b9c7; stroke-width: .65; }
-#drawing [data-standard-dimension] text { fill: #1b394d; font: 600 12px system-ui; text-anchor: middle; }
+#drawing [data-standard-dimension] text { fill: #1b394d; font: 600 12px system-ui; text-anchor: middle; opacity: .8; }
+#drawing [data-standard-dimension-line][data-emphasized],
+#drawing [data-standard-dimension][data-emphasized] text { opacity: 1; }
+#drawing [data-standard-dimension]:focus-visible rect { stroke: #1b394d; stroke-width: 2; }
+.metrics [data-standard-dimension-code] { margin-inline-start: .4em; font-weight: 650; }
 #drawing-standard-list { display: grid; gap: 2px; }
 #drawing-standard-list label, #drawing-standard-options > label { display: flex; align-items: start; gap: 6px; }
 #drawing [data-tube] { cursor: pointer; }

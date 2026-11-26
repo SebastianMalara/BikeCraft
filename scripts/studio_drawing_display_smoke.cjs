@@ -11,8 +11,11 @@ const axe = process.env.BIKECRAFT_AXE_PATH;
 const root = path.join(__dirname, "..");
 const gravel = path.join(root, "tests/fixtures/core_contract/v1/gravel.json");
 const albarda = path.join(root, "examples/albarda-custom-m.json");
-const keys = ["effective_top_tube","top_tube","stack","reach","seat_length","head_length","lower_headset_stack",
-  "fork_length","fork_offset","bb_drop","chainstay","wheelbase","front_center","trail","seat_angle","head_angle"];
+const mixte = path.join(root, "examples/mixte-mounted-assembly-study.json");
+const codes = {effective_top_tube:"ETT", top_tube:"TT", stack:"Stack", reach:"Reach", seat_length:"ST",
+  head_length:"HT", lower_headset_stack:"LHS", fork_length:"A-C", fork_offset:"Rake", bb_drop:"BBD",
+  chainstay:"CS", wheelbase:"WB", front_center:"FC", trail:"Trail", seat_angle:"SA", head_angle:"HA"};
+const keys = Object.keys(codes);
 
 async function run(browser, width, height) {
   const phone = width === 390;
@@ -37,6 +40,7 @@ async function run(browser, width, height) {
   const axis = page.locator("#drawing [data-tube-centerline]");
   const dropdown = page.locator("#drawing-standard-details > summary");
   const reading = id => page.locator(`#drawing [data-standard-dimension="${id}"]`);
+  const line = id => page.locator(`#drawing [data-standard-dimension-line="${id}"]`);
   const option = id => page.locator(`[data-standard-dimension-option="${id}"]`);
   const expected = phone ? ["stack","reach","bb_drop","wheelbase"] : keys;
   const ready = () => page.locator("#save:enabled").waitFor();
@@ -62,6 +66,32 @@ async function run(browser, width, height) {
     assert.deepEqual(result.ids.sort(), [...ids].sort());
     assert.equal(result.collision, false);
     assert.equal(result.tubeCollision, false);
+  }
+  async function checkLabels() {
+    const labels = await layer.evaluateAll(els => els.map(el => [
+      el.dataset.standardDimension, Number(el.dataset.value), el.querySelector("text").textContent,
+      el.getAttribute("aria-label"), el.querySelector("title").textContent,
+    ]));
+    const locale = new Intl.NumberFormat("it-IT",{useGrouping:false, maximumFractionDigits:1});
+    for (const [id,value,visible,accessible,title] of labels) {
+      const angle = id.endsWith("_angle");
+      const formatted = locale.format(value) + (angle ? "°" : "");
+      assert.equal(visible, codes[id] + " " + formatted);
+      assert.ok(accessible.endsWith(" " + formatted + (angle ? "" : " mm")));
+      assert.equal(title,accessible);
+    }
+    for (const [id, code] of Object.entries(codes)) {
+      const selector = `[data-standard-dimension-code="${id}"]`;
+      assert.equal(await page.locator(`.metrics ${selector}`).textContent(), code);
+      assert.equal(await option(id).locator("..").locator(selector).textContent(), code);
+    }
+  }
+  async function checkEmphasis(id, opacity) {
+    await page.waitForFunction(({id,opacity}) => {
+      const label = document.querySelector(`[data-standard-dimension="${id}"] text`);
+      const line = document.querySelector(`[data-standard-dimension-line="${id}"]`);
+      return label && line && [label,line].every(el => Number(getComputedStyle(el).opacity) === opacity);
+    }, {id, opacity});
   }
   const shades = () => page.locator("#drawing [data-studio-shade]").evaluateAll(els => els.map(el => [
     Object.values(el.closest("[data-shaded-member]").dataset).join("|"),
@@ -106,7 +136,39 @@ async function run(browser, width, height) {
     await capture("avvio");
     await open(gravel);
     await checkReadings(expected);
+    await checkLabels();
     await capture("gravel");
+    await checkEmphasis("reach",.8);
+    assert.equal(await line("reach").evaluate(el => getComputedStyle(el).pointerEvents),"none");
+    const contrast = await reading("reach").evaluate(el => {
+      const rgb = value => value.match(/[\d.]+/g).map(Number);
+      const fg = getComputedStyle(el.querySelector("text")), bg = rgb(getComputedStyle(el.querySelector("rect")).fill);
+      const alpha = Number(fg.opacity);
+      const blended = rgb(fg.fill).map((value,i) => value * alpha + bg[i] * (1 - alpha));
+      const luminance = color => color.map(value => value / 255)
+        .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+        .reduce((sum,value,i) => sum + value * [.2126,.7152,.0722][i],0);
+      return (luminance(bg) + .05) / (luminance(blended) + .05);
+    });
+    console.log(`Label contrast at 80%: ${contrast.toFixed(2)}:1`);
+    await reading("reach").hover();
+    await checkEmphasis("reach",1);
+    await capture("quota-hover");
+    await page.mouse.move(0,0);
+    await checkEmphasis("reach",.8);
+    await reading("reach").focus();
+    await checkEmphasis("reach",1);
+    await capture("quota-focus");
+    await page.locator("#drawing").focus();
+    await checkEmphasis("reach",.8);
+    const legend = page.locator("details:has(#standard-geometry-metrics)");
+    await legend.locator("summary").click();
+    assert.match(await legend.locator("p").innerText(), /mm.*°.*LHS/);
+    assert.match(await legend.locator('dt:has([data-standard-dimension-code="lower_headset_stack"])').innerText(),
+      /Stack serie sterzo inferiore\s*LHS/);
+    await capture("legenda");
+    await legend.locator("summary").click();
+    await page.evaluate(() => window.scrollTo(0,0));
     const canvas = () => page.locator("#drawing svg").evaluate(svg => ({
       rect:svg.getBoundingClientRect().toJSON(), viewBox:svg.getAttribute("viewBox"),
     }));
@@ -175,6 +237,9 @@ async function run(browser, width, height) {
     await capture("stack-ripristinato");
     await parts.press("Enter");
 
+    await open(mixte);
+    await checkReadings(expected.filter(id => id !== "top_tube"));
+    await capture("mixte");
     await open(albarda);
     await checkReadings(expected);
     await capture("albarda");
@@ -233,9 +298,12 @@ async function run(browser, width, height) {
     if (!phone && point.reachable) await page.mouse.click(point.x,point.y);
     else await seat.press("Enter");
     const edit = page.locator("#drawing-tube-card [data-dimension=length]");
+    assert.equal(await edit.locator("button").getAttribute("title"),"Lunghezza piantone");
     await edit.locator("button").click();
     const length = await page.evaluate(() => window.drawingDisplay.editable_parts.seat_tube.side.length);
     const input = edit.locator("input");
+    assert.equal(await input.getAttribute("aria-label"),"Lunghezza piantone (mm)");
+    if (!phone) await checkEmphasis("seat_length",1);
     await input.fill("-1");
     await input.press("Enter");
     await input.locator('xpath=self::*[@aria-invalid="true"]').waitFor();

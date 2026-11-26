@@ -1607,3 +1607,10 @@ principali partono accese e le scelte di visualizzazione restano nel browser.
 Sul telefono rimangono stack, reach, BB drop e passo, dove applicabili. Una
 quota utente sugli stessi riferimenti ha precedenza. Per modificare una quota
 del telaio sul posto, seleziona il tubo o la maniglia come nelle altre viste.
+Il disegno usa le stesse sigle della tabella sotto il disegno e di **Scegli le
+quote** in tutte le lingue. Le lunghezze sono in mm, come indicato nella legenda,
+e gli angoli mantengono il simbolo °. Le sigle sono ETT, TT, ST, HT, HA, SA, CS,
+WB, FC, BBD, Stack, Reach, Trail, A-C, Rake e LHS (stack inferiore della serie
+sterzo). Il nome tradotto resta nel suggerimento e nel nome accessibile.
+Testo, linee e richiami delle quote standard hanno opacità 0,8, che torna piena
+al passaggio del puntatore, al focus e durante la modifica sul posto.

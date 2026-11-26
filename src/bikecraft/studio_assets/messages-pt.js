@@ -968,6 +968,7 @@ export const portuguese = {
   "drawing.standardDimensions.virtualTop": "Tubo superior virtual",
   "drawing.standardDimensions.topChord": "Tubo superior c–c",
   "drawing.standardDimensions.wheelbase": "Distância entre eixos",
+  "drawing.standardDimensions.units": "As siglas correspondem às cotas do desenho. Os comprimentos estão em mm e os ângulos em °. LHS indica a altura inferior da caixa de direção.",
   "drawing.partsHelp": "Estas definições aplicam-se no Studio e às exportações de desenho. Para as reutilizar, abra Projeto → Modelos reutilizáveis.",
   "drawing.partsOverlay": "Para o selim e a transmissão, ative as respetivas sobreposições no painel do triângulo traseiro.",
   "drawing.partsSeparate": "Filtros separados para a vista superior",

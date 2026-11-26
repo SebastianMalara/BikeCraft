@@ -151,8 +151,20 @@ async function checkCaptions(page, code) {
       await page.setViewportSize({width:1366,height:768});
       assert.equal(first.lang, tag, `${locale} ${languages}: html lang`);
       assert.equal(first.label, NEW[code], `${locale}: interface language`);
-      const dimensions = {it:'Lunghezza centro–centro', en:'Centre-to-centre length', de:'Mitte–Mitte-Länge',
-        es:'Longitud entre centros', fr:'Longueur entre axes', pt:'Comprimento entre centros'};
+      const dimensions = {it:'Lunghezza piantone', en:'Seat tube length', de:'Sitzrohrlänge',
+        es:'Longitud del tubo del sillín', fr:'Longueur du tube de selle', pt:'Comprimento do tubo do selim'};
+      const reading = page.locator('[data-standard-dimension="seat_length"]');
+      await reading.waitFor();
+      const number = new Intl.NumberFormat(tag, {useGrouping:false, maximumFractionDigits:1}).format(Number(await reading.getAttribute('data-value')));
+      assert.equal(await reading.locator('text').textContent(), 'ST ' + number);
+      assert.equal(await reading.getAttribute('aria-label'), dimensions[code] + ' ' + number + ' mm');
+      assert.equal(await reading.locator('title').textContent(), dimensions[code] + ' ' + number + ' mm');
+      const legend = page.locator('#standard-geometry-metrics dt:has([data-standard-dimension-code="seat_length"])');
+      assert.ok((await legend.textContent()).startsWith(dimensions[code]));
+      assert.equal(await legend.locator('span').textContent(), 'ST');
+      const choice = page.locator('[data-standard-dimension-option="seat_length"]').locator('..');
+      assert.equal(await choice.locator('[data-l10n]').textContent(), dimensions[code]);
+      assert.equal(await choice.locator('[data-standard-dimension-code]').textContent(), 'ST');
       await page.locator('#drawing [data-tube="seat_tube"]').first().press('Enter');
       const chord=page.locator('#drawing-tube-card [data-dimension="length"]');
       assert.ok((await chord.getByRole('button').getAttribute('aria-label')).startsWith(dimensions[code]));

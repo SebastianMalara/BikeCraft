@@ -2,6 +2,7 @@ import { CoreClient, CoreUnavailableError } from "./core-client.js";
 import { directText } from "./direct-edit-messages.js";
 import { number, text } from "./i18n.js";
 import { dimensionField } from "./compact-part-card.js";
+import { standardDimensionEdit } from "./standard-dimensions.js";
 import { overlayPartIds } from "./drawing-overlays.js";
 
 const ns = "http://www.w3.org/2000/svg";
@@ -203,7 +204,7 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
     box.setAttribute("aria-label", directText("partDimensions") + " · " + name(member));
     for (const key of ["length", "angle"]) {
       if (!Number.isFinite(part[key]) || card?.querySelector('[data-dimension="'+key+'"]')) continue;
-      const label = directText(key === "length" ? "chord" : "sideAngle");
+      const {id, label} = standardDimensionEdit(member, key, directText(key === "length" ? "chord" : "sideAngle"));
       const field = dimensionField({
         key,
         label,
@@ -218,6 +219,10 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
           return ok;
         },
       });
+      if (id) {
+        field.dataset.standardDimensionEdit = id;
+        field.title = label;
+      }
       fields.append(field);
     }
     showContext(part);

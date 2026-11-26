@@ -971,6 +971,7 @@ export const messages = {
   "drawing.standardDimensions.virtualTop": {"it": "Orizzontale virtuale", "en": "Virtual top tube"},
   "drawing.standardDimensions.topChord": {"it": "Orizzontale c–c", "en": "Top tube c–c"},
   "drawing.standardDimensions.wheelbase": {"it": "Passo", "en": "Wheelbase"},
+  "drawing.standardDimensions.units": {"it": "Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.", "en": "The abbreviations match the dimensions on the drawing. Lengths are in mm and angles in °. LHS means lower headset stack."},
   "drawing.partsHelp": {"it": "Le scelte valgono in Studio e nell’export del disegno. Per riusarle, apri Progetto → Template riutilizzabili.", "en": "These settings apply in Studio and to drawing exports. To reuse them, open Project → Reusable templates."},
   "drawing.partsOverlay": {"it": "Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.", "en": "For the saddle and drivetrain, turn on their plan overlays in the rear triangle panel."},
   "drawing.partsSeparate": {"it": "Filtri separati per la pianta", "en": "Separate filters for the plan view"},

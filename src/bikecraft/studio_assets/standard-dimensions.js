@@ -4,26 +4,45 @@ const svgNS = "http://www.w3.org/2000/svg";
 const preference = "bikecraft.drawing.standardDimensions";
 const field = "geometry.field.";
 const labels = {
-  effective_top_tube: "drawing.standardDimensions.virtualTop",
-  top_tube: "drawing.standardDimensions.topChord",
-  stack: field + "stack",
-  reach: field + "reach",
-  seat_length: field + "seat_length",
-  head_length: field + "head_length",
-  lower_headset_stack: field + "lower_headset_stack",
-  fork_length: field + "fork_length",
-  fork_offset: field + "fork_offset",
-  bb_drop: field + "bb_drop",
-  chainstay: field + "chainstay",
-  wheelbase: "drawing.standardDimensions.wheelbase",
-  front_center: field + "front_center",
-  trail: "metrics.trail",
-  seat_angle: field + "seat_angle",
-  head_angle: field + "head_angle",
+  effective_top_tube: ["ETT", "drawing.standardDimensions.virtualTop"],
+  top_tube: ["TT", "drawing.standardDimensions.topChord"],
+  stack: ["Stack", field + "stack"],
+  reach: ["Reach", field + "reach"],
+  seat_length: ["ST", field + "seat_length"],
+  head_length: ["HT", field + "head_length"],
+  lower_headset_stack: ["LHS", field + "lower_headset_stack"],
+  fork_length: ["A-C", field + "fork_length"],
+  fork_offset: ["Rake", field + "fork_offset"],
+  bb_drop: ["BBD", field + "bb_drop", "drop"],
+  chainstay: ["CS", field + "chainstay", "stay"],
+  wheelbase: ["WB", "drawing.standardDimensions.wheelbase", "wheelbase"],
+  front_center: ["FC", field + "front_center", "front-center"],
+  trail: ["Trail", "metrics.trail", "ground-trail"],
+  seat_angle: ["SA", field + "seat_angle"],
+  head_angle: ["HA", field + "head_angle", "ground-head-angle"],
+};
+const memberEdits = {
+  top_tube: {length:"top_tube"},
+  seat_tube: {length:"seat_length", angle:"seat_angle"},
+  head_tube: {length:"head_length", angle:"head_angle"},
+  fork: {fork_length:"fork_length", fork_offset:"fork_offset"},
+  headset: {lower_headset_stack:"lower_headset_stack"},
 };
 const phoneKeys = new Set(["stack", "reach", "bb_drop", "wheelbase"]);
 const measureContext = document.createElement("canvas").getContext("2d");
 measureContext.font = "600 12px system-ui";
+
+export function standardDimensionEdit(member, key, fallback) {
+  const id = memberEdits[member]?.[key];
+  return {id, label:id ? text(labels[id][1]) : fallback};
+}
+
+function codeLabel(id, code) {
+  const label = document.createElement("span");
+  label.dataset.standardDimensionCode = id;
+  label.textContent = code;
+  return label;
+}
 
 function svgElement(tag, attributes = {}) {
   const node = document.createElementNS(svgNS, tag);
@@ -130,10 +149,12 @@ function dimensionLine(row, a, b, distance) {
 }
 
 function drawStandards(svg, rows, narrow) {
+  const readingsById = new Map();
+  const focused = document.activeElement?.dataset.standardDimension;
   svg.querySelectorAll("[data-standard-dimension-layer]").forEach(el => el.remove());
-  if (!rows.length) return;
+  if (!rows.length) return readingsById;
   const matrix = svg.getScreenCTM();
-  if (!matrix || !matrix.a) return;
+  if (!matrix || !matrix.a) return readingsById;
   const canvas = svg.getBoundingClientRect();
   const scale = matrix.a;
   // Use CSS pixels for consistent text and spacing at fit, zoom and reflow.
@@ -162,9 +183,11 @@ function drawStandards(svg, rows, narrow) {
   const fit = box => box.left >= 5 && box.top >= 5 && box.right <= canvas.width - 5 &&
     box.bottom <= canvas.height - 5 && blockers.every(blocker => !overlaps(box, blocker));
   for (const row of rows) {
-    const value = number(row.value, 1) + (row.kind === "angle" ? "°" : " mm");
-    const caption = text(labels[row.id]);
-    const label = caption + " " + value;
+    const angle = row.kind === "angle";
+    const value = number(row.value, 1) + (angle ? "°" : "");
+    const [code, message] = labels[row.id];
+    const label = code + " " + value;
+    const description = text(message) + " " + value + (angle ? "" : " mm");
     const width = Math.ceil(measureContext.measureText(label).width) + 10, height = 19;
     const boxAt = ([x, y]) => ({left:x - width / 2, right:x + width / 2, top:y - height / 2, bottom:y + height / 2});
     const a = point(row.a), b = point(row.b);
@@ -212,16 +235,20 @@ function drawStandards(svg, rows, narrow) {
     const location = [box.left + width / 2, box.top + height / 2];
     const leader = Math.hypot(location[0] - witness.center[0], location[1] - witness.center[1]) > 12 || row.kind === "angle"
       ? ` M ${witness.connection} L ${location}` : "";
-    lines.append(svgElement("path", {d:witness.path + leader}));
+    const line = svgElement("path", {d:witness.path + leader, "data-standard-dimension-line":row.id});
+    lines.append(line);
     const group = svgElement("g", {"data-standard-dimension":row.id, "data-value":row.value,
-      "aria-label":caption + " " + value});
+      role:"img", tabindex:"0", "aria-label":description});
     const title = svgElement("title");
-    title.textContent = caption + " " + value;
+    title.textContent = description;
     const reading = svgElement("text", {x:box.left + width / 2, y:box.top + 13.5});
     reading.textContent = label;
     group.append(title, svgElement("rect", {x:box.left, y:box.top, width, height, rx:4}), reading);
     readings.append(group);
+    readingsById.set(row.id, {group,line});
   }
+  readingsById.get(focused)?.group.focus({preventScroll:true});
+  return readingsById;
 }
 
 export function bindStandardDimensions(drawing, toggle, details, list) {
@@ -229,22 +256,38 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
   try { preferences = JSON.parse(localStorage.getItem(preference)); } catch {}
   const hidden = new Set(Array.isArray(preferences?.hidden) ? preferences.hidden : []);
   toggle.checked = preferences?.active !== false;
-  let scene, queued = false;
-  const inputs = new Map();
+  let scene, queued = false, readings = new Map();
+  const inputs = new Map(), table = new Map();
+  const geometry = document.getElementById("standard-geometry-metrics");
   const phone = matchMedia("(max-width: 600px)");
+
+  function syncEmphasis() {
+    const edit = document.activeElement?.closest("[data-standard-dimension-edit]")?.dataset.standardDimensionEdit;
+    for (const [id, {group,line}] of readings) {
+      const emphasized = id === edit || group.matches(":hover, :focus");
+      group.toggleAttribute("data-emphasized", emphasized);
+      line.toggleAttribute("data-emphasized", emphasized);
+    }
+  }
 
   function refresh() {
     queued = false;
     if (!scene) return;
     const svg = drawing.querySelector("svg");
     if (!svg) return;
-    const standard = drawing.dataset.projection === "side" ? standardReadings(scene, svg)
-      .filter(row => Number.isFinite(row.value) && row.a && row.b) : [];
+    const byId = new Map(standardReadings(scene, svg).filter(row => Number.isFinite(row.value) && row.a && row.b)
+      .map(row => [row.id, row]));
+    for (const [id, value] of table) {
+      const row = byId.get(id);
+      value.parentElement.hidden = !row;
+      if (row) value.textContent = number(row.value, 1) + (row.kind === "angle" ? "°" : " mm");
+    }
+    const standard = drawing.dataset.projection === "side" ? [...byId.values()] : [];
     const frame = scene.document.frame ?? scene.document;
     const annotationsVisible = svg.querySelector("[data-drawing-annotations]")?.getAttribute("display") !== "none";
     const custom = annotationsVisible ? (frame.drawing_annotations ?? []).filter(annotation =>
       scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved")) : [];
-    for (const [id, input] of inputs) input.disabled = !standard.some(row => row.id === id);
+    for (const [id, input] of inputs) input.disabled = !standard.length || !byId.has(id);
     const drop = standard.length ? svg.querySelector("[data-view-part=dimensions]") : null;
     // Keep the original BB reading when the preset is off, with a single
     // owner for that reading when the preset or a custom dimension supplies it.
@@ -255,7 +298,8 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
       drop.toggleAttribute("data-standard-replaced", toggle.checked ||
         (legacyDrop && custom.some(annotation => sameReading(legacyDrop, annotation))));
     }
-    drawStandards(svg, rows, phone.matches);
+    readings = drawStandards(svg, rows, phone.matches);
+    syncEmphasis();
   }
   function schedule() {
     if (queued) return;
@@ -267,7 +311,7 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
     try { localStorage.setItem(preference, JSON.stringify({active:toggle.checked, hidden:[...hidden]})); } catch {}
     schedule();
   }
-  for (const [id, message] of Object.entries(labels)) {
+  for (const [id, [code, message, existing]] of Object.entries(labels)) {
     const label = document.createElement("label"), input = document.createElement("input"), name = document.createElement("span");
     input.type = "checkbox";
     input.checked = !hidden.has(id);
@@ -278,10 +322,27 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
       changed();
     });
     bindMessage(name, message);
-    label.append(input, name);
+    label.append(input, codeLabel(id, code), name);
     list.append(label);
     inputs.set(id, input);
+    if (existing) {
+      document.getElementById(existing).previousElementSibling.append(" ", codeLabel(id, code));
+    } else {
+      const entry = document.createElement("div"), term = document.createElement("dt"), value = document.createElement("dd");
+      bindMessage(term, message);
+      term.append(" ", codeLabel(id, code));
+      entry.hidden = true;
+      entry.append(term, value);
+      geometry.append(entry);
+      table.set(id, value);
+    }
   }
+  for (const type of ["pointerover", "pointerout"]) drawing.addEventListener(type, event => {
+    if (event.target.closest("[data-standard-dimension]")) syncEmphasis();
+  });
+  for (const type of ["focusin", "focusout"]) document.addEventListener(type, event => {
+    if (event.target.closest("[data-standard-dimension], [data-standard-dimension-edit]")) requestAnimationFrame(syncEmphasis);
+  });
   toggle.addEventListener("change", changed);
   details.hidden = !toggle.checked;
   phone.addEventListener("change", schedule);

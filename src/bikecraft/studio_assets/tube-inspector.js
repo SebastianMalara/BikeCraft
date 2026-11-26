@@ -3,6 +3,7 @@ import {number, text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 
 import {createPartCard,dimensionField} from "./compact-part-card.js";
+import {standardDimensionEdit} from "./standard-dimensions.js";
 
 import {drawingPartSelector as selector, drawingPartId as member, overlayPartIds} from "./drawing-overlays.js";
 
@@ -140,7 +141,8 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
     const side=pinned && drawing.dataset.projection==="side" && snapshot.editable_parts?.[id]?.side;
     const plan=["top","seat_plan"].includes(drawing.dataset.projection);
     function field(key,value,label,unit) {
-      return dimensionField({key,label,value,unit,step:unit==="°"?.1:.5,
+      const standard = standardDimensionEdit(id,key,label);
+      const control = dimensionField({key,label:standard.label,value,unit,step:unit==="°"?.1:.5,
         precision:plan ? 1 : undefined,
         disabled:snapshot.constraints.frame_locked || snapshot.constraints.locked_fields.includes(key),
         preview:v=>previewDimension(id,key,v,selectedNode,snapshot.document),
@@ -154,6 +156,11 @@ export function bindTubeInspector({drawing, resources, edit, current, applyDimen
           }
           return ok;
         }});
+      if (standard.id) {
+        control.dataset.standardDimensionEdit = standard.id;
+        control.title = standard.label;
+      }
+      return control;
     }
     // A workshop response can arrive between keydown and keyup on a
     // dimension button. Keep focused fields in place until editing finishes.

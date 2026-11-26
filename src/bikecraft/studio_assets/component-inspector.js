@@ -1,6 +1,7 @@
 import {text} from "./i18n.js";
 import {directText} from "./direct-edit-messages.js";
 import {sourceLink} from "./component-library.js";
+import {standardDimensionEdit} from "./standard-dimensions.js";
 
 const selectors = ["wheel","component","seating","drivetrain","brake","fender","rack","pump","accessory","cargo","cable-guide","cable-route","rider"]
   .map(key => "[data-" + key + "]").concat('[data-view-part="fork"]','[data-special-wheel]','[data-special-member="fork"]','[data-special-part="load-envelope"]').join(",");
@@ -94,7 +95,12 @@ export function componentInspector({current,change}) {
       const row=document.createElement("div"), dt=document.createElement("dt"), dd=document.createElement("dd");
       const label=document.createElement("label"), input=document.createElement("input");
       const original=componentControl(id,field,r.document);
-      label.textContent=fieldName(id,field,r.document);
+      const standard = standardDimensionEdit(id,field.key,fieldName(id,field,r.document));
+      label.textContent=standard.label;
+      if (standard.id) {
+        input.dataset.standardDimensionEdit=standard.id;
+        input.title=standard.label;
+      }
       input.type="number"; input.required=true; input.step=field.key==="teeth" ? "1" : "any";
       input.value=Number(field.value.toFixed(4));
       input.dataset.componentField=field.key;

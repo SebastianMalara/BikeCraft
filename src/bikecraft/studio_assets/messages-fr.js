@@ -968,6 +968,7 @@ export const french = {
   "drawing.standardDimensions.virtualTop": "Tube supérieur virtuel",
   "drawing.standardDimensions.topChord": "Tube supérieur c–c",
   "drawing.standardDimensions.wheelbase": "Empattement",
+  "drawing.standardDimensions.units": "Les sigles correspondent aux cotes du dessin. Les longueurs sont en mm et les angles en °. LHS désigne la hauteur inférieure du jeu de direction.",
   "drawing.partsHelp": "Ces réglages s’appliquent dans Studio et aux exports de dessin. Pour les réutiliser, ouvrir Projet → Modèles réutilisables.",
   "drawing.partsOverlay": "Pour la selle et la transmission, activer leurs superpositions en vue de dessus dans le panneau du triangle arrière.",
   "drawing.partsSeparate": "Filtres séparés pour la vue de dessus",

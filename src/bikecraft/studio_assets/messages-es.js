@@ -968,6 +968,7 @@ export const spanish = {
   "drawing.standardDimensions.virtualTop": "Tubo superior virtual",
   "drawing.standardDimensions.topChord": "Tubo superior c–c",
   "drawing.standardDimensions.wheelbase": "Distancia entre ejes",
+  "drawing.standardDimensions.units": "Las siglas corresponden a las cotas del dibujo. Las longitudes se expresan en mm y los ángulos en °. LHS indica la altura inferior de la dirección.",
   "drawing.partsHelp": "Estos ajustes se aplican en Studio y a las exportaciones del dibujo. Para reutilizarlos, abrir Proyecto → Plantillas reutilizables.",
   "drawing.partsOverlay": "Para el sillín y la transmisión, activar sus capas de planta en el panel del triángulo trasero.",
   "drawing.partsSeparate": "Filtros separados para la vista en planta",
