@@ -913,29 +913,29 @@ dialog p { color: var(--muted); }
     clip-path: polygon(23% 0, 77% 0, 77% 48%, 98% 72%, 58% 72%, 58% 90%, 50% 100%, 42% 90%, 42% 72%, 2% 72%, 23% 48%);
   }
   .inspector-section[open] > .palette-resize:enabled {
-    --handle-edge: 7px;
-    --handle-corner: 16px;
+    --handle-size: 24px;
+    --handle-outset: -17px;
+    --handle-inset: 7px;
     display: block; position: absolute; z-index: 4; touch-action: none;
     min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
   }
   .inspector-section[open] > .palette-resize:is(:hover, :focus-visible) {
-    background: var(--accent); outline-offset: -2px;
+    background: color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: -2px;
   }
-  .palette-resize[data-edge="n"] { inset: 0 var(--handle-corner) auto; height: var(--handle-edge); cursor: ns-resize; }
-  .palette-resize[data-edge="s"] { inset: auto var(--handle-corner) 0; height: var(--handle-edge); cursor: ns-resize; }
-  .palette-resize[data-edge="e"] { inset: var(--handle-corner) 0 var(--handle-corner) auto; width: var(--handle-edge); cursor: ew-resize; }
-  .palette-resize[data-edge="w"] { inset: var(--handle-corner) auto var(--handle-corner) 0; width: var(--handle-edge); cursor: ew-resize; }
+  .palette-resize[data-edge="n"] { inset: var(--handle-outset) var(--handle-inset) auto; height: var(--handle-size); cursor: ns-resize; }
+  .palette-resize[data-edge="s"] { inset: auto var(--handle-inset) var(--handle-outset); height: var(--handle-size); cursor: ns-resize; }
+  .palette-resize[data-edge="e"] { inset: var(--handle-inset) var(--handle-outset) var(--handle-inset) auto; width: var(--handle-size); cursor: ew-resize; }
+  .palette-resize[data-edge="w"] { inset: var(--handle-inset) auto var(--handle-inset) var(--handle-outset); width: var(--handle-size); cursor: ew-resize; }
   .palette-resize[data-edge="ne"], .palette-resize[data-edge="se"],
-  .palette-resize[data-edge="sw"], .palette-resize[data-edge="nw"] { width: var(--handle-corner); height: var(--handle-corner); }
-  .palette-resize[data-edge="ne"] { inset: 0 0 auto auto; cursor: nesw-resize; }
-  .palette-resize[data-edge="se"] { inset: auto 0 0 auto; cursor: nwse-resize; }
-  .palette-resize[data-edge="sw"] { inset: auto auto 0 0; cursor: nesw-resize; }
-  .palette-resize[data-edge="nw"] { inset: 0 auto auto 0; cursor: nwse-resize; }
+  .palette-resize[data-edge="sw"], .palette-resize[data-edge="nw"] { width: var(--handle-size); height: var(--handle-size); }
+  .palette-resize[data-edge="ne"] { inset: var(--handle-outset) var(--handle-outset) auto auto; cursor: nesw-resize; }
+  .palette-resize[data-edge="se"] { inset: auto var(--handle-outset) var(--handle-outset) auto; cursor: nwse-resize; }
+  .palette-resize[data-edge="sw"] { inset: auto auto var(--handle-outset) var(--handle-outset); cursor: nesw-resize; }
+  .palette-resize[data-edge="nw"] { inset: var(--handle-outset) auto auto var(--handle-outset); cursor: nwse-resize; }
   .inspector-section[open] > .section-content { scrollbar-gutter: stable; overflow-wrap: anywhere; }
-}
-@media (min-width: 761px) and (pointer: coarse) {
-  .inspector-section[open] > .palette-resize:enabled { --handle-edge: 12px; --handle-corner: 24px; }
-  .inspector-section[open] > .section-content { padding-inline: 16px; }
+  @supports selector(::details-content) {
+    .inspector-section[open] { overflow: visible; }
+  }
 }
 
 /* One shared tooltip for the palette shortcuts (keyboard focus or a short hover on a header). */
