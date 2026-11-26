@@ -209,9 +209,9 @@ async function mobile(page) {
 async function migrate(browser, version, state, width, height) {
   const page = await browser.newPage({locale:'it-IT',viewport:{width,height},deviceScaleFactor:width===390?5:2});
   try {
+    await observe(page.context());
     await page.addInitScript(({key,state})=>sessionStorage.setItem(key,JSON.stringify(state)),{key:sessionKey,state});
-    await page.goto(url);
-    await page.locator('#save:enabled').waitFor({state:'attached'});
+    await load(page);
     for (const id of state.open) {
       const p = page.locator('#'+id);
       assert.equal(await p.evaluate(el=>el.open),true);
@@ -264,8 +264,9 @@ async function touch(browser) {
         reports.push(width+' × '+height);
       } finally {await context.close();}
     }
-    const old = {open:['panel-wheels','panel-drivetrain'],positions:{'panel-wheels':{x:2500,y:1600}}};
-    const wide = {...old,placed:{'panel-drivetrain':{x:16,y:450,layout:'wide',anchored:true}}};
+    const wheels = {'panel-wheels':{x:2500,y:1600}};
+    const old = {open:['panel-wheels','panel-drivetrain'],positions:{...wheels,'panel-drivetrain':{x:1150,y:900}}};
+    const wide = {...old,positions:wheels,placed:{'panel-drivetrain':{x:16,y:450,layout:'wide',anchored:true}}};
     await migrate(browser,'1.0',old,1366,768);
     for (const [w,h] of [[1366,768],[1920,1080],[390,844]]) await migrate(browser,'1.1',wide,w,h);
     await touch(browser);

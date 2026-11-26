@@ -192,7 +192,9 @@ export function bindPalettes({dock, reset}) {
 
   const panelResize = new ResizeObserver(entries => {
     for (const {target} of entries) {
-      if (target.open && desktop.matches && !placements.has(target.id)
+      // Legacy placements have coordinates but no fixed size. Refit them
+      // after opening a project or revealing controls that grow the card.
+      if (target.open && desktop.matches && placements.get(target.id)?.width === undefined
         && !target.classList.contains("panel-dragging")) applyPlacement(target);
     }
   });
