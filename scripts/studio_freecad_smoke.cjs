@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {chromium} = require('playwright');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
+const buildRoute = '**/api/freecad-build';
 const road = JSON.parse(fs.readFileSync(path.join(__dirname,'../tests/fixtures/core_contract/v1/road.json')));
 road.geometry.tube_overrides = {top_tube:{
   stock_length_mm:900, trim_start_mm:12, reverse:true, roll_deg:-23,
@@ -43,30 +44,36 @@ async function witness(page) {
   await page.locator('#freecad-error').filter({hasText:'curve planari a sezione costante'}).waitFor();
   assert.equal(await download.isVisible(),true);
   await status.filter({hasText:'della revisione precedente'}).waitFor();
-  await page.route('**/api/freecad-build',route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'freecad_unavailable',error:'unavailable'})}));
+  const unavailable = route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'freecad_unavailable',error:'unavailable'})});
+  await page.route(buildRoute, unavailable);
   await build.press('Enter');
   await page.locator('#freecad-error').filter({hasText:'FreeCAD non disponibile'}).waitFor();
   assert.equal(await download.isVisible(),true);
-  await page.unroute('**/api/freecad-build');
+  await page.unroute(buildRoute, unavailable);
   await load(page,road);
-  await build.press('Enter');
+  const [response] = await Promise.all([page.waitForResponse(buildRoute), build.press('Enter')]);
+  assert.ok(response.ok(), 'FreeCAD recovers after the unavailable response');
   await status.filter({hasText:'File pronto · telaio · FreeCAD'}).waitFor({timeout:120000});
   assert.equal(await page.locator('#freecad-error').isHidden(),true);
   let release, reached;
   const requested = new Promise(resolve => { reached = resolve; });
-  await page.route('**/api/freecad-build', route => new Promise(resolve => {
-    release = () => { route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
-      download:'/download/smoke/freecad',document_sha256:'b'.repeat(64),freecad_version:'1.1.4',profile:'frame',
-    })}).then(resolve); };
+  const allowed = new Promise(resolve => { release = resolve; });
+  const delayed = async route => {
     reached();
-  }));
+    await allowed;
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+      download:'/download/smoke/freecad',document_sha256:'b'.repeat(64),freecad_version:'1.1.4',profile:'frame',
+    })});
+  };
+  await page.route(buildRoute, delayed);
   await load(page,road);
   await build.press('Enter');
   await requested;
   await load(page,changed);
   release();
+  await page.locator('#build-fcstd:enabled').waitFor();
   await status.filter({hasText:'della revisione precedente'}).waitFor();
-  await page.unroute('**/api/freecad-build');
+  await page.unroute(buildRoute, delayed);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 async function main() {
@@ -78,11 +85,15 @@ async function main() {
       : await browser.newContext({locale: 'it-IT', viewport:{width:mode === 'mobile' ? 390 : 1100,height:844}});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
-      if (zoom) { await page.goto('chrome://settings/'); await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function'); await page.evaluate(() => chrome.settingsPrivate.setDefaultZoom(2)); }
+      if (zoom) {
+        await page.goto('chrome://settings/');
+        await page.waitForFunction(() => typeof chrome.settingsPrivate?.setDefaultZoom === 'function');
+        await page.evaluate(() => new Promise(resolve => chrome.settingsPrivate.setDefaultZoom(2, resolve)));
+      }
       await page.addInitScript(() => document.addEventListener('bikecraft:preview', () => {window.__freecadCount=(window.__freecadCount||0)+1;}));
       const errors = []; page.on('pageerror',error=>errors.push(error.message));
       if (process.env.BIKECRAFT_FREECAD_REAL !== '1') {
-        await page.route('**/api/freecad-build', route => {
+        await page.route(buildRoute, route => {
           const document = route.request().postDataJSON().document;
           return document.geometry.tube_overrides.top_tube.stations[1].width_mm === 27
             ? route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'FreeCAD requires tubular chainstays, without sleeves or a custom rear triangle. A curved profile must have a constant section and certified planar bends.'})})
