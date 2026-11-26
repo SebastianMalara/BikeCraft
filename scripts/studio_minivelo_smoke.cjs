@@ -24,7 +24,8 @@ async function exercise(page,label){
   assert.match(await page.locator('#bike-wizard-minivelo').innerText(),/50 mm/);
   await next('topology');await next('rider');await next('posture');await next('review');
   const summary=await page.locator('#bike-wizard-summary').innerText();
-  assert.match(summary,wheel==='406'?/58[.,]3 mm/:/59[.,]3 mm/);
+  // Values rounded from the released stock geometry (see test_minivelo_defaults.py).
+  assert.match(summary,wheel==='406'?/57[.,]1 mm/:/59[.,]6 mm/);
   assert.ok(!/preset\.|bikeWizard\./.test(summary));
   await page.screenshot({path:path.join(artifacts,'minivelo-'+wheel+'-review-'+label+'.png')});
   const frame=await edit(()=>page.locator('#bike-wizard-confirm').press('Enter'));
