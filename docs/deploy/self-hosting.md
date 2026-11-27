@@ -2,10 +2,12 @@
 
 Due modi per installare l’edizione completa: Studio web, host Python, core Rust,
 WASM, CLI, MCP e STEP diretto OCP. Nessun account o GitHub Actions richiesto.
-La candidata si prepara localmente. Finché il titolare mantiene privato il
-repository, il distributore deve consegnare l’archivio della propria piattaforma
-e il relativo checksum, oppure immagine Docker e Compose. Consegnare anche il tar dei sorgenti corrispondenti indicato dal manifest. Dopo la pubblicazione
-gli stessi file saranno allegati alla release GitHub.
+Il repository è privato e gli archivi e le immagini Docker si preparano
+localmente. Dal checkout si può costruire un archivio o un’immagine con i
+comandi riportati sotto. Quando i pacchetti saranno distribuiti, procurarsi
+l’archivio per la propria piattaforma e il relativo checksum, oppure
+l’immagine Docker e il file Compose della stessa versione. Il distributore
+consegna anche il tar dei sorgenti corrispondenti indicato dal manifest.
 
 | Scelta | Requisiti e piattaforme |
 | --- | --- |
@@ -20,18 +22,23 @@ su Debian/Ubuntu `sudo apt-get install libgl1 libglu1-mesa libgomp1`.
 
 ## Computer personale
 
-Controllare `manifest.json`: `darwin-arm64` identifica Apple Silicon,
+Nel nome dell’archivio, `darwin-arm64` identifica Apple Silicon,
 `linux-aarch64` e `linux-x86_64` le due architetture Linux. Il suffisso
-`pyX.Y` indica la versione minore **CPython** richiesta (anche `venv` e
-`ensurepip`; su Debian installare `python3-venv`). Conservare l’archivio e il
-suo file `.tar.gz.sha256` nella stessa directory. Verificare il checksum
-ricevuto dal distributore e scegliere una directory di estrazione vuota:
+`pyX.Y` indica la versione minore **CPython** richiesta, con `venv` ed
+`ensurepip` (su Debian installare `python3-venv`). Il pacchetto estratto
+riporta piattaforma e versione in `package.json` e la sola versione Python
+in `PYTHON_VERSION`. Il file
+`manifest.json` accompagna l’insieme degli artefatti della matrice di rilascio.
+Conservare l’archivio e il suo file `.tar.gz.sha256` nella stessa directory.
+Verificare il checksum e scegliere una directory di estrazione vuota. Nel
+comando seguente, sostituire il nome con quello dell’archivio da installare.
 
 ```sh
-shasum -a 256 -c bikecraft-selfhost-*.tar.gz.sha256  # Linux: sha256sum -c …
+archive=bikecraft-selfhost-1.2.0-darwin-arm64-py3.12.tar.gz
+shasum -a 256 -c "$archive.sha256"  # Linux: sha256sum -c "$archive.sha256"
 mkdir bikecraft-install
-tar -xzf bikecraft-selfhost-*.tar.gz -C bikecraft-install
-cd bikecraft-install/bikecraft-selfhost-*
+tar -xzf "$archive" -C bikecraft-install
+cd "bikecraft-install/${archive%.tar.gz}"
 ```
 
 Da qui avviare Studio:
@@ -86,12 +93,12 @@ BIKECRAFT_OUTPUT_DIR="$PWD/data" .runtime/*/bin/bikecraft archive list
 
 Riaprire una revisione e controllare gli STEP in `data/step-studio/`.
 Conservare vecchio pacchetto e backup per il rollback. Ogni directory deve
-creare il proprio venv. La prova della candidata reinstalla la stessa versione
+creare il proprio venv. La verifica di rilascio reinstalla la stessa versione
 in una seconda directory e confronta il progetto riaperto e l’hash dello STEP.
 
 ## Docker sul server
 
-Dopo la pubblicazione, scaricare `compose.yaml` dalla stessa release.
+Quando le immagini saranno pubblicate, scaricare `compose.yaml` dalla stessa release.
 Nella directory che lo contiene:
 
 ```sh
@@ -100,8 +107,9 @@ docker compose -p bikecraft up -d --wait
 docker compose -p bikecraft exec studio cat /data/studio.password
 ```
 
-Prima della pubblicazione si può usare l’immagine locale verificata dal
-distributore. Per trasferirla offline, sul builder eseguire
+Per usare un’immagine locale verificata dal distributore, procurarsi anche
+il `compose.yaml` autonomo prodotto dalla stessa build. Per trasferire
+l’immagine offline, sul builder eseguire
 `docker save "$BIKECRAFT_IMAGE" | gzip > bikecraft-image.tar.gz` con il tag
 per la CPU del server indicato nel manifest. Sul server:
 
@@ -231,7 +239,7 @@ più memoria su progetti grandi: adeguare il limite alla macchina, se necessario
 FreeCAD usa il suo Python headless; su macOS rileva il bundle standard, altrimenti
 impostare `BIKECRAFT_FREECAD_PYTHON` e, se necessario, `BIKECRAFT_FREECAD_LIB_DIR`.
 SolidCraft usa `BIKECRAFT_SOLIDCRAFT_CLI` o cerca `solidcraft-cli` nel PATH.
-La versione minima supportata per la Self-hosted 1.0 è **SolidCraft 0.48.1**.
+La versione minima supportata è **SolidCraft 0.48.1**.
 Su macOS riapre entrambi i foderi anche dagli STEP Albarda generati prima
 della correzione. Per le sgolature e i componenti STEP esterni, consultare
 le [prove di import, sgolatura e revisione con la 0.48.1](../specs/solidcraft-web-export.md#chiusura-dei-18-fallimenti-sulla-0481).
@@ -240,6 +248,22 @@ ponte remoto: per queste integrazioni conviene l’archivio locale. OCP mantiene
 i limiti dei profili supportati e non sostituisce tutte le funzioni degli altri CAD.
 
 ## Preparare i pacchetti da distribuire
+
+Per costruire solo un archivio locale su Apple Silicon, predisporre CPython
+3.12, Rust 1.93 o più recente con il target `wasm32-unknown-unknown` e
+`wasm-bindgen` 0.2.106 nel PATH o indicato da `BIKECRAFT_WASM_BINDGEN`. Eseguire
+i comandi dalla radice del checkout.
+
+```sh
+python3.12 -m venv build/package-env
+build/package-env/bin/python -m pip install hatchling==1.27.0
+build/package-env/bin/python scripts/build_selfhost_wheel.py --out-dir build/selfhost/wheels
+build/package-env/bin/python scripts/package_selfhost.py \
+  --wheel build/selfhost/wheels/bikecraft-*.whl --out-dir build/selfhost
+```
+
+L’archivio e il checksum sono in `build/selfhost/`. Da quella directory
+seguire i passi di installazione della sezione Computer personale.
 
 La matrice completa parte da macOS arm64 con CPython 3.12, Rust 1.93 o più
 recente, target wasm32, wasm-bindgen 0.2.106, Docker con Buildx/Compose e
