@@ -105,7 +105,6 @@ const preferences = bindPreferences({
     fillPanelChooser();
     syncMountedWheelTitles(documentState?.wheels);
     syncControls();
-    void retitleStarterProject();
     if (lastResult) {
       syncBoardMetrics(lastResult);
       syncDerivedDeltas(undefined, false);
@@ -212,7 +211,6 @@ let experimentalSleeve;
 let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
-let starterProject;
 const undoHistory = [];
 const redoHistory = [];
 const historyLimit = 50;
@@ -4951,7 +4949,6 @@ function viewForProject(requestedView, document) {
 
 async function replaceProject(load, options) {
   const {unsaved, message, dialog, reportError, projectView = renderedView} = options;
-  starterProject = undefined;
   replacing++;
   syncControls();
   if (!dialog?.open) status({id: "project.loading"});
@@ -6031,27 +6028,6 @@ const drawingHandles = bindDrawingHandles({
   status, label:fieldLabel,
 });
 
-// The untouched starting project of a fresh launch follows the interface
-// language. Any edit, open or new project ends this: names are never translated.
-async function retitleStarterProject() {
-  const starter = starterProject, language = preferences.current().ui_language;
-  if (!starter || starter.language === language) return;
-  if (coreState !== "ready" || replacing || undoHistory.length || documentKey !== starter.key) {
-    starterProject = undefined;
-    return;
-  }
-  starterProject = {...starter, language};
-  try {
-    const result = await core.request(++revision, {operation: "project.new", payload: {preset: starter.preset, language}, view: viewForProject(view)});
-    if (starterProject?.language !== language || documentKey !== starter.key || replacing) return;
-    resetHistory(result.document, false);
-    render(result, true);
-    starterProject = {...starter, language, key: documentKey};
-  } catch (error) {
-    if (error instanceof CoreUnavailableError) coreFailed(error);
-  }
-}
-
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
     const option = new Option(preset.label, preset.id);
@@ -6105,7 +6081,6 @@ async function startCore(resume) {
       loadProjectOptions(bootstrap);
       resetHistory(result.document, false);
       render(result, true);
-      starterProject = preset ? {preset, language, key: documentKey} : undefined;
       previewState = "ready";
     }
     coreResources = bootstrap;
