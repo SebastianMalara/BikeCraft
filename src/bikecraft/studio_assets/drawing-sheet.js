@@ -246,7 +246,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     try {
       const bytes = await makeRaster(svg, {format, size:{kind:"paper", dpi, page_mm}});
       if (!active(session) || ticket !== request) return;
-      download(bytes, imageTypes[format], "tavola-" + view + "." + format);
+      download(bytes, imageTypes[format], sheetFile(sheet, format));
       imageStatus.textContent = text("sheet.imageReady");
     } catch (error) {
       if (!active(session) || ticket !== request) return;

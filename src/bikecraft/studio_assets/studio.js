@@ -1180,7 +1180,7 @@ const cargo = bindCargo({
         if (!a4 && [result.width_mm, result.height_mm].some(value => value < 100 || value > 2000)) throw new Error(text("cargo.bag.pdfTooLarge"));
         const pdf = await core.request(++revision, {operation:"studio.frame_bag_pdf", payload:{a4,page:{svg:result.svg,page_mm:[Number(result.width_mm.toFixed(6)),Number(result.height_mm.toFixed(6))]}}, resultOnly:true});
         if (document !== documentState) throw new Error(text("frameEvidence.projectChanged"));
-        download(pdf, "application/pdf", a4 ? fileName("file.bagTemplate", {}, "a4.pdf") : fileName("file.bagTemplate", {}, "pdf"));
+        download(pdf, "application/pdf", fileName("file.bagTemplate", {}, "pdf").replace(/\.pdf$/, a4 ? "-a4.pdf" : ".pdf"));
       } else download(result.svg, "image/svg+xml", fileName("file.bagTemplate", {}, "svg"));
     } catch (error) {
       onExportCoreError(error);
