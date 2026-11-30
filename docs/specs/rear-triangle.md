@@ -150,3 +150,77 @@ Verification: [catalogue and parity tests](../../tests/test_catalog_bent_stays.p
 Rust `catalog_stay::tests` and `tube_bend::rear_tests`, and
 `scripts/studio_catalog_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
 edition at 1366 × 768 and 390 × 844.
+
+## Different stays per side
+
+Issues #136 (chain stays) and #137 (seat stays). The declared rear triangle has
+always resolved four independent stays (`chain_left`, `chain_drive`,
+`seat_left`, `seat_drive`): solve, clearances, miters, cut list, mass, drawing,
+sheets and CAD read each role on its own. What was missing is the declared
+intent and the edits that keep the two sides of a family equal, or let them
+differ on purpose. There is no second stay model.
+
+**Document.** `geometry.rear_triangle` gains two optional booleans,
+`chain_stays_per_side` and `seat_stays_per_side`. They are written only when
+true, so documents saved before keep their bytes, and the solver does not read
+them: geometry, reports and exports come from the four stays as declared.
+
+**Mirror relation.** The left stay of a family mirrors the drive stay when every
+field is equal except the transverse coordinate, which changes sign:
+`start_offset_mm[1]`, `end_offset_mm[1]` and every `bends[].offset_y_mm`.
+Diameter, wall, `start_host`, `start_at_seat_stay_joint`, `end_on_dropout`,
+`dropout_flange` (expressed inward/outward per side) and `catalog_tube`
+(whose fit already mirrors by side) are compared as they are. Numbers match
+within 1e-9 mm. The relation concerns the stay declarations; the two dropout
+reference planes stay separately declared, so mirrored stays on asymmetric
+dropouts remain the same shape at different positions.
+
+**Effective state.** A family is *per side* when its flag is true or its two
+stays do not mirror each other. A project saved before this change with
+different sides therefore opens per side with its geometry untouched, and a
+project whose sides mirror opens with the option off. Off always means the two
+sides mirror. The Studio preview reports the state as
+`stay_sides.<chain|seat>` with `per_side`, `declared` and `mirrored`.
+
+**Edits.** The `studio.tube_bend` transaction applies stay edits to the member
+side and, when the family is not per side, mirrors the result onto the other
+side in the same revision:
+
+| Input | Effect |
+| --- | --- |
+| `set_per_side: true` | Sets the family flag. Geometry is unchanged. |
+| `set_per_side: false` | Copies the member stay, mirrored, onto the other side and removes the flag. |
+| `set_section` | `diameter_mm`, `wall_mm`. |
+| `set_attachment` | `start_offset_mm` (BB or seat cluster) and `end_offset_mm` (dropout), in frame coordinates for the member side. |
+| `set_bends`, bend add and remove, bend drags | Bends (position, offsets, radius). |
+| `set_catalog`, `unlock_catalog` | A catalogue bent stay, or its unlocking, for one side or both. |
+| `set_catalog_fit` | `tip_cut_mm` and `plane_deg` of the catalogue stay. |
+
+An explicit `link_stays` boolean still overrides the derived linking for one
+edit. The full rear-triangle editor and `project.rear_triangle` keep writing
+the four stays as given: a configuration whose sides differ is simply per side.
+When a catalogue tube is applied to one side only, the slide is chosen for that
+side alone; the other side keeps its own tube, bends or straight path.
+
+**Clearances.** The rows of `rear_triangle.clearance` already carry `stay_id`.
+The preview adds `stay_brake_clearance.<role>` for the four stays against the
+modelled rear brake (disc rotor and caliper, or rim caliper), with the same
+bounds as `seat_brake_clearance`, so the non-drive chain stay reports its gap
+to the disc and caliper.
+
+**Exports.** The cut list, miters and CAD already emit one member per role.
+The construction table keeps `chain_stay_tip_cut_mm`, `chain_stay_far_cut_mm`,
+`seat_stay_tip_cut_mm` and `seat_stay_far_cut_mm` for the non-drive side, as
+before, and adds the drive side (`chain_stay_drive_tip_cut_mm`, …) and the
+developed length of each of the four stays. None is selected by default, so
+existing tables are unchanged.
+
+**MCP and CLI.** `project_rear_triangle` / `bikecraft rear-triangle` and
+`project_geometry` with `changes.rear_triangle` accept the two flags with the
+rest of the configuration.
+
+Verification: Rust `rear_triangle::tests` and `tube_bend::rear_tests`,
+[per-side tests](../../tests/test_asymmetric_stays.py) with Python, native and
+real OCP STEP, WASM parity cases `asymmetric-stays-*`, and
+`scripts/studio_asymmetric_stays_smoke.cjs` on each edition at 1366 × 768 and
+390 × 844.

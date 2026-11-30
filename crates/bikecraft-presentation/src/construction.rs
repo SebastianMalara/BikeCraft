@@ -264,7 +264,7 @@ const FIELDS: &[Field] = &[
     ),
     field!(
         "chain_stay_tip_cut_mm",
-        "Taglio fodero orizzontale a catalogo, punta",
+        "Taglio fodero orizzontale a catalogo, punta, lato opposto",
         "mm",
         "Telaio",
         false,
@@ -272,7 +272,7 @@ const FIELDS: &[Field] = &[
     ),
     field!(
         "chain_stay_far_cut_mm",
-        "Taglio fodero orizzontale a catalogo, lato movimento",
+        "Taglio fodero orizzontale a catalogo, lato movimento, lato opposto",
         "mm",
         "Telaio",
         false,
@@ -280,7 +280,7 @@ const FIELDS: &[Field] = &[
     ),
     field!(
         "seat_stay_tip_cut_mm",
-        "Taglio fodero verticale a catalogo, punta",
+        "Taglio fodero verticale a catalogo, punta, lato opposto",
         "mm",
         "Telaio",
         false,
@@ -288,17 +288,87 @@ const FIELDS: &[Field] = &[
     ),
     field!(
         "seat_stay_far_cut_mm",
-        "Taglio fodero verticale a catalogo, lato piantone",
+        "Taglio fodero verticale a catalogo, lato piantone, lato opposto",
         "mm",
         "Telaio",
         false,
         |s| catalog_cut(s, "seat_left", "far_cut_mm")
     ),
+    // Each side has its own cuts and length when the stays differ (#136/#137).
+    field!(
+        "chain_stay_drive_tip_cut_mm",
+        "Taglio fodero orizzontale a catalogo, punta, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "chain_drive", "tip_cut_mm")
+    ),
+    field!(
+        "chain_stay_drive_far_cut_mm",
+        "Taglio fodero orizzontale a catalogo, lato movimento, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "chain_drive", "far_cut_mm")
+    ),
+    field!(
+        "seat_stay_drive_tip_cut_mm",
+        "Taglio fodero verticale a catalogo, punta, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "seat_drive", "tip_cut_mm")
+    ),
+    field!(
+        "seat_stay_drive_far_cut_mm",
+        "Taglio fodero verticale a catalogo, lato piantone, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "seat_drive", "far_cut_mm")
+    ),
+    field!(
+        "chain_stay_left_length_mm",
+        "Sviluppo fodero orizzontale, lato opposto",
+        "mm",
+        "Telaio",
+        false,
+        |s| stay_length(s, "chain_left")
+    ),
+    field!(
+        "chain_stay_drive_length_mm",
+        "Sviluppo fodero orizzontale, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| stay_length(s, "chain_drive")
+    ),
+    field!(
+        "seat_stay_left_length_mm",
+        "Sviluppo fodero verticale, lato opposto",
+        "mm",
+        "Telaio",
+        false,
+        |s| stay_length(s, "seat_left")
+    ),
+    field!(
+        "seat_stay_drive_length_mm",
+        "Sviluppo fodero verticale, lato trasmissione",
+        "mm",
+        "Telaio",
+        false,
+        |s| stay_length(s, "seat_drive")
+    ),
 ];
 
-// Catalogue stays keep both sides equal; the left stay carries the cuts.
+// The original four cut columns read the non-drive (left) stay.
 fn catalog_cut(s: &SolvedDrawing, role: &str, key: &str) -> Option<f64> {
     s.geometry["rear_triangle"]["stays"][role]["catalog_tube"][key].as_f64()
+}
+
+// Developed length of a declared stay; empty without a declared rear triangle.
+fn stay_length(s: &SolvedDrawing, role: &str) -> Option<f64> {
+    s.geometry["rear_triangle"]["stays"][role]["length_mm"].as_f64()
 }
 
 // Coordinate reference of the measures that depend on one (#140).

@@ -403,7 +403,110 @@ pub struct RearTriangle {
     pub stays: BTreeMap<String, Stay>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bridges: BTreeMap<String, Bridge>,
+    /// Declared intent: the chain stays may differ per side (#136). Only
+    /// edits read it; the solver always resolves the four stays as declared.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chain_stays_per_side: bool,
+    /// Declared intent: the seat stays may differ per side (#137).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seat_stays_per_side: bool,
 }
+
+/// The left stay of a family mirrors the drive stay when every declaration
+/// matches except the transverse coordinate of its offsets and bend vertices.
+/// Flanges are expressed inward/outward and catalogue fits mirror by side, so
+/// both compare as they are.
+pub fn mirror_stay(stay: &Stay) -> Stay {
+    let mut copy = stay.clone();
+    // `0 - y` keeps a zero offset positive instead of writing -0.
+    copy.start_offset_mm[1] = 0. - copy.start_offset_mm[1];
+    copy.end_offset_mm[1] = 0. - copy.end_offset_mm[1];
+    for bend in &mut copy.bends {
+        bend.offset_y_mm = 0. - bend.offset_y_mm;
+    }
+    copy
+}
+
+fn same_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => {
+            (x.as_f64().unwrap_or(f64::NAN) - y.as_f64().unwrap_or(f64::NAN)).abs() <= 1e-9
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_value(a, b))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(key, a)| y.get(key).is_some_and(|b| same_value(a, b)))
+        }
+        _ => a == b,
+    }
+}
+
+/// Whether the two stays of `family` ("chain" or "seat") mirror each other.
+pub fn sides_mirror(rear: &RearTriangle, family: &str) -> bool {
+    match (
+        rear.stays.get(&format!("{family}_left")),
+        rear.stays.get(&format!("{family}_drive")),
+    ) {
+        (Some(left), Some(drive)) => same_value(&json!(left), &json!(mirror_stay(drive))),
+        _ => true,
+    }
+}
+
+impl RearTriangle {
+    pub fn declared_per_side(&self, family: &str) -> bool {
+        match family {
+            "chain" => self.chain_stays_per_side,
+            "seat" => self.seat_stays_per_side,
+            _ => false,
+        }
+    }
+
+    pub fn set_per_side(&mut self, family: &str, value: bool) {
+        match family {
+            "chain" => self.chain_stays_per_side = value,
+            "seat" => self.seat_stays_per_side = value,
+            _ => {}
+        }
+    }
+
+    /// Edits keep the two sides mirrored unless the family is declared per
+    /// side or its stays already differ (a document saved before #136/#137).
+    pub fn per_side(&self, family: &str) -> bool {
+        self.declared_per_side(family) || !sides_mirror(self, family)
+    }
+
+    /// Copy the stay of `role`, mirrored, onto the other side of its family.
+    pub fn mirror_onto_other(&mut self, role: &str) -> CoreResult<()> {
+        let (family, side) = role
+            .split_once('_')
+            .ok_or_else(|| CoreError::validation("Unknown stay"))?;
+        let other = match side {
+            "left" => format!("{family}_drive"),
+            "drive" => format!("{family}_left"),
+            _ => return invalid("Unknown stay"),
+        };
+        let stay = self
+            .stays
+            .get(role)
+            .ok_or_else(|| CoreError::validation("Unknown stay"))?;
+        let mirrored = mirror_stay(stay);
+        self.stays.insert(other, mirrored);
+        Ok(())
+    }
+
+    /// Summary of both families for previews and clients.
+    pub fn sides_report(&self) -> Value {
+        let family = |name: &str| {
+            json!({"per_side":self.per_side(name),"declared":self.declared_per_side(name),
+                "mirrored":sides_mirror(self, name)})
+        };
+        json!({"chain":family("chain"),"seat":family("seat")})
+    }
+}
+
 impl RearTriangle {
     pub fn validate(&self) -> CoreResult<()> {
         self.dropouts.validate()?;
@@ -547,6 +650,8 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
         dropouts: d,
         stays,
         bridges: BTreeMap::new(),
+        chain_stays_per_side: false,
+        seat_stays_per_side: false,
     })
 }
 
@@ -1412,5 +1517,73 @@ mod wall_witness_tests {
         assert!(radii
             .iter()
             .all(|value| (value.as_f64().unwrap() - 34.95).abs() < 1e-8));
+    }
+}
+
+#[cfg(test)]
+mod per_side_tests {
+    use super::*;
+
+    fn fixture() -> (Value, RearTriangle) {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let raw = doc["geometry"]["rear_triangle"].clone();
+        let rear = serde_json::from_value(raw.clone()).unwrap();
+        (raw, rear)
+    }
+
+    #[test]
+    fn mirrored_sides_round_trip_without_flags() {
+        let (raw, rear) = fixture();
+        assert!(sides_mirror(&rear, "chain") && sides_mirror(&rear, "seat"));
+        assert!(!rear.per_side("chain") && !rear.per_side("seat"));
+        // Documents saved before keep their bytes: false flags are omitted.
+        assert_eq!(serde_json::to_value(&rear).unwrap(), raw);
+    }
+
+    #[test]
+    fn a_different_side_is_per_side_until_mirrored_back() {
+        let (_, mut rear) = fixture();
+        let drive = rear.stays.get_mut("chain_drive").unwrap();
+        drive.bends.push(Bend {
+            fraction: 0.4,
+            offset_y_mm: -9.,
+            offset_z_mm: 2.,
+            radius_mm: 80.,
+        });
+        drive.diameter_mm = 22.;
+        assert!(!sides_mirror(&rear, "chain"));
+        assert!(rear.per_side("chain") && !rear.declared_per_side("chain"));
+        assert!(!rear.per_side("seat"));
+        rear.mirror_onto_other("chain_drive").unwrap();
+        assert!(sides_mirror(&rear, "chain"));
+        let left = &rear.stays["chain_left"];
+        assert_eq!(left.diameter_mm, 22.);
+        assert_eq!(left.bends[0].offset_y_mm, 9.);
+        assert_eq!(left.bends[0].offset_z_mm, 2.);
+        assert_eq!(left.end_offset_mm[1].to_bits(), 0f64.to_bits());
+        rear.set_per_side("chain", true);
+        assert!(rear.per_side("chain") && sides_mirror(&rear, "chain"));
+        let saved = serde_json::to_value(&rear).unwrap();
+        assert_eq!(saved["chain_stays_per_side"], true);
+        assert!(saved.get("seat_stays_per_side").is_none());
+        let reopened: RearTriangle = serde_json::from_value(saved).unwrap();
+        assert!(reopened.declared_per_side("chain"));
+        assert_eq!(
+            reopened.sides_report(),
+            json!({"chain":{"per_side":true,"declared":true,"mirrored":true},
+                "seat":{"per_side":false,"declared":false,"mirrored":true}})
+        );
+    }
+
+    #[test]
+    fn tiny_numeric_noise_still_mirrors() {
+        let (_, mut rear) = fixture();
+        rear.stays.get_mut("seat_left").unwrap().start_offset_mm[0] += 1e-12;
+        assert!(sides_mirror(&rear, "seat"));
+        rear.stays.get_mut("seat_left").unwrap().wall_mm += 1e-6;
+        assert!(!sides_mirror(&rear, "seat"));
     }
 }

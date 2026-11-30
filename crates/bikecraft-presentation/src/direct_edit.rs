@@ -599,17 +599,19 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 changes["rear_triangle"] = json!(rear);
             }
         }
-        if let Some(family) =
-            super::stay_plane::family(view).filter(|_| input["link_stays"] == true)
-        {
+        // Without "different stays per side" a bend drag in any view keeps
+        // the two stays of the family mirrored (#136/#137).
+        for family in ["chain", "seat"] {
             if let Some((side, _)) = id
                 .strip_prefix(&format!("bend:{family}stay_"))
                 .and_then(|s| s.split_once(':'))
             {
-                super::stay_plane::mirror(
-                    &mut changes["rear_triangle"],
-                    &format!("{family}_{side}"),
-                );
+                if super::tube_bend::linked(&g["rear_triangle"], family, &input) {
+                    super::stay_plane::mirror(
+                        &mut changes["rear_triangle"],
+                        &format!("{family}_{side}"),
+                    );
+                }
             }
         }
         let mut payload = json!({"changes":changes,"mode":c["mode"],"values":values});

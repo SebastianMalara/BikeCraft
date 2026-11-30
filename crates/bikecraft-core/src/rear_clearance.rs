@@ -197,8 +197,14 @@ pub(crate) fn fitted_clearances(geometry: &mut Value, wheels: &Value, drive: &Va
 
 /// Conservative lower bound from the enclosing tube and an upper witness on the actual outer wall.
 pub fn seat_brake(rear: &Value, brakes: Option<&Value>) -> Value {
+    stay_brake(rear, brakes, &["seat_drive", "seat_left"])
+}
+
+/// Bounds between each listed stay and the modelled rear brake (disc rotor and
+/// caliper, or rim caliper): the non-drive chain stay meets the disc too.
+pub fn stay_brake(rear: &Value, brakes: Option<&Value>, roles: &[&str]) -> Value {
     let mut result = json!({});
-    for role in ["seat_drive", "seat_left"] {
+    for &role in roles {
         let stay = &rear["stays"][role];
         let Some(sections) = stay["sections"].as_array() else {
             continue;
