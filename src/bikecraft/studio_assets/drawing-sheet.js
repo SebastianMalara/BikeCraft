@@ -10,6 +10,14 @@ const sheetFile = (sheet, extension) => {
   return fileName("file.sheetName", {view:viewNames[view] ? text(viewNames[view]) : view}, extension);
 };
 
+function withoutLegacyDrop(svg) {
+  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const legacy = parsed.querySelector('[data-view-part="dimensions"]');
+  if (!legacy || parsed.querySelector("parsererror")) return svg;
+  legacy.remove();
+  return new XMLSerializer().serializeToString(parsed.documentElement);
+}
+
 export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
   const form = $("#sheet-form");
@@ -37,6 +45,8 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   const saveBatch = $("#sheet-pdf-download-batch");
   const pdfStatus = $("#sheet-pdf-status");
   const pageList = $("#sheet-pdf-pages");
+  const standards = $("#sheet-standard");
+  const standardSummary = $("#sheet-standard-summary");
   const pages = [];
   let ticket = 0;
   let opening = 0;
@@ -168,8 +178,22 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     appliedDefaults = preferred;
   }
 
+  // The chosen standard dimensions travel as annotations of a document copy (#139).
+  function syncStandards() {
+    const {codes, excluded} = current().standards;
+    standards.disabled = !codes.length;
+    const parts = [standards.checked && codes.length ? text("export.standardIncluded", {codes:codes.join(", ")})
+      : text(codes.length ? "export.standardOff" : "export.standardNone")];
+    if (standards.checked && excluded.length) parts.push(text("export.standardExcluded", {codes:excluded.join(", ")}));
+    standardSummary.textContent = parts.join(" ");
+  }
+  standards.addEventListener("change", syncStandards);
+
   entry.addEventListener("click", () => {
     applyDefaults();
+    const chosen = current().standards;
+    standards.checked = chosen.active && chosen.codes.length > 0;
+    syncStandards();
     invalidate();
     advanced.open = false;
     image.open = false;
@@ -199,7 +223,10 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     const session = startWork();
     status.textContent = text("sheet.preparing");
     try {
-      const result = await render(source.document, source.view, options);
+      const owned = standards.checked && source.standards.codes.includes("BBD");
+      const result = await render(standards.checked ? source.standards.document : source.document, source.view, options);
+      // As on screen, the standard BB drop replaces the drawing's own BB reading.
+      if (owned) result.svg = withoutLegacyDrop(result.svg);
       if (!active(session) || request !== ticket) return;
       sheet = {label:options.title.trim() || source.name, result};
       const data = result.sheet;

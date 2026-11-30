@@ -35,6 +35,8 @@ const measureContext = document.createElement("canvas").getContext("2d");
 const readingSize = () => document.documentElement.dataset.largeText === "true"
   ? {font:15, height:23, baseline:16.5} : {font:12, height:19, baseline:13.5};
 
+export const standardCode = id => labels[id][0];
+
 export function standardDimensionEdit(member, key, fallback) {
   const id = memberEdits[member]?.[key];
   return {id, label:id ? text(labels[id][1]) : fallback};
@@ -256,6 +258,66 @@ function drawStandards(svg, rows, narrow) {
   return readingsById;
 }
 
+// Exports carry the chosen readings as drawing annotations of a copy of the
+// document, so the core draws them at sheet scale and in sheet units (#139).
+// The readings are on the posed (ground) drawing, as on screen. Datum pairs
+// follow the geometry; the other readings use the points of this revision.
+const maxAnnotations = 40;
+const angleVertex = {seat_angle:["bb", "seat_top", 110], head_angle:["head_bottom", "head_top", 85]};
+// On a sheet there is no collision search: the lines sit in fixed lanes, in
+// drawing units (mm, y down). Ground lanes stack below the tyres; the rest
+// follow the screen lanes.
+const sheetLines = {
+  wheelbase:({ground}) => ({y:ground + 80}),
+  front_center:({ground}) => ({y:ground + 45}),
+  trail:({ground}) => ({y:ground + 15}),
+  reach:({a, b}) => ({y:Math.min(a[1], b[1]) - 75}),
+  effective_top_tube:({a, b}) => ({y:Math.min(a[1], b[1]) - 35}),
+  stack:({a, b}) => ({x:Math.max(a[0], b[0]) + 200}),
+  bb_drop:({a, b}) => ({x:Math.min(a[0], b[0]) - 35}),
+  // Aligned readings: the signed distance to the left of the measured direction.
+  fork_length:() => ({side:-60}),
+  lower_headset_stack:() => ({side:130}),
+};
+const round = value => Math.round(value * 1000) / 1000;
+const pointAnchor = ([x, y]) => ({kind:"point", x_mm:round(x), z_mm:round(-y)});
+
+function readingAnnotation(row, ground) {
+  const id = "standard-" + row.id.replaceAll("_", "-");
+  const label = labels[row.id][0];
+  const [a, b] = [row.a, row.b];
+  if (row.kind === "angle") {
+    const [vertex, end, radius] = angleVertex[row.id];
+    // The angle opens from the horizontal behind the vertex, as BikeCraft reads it.
+    return {id, kind:"angle", label, offset_mm:radius,
+      anchors:[pointAnchor([a[0] - 100, a[1]]), {kind:"datum", datum:vertex}, {kind:"datum", datum:end}]};
+  }
+  const kind = row.pair?.kind ?? row.kind;
+  const anchors = row.pair?.anchors ?? [pointAnchor(a), pointAnchor(b)];
+  let offset;
+  const lane = Number.isFinite(ground) ? sheetLines[row.id]?.({a, b, ground}) : undefined;
+  if (kind === "horizontal") {
+    const line = lane?.y ?? (row.lane < 0 ? Math.min(a[1], b[1]) : Math.max(a[1], b[1])) + row.lane;
+    offset = (a[1] + b[1]) / 2 - line;
+  } else if (kind === "vertical") {
+    const line = lane?.x ?? (row.lane < 0 ? Math.min(a[0], b[0]) : Math.max(a[0], b[0])) + row.lane;
+    offset = line - (a[0] + b[0]) / 2;
+  } else {
+    offset = lane?.side ?? -row.lane;
+  }
+  return {id, kind, label, anchors, offset_mm:round(Math.max(-2000, Math.min(2000, offset)))};
+}
+
+export function withStandardAnnotations(document, rows, ground) {
+  const copy = structuredClone(document);
+  const frame = copy.assembly_version ? copy.frame : copy;
+  const existing = frame.drawing_annotations ?? [];
+  const room = Math.max(0, maxAnnotations - existing.length);
+  const included = rows.slice(0, room), excluded = rows.slice(room);
+  if (included.length) frame.drawing_annotations = [...existing, ...included.map(row => readingAnnotation(row, ground))];
+  return {document:copy, codes:included.map(row => labels[row.id][0]), excluded:excluded.map(row => labels[row.id][0])};
+}
+
 export function bindStandardDimensions(drawing, toggle, details, list) {
   let preferences;
   try { preferences = JSON.parse(localStorage.getItem(preference)); } catch {}
@@ -353,5 +415,31 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
   phone.addEventListener("change", schedule);
   new ResizeObserver(schedule).observe(drawing);
   new MutationObserver(schedule).observe(drawing, {attributes:true, subtree:true, attributeFilter:["viewBox", "display"]});
-  return {render(result) { scene = result; schedule(); }, refresh:schedule};
+  // The readings the user chose for the side view, independent of the phone
+  // subset and of the visible window: exports carry all of them.
+  function chosen() {
+    const svg = drawing.querySelector("svg");
+    if (!scene || !svg || drawing.dataset.projection !== "side") return {active:toggle.checked, side:false, rows:[], hidden:[]};
+    const all = standardReadings(scene, svg).filter(row => Number.isFinite(row.value) && row.a && row.b);
+    const frame = scene.document.frame ?? scene.document;
+    const custom = (frame.drawing_annotations ?? []).filter(annotation =>
+      scene.drawing?.annotations.some(row => row.id === annotation.id && row.status === "resolved"));
+    const rows = toggle.checked ? all.filter(row => !hidden.has(row.id) && !custom.some(annotation => sameReading(row, annotation))) : [];
+    return {active:toggle.checked, side:true, rows, ground:scene.metrics?.bb_height_mm,
+      hidden:all.filter(row => toggle.checked && hidden.has(row.id)).map(row => labels[row.id][0])};
+  }
+  // Draws every chosen reading on the live drawing for an export, with the
+  // screen lanes, then restores the screen. A reading without room is left
+  // out and reported; the callback receives the drawn ids.
+  function withChosenReadings(callback) {
+    const svg = drawing.querySelector("svg");
+    const {rows} = chosen();
+    const drawn = svg && rows.length ? [...drawStandards(svg, rows, phone.matches).keys()] : [];
+    try {
+      return callback(rows.filter(row => drawn.includes(row.id)));
+    } finally {
+      refresh();
+    }
+  }
+  return {render(result) { scene = result; schedule(); }, refresh:schedule, chosen, withChosenReadings};
 }

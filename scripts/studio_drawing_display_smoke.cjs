@@ -134,10 +134,18 @@ async function run(browser, width, height) {
   async function svgExport(hasAxes) {
     await page.locator("#open-drawing-export").press("Enter");
     await capture(hasAxes ? "export-con-mezzerie" : "export-senza-mezzerie");
+    // The chosen standard dimensions travel with the file by default (#139).
+    assert.equal(await page.locator("#export-standard").isChecked(), true);
+    assert.match(await page.locator("#export-standard-summary").innerText(), /Nel file: WB, Stack, Reach/);
     const [file] = await Promise.all([page.waitForEvent("download"),page.locator("#export-svg").press("Enter")]);
     const xml = await fs.readFile(await file.path(),"utf8");
     assert.equal(xml.includes("data-tube-centerline"),hasAxes);
-    assert.doesNotMatch(xml, /data-studio-shade|data-standard-dimension/);
+    assert.doesNotMatch(xml, /data-studio-shade|role="button"|tabindex=|data-drag=/);
+    assert.equal((xml.match(/data-standard-dimension="/g) ?? []).length, (await layer.count()));
+    assert.doesNotMatch(xml, />BB \d/, "the standard set owns the BB reading, as on screen");
+    await page.locator("#export-standard").press("Space");
+    const [plain] = await Promise.all([page.waitForEvent("download"),page.locator("#export-svg").press("Enter")]);
+    assert.doesNotMatch(await fs.readFile(await plain.path(),"utf8"), /data-standard-dimension/);
     await page.keyboard.press("Escape");
   }
   async function pdfExport(hasAxes) {

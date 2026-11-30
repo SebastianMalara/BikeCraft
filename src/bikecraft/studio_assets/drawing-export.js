@@ -15,6 +15,8 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
   const dxf = $("#drawing-export-dxf");
   const saveDxf = $("#export-dxf");
   const dxfStatus = $("#drawing-export-dxf-status");
+  const standards = $("#export-standard");
+  const standardSummary = $("#export-standard-summary");
   let source;
   let opening = 0;
   let pending = false;
@@ -34,8 +36,26 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     saveDxf.disabled = pending;
   }
 
+  // The chosen standard dimensions are an explicit part of every export (#139).
+  const drawingFile = () => standards.checked ? source.standard : source.plain;
+  function syncStandards() {
+    const {codes, excluded} = source.standards;
+    const parts = [standards.checked && codes.length ? text("export.standardIncluded", {codes:codes.join(", ")})
+      : text(codes.length ? "export.standardOff" : "export.standardNone")];
+    if (standards.checked && excluded.length) parts.push(text("export.standardExcluded", {codes:excluded.join(", ")}));
+    parts.push(text("export.editorOnly"));
+    standardSummary.textContent = parts.join(" ");
+  }
+  standards.addEventListener("change", () => {
+    status.textContent = dxfStatus.textContent = "";
+    syncStandards();
+  });
+
   entry.addEventListener("click", () => {
     source = current();
+    standards.disabled = !source.standards.codes.length;
+    standards.checked = source.standards.active && source.standards.codes.length > 0;
+    syncStandards();
     advanced.open = false;
     dxf.open = false;
     dxfStatus.textContent = "";
@@ -53,7 +73,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     }
   });
   $("#export-svg").addEventListener("click", () => {
-    download(source.svg, "image/svg+xml", "bikecraft-" + source.view + ".svg");
+    download(drawingFile().svg, "image/svg+xml", "bikecraft-" + source.view + ".svg");
   });
   saveDxf.addEventListener("click", async () => {
     if (pending) return;
@@ -62,7 +82,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     syncSize();
     dxfStatus.textContent = text("export.dxfPending");
     try {
-      const bytes = await makeDxf(source.document, source.view);
+      const bytes = await makeDxf(standards.checked ? source.standardDocument : source.document, source.view);
       if (dialog.open && ticket === opening) {
         download(bytes, "application/dxf", "bikecraft-" + source.view + ".dxf");
         dxfStatus.textContent = text("export.dxfReady");
@@ -94,10 +114,11 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
     const type = format.value;
     pending = true;
     form.setAttribute("aria-busy", "true");
-    for (const control of [scope, format, width, save, saveDxf]) control.disabled = true;
+    for (const control of [scope, format, width, save, saveDxf, standards]) control.disabled = true;
     status.textContent = text("export.imagePending");
     try {
-      const bytes = await makeRaster(size.kind === "viewport" ? source.viewportSvg : source.svg, {format:type, size});
+      const file = drawingFile();
+      const bytes = await makeRaster(size.kind === "viewport" ? file.viewportSvg : file.svg, {format:type, size});
       if (dialog.open && ticket === opening) {
         download(bytes, imageTypes[type], "bikecraft-" + source.view + "." + type);
         status.textContent = text("export.imageReady");
@@ -109,6 +130,7 @@ export function bindDrawingExport({entry, dialog, current, makeRaster, makeDxf, 
       pending = false;
       form.removeAttribute("aria-busy");
       for (const control of [scope, format, width]) control.disabled = false;
+      standards.disabled = !source.standards.codes.length;
       syncSize();
       if (dialog.open && ticket === opening && document.activeElement === document.body) save.focus();
     }

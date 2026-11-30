@@ -634,6 +634,10 @@ In **Esporta disegno**, **DXF per CAD** parte chiuso e distingue la vista comple
 
 Verificati a 390 px focus, scala fuori formato e recupero, cartiglio conservato dopo la chiusura del dettaglio, nuovo calcolo e SVG fisico. In Chromium al 200% reale, ingresso, modifica, anteprima e download offline da tastiera, senza scorrimento orizzontale. Screen reader e stampa fisica da verificare. [Tavola a 390 px](../images/drawing-sheet-mobile.png) · [Tavola al 200%](../images/drawing-sheet-zoom200.png)
 
+### Contratto 1.3.2 · Quote scelte negli export d’officina
+
+**Esporta disegno** e **Tavola in scala** mostrano **Includi le quote standard scelte**, attiva quando le quote standard sono visibili. Il riepilogo elenca le sigle che entrano nel file e quelle escluse (nascoste dall’utente o senza spazio nel disegno). L’SVG e le immagini portano le letture disegnate da Studio, con stile proprio; il DXF e la tavola le stesse quote come annotazioni del documento, in scala e nelle unità del foglio. Con le quote standard la tavola non ripete la lettura BB del disegno, come a schermo. L’SVG esportato non contiene maniglie, focus, selezione né ruoli `button` o `tabindex`; conserva titolo, gruppi con nome e una descrizione con unità e scala (1 unità SVG = 1 mm). `scripts/studio_workshop_export_smoke.cjs` confronta l’export con lo schermo a 1366 × 768 e 390 × 844 e legge il testo del PDF (#139).
+
 ### Contratto BC-017 · PDF multiprogetto
 
 **Scarica PDF** usa la tavola preparata. Il dettaglio **Raccolta di tavole** parte chiuso e raccoglie le azioni di aggiunta, riordino e rimozione. Ogni riga mostra progetto, vista, formato e scala. Formati diversi possono convivere nello stesso documento. Un JSON non valido lascia intatte le pagine già pronte. Chiudere il dialogo riporta il focus al comando di ingresso e conserva la raccolta nella scheda. [Contratto](drawing-sheet.md#pdf-vettoriale)

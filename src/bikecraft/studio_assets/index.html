@@ -2478,6 +2478,8 @@
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
     <p id="drawing-export-help" data-l10n="export.help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
+    <label class="choice export-choice" data-l10n="export.standardInclude"><input id="export-standard" type="checkbox" aria-describedby="export-standard-summary"> Includi le quote standard scelte</label>
+    <p id="export-standard-summary"></p>
     <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
     <details id="drawing-export-dxf" class="advanced-controls">
       <summary data-l10n="export.dxfSection">DXF per CAD</summary>
@@ -2555,6 +2557,8 @@
         </div>
       </div>
       <p id="sheet-scale-help" data-l10n="sheet.autoHelp">Lascia vuoto per adattare la scala al foglio.</p>
+      <label class="choice export-choice" data-l10n="export.standardInclude"><input id="sheet-standard" type="checkbox" aria-describedby="sheet-standard-summary"> Includi le quote standard scelte</label>
+      <p id="sheet-standard-summary"></p>
       <details id="sheet-advanced" class="advanced-controls">
         <summary data-l10n="sheet.titleBlock">Cartiglio e griglia</summary>
         <label data-l10n="sheet.title">Titolo<input id="sheet-title" maxlength="72" placeholder="Nome del progetto" data-l10n-placeholder="project.name"></label>

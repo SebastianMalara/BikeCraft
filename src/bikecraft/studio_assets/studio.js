@@ -53,7 +53,7 @@ import {bindSideDimensions} from "./side-dimensions.js";
 import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
 import {bindTubeCatalogPicker} from "./tube-catalog-picker.js";
-import {bindStandardDimensions} from "./standard-dimensions.js";
+import {bindStandardDimensions, standardCode, withStandardAnnotations} from "./standard-dimensions.js";
 import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
@@ -148,7 +148,7 @@ const drawingComparison = bindDrawingComparison({
 });
 const drawingSheet = bindDrawingSheet({
   entry: $("#open-sheet"), dialog: $("#sheet-dialog"), download, defaults: preferences.current,
-  current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name}),
+  current: () => ({document: documentState, view: renderedView, name: lastResult.effective_geometry.name, standards: exportStandards()}),
   render: (document, view, settings) => core.request(++revision, {
     operation: "studio.sheet", view, payload: {document, settings, centerlines:centerlines.checked, ui_language:preferences.current().ui_language},
   }),
@@ -5623,12 +5623,53 @@ $("#recovery-discard").addEventListener("click", () => {
   $("#save").focus();
 });
 $("#keep-reload").addEventListener("click", keepAndReload);
-function currentDrawingExport() {
-  const original = drawing.querySelector("svg");
+// Exports are static drawings (#139): editor handles, focus, selection and
+// button semantics stay in Studio. Named groups keep their names as groups.
+const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby"];
+const svgNS = "http://www.w3.org/2000/svg";
+function staticDrawing(svg) {
+  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader]")) handle.remove();
+  for (const node of [svg, ...svg.querySelectorAll("*")]) {
+    for (const name of editorAttributes) node.removeAttribute(name);
+    if (node.getAttribute("role") === "button") node.removeAttribute("role");
+    const state = [...node.classList].filter(name => /^(selected|hover|focus|active)(-|$)/.test(name));
+    if (state.length) node.classList.remove(...state);
+    if (node.hasAttribute("class") && !node.classList.length) node.removeAttribute("class");
+    if (node.hasAttribute("data-emphasized")) node.removeAttribute("data-emphasized");
+  }
+  // Studio styles the readings with its stylesheet; the file carries them inline.
+  for (const line of svg.querySelectorAll("[data-standard-dimension-line]")) {
+    Object.entries({fill:"none", stroke:"#637d8e", "stroke-width":"1"}).forEach(([key, value]) => line.setAttribute(key, value));
+  }
+  for (const reading of svg.querySelectorAll("[data-standard-dimension]")) {
+    reading.querySelector("rect")?.setAttribute("fill", "#fafcff");
+    reading.querySelector("rect")?.setAttribute("stroke", "#a6b9c7");
+    reading.querySelector("rect")?.setAttribute("stroke-width", ".65");
+    const label = reading.querySelector("text");
+    Object.entries({fill:"#1b394d", "font-family":"system-ui, sans-serif", "font-weight":"600", "text-anchor":"middle",
+      "font-size":document.documentElement.dataset.largeText === "true" ? "15" : "12"}).forEach(([key, value]) => label?.setAttribute(key, value));
+  }
+  svg.querySelector(":scope > desc[data-export-description]")?.remove();
+  const description = document.createElementNS(svgNS, "desc");
+  description.setAttribute("data-export-description", "");
+  description.textContent = text("export.svgDescription");
+  const title = svg.querySelector(":scope > title");
+  if (title) title.after(description);
+  else svg.prepend(description);
+  return svg;
+}
+
+function drawingExportVariant(original, standards) {
   const svg = original.cloneNode(true);
   translateDrawing(svg, {forExport:true});
-  for (const layer of svg.querySelectorAll("[data-standard-dimension-layer]")) layer.remove();
-  svg.querySelector("[data-standard-replaced]")?.removeAttribute("data-standard-replaced");
+  const replaced = svg.querySelector("[data-standard-replaced]");
+  if (standards) {
+    // The screen hides the original BB reading when the standard set owns it.
+    replaced?.remove();
+  } else {
+    for (const layer of svg.querySelectorAll("[data-standard-dimension-layer]")) layer.remove();
+    replaced?.removeAttribute("data-standard-replaced");
+  }
   for (const member of svg.querySelectorAll("[data-shaded-member]")) member.removeAttribute("data-shaded-member");
   for (const shape of svg.querySelectorAll("[data-studio-shade]")) {
     shape.style.removeProperty("--tube-shade");
@@ -5647,11 +5688,35 @@ function currentDrawingExport() {
   if (drawing.dataset.rearClearPlan === "true") {
     for (const overlay of svg.querySelectorAll("[data-seating], [data-drivetrain]")) overlay.remove();
   }
-  const {width, height} = original.getBoundingClientRect();
+  staticDrawing(svg);
   const viewportSvg = svg.outerHTML;
-  const box = drawingView.baseBox();
   svg.setAttribute("viewBox", drawingView.baseAttribute());
-  return {svg:svg.outerHTML, viewportSvg, document:documentState, view:renderedView, ratio:box[3] / box[2],
+  return {svg:svg.outerHTML, viewportSvg};
+}
+
+// The dimension choice travels with exports (#139). The drawing carries the
+// readings drawn for it, the DXF the same set as annotations; the sheet has
+// room for every chosen reading.
+function exportStandards(rows) {
+  const chosen = standardDimensions.chosen();
+  const {document, codes, excluded} = withStandardAnnotations(documentState, rows ?? chosen.rows, chosen.ground);
+  const drawn = new Set(rows?.map(row => row.id));
+  const left = rows ? chosen.rows.filter(row => !drawn.has(row.id)).map(row => standardCode(row.id)) : [];
+  return {active:chosen.active, side:chosen.side, codes, excluded:[...chosen.hidden, ...left, ...excluded], document};
+}
+
+function currentDrawingExport() {
+  const original = drawing.querySelector("svg");
+  const {width, height} = original.getBoundingClientRect();
+  const box = drawingView.baseBox();
+  let standards;
+  const standard = standardDimensions.withChosenReadings(rows => {
+    standards = exportStandards(rows);
+    return drawingExportVariant(original, true);
+  });
+  return {plain:drawingExportVariant(original, false), standard,
+    standards, standardDocument:standards.document,
+    document:documentState, view:renderedView, ratio:box[3] / box[2],
     viewport:{width:Math.round(width), height:Math.round(height)}};
 }
 const buildStates = new Set(["queued", "running", "cancelling", "complete", "failed", "cancelled", "interrupted"]);
