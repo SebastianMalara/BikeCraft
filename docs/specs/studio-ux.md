@@ -273,6 +273,9 @@ restano distinte e non sono state eseguite in questo incremento.
 
 Una pagina non sa se il browser ha salvato un download. **Salva JSON** non segna quindi il progetto come salvato: accanto al titolo compare **Download da verificare** e il gruppo di recupero offre **Ho il file**, **Scarica di nuovo** e **Copia JSON**. Una copia della revisione scaricata resta nel browser finché l’utente conferma il file, lo riapre, archivia la stessa revisione o scarta la copia. Aprire un altro progetto non chiede conferma, perché la copia conserva il disegno; Studio propone poi **Ripristina la copia** o **Scarta la copia**. Se il browser non avvia il download, le modifiche restano da salvare, lo stato è un errore e restano **Scarica di nuovo** e **Copia JSON**. Se il browser non concede lo spazio locale, la protezione delle modifiche da salvare resta attiva fino alla conferma (#138).
 
+Quando un modulo caricato al primo uso non arriva (rete assente o cache vecchia dopo un rilascio), il progetto aperto non cambia. Nel dialogo **Importa** l’errore spiega la causa con le parole di Studio e riporta il motivo dato dal browser. **Riprova** usa gli stessi file e chiede di nuovo il modulo. **Conserva il progetto e ricarica** salva una copia nel browser, ricarica la pagina e riapre il disegno con lo stesso stato di salvataggio. La stessa azione compare accanto a **Riprova** quando il motore locale non riparte, in entrambe le edizioni (#142).
+
+`scripts/studio_project_safety_smoke.cjs` verifica download rifiutato, download non avviato, nuovo tentativo, riapertura del file, conferma, modulo e motore non disponibili e ricaricamento sicuro, a 1366 × 768 e 390 × 844. Online aggiunge i guasti del modulo di importazione e del motore nel thread principale.
 
 ### Contratto BC-012 · Distanza ruota–piantone
 

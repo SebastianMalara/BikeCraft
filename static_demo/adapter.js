@@ -121,11 +121,19 @@
   }
 
   class DemoError extends Error {
-    constructor(status, message, code) {
+    constructor(status, message, code, reason) {
       super(message);
       this.status = status;
       this.code = code;
+      this.reason = reason;
     }
+  }
+
+  // The browser's own words for a failed lazy load (offline, stale deploy).
+  // Studio shows them beside its explanation so the cause is not lost (#142).
+  function browserReason(error) {
+    const text = String(error?.message || error || "").replace(/\s+/g, " ").trim();
+    return text.slice(0, 300) || undefined;
   }
 
   function jsonResponse(status, body) {
@@ -138,8 +146,21 @@
     });
   }
 
-  function failure(status, message, code) {
-    return jsonResponse(status, { error: message, ...(code ? { code } : {}) });
+  function failure(status, message, code, reason) {
+    return jsonResponse(status, { error: message, ...(code ? { code } : {}), ...(reason ? { reason } : {}) });
+  }
+
+  // A failed dynamic import can stay cached under its URL. The next attempt
+  // asks again with a counter so a retry reaches the network.
+  const loadAttempts = new Map();
+  function lazyUrl(name) {
+    const url = new URL(name, document.baseURI);
+    const attempt = loadAttempts.get(name) ?? 0;
+    if (attempt) url.searchParams.set("retry", String(attempt));
+    return url.href;
+  }
+  function lazyFailed(name) {
+    loadAttempts.set(name, (loadAttempts.get(name) ?? 0) + 1);
   }
 
   function requestPath(input) {
@@ -196,14 +217,20 @@
     if (!enginePromise) {
       enginePromise = (async () => {
         const bootstrap = await config();
-        const module = await import(new URL("wasm/bikecraft_wasm.js", document.baseURI).href);
-        await module.default();
+        let module;
+        try {
+          module = await import(lazyUrl("wasm/bikecraft_wasm.js"));
+          await module.default();
+        } catch (error) {
+          lazyFailed("wasm/bikecraft_wasm.js");
+          throw new DemoError(503, diagnostic("engineUnavailable"), "engine_unavailable", browserReason(error));
+        }
         return new module.Engine(bootstrap.core_resources_json);
       })().catch((error) => {
         enginePromise = undefined;
         throw error instanceof DemoError
           ? error
-          : new DemoError(503, diagnostic("engineUnavailable"));
+          : new DemoError(503, diagnostic("engineUnavailable"), "engine_unavailable", browserReason(error));
       });
     }
     return enginePromise;
@@ -214,9 +241,12 @@
   const hostModules = new Map();
   function hostModule(name) {
     if (!hostModules.has(name)) {
-      const loading = import(new URL(name, document.baseURI).href).catch((error) => {
+      const loading = import(lazyUrl(name)).catch((error) => {
         hostModules.delete(name);
-        throw error instanceof DemoError ? error : new DemoError(503, diagnostic("moduleUnavailable"));
+        lazyFailed(name);
+        throw error instanceof DemoError
+          ? error
+          : new DemoError(503, diagnostic("moduleUnavailable"), "module_unavailable", browserReason(error));
       });
       hostModules.set(name, loading);
     }
@@ -918,7 +948,7 @@
       return await handleApi(path, (init.method || "GET").toUpperCase(), init.headers, input, init);
     } catch (error) {
       // DemoError and the errors of the host modules carry an HTTP-like status.
-      if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code);
+      if (Number.isInteger(error?.status)) return failure(error.status, error.message, error.code, error.reason);
       return failure(500, diagnostic("error"), "static_error");
     }
   };

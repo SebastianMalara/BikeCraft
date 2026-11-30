@@ -72,7 +72,7 @@ import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets, confirmFrameType} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
-import {clearCopy, keepCopy, readCopy} from "./project-recovery.js";
+import {clearCopy, keepCopy, markReload, readCopy, takeReload} from "./project-recovery.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -218,6 +218,7 @@ let documentKey, savedDocumentKey, projectKey;
 let pendingDownload, failedDownloadKey;
 let recoveryCopy = readCopy();
 let recoveryOffered = Boolean(recoveryCopy);
+let lazyFailure = false;
 const undoHistory = [];
 const redoHistory = [];
 const historyLimit = 50;
@@ -3955,6 +3956,9 @@ function syncControls() {
   }
 }
 
+const lazyFailureCodes = new Set(["module_unavailable", "engine_unavailable"]);
+const lazyRoutes = /^\/api\/(import-(csv|bcad)|(tandem|bakfiets|power-unit|beam)-document)$/;
+
 async function api(path, payload) {
   const options = {headers: {}};
   if (token) options.headers["X-BikeCraft-Token"] = token;
@@ -3971,13 +3975,25 @@ async function api(path, payload) {
   const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) {
-    const copy = serverErrorCopy(result.code);
+    // A lazily loaded module or engine of the host failed (#142): explain it
+    // in Studio's words and offer to keep the design across a reload.
+    const lazy = lazyFailureCodes.has(result.code);
+    if (lazy && !lazyFailure) {
+      lazyFailure = true;
+      syncControls();
+    }
+    const copy = lazy ? {id:"lazy.unavailable"} : serverErrorCopy(result.code);
     const error = new Error(copy ? text(copy.id, copy.values?.()) : result.error || "La richiesta non è riuscita.");
     error.status = response.status;
     error.code = result.code;
     error.reason = result.reason;
     error.copy = copy;
     throw error;
+  }
+  // The imports and studies load the same lazy host code: one success clears the warning.
+  if (lazyFailure && lazyRoutes.test(path)) {
+    lazyFailure = false;
+    syncControls();
   }
   return result;
 }
@@ -5302,7 +5318,7 @@ const importFieldKeys = new Set(["name", "front_outer_diameter", "rear_outer_dia
 function importFieldLabel(field) {
   return fieldLabel(field) ?? (importFieldKeys.has(field) ? text(`import.field.${field}`) : field);
 }
-function setCsvError(message = "", focus = false, copy) {
+function setCsvError(message = "", focus = false, copy, lazyReason) {
   if (!message) bindMessage(csvError, null);
   else if (copy) bindMessage(csvError, copy.id, copy.values);
   else {
@@ -5311,6 +5327,10 @@ function setCsvError(message = "", focus = false, copy) {
       numeric ? {key: numeric[1]} : {detail: message});
   }
   csvError.hidden = !message;
+  const recovery = $("#csv-recovery");
+  recovery.hidden = !message || lazyReason === undefined;
+  if (lazyReason) bindMessage($("#csv-recovery-reason"), "lazy.reason", {reason: lazyReason});
+  else bindMessage($("#csv-recovery-reason"), null);
   if (message && focus) csvError.focus();
 }
 
@@ -5398,6 +5418,9 @@ csvDialog.addEventListener("cancel", (event) => {
   if (csvLoading || replacing) event.preventDefault();
 });
 csvForm.addEventListener("input", clearCsvReview);
+// The selected files stay in the form, so a retry sends them again.
+$("#csv-retry").addEventListener("click", () => csvForm.requestSubmit());
+$("#csv-keep-reload").addEventListener("click", keepAndReload);
 importFormat.addEventListener("change", () => {
   csvFile.value = "";
   syncImportFormat();
@@ -5438,7 +5461,7 @@ csvForm.addEventListener("submit", async (event) => {
     showImportReview(result, format, preset);
     csvCandidate = {result, projectView, format};
   } catch (error) {
-    setCsvError(error.message, true, error.copy);
+    setCsvError(error.message, true, error.copy, lazyFailureCodes.has(error.code) ? error.reason ?? "" : undefined);
   } finally {
     csvLoading = false;
     for (const control of controls) control.disabled = false;
@@ -5498,6 +5521,7 @@ function syncRecovery() {
   const stateMessage = pending ? "shell.downloadUnconfirmed" : "shell.unsaved";
   state.hidden = !dirty && !pending;
   if (state.getAttribute("data-l10n") !== stateMessage) bindMessage(state, stateMessage);
+  $("#keep-reload").hidden = !(lazyFailure || coreState === "unavailable");
 }
 
 function forgetCopy() {
@@ -5560,17 +5584,31 @@ async function copyProjectJson() {
   }
 }
 
-async function restoreCopy() {
+async function restoreCopy({automatic = false} = {}) {
   const copy = recoveryCopy;
   if (!copy || replacing || coreState !== "ready") return;
-  if (dirty && !window.confirm(text("recovery.restoreConfirm"))) return;
+  if (!automatic && dirty && !window.confirm(text("recovery.restoreConfirm"))) return;
   const generation = projectGeneration;
   await replaceProject((view, ticket) => core.request(ticket, {payload:{document:copy.document}, view:viewForProject(view, copy.document)}),
-    {unsaved:copy.dirty || copy.reason === "download", message:{id:"recovery.restored"}});
+    {unsaved:copy.dirty || copy.reason === "download", message:{id:automatic ? "recovery.reloaded" : "recovery.restored"}});
   // The copy is open again; the unsaved-changes guard protects it from here.
   if (projectGeneration !== generation) forgetCopy();
   syncControls();
-  $("#save").focus();
+  if (!automatic) $("#save").focus();
+}
+
+// Keep the open design in this browser, then reload: the next start reopens it (#142).
+function keepAndReload() {
+  if (documentState) {
+    const kept = keepCopy(documentState, {reason:"reload", dirty, name:lastResult?.effective_geometry?.name});
+    if (!kept) {
+      status({id: "recovery.keepFailed"}, true);
+      return;
+    }
+    recoveryCopy = kept;
+  }
+  markReload();
+  location.reload();
 }
 
 $("#save").addEventListener("click", saveProjectJson);
@@ -5584,6 +5622,7 @@ $("#recovery-discard").addEventListener("click", () => {
   status({id: "recovery.discarded"});
   $("#save").focus();
 });
+$("#keep-reload").addEventListener("click", keepAndReload);
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");
   const svg = original.cloneNode(true);
@@ -6212,6 +6251,8 @@ async function startCore(resume) {
   }
   if (resume) await resume();
   else status({id: "core.study"});
+  // A reload the user asked for reopens the design it kept (#142).
+  if (takeReload() && recoveryCopy) await restoreCopy({automatic:true});
 }
 
 retryCore.addEventListener("click", () => {

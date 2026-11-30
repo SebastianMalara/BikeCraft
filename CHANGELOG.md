@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Saving (#138): Save JSON no longer marks the project as saved as soon as the browser receives the download, because a page cannot tell whether a blocked or cancelled download reached the disk. The project shows "Download not confirmed" with I have the file, Download again and Copy JSON. A copy stays in this browser until you confirm the file, reopen it, archive the revision or discard the copy; after opening another project or reloading, Studio offers to restore it. When the browser refuses to start the download, the changes stay unsaved and Studio says so.
+- Lazy loading (#142): when BikeCraft Online cannot load its import module or engine (offline, or a stale cache after a deploy), the import dialog keeps the open design, shows the reason the browser gave, retries with the same files and offers "Keep the project and reload", which reopens the design after the reload. The same action appears beside Retry when the local engine cannot start, in both editions.
 
 ## 1.3.1
 

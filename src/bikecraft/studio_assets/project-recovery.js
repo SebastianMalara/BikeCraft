@@ -1,8 +1,9 @@
-// A browser copy of the open design that a download could lose. A browser
-// cannot report whether a download reached the disk, so Studio keeps one copy
-// here until the user confirms the file, reopens it, restores it or discards
-// it (#138).
+// A browser copy of the open design that a download or a reload could lose.
+// A browser cannot report whether a download reached the disk, and a reload
+// starts from the host's project. Studio keeps one copy here until the user
+// confirms the file, reopens it, restores it or discards it (#138, #142).
 const copyKey = "bikecraft:studio-recovery:v1";
+const reloadKey = "bikecraft:studio-recovery-reload:v1";
 const format = "bikecraft-recovery-v1";
 // Studio opens JSON projects up to 512 kB; the copy leaves room for indentation.
 const maxCharacters = 2_000_000;
@@ -35,4 +36,24 @@ export function readCopy() {
 
 export function clearCopy() {
   try { localStorage.removeItem(copyKey); } catch {}
+}
+
+// Marks the next page load of this tab as the reload the user asked for.
+export function markReload() {
+  try {
+    sessionStorage.setItem(reloadKey, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function takeReload() {
+  try {
+    const requested = sessionStorage.getItem(reloadKey) === "1";
+    sessionStorage.removeItem(reloadKey);
+    return requested;
+  } catch {
+    return false;
+  }
 }
