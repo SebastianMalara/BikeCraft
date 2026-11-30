@@ -78,6 +78,7 @@ function fromReference(row, sources) {
 
 function fromLibrary(preset) {
   const {id, name, parameters, evidence} = preset;
+  if (typeof id !== "string" || typeof name !== "string" || !parameters) return null;
   const stem = preset.family === "stem" && id.startsWith("ritchey-");
   const rotor = preset.family === "disc_rotor" && /^(shimano|sram)-/.test(id);
   if (!stem && !rotor) return null;
@@ -85,10 +86,20 @@ function fromLibrary(preset) {
   if (!match) return null;
   const [, brand, model, size, suffix] = match;
   const mount = rotor ? suffix : undefined;
-  const urls = [...new Set(Object.values(evidence).map(item => item.reference).filter(Boolean))];
+  const urls = [...new Set(Object.values(evidence ?? {}).map(item => item?.reference).filter(url => typeof url === "string"))];
   return {catalog_version:1, id, brand, model, variant:suffix ? `${size} · ${suffix}` : size,
     family:stem ? "stem" : "rotor", parameters, interfaces:mount ? {rotor_mount:mount} : {},
     sources:urls.map(url => ({url, title:`${brand} ${model}`}))};
+}
+
+function savedSnapshot(binding) {
+  if (!binding) return undefined;
+  if (binding.catalog_version !== 1) return fromLibrary(binding);
+  if (["id", "brand", "model", "variant"].some(key => typeof binding[key] !== "string")
+      || !binding.parameters || typeof binding.parameters !== "object" || Array.isArray(binding.parameters)) {
+    return undefined;
+  }
+  return binding;
 }
 
 function isCurrent(doc, slot, preset) {
@@ -102,7 +113,8 @@ function isCurrent(doc, slot, preset) {
         return doc.frame?.geometry[key] === value;
       case "chainring_teeth": case "cassette_teeth": {
         const sorted = rows => [...rows].sort((a, b) => a - b).join(",");
-        return sorted(component[key === "chainring_teeth" ? "chainrings" : "cassette"].map(row => row.teeth)) === sorted(value);
+        return Array.isArray(value) &&
+          sorted(component[key === "chainring_teeth" ? "chainrings" : "cassette"].map(row => row.teeth)) === sorted(value);
       }
       case "chainline_mm": return Math.abs(meanLine(component.chainrings) - value) < 1e-6;
       case "mount_family": return component.mount_family === value ||
@@ -213,7 +225,7 @@ export function bindComponentCatalog({current, commit}) {
       const doc = current();
       const slot = destination?.value ?? slots[0];
       const saved = doc?.component_presets?.[slot];
-      return {doc, slot, bound:saved?.catalog_version === 1 ? saved : saved && fromLibrary(saved)};
+      return {doc, slot, bound:savedSnapshot(saved)};
     }
 
     function readOptions(level) {
@@ -248,9 +260,11 @@ export function bindComponentCatalog({current, commit}) {
           else dd.textContent = typeof value === "number" ? number(value) + unit : value;
         }
       }
-      if (preset.sources?.length) {
+      const sources = Array.isArray(preset.sources)
+        ? preset.sources.filter(item => typeof item?.url === "string" && typeof item?.title === "string") : [];
+      if (sources.length) {
         const source = element("p", null, facts);
-        for (const [index, {url, title}] of preset.sources.entries()) {
+        for (const [index, {url, title}] of sources.entries()) {
           if (index) source.append(" · ");
           source.append(sourceLink(url, title));
         }
@@ -278,7 +292,7 @@ export function bindComponentCatalog({current, commit}) {
       badge.textContent = active ? ` · ${bound.brand} ${bound.model}` : "";
       const anyModified = slots.some(other => {
         const saved = doc?.component_presets?.[other];
-        const snapshot = saved?.catalog_version === 1 ? saved : saved && fromLibrary(saved);
+        const snapshot = savedSnapshot(saved);
         return snapshot && !isCurrent(doc, other, snapshot);
       });
       if (anyModified) {
