@@ -13,7 +13,7 @@ I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizio
 | Record di componente `unspecified` | 1 |
 | Conflitti dichiarati | 1 |
 | Tubi dritti (vedi `tube_counts_by_source`) | 197 |
-| Foderi piegati (vedi `bent_stay_counts_by_source`) | 23 |
+| Foderi piegati (vedi `bent_stay_counts_by_source`) | 29 |
 | Fonti | 59 |
 
 Le famiglie presenti sono `handlebar` (7), `hub` (7), `stem` (6), `brake_rotor` (5), `crankset` (5), `fork` (5), `seatpost` (5), `disc_brake_caliper` (4), `headset` (4), `bb_shell` (2), `brake_lever` (2), `cassette` (2), `dropout` (2), `rim_brake_caliper` (2), e `frame`, `yoke` (1 ciascuna). I record recenti includono SRAM Paceline X 160 mm Center Lock, Shimano GRX FC-RX820-2, Hope Pro5 front 100/110 e rear 135, Growtac EQUAL 140/160 e le scatole Paragon T47 BB2040/BB2042.
@@ -102,7 +102,7 @@ These entries remain excluded pending dimensions that resolve the discrepancies.
 including generic stock. Schema validation recomputes the counts from `tubes`
 whenever this field is supplied. Older schema v1 catalogues may omit it.
 `bent_stay_counts_by_source` does the same for the `bent_stays` records,
-grouped by their primary source (`columbus-2023-bent-stays`: 23).
+grouped by their primary source (`columbus-2023-bent-stays`: 23, `dedacciai-steel-2025`: 6).
 
 ## Livelli di affidabilità
 
@@ -335,8 +335,9 @@ straight circular stock, and catalogs without it stay valid.
 | --- | --- | --- | ---: |
 | Columbus | [Columbus 2023 Steel Catalog v4](https://columbustubi.com/wp-content/uploads/2023/06/Columbus-2023-Steel-Catalog-v4-web.pdf#page=28) (`columbus-2023-bent-stays`, SHA-256 recorded) | bends 28–30, sections 22–23 | 23 |
 | Columbus | Columbus Steel Catalogue 2021 (`columbus-2021`), re-read as `confirmed_by` | bends 28–30, sections 22–23 | same 23, identical values |
+| Dedacciai | [Steel Tubes Products Overview, Rev. 01.2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf#page=11) (`dedacciai-steel-2025`, SHA-256 recorded) | 11–14 | 6 |
 
-The 23 rows are 3 single-bend, 9 double-bend and 1 triple-bend chain stays and
+The 23 Columbus rows are 3 single-bend, 9 double-bend and 1 triple-bend chain stays and
 9 double-bend and 1 single-bend seat stays. Each row records code, stay type,
 family and description as printed, every bend (distance from the tip, radius,
 deflection, printed letter, turn direction), outside diameter, length, central
@@ -362,13 +363,38 @@ Reading conventions, stored in `bent_stays.conventions`:
   under new codes with bend labels only and no dimensions, so these codes may no
   longer be orderable.
 
-Not added: the Dedacciai Steel Tubes Products Overview Rev. 01.2025 draws
-several bent stays with positions and radii, but it gives the angles relative to
-the axis of the stay pair, mixes side and top views and mostly omits the stock
-length; turning them into bend deflections would be an interpretation. The
-Reynolds parts list gives bend angles without positions or radii. Bend
-geometry, slide and cuts in Studio are described in the
-[rear triangle spec](specs/rear-triangle.md#catalogue-bent-stays).
+Dedacciai stations and angular readings retain their dimension-line references.
+`pair_axis` records the projected straight headings in plan and elevation, with
+signs read from the lower half of the plan and the side view. Zero denotes the
+datum or the straight elevation. Stations are the dimensioned bend marks. The
+185 mm station on pages 12 and 13 runs along the tip straight. The second
+station on page 12 is horizontal, so the 142 mm tip gap and 557 mm installed
+span locate the inclined straight datum. The 335 mm station for MPV160B206
+runs along the middle straight datum. The fit and conversion are specified in
+[Catalogue bent stays](specs/rear-triangle.md#catalogue-bent-stays).
+
+| Dedacciai code | PDF page | Published section applied in the model |
+| --- | ---: | --- |
+| MPO240C2024 | 11 | Oval 30 × 16 mm recorded. The configured round model section is retained. |
+| MPV160B207 | 12 | Round Ø16 × 0.7 mm |
+| MPV160B206 | 13 | Round Ø16 × 0.7 mm |
+| MPO240C2022 | 14 | Oval 30 × 16 mm recorded. The configured round model section is retained. |
+| MPV160B208 | 14 | Round Ø16 × 0.7 mm |
+| MPV190B6022 | 14 | Round Ø19 × 0.6 mm |
+
+All six have partial dimensions. The 557 and 554 mm pair spans are plan
+projections. They cannot establish either blank length or stock trim. The 2025
+catalogue leaves these other rows underdimensioned for a locked fit:
+
+| Dedacciai code | Page | Missing centreline data |
+| --- | ---: | --- |
+| MPO240C2027 | 11 | Bend stations and elevation bend radius |
+| MPO240C2026 | 11 | Stations and a heading for each straight of the triple bend |
+| MPV160B2027, MPV160B2026 | 12 | Plan and elevation bend stations |
+| MPV190B602 | 13 | Inclination of the middle straight datum to which the angles are drawn, relative to the horizontal station dimensions. This sheet omits both pair span and tip gap. |
+| MPV180A510, MPV180A506 | 15 | Plan bend radius and deflection |
+
+The Reynolds parts list gives bend angles without positions or radii.
 
 ## Studio component presets (issue #134)
 

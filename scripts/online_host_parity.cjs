@@ -507,6 +507,24 @@ async function main() {
 
     const routeFixture = JSON.parse(text("tests", "fixtures", "cable-routing.json"));
     const cableDoc = {...JSON.parse(text("tests", "fixtures", "core_contract", "v1", "assembly_flat.json")), cables:routeFixture};
+    const catalogDoc = require("../tests/fixtures/core_contract/v1/bridge_miters.json");
+    const spatialStay = require("../tests/fixtures/catalog_two_plane_pair_axis.json");
+    const dedacciai = bootstrap.bent_stays.records.find(row => row.code === "MPV160B207");
+    assert.ok(dedacciai && dedacciai.length_mm == null);
+    const seatTube = {code:dedacciai.code, source:`${dedacciai.source_id} p. ${dedacciai.bend_page}`,
+      stock_length_mm:null, pair_axis:dedacciai.pair_axis};
+    const catalogStays = catalogDoc.geometry.rear_triangle.stays;
+    for (const side of ["left", "drive"]) {
+      Object.assign(catalogStays[`chain_${side}`], {bends:[], catalog_tube:spatialStay});
+      Object.assign(catalogStays[`seat_${side}`], {bends:[], catalog_tube:seatTube});
+    }
+    for (const view of ["side", "top", "seat_plan"]) {
+      const fitted = await compare(`pair-axis stays ${view}`, "/api/preview", {document:catalogDoc, view});
+      const stay = fitted.body.rear_triangle.stays.chain_left;
+      assert.equal(stay.catalog_tube.tip_cut_range_mm, null);
+      assert.equal(stay.catalog_tube.far_cut_mm, null);
+      assert.equal(stay.segments.filter(segment => segment.kind === "arc").length, 2);
+    }
     const cablePreview = await compare("classified cable routes, clip and drilling schedule", "/api/preview", {document:cableDoc, view:"side"});
     assert.equal(cablePreview.status, 200);
     assert.ok(cablePreview.body.svg.includes('data-cable-schedule'));

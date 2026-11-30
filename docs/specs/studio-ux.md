@@ -1627,6 +1627,11 @@ limits: [Catalogue bent stays](rear-triangle.md#catalogue-bent-stays). Run
 `scripts/studio_catalog_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
 edition.
 
+A tube with partial dimensions shows the catalogue page and a localized
+explanation before the user applies it. After application, the group shows the
+developed length and shape rotation. The slide and stock trim fields are absent
+from keyboard navigation. The same source snapshot is retained in project JSON.
+
 ### Mezzerie e quote standard nel disegno
 
 In **Parti visibili**, **Mezzerie dei tubi** attiva le linee tratto-punto in

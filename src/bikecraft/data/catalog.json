@@ -5431,7 +5431,8 @@
       "length_mm": "Length of the base tube, measured along the axis; the bent code is printed as the base tube plus the bend",
       "wall_mm": "Central or plain-gauge wall (RC); butt_wall_mm and butt_length_mm are R1 and its length at the large end, before tapering",
       "absent": "Bend plane relative to the frame, bend tolerances and post-bend length are not given by the source",
-      "currency": "Values are identical in the 2021 and 2023 v4 catalogues. The Columbus Tubing 2027 Framebuilder Workbook V17 (October 2026) lists stays under new codes with bend labels only and no bend dimensions, so these codes may no longer be orderable"
+      "currency": "Values are identical in the 2021 and 2023 v4 catalogues. The Columbus Tubing 2027 Framebuilder Workbook V17 (October 2026) lists stays under new codes with bend labels only and no bend dimensions, so these codes may no longer be orderable",
+      "pair_axis": "Dedacciai signed headings in the catalogue plan and elevation, tip to joint. Station axis follows the dimension line. Closed-pair span and tip gap are projections for locating the datum, not stock length."
     },
     "records": [
       {
@@ -5976,6 +5977,257 @@
           {"source_id": "columbus-2021", "bend_page": 30, "section_page": 23}
         ],
         "notes": ["The seat stay table lists ZON915560FAT as a plain tube; the bend table gives its single bend."]
+      },
+      {
+        "code": "MPO240C2024",
+        "stay": "chain_stay",
+        "family": "Cross / Gravel",
+        "description": "Rear Stay GRAVEL/CROSS",
+        "wall_mm": 0.7,
+        "tip_diameter_mm": 12.5,
+        "oval_mm": [
+          30,
+          16
+        ],
+        "butt_wall_mm": 1.0,
+        "butt_length_mm": 180,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -5,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -12,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 180,
+              "radius_mm": 220
+            },
+            {
+              "station_mm": 335,
+              "radius_mm": 220
+            }
+          ]
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 11,
+        "section_page": 11
+      },
+      {
+        "code": "MPV160B207",
+        "stay": "seat_stay",
+        "family": "Gravel / Cross",
+        "description": "Rear Stay GRAVEL/CROSS",
+        "wall_mm": 0.7,
+        "tip_diameter_mm": 12.5,
+        "od_mm": 16,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -6,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -12,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 185,
+              "radius_mm": 150,
+              "along_tip": true
+            },
+            {
+              "station_mm": 325,
+              "radius_mm": 230
+            }
+          ],
+          "layout": {
+            "span_mm": 557,
+            "tip_gap_mm": 142
+          }
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 12,
+        "section_page": 12,
+        "notes": [
+          "557 mm is the installed pair span in plan, not a developed blank length."
+        ]
+      },
+      {
+        "code": "MPV160B206",
+        "stay": "seat_stay",
+        "family": "Gravel / Cross",
+        "description": "Rear Stay GRAVEL/CROSS",
+        "wall_mm": 0.7,
+        "tip_diameter_mm": 12.5,
+        "od_mm": 16,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -6,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -18,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 185,
+              "radius_mm": 150,
+              "along_tip": true
+            },
+            {
+              "station_mm": 335,
+              "radius_mm": 230
+            }
+          ]
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 13,
+        "section_page": 13,
+        "notes": [
+          "The 185 mm station is along the tip straight and the 335 mm station along the middle straight datum.",
+          "554 mm is the installed pair span in plan, not a developed blank length."
+        ]
+      },
+      {
+        "code": "MPO240C2022",
+        "stay": "chain_stay",
+        "family": "Gravel / MTB",
+        "description": "Rear Stay MTB",
+        "wall_mm": 0.7,
+        "tip_diameter_mm": 12.5,
+        "oval_mm": [
+          30,
+          16
+        ],
+        "butt_wall_mm": 1.0,
+        "butt_length_mm": 180,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -6,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -24,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 180,
+              "radius_mm": 220
+            },
+            {
+              "station_mm": 360,
+              "radius_mm": 220
+            }
+          ]
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 14,
+        "section_page": 14
+      },
+      {
+        "code": "MPV160B208",
+        "stay": "seat_stay",
+        "family": "Gravel / Cross / MTB",
+        "description": "Rear Stay MTB",
+        "wall_mm": 0.7,
+        "tip_diameter_mm": 12.5,
+        "od_mm": 16,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -8,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -21,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 220,
+              "radius_mm": 220
+            },
+            {
+              "station_mm": 370,
+              "radius_mm": 150
+            }
+          ]
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 14,
+        "section_page": 14
+      },
+      {
+        "code": "MPV190B6022",
+        "stay": "seat_stay",
+        "family": "Gravel / Cross / MTB",
+        "description": "Rear Stay MTB",
+        "wall_mm": 0.6,
+        "tip_diameter_mm": 12.5,
+        "od_mm": 19,
+        "pair_axis": {
+          "headings_deg": [
+            [
+              -8,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              -21,
+              0
+            ]
+          ],
+          "bends": [
+            {
+              "station_mm": 220,
+              "radius_mm": 220
+            },
+            {
+              "station_mm": 370,
+              "radius_mm": 150
+            }
+          ]
+        },
+        "source_id": "dedacciai-steel-2025",
+        "bend_page": 14,
+        "section_page": 14
       }
     ]
   },
@@ -5994,6 +6246,7 @@
     "tubes-133-reynolds-oem-2019": 99
   },
   "bent_stay_counts_by_source": {
-    "columbus-2023-bent-stays": 23
+    "columbus-2023-bent-stays": 23,
+    "dedacciai-steel-2025": 6
   }
 }

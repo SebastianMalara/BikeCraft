@@ -2,6 +2,7 @@
 import copy
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -48,7 +49,7 @@ def test_issue_rows_match_the_official_tables():
 def test_every_record_is_sourced_and_consistent():
     catalog = load_catalog()
     sources = {s['id']: s for s in catalog['sources']}
-    rows = catalog['bent_stays']['records']
+    rows = [r for r in catalog['bent_stays']['records'] if r['source_id'] == 'columbus-2023-bent-stays']
     assert len(rows) == 23
     assert sum(r['stay'] == 'seat_stay' for r in rows) == 10
     for row in rows:
@@ -83,7 +84,7 @@ def test_bad_bent_stays_rejected(mutation):
 
 def test_bent_stay_counts_by_source_are_recomputed():
     data = load_catalog()
-    assert data['bent_stay_counts_by_source'] == {'columbus-2023-bent-stays': 23}
+    assert data['bent_stay_counts_by_source'] == {'columbus-2023-bent-stays': 23, 'dedacciai-steel-2025': 6}
     data['bent_stay_counts_by_source']['columbus-2023-bent-stays'] = 22
     with pytest.raises(ValueError):
         Catalog.model_validate(data)
@@ -208,3 +209,95 @@ def test_catalog_stay_round_trips_unchanged(engine):
     before = call(engine, 'frame.solve', {'document': changed})['rear_triangle']['stays']
     after = call(engine, 'frame.solve', {'document': reopened})['rear_triangle']['stays']
     assert before == after
+
+
+DEDACCIAI_ROWS = {
+    # Code: PDF page, printed station/radius pairs, signed plan headings.
+    'MPO240C2024': (11, [(180, 220), (335, 220)], [-5, 0, -12]),
+    'MPV160B207': (12, [(185, 150), (325, 230)], [-6, 0, -12]),
+    'MPV160B206': (13, [(185, 150), (335, 230)], [-6, 0, -18]),
+    'MPO240C2022': (14, [(180, 220), (360, 220)], [-6, 0, -24]),
+    'MPV160B208': (14, [(220, 220), (370, 150)], [-8, 0, -21]),
+    'MPV190B6022': (14, [(220, 220), (370, 150)], [-8, 0, -21]),
+}
+
+
+def test_dedacciai_records_match_published_shape_dimensions():
+    rows = {code: row for code, row in records().items() if row['source_id'] == 'dedacciai-steel-2025'}
+    assert rows.keys() == DEDACCIAI_ROWS.keys()
+    for code, (page, stations, headings) in DEDACCIAI_ROWS.items():
+        row = rows[code]
+        pair = row['pair_axis']
+        assert row['bend_page'] == row['section_page'] == page
+        assert 'length_mm' not in row and 'bends' not in row
+        assert [(b['station_mm'], b['radius_mm']) for b in pair['bends']] == stations
+        assert pair['headings_deg'] == [[heading, 0] for heading in headings]
+        assert pair['bends'][0].get('along_tip', False) == (code in ('MPV160B207', 'MPV160B206'))
+    assert rows['MPV160B207']['pair_axis']['layout'] == {'span_mm': 557, 'tip_gap_mm': 142}
+    assert rows['MPO240C2024']['oval_mm'] == [30, 16] and 'od_mm' not in rows['MPO240C2024']
+
+
+def pair_snapshot(code):
+    row = records()[code]
+    return {'code': code, 'source': f"{row['source_id']} p. {row['bend_page']}",
+            'stock_length_mm': row.get('length_mm'), 'pair_axis': row['pair_axis']}
+
+
+@pytest.mark.parametrize('code', DEDACCIAI_ROWS)
+def test_partial_rows_fit_and_never_report_cuts_or_slide(code):
+    doc = call(native, 'project.rear_triangle', {
+        'document': from_geometry(FrameSpec(chainstay=505, seat_length=565)).model_dump(mode='json'),
+    })['document']
+    role = records()[code]['stay'].split('_')[0] + '_left'
+    doc['geometry']['rear_triangle']['stays'][role]['catalog_tube'] = pair_snapshot(code)
+    results = [call(engine, 'frame.solve', {'document': doc})['rear_triangle']['stays'][role]
+               for engine in (reference, native)]
+    for key in ('catalog_tube', 'segments', 'points', 'length_mm'):
+        close(results[0][key], results[1][key])
+    report = results[1]['catalog_tube']
+    assert report['used_length_mm'] == pytest.approx(results[1]['length_mm'])
+    assert report['used_length_mm'] > math.dist(results[1]['start_mm'], results[1]['end_mm'])
+    for key in ('stock_length_mm', 'tip_cut_mm', 'far_cut_mm', 'tip_cut_range_mm', 'stock_range_mm'):
+        assert report[key] is None
+    reopened = [call(engine, 'document.normalize', {'document': doc})['document']
+                for engine in (reference, native)]
+    for version in reopened:
+        assert version['geometry']['rear_triangle']['stays'][role]['catalog_tube']['pair_axis'] == pair_snapshot(code)['pair_axis']
+    doc['geometry']['rear_triangle']['stays'][role]['catalog_tube']['tip_cut_mm'] = 1
+    for engine in (reference, native):
+        call(engine, 'frame.solve', {'document': doc}, ok=False)
+
+
+def test_two_plane_pair_axis_path_reaches_workshop_and_step(tmp_path):
+    from bikecraft import step_ocp
+
+    fixture_dir = Path(__file__).with_name('fixtures')
+    doc = json.loads((fixture_dir / 'core_contract/v1/bridge_miters.json').read_text())
+    doc['geometry']['chainstay_layout'] = 'tubular'
+    doc['geometry']['rear_triangle']['bridges'] = {}
+    tube = json.loads((fixture_dir / 'catalog_two_plane_pair_axis.json').read_text())
+    for side in ('left', 'drive'):
+        stay = doc['geometry']['rear_triangle']['stays'][f'chain_{side}']
+        stay.update(bends=[], catalog_tube=tube)
+    native_result = call(native, 'frame.solve', {'document': doc})
+    reference_result = call(reference, 'frame.solve', {'document': doc})
+    stays = native_result['rear_triangle']['stays']
+    left, drive = stays['chain_left'], stays['chain_drive']
+    for key in ('points', 'segments', 'length_mm', 'catalog_tube'):
+        close(left[key], reference_result['rear_triangle']['stays']['chain_left'][key])
+    for a, b in zip(left['points'], drive['points']):
+        assert a == pytest.approx([b[0], -b[1], b[2]])
+    arcs = [segment for segment in left['segments'] if segment['kind'] == 'arc']
+    assert [arc['radius_mm'] for arc in arcs] == pytest.approx([120, 150])
+    assert sum(a * b for a, b in zip(arcs[0]['normal'], arcs[1]['normal'])) == pytest.approx(0, abs=1e-10)
+    workshop = call(native, 'frame.workshop', {'document': doc})
+    part = next(row for row in workshop['cutlist']['members'] if row['id'] == 'chainstay_left')
+    assert part['developed_length_mm'] == pytest.approx(left['length_mm'])
+    assert part['stock']['code'] == tube['code']
+    for key in ('length_mm', 'trim_start_mm', 'trim_end_mm'):
+        assert part['stock'][key] is None
+    destination = tmp_path / 'pair-axis.step'
+    if step_ocp.backend_available():
+        proof = step_ocp.build_step_from_document(doc, destination)
+        assert proof['solid_count'] == proof['validated_bodies'] > 0
+        assert destination.read_text().startswith('ISO-10303-21;')
