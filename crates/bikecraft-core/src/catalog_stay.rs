@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 type P = [f64; 3];
 type Q = [f64; 2];
+type CutRange = Option<Q>;
 
 fn sub(a: P, b: P) -> P {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -308,11 +309,7 @@ impl Fit {
 }
 
 /// Valid tip cuts for a tube between two end points, without a document.
-pub fn ranges(
-    tube: &CatalogTube,
-    start: P,
-    end: P,
-) -> CoreResult<(Option<[f64; 2]>, Option<[f64; 2]>)> {
+pub fn ranges(tube: &CatalogTube, start: P, end: P) -> CoreResult<(CutRange, CutRange)> {
     tube.validate()?;
     let s = shape(tube)?;
     let chord = dot(sub(start, end), sub(start, end)).sqrt();
