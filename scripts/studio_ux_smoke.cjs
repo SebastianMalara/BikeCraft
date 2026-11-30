@@ -3975,7 +3975,8 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   await activate(page.getByRole('button',{name:'Vai al disegno'}));
   assert.equal(await focused(drawing),true);
   await activate(page.locator('#view-more'));
-  await activate(page.getByRole('button',{name:'Torna all’editor'}));
+  // The return command names the field it goes back to (#164).
+  await activate(page.getByRole('button',{name:/^Torna al campo Reach/}));
   assert.equal(await focused(reach),true);
   assert.equal(await reach.inputValue(),'403');
 
@@ -4033,7 +4034,7 @@ async function exerciseStudioTaskNavigation(page, mouse = false) {
   await activate(exportDialog.getByRole('button',{name:'Chiudi',exact:true}));
   await exportDialog.waitFor({state:'hidden'});
   await activate(page.locator('#view-more'));
-  await activate(page.getByRole('button',{name:'Torna all’editor'}));
+  await activate(page.getByRole('button',{name:/^Torna al campo Altezza gomma/}));
   assert.equal(await focused(height),true);
 
   const [project] = await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);
@@ -4075,13 +4076,15 @@ async function exerciseProjectChecks(page) {
   await checks.getByRole('button', {name:'Sovrapposizione del portapacchi'}).press('Enter');
   assert.equal(await page.locator('#rack-open').evaluate(el => el === document.activeElement), true);
   await openPanel(page, 'panel-project', 'Enter');
-  await checks.getByRole('button', {name:'Sovrapposizione con la gomma (Parafango posteriore)'}).press('Enter');
-  const fender = page.locator('#fender-rear');
-  assert.equal(await fender.evaluate(el => el === document.activeElement), true);
-  await fender.press('Enter');
+  // The check gives the signed clearance and opens the rear mudguard editor on the
+  // fixed radius that causes the overlap (#160).
+  await checks.getByRole('button', {name:/^Sovrapposizione con la gomma \(Parafango posteriore\): luce [-−]33 mm$/}).press('Enter');
   const editor = page.locator('#fender-dialog');
-  await editor.locator('summary').press('Enter');
-  await editor.getByRole('spinbutton',{name:/Raggio interno fisso/}).fill('');
+  await editor.waitFor();
+  const radius = editor.getByRole('spinbutton',{name:/Raggio interno fisso/});
+  assert.equal(await radius.evaluate(el => el === document.activeElement), true);
+  assert.match(await editor.locator('#fender-review').innerText(), /Raggio interno fisso/);
+  await radius.fill('');
   const corrected = await editAndReadPreview(page, () => editor.getByRole('button', {name:'Salva parafango'}).press('Enter'));
   await openPanel(page, 'panel-project', 'Enter');
   assert.equal(await summary.innerText(), 'Controlli da rivedere (1)');
@@ -6932,7 +6935,13 @@ async function exerciseBuildUpdates(page, english = false) {
 
   await page.goto(studioUrl.href);
   await waitUntilReady(page);
-  if (english) await setBuildTestEnglish(page);
+  if (english) {
+    await setBuildTestEnglish(page);
+    // A fresh launch titles the starting project in the interface language (#149):
+    // start from the English starter so the reload below reopens the same project.
+    await page.reload();
+    await waitUntilReady(page);
+  }
   const build = page.locator('#build');
   const revision = page.locator('#build-revision');
   await showPanel(page, 'panel-geometry');
@@ -7203,7 +7212,7 @@ async function exerciseDrawingSheet(page) {
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-sheet-mobile.png')});
   const [file] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
-  assert.equal(file.suggestedFilename(),'tavola-side.svg');
+  assert.equal(file.suggestedFilename(),'tavola-laterale.svg');
   const content = await fs.readFile(await file.path(),'utf8');
   assert.match(content,/width="297mm" height="210mm"/);
   assert.match(content,/Tavola collaudo/);
@@ -7215,7 +7224,7 @@ async function exerciseDrawingSheet(page) {
   });
   const downloadPdf = dialog.getByRole('button',{name:'Scarica PDF',exact:true});
   const [single] = await Promise.all([page.waitForEvent('download'), downloadPdf.press('Enter')]);
-  assert.equal(single.suggestedFilename(),'tavola-side.pdf');
+  assert.equal(single.suggestedFilename(),'tavola-laterale.pdf');
   assert.match(await fs.readFile(await single.path(),'latin1'),/^%PDF-1.7/);
   assert.equal(pdfTransfers.length,2);
   const sheetImage = dialog.locator('#sheet-image');
@@ -7227,7 +7236,7 @@ async function exerciseDrawingSheet(page) {
   assert.equal(await saveImage.isDisabled(), true);
   await dpi.fill('150');
   const [raster] = await Promise.all([page.waitForEvent('download'), saveImage.press('Enter')]);
-  assert.equal(raster.suggestedFilename(), 'tavola-side.png');
+  assert.equal(raster.suggestedFilename(), 'tavola-laterale.png');
   const rasterBytes = await fs.readFile(await raster.path());
   assert.deepEqual([rasterBytes.readUInt32BE(16), rasterBytes.readUInt32BE(20)], [1754, 1240]);
   const density = rasterBytes.indexOf('pHYs');
@@ -8774,7 +8783,7 @@ async function exerciseRearMiters(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-rear-miter-mobile.png')});
   const [svg] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
-  assert.equal(svg.suggestedFilename(),'sgolatura-seat_left_seat.svg');
+  assert.equal(svg.suggestedFilename(),'sgolatura-fodero-alto-sinistro-piantone.svg');
   assert.match(await fs.readFile(await svg.path(),'utf8'), /Fodero alto sinistro/);
   await joint.selectOption('chain_drive_bb');
   await compute.press('Enter');
@@ -8959,7 +8968,7 @@ async function exerciseDropoutMiter(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-miter-mobile.png')});
   const [svg] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
-  assert.equal(svg.suggestedFilename(),'sgolatura-chain_left_dropout.svg');
+  assert.equal(svg.suggestedFilename(),'sgolatura-fodero-basso-sinistro-forcellino.svg');
   await joint.selectOption('chain_left_bb');
   await dialog.getByRole('button',{name:'Calcola dima'}).press('Enter');
   await dialog.locator('#miter-build-options').waitFor();
@@ -9078,7 +9087,7 @@ async function exerciseDropoutFlange(page) {
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-dropout-flange-miter-mobile.png')});
   const [svg] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica SVG 1:1'}).press('Enter')]);
-  assert.equal(svg.suggestedFilename(),'sgolatura-chain_left_dropout.svg');
+  assert.equal(svg.suggestedFilename(),'sgolatura-fodero-basso-sinistro-forcellino.svg');
   const buildOptions = dialog.locator('#miter-build-options');
   await buildOptions.locator('summary').press('Enter');
   assert.equal(await buildOptions.locator('input[value=chain_left_dropout]').isChecked(),true);
@@ -9146,7 +9155,10 @@ async function exerciseMiterEnglish(page, capture = "") {
   await dialog.getByText(/Head tube Ø at outer edge, top .* bottom/).waitFor();
   for (const type of ['svg','pdf','dxf']) {
     const [filename, bytes] = await downloadFormat(type);
-    assert.equal(filename, canonical.get(type)[0]);
+    // File names follow the interface language and keep joint, paper and format apart (#149).
+    const suffix = {svg:'.svg', pdf:'-a3.pdf', dxf:'.dxf'}[type];
+    assert.equal(canonical.get(type)[0], 'sgolatura-orizzontale-sterzo' + suffix);
+    assert.equal(filename, 'miter-top-tube-head-tube' + suffix);
     if (type === 'dxf') assert.ok(bytes.equals(canonical.get(type)[1]), 'DXF geometry changed with language');
     if (type === 'svg') {
       const translated = bytes.toString('utf8');
@@ -9294,7 +9306,7 @@ async function exerciseTiledMiterOverlap(page) {
   await dialog.getByLabel('Formato carta').selectOption('a4');
   const [file] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica PDF 1:1'}).press('Enter')]);
-  assert.equal(file.suggestedFilename(),'sgolatura-top_head-a4.pdf');
+  assert.equal(file.suggestedFilename(),'sgolatura-orizzontale-sterzo-a4.pdf');
   await dialog.getByText('PDF su 2 fogli. Area utile sovrapposta: 15 mm.',{exact:true}).waitFor();
   assert.match(await fs.readFile(await file.path(),'latin1'), /Area utile sovrapposta: 15 mm/);
   await assertNoHorizontalOverflow(page);
@@ -9330,7 +9342,7 @@ async function exerciseMiters(page) {
   const svgPromise = page.waitForEvent('download');
   await save.press('Enter');
   const downloaded = await svgPromise;
-  assert.equal(downloaded.suggestedFilename(), 'sgolatura-top_head.svg');
+  assert.equal(downloaded.suggestedFilename(), 'sgolatura-orizzontale-sterzo.svg');
   const svg = await fs.readFile(await downloaded.path(), 'utf8');
   assert.match(svg, /width="[0-9.]+mm"/);
   assert.match(svg, /id="scale-100mm"/);
@@ -9345,13 +9357,13 @@ async function exerciseMiters(page) {
   await pdfButton.scrollIntoViewIfNeeded();
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-export-mobile.png')});
   const [pdf] = await Promise.all([page.waitForEvent('download'), pdfButton.press('Enter')]);
-  assert.equal(pdf.suggestedFilename(), 'sgolatura-top_head-a3.pdf');
+  assert.equal(pdf.suggestedFilename(), 'sgolatura-orizzontale-sterzo-a3.pdf');
   assert.match(await fs.readFile(await pdf.path(),'latin1'), /^%PDF-1.7/);
   await format.selectOption('dxf');
   assert.equal(await paper.isVisible(), false);
   const [dxf] = await Promise.all([page.waitForEvent('download'),
     dialog.getByRole('button',{name:'Scarica DXF 1:1'}).press('Enter')]);
-  assert.equal(dxf.suggestedFilename(), 'sgolatura-top_head.dxf');
+  assert.equal(dxf.suggestedFilename(), 'sgolatura-orizzontale-sterzo.dxf');
   assert.match(await fs.readFile(await dxf.path(),'utf8'), /\n\$INSUNITS\n70\n4\n/);
   await format.selectOption('svg');
   await select.selectOption('down_head');
@@ -9400,7 +9412,7 @@ async function exerciseMiters(page) {
   await dialog.locator('#miter-result-title').waitFor({state:'visible'});
   assert.equal(await dialog.locator('#miter-preview svg polyline').count(), 2);
   const [seatTemplate] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
-  assert.equal(seatTemplate.suggestedFilename(), 'sgolatura-top_seat.svg');
+  assert.equal(seatTemplate.suggestedFilename(), 'sgolatura-orizzontale-piantone.svg');
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-miter-top-seat-mobile.png')});
   await page.keyboard.press('Escape');
@@ -9437,7 +9449,7 @@ async function exerciseMiters(page) {
   await compute.press('Enter');
   await dialog.locator('#miter-result-title').waitFor({state:'visible'});
   const [compound] = await Promise.all([page.waitForEvent('download'), save.press('Enter')]);
-  assert.equal(compound.suggestedFilename(), 'sgolatura-down_bb_seat.svg');
+  assert.equal(compound.suggestedFilename(), 'sgolatura-obliquo-movimento-e-piantone.svg');
   await assertNoHorizontalOverflow(page);
   await dialog.screenshot({path:path.join(artifacts,'bikecraft-ux-compound-miter-mobile.png')});
   assert.equal(await options.locator('input[value="down_bb_seat"]').isChecked(), true);
@@ -11950,7 +11962,7 @@ async function exerciseSeatingPosition(page) {
   const targetX = Math.round(initialX + 5);
   await x.fill(String(targetX));
   await page.locator('#seating-position-x[aria-invalid="true"]').waitFor();
-  assert.match(await page.locator('#seating-error').textContent(), /blocchi impediscono questa misura a terra.*saddle_x, saddle_z/);
+  assert.match(await page.locator('#seating-error').textContent(), /quote bloccate impediscono questa misura a terra: telaio bloccato\..*saddle_x, saddle_z/);
   assert.equal((await preview()).document.seating.position_control.x_mm, saddleXY.document.seating.position_control.x_mm);
   await restore.press('Enter');
   await waitUntilReady(page);
@@ -12145,7 +12157,8 @@ async function exerciseRearWheelGap(page) {
   await edit(() => lock.press('Enter'));
   await input.fill(String(target + 5));
   await page.locator('#field-rear_wheel_gap[aria-invalid="true"]').waitFor();
-  assert.match(await page.locator('#status').textContent(), /Le quote pilotanti o i blocchi impediscono questa misura a terra\. · Carro diretto/);
+  // A real lock conflict names the locked dimension (#154).
+  assert.match(await page.locator('#status').textContent(), /^Le quote bloccate impediscono questa misura a terra: Carro diretto\. Il disegno mostra l’ultima geometria valida\. · Carro diretto$/);
   assert.equal((await preview()).controls.chainstay, changed.controls.chainstay);
   await restore.press('Enter');
   await waitUntilReady(page);
