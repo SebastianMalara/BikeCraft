@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .solidcraft import output_root
 
@@ -29,7 +30,7 @@ def _encode(document):
     raw = json.dumps(document, ensure_ascii=False, sort_keys=True,
                      separators=(',', ':'), allow_nan=False).encode('utf-8')
     if len(raw) > MAX_DOCUMENT_BYTES:
-        raise ValueError('Il progetto supera il limite di 512 kB dell’archivio.')
+        raise PublicInputError('Il progetto supera il limite di 512 kB dell’archivio.')
     return raw
 
 
@@ -91,7 +92,7 @@ class ProjectArchive:
     def save(self, document):
         """Archive the resolved, normalized document. Repeating a save returns the same entry."""
         if not isinstance(document, dict):
-            raise ValueError('Il progetto da archiviare deve essere un oggetto JSON.')
+            raise PublicInputError('Il progetto da archiviare deve essere un oggetto JSON.')
         _encode(document)
         normalized = native_runtime.preview(document)['document']
         raw = _encode(normalized)
@@ -113,11 +114,11 @@ class ProjectArchive:
     def list(self, query='', limit=20, before=None):
         """List metadata only, newest first. Use next_before for the next page."""
         if not isinstance(query, str) or len(query) > 120:
-            raise ValueError('La ricerca può contenere fino a 120 caratteri.')
+            raise PublicInputError('La ricerca può contenere fino a 120 caratteri.')
         if type(limit) is not int or not 1 <= limit <= MAX_PAGE:
-            raise ValueError(f'La pagina deve contenere da 1 a {MAX_PAGE} revisioni.')
+            raise PublicInputError(f'La pagina deve contenere da 1 a {MAX_PAGE} revisioni.')
         if before is not None and (type(before) is not int or not 1 <= before < 2**63):
-            raise ValueError('Pagina dell’archivio non valida.')
+            raise PublicInputError('Pagina dell’archivio non valida.')
         with self._database() as db:
             if db is None:
                 return {'entries': [], 'next_before': None}
@@ -132,7 +133,7 @@ class ProjectArchive:
     def get(self, revision):
         """Read a snapshot by exact content fingerprint and verify its stored bytes."""
         if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
-            raise ValueError('Identificatore di revisione non valido.')
+            raise PublicInputError('Identificatore di revisione non valido.')
         with self._database() as db:
             row = None if db is None else db.execute(
                 "SELECT * FROM revisions WHERE revision = ?", (revision,)).fetchone()
@@ -152,7 +153,7 @@ class ProjectArchive:
         raw = json.dumps(report, ensure_ascii=False, sort_keys=True,
                          separators=(',', ':'), allow_nan=False).encode('utf-8')
         if len(raw) > 2_000_000:
-            raise ValueError('Task report exceeds the 2 MB archive limit.')
+            raise PublicInputError('Task report exceeds the 2 MB archive limit.')
         revision = _revision(raw)
         self._verify_task_asset(report, step)
         with self._database(create=True) as db:
@@ -180,7 +181,7 @@ class ProjectArchive:
     def get_task(self, revision, *, include_step=False):
         """Read a run by its content fingerprint and verify report and STEP bytes."""
         if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
-            raise ValueError('Invalid task revision.')
+            raise PublicInputError('Invalid task revision.')
         with self._database() as db:
             row = None if db is None else db.execute(
                 'SELECT report,step FROM task_runs WHERE revision = ?', (revision,)).fetchone()

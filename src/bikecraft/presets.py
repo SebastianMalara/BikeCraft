@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import tempfile
 from typing import Annotated, Literal
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from .models import FrameSpec, StrictModel
 from .specifications import FieldEvidence, from_geometry
 from .importers import REQUIRED_GEOMETRY
@@ -141,8 +141,8 @@ def list_presets(*, root: Path | None = None):
         try:
             preset=load_preset(path.stem,root=root)
             presets.append({'id':path.stem,'name':preset.name,'preset':preset.model_dump()})
-        except (ValueError,OSError) as exc:
-            errors.append({'file':path.name,'error':str(exc)})
+        except (ValueError,OSError):
+            errors.append({'file':path.name,'error':'Unable to read or validate the saved preset.'})
     return {'presets':presets,'errors':errors}
 
 
@@ -156,43 +156,47 @@ def parse_number(text: str, decimal_mark: str):
     return number
 
 
+class CSVInputError(ValueError):
+    """The selected CSV data does not match the import preset."""
+
+
 def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex] | None = None):
-    if len(csv_text.encode('utf-8'))>1_000_000: raise ValueError('CSV exceeds 1 MB limit')
+    if len(csv_text.encode('utf-8'))>1_000_000: raise CSVInputError('CSV exceeds 1 MB limit')
     if rows is not None:
-        if not rows or len(rows)>MAX_BATCH_ROWS: raise ValueError('Select between 1 and 100 rows')
-        if any(type(row) is not int or row<0 for row in rows): raise ValueError('Row indices must be nonnegative integers')
-        if len(set(rows))!=len(rows): raise ValueError('Duplicate row selections are not supported')
+        if not rows or len(rows)>MAX_BATCH_ROWS: raise CSVInputError('Select between 1 and 100 rows')
+        if any(type(row) is not int or row<0 for row in rows): raise CSVInputError('Row indices must be nonnegative integers')
+        if len(set(rows))!=len(rows): raise CSVInputError('Duplicate row selections are not supported')
     if preset.layout == 'vertical':
         return import_vertical(csv_text, preset, rows)
     text=csv_text.removeprefix('\ufeff')
     reader=csv.DictReader(io.StringIO(text),delimiter=preset.delimiter,strict=True)
     try:
         headers=reader.fieldnames or []
-        if len(set(headers))!=len(headers): raise ValueError('Duplicate CSV column names')
+        if len(set(headers))!=len(headers): raise CSVInputError('Duplicate CSV column names')
         required=set(preset.columns)
         if preset.name_column: required.add(preset.name_column)
         missing=required-set(headers)
-        if missing: raise ValueError(f'Mapped columns absent from CSV: {sorted(missing)}')
+        if missing: raise CSVInputError(f'Mapped columns absent from CSV: {sorted(missing)}')
         selected={}; requested=set(rows) if rows is not None else None
         for row,record in enumerate(reader):
             if requested is not None and row not in requested: continue
-            if len(selected)>=MAX_BATCH_ROWS: raise ValueError('More than 100 rows; select a smaller batch')
+            if len(selected)>=MAX_BATCH_ROWS: raise CSVInputError('More than 100 rows; select a smaller batch')
             if None in record or any(value is None for value in record.values()):
-                raise ValueError(f'Row {row}: cell count does not match header')
+                raise CSVInputError(f'Row {row}: cell count does not match header')
             selected[row]=record
             if requested is not None and len(selected)==len(requested): break
     except csv.Error as exc:
-        raise ValueError(f'Malformed CSV: {exc}') from exc
+        raise CSVInputError(f'Malformed CSV: {exc}') from exc
     if requested is not None and requested-set(selected):
-        raise ValueError(f'Selected rows do not exist: {sorted(requested-set(selected))}')
-    if not selected: raise ValueError('CSV contains no selected data rows')
+        raise CSVInputError(f'Selected rows do not exist: {sorted(requested-set(selected))}')
+    if not selected: raise CSVInputError('CSV contains no selected data rows')
     digest=hashlib.sha256(csv_text.encode('utf-8')).hexdigest(); identifier=preset_id(preset)
     results=[]
     for row in rows if rows is not None else selected:
         record=selected[row]; values={}; evidence={}
         for column,binding in preset.columns.items():
             try: number=parse_number(record[column],preset.decimal_mark)*UNIT_FACTORS[binding.unit]
-            except ValueError as exc: raise ValueError(f'Row {row}, column {column}: {exc}') from exc
+            except ValueError as exc: raise CSVInputError(f'Row {row}, column {column}: {exc}') from exc
             values[binding.field]=number
             target_unit='deg' if binding.field in ANGLE_FIELDS else 'mm'
             evidence[binding.field]=FieldEvidence(basis='imported',
@@ -200,11 +204,11 @@ def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowInd
                 note=f'Input {record[column]!r} in {binding.unit}; normalized to {target_unit}.')
         values['source_id']='user-csv'
         values['name']=record[preset.name_column].strip() if preset.name_column else f'Imported CSV geometry — row {row}'
-        if not values['name']: raise ValueError(f'Row {row}: name is empty')
+        if not values['name']: raise CSVInputError(f'Row {row}: name is empty')
         if preset.name_column:
             evidence['name']=FieldEvidence(basis='imported',reference=f'csv-sha256:{digest};row={row};column={preset.name_column};preset-sha256:{identifier}')
         try: geometry=FrameSpec.model_validate(values)
-        except ValueError as exc: raise ValueError(f'Row {row}: invalid frame geometry: {exc}') from exc
+        except ValidationError as exc: raise CSVInputError(f'Row {row}: invalid frame geometry') from exc
         document=from_geometry(geometry,origin_format='tabular_csv',evidence=evidence)
         results.append({'row':row,'document':document.model_dump(),
                         'assumed_fields':sorted(k for k,v in document.evidence.items() if v.basis=='assumed')})
@@ -218,15 +222,15 @@ def import_with_preset(csv_text: str, preset: CSVImportPreset, rows: list[RowInd
 def import_vertical(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex] | None):
     """Import one model from a label/value CSV with explicit units and bindings."""
     if rows is not None and rows != [0]:
-        raise ValueError('Vertical CSV contains only model row 0')
+        raise CSVInputError('Vertical CSV contains only model row 0')
     reader = csv.reader(io.StringIO(csv_text.removeprefix('\ufeff')), delimiter=preset.delimiter, strict=True)
     try:
         headers = [header.strip() for header in next(reader, [])]
-        if len(set(headers)) != len(headers): raise ValueError('Duplicate CSV column names')
+        if len(set(headers)) != len(headers): raise CSVInputError('Duplicate CSV column names')
         required = {preset.label_column, preset.value_column}
         if preset.unit_column: required.add(preset.unit_column)
         if preset.category_column: required.add(preset.category_column)
-        if not required <= set(headers): raise ValueError(f'Mapped columns absent from CSV: {sorted(required-set(headers))}')
+        if not required <= set(headers): raise CSVInputError(f'Mapped columns absent from CSV: {sorted(required-set(headers))}')
         label_index, value_index = headers.index(preset.label_column), headers.index(preset.value_column)
         unit_index = headers.index(preset.unit_column) if preset.unit_column else None
         category_index = headers.index(preset.category_column) if preset.category_column else None
@@ -238,25 +242,25 @@ def import_vertical(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex]
             if label not in preset.columns: continue
             category = preset.columns[label].category
             if category is not None and (len(cells) <= category_index or cells[category_index].strip() != category): continue
-            if len(cells) != len(headers): raise ValueError(f'Row {row}: cell count does not match header')
+            if len(cells) != len(headers): raise CSVInputError(f'Row {row}: cell count does not match header')
             value = cells[value_index].strip()
             unit = cells[unit_index].strip() if unit_index is not None else None
             expected = preset.columns[label].unit
             if unit is not None and unit != ('°' if expected == 'deg' else expected):
-                raise ValueError(f'Row {row}, label {label}: unit does not match preset {expected}')
+                raise CSVInputError(f'Row {row}, label {label}: unit does not match preset {expected}')
             if label in found:
                 try:
                     same_value = parse_number(value, preset.decimal_mark) == parse_number(found[label][0], preset.decimal_mark)
                 except ValueError as exc:
-                    raise ValueError(f'Row {row}, label {label}: {exc}') from exc
-                if not same_value or unit != found[label][1]: raise ValueError(f'Conflicting duplicate label: {label}')
+                    raise CSVInputError(f'Row {row}, label {label}: {exc}') from exc
+                if not same_value or unit != found[label][1]: raise CSVInputError(f'Conflicting duplicate label: {label}')
                 found[label][2].append(row)
                 continue
             found[label] = (value, unit, [row])
     except csv.Error as exc:
-        raise ValueError(f'Malformed CSV: {exc}') from exc
+        raise CSVInputError(f'Malformed CSV: {exc}') from exc
     missing = set(preset.columns) - set(found)
-    if missing: raise ValueError(f'Mapped labels absent from CSV: {sorted(missing)}')
+    if missing: raise CSVInputError(f'Mapped labels absent from CSV: {sorted(missing)}')
     digest = hashlib.sha256(csv_text.encode('utf-8')).hexdigest()
     identifier = preset_id(preset)
     values = {}; evidence = {}
@@ -264,14 +268,14 @@ def import_vertical(csv_text: str, preset: CSVImportPreset, rows: list[RowIndex]
         raw, _, source_rows = found[label]
         row = source_rows[0]
         try: number = parse_number(raw, preset.decimal_mark) * UNIT_FACTORS[binding.unit]
-        except ValueError as exc: raise ValueError(f'Row {row}, label {label}: {exc}') from exc
+        except ValueError as exc: raise CSVInputError(f'Row {row}, label {label}: {exc}') from exc
         values[binding.field] = number
         evidence[binding.field] = FieldEvidence(basis='imported',
             reference=f'csv-sha256:{digest};rows={",".join(map(str, source_rows))};label={label};preset-sha256:{identifier}',
             note=f'Input {raw!r} in {binding.unit}; normalized to {"deg" if binding.field in ANGLE_FIELDS else "mm"}.')
     values.update(source_id='user-csv', name='Imported CSV geometry — row 0')
     try: geometry = FrameSpec.model_validate(values)
-    except ValueError as exc: raise ValueError(f'Row 0: invalid frame geometry: {exc}') from exc
+    except ValidationError as exc: raise CSVInputError('Row 0: invalid frame geometry') from exc
     document = from_geometry(geometry, origin_format='tabular_csv', evidence=evidence)
     duplicates = [label for label, (_, _, source_rows) in found.items() if len(source_rows) > 1]
     return {'preset_id':identifier, 'csv_sha256':digest, 'results':[{'row':0, 'document':document.model_dump(),

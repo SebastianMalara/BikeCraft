@@ -1,9 +1,11 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
 import asyncio
+import logging
 import tempfile
 from typing import Annotated, Any, Literal
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError, ResourceError
 from pydantic import Field, StrictBool, StrictFloat
 from .templates import TemplateKind
 from .catalog import load_catalog, search, export_sqlite
@@ -38,8 +40,33 @@ from .reference_mount import (
 )
 from . import native_runtime
 from .annotations import AnnotationList
+from .diagnostics import PublicInputError, log_failure
 
-mcp=FastMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
+_LOGGER = logging.getLogger(__name__)
+
+
+class BikeCraftMCP(FastMCP):
+    async def call_tool(self, name, arguments):
+        try:
+            return await super().call_tool(name, arguments)
+        except Exception as exc:
+            # FastMCP wraps tool and validation exceptions, including their inputs.
+            cause = exc.__cause__ if isinstance(exc, ToolError) else exc
+            if isinstance(cause, PublicInputError):
+                raise ToolError(str(cause)) from None
+            if cause is None:
+                raise ToolError("Unknown BikeCraft tool. Check the tool list and retry.") from None
+            log_failure(_LOGGER, "BikeCraft MCP tool", cause)
+            raise ToolError("BikeCraft tool failed. Check the inputs or local server log and retry.") from None
+
+    async def read_resource(self, uri):
+        raise ResourceError("BikeCraft exposes tools. Request the tool list.")
+
+    async def get_prompt(self, name, arguments=None):
+        raise ValueError("BikeCraft exposes tools. Request the tool list.")
+
+
+mcp=BikeCraftMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
 
 MiterJoints = list[MiterCadJoint]
 
@@ -1792,5 +1819,16 @@ def geometry_import_preset(csv_text: str, preset_id: str, rows: list[RowIndex] |
     return import_with_preset(csv_text,load_preset(preset_id),rows)
 
 
-def main(): mcp.run(transport='stdio')
+def main():
+    # MCP 1.30 logs incoming frames, unknown tool names and protocol validation
+    # errors. SDK shared.session uses the root logger for its diagnostics.
+    def safe_session_record(record):
+        return not Path(record.pathname).as_posix().endswith('/mcp/shared/session.py')
+
+    def safe_server_record(record):
+        return record.levelno == logging.INFO and record.msg == "Processing request of type %s"
+
+    logging.getLogger().addFilter(safe_session_record)
+    logging.getLogger('mcp.server.lowlevel.server').addFilter(safe_server_record)
+    mcp.run(transport='stdio')
 if __name__=='__main__': main()

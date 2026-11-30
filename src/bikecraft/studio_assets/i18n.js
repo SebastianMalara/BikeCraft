@@ -24,6 +24,15 @@ export function text(id, values = {}) {
   return pattern.replace(/\{([a-zA-Z]+)\}/g, (_, name) => String(values[name] ?? ""));
 }
 
+export function serverErrorCopy(code) {
+  if (code === "studio_invalid_input") return {id: "request.invalid"};
+  const operation = /^studio_(\w+)_failed$/.exec(code)?.[1];
+  const label = "request.operation." + operation;
+  if (operation && Object.hasOwn(messages, label)) {
+    return {id: "request.failed", values: () => ({operation: text(label)})};
+  }
+}
+
 function translateNode(node) {
   if (node.hasAttribute("data-l10n")) {
     const values = boundValues.get(node);

@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .rider import BODY_PROTOCOL
 from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
@@ -45,7 +46,7 @@ class WizardDraft(BaseModel):
     @classmethod
     def strict_version(cls, value):
         if type(value) is not int:
-            raise ValueError('Wizard version must be an integer.')
+            raise PublicInputError('Wizard version must be an integer.')
         return value
 
 
@@ -64,7 +65,7 @@ def _resolve(answers):
         document = native_runtime.run('project.geometry', {'document': document, 'changes': changes})['document']
     if preset.startswith('minivelo_'):
         if not native_runtime.run('project.crank_sweep', {'document': document})['passes_minimum']:
-            raise ValueError('Minivelo default fails crank and pedal ground clearance')
+            raise PublicInputError('Minivelo default fails crank and pedal ground clearance')
     geometry = document['geometry']
     return document, {
         'preset': preset, 'name': geometry['name'],
@@ -76,18 +77,18 @@ def _resolve(answers):
 def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay', version: Literal[1, 2] = 1):
     """Resolve an immutable draft, with a project returned only after review."""
     if action not in ('start', 'resume', 'update', 'confirm') or move not in ('stay', 'next', 'back'):
-        raise ValueError('Unknown wizard action or direction.')
+        raise PublicInputError('Unknown wizard action or direction.')
     if action != 'update' and (answers is not None or move != 'stay'):
-        raise ValueError('Only an update can change answers or move between steps.')
+        raise PublicInputError('Only an update can change answers or move between steps.')
     if action == 'start' and draft is not None:
-        raise ValueError('Start a new draft without an existing draft.')
+        raise PublicInputError('Start a new draft without an existing draft.')
     if version not in (1, 2) or type(version) is not int:
-        raise ValueError('Unknown wizard version.')
+        raise PublicInputError('Unknown wizard version.')
     if action == 'start' and version == 2 or action != 'start' and isinstance(draft, dict) and draft.get('wizard_version') == 2:
         return bike_wizard_action(action, draft, answers, move)
     if action == 'start':
         if draft is not None:
-            raise ValueError('Start a new draft without an existing draft.')
+            raise PublicInputError('Start a new draft without an existing draft.')
         state = WizardDraft(wizard_version=1, step='preset', answers=WizardAnswers())
     else:
         state = WizardDraft.model_validate(draft)
@@ -100,7 +101,7 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
         delta = {'stay': 0, 'next': 1, 'back': -1}[move]
         step = min(len(STEPS) - 1, max(0, step + delta))
     if action == 'confirm' and step != len(STEPS) - 1:
-        raise ValueError('Review the wizard summary before confirming.')
+        raise PublicInputError('Review the wizard summary before confirming.')
     document, summary = _resolve(values)
     result = {
         'draft': WizardDraft(wizard_version=1, step=STEPS[step], answers=values).model_dump(exclude_none=True),
@@ -189,21 +190,21 @@ class BikeWizardAnswers(BaseModel):
     def complete_rider(self):
         avatar = [getattr(self, key) is not None for key in AVATAR_FIELDS]
         if any(avatar) and not all(avatar):
-            raise ValueError('Enter all five avatar lengths or leave them all blank.')
+            raise PublicInputError('Enter all five avatar lengths or leave them all blank.')
         body = any(getattr(self, key) is not None for key in BODY_ANSWERS)
         if body and self.body_provenance is None:
-            raise ValueError('Say who took the body measurements.')
+            raise PublicInputError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
-            raise ValueError('406 and 451 mm wheels are offered only for a minivelo.')
+            raise PublicInputError('406 and 451 mm wheels are offered only for a minivelo.')
         if self.tandem is not None and (self.use != 'tandem' or self.tandem.keys() - {f['key'] for f in FAMILIES['tandem']['launch_fields']}):
-            raise ValueError('Invalid tandem dimensions.')
+            raise PublicInputError('Invalid tandem dimensions.')
         if self.front_cargo is not None and not FAMILIES.get(self.use, {}).get('cargo_presets'):
-            raise ValueError('Cargo inputs require a front cargo frame.')
+            raise PublicInputError('Cargo inputs require a front cargo frame.')
         if self.longtail is not None and self.use != 'longtail':
-            raise ValueError('Longtail inputs are offered only for a longtail.')
+            raise PublicInputError('Longtail inputs are offered only for a longtail.')
         special = USE_DEFAULTS[self.use or 'gravel'][2]
         if special and any(getattr(self, key) is not None for key in RIDER_ANSWERS):
-            raise ValueError('Tandem and long-john studies start from a frame without saved rider settings.')
+            raise PublicInputError('Tandem and long-john studies start from a frame without saved rider settings.')
         return self
 
 
@@ -218,7 +219,7 @@ class BikeWizardDraft(BaseModel):
     @classmethod
     def strict_version(cls, value):
         if type(value) is not int:
-            raise ValueError('Wizard version must be an integer.')
+            raise PublicInputError('Wizard version must be an integer.')
         return value
 
 
@@ -301,7 +302,7 @@ def _resolve_bike(answers):
     if wheel:
         minivelo = native_runtime.run('project.crank_sweep', {'document': document})
         if not minivelo['passes_minimum']:
-            raise ValueError('Minivelo default fails crank and pedal ground clearance')
+            raise PublicInputError('Minivelo default fails crank and pedal ground clearance')
     summary = {
         'use': use, 'preset': preset, 'wheel_format': wheel, 'name': geometry['name'], 'topology': topology,
         'topology_default': topology_default,
@@ -355,7 +356,7 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
         delta = {'stay': 0, 'next': 1, 'back': -1}[move]
         current = steps[min(len(steps) - 1, max(0, index + delta))]
     if action == 'confirm' and current != 'review':
-        raise ValueError('Review the wizard summary before confirming.')
+        raise PublicInputError('Review the wizard summary before confirming.')
     document, summary = _resolve_bike(values)
     index = steps.index(current)
     result = {

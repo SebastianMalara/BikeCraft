@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .diagnostics import PublicInputError
 from .assembly import load_project
 from .models import StrictModel
 from .specifications import SpecDocument
@@ -20,11 +21,11 @@ class TieRodInterfaces(StrictModel):
     @model_validator(mode='after')
     def valid_eye(self):
         if not all(math.isfinite(component) for component in self.pin_axis):
-            raise ValueError('Tie-rod pin axis must be finite')
+            raise PublicInputError('Tie-rod pin axis must be finite')
         if not math.sqrt(sum(component * component for component in self.pin_axis)) > 1e-9:
-            raise ValueError('Tie-rod pin axis must be non-degenerate')
+            raise PublicInputError('Tie-rod pin axis must be non-degenerate')
         if self.bore_diameter_mm >= self.outer_diameter_mm:
-            raise ValueError('Tie-rod eye bore must be smaller than the outer diameter')
+            raise PublicInputError('Tie-rod eye bore must be smaller than the outer diameter')
         return self
 
 
@@ -43,34 +44,34 @@ class BakfietsStudyDocument(StrictModel):
     @classmethod
     def strict_wall(cls, value):
         if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or not .5 <= value <= 30):
-            raise ValueError('Invalid bucket wall thickness')
+            raise PublicInputError('Invalid bucket wall thickness')
         return value
 
     @model_validator(mode='after')
     def profile_matches_bucket(self):
         if (self.cad_profile == 'nominal-long-john-bucket-v1') != (self.bucket_wall_mm is not None):
-            raise ValueError('Cargo profile and bucket wall must be specified together')
+            raise PublicInputError('Cargo profile and bucket wall must be specified together')
         if self.cad_profile == 'nominal-long-john-tie-v1':
             if self.tie_rod_interfaces is None:
-                raise ValueError('Tie-rod interface profile requires explicit eye parameters')
+                raise PublicInputError('Tie-rod interface profile requires explicit eye parameters')
             if self.bucket_wall_mm is not None:
-                raise ValueError('Tie-rod interface profile does not support a cargo bucket')
+                raise PublicInputError('Tie-rod interface profile does not support a cargo bucket')
         elif self.tie_rod_interfaces is not None:
-            raise ValueError('Tie-rod interface parameters require the tie-rod profile')
+            raise PublicInputError('Tie-rod interface parameters require the tie-rod profile')
         return self
 
     @field_validator('study_document_version', mode='before')
     @classmethod
     def strict_version(cls, value):
         if type(value) is not int or value != 1:
-            raise ValueError('Unsupported cargo study document version')
+            raise PublicInputError('Unsupported cargo study document version')
         return value
 
     @field_validator('handlebar_deg', mode='before')
     @classmethod
     def strict_angle(cls, value):
         if type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError('Cargo handlebar angle must be a finite number')
+            raise PublicInputError('Cargo handlebar angle must be a finite number')
         return value
 
 
@@ -79,9 +80,9 @@ def create_bakfiets_document(document, configuration=None, handlebar_deg=0, buck
     """Capture the resolved configuration and solved pose, preflighting CAD support."""
     frame = load_project(document)
     if not isinstance(frame, SpecDocument):
-        raise ValueError('Cargo CAD study requires a frame document, not an assembly')
+        raise PublicInputError('Cargo CAD study requires a frame document, not an assembly')
     if bucket_wall_mm is not None and tie_rod_interfaces is not None:
-        raise ValueError('Choose either the cargo bucket or the tie-rod interface profile')
+        raise PublicInputError('Choose either the cargo bucket or the tie-rod interface profile')
     result = compile_bakfiets(frame.model_dump(mode='json'), configuration, handlebar_deg, bucket_wall_mm)['bakfiets']
     profile = ('nominal-long-john-bucket-v1' if bucket_wall_mm is not None
                else 'nominal-long-john-tie-v1' if tie_rod_interfaces is not None
@@ -97,7 +98,7 @@ def load_bakfiets_document(payload):
     source = BakfietsStudyDocument.model_validate(payload)
     result = compile_bakfiets(source.document.model_dump(mode='json'), source.configuration, source.handlebar_deg, source.bucket_wall_mm)['bakfiets']
     if set(source.configuration) != set(result['configuration']):
-        raise ValueError('Cargo study configuration must contain every resolved field')
+        raise PublicInputError('Cargo study configuration must contain every resolved field')
     return source.model_copy(update={'configuration':result['configuration'], 'handlebar_deg':result['handlebar_deg']}), result
 
 

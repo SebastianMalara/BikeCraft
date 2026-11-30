@@ -13,6 +13,7 @@ from collections import Counter
 from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from .diagnostics import PublicInputError
 from .models import FrameSpec
 from .specifications import SpecDocument, from_geometry
 from .geometry import add, scale, sub, unit, cross, norm, radial_axis
@@ -367,7 +368,7 @@ def compile_tandem(document, configuration=None):
     from .assembly import load_project
     source = load_project(document)
     if not isinstance(source, SpecDocument):
-        raise ValueError('Tandem CAD study requires a frame document, not an assembly')
+        raise PublicInputError('Tandem CAD study requires a frame document, not an assembly')
     spec = source.geometry
     raw = source.model_dump(mode='json')
     if raw.get('special_frame'):
@@ -382,7 +383,7 @@ def compile_tandem(document, configuration=None):
         raise ValueError('Tandem CAD requires a native core with frame connectivity support')
     graph = tandem['frame_connectivity']
     if graph is None:
-        raise ValueError('Tandem CAD study requires a spatially connected straight front without custom tubes, sleeves or rear triangle')
+        raise PublicInputError('Tandem CAD study requires a spatially connected straight front without custom tubes, sleeves or rear triangle')
     frame_response, frame_digest = _native_resolve('frame.solve', raw)
     if digest != frame_digest:
         raise ValueError('Native engine changed between tandem and frame resolution')
@@ -457,7 +458,7 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     from .assembly import load_project
     source = load_project(document)
     if not isinstance(source, SpecDocument):
-        raise ValueError('Cargo CAD study requires a frame document, not an assembly')
+        raise PublicInputError('Cargo CAD study requires a frame document, not an assembly')
     raw = source.model_dump(mode='json')
     if raw.get('special_frame'):
         raw=native_runtime.run('document.normalize',{'document':raw})['document']
@@ -471,7 +472,7 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
     response, digest = _native_resolve('project.bakfiets', raw, **options)
     study = response['result']
     if study['state'] != 'solved' or study['pose'] is None:
-        raise ValueError('Cargo steering pose is unreachable or singular')
+        raise PublicInputError('Cargo steering pose is unreachable or singular')
     graph = study.get('frame_connectivity')
     if graph is None:
         raise ValueError('Cargo CAD requires a native core with frame connectivity support')
@@ -511,12 +512,12 @@ def compile_bakfiets(document, configuration=None, handlebar_deg=0, bucket_wall_
             'profile':profile,'volume_mm3':math.pi*(diameter*wall-wall*wall)*length}
     if bucket_wall_mm is not None:
         if type(bucket_wall_mm) not in (int, float) or not math.isfinite(bucket_wall_mm) or not 0.5 <= bucket_wall_mm <= 30:
-            raise ValueError('Cargo bucket wall must be a finite thickness between 0.5 and 30 mm')
+            raise PublicInputError('Cargo bucket wall must be a finite thickness between 0.5 and 30 mm')
         lower, upper = neutral['bucket_min_mm'], neutral['bucket_max_mm']
         length, width, height = [b-a for a,b in zip(lower,upper)]
         wall = float(bucket_wall_mm)
         if 2*wall >= min(length,width) or wall >= height:
-            raise ValueError('Cargo bucket wall leaves no interior')
+            raise PublicInputError('Cargo bucket wall leaves no interior')
         center = [(a+b)/2 for a,b in zip(lower,upper)]
         primitive = {'center_mm':center,'x_axis':[1,0,0],'y_axis':[0,1,0],'z_axis':[0,0,1],
                      'dimensions_mm':[length,width,height]}
@@ -1496,6 +1497,7 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
             report.update(mass_report=str(folder/'mass-report.json'), bom=str(folder/'BOM.csv'))
         write('status.json',report)
         return report
-    except BaseException as exc:
-        write('status.json',{'status':'failed','error':str(exc),'directory':str(folder)})
+    except BaseException:
+        write('status.json',{'status':'failed','error':'CAD generation failed. Check the local diagnostic log and retry.',
+                             'directory':str(folder)})
         raise

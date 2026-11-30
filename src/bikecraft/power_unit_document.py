@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .assembly import AssemblyDocument, load_project
 from .models import StrictModel
@@ -21,11 +22,11 @@ class MountingSupport(StrictModel):
     @model_validator(mode='after')
     def valid_support(self):
         if not all(math.isfinite(component) for component in self.hole_axis):
-            raise ValueError('Mounting hole axis must be finite')
+            raise PublicInputError('Mounting hole axis must be finite')
         if not math.sqrt(sum(component * component for component in self.hole_axis)) > 1e-9:
-            raise ValueError('Mounting hole axis must be non-degenerate')
+            raise PublicInputError('Mounting hole axis must be non-degenerate')
         if self.hole_diameter_mm >= min(self.plate_length_mm, self.plate_height_mm):
-            raise ValueError('Mounting hole diameter does not fit the plate')
+            raise PublicInputError('Mounting hole diameter does not fit the plate')
         return self
 
 
@@ -43,34 +44,34 @@ class PowerUnitStudyDocument(StrictModel):
     @classmethod
     def strict_version(cls, value):
         if type(value) is not int or value != 1:
-            raise ValueError('Unsupported power-unit study document version')
+            raise PublicInputError('Unsupported power-unit study document version')
         return value
 
 
 def _validated_battery(preset):
     checked = native_runtime.run('component.validate', {'preset': preset})['preset']
     if checked['family'] != 'battery':
-        raise ValueError('Expected a battery envelope preset')
+        raise PublicInputError('Expected a battery envelope preset')
     return checked
 
 
 def _check_battery_binding(configuration, preset):
     if configuration['battery_mount'] == 'none':
-        raise ValueError('A battery preset requires an active battery mount')
+        raise PublicInputError('A battery preset requires an active battery mount')
     if any(configuration[key] != value for key, value in preset['parameters'].items()):
-        raise ValueError('Battery dimensions differ from the preset; remove the binding or reapply the preset')
+        raise PublicInputError('Battery dimensions differ from the preset; remove the binding or reapply the preset')
 
 
 def _validated_housing(preset):
     checked = native_runtime.run('component.validate', {'preset': preset})['preset']
     if checked['family'] != 'power_housing':
-        raise ValueError('Expected a power-unit housing envelope preset')
+        raise PublicInputError('Expected a power-unit housing envelope preset')
     return checked
 
 
 def _check_housing_binding(configuration, preset):
     if any(configuration[key] != value for key, value in preset['parameters'].items()):
-        raise ValueError('Housing dimensions differ from the preset; remove the binding or reapply the preset')
+        raise PublicInputError('Housing dimensions differ from the preset; remove the binding or reapply the preset')
 
 
 def create_power_unit_document(document, configuration=None, *, battery_preset=None, housing_preset=None,
@@ -99,7 +100,7 @@ def load_power_unit_document(payload):
         'document': source.document.model_dump(mode='json'), 'configuration': source.configuration,
     })
     if set(source.configuration) != set(result['configuration']):
-        raise ValueError('Power-unit study configuration must contain every resolved field')
+        raise PublicInputError('Power-unit study configuration must contain every resolved field')
     if source.battery_preset is not None:
         preset = _validated_battery(source.battery_preset)
         _check_battery_binding(result['configuration'], preset)

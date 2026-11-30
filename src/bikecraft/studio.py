@@ -3,6 +3,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -15,13 +16,17 @@ from importlib.resources import files
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from pydantic import ValidationError
+
+from .core_contract import validate_json
 from .catalog import load_catalog
 from .assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
 from .drawing import draw_assembly, draw_frame
 from .geometry import solve
 from .projects import geometry_controls
 from .bcad import import_bcad, MAX_BYTES as MAX_BCAD_BYTES
-from .presets import CSVImportPreset, import_with_preset
+from .presets import CSVImportPreset, CSVInputError, import_with_preset
+from .diagnostics import PublicInputError, log_failure, redact
 from .solidcraft import build_assembly, build_frame, output_root
 # Legacy import compatibility; production requests below use native_runtime.
 from .project_edits import apply_project_changes, WHEEL_DRIVEN_FIELDS
@@ -298,6 +303,45 @@ _ARCHIVE_ROUTES = {
     "/api/archive/get": ("get", {"revision"}, {"revision"}),
 }
 
+_OPERATIONS = {
+    "/api/project": ("project_load", "Open project"),
+    "/api/new": ("project_new", "Create project"),
+    "/api/project-wizard": ("project_wizard", "Project wizard"),
+    "/api/preview": ("project_preview", "Project preview"),
+    "/api/front-end": ("front_end", "Front-end setup"),
+    "/api/special-frame": ("special_frame", "Apply special frame"),
+    "/api/special-frame-catalog": ("special_catalog", "Load special frame catalog"),
+    "/api/import-csv": ("csv_import", "CSV import"),
+    "/api/import-bcad": ("bcad_import", "BCAD import"),
+    "/api/archive/save": ("archive_save", "Save archive revision"),
+    "/api/archive/list": ("archive_list", "List archive revisions"),
+    "/api/archive/get": ("archive_get", "Open archive revision"),
+    "/api/shared-archive/search": ("shared_search", "Search shared archive"),
+    "/api/shared-archive/fetch": ("shared_fetch", "Open shared revision"),
+    "/api/public-archive/search": ("public_search", "Search public archive"),
+    "/api/public-archive/fetch": ("public_fetch", "Open public project"),
+    "/api/public-archive/publish": ("public_publish", "Publish public project"),
+    "/api/public-archive/unpublish": ("public_unpublish", "Remove public project"),
+    "/api/tandem-document": ("tandem_document", "Tandem study"),
+    "/api/bakfiets-document": ("cargo_document", "Cargo study"),
+    "/api/power-unit-document": ("power_document", "Motor and battery study"),
+    "/api/beam-document": ("beam_document", "Beam study"),
+    "/api/beam-build": ("beam_build", "Build beam study"),
+    "/api/build": ("cad_build", "CAD generation"),
+    "/api/build/start": ("cad_start", "Start CAD job"),
+    "/api/build/status": ("cad_status", "Read CAD job status"),
+    "/api/build/cancel": ("cad_cancel", "Cancel CAD job"),
+    "/api/build/retry": ("cad_retry", "Retry CAD job"),
+    "/api/freecad-build": ("freecad_export", "FreeCAD export"),
+    "/api/step-build": ("step_export", "STEP export"),
+}
+_GET_OPERATIONS = {"/api/project", "/api/build/status"}
+_LOGGER = logging.getLogger(__name__)
+
+
+class ArtifactRejected(Exception):
+    """Generated output failed Studio’s integrity checks."""
+
 
 def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None):
     if shared_archive_relay is not None:
@@ -360,13 +404,20 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
     class Handler(BaseHTTPRequestHandler):
         def handle_one_request(self):
-            if access is None:
-                return super().handle_one_request()
-            from .selfhost_http import read_deadline
-            with read_deadline(self.connection, self.server.header_deadline) as timer:
-                # End the header deadline after parse_request, before CAD work.
-                self._header_timer = timer
-                return super().handle_one_request()
+            self._relay_token = None
+            try:
+                if access is None:
+                    return super().handle_one_request()
+                from .selfhost_http import read_deadline
+                with read_deadline(self.connection, self.server.header_deadline) as timer:
+                    # End the header deadline after parse_request, before CAD work.
+                    self._header_timer = timer
+                    return super().handle_one_request()
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+            except Exception as exc:
+                self.close_connection = True
+                log_failure(_LOGGER, "Studio HTTP request", exc)
 
         def parse_request(self):
             try:
@@ -383,7 +434,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             with read_deadline(self.connection, self.server.body_deadline):
                 body = self.rfile.read(size)
             if len(body) != size:
-                raise ValueError('Richiesta incompleta o scaduta.')
+                raise PublicInputError('Richiesta incompleta o scaduta.')
             return body
 
         def send_data(self, status, data, media, *, filename=None):
@@ -399,7 +450,42 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             self.wfile.write(data)
 
         def reply(self, status, data):
+            if status >= 400:
+                secrets = self.diagnostic_secrets()
+                data = {**data, "error": redact(data["error"], secrets)}
+                if "errors" in data:
+                    data["errors"] = [
+                        {key: redact(value, secrets) if isinstance(value, str) else value
+                         for key, value in error.items()}
+                        for error in data["errors"]
+                    ]
             self.send_data(status, json.dumps(data, allow_nan=False).encode(), "application/json; charset=utf-8")
+
+        def diagnostic_secrets(self):
+            values = [token, self._relay_token]
+            if self._relay_token:
+                values.append(self._relay_token.strip())
+            if access is not None:
+                values.extend((access.password, access.authorization))
+            for header in self.headers.get_all("Authorization", []):
+                values.append(header)
+                if len(parts := header.split(maxsplit=1)) == 2:
+                    values.append(parts[1])
+            values.extend(self.headers.get_all("X-BikeCraft-Token", []))
+            for header in self.headers.get_all("Cookie", []):
+                values.append(header)
+                values.extend(item.partition("=")[2].strip().strip('"') for item in header.split(";"))
+            return values
+
+        def internal_error(self, operation, exc, *, status=500):
+            key, label = operation
+            log_failure(_LOGGER, label, exc, secrets=self.diagnostic_secrets())
+            self.reply(status, {"code": f"studio_{key}_failed",
+                             "error": f"{label} failed. Retry the operation. If it still fails, check the local server log."})
+
+        def send_error(self, code, message=None, explain=None):
+            # The standard handler interpolates malformed request lines and methods.
+            super().send_error(code)
 
         def valid_host(self):
             if access is not None:
@@ -412,6 +498,20 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         def do_GET(self):
             if access is not None and not access.authorize(self):
                 return
+            try:
+                self.dispatch_get()
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+            except Exception as exc:
+                operation = _OPERATIONS.get(self.path.partition("?")[0])
+                if operation is None:
+                    log_failure(_LOGGER, "Studio resource download", exc)
+                    self.reply(500, {"code": "studio_download_failed",
+                                     "error": "Resource download failed. Reload Studio and retry."})
+                else:
+                    self.internal_error(operation, exc)
+
+        def dispatch_get(self):
             path = urlsplit(self.path).path
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
@@ -447,10 +547,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                          for source in catalog["sources"]]},
                                      "presets": native_runtime.run("project.presets", {})["presets"],
                                      **preview(document), **resource_metadata})
-                except native_runtime.NativeCoreUnavailable:
+                except native_runtime.NativeCoreUnavailable as exc:
+                    log_failure(_LOGGER, "Open project", exc, secrets=self.diagnostic_secrets())
                     self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
-                except native_runtime.NativeCoreError as exc:
-                    self.reply(422, {"error": str(exc), "errors": exc.errors})
             elif path == "/api/build/status":
                 if self.headers.get("X-BikeCraft-Token") != token:
                     self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."}); return
@@ -458,8 +557,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     query = parse_qs(urlsplit(self.path).query)
                     if set(query) != {'id'} or len(query['id']) != 1: raise JobNotFound('Job non trovato.')
                     self.reply(200, public_job(jobs.status(query['id'][0])))
-                except JobNotFound as exc:
-                    self.reply(404, {"error":str(exc)})
+                except JobNotFound:
+                    self.reply(404, {"error": "Job non trovato."})
             elif self.path in artifacts:
                 try:
                     target = artifacts[self.path]
@@ -513,28 +612,32 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
-            if self.path not in _ARCHIVE_ROUTES and self.path not in {
-                "/api/public-archive/search", "/api/public-archive/fetch",
-                "/api/public-archive/publish", "/api/public-archive/unpublish",
-                "/api/shared-archive/search", "/api/shared-archive/fetch", "/api/preview",
-                "/api/build", "/api/build/start", "/api/build/cancel", "/api/build/retry", "/api/freecad-build", "/api/step-build",
-                "/api/new", "/api/special-frame", "/api/special-frame-catalog", "/api/project-wizard", "/api/import-csv", "/api/import-bcad", "/api/front-end",
-                "/api/tandem-document", "/api/bakfiets-document", "/api/power-unit-document",
-                "/api/beam-document", "/api/beam-build",
-            }:
+            operation = _OPERATIONS.get(self.path)
+            if operation is None or self.path in _GET_OPERATIONS:
                 self.reply(404, {"error": "Risorsa non trovata."})
                 return
             try:
-                size = int(self.headers.get("Content-Length", "0"))
+                try:
+                    size = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    raise PublicInputError("Dimensione del progetto non valida.") from None
                 # JSON escaping can expand a valid UTF-8 BCAD by up to 6×.
                 limit = (516096 if self.path == "/api/public-archive/publish" else
                          4096 if self.path.startswith(("/api/shared-archive/", "/api/public-archive/")) else
                          6 * MAX_BCAD_BYTES + 4096 if self.path == "/api/import-bcad" else 512_000)
                 if not 0 < size <= limit:
-                    raise ValueError("Dimensione del progetto non valida.")
-                payload = json.loads(self.read_body(size))
+                    raise PublicInputError("Dimensione del progetto non valida.")
+                body = self.read_body(size)
+                try:
+                    payload = json.loads(body)
+                    validate_json(payload)
+                except ValueError:
+                    raise PublicInputError("Il progetto deve essere un documento JSON valido.") from None
                 if not isinstance(payload, dict) or not isinstance(payload.get("changes", {}), dict):
-                    raise ValueError("Progetto o modifiche non validi.")
+                    raise PublicInputError("Progetto o modifiche non validi.")
+                if self.path.startswith(("/api/shared-archive/", "/api/public-archive/")):
+                    if isinstance(payload.get("token"), str):
+                        self._relay_token = payload["token"]
                 if self.path in {"/api/public-archive/search", "/api/public-archive/fetch", "/api/public-archive/publish", "/api/public-archive/unpublish"}:
                     if shared_archive_relay is None:
                         self.reply(404, {"error": "Archivio pubblico non abilitato."})
@@ -551,14 +654,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         self.reply(200, {'documentJson':raw.decode('utf-8')})
                     elif self.path.endswith('/publish') and set(payload) == {'document','token','title','confirmation'}:
                         if payload['confirmation'] != 'PUBLIC':
-                            raise ValueError('Conferma la pubblicazione esplicita.')
+                            raise PublicInputError('Conferma la pubblicazione esplicita.')
                         result = publish_public_document(shared_archive_relay, payload['document'], payload['token'], payload['title'], True, require_exact=True)
                         self.reply(200, {'published':True, 'url':result['url'], 'sha256':result['sha256']})
                     elif self.path.endswith('/unpublish') and set(payload) == {'id','token'}:
                         unpublish_public_id(shared_archive_relay, payload['id'], payload['token'])
                         self.reply(200, {'unpublished':True})
                     else:
-                        raise ValueError('Richiesta archivio pubblico non valida.')
+                        raise PublicInputError('Richiesta archivio pubblico non valida.')
                     return
                 if self.path in {"/api/shared-archive/search", "/api/shared-archive/fetch"}:
                     if shared_archive_relay is None:
@@ -575,12 +678,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         envelope = fetch_archive_bytes(shared_archive_relay, payload['id'], payload['token'])
                         self.reply(200, {'envelope':base64.b64encode(envelope).decode('ascii')})
                     else:
-                        raise ValueError('Richiesta archivio condiviso non valida.')
+                        raise PublicInputError('Richiesta archivio condiviso non valida.')
                     return
                 if self.path in _ARCHIVE_ROUTES:
                     method, allowed, required = _ARCHIVE_ROUTES[self.path]
                     if payload.keys() - allowed or required - payload.keys():
-                        raise ValueError('Richiesta archivio non valida.')
+                        raise PublicInputError('Richiesta archivio non valida.')
                     self.reply(200, getattr(ProjectArchive(), method)(**payload))
                     return
                 if self.path == "/api/power-unit-document":
@@ -596,20 +699,20 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         source = create_power_unit_document(payload['document'], payload['configuration'],
                             battery_preset=payload.get('battery_preset'), housing_preset=payload.get('housing_preset'))
                     else:
-                        raise ValueError('Documento motore e batteria non valido.')
+                        raise PublicInputError('Documento motore e batteria non valido.')
                     self.reply(200, {'study': source.model_dump(mode='json')})
                     return
                 if self.path == "/api/beam-document":
                     from .beam_study import load_beam_document
                     if set(payload) != {'study'}:
-                        raise ValueError('Documento beam non valido.')
+                        raise PublicInputError('Documento beam non valido.')
                     source, solved = load_beam_document(payload['study'])
                     self.reply(200, {'study':source.model_dump(mode='json'), 'beam':solved})
                     return
                 if self.path == "/api/beam-build":
                     from .beam_study import BeamStudyDocument, build_beam
                     if set(payload) != {'study','core'}:
-                        raise ValueError('Richiesta beam non valida.')
+                        raise PublicInputError('Richiesta beam non valida.')
                     if not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or payload['core'] != resource_metadata['core']:
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
                         return
@@ -624,13 +727,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         document_bytes=(folder/'document.json').read_bytes()
                         if (hashlib.sha256(document_bytes).hexdigest() != manifest.get('document_sha256') or
                                 json.loads(document_bytes) != BeamStudyDocument.model_validate(payload['study']).model_dump(mode='json')):
-                            raise ValueError('Il documento generato non corrisponde allo studio aperto.')
+                            raise ArtifactRejected('Il documento generato non corrisponde allo studio aperto.')
                         prefix=f"/download/{secrets.token_urlsafe(18)}"; downloads={}
                         for kind, filename in (('native','frame.solidcraft'),('step','frame.step')):
                             path=Path(result[kind]); entry=manifest['artifacts'].get(filename)
                             data=path.read_bytes()
                             if path.resolve() != (folder/filename).resolve() or not entry or len(data) != entry['bytes'] or hashlib.sha256(data).hexdigest() != entry['sha256']:
-                                raise ValueError('Artefatto non valido nel manifest.')
+                                raise ArtifactRejected('Artefatto non valido nel manifest.')
                             downloads[kind]=f'{prefix}/{kind}'
                             artifacts[downloads[kind]]={'path':path,'artifact_sha256':entry['sha256'],
                                                        'manifest':manifest_path,'manifest_sha256':manifest_sha256,
@@ -646,7 +749,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     elif set(payload) == {'document', 'configuration'}:
                         source = create_tandem_document(payload['document'], payload['configuration'])
                     else:
-                        raise ValueError('Documento tandem non valido.')
+                        raise PublicInputError('Documento tandem non valido.')
                     self.reply(200, {'study':source.model_dump(mode='json')})
                     return
                 if self.path == "/api/bakfiets-document":
@@ -656,20 +759,20 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     elif set(payload) in ({'document', 'configuration', 'handlebar_deg'}, {'document', 'configuration', 'handlebar_deg', 'bucket_wall_mm'}):
                         source = create_bakfiets_document(payload['document'], payload['configuration'], payload['handlebar_deg'], payload.get('bucket_wall_mm'))
                     else:
-                        raise ValueError('Documento cargo non valido.')
+                        raise PublicInputError('Documento cargo non valido.')
                     self.reply(200, {'study':source.model_dump(mode='json')})
                     return
                 if self.path in {"/api/build/cancel", "/api/build/retry"}:
-                    if set(payload) != {'job_id'}: raise ValueError('Richiesta job non valida.')
+                    if set(payload) != {'job_id'}: raise PublicInputError('Richiesta job non valida.')
                     action = jobs.cancel if self.path.endswith('/cancel') else jobs.retry
                     self.reply(200, public_job(action(payload['job_id'])))
                     return
                 if self.path == "/api/freecad-build":
                     if set(payload) - {'document', 'core', 'format'} or not {'document', 'core'} <= set(payload):
-                        raise ValueError('La generazione FreeCAD accetta documento, versione del motore e formato facoltativo.')
+                        raise PublicInputError('La generazione FreeCAD accetta documento, versione del motore e formato facoltativo.')
                     export_format = payload.get('format', 'fcstd')
                     if export_format not in ('fcstd', 'step'):
-                        raise ValueError('Formato FreeCAD non valido. Scegli fcstd o step.')
+                        raise PublicInputError('Formato FreeCAD non valido. Scegli fcstd o step.')
                     step = export_format == 'step'
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
                             or payload['core'] != resource_metadata['core']):
@@ -699,7 +802,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         except FreeCADUnavailableError:
                             self.reply(503, {'code':'freecad_unavailable','error':'FreeCAD non disponibile. Controlla installazione e configurazione.'})
                             return
-                        except FreeCADRuntimeError:
+                        except FreeCADRuntimeError as exc:
+                            log_failure(_LOGGER, "FreeCAD export", exc, secrets=self.diagnostic_secrets())
                             self.reply(503, {'code':'freecad_failed','error':'Generazione FreeCAD non riuscita.'})
                             return
                         path = Path(result['path'])
@@ -707,7 +811,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != filename
                                 or path.parent.parent.resolve() != root.resolve() or path.resolve().parent.parent != root.resolve()
                                 or not path.parent.name.startswith(prefix)):
-                            raise ValueError('Percorso FreeCAD non valido.')
+                            raise ArtifactRejected('Percorso FreeCAD non valido.')
                         with path.open('rb') as stream:
                             data = stream.read(64 * 1024 * 1024 + 1)
                         document_bytes = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
@@ -716,7 +820,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 or result.get('profile') not in profiles
                                 or not isinstance(result.get('freecad_version'), str)
                                 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', result['freecad_version'])):
-                            raise ValueError('Artefatto FreeCAD non valido.')
+                            raise ArtifactRejected('Artefatto FreeCAD non valido.')
                         url = f"/download/{secrets.token_urlsafe(18)}/freecad"
                         artifacts[url] = {'freecad':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'],
@@ -729,7 +833,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     # Direct STEP with the optional OCP backend: no FreeCAD,
                     # SolidCraft or other CAD process, and no fallback to one.
                     if set(payload) != {'document', 'core'}:
-                        raise ValueError('L’esportazione STEP accetta solo documento e versione del motore.')
+                        raise PublicInputError('L’esportazione STEP accetta solo documento e versione del motore.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int
                             or payload['core'] != resource_metadata['core']):
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
@@ -737,7 +841,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     from . import step_ocp
                     document = payload['document']
                     if not isinstance(document, dict):
-                        raise ValueError('Documento non valido.')
+                        raise PublicInputError('Documento non valido.')
                     if not step_lock.acquire(blocking=False):
                         self.reply(409, {'code':'step_busy','error':'È già in corso un’esportazione STEP.'})
                         return
@@ -754,13 +858,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                             self.reply(422, {'code':'step_unsupported', 'error':str(exc)})
                             return
                         except step_ocp.StepOcpError as exc:
-                            self.reply(500, {'code':'step_failed', 'error':f'Verifica STEP non riuscita: {exc}'})
+                            log_failure(_LOGGER, "STEP export", exc, secrets=self.diagnostic_secrets())
+                            self.reply(500, {'code':'step_failed', 'error':'STEP export failed. Check the local server log and retry.'})
                             return
                         path = Path(result['path'])
                         if (not path.is_absolute() or path.is_symlink() or path.parent.is_symlink() or path.name != 'model.step'
                                 or path.parent.parent.resolve() != root.resolve() or path.resolve().parent.parent != root.resolve()
                                 or not path.parent.name.startswith('step-ocp-')):
-                            raise ValueError('Percorso STEP non valido.')
+                            raise ArtifactRejected('Percorso STEP non valido.')
                         with path.open('rb') as stream:
                             data = stream.read(64 * 1024 * 1024 + 1)
                         document_bytes = json.dumps(document, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
@@ -769,7 +874,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 or result.get('backend') != 'ocp' or type(result.get('solid_count')) is not int
                                 or result['solid_count'] <= 0 or result.get('validated_bodies') != result['solid_count']
                                 or result.get('profile') not in step_ocp.SUPPORTED_PLAN_PROFILES):
-                            raise ValueError('Artefatto STEP non valido.')
+                            raise ArtifactRejected('Artefatto STEP non valido.')
                         url = f"/download/{secrets.token_urlsafe(18)}/step-ocp"
                         artifacts[url] = {'step':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'], 'document_sha256':result['document_sha256'],
@@ -781,10 +886,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/build/start":
                     if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):
-                        raise ValueError('La generazione accetta documento, versione del motore e opzioni del job.')
+                        raise PublicInputError('La generazione accetta documento, versione del motore e opzioni del job.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
                             payload['core'] != resource_metadata['core']):
-                        raise ValueError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
+                        raise PublicInputError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
                     options = {key:payload[key] for key in ('miter_joints','study') if key in payload}
                     self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'),
@@ -792,7 +897,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/project-wizard":
                     if set(payload) - {'action', 'draft', 'answers', 'move', 'version'} or 'action' not in payload:
-                        raise ValueError('Richiesta della procedura guidata non valida.')
+                        raise PublicInputError('Richiesta della procedura guidata non valida.')
                     from .project_wizard import wizard_action
                     self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
                                                   answers=payload.get('answers'), move=payload.get('move', 'stay'),
@@ -816,7 +921,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/import-bcad":
                     if set(payload) - {"bcad_text", "preset", "view"} or not isinstance(payload.get("preset"), str):
-                        raise ValueError("Seleziona un preset BikeCraft per importare il BCAD.")
+                        raise PublicInputError("Seleziona un preset BikeCraft per importare il BCAD.")
                     report = import_bcad(payload.get("bcad_text"), payload["preset"])
                     active = report.pop("document")
                     self.reply(200, {**preview(active, payload.get("view", "side")), "import_report": report})
@@ -824,7 +929,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 if self.path == "/api/import-csv":
                     csv_text = payload.get("csv_text")
                     if not isinstance(csv_text, str):
-                        raise ValueError("Seleziona un file CSV di testo.")
+                        raise PublicInputError("Seleziona un file CSV di testo.")
                     preset = CSVImportPreset.model_validate(payload.get("preset"))
                     report = import_with_preset(csv_text, preset, [payload.get("row", 0)])
                     imported = report.pop("results")[0]
@@ -835,14 +940,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 wheel_changes = payload.get("wheel_changes", {})
                 if not isinstance(wheel_changes, dict) or not all(isinstance(edits, dict) for edits in wheel_changes.values()):
-                    raise ValueError("Modifiche alle ruote non valide.")
+                    raise PublicInputError("Modifiche alle ruote non valide.")
                 if self.path == "/api/build":
                     if set(payload) != {"document", "core"}:
-                        raise ValueError("La generazione accetta solo documento e versione del motore.")
+                        raise PublicInputError("La generazione accetta solo documento e versione del motore.")
                     core = payload["core"]
                     if (not isinstance(core, dict) or type(core.get("contract_version")) is not int or
                             core != resource_metadata["core"]):
-                        raise ValueError("Versione del progetto incompatibile. Ricarica l’editor prima di generare.")
+                        raise PublicInputError("Versione del progetto incompatibile. Ricarica l’editor prima di generare.")
                 active = native_runtime.run("project.geometry", {
                     "document": payload.get("document"), "changes": payload.get("changes", {}),
                     "wheel_changes": wheel_changes, "mode": payload.get("control_mode"),
@@ -870,10 +975,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         if kind not in result: continue
                         path=Path(result[kind])
                         if path.resolve() != (folder/filename).resolve() or filename not in manifest['artifacts']:
-                            raise ValueError('Artefatto non valido nel manifest.')
+                            raise ArtifactRejected('Artefatto non valido nel manifest.')
                         data=path.read_bytes()
                         if hashlib.sha256(data).hexdigest() != manifest['artifacts'][filename]['sha256']:
-                            raise ValueError('Artefatto non valido nel manifest.')
+                            raise ArtifactRejected('Artefatto non valido nel manifest.')
                         downloads[kind]=f"{prefix}/{kind}"
                         artifacts[downloads[kind]]={'path':path,'artifact_sha256':manifest['artifacts'][filename]['sha256'],
                                                    'manifest':manifest_path,'manifest_sha256':manifest_sha256}
@@ -886,20 +991,29 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 self.reply(409, {"error": str(exc), "code": "job_conflict"})
             except JobNotFound as exc:
                 self.reply(404, {"error": str(exc)})
-            except native_runtime.NativeCoreUnavailable:
+            except native_runtime.NativeCoreUnavailable as exc:
+                log_failure(_LOGGER, operation[1], exc, secrets=self.diagnostic_secrets())
                 self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
             except ArchiveNotFound as exc:
                 self.reply(404, {"error": str(exc)})
             except ArchiveUnavailable as exc:
+                log_failure(_LOGGER, operation[1], exc, secrets=self.diagnostic_secrets())
                 self.reply(503, {"error": str(exc)})
             except native_runtime.NativeCoreError as exc:
                 self.reply(422, {"error": str(exc), "errors": exc.errors})
             except RecursionError:
                 self.reply(422, {"error": "Il documento contiene troppi livelli annidati."})
-            except (ValueError, KeyError, ArithmeticError, TypeError) as exc:
+            except ArtifactRejected as exc:
+                self.internal_error(operation, exc, status=422)
+            except (PublicInputError, CSVInputError) as exc:
                 self.reply(422, {"error": str(exc)})
+            except ValidationError:
+                self.reply(422, {"code": "studio_invalid_input",
+                                 "error": "Check the selected file and input values, then retry."})
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
             except Exception as exc:
-                self.reply(500, {"error": f"SolidCraft: {exc}"})
+                self.internal_error(operation, exc)
 
         def log_message(self, format, *args):
             pass

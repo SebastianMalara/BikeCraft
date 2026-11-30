@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Self-hosted Studio keeps passwords and request credentials out of server diagnostics. Unexpected errors show a recovery hint for the affected operation, with tracebacks in the local log. MCP and CAD job errors use safe summaries.
+
 ## 1.3.0
 
 - Catalog-driven stock and parts in Studio, with every branded value traced to an official manufacturer document (edition, page and file fingerprint), and archived editions labelled as such.

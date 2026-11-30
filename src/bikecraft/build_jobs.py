@@ -8,6 +8,7 @@ import asyncio
 from contextlib import contextmanager
 import hashlib
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import threading
 import time
 import uuid
 
+from .diagnostics import PublicInputError, log_failure
 from .solidcraft import output_root, _sha256, backend_identity, BuildValidationError
 from . import file_lock, miters_cad, native_runtime
 from .assembly import load_project
@@ -26,6 +28,13 @@ from .specifications import SpecDocument
 from importlib.resources import files
 
 TERMINAL = {'complete', 'failed', 'cancelled', 'interrupted'}
+_LOGGER = logging.getLogger(__name__)
+_FAILURE_COPY = {
+    'worker_start_failed': 'Impossibile avviare la generazione. Controlla il log del server e riprova.',
+    'validation_failed': 'Verifica degli artefatti non riuscita. Controlla il log del job e riprova.',
+    'backend_unavailable': 'Motore CAD non disponibile. Controlla l’installazione e riprova.',
+    'build_failed': 'Generazione non riuscita. Controlla il log del job e riprova.',
+}
 ID = re.compile(r'^[0-9a-f]{32}$')
 TIMEOUT_SECONDS = 300
 
@@ -45,11 +54,11 @@ def _digest_json(value):
 
 def _normalize_study(document, study):
     if not isinstance(study, dict) or study.get('kind') not in ('tandem', 'bakfiets'):
-        raise ValueError('Studio CAD non valido.')
+        raise PublicInputError('Studio CAD non valido.')
     kind = study['kind']
     allowed = {'kind', 'configuration'} | ({'handlebar_deg', 'bucket_wall_mm'} if kind == 'bakfiets' else set())
     if set(study) - allowed or not isinstance(document, SpecDocument):
-        raise ValueError('Lo studio CAD richiede un documento telaio e opzioni compatibili.')
+        raise PublicInputError('Lo studio CAD richiede un documento telaio e opzioni compatibili.')
     resolved = native_runtime.run('project.' + kind, {
         'document': document.model_dump(mode='json'),
         **{key: value for key, value in study.items() if key not in ('kind', 'bucket_wall_mm')},
@@ -57,11 +66,11 @@ def _normalize_study(document, study):
     normalized = {'kind': kind, 'configuration': resolved['configuration']}
     if kind == 'bakfiets':
         if resolved['state'] != 'solved' or resolved['pose'] is None:
-            raise ValueError('La posa cargo è irraggiungibile o singolare.')
+            raise PublicInputError('La posa cargo è irraggiungibile o singolare.')
         normalized['handlebar_deg'] = resolved['handlebar_deg']
         if 'bucket_wall_mm' in study:
             if study['bucket_wall_mm'] is None:
-                raise ValueError('Lo spessore del cassone deve essere esplicito.')
+                raise PublicInputError('Lo spessore del cassone deve essere esplicito.')
             from .solidcraft import compile_bakfiets
             compile_bakfiets(document.model_dump(mode='json'), resolved['configuration'], resolved['handlebar_deg'], study['bucket_wall_mm'])
             normalized['bucket_wall_mm'] = float(study['bucket_wall_mm'])
@@ -96,7 +105,12 @@ class BuildJobs:
         return folder
 
     def _load(self, folder):
-        return json.loads((folder / 'job.json').read_text())
+        job = json.loads((folder / 'job.json').read_text())
+        error = job.get('error')
+        if error and error['code'] in _FAILURE_COPY:
+            # Jobs persisted by older versions may contain raw backend errors.
+            job['error'] = {'code': error['code'], 'message': _FAILURE_COPY[error['code']]}
+        return job
 
     def _save(self, folder, job):
         job['updated_at'] = time.time()
@@ -253,7 +267,8 @@ class BuildJobs:
             threading.Thread(target=worker.wait, daemon=True).start()
             job['worker_pid'] = worker.pid
         except OSError as exc:
-            job.update(status='failed', error={'code':'worker_start_failed','message':str(exc)})
+            log_failure(_LOGGER, "Start CAD worker", exc)
+            job.update(status='failed', error={'code':'worker_start_failed','message':_FAILURE_COPY['worker_start_failed']})
         self._save(folder, job)
         return job
 
@@ -272,9 +287,9 @@ class BuildJobs:
                 'solidcraft_backend':backend_identity()}
 
     def start(self, document, idempotency_key=None, source_job_id=None, *, miter_joints=None, study=None):
-        if not isinstance(document, dict): raise ValueError('Documento non valido.')
+        if not isinstance(document, dict): raise PublicInputError('Documento non valido.')
         if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200):
-            raise ValueError('Chiave di idempotenza non valida.')
+            raise PublicInputError('Chiave di idempotenza non valida.')
         joints = miters_cad.selection(miter_joints)
         digest = _digest_json(document)
         model = load_project(document)
@@ -282,10 +297,10 @@ class BuildJobs:
         normalized_digest = _digest_json(model.model_dump(mode='json'))
         if study is not None:
             if joints or source_job_id is not None:
-                raise ValueError('Lo studio CAD si genera senza sgolature o modello sorgente.')
+                raise PublicInputError('Lo studio CAD si genera senza sgolature o modello sorgente.')
             study = _normalize_study(model, study)
         timeout = float(os.environ.get('BIKECRAFT_BUILD_TIMEOUT_SECONDS', TIMEOUT_SECONDS))
-        if not math.isfinite(timeout) or not 0 < timeout <= TIMEOUT_SECONDS: raise ValueError('Timeout job non valido.')
+        if not math.isfinite(timeout) or not 0 < timeout <= TIMEOUT_SECONDS: raise PublicInputError('Timeout job non valido.')
         identity = self._identity()
         job_id = hashlib.sha256(idempotency_key.encode()).hexdigest()[:32] if idempotency_key is not None else uuid.uuid4().hex
         with self._lock():
@@ -484,10 +499,10 @@ class BuildJobs:
                         return [error]
                     errors=leaves(exc)
                     validation=next((e for e in errors if isinstance(e, BuildValidationError)),None)
-                    root=validation or next((e for e in errors if not isinstance(e, asyncio.CancelledError)),exc)
                     code = ('validation_failed' if validation else 'backend_unavailable'
                             if job['runtime_identity']['solidcraft_backend']['sha256'] is None else 'build_failed')
-                    status,message='failed',str(root) or type(root).__name__
+                    log_failure(_LOGGER, "CAD worker", exc)
+                    status,message='failed',_FAILURE_COPY[code]
                 job.update(status=status,result=None,error={'code':code,'message':message})
                 self._save(folder,job)
 

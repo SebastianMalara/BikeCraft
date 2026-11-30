@@ -8,6 +8,7 @@ import time
 
 import pytest
 from bikecraft.build_jobs import BuildJobs, JobConflict
+from bikecraft.solidcraft import BuildValidationError
 
 
 def wait_for(jobs, job_id, states, timeout=20):
@@ -17,6 +18,56 @@ def wait_for(jobs, job_id, states, timeout=20):
         if job['status'] in states: return job
         time.sleep(.1)
     pytest.fail(f"Job did not reach {states}: {job}")
+
+
+def test_worker_launch_error_and_legacy_report_are_safe(tmp_path, monkeypatch, caplog):
+    jobs = BuildJobs(tmp_path)
+    secret = 'dummy-private-path-or-token'
+    document = json.loads(Path('examples/albarda-custom-m.json').read_text())
+    popen = subprocess.Popen
+
+    def fail_to_launch(command, *args, **kwargs):
+        if '_worker' in command:
+            raise OSError(secret)
+        return popen(command, *args, **kwargs)
+
+    monkeypatch.setattr('bikecraft.build_jobs.subprocess.Popen', fail_to_launch)
+    started = jobs.start(document)
+    assert started['status'] == 'failed'
+    assert started['error']['code'] == 'worker_start_failed'
+    assert secret not in json.dumps(started) + caplog.text
+    assert 'Traceback' in caplog.text
+
+    path = tmp_path / started['job_id'] / 'job.json'
+    stored = json.loads(path.read_text())
+    stored['error'] = {'code': 'build_failed', 'message': secret}
+    path.write_text(json.dumps(stored))
+    loaded = jobs.status(started['job_id'])
+    assert loaded['error']['code'] == 'build_failed'
+    assert secret not in json.dumps(loaded)
+
+
+def test_worker_validation_failure_does_not_persist_or_log_backend_detail(tmp_path, monkeypatch, caplog):
+    jobs = BuildJobs(tmp_path)
+    document = json.loads(Path('examples/albarda-custom-m.json').read_text())
+    secret = 'dummy-token-in-backend-error'
+
+    def run_in_test_process(folder, job):
+        job['worker_pid'] = os.getpid()
+        jobs._save(folder, job)
+        return job
+
+    async def fail_build(*args, **kwargs):
+        raise BuildValidationError(secret)
+
+    monkeypatch.setattr(jobs, '_launch', run_in_test_process)
+    monkeypatch.setattr('bikecraft.solidcraft.build_frame', fail_build)
+    started = jobs.start(document)
+    jobs.run_worker(started['job_id'])
+    job_json = (tmp_path / started['job_id'] / 'job.json').read_text()
+    assert json.loads(job_json)['error']['code'] == 'validation_failed'
+    assert 'Traceback' in caplog.text and 'BuildValidationError' in caplog.text
+    assert secret not in job_json + caplog.text
 
 
 def test_detached_cli_cancel_retry_and_identity(tmp_path, monkeypatch):

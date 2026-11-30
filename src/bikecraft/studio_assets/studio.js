@@ -1,5 +1,5 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
-import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
+import {bindAriaLabel, bindMessage, decimal, localizedOption, number, serverErrorCopy, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
@@ -3877,9 +3877,11 @@ async function api(path, payload) {
   const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) {
-    const error = new Error(result.error || "La richiesta non è riuscita.");
+    const copy = serverErrorCopy(result.code);
+    const error = new Error(copy ? text(copy.id, copy.values?.()) : result.error || "La richiesta non è riuscita.");
     error.status = response.status;
     error.code = result.code;
+    error.copy = copy;
     throw error;
   }
   return result;
@@ -5180,8 +5182,9 @@ const importFieldKeys = new Set(["name", "front_outer_diameter", "rear_outer_dia
 function importFieldLabel(field) {
   return fieldLabel(field) ?? (importFieldKeys.has(field) ? text(`import.field.${field}`) : field);
 }
-function setCsvError(message = "", focus = false) {
+function setCsvError(message = "", focus = false, copy) {
   if (!message) bindMessage(csvError, null);
+  else if (copy) bindMessage(csvError, copy.id, copy.values);
   else {
     const numeric = message.match(/^Valore numerico BCAD non valido per «(.+)»\.$/);
     bindMessage(csvError, importErrors[message] ?? (numeric ? "import.error.number" : "import.unknownError"),
@@ -5315,7 +5318,7 @@ csvForm.addEventListener("submit", async (event) => {
     showImportReview(result, format, preset);
     csvCandidate = {result, projectView, format};
   } catch (error) {
-    setCsvError(error.message, true);
+    setCsvError(error.message, true, error.copy);
   } finally {
     csvLoading = false;
     for (const control of controls) control.disabled = false;
@@ -5391,7 +5394,6 @@ function currentDrawingExport() {
 const buildStates = new Set(["queued", "running", "cancelling", "complete", "failed", "cancelled", "interrupted"]);
 const buildErrorCodes = new Set(["worker_interrupted", "artifact_corrupt", "worker_start_failed", "timeout",
   "validation_failed", "backend_unavailable", "build_failed", "source_unavailable", "job_conflict"]);
-const buildDiagnosticCodes = new Set(["worker_start_failed", "validation_failed", "build_failed"]);
 const buildHttpErrors = {403:"build.error.session", 404:"build.error.missing", 503:"build.error.service"};
 const buildNetworkErrors = {TypeError:"build.error.network", TimeoutError:"build.error.responseTimeout"};
 
@@ -5399,10 +5401,7 @@ function buildErrorDetail(error) {
   if (!error || error.code === "cancelled") return "";
   const key = buildErrorCodes.has(error.code) ? "build.error." + error.code
     : buildHttpErrors[error.status] ?? buildNetworkErrors[error.name];
-  if (!key) return error.message;
-  const detail = text(key);
-  return buildDiagnosticCodes.has(error.code) && error.message && error.message !== detail
-    ? detail + " " + error.message : detail;
+  return key ? text(key) : error.message;
 }
 
 function buildIsActive(record) {

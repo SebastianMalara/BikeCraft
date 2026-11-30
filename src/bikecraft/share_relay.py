@@ -18,7 +18,10 @@ import secrets
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import logging
+import sys
 
+from .diagnostics import log_failure
 from .private_share import HEADER, MAX_SHARE_BYTES, MAX_PROJECT_BYTES, NONCE_BYTES, TAG_BYTES, _decode_key, _key_text, _normalize, _project_bytes
 
 MAX_SHARES = 1000
@@ -59,6 +62,9 @@ def _connect(path: Path):
 class ShareRelay(HTTPServer):
     """Single-request-at-a-time server: limits worker and connection resources."""
     allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        log_failure(logging.getLogger(__name__), "Share relay request", sys.exception())
 
     def __init__(self, database: Path, owner_token_file: Path, port: int, archive_token_file: Path | None = None, allow_public_archive: bool = False):
         self.allow_public_archive = allow_public_archive is True
