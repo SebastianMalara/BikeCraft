@@ -4318,4 +4318,6 @@ export const french = {
   "geometry.groundLocked": "Des cotes verrouillées empêchent cette mesure au sol : {locked}. Le dessin montre la dernière géométrie valide.",
   "geometry.lockedFrame": "cadre verrouillé",
   "input.decimalPoint": "Dans cette langue, les décimales s’écrivent avec un point, par exemple 69.5. La virgule n’a pas été saisie.",
+  "panel.chooser": "Ouvrir un panneau par son nom",
+  "panel.chooserPrompt": "Ouvrir un panneau…",
 };

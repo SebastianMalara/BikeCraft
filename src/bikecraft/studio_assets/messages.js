@@ -4321,4 +4321,6 @@ export const messages = {
   "geometry.groundLocked": {"it": "Le quote bloccate impediscono questa misura a terra: {locked}. Il disegno mostra l’ultima geometria valida.", "en": "Locked dimensions prevent this ground measurement: {locked}. The drawing shows the last valid geometry."},
   "geometry.lockedFrame": {"it": "telaio bloccato", "en": "locked frame"},
   "input.decimalPoint": {"it": "In questa lingua i decimali usano il punto, per esempio 69.5. La virgola non è stata inserita.", "en": "Use a point for decimals in this language, for example 69.5. The comma was not entered."},
+  "panel.chooser": {"it": "Apri una scheda per nome", "en": "Open a panel by name"},
+  "panel.chooserPrompt": {"it": "Apri una scheda…", "en": "Open a panel…"},
 };

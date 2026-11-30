@@ -4318,4 +4318,6 @@ export const german = {
   "geometry.groundLocked": "Gesperrte Maße verhindern dieses Maß am Boden: {locked}. Die Zeichnung zeigt die letzte gültige Geometrie.",
   "geometry.lockedFrame": "gesperrter Rahmen",
   "input.decimalPoint": "In dieser Sprache werden Dezimalstellen mit Punkt geschrieben, zum Beispiel 69.5. Das Komma wurde nicht übernommen.",
+  "panel.chooser": "Bereich nach Namen öffnen",
+  "panel.chooserPrompt": "Bereich öffnen …",
 };

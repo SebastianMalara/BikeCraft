@@ -102,6 +102,7 @@ const preferences = bindPreferences({
     standardDimensions.refresh();
     rearTriangle.refreshLanguage();
     for (const controller of panelControllers.values()) controller.refreshLanguage?.();
+    fillPanelChooser();
     syncMountedWheelTitles(documentState?.wheels);
     syncControls();
     void retitleStarterProject();
@@ -333,6 +334,34 @@ for (const [index, {copy, panels: members}] of panelGroups.entries()) {
   launchers.append(group);
   for (const member of members) disclosure(group, member);
 }
+// On narrow touch screens the strip shows icons without captions: this chooser names every
+// panel, by family, before it opens. Wider screens show the captions and hide it.
+const panelChooser = document.createElement("select");
+panelChooser.id = "panel-chooser";
+panelChooser.className = "panel-chooser";
+bindAriaLabel(panelChooser, "panel.chooser");
+function fillPanelChooser() {
+  const prompt = localizedOption("panel.chooserPrompt", "");
+  prompt.disabled = true;
+  prompt.selected = true;
+  panelChooser.replaceChildren(prompt, ...panelGroups.map(({copy, panels: members}) => {
+    const family = document.createElement("optgroup");
+    family.label = text(copy);
+    family.append(...members.map(member => localizedOption(member.copy, member.id)));
+    return family;
+  }));
+}
+fillPanelChooser();
+// Palette navigation, not an edit of the surrounding geometry form.
+for (const type of ["input", "change"]) panelChooser.addEventListener(type, event => event.stopPropagation());
+panelChooser.addEventListener("change", () => {
+  const id = panelChooser.value;
+  panelChooser.selectedIndex = 0;
+  if (!inspectorPanels.has(id)) return;
+  openInspector(id);
+  inspectorPanels.get(id).summary.focus();
+});
+$("#focus-drawing").before(panelChooser);
 const topologyPanel = inspectorPanels.get("panel-topology").content;
 const geometryPanel = inspectorPanels.get("panel-geometry").content;
 const tubesPanel = inspectorPanels.get("panel-tubes").content;

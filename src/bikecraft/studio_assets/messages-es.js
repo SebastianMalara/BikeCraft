@@ -4318,4 +4318,6 @@ export const spanish = {
   "geometry.groundLocked": "Cotas bloqueadas impiden esta medida respecto al suelo: {locked}. El dibujo muestra la última geometría válida.",
   "geometry.lockedFrame": "cuadro bloqueado",
   "input.decimalPoint": "En este idioma los decimales usan punto, por ejemplo 69.5. La coma no se ha introducido.",
+  "panel.chooser": "Abrir un panel por su nombre",
+  "panel.chooserPrompt": "Abrir un panel…",
 };

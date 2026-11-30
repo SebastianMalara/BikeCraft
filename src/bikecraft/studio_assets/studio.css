@@ -1228,7 +1228,9 @@ dialog p { color: var(--muted); }
   .inspector > .actions > .actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .inspector > .actions button { min-height: 25px; padding: 2px 6px; font-size: 12px; }
 }
+.panel-chooser { display: none; }
 @media(max-width:760px) {
+  .inspector > .actions > .panel-chooser { display: block; order: 9; flex: 1 1 100%; min-width: 0; width: auto; min-height: 32px; margin: 0; padding: 4px 6px; font-size: 12px; }
   .inspector > #geometry { flex-basis: 100%; }
   .launcher-grid { display: grid; grid-template-columns: 5fr 6fr; gap: 4px 6px; }
   .launcher-group + .launcher-group { padding-inline-start: 0; border: 0; }
