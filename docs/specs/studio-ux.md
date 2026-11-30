@@ -87,6 +87,16 @@ with the open project intact. The review identifies the equipment and profile
 before confirmation. Run `scripts/studio_road_wizard_smoke.cjs` on both editions,
 including `--zoom` for real Chrome 200%.
 
+The first Wizard step and Project and library offer **Create a Gravel or touring
+variant** for ordinary frames. Tyres and the three touring parts are independent
+choices. The preview names the equipment kept or added, shows before and after
+dimensions and clears when an option changes. The footer stays visible while
+the review scrolls. A successful apply archives the original before recording a
+single undoable edit. Escape before apply returns focus to the entry point.
+
+Run `scripts/studio_use_variant_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL`, including `--zoom` for real Chrome 200%.
+
 ### Minivelo: valori iniziali e pedali
 
 Nel wizard bici la scelta 406/451 usa geometrie dedicate, disponibili anche in

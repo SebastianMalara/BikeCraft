@@ -131,6 +131,7 @@ impl Resources {
 
 pub const OPERATIONS: &[&str] = &[
     "project.new",
+    "project.use_variant",
     "project.special_frame.catalog",
     "project.special_frame.apply",
     "project.special_frame.resolve",
@@ -249,6 +250,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let empty = json!({});
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name", "language"],
+        "project.use_variant" => &["document", "options"],
         "project.presets" | "project.special_frame.catalog" => &[],
         "project.special_frame.apply" => &[
             "document",
@@ -445,6 +447,11 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets(resources)?})),
+        "project.use_variant" => assembly::use_variant(
+            object_member(p, "document")?,
+            object_member(p, "options")?,
+            resources,
+        ),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);
             let preset = if p.get("preset").is_none() {

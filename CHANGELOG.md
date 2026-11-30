@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The Road wizard offers a frame or a generic starter assembly with fork and cockpit, saddle and drivetrain. The step, selected use and navigation stay visible while the options scroll.
+- Studio previews Gravel tyres and touring equipment on the open project. Apply archives the original and creates one undoable edit. Choose either mudguard or the rear rack while keeping existing equipment and frame dimensions.
 
 ## 1.3.2
 

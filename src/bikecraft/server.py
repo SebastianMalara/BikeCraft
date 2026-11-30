@@ -1346,7 +1346,8 @@ def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
     """Start, inspect, update or confirm a portable new-project wizard draft.
 
     Version 1 (default) asks preset, wheels and geometry. Version 2 is the bike wizard:
-    use (road, gravel, mtb, city, minivelo, tandem, long_john), topology, optional body
+    use (road, gravel, mtb, city, minivelo, tandem, long_john), optional road_setup
+    (frame or equipped), topology, optional body
     measurements in mm (body_*_mm with body_provenance; stored as rider.body_measurements,
     never converted), optional avatar joint-centre lengths (rider-direct), a declared
     posture preference that changes no angle or geometry, and review. `version` only matters for `start`;
@@ -1355,6 +1356,25 @@ def project_wizard(action: Literal['start', 'resume', 'update', 'confirm'],
     """
     from .project_wizard import wizard_action
     return wizard_action(action, draft, answers, move, version)
+
+
+@mcp.tool()
+def project_use_variant(document: dict, target: Literal['gravel', 'touring'],
+                        gravel_tires: bool = False, front_fender: bool = False,
+                        rear_fender: bool = False, rear_rack: bool = False) -> dict:
+    """Preview a variant of an ordinary bike and return its independent document.
+
+    Frame dimensions, existing equipment and locks are retained. The optional
+    Gravel preset tires require matching rim diameters and replace the associated
+    tire or whole-wheel preset links only where tire dimensions change. Touring
+    can add each missing mudguard and the rear rack using nominal editor defaults.
+    Before and after values describe study envelopes. Store the returned document
+    separately to keep the original version.
+    """
+    return native_runtime.run("project.use_variant", {"document": document, "options": {
+        "target": target, "gravel_tires": gravel_tires, "front_fender": front_fender,
+        "rear_fender": rear_fender, "rear_rack": rear_rack,
+    }})
 
 
 @mcp.tool()

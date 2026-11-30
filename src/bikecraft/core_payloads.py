@@ -22,6 +22,18 @@ class DocumentPayload(ContractModel):
     document: dict[str, Any]
 
 
+class UseVariantOptions(ContractModel):
+    target: Literal['gravel', 'touring']
+    gravel_tires: StrictBool = False
+    front_fender: StrictBool = False
+    rear_fender: StrictBool = False
+    rear_rack: StrictBool = False
+
+
+class ProjectUseVariant(DocumentPayload):
+    options: UseVariantOptions
+
+
 class SpatialDocument(DocumentPayload):
     space: Literal['frame', 'ground'] = 'frame'
 
@@ -280,7 +292,7 @@ class ProjectFitApply(ProjectFit):
     target: StrictStr
 
 
-PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
+PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.use_variant': ProjectUseVariant, 'project.presets': ContractModel,
              'project.evidence': ProjectEvidence, 'project.annotations': ProjectAnnotations, 'project.appearance': ProjectAppearance, 'project.rear_triangle': RearTrianglePayload, 'project.steering': SteeringPayload, 'project.cable_steering': CableSteeringPayload, 'project.boss_access': BossAccessPayload,
              'project.crank_sweep': CrankSweepPayload, 'project.special_frame.catalog': ContractModel, 'project.special_frame.apply': SpecialFramePayload, 'project.special_frame.resolve': DocumentPayload, 'project.lean': LeanPayload, 'project.bakfiets': BakfietsPayload, 'project.longtail': LongtailPayload, 'project.longtail.apply': LongtailApplyPayload, 'project.tandem': TandemPayload, 'project.power_unit': PowerUnitPayload, 'assembly.accessories': AssemblyAccessories, 'assembly.fenders': AssemblyFenders, 'assembly.pump': AssemblyOptionalEquipment, 'assembly.rack': AssemblyOptionalEquipment, 'assembly.cables': AssemblyOptionalEquipment, 'assembly.cargo': AssemblyOptionalEquipment,
              'project.uci': UciPayload,

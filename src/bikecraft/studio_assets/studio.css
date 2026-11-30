@@ -1018,6 +1018,20 @@ dialog p { color: var(--muted); }
 #bike-wizard-body { overflow: auto; overscroll-behavior: contain; padding-block: 4px; }
 #bike-wizard-body > p:first-child { margin-top: 0; }
 #bike-wizard-form > .actions { margin: 0; padding-block: 8px; border-top: 1px solid var(--line); }
+#use-variant { width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; box-sizing: border-box; overflow-wrap: anywhere; }
+#use-variant > form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 28px); }
+#use-variant :is(h2, .use-variant-body, .actions) { min-width: 0; padding-inline: 16px; }
+#use-variant h2 { margin: 12px 0 6px; }
+.use-variant-body { overflow: auto; overscroll-behavior: contain; padding-block: 4px; }
+#use-variant .choice { display: flex; align-items: center; gap: 8px; margin-block: 4px; min-height: 34px; }
+#use-variant .choice input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+#use-variant .choice small { margin-inline-start: auto; color: var(--muted); }
+#use-variant fieldset { min-width: 0; }
+#use-variant-review { margin-block-start: 16px; }
+#use-variant-review-title { scroll-margin-block-start: 8px; }
+#use-variant-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; font-size: 13px; }
+#use-variant-diff dd { margin: 0; font-weight: 650; }
+#use-variant .actions { margin: 0; padding-block: 8px; border-top: 1px solid var(--line); }
 #bike-wizard fieldset { min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
 #bike-wizard legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
 .wizard-progress { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); counter-reset: wizard; }

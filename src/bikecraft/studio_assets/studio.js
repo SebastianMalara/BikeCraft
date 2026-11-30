@@ -8,6 +8,7 @@ import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindProjectWizard} from "./project-wizard.js";
 import {bindBikeWizard} from "./bike-wizard.js";
+import {bindUseVariant} from "./use-variant.js";
 import {bindRiderProfile, withAvatar} from "./rider-profile.js";
 import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
@@ -731,7 +732,7 @@ const projectChecksTitle = $("#project-checks-title");
 const reviewProjectChecks = $("#review-project-checks");
 reviewProjectChecks.addEventListener("click", () => revealControl(projectChecksTitle, true));
 projectPanel.append($("label[for='field-name']"), nameInput, projectChecks, $("#component-library-entry"));
-projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
+projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#project-use-variant-entry"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState,
@@ -3909,6 +3910,7 @@ function syncControls() {
   $("#restore-geometry").disabled = locked;
   $("#new").disabled = !canReplace;
   $("#open-bike-wizard").disabled = !canReplace;
+  useVariant.setReady(ready);
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
   $("#save").disabled = !ready;
@@ -5229,6 +5231,26 @@ bindBikeWizard({
       button.click();
     }
   },
+});
+
+const useVariant = bindUseVariant({
+  dialog: $("#use-variant"),
+  entries: [
+    {button: $("#wizard-use-variant-entry"), returnTo: $("#open-bike-wizard"), beforeOpen: () => $("#bike-wizard").close()},
+    {button: $("#project-use-variant-entry")},
+  ],
+  current: () => documentState,
+  request: async (document, options) => {
+    try {
+      return await core.request(++revision, {operation:"project.use_variant", payload:{document, options}, resultOnly:true});
+    } catch (error) {
+      onExportCoreError(error);
+      throw error;
+    }
+  },
+  archive: document => api("/api/archive/save", {document}),
+  apply: (document, original, isCurrent) => commitProjectEdit(
+    undefined, {document}, {id:"useVariant.applied"}, undefined, undefined, original, {isCurrent}),
 });
 
 $("#new").addEventListener("click", () => {
