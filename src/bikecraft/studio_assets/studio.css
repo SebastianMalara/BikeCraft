@@ -932,9 +932,9 @@ dialog p { color: var(--muted); }
 @media(max-width: 760px) {
   /* Every open palette stays open; only the front one is shown. Hidden ones keep their scroll position. */
   .inspector-section[open]:not(.palette-front) { visibility: hidden; pointer-events: none; }
-  .panel-tools { display: none; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .panel-tools:has(.panel-switcher:not([hidden])) { display: flex; }
-  .panel-switcher { display: flex; flex: 1 1 100%; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .inspector-section[open] > .panel-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; border-bottom: 1px solid var(--line); }
+  .palette-peek { min-height: 44px; margin-inline-start: auto; }
+  .panel-switcher { display: flex; flex: 1 1 160px; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .panel-switcher select { flex: 1; min-width: 0; }
   .launcher-slot:has(> .inspector-section[open]) > .slot-label { min-height: 56px; padding: 8px; align-items: flex-start; font-size: 12px; }
 }
@@ -989,6 +989,9 @@ dialog p { color: var(--muted); }
     bottom: min(8px, calc(100dvh - var(--palette-floor, 8px)));
     max-height: clamp(0px, calc(100dvh - var(--palette-floor, 8px) - 8px), 64dvh);
   }
+  .inspector-section[open][data-sheet-collapsed] { bottom: 8px; max-height: none; }
+  .inspector-section[open][data-sheet-collapsed] > .section-content { display: none; }
+  .inspector-section[open][data-sheet-collapsed] > .panel-tools { border-bottom: 0; }
 }
 
 /* Presets keep one primary action; explanations are available without applying them. */
@@ -1098,6 +1101,9 @@ dialog p { color: var(--muted); }
     width: var(--palette-width, 351px);
     height: var(--palette-height, auto);
     max-height: calc(100dvh - 16px);
+  }
+  .inspector-section[open][data-compact-default] {
+    max-height: min(72dvh, calc(100dvh - 16px));
   }
   .inspector-section[open] > summary {
     cursor: grab;

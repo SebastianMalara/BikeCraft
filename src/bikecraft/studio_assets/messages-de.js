@@ -2079,6 +2079,8 @@ export const german = {
   "panel.openPalettes": "Offene Paletten",
   "panel.bringFront": "In den Vordergrund",
   "panel.bringFrontNamed": "In den Vordergrund: {name}",
+  "panel.showDrawing": "Zeichnung zeigen",
+  "panel.resumeEditing": "Weiter bearbeiten",
   "panel.pin": "Panel fixieren",
   "panel.resetLayout": "Panel-Anordnung zurücksetzen",
   "panel.layoutRestored": "Panel-Anordnung zurückgesetzt.",

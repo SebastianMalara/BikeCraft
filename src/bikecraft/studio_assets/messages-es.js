@@ -2079,6 +2079,8 @@ export const spanish = {
   "panel.openPalettes": "Paletas abiertas",
   "panel.bringFront": "Traer al frente",
   "panel.bringFrontNamed": "Traer al frente: {name}",
+  "panel.showDrawing": "Ver dibujo",
+  "panel.resumeEditing": "Seguir editando",
   "panel.pin": "Fijar panel",
   "panel.resetLayout": "Restablecer disposición",
   "panel.layoutRestored": "Disposición de los paneles restablecida.",

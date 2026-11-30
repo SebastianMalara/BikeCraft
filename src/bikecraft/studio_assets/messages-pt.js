@@ -2079,6 +2079,8 @@ export const portuguese = {
   "panel.openPalettes": "Paletes abertas",
   "panel.bringFront": "Trazer para a frente",
   "panel.bringFrontNamed": "Trazer para a frente: {name}",
+  "panel.showDrawing": "Mostrar desenho",
+  "panel.resumeEditing": "Retomar edição",
   "panel.pin": "Fixar painel",
   "panel.resetLayout": "Repor disposição",
   "panel.layoutRestored": "Disposição dos painéis reposta.",

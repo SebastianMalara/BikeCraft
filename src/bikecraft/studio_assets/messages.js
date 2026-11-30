@@ -2080,6 +2080,8 @@ export const messages = {
   "panel.topology": {"it": "Topologia del telaio", "en": "Frame topology"},
   "panel.topologyHint": {"it": "Tubi aggiuntivi, collegamenti e studi", "en": "Extra tubes, connections and studies"},
   "panel.openPalettes": {"it": "Palette aperte", "en": "Open palettes"},
+  "panel.showDrawing": {"it":"Mostra disegno","en":"Show drawing"},
+  "panel.resumeEditing": {"it":"Riprendi modifica","en":"Resume editing"},
   "panel.bringFront": {"it": "Porta in primo piano", "en": "Bring to front"},
   "panel.bringFrontNamed": {"it": "Porta in primo piano: {name}", "en": "Bring to front: {name}"},
   "panel.pin": {"it": "Fissa scheda", "en": "Pin panel"},

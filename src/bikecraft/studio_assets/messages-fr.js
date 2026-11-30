@@ -2079,6 +2079,8 @@ export const french = {
   "panel.openPalettes": "Palettes ouvertes",
   "panel.bringFront": "Mettre au premier plan",
   "panel.bringFrontNamed": "Mettre au premier plan : {name}",
+  "panel.showDrawing": "Afficher le dessin",
+  "panel.resumeEditing": "Reprendre la modification",
   "panel.pin": "Épingler le panneau",
   "panel.resetLayout": "Réinitialiser la disposition",
   "panel.layoutRestored": "Disposition des panneaux réinitialisée.",

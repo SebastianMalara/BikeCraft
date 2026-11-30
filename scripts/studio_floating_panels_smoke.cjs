@@ -63,7 +63,7 @@ async function observe(context) {
 }
 async function desktop(page, width, height) {
   const prefix = width + 'x' + height;
-  const a = panel(page,'drivetrain'), b = panel(page,'geometry'), stem = panel(page,'stem');
+  const a = panel(page,'drivetrain'), b = panel(page,'cockpit'), stem = panel(page,'stem');
   const project = structuredClone(await page.evaluate(() => window.floatingDocument));
   const initial = await drawing(page);
   const unchanged = async () => assert.deepEqual(await drawing(page), initial);
