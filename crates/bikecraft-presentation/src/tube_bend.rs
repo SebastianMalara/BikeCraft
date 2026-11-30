@@ -306,6 +306,12 @@ fn catalog_change(
             stay["wall_mm"] = json!(w);
         }
     }
+    if tube.stock_length_mm.is_none() {
+        for r in &roles {
+            rear["stays"][r]["catalog_tube"] = json!(tube);
+        }
+        return Ok(rear);
+    }
     // Solve the straight stays once to read their end points, then pick the
     // smallest tip cut that keeps both cuts in stock (or the geometric slide
     // nearest an uncut tip when the stock cannot reach both ends).

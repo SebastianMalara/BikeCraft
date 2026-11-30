@@ -9,6 +9,7 @@
 - Studio palettes: Primary dimensions, Headset and Fork open compact beside the frame. On phones, Show drawing folds the palette and Resume editing returns to the current field and scroll position.
 - Panel arrangement: Reset panel layout takes effect when you save Preferences. The header lock explains how to lock or unlock both movement and resizing.
 - Studio imports bikegeocalc JSON exports and share links in both editions. Review the measurements and defaults before creating a new project. Share links are decoded locally. Self-hosted also supports the same import through CLI and MCP.
+- Bent-stay catalog: apply six Dedacciai steel stays as documented shapes. Studio shows the developed length and labels rows with no published blank length as partial dimensions. The stay model supports bends in two planes.
 
 ## 1.3.2
 

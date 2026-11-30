@@ -1,0 +1,12 @@
+{
+  "code": "test-two-plane-stay",
+  "source": "Analytic two-plane fixture",
+  "stock_length_mm": null,
+  "pair_axis": {
+    "headings_deg": [[0, 0], [10, 0], [10, 12]],
+    "bends": [
+      {"station_mm": 120, "radius_mm": 150},
+      {"station_mm": 215, "radius_mm": 120}
+    ]
+  }
+}

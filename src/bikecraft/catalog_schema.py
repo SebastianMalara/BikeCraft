@@ -4,6 +4,7 @@ from datetime import date
 from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 from .models import StrictModel, Tube
+from .catalog_stay import PairAxis
 
 Name = Annotated[str, Field(min_length=1)]
 
@@ -145,16 +146,17 @@ class BentStay(StrictModel):
     stay: Literal['chain_stay', 'seat_stay']
     family: Name
     description: Name
-    section_code: Name
-    od_mm: Positive
-    length_mm: Positive
+    section_code: Name | None = None
+    od_mm: Positive | None = None
+    length_mm: Positive | None = None
     wall_mm: Positive
     butt_wall_mm: Positive | None = None
     butt_length_mm: Positive | None = None
     oval_mm: tuple[Positive, Positive] | None = None
     taper_length_mm: Positive | None = None
     tip_diameter_mm: Positive | None = None
-    bends: list[CatalogStayBend] = Field(min_length=1, max_length=3)
+    bends: list[CatalogStayBend] = Field(default_factory=list, max_length=3)
+    pair_axis: PairAxis | None = None
     source_id: Name
     bend_page: Annotated[int, Field(ge=1)]
     section_page: Annotated[int, Field(ge=1)]
@@ -166,14 +168,21 @@ class BentStay(StrictModel):
 
     @model_validator(mode='after')
     def consistent(self):
-        stations = [b.from_tip_mm for b in self.bends]
-        if any(a >= b for a, b in zip(stations, stations[1:])) or stations[-1] >= self.length_mm:
+        if bool(self.bends) == bool(self.pair_axis):
+            raise ValueError(f'{self.code}: exactly one bend reference is required')
+        stations = ([b.from_tip_mm for b in self.bends] if self.bends
+                    else [b.station_mm for b in self.pair_axis.bends])
+        if (any(a >= b for a, b in zip(stations, stations[1:]))
+                or (self.length_mm is not None and stations[-1] >= self.length_mm)):
             raise ValueError(f'{self.code}: bends must be ordered from the tip and inside the stock')
-        if 2 * self.wall_mm >= self.od_mm or (self.butt_wall_mm is not None and 2 * self.butt_wall_mm >= self.od_mm):
+        if self.od_mm is None and self.oval_mm is None:
+            raise ValueError(f'{self.code}: a published round or oval section is required')
+        minor = min(self.oval_mm) if self.od_mm is None else self.od_mm
+        if 2 * self.wall_mm >= minor or (self.butt_wall_mm is not None and 2 * self.butt_wall_mm >= minor):
             raise ValueError(f'{self.code}: wall must be below the radius')
         if (self.butt_wall_mm is None) != (self.butt_length_mm is None):
             raise ValueError(f'{self.code}: butt wall and butt length go together')
-        if self.bends[0].turn != 1:
+        if self.bends and self.bends[0].turn != 1:
             raise ValueError(f'{self.code}: the first bend defines the positive turn')
         return self
 

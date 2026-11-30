@@ -119,6 +119,40 @@ drive fits mirror each other. The vertices become ordinary stay bends, so the
 drawing, clearances, miters, mass, cut list and CAD use the existing path.
 Increasing `tip_cut_mm` slides the shape towards the joint.
 
+**Pair-axis snapshots (#165).** A snapshot can carry `pair_axis` in place of
+`bends`. The store keeps the source readings. Each of `headings_deg` is
+`[plan, elevation]` in the drawing datum, ordered dropout to joint. Positive
+means outwards in plan or upwards in elevation. A heading vector is
+`unit(1, tan(plan), tan(elevation))`. The turn at consecutive vectors `u`, `v`
+is `atan2(|u × v|, u · v)`. Its bend plane is the span of `u` and `v`, and
+its tangent run is `radius × tan(turn/2)`. The model places each virtual
+vertex at the projected station by advancing on the preceding vector. A first
+station marked `along_tip` is a distance along that straight, so the core
+projects it by the straight's longitudinal component.
+
+For MPV160B207 the angular datum is the middle straight, inclined to the
+horizontal station axis. Its plan supplies a 557 mm span and 142 mm tip gap.
+Let `α` be the datum inclination. The three headings in the dimensioning
+frame are `α − 6°`, `α`, `α − 12°`. The first projected station is
+`x₁ = 185 cos(α − 6°)` and the second is 325 mm. Seek the zero of
+`71 + 185 sin(α − 6°) + (325 − x₁) tan(α) + 232 tan(α − 12°)` by bisection.
+Each term is a published dimension or its projection. For MPV160B208 both
+end headings point inwards. The three headings `−8°, 0°, −21°` give turns
+`+8°` and `−21°` and a first vertex at `(220, −220 tan(8°), 0)` mm.
+
+The bridge from the stock chord to the frame chord is a rigid rotation of
+the chord and its projected lateral/up axes. The drive side mirrors that
+basis. Consequently a bend in elevation and one in plan keep their relative
+planes in the drawing, plan views, inspector length, workshop and STEP.
+
+With no `stock_length_mm`, the shape is anchored at the printed tip, the
+snapshot accepts only the default zero slide, and stock, both trims and both
+slide ranges are `null` in the fit report. The joint straight is sized to the
+frame to show the installed shape and its developed length. Geometric joint
+miters remain available. Studio hides stock trims and slide controls, labels
+the source as partial dimensions, and keeps shape rotation and unlocking.
+The cut list retains the supplier code and the developed path length.
+
 **Report.** `rear_triangle.stays.<role>.catalog_tube` in `frame.solve` gives
 both cuts (`tip_cut_mm`, `far_cut_mm`), the developed length, the stock, the
 straight lengths before the first and after the last bend, the fitted vertex

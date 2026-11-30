@@ -22,6 +22,10 @@ Le curve del modello sono raccordi circolari tra segmenti: le stazioni materiali
 
 I quattro profili e le curve multiple sono disponibili nei tre tubi principali. Sono disponibili i manicotti superiore e inferiore del piantone e i [ponticelli cavi diritti e curvi](rear-triangle.md#ponticelli-dei-foderi). Restano offset dedicati, la generalizzazione dei profili agli altri tubi e la convalida continua dei loft CAD e dei percorsi fuori piano. Sgolature e dime rimangono prove di officina distinte.
 
+Pre-bent rear stays can also carry signed plan and elevation headings from
+the supplier. They use independent circular fillet planes through consecutive
+tangents. [Pair-axis conversion and partial trims](rear-triangle.md#catalogue-bent-stays).
+
 ## Controlli continui sul profilo
 
 `continuous_envelope` riguarda la geometria analitica dei tre tubi principali. Restituisce `separated` quando il percorso è piano, tutti i tratti guida avanzano lungo la corda e il raggio supera l’inviluppo esterno. In assenza di queste premesse restituisce `inconclusive` con il motivo. Il controllo conservativo già esistente sui campioni continua a proteggere il percorso verso il CAD.

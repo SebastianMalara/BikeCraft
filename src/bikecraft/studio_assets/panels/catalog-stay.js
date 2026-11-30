@@ -62,6 +62,7 @@ export function catalogStayControls(context, side, family) {
   const cut = labelled(controls, id + "cut", "rear.catalog.cut", document.createElement("input"));
   Object.assign(cut, {type:"number", step:"any", inputMode:"decimal"});
   const plane = labelled(controls, id + "plane", "rear.catalog.plane", document.createElement("select"));
+  const planeLabel = plane.parentElement.querySelector("label");
   const range = document.createElement("p");
   range.className = "field-help";
   range.id = id + "range";
@@ -101,6 +102,8 @@ export function catalogStayControls(context, side, family) {
   let current, ready = false, filled = false;
   const records = () => (bentStays() ?? []).filter(row => row.stay === stayKind);
   const record = code => records().find(row => row.code === code);
+  const sizeKey = row => row.od_mm == null ? row.oval_mm.join("×") : String(row.od_mm);
+  const sizeLabel = row => row.od_mm == null ? row.oval_mm.map(mm).join(" × ") : "Ø" + mm(row.od_mm);
   const bendText = row => row.bends.map(b => `${mm(b.from_tip_mm)} mm R${mm(b.radius_mm)} ${mm(b.angle_deg)}° (${b.angle_label})`).join(" · ");
 
   function fillFilters() {
@@ -110,16 +113,19 @@ export function catalogStayControls(context, side, family) {
     familySelect.replaceChildren(localizedOption("rear.catalog.all", ""));
     sizeSelect.replaceChildren(localizedOption("rear.catalog.all", ""));
     for (const name of [...new Set(rows.map(row => row.family))].sort()) familySelect.add(new Option(name, name));
-    for (const od of [...new Set(rows.map(row => row.od_mm))].sort((a, b) => a - b)) sizeSelect.add(new Option("Ø" + mm(od), String(od)));
+    const sizes = new Map(rows.map(row => [sizeKey(row), sizeLabel(row)]));
+    for (const key of [...sizes.keys()].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}))) {
+      sizeSelect.add(new Option(sizes.get(key), key));
+    }
     fillCodes();
   }
   function fillCodes() {
     const keep = codeSelect.value;
     const rows = records().filter(row => (!familySelect.value || row.family === familySelect.value)
-      && (!sizeSelect.value || row.od_mm === Number(sizeSelect.value)));
+      && (!sizeSelect.value || sizeKey(row) === sizeSelect.value));
     codeSelect.replaceChildren(...rows.map(row => {
-      const option = localizedOption("rear.catalog.bendCount", row.code, {count:row.bends.length});
-      option.textContent = `${row.code} · ${row.family} · Ø${mm(row.od_mm)} · ${option.textContent}`;
+      const option = localizedOption("rear.catalog.bendCount", row.code, {count:(row.pair_axis?.bends ?? row.bends).length});
+      option.textContent = `${row.code} · ${row.family} · ${sizeLabel(row)} · ${option.textContent}`;
       option.removeAttribute("data-l10n");
       return option;
     }));
@@ -131,7 +137,9 @@ export function catalogStayControls(context, side, family) {
     const row = record(codeSelect.value);
     preview.hidden = source.hidden = !row;
     if (!row) return;
-    bindMessage(preview, "rear.catalog.preview", {bends:bendText(row), stock:mm(row.length_mm), od:mm(row.od_mm), wall:mm(row.wall_mm)});
+    if (row.length_mm == null) bindMessage(preview, "rear.catalog.partial");
+    else if (row.pair_axis) bindMessage(preview, "rear.catalog.previewStock", {stock:mm(row.length_mm)});
+    else bindMessage(preview, "rear.catalog.preview", {bends:bendText(row), stock:mm(row.length_mm), od:mm(row.od_mm), wall:mm(row.wall_mm)});
     const doc = catalogSources().get(row.source_id);
     source.replaceChildren();
     if (doc) {
@@ -161,18 +169,33 @@ export function catalogStayControls(context, side, family) {
     const [, sourceId, page] = /^(\S+) p\. (\d+)$/.exec(report.source) ?? [];
     const title = catalogSources().get(sourceId)?.title;
     bindMessage(fitted, "rear.catalog.active", {code:report.code, source:title ? title + ", p. " + page : report.source});
-    if (document.activeElement !== cut) cut.value = Number(report.tip_cut_mm.toFixed(2));
-    const [lo, hi] = report.tip_cut_range_mm ?? [NaN, NaN];
-    if (Number.isFinite(lo)) { cut.min = String(Math.ceil(lo * 10) / 10); cut.max = String(Math.floor(hi * 10) / 10); }
-    const stockRange = report.stock_range_mm;
-    if (stockRange) bindMessage(range, "rear.catalog.range", {min:mm(lo), max:mm(hi), smin:mm(stockRange[0]), smax:mm(stockRange[1])});
-    else bindMessage(range, "rear.catalog.rangeNoStock", {min:mm(lo), max:mm(hi)});
-    plane.replaceChildren(...planes.map(value => localizedOption("rear.catalog.plane." + value, String(value))));
-    if (!planes.includes(report.plane_deg)) plane.add(localizedOption("rear.catalog.plane.custom", String(report.plane_deg), {value:mm(report.plane_deg)}));
+    const partial = report.stock_length_mm == null;
+    const sourceAxes = report.angle_reference === "pair_axis";
+    cut.parentElement.hidden = range.hidden = partial;
+    cut.disabled = lockedFrame || partial;
+    bindMessage(locked, partial ? "rear.catalog.partial" : "rear.catalog.locked");
+    bindMessage(planeLabel, sourceAxes ? "rear.catalog.rotation" : "rear.catalog.plane");
+    bindMessage(update, partial ? "rear.catalog.updateRotation" : "rear.catalog.update");
+    for (const cell of [stock, tip, far]) cell.hidden = cell.previousElementSibling.hidden = partial;
+    if (!partial) {
+      if (document.activeElement !== cut) cut.value = Number(report.tip_cut_mm.toFixed(2));
+      const [lo, hi] = report.tip_cut_range_mm ?? [NaN, NaN];
+      cut.min = Number.isFinite(lo) ? String(Math.ceil(lo * 10) / 10) : "";
+      cut.max = Number.isFinite(hi) ? String(Math.floor(hi * 10) / 10) : "";
+      const stockRange = report.stock_range_mm;
+      if (stockRange) bindMessage(range, "rear.catalog.range", {min:mm(lo), max:mm(hi), smin:mm(stockRange[0]), smax:mm(stockRange[1])});
+      else bindMessage(range, "rear.catalog.rangeNoStock", {min:mm(lo), max:mm(hi)});
+      stock.textContent = mm(report.stock_length_mm) + " mm";
+      tip.textContent = mm(report.tip_cut_mm) + " mm";
+      far.textContent = mm(report.far_cut_mm) + " mm";
+    }
+    const rolls = planes.includes(report.plane_deg) ? planes : [...planes, report.plane_deg];
+    plane.replaceChildren(...rolls.map(value => {
+      if (sourceAxes) return new Option(`${mm(value)}°`, String(value));
+      const key = planes.includes(value) ? "rear.catalog.plane." + value : "rear.catalog.plane.custom";
+      return localizedOption(key, String(value), {value:mm(value)});
+    }));
     plane.value = String(report.plane_deg);
-    stock.textContent = mm(report.stock_length_mm) + " mm";
-    tip.textContent = mm(report.tip_cut_mm) + " mm";
-    far.textContent = mm(report.far_cut_mm) + " mm";
     used.textContent = mm(report.used_length_mm) + " mm";
     issues.replaceChildren(...report.issues.map(issue => {
       const item = document.createElement("li");
@@ -180,7 +203,8 @@ export function catalogStayControls(context, side, family) {
         {amount:mm(issue.amount_mm ?? 0), straight:mm(Math.max(issue.straight_mm ?? 0, 0)), zone:mm(issue.zone_mm ?? 0)});
       return item;
     }));
-    bindMessage(section, "rear.catalog.section", {od:mm(stay.diameter_mm), wall:mm(stay.wall_mm)});
+    bindMessage(section, sourceAxes ? "rear.catalog.sectionNominal" : "rear.catalog.section",
+      {od:mm(stay.diameter_mm), wall:mm(stay.wall_mm)});
   }
 
   function fail(failure) {
@@ -192,13 +216,14 @@ export function catalogStayControls(context, side, family) {
     const row = record(codeSelect.value);
     if (!row) return;
     error.hidden = true;
-    const tube = {code:row.code, source:`${row.source_id} p. ${row.bend_page}`, stock_length_mm:row.length_mm,
-      bends:row.bends.map(({from_tip_mm, radius_mm, angle_deg, turn, angle_label}) => ({from_tip_mm, radius_mm, angle_deg, turn, angle_label}))};
+    const tube = {code:row.code, source:`${row.source_id} p. ${row.bend_page}`, stock_length_mm:row.length_mm ?? null};
+    if (row.pair_axis) tube.pair_axis = row.pair_axis;
+    else tube.bends = row.bends.map(({from_tip_mm, radius_mm, angle_deg, turn, angle_label}) => ({from_tip_mm, radius_mm, angle_deg, turn, angle_label}));
     await applyBends(member(), {set_catalog:{tube, diameter_mm:row.od_mm, wall_mm:row.wall_mm}}, fail, current.document);
   });
   update.addEventListener("click", async () => {
     const value = cut.valueAsNumber;
-    if (!Number.isFinite(value) || !cut.checkValidity()) {
+    if (!cut.disabled && (!Number.isFinite(value) || !cut.checkValidity())) {
       error.hidden = false;
       bindMessage(error, "rear.catalog.invalidCut");
       cut.focus();
@@ -209,9 +234,11 @@ export function catalogStayControls(context, side, family) {
     const config = structuredClone((snapshot.frame ?? snapshot).geometry.rear_triangle);
     for (const role of [family + "_left", family + "_drive"]) {
       const tube = config.stays[role].catalog_tube;
-      if (tube) Object.assign(tube, {tip_cut_mm:value, plane_deg:Number(plane.value)});
+      if (!tube) continue;
+      tube.plane_deg = Number(plane.value);
+      if (!cut.disabled && tube.stock_length_mm != null) tube.tip_cut_mm = value;
     }
-    await applySection(snapshot, config, failure => { fail(failure); cut.focus(); });
+    await applySection(snapshot, config, failure => { fail(failure); (cut.disabled ? plane : cut).focus(); });
   });
   unlock.addEventListener("click", async () => {
     error.hidden = true;

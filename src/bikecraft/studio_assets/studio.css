@@ -357,6 +357,7 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #vendor-results dd { margin: 0; }
 /* Pre-bent catalogue stays (#135): compact cut readouts and issue list. */
 .catalog-stay { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin-block: 12px; min-width: 0; }
+.catalog-stay [hidden] { display: none; }
 .catalog-stay legend { font-weight: 650; padding-inline: 4px; }
 .catalog-stay-code { font-weight: 600; overflow-wrap: anywhere; }
 .catalog-stay-readouts { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 4px 10px; margin: 8px 0; }

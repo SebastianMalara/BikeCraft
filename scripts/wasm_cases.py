@@ -209,6 +209,16 @@ def main():
                          for b in row['bends']]}
     add('catalog-bent-stays-solve', 'frame.solve', {'document':catalog_rear})
     add('catalog-bent-stays-workshop', 'frame.workshop', {'document':catalog_rear})
+    partial_stays = copy.deepcopy(catalog_rear)
+    row = bend_rows['MPV160B207']
+    spatial_tube = json.loads((ROOT / 'tests/fixtures/catalog_two_plane_pair_axis.json').read_text())
+    for side in ('left', 'drive'):
+        stays = partial_stays['geometry']['rear_triangle']['stays']
+        stays[f'chain_{side}']['catalog_tube'] = spatial_tube
+        stays[f'seat_{side}']['catalog_tube'] = {'code':row['code'], 'source':f"{row['source_id']} p. {row['bend_page']}",
+                                              'stock_length_mm':None, 'pair_axis':row['pair_axis']}
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('catalog-pair-axis-' + op, op, {'document':partial_stays})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
     add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
     add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})
