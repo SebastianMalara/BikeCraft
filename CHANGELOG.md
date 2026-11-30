@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Studio and the privacy notice link to the public BikeCraft source repository in both editions, with labels in all six interface languages.
+- Commit one-finger datum drags on the phone canvas while preserving page scrolling and two-finger view gestures.
+- Give the mounted headset a labelled target in Side view so the headset, head tube and head datums can be selected independently.
+- Choose ground or frame-reference entry in Primary dimensions, compare both, and review previously entered targets that move after an edit.
 
 ## 1.3.2
 

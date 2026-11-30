@@ -12522,7 +12522,7 @@ async function run() {
     await frontAdvanced.locator('summary').press('Enter');
     const change = changedHead.ground_controls.front_center - pilot.ground_controls.front_center;
     const deltaText = new Intl.NumberFormat('it-IT',{maximumFractionDigits:3,signDisplay:'always'}).format(change);
-    assert.equal(await delta.innerText(),`Avancentro orizzontale ${deltaText} mm`);
+    assert.equal(await delta.innerText(),`Avancentro orizzontale · Suolo · ${deltaText} mm`);
     assert.equal(await frontAdvanced.locator('[data-derived-change="effective_top_tube"]').count(),0);
     await assertNoHorizontalOverflow(page);
 

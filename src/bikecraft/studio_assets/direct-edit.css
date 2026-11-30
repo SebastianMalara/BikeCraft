@@ -38,6 +38,11 @@
 #drawing-tube-card[data-component] dl > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #drawing-tube-card[data-component] input { width: 6em; min-height: 26px; font: inherit; }
 #drawing [data-drawing-component] { cursor: pointer; }
+#drawing svg:not(:has([data-component="headset"]:not([display="none"]))) [data-headset-target] { display: none; }
+#drawing [data-headset-target] rect { fill: var(--shell); stroke: var(--ink); rx: 5px; }
+#drawing [data-headset-target] line { stroke: var(--ink); pointer-events: none; }
+#drawing [data-headset-target] text { fill: var(--ink); font: 600 12px system-ui, sans-serif; dominant-baseline: central; pointer-events: none; }
+#drawing [data-headset-target]:is(:focus-visible, :hover, [data-selected-component]) rect { fill: var(--signal); stroke-width: 2px; }
 #drawing [data-drag^="component/"] { fill: #f7cc6f; }
 #drawing [data-selected-component] { filter: drop-shadow(0 0 2px #226840); }
 

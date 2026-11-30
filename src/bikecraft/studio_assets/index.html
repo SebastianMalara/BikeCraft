@@ -117,6 +117,7 @@
         <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
         <button id="keep-reload" type="button" aria-describedby="status" hidden data-l10n="recovery.keepReload">Conserva il progetto e ricarica</button>
         <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
+        <button id="review-geometry-targets" type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
         <div id="project-recovery" class="project-recovery" role="group" aria-labelledby="project-recovery-text" hidden>
           <p id="project-recovery-text"></p>
           <button id="save-retry" type="button" hidden data-l10n="recovery.retry">Scarica di nuovo</button>
@@ -168,6 +169,33 @@
         </div>
         <form id="geometry">
           <fieldset id="fields" disabled>
+            <div id="geometry-reference-entry">
+              <label for="geometry-reference" data-l10n="geometry.reference.entry">Riferimento di inserimento</label>
+              <select id="geometry-reference" aria-describedby="geometry-reference-note">
+                <option value="ground" data-l10n="geometry.reference.ground">Suolo</option>
+                <option value="frame" data-l10n="geometry.reference.frame">Riferimento telaio</option>
+              </select>
+              <small id="geometry-reference-note" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</small>
+            </div>
+            <details id="geometry-reference-review" class="advanced-controls">
+              <summary data-l10n="geometry.reference.compare">Confronta riferimenti e obiettivi</summary>
+              <ul id="geometry-target-deltas" class="geometry-deltas" hidden></ul>
+              <p data-l10n="geometry.reference.help">Il riferimento telaio usa gli assi nominali con origine al movimento centrale. Il riferimento suolo usa la tangente ai due pneumatici.</p>
+              <div class="geometry-reference-actions">
+                <button type="button" data-geometry-field="fork_length" data-l10n="mounted.fork">Forcella</button>
+                <button type="button" data-geometry-field="lower_headset_stack" data-l10n="mounted.headset">Serie sterzo</button>
+                <button type="button" data-geometry-field="front_tire_height" data-l10n="mounted.wheels">Ruote</button>
+              </div>
+              <p id="geometry-reference-model"></p>
+              <table class="geometry-reference-table">
+                <thead><tr>
+                  <th scope="col" data-l10n="geometry.reference.measure">Quota</th>
+                  <th scope="col" data-l10n="geometry.reference.frame">Riferimento telaio</th>
+                  <th scope="col" data-l10n="geometry.reference.ground">Suolo</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </details>
             <label class="editor-label" for="field-name" data-l10n="project.name">Nome del progetto</label>
             <input id="field-name" type="text">
             <div id="component-library-entry" class="library-entry">
@@ -714,6 +742,7 @@
         </details>
         <details class="board-metrics-detail">
           <summary data-l10n="drawing.standardDimensions">Quote standard</summary>
+          <p id="standard-geometry-reference" data-l10n="geometry.reference.note">Le quote proiettate in laterale usano il riferimento suolo.</p>
           <p data-l10n="drawing.standardDimensions.units">Le sigle richiamano le quote del disegno. Le lunghezze sono in mm e gli angoli in °. LHS indica lo stack inferiore della serie sterzo.</p>
           <dl id="standard-geometry-metrics" class="metrics"></dl>
         </details>
@@ -2478,6 +2507,7 @@
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
     <p id="drawing-export-help" data-l10n="export.help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
+    <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <label class="choice export-choice" data-l10n="export.standardInclude"><input id="export-standard" type="checkbox" aria-describedby="export-standard-summary"> Includi le quote standard scelte</label>
     <p id="export-standard-summary"></p>
     <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
@@ -2539,6 +2569,7 @@
   <dialog id="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help">
     <h2 id="sheet-heading" data-l10n="drawing.sheet">Tavola in scala</h2>
     <p id="sheet-help" data-l10n="sheet.help">Prepara la vista corrente su un foglio con scala, unità e revisione.</p>
+    <button type="button" aria-controls="geometry-reference-review" data-review-geometry-targets hidden></button>
     <form id="sheet-form">
       <div class="input-grid">
         <div>

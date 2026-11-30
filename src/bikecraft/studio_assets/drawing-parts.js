@@ -1,4 +1,5 @@
 import {bindAriaLabel, bindMessage, localizedOption, text} from "./i18n.js";
+import {positionHeadsetTarget} from "./component-inspector.js";
 
 const gridSelector = 'rect[fill="url(#bike-grid)"]';
 const partGroups = [
@@ -157,6 +158,10 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     for (const node of nodes) {
       if (input.checked) node.removeAttribute("display");
       else node.setAttribute("display", "none");
+    }
+    if (id === "headset" && input.checked) {
+      const svg = drawing.querySelector("svg");
+      if (svg) positionHeadsetTarget(svg);
     }
   }
 
