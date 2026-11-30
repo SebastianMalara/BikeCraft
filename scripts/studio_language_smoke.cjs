@@ -18,6 +18,11 @@ const TUBE_COMMANDS = {
 };
 
 const GUIDE = {it:'Guida', en:'Guide', de:'Anleitung', es:'Guía', fr:'Guide', pt:'Guia'};
+const SOURCE_CODE = {
+  it: 'Codice sorgente su GitHub', en: 'Source code on GitHub', de: 'Quellcode auf GitHub',
+  es: 'Código fuente en GitHub', fr: 'Code source sur GitHub', pt: 'Código-fonte no GitHub',
+};
+const SOURCE_URL = 'https://github.com/SebastianMalara/BikeCraft';
 
 const header = {
   it: ['Progetto locale', 'Vai a un’attività', 'Preferenze', 'Privacy e dati locali'],
@@ -28,11 +33,30 @@ const header = {
   pt: ['Projeto local', 'Ir para uma tarefa', 'Preferências', 'Privacidade e dados locais'],
 };
 
+async function checkSourceLink(page, selector, previous, code) {
+  const link = page.locator(selector);
+  assert.equal(await link.innerText(), SOURCE_CODE[code]);
+  assert.equal(await link.getAttribute('href'), SOURCE_URL);
+  assert.equal(await link.getAttribute('target'), '_blank');
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  assert.ok(await link.evaluate(anchor => {
+    const box = anchor.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 &&
+      box.right <= innerWidth && box.bottom <= innerHeight &&
+      document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === anchor;
+  }), `${code}: ${selector} is visible in the viewport`);
+  await page.locator(previous).focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await link.evaluate(anchor => anchor === document.activeElement && anchor.matches(':focus-visible')));
+}
+
 async function checkHeader(page, code) {
   const labels = await page.locator('.topbar-tools > *').evaluateAll(nodes =>
     nodes.map(node => node.innerText.replace('●','').trim()));
   const online = await page.locator('.static-demo-privacy-link').count();
-  assert.deepEqual(labels, online ? header[code] : header[code].slice(0,3));
+  const [project, tasks, preferences, privacy] = header[code];
+  assert.deepEqual(labels, [project, tasks, preferences, SOURCE_CODE[code], ...(online ? [privacy] : [])]);
+  await checkSourceLink(page, '#studio-source-code', '#open-preferences', code);
   if (online) {
     assert.equal(await page.locator('.static-demo-privacy-link').getAttribute('href'), 'privacy.html');
     assert.equal(await page.locator('#static-demo-banner a').textContent(), header[code][3]);
@@ -265,6 +289,14 @@ async function checkCaptions(page, code) {
         assert.equal(JSON.parse((await state(page)).stored).ui_language, code);
         const guide = await checkHeader(page, code);
         await openGuide(page, code, guide);
+        const notice = await context.newPage();
+        try {
+          await notice.setViewportSize({width, height});
+          await notice.goto(new URL(`privacy.html?lang=${code}`, url).href);
+          await checkSourceLink(notice, '#privacy-source-code', '[data-lang-link="pt"]', code);
+        } finally {
+          await notice.close();
+        }
         if (online) {
           const [status, result] = await page.evaluate(async () => {
             const {token} = await (await fetch('/api/project')).json();

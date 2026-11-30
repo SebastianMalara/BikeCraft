@@ -46,7 +46,7 @@ Online stores revisions, preferences and your parts library in site storage. Cle
 
 ## Self-hosted deployment — quick start
 
-The source checkout is the starting point today. The repository is private, and Self-hosted archives and Docker images are currently built locally.
+Build Self-hosted archives and Docker images locally from a checkout of the public BikeCraft repository. [Source code on GitHub](https://github.com/SebastianMalara/BikeCraft)
 
 ### Build and run the archive from source
 
