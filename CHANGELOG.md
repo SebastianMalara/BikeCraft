@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Different stays per side (#136, #137): the chain and seat stay cards and the plan views offer **Different stays per side**. Off, every edit reaches both stays, mirrored; on, the drive and non-drive stays get their own section, bends, attachment points at the BB or seat cluster and at the dropout, and catalogue bent stay with its slide and cuts. Turning it off copies the selected side onto the other. A clearance table gives tyre, chainring and disc or caliper gaps for each side; the construction table adds the drive-side cuts and the developed length of each stay. Projects saved before open unchanged; projects whose stays already differ open with the option on.
+
 ## 1.3.2
 
 - Saving: Save JSON keeps a safety copy of the saved revision in the browser until the next save, because a page cannot tell whether a blocked or cancelled download reached the disk. After a restart, or when you open an older project, Studio offers Restore the copy or Discard the copy; reopening the same revision or a newer file ends the offer. When the browser refuses to start the download, or allows no room for the copy, the changes stay unsaved and Studio offers Download again and Copy JSON.
