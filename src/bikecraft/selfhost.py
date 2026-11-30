@@ -1,6 +1,7 @@
 """Explicit, password-protected network hosting; ordinary Studio stays local."""
 import argparse
 import base64
+from contextlib import ExitStack
 from collections import deque
 from dataclasses import dataclass, field
 import http.client
@@ -9,6 +10,7 @@ from pathlib import Path
 import secrets
 import signal
 import stat
+import sqlite3
 import threading
 import time
 from urllib.parse import urlsplit
@@ -35,6 +37,22 @@ class FailedLogins:
             return True
 
 
+def validate_network(listen, origin, allow_insecure_http=False):
+    try:
+        url = urlsplit(origin)
+        _ = url.port  # Reject malformed ports before binding a socket.
+    except ValueError:
+        raise ValueError('Public origin must be http(s)://host[:port], without a path.') from None
+    if (url.scheme not in ('http', 'https') or not url.hostname or url.username
+            or url.password or url.path or url.query or url.fragment
+            or any(c.isspace() for c in origin)):
+        raise ValueError('Public origin must be http(s)://host[:port], without a path.')
+    if url.scheme == 'http' and url.hostname != '127.0.0.1' and not allow_insecure_http:
+        raise ValueError('Remote HTTP requires --allow-insecure-http; use SSH or a TLS reverse proxy instead.')
+    if listen not in ('127.0.0.1', '0.0.0.0'):
+        raise ValueError('Listen must be 127.0.0.1 or the explicit opt-in 0.0.0.0.')
+
+
 @dataclass(frozen=True)
 class NetworkAccess:
     listen: str
@@ -44,19 +62,7 @@ class NetworkAccess:
     logins: FailedLogins = field(default_factory=FailedLogins, repr=False, compare=False)
 
     def __post_init__(self):
-        try:
-            url = urlsplit(self.origin)
-            _ = url.port  # Reject malformed ports before binding a socket.
-        except ValueError:
-            raise ValueError('Public origin must be http(s)://host[:port], without a path.') from None
-        if (url.scheme not in ('http', 'https') or not url.hostname or url.username
-                or url.password or url.path or url.query or url.fragment
-                or any(c.isspace() for c in self.origin)):
-            raise ValueError('Public origin must be http(s)://host[:port], without a path.')
-        if url.scheme == 'http' and url.hostname != '127.0.0.1' and not self.allow_insecure_http:
-            raise ValueError('Remote HTTP requires --allow-insecure-http; use SSH or a TLS reverse proxy instead.')
-        if self.listen not in ('127.0.0.1', '0.0.0.0'):
-            raise ValueError('Listen must be 127.0.0.1 or the explicit opt-in 0.0.0.0.')
+        validate_network(self.listen, self.origin, self.allow_insecure_http)
         if (len(self.password) < 24 or len(set(self.password)) < 12
                 or not self.password.isascii() or any(c.isspace() for c in self.password)):
             raise ValueError('Keep the generated password, or use at least 24 random ASCII characters (12 distinct), without whitespace.')
@@ -136,18 +142,31 @@ def main():
     parser.add_argument('--healthcheck', action='store_true')
     parser.add_argument('--allow-insecure-http', action='store_true',
                         default=os.environ.get('BIKECRAFT_ALLOW_INSECURE_HTTP') == '1')
+    parser.add_argument('--multi-user', action='store_true',
+                        default=os.environ.get('BIKECRAFT_MULTI_USER') == '1')
     args = parser.parse_args()
     try:
-        access = NetworkAccess(args.listen, args.origin, password_file(args.password_file), args.allow_insecure_http)
-    except OSError:
-        parser.error('Unable to read or create the password file. Check its location and permissions.')
+        if args.multi_user:
+            from .multiuser_http import MultiUserAccess
+            access = MultiUserAccess(args.listen, args.origin)
+            if not args.healthcheck:
+                access.store.initialize()
+        else:
+            from .multiuser import MultiUserStore
+            if MultiUserStore().path.exists():
+                parser.error('This data folder belongs to a multi-user installation. Use --multi-user or a separate data folder.')
+            access = NetworkAccess(args.listen, args.origin, password_file(args.password_file), args.allow_insecure_http)
+    except (OSError, sqlite3.Error):
+        parser.error('Unable to open the Self-hosted data folder. Check its location and permissions.')
     except ValueError as exc:
         parser.error(str(exc))
     if args.healthcheck:
         connection = http.client.HTTPConnection('127.0.0.1', args.port, timeout=10)
         try:
-            connection.request('GET', '/api/project', headers={'Host': access.authority,
-                                                              'Authorization': access.authorization})
+            headers = {'Host': access.authority}
+            if not args.multi_user:
+                headers['Authorization'] = access.authorization
+            connection.request('GET', '/healthz' if args.multi_user else '/api/project', headers=headers)
             response = connection.getresponse()
             response.read()
             return 0 if response.status == 200 else 1
@@ -155,13 +174,24 @@ def main():
             connection.close()
     from . import native_runtime
     from .studio import make_server
-    document = native_runtime.run('project.new', {})['document']
+    document = None if args.multi_user else native_runtime.run('project.new', {})['document']
     # Match Ctrl-C for Docker's stop signal; close the socket on the main thread.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
-    with make_server(document, args.port, access=access, starter_preset='blank') as server:
-        print(redact(f'BikeCraft · {access.origin} · utente: bikecraft', [access.password]), flush=True)
-        print(redact(f'Password nel file {args.password_file} (non viene stampata nei log).',
-                     [access.password]), flush=True)
+    with ExitStack() as stack:
+        if args.multi_user:
+            from . import file_lock
+            lock = stack.enter_context((access.store.root / '.studio.lock').open('a+b'))
+            try:
+                file_lock.acquire(lock, blocking=False)
+            except BlockingIOError:
+                parser.error('This data folder already has a running Studio server.')
+        server = stack.enter_context(make_server(document, args.port, access=access, starter_preset='blank'))
+        if args.multi_user:
+            print(f'BikeCraft · {access.origin} · multi-user', flush=True)
+        else:
+            print(redact(f'BikeCraft · {access.origin} · utente: bikecraft', [access.password]), flush=True)
+            print(redact(f'Password nel file {args.password_file} (non viene stampata nei log).',
+                         [access.password]), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

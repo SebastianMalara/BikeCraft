@@ -1831,6 +1831,21 @@ def geometry_import_preset(csv_text: str, preset_id: str, rows: list[RowIndex] |
 
 
 def main():
+    import os
+    from .multiuser import MultiUserStore
+    from .multiuser_mcp import ArchiveBridge, make_mcp
+
+    origin = os.environ.get('BIKECRAFT_MCP_ORIGIN')
+    token_file = os.environ.get('BIKECRAFT_MCP_TOKEN_FILE')
+    server = mcp
+    if origin or token_file or MultiUserStore().path.exists() or os.environ.get('BIKECRAFT_MULTI_USER') == '1':
+        if not origin or not token_file:
+            raise SystemExit('Configure BIKECRAFT_MCP_ORIGIN and BIKECRAFT_MCP_TOKEN_FILE for multi-user MCP.')
+        try:
+            bridge = ArchiveBridge(origin, token_file)
+        except (OSError, ValueError):
+            raise SystemExit('Check the multi-user MCP origin and the private token file.') from None
+        server = make_mcp(bridge, BikeCraftMCP)
     # MCP 1.30 logs incoming frames, unknown tool names and protocol validation
     # errors. SDK shared.session uses the root logger for its diagnostics.
     def safe_session_record(record):
@@ -1841,5 +1856,5 @@ def main():
 
     logging.getLogger().addFilter(safe_session_record)
     logging.getLogger('mcp.server.lowlevel.server').addFilter(safe_server_record)
-    mcp.run(transport='stdio')
+    server.run(transport='stdio')
 if __name__=='__main__': main()

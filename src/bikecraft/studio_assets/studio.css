@@ -40,6 +40,14 @@ body { margin: 0; }
 .topbar-tools { display: flex; gap: 10px; align-items: center; justify-content: end; flex-wrap: wrap; }
 .topbar-tools button { background: transparent; color: white; border-color: #8194a5; }
 .topbar-tools button:focus-visible { outline-color: var(--signal); }
+#studio-account { color: white; padding: 8px; min-height: 44px; display: inline-flex; align-items: center; }
+#studio-account:focus-visible { outline-color: var(--signal); }
+#account-sharing-dialog { max-width: min(420px, calc(100vw - 24px)); }
+#account-sharing-dialog h2, #account-sharing-dialog li { overflow-wrap: anywhere; }
+#account-sharing-dialog fieldset { display: grid; gap: .75rem; min-width: 0; }
+#account-sharing-dialog input, #account-sharing-dialog select { width: 100%; }
+#account-sharing-dialog input, #account-sharing-dialog select, #account-sharing-dialog button { min-height: 44px; }
+#account-sharing-dialog label { display: grid; gap: .25rem; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: 21px; font-weight: 700; letter-spacing: -.025em; }
 .mark { display: grid; place-items: center; background: var(--signal); color: var(--shell); border-radius: 6px; width: 30px; height: 30px; }
 .mark .icon { width: 21px; height: 21px; }

@@ -30,6 +30,7 @@ from importlib.resources import files
 TERMINAL = {'complete', 'failed', 'cancelled', 'interrupted'}
 _LOGGER = logging.getLogger(__name__)
 _FAILURE_COPY = {
+    'queue_full': 'Coda CAD occupata. Riprova.',
     'worker_start_failed': 'Impossibile avviare la generazione. Controlla il log del server e riprova.',
     'validation_failed': 'Verifica degli artefatti non riuscita. Controlla il log del job e riprova.',
     'backend_unavailable': 'Motore CAD non disponibile. Controlla l’installazione e riprova.',
@@ -87,7 +88,8 @@ class SourceUnavailable(PublicInputError): pass
 
 
 class BuildJobs:
-    def __init__(self, root=None):
+    def __init__(self, root=None, *, queue=None, owner=None):
+        self.queue, self.owner = queue, owner
         self.root = Path(root or output_root() / 'jobs').resolve()
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -225,6 +227,9 @@ class BuildJobs:
 
     def _status(self, folder):
         job = self._load(folder)
+        if job['status'] == 'queued' and self.queue and not job.get('worker_pid'):
+            if self.queue.contains(self.owner, (job['job_id'], job['attempt'])):
+                return job
         if job['status'] in {'queued', 'running', 'cancelling'}:
             # Worker holds this OS lock throughout its lifetime. This avoids
             # confusing an unrelated process with a reused PID for our worker.
@@ -252,11 +257,36 @@ class BuildJobs:
         # Save a recoverable state even if launching the worker itself fails.
         job.update(status='queued', worker_pid=None, error=None, result=None)
         self._save(folder, job)
+        if self.queue is None:
+            self._spawn(folder, job)
+        else:
+            key = (job['job_id'], job['attempt'])
+            if not self.queue.submit(self.owner, key, lambda: self._run_queued(folder, key[1])):
+                job.update(status='failed', error={'code': 'queue_full', 'message': _FAILURE_COPY['queue_full']})
+                self._save(folder, job)
+        return job
+
+    def _run_queued(self, folder, attempt):
+        try:
+            with self._lock():
+                job = self._load(folder)
+                if job['status'] != 'queued' or job.get('worker_pid') or job['attempt'] != attempt:
+                    return
+                worker = self._spawn(folder, job)
+            if worker is not None:
+                worker.wait()
+        except Exception as exc:
+            log_failure(_LOGGER, 'Queued CAD worker', exc)
+
+    def _spawn(self, folder, job):
+        worker = None
         try:
             # pytest and embedded callers may have selected this checkout via
             # sys.path without exporting PYTHONPATH. Keep the detached worker
             # on the same package while preserving any existing search paths.
             environment = os.environ.copy()
+            if self.queue and self.queue.path is not None:
+                environment['BIKECRAFT_CAD_LOCK'] = str(self.queue.path)
             package_parent = str(Path(__file__).resolve().parent.parent)
             existing = environment.get('PYTHONPATH')
             environment['PYTHONPATH'] = os.pathsep.join(filter(None, (package_parent, existing)))
@@ -264,13 +294,14 @@ class BuildJobs:
                 worker = subprocess.Popen([sys.executable, '-m', 'bikecraft.build_jobs', '_worker', str(self.root), job['job_id']],
                                           stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True,
                                           env=environment)
-            threading.Thread(target=worker.wait, daemon=True).start()
+            if self.queue is None:
+                threading.Thread(target=worker.wait, daemon=True).start()
             job['worker_pid'] = worker.pid
         except OSError as exc:
             log_failure(_LOGGER, "Start CAD worker", exc)
             job.update(status='failed', error={'code':'worker_start_failed','message':_FAILURE_COPY['worker_start_failed']})
         self._save(folder, job)
-        return job
+        return worker
 
     def _identity(self):
         try:
@@ -380,6 +411,11 @@ class BuildJobs:
             folder = self._folder(job_id); job = self._status(folder)
             if job['status'] in TERMINAL: return job
             (folder / 'cancel').touch()
+            if self.queue and job['status'] == 'queued' and job['worker_pid'] is None:
+                self.queue.discard(self.owner, (job['job_id'], job['attempt']))
+                job['status'] = 'cancelled'
+                self._save(folder, job)
+                return job
             job['status'] = 'cancelling'; self._save(folder, job)
             return job
 
@@ -512,4 +548,10 @@ if __name__ == '__main__' and len(sys.argv) == 4 and sys.argv[1] == '_worker':
     folder = jobs._folder(sys.argv[3])
     with (folder/'worker.lock').open('a+') as lock:
         file_lock.acquire(lock)
-        jobs.run_worker(sys.argv[3])
+        shared = os.environ.get('BIKECRAFT_CAD_LOCK')
+        if shared:
+            with Path(shared).open('a+b') as cad_lock:
+                file_lock.acquire(cad_lock)
+                jobs.run_worker(sys.argv[3])
+        else:
+            jobs.run_worker(sys.argv[3])

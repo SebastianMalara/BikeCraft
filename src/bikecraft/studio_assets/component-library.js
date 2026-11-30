@@ -395,7 +395,7 @@ function bindVendorReferences(reload) {
   return set;
 }
 
-export function bindComponentLibrary({currentDocument, request, applyDocument, download, reloadReferences}) {
+export function bindComponentLibrary({currentDocument, request, applyDocument, download, reloadReferences, sharedStorage}) {
   const byId = (id) => document.getElementById(id);
   const setReferences = bindVendorReferences(reloadReferences);
   const dialog = byId("component-library");
@@ -427,7 +427,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   let needsLoad = true;
   let savedLibraryLoaded = false;
   let storageReadable = true;
-  let savedText;
+  let savedText, sharedVersion;
+  let writable = !sharedStorage;
   let automaticCode = "";
 
   function status(message = "") {
@@ -614,6 +615,12 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
   }
 
   async function readSavedLibrary() {
+    if (sharedStorage) {
+      const stored = await sharedStorage();
+      sharedVersion = stored.version;
+      personal = stored.library?.presets ?? [];
+      return;
+    }
     try {
       savedText = localStorage.getItem(storageKey);
       if (savedText !== null) {
@@ -632,6 +639,13 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   async function saveCollection(next) {
     await validateMerged(next);
+    if (sharedStorage) {
+      if (!writable) return false;
+      const stored = await sharedStorage(collection(next), sharedVersion);
+      sharedVersion = stored.version;
+      personal = stored.library.presets;
+      return true;
+    }
     personal = next;
     const encoded = JSON.stringify(collection(next));
     try {
@@ -656,7 +670,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       family.replaceChildren(...catalog.families.map(({family: id, label}) =>
         families.has(id) ? localizedOption("library.family." + id, id) : new Option(label ?? id, id)));
     }
-    if (!savedLibraryLoaded) {
+    if (!savedLibraryLoaded || sharedStorage) {
       await readSavedLibrary();
       savedLibraryLoaded = true;
     }
@@ -839,6 +853,12 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
 
   return {
     dialog, setReferences,
+    setWritable(value) {
+      writable = value;
+      byId("library-save-details").hidden = !value;
+      byId("library-import").hidden = !value;
+      if (sharedStorage) byId("library-file-details").querySelector("p").hidden = true;
+    },
     async studyPresets(family) {
       await ensurePresets();
       return [...catalog.presets, ...personal].filter(preset => preset.family === family);

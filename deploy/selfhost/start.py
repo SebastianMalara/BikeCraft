@@ -52,6 +52,9 @@ def verify_package():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8769)
+    parser.add_argument('--multi-user', action='store_true',
+                        default=os.environ.get('BIKECRAFT_MULTI_USER') == '1')
+    parser.add_argument('--origin', help='Public HTTP(S) origin for multi-user mode')
     parser.add_argument('--install-only', action='store_true')
     args = parser.parse_args()
     raw, manifest = verify_package()
@@ -81,6 +84,10 @@ def main():
             print(python)
             return
         os.chdir(ROOT)
+        if args.multi_user:
+            origin = args.origin or env.get('BIKECRAFT_PUBLIC_ORIGIN', f'http://127.0.0.1:{args.port}')
+            os.execve(str(python), [str(python), '-I', '-m', 'bikecraft.selfhost', '--multi-user',
+                                    '--port', str(args.port), '--origin', origin], env)
         os.execve(str(python), [str(python), '-I', '-m', 'bikecraft.cli', 'studio', '--port', str(args.port)], env)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(f'BikeCraft setup failed (exit {exc.returncode}). Check the error above, '

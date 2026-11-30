@@ -608,7 +608,17 @@ def _main():
     p.add_argument('catalog_file', type=Path); p.add_argument('path', type=Path)
     p.add_argument('--source', action='append', nargs=2, metavar=('ID', 'FILE'), default=[])
     p.add_argument('--require-all-sources', action='store_true')
+    from . import multiuser_cli
+    multiuser_cli.add_commands(sub)
     args=parser.parse_args()
+    if args.command=='users':
+        multiuser_cli.run(args)
+        return
+    if args.command=='archive':
+        from .multiuser import MultiUserStore
+        if MultiUserStore().path.exists():
+            parser.error('Use multi-user Studio or the personal-token MCP bridge for projects.')
+
     if args.command.startswith('job-'):
         jobs=BuildJobs()
         if args.command=='job-start':

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BikeCraft Studio · Account</title>
+  <link rel="stylesheet" href="/multiuser.css">
+  <script type="module" src="/multiuser-page.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">BikeCraft Studio</p>
+      <label for="account-language" data-copy="language">Language</label>
+      <select id="account-language">
+        <option value="en" lang="en">English</option>
+        <option value="it" lang="it">Italiano</option>
+        <option value="de" lang="de">Deutsch</option>
+        <option value="es" lang="es">Español</option>
+        <option value="fr" lang="fr">Français</option>
+        <option value="pt" lang="pt-PT">Português (Portugal)</option>
+      </select>
+    </header>
+    <h1 data-copy="account">Account</h1>
+    <p id="account-status" role="status"></p>
+    <p id="account-error" role="alert" tabindex="-1" hidden></p>
+    <section id="signed-out" hidden>
+      <form data-action="login" method="post">
+        <label><span data-copy="username"></span><input name="username" required autocomplete="username" maxlength="32"></label>
+        <label><span data-copy="password"></span><input name="password" type="password" required autocomplete="current-password" maxlength="256"></label>
+        <button data-copy="signin"></button>
+      </form>
+      <details>
+        <summary data-copy="reset"></summary>
+        <form data-action="reset" method="post">
+          <label><span data-copy="resetCode"></span><input name="code" type="password" required autocomplete="off" spellcheck="false" pattern="[a-f0-9]{64}"></label>
+          <label><span data-copy="newPassword"></span><input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <button data-copy="reset"></button>
+        </form>
+      </details>
+    </section>
+    <section id="signed-in" hidden>
+      <p id="account-identity"></p>
+      <div class="actions">
+        <a id="open-studio" href="/" data-copy="studio"></a>
+        <form data-action="logout" method="post"><button data-copy="signout"></button></form>
+      </div>
+      <details>
+        <summary data-copy="changePassword"></summary>
+        <form data-action="password" method="post">
+          <label><span data-copy="currentPassword"></span><input name="current" type="password" required autocomplete="current-password" maxlength="256"></label>
+          <label><span data-copy="newPassword"></span><input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <button data-copy="changePassword"></button>
+        </form>
+      </details>
+      <details>
+        <summary data-copy="mcp"></summary>
+        <p data-copy="mcpHelp"></p>
+        <div class="actions">
+          <button type="button" id="token-generate" data-copy="generate"></button>
+          <button type="button" id="token-revoke" data-copy="revoke"></button>
+        </div>
+      </details>
+      <details id="account-admin" hidden>
+        <summary data-copy="manage"></summary>
+        <form data-action="create" method="post">
+          <label><span data-copy="username"></span><input name="username" required autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,31}"></label>
+          <label><span data-copy="newPassword"></span><input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <button data-copy="create"></button>
+        </form>
+        <ul id="account-users"></ul>
+      </details>
+    </section>
+    <details id="account-privacy">
+      <summary data-copy="privacy"></summary>
+      <p data-copy="privacyData"></p>
+      <p data-copy="privacyDuty"></p>
+    </details>
+  </main>
+  <dialog id="credential-dialog" aria-labelledby="credential-title">
+    <h2 id="credential-title" data-copy="generated"></h2>
+    <p data-copy="generatedHelp"></p>
+    <input id="credential-value" aria-labelledby="credential-title" readonly spellcheck="false" autocomplete="off">
+    <form method="dialog"><button data-copy="close"></button></form>
+  </dialog>
+</body>
+</html>
