@@ -1,16 +1,12 @@
 # Curare il catalogo componenti
 
-Il catalogo distribuito è piccolo e verificabile: 26 componenti, 48 tubi e 31 fonti. Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
+Il JSON versionabile è la fonte di verità, SQLite è una vista esportata per ricerca e query. Non conviene iniziare con uno scraping massivo di schede eterogenee.
 
 I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizione [vendor-components.md](specs/vendor-components.md) resta una snapshot alla base `0c99c97` (25 componenti, 32 tubi e 28 fonti) e non descrive lo stato corrente.
 
 | Voce | Conteggio |
 |---|---:|
 | Componenti | 26 |
-| Tubi | 48 |
-| Fonti | 31 |
-| Fonti con SHA-256 dichiarato | 14 |
-| Fonti senza SHA-256 | 17 |
 | Record di componente `dimensioned` | 22 |
 | Record di componente `metadata` | 2 |
 | Record di componente `exact_asset` | 1 |
@@ -21,9 +17,87 @@ Le famiglie presenti sono `brake_rotor` (5), `crankset` (3), `hub` (3), `bb_shel
 
 ## Scelte aggiunte in Studio
 
-**Tubi e costruzione** include 16 codici Dedacciai circolari a diametro esterno costante con tre sezioni di spessore e due transizioni quotate. Sono usate le quote dei disegni, da sinistra a destra; dove è indicata sul disegno, l'estremità verniciata è a destra. Per il verso opposto si usa il controllo di inversione esistente. La transizione lineare è un'ipotesi del generatore; i profili ovalizzati, rastremati, con manicotto o con più zone non sono rappresentati da questi record. Le voci tratte dall'edizione del 2017 non implicano disponibilità commerciale corrente. [Catalogo Dedacciai 2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf#page=3) · [Catalogo ZERO / ZERO UNO 2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf#page=4).
-
 **Progetto → Libreria parti** contiene 37 varianti SKU Ritchey, con lunghezza e interfacce nominali pubblicate, e 27 rotori Shimano/SRAM. Gli attacchi manubrio usano l'orientamento di montaggio a rialzo positivo; il controllo dell'accoppiamento esistente rifiuta diametri non corrispondenti. I rotori applicano solo diametro e spessore a un freno a disco già configurato: nessuna pista frenante, interfaccia mozzo o posizione pinza viene dedotta. La forma rimane un inviluppo di studio. [Ritchey WCS C220 84D](https://ritcheylogic.com/bike/stems/wcs-c220-84d-stem) · [C220 73D](https://ritcheylogic.com/bike/stems/wcs-c220-73d-stem) · [WCS Toyon](https://ritcheylogic.com/bike/stems/wcs-toyon-stem) · [Comp 4-Axis-44 84D](https://ritcheylogic.com/bike/stems/comp-4-axis-44-84d-stem).
+
+## Straight round tube stock
+
+**Tubes and construction** has a supplier, series, and code picker for the top
+and down tube assignments. Generic choices show dimensions in place of a
+manufacturer code. Each branded choice links to its catalogue edition and actual
+PDF page. An archive label identifies a superseded edition. Listed editions and
+historical documents both leave commercial availability unverified. Selecting
+stock runs the existing cut-length and margin calculation. The picker assigns
+stock geometry. Material, joining procedure, and suitability for a frame member
+remain design decisions.
+
+### Generic design values
+
+The generic series offers plain-wall and double-butted design values. The
+entries are unbranded, have no order codes, and represent no product for sale.
+The project persists a dimensional identifier under the existing `code` key.
+
+| Design use informing the size | Nominal outside diameter × stock length (mm) |
+|---|---|
+| Top tube | 25.4 × 600, 28.6 × 600 or 650, 31.7 × 600 or 650 |
+| Down tube and oversize stock | 35 × 650 or 750, 38 × 670 or 750, 44 × 660 |
+
+The 25.4 and 28.6 mm sizes occur in the Columbus, Dedacciai and Reynolds
+catalogues. The 31.7, 35 and 38 mm conventions follow Columbus and Dedacciai
+steel. Reynolds lists nearby 31.75, 34.9 and 38.1 mm outside diameters, which
+remain exact in its own records. The 44 mm option follows the oversize Columbus
+and Dedacciai stock. The 600–750 mm range follows the stock lengths of the
+corresponding top and down tube examples in the source table below.
+
+Plain walls are 0.8, 0.9 or 1.0 mm. The paired butted options use the same
+thickness at both ends and a 0.5, 0.6 or 0.7 mm middle, consistent with common
+published gauges. For example, Columbus Zona and Reynolds 853 publish
+0.8/0.5/0.8 and 0.9/0.6/0.9 mm profiles. Each generic butt uses an 80 mm end
+and a 40 mm transition. These zone lengths are nominal modelling choices.
+
+### Source coverage
+
+| Manufacturer document | PDF pages with records | Total rows | Added here |
+|---|---|---:|---:|
+| [Columbus Steel Catalogue 2021](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=13) | 13–14 | 32 | 0 |
+| [Dedacciai Steel Tubing, 01.2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf) | 3, 5–8 | 6 | 1 |
+| [Dedacciai ZERO / ZERO UNO, 03/2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf) | 4–5, 11–13 | 13 | 2 |
+| [Dedacciai K-19 Titanium, 01.2024](https://dedacciai.com/media/wysiwyg/download/Manuals/Manuale_tubi_titanio_min.pdf) | 3, 5–6 | 9 | 9 |
+| [Dedacciai AEGIS and FIRE Aluminum, 01/2017](https://dedacciai.com/media/wysiwyg/download/aluminum1.pdf) | 4, 6, 8, 12–14 | 17 | 17 |
+| [Reynolds Technology OEM Parts List, 2019](https://www.torchandfile.com/assets/images/PARTS%20LIST%202019.pdf) | 6, 8, 10–12, 14, 16, 18 | 99 | 99 |
+| BikeCraft nominal round tube design values | — | 20 | 20 |
+
+The Reynolds document is the manufacturer's list hosted by its former official
+US distributor. It contributes 6 × 525, 22 × 631, 6 × 725, 28 × 853, 9 × 853
+Pro Team, 9 × 921, and 19 × 953. The 2019 OEM list, 2021 Columbus edition and
+2017 Dedacciai steel edition are marked archived. Dedacciai still lists its
+steel 2025, titanium 2024 and aluminium 2017 catalogues on its downloads page.
+[Reynolds on its former distributor](https://www.reynoldstechnology.biz/newsletter-march-2021-torch-and-file-monthly/)
+· [Reynolds 2025 price list announcement](https://www.reynoldstechnology.biz/reynolds-newsletter-winter-24/)
+· [Columbus 2022 edition](https://www.columbustubi.com/wp-content/uploads/2021/09/Columbus-2022-Steel-Catalog-v3-web.pdf)
+· [Dedacciai downloads](https://dedacciai.com/downloads/tubes)
+
+Zones follow the source order. Reynolds specifies left to right on page 5.
+Dedacciai dimensions follow the drawings left to right, including when the
+painted end is shown at the right. The existing reverse option changes cut
+orientation. A single-butt profile has one constant segment on each side of its
+only transition. Some Dedacciai drawings dimension the total and every zone
+except one. That zone is the exact difference. The transition shape is the
+generator's existing linear assumption.
+
+The straight-stock picker excludes non-round, tapered, bent, externally
+butted, sleeved and over-three-wall-zone stock. A selectable metadata stub
+would imply it can supply the round profile and cut calculations. Headset
+stock, steerer tubes, fork blades and rear stays are outside these frame tube
+assignments. For example, the round Dedacciai dual-use MTAC286B326, MTAC317B526
+and MTAC350B726 need four constant wall zones. Reynolds DZB also needs four.
+Reynolds SS6110, SS6120, SS6310, BX5058, BX5048, BX5129 and CX5200, and
+Dedacciai MTO350U102 have published zone totals that differ from their stock
+lengths. The Dedacciai MTV317B506 drawing omits a wall at the last zone.
+These entries remain excluded pending dimensions that resolve the discrepancies.
+
+`tube_counts_by_source` describes every straight tube record in the JSON,
+including generic stock. Schema validation recomputes the counts from `tubes`
+whenever this field is supplied. Older schema v1 catalogues may omit it.
 
 ## Livelli di affidabilità
 

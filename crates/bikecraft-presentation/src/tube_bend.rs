@@ -34,9 +34,13 @@ fn catalog_profile(spec: &FrameSpec, id: &str, res: &Resources) -> CoreResult<Va
         }
         stations.push(json!({"s_mm":s,"kind":"round","width_mm":stock.od,"height_mm":stock.od,"wall_mm":wall,"corner_radius_mm":0.}));
     }
+    let source = match stock.source_page {
+        Some(page) => format!("{} · {} · p. {page}", stock.code, stock.source_id),
+        None => format!("{} · {}", stock.code, stock.source_id),
+    };
     Ok(
         json!({"stock_length_mm":stock.length,"trim_start_mm":assignment.trim_start,"roll_deg":0.,"reverse":assignment.reverse,
-      "source":format!("{} · {} · p. {}",stock.code,stock.source_id,stock.source_page),"stations":stations,"bends":[]}),
+      "source":source,"stations":stations,"bends":[]}),
     )
 }
 

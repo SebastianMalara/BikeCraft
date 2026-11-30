@@ -111,7 +111,7 @@ mod tests {
             thickness: [1., 1., 1.],
             lengths: [20., 10., 40., 10., 20.],
             source_id: "s".into(),
-            source_page: 1,
+            source_page: Some(1),
             transition_model: "linear_assumption".into(),
         };
         let p = trimmed_profile(&t, 50., 10., true).unwrap();
@@ -129,7 +129,7 @@ mod tests {
             thickness: [1., 0.5, 2.],
             lengths: [20., 10., 40., 10., 20.],
             source_id: "s".into(),
-            source_page: 1,
+            source_page: Some(1),
             transition_model: "linear_assumption".into(),
         };
         assert_eq!(
@@ -148,7 +148,7 @@ mod tests {
             thickness: [1., 1., 1.],
             lengths: [20., 10., 40., 10., 20.],
             source_id: "s".into(),
-            source_page: 1,
+            source_page: Some(1),
             transition_model: "linear_assumption".into(),
         };
         let resources = Resources {

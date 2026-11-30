@@ -1,13 +1,15 @@
+from collections import Counter
 import math
 import sqlite3
 import pytest
 from bikecraft.catalog import get_tube, trimmed_profile, tube_volume, search, load_catalog, export_sqlite
+from bikecraft.catalog_schema import Catalog
 from bikecraft.models import Tube
 
 
 def test_all_tubes_consistent_and_sourced():
     c=load_catalog(); sources={s['id'] for s in c['sources']}
-    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])==48
+    assert len({t['code'] for t in c['tubes']})==len(c['tubes'])
     for row in c['tubes']:
         t=Tube.model_validate(row)
         assert t.source_id in sources
@@ -15,6 +17,59 @@ def test_all_tubes_consistent_and_sourced():
     for row in c['components']:
         assert set(row['source_ids']) <= sources
         assert row['geometry_status'] in {'metadata_only','published_dimensions_only','published_geometry_only'}
+
+
+def test_tube_scope_counts_cover_every_source():
+    catalog = load_catalog()
+    actual = Counter(row['source_id'] for row in catalog['tubes'])
+    assert catalog['tube_counts_by_source'] == actual
+    assert actual == {
+        'columbus-2021': 32,
+        'dedacciai-steel-2025': 6,
+        'dedacciai-zero-2017': 13,
+        'tubes-133-dedacciai-aluminium-2017': 17,
+        'tubes-133-dedacciai-titanium-2024': 9,
+        'tubes-133-nominal-round': 20,
+        'tubes-133-reynolds-oem-2019': 99,
+    }
+    catalog['tube_counts_by_source'] = dict(actual, **{'columbus-2021': 31})
+    with pytest.raises(ValueError, match='Tube counts must match'):
+        Catalog.model_validate(catalog)
+    del catalog['tube_counts_by_source']
+    Catalog.model_validate(catalog)  # Earlier schema v1 catalogs have no structured counts.
+
+
+def test_supplier_provenance_and_generic_stock():
+    catalog = load_catalog()
+    sources = {source['id']: source for source in catalog['sources']}
+    for tube in catalog['tubes']:
+        source = sources[tube['source_id']]
+        if source['tube_supplier'] == 'generic':
+            assert not {'url', 'catalog_year', 'catalog_status'} & source.keys()
+            assert 'source_page' not in tube
+            assert tube['code'].startswith('nominal/')
+        else:
+            assert source['url'].startswith('https://')
+            assert source['catalog_year'] >= 2017
+            assert source['catalog_status'] in {'current', 'archived'}
+            assert len(source['sha256']) == 64
+            assert tube['source_page'] > 0
+
+    assert trimmed_profile(get_tube('nominal/28.6x0.9x650'), 500, 30) == [(0, .9), (500, .9)]
+    assert trimmed_profile(get_tube('nominal/28.6x0.9/0.6/0.9x650'), 130, 10) == [
+        (0, .9), (70, .9), (110, .6), (130, .6),
+    ]
+
+
+def test_reynolds_and_dedacciai_new_profiles():
+    reynolds = get_tube('CX2202')
+    assert (reynolds.family, reynolds.od, reynolds.length, reynolds.source_page) == ('853', 28.6, 635, 12)
+    assert trimmed_profile(reynolds, 220, 5) == [(0, .8), (120, .8), (195, .6), (220, .6)]
+    dedacciai = get_tube('MTO349T103')
+    assert (dedacciai.family, dedacciai.od, dedacciai.length, dedacciai.source_page) == ('K-19 Titanium', 34.9, 620, 3)
+    assert trimmed_profile(dedacciai, 200) == [(0, .9), (100, .9), (150, .7), (200, .7)]
+    with pytest.raises(ValueError, match='stock is too short'):
+        trimmed_profile(dedacciai, 600, 21)
 
 
 def test_known_cut_preserves_butting_stations():

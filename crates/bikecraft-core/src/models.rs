@@ -12,7 +12,8 @@ pub struct Tube {
     pub thickness: [f64; 3],
     pub lengths: [f64; 5],
     pub source_id: String,
-    pub source_page: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_page: Option<u32>,
     #[serde(default = "transition")]
     pub transition_model: String,
 }
@@ -25,7 +26,7 @@ impl Tube {
             || self.od <= 0.0
             || !self.length.is_finite()
             || self.length <= 0.0
-            || self.source_page == 0
+            || self.source_page == Some(0)
             || self.transition_model != "linear_assumption"
             || self
                 .thickness
