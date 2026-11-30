@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Studio imports bikegeocalc JSON exports and share links in both editions. Review the measurements and defaults before creating a new project. Share links are decoded locally. Self-hosted also supports the same import through CLI and MCP.
+
 ## 1.3.2
 
 - Saving: Save JSON keeps a safety copy of the saved revision in the browser until the next save, because a page cannot tell whether a blocked or cancelled download reached the disk. After a restart, or when you open an older project, Studio offers Restore the copy or Discard the copy; reopening the same revision or a newer file ends the offer. When the browser refuses to start the download, or allows no room for the copy, the changes stay unsaved and Studio offers Download again and Copy JSON.

@@ -113,7 +113,7 @@ pub(crate) struct FrontEnd {
     #[serde(skip_serializing_if = "is_zero")]
     hand_offset_z_mm: f64,
     drop_width_mm: f64,
-    drop_reach_mm: f64,
+    pub(crate) drop_reach_mm: f64,
     drop_depth_mm: f64,
     drop_flare_deg: f64,
     drop_tail_mm: f64,

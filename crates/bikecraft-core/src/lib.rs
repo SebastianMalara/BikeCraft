@@ -5,6 +5,7 @@ pub mod annotations;
 pub mod appearance;
 pub mod assembly;
 mod bakfiets;
+mod bikegeocalc;
 mod boss_access;
 mod brakes;
 mod cables;
@@ -131,6 +132,7 @@ impl Resources {
 
 pub const OPERATIONS: &[&str] = &[
     "project.new",
+    "import.bikegeocalc",
     "project.special_frame.catalog",
     "project.special_frame.apply",
     "project.special_frame.resolve",
@@ -249,6 +251,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
     let empty = json!({});
     let fields: &[&str] = match operation {
         "project.new" => &["preset", "name", "language"],
+        "import.bikegeocalc" => &["kind", "source"],
         "project.presets" | "project.special_frame.catalog" => &[],
         "project.special_frame.apply" => &[
             "document",
@@ -444,6 +447,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "project.longtail.apply" => longtail_project::apply(p, resources),
         "project.tandem" => tandem::study(p, resources),
         "project.power_unit" => power_unit::study(p, resources),
+        "import.bikegeocalc" => bikegeocalc::import(p, resources),
         "project.presets" => Ok(json!({"presets": projects::presets(resources)?})),
         "project.new" => {
             let preset = p.get("preset").unwrap_or(&Value::Null);

@@ -576,6 +576,10 @@ In **Importa → BikeCAD (.bcad)**, si sceglie il file e il preset per le quote 
 
 Le prove nel browser a 390 px coprono errore e recupero, apertura del dettaglio, cambio di preset, conferma e riapertura del progetto JSON. In Chrome a zoom reale 200% sono stati verificati selezione del formato, verifica del file e conferma da tastiera senza scorrimento orizzontale. Screen reader da verificare. [Mobile](../images/bcad-mobile.png) · [Zoom 200%](../images/bcad-zoom200.png) · [Contratto](bcad-import.md)
 
+## Bike Geometry Calculator import
+
+**Import from bikegeocalc**, next to **Open JSON**, opens a project import dialog. The primary controls choose a file or link, check the source, and confirm the candidate. The file input is initially active. Read, derived and default dimensions can be expanded during the review. A failed check leaves the source available for correction. Closing the review preserves the current project. See the [import contract](bikegeocalc-import.md).
+
 ## Studio di sgolatura
 
 In **Tubi e costruzione → Sgolature**, il comando **Studia una giunzione** apre il selettore. Il calcolo mostra profondità, contorni e istruzioni di scala. Il download si abilita quando il profilo è completo. Cambiando giunzione si azzera l’anteprima precedente. L’avviso di contatto sul bordo compare accanto al risultato. L’operazione non modifica il progetto.

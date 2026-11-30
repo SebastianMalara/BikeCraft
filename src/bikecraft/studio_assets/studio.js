@@ -3911,6 +3911,7 @@ function syncControls() {
   $("#open-bike-wizard").disabled = !canReplace;
   $("#open").disabled = !canReplace;
   $("#open-csv").disabled = !canReplace;
+  $("#open-bikegeocalc").disabled = !canReplace;
   $("#save").disabled = !ready;
   drawingTubes.sync();
   syncBuild(ready);
@@ -4001,7 +4002,7 @@ async function api(path, payload) {
 }
 
 function coreFailed(error, resume) {
-  const dialog = [newDialog, csvDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog]
+  const dialog = [newDialog, csvDialog, bikeGeoDialog, tubeEditor, massEditor, massSupport.dialog, buildOptions, buildDialog, componentLibrary.dialog, rearTriangle.dialog, frameAppearance.dialog, projectTemplates.dialog, projectArchive.dialog, uci.dialog, miterCnc.dialog, fit.dialog]
     .find((candidate) => candidate.open);
   if (dialog) dialog.close();
   if (!resume) {
@@ -5487,6 +5488,154 @@ csvAccept.addEventListener("click", async () => {
     for (const control of controls) control.disabled = false;
     csvForm.removeAttribute("aria-busy");
     if (csvDialog.open && csvError.hidden) csvAccept.focus();
+  }
+});
+
+const bikeGeoDialog = $("#bikegeocalc-dialog");
+const bikeGeoForm = $("#bikegeocalc-form");
+const bikeGeoByLink = $("#bikegeocalc-by-link");
+const bikeGeoFile = $("#bikegeocalc-file");
+const bikeGeoLink = $("#bikegeocalc-link");
+const bikeGeoReview = $("#bikegeocalc-review");
+const bikeGeoError = $("#bikegeocalc-error");
+const bikeGeoAccept = $("#accept-bikegeocalc");
+const bikeGeoLimit = 64_000;
+const bikeGeoEquipment = {
+  handlebar_clamp_diameter_mm: "front", stem_clamp_height_mm: "front",
+  upper_headset_stack_mm: "front", stem_angle_deg: "front", stem_length_mm: "front",
+  spacer_stack_mm: "front", saddle_length_mm: "seat", saddle_tilt_deg: "seat",
+  rail_to_top_mm: "seat", post_setback_mm: "seat", exposed_length_mm: "seat",
+  saddle_fore_aft_mm: "seat", crank_length_mm: "drive",
+};
+let bikeGeoCandidate;
+let bikeGeoBusy = false;
+
+function bikeGeoShowError(id) {
+  bindMessage(bikeGeoError, id);
+  bikeGeoError.hidden = !id;
+  if (id) bikeGeoError.focus();
+}
+
+function resetBikeGeoReview() {
+  bikeGeoCandidate = undefined;
+  bikeGeoReview.hidden = bikeGeoAccept.hidden = true;
+  bikeGeoShowError();
+}
+
+function syncBikeGeoSource() {
+  const fromFile = !bikeGeoByLink.checked;
+  $("#bikegeocalc-file-source").hidden = bikeGeoFile.disabled = !fromFile;
+  $("#bikegeocalc-link-source").hidden = bikeGeoLink.disabled = fromFile;
+}
+
+function setBikeGeoBusy(busy) {
+  bikeGeoBusy = busy;
+  bikeGeoForm.setAttribute("aria-busy", String(busy));
+  for (const id of ["bikegeocalc-controls", "preview-bikegeocalc", "cancel-bikegeocalc", "accept-bikegeocalc"]) {
+    $("#" + id).disabled = busy;
+  }
+}
+
+function bikeGeoRows(section, dimensions) {
+  const container = $("#" + section);
+  container.hidden = dimensions.length === 0;
+  container.open = false;
+  const list = container.querySelector("dl");
+  list.replaceChildren();
+  for (const {field, value, unit} of dimensions) {
+    const title = document.createElement("dt");
+    const family = bikeGeoEquipment[field];
+    const label = () => family ? text(`${family}.${field}`).replace(/ \(mm\)| \(°\)/g, "")
+      : fieldLabel(field) ?? text(`bikegeocalc.${field}`);
+    bindMessage(title, "diagram.label", () => ({label: label()}));
+    const dimension = document.createElement("dd");
+    bindMessage(dimension, "import.quantity", () => ({value: number(value, 2), unit: unit === "deg" ? "°" : unit ?? ""}));
+    list.append(title, dimension);
+  }
+}
+
+$("#open-bikegeocalc").addEventListener("click", () => {
+  bikeGeoForm.reset();
+  syncBikeGeoSource();
+  resetBikeGeoReview();
+  bikeGeoDialog.showModal();
+});
+bikeGeoDialog.addEventListener("cancel", event => {
+  if (bikeGeoBusy) event.preventDefault();
+});
+bikeGeoDialog.addEventListener("close", () => {
+  if (coreState === "unavailable") return;
+  bikeGeoForm.reset();
+  resetBikeGeoReview();
+});
+$("#cancel-bikegeocalc").addEventListener("click", () => bikeGeoDialog.close());
+bikeGeoForm.addEventListener("input", resetBikeGeoReview);
+bikeGeoForm.addEventListener("change", event => {
+  if (event.target.name === "bikegeocalc-kind") syncBikeGeoSource();
+});
+bikeGeoForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (bikeGeoBusy) return;
+  resetBikeGeoReview();
+  setBikeGeoBusy(true);
+  try {
+    const kind = bikeGeoByLink.checked ? "link" : "file";
+    const file = bikeGeoFile.files[0];
+    let source = bikeGeoLink.value;
+    if (kind === "file") {
+      if (file.size > bikeGeoLimit) return bikeGeoShowError("bikegeocalc.error.size");
+      try { source = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer()); }
+      catch { return bikeGeoShowError("bikegeocalc.error.file"); }
+    }
+    const result = await core.request(++revision, {operation: "import.bikegeocalc", payload: {kind, source}, resultOnly: true});
+    const {document, read, derived, assumed_fields, assumed_bsd_mm, shadow} = result;
+    const frame = document.frame ?? document;
+    $("#bikegeocalc-name").textContent = frame.geometry.name;
+    $("#bikegeocalc-shadow").hidden = !shadow;
+    bikeGeoRows("bikegeocalc-read", read);
+    bikeGeoRows("bikegeocalc-derived", derived);
+    bikeGeoRows("bikegeocalc-defaults", assumed_fields.filter(field => fieldLabel(field) &&
+      typeof frame.geometry[field] === "number").map(field => ({
+      field, value: frame.geometry[field], unit: angleFields.has(field) ? "deg" : "mm",
+    })));
+    bindMessage($("#bikegeocalc-default-rim"), "bikegeocalc.defaultRim", () => ({diameter: number(assumed_bsd_mm, 0)}));
+    $("#bikegeocalc-default-front").hidden = !document.front_end;
+    $("#bikegeocalc-default-seat").hidden = !document.seating;
+    $("#bikegeocalc-default-drive").hidden = !document.drivetrain;
+    $("#bikegeocalc-discard").hidden = !dirty;
+    bindMessage(bikeGeoAccept, dirty ? "import.discardApply" : "import.apply");
+    bikeGeoCandidate = document;
+    bikeGeoReview.hidden = bikeGeoAccept.hidden = false;
+    $("#bikegeocalc-review-title").focus();
+  } catch (error) {
+    if (error instanceof CoreUnavailableError) {
+      coreFailed(error, () => {
+        if (!bikeGeoDialog.open) bikeGeoDialog.showModal();
+        bikeGeoForm.requestSubmit();
+      });
+    } else {
+      const copy = {
+        bikegeocalc_file: "bikegeocalc.error.file", bikegeocalc_link: "bikegeocalc.error.link",
+        bikegeocalc_no_state: "bikegeocalc.error.noState", bikegeocalc_size: "bikegeocalc.error.size",
+      };
+      bikeGeoShowError(copy[error.details?.[0]?.code] ?? "bikegeocalc.error.geometry");
+    }
+  } finally {
+    setBikeGeoBusy(false);
+  }
+});
+bikeGeoAccept.addEventListener("click", async () => {
+  if (!bikeGeoCandidate || bikeGeoBusy || replacing) return;
+  const document = bikeGeoCandidate;
+  setBikeGeoBusy(true);
+  try {
+    await replaceProject((view, ticket) => core.request(ticket, {payload: {document}, view}), {
+      unsaved: true, message: {id: "bikegeocalc.imported"},
+      projectView: viewForProject(renderedView, document), dialog: bikeGeoDialog,
+      reportError: () => bikeGeoShowError("bikegeocalc.error.geometry"),
+    });
+  } finally {
+    setBikeGeoBusy(false);
   }
 });
 

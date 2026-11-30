@@ -48,6 +48,13 @@ def main():
     def add(label, operation, payload):
         requests.append({'label': label, 'request': {'contract_version': 1, 'operation': operation,
                                                       'payload': payload, 'request_id': label}})
+    bikegeocalc = ROOT / 'tests/fixtures/bikegeocalc'
+    for bike in ('road', 'gravel', 'touring'):
+        for kind, extension in [('file', 'json'), ('link', 'url')]:
+            add(f'bikegeocalc-{bike}-{kind}', 'import.bikegeocalc', {
+                'kind': kind, 'source': (bikegeocalc / f'{bike}.{extension}').read_text(encoding='utf-8'),
+            })
+    add('bikegeocalc-no-state', 'import.bikegeocalc', {'kind': 'link', 'source': 'https://www.bikegeocalc.com/'})
     from bikecraft.special_frames import CATALOG as SPECIAL_CATALOG
     special_documents = {}
     for model in ('road', 'gravel'):
@@ -1753,6 +1760,9 @@ def main():
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
                 raise RuntimeError('Unexpected longtail edit result: ' + case['label'])
+        elif case['request']['operation'] == 'import.bikegeocalc':
+            if response['ok'] != (case['label'] != 'bikegeocalc-no-state'):
+                raise RuntimeError('Unexpected bikegeocalc import result: ' + str(response))
         elif case['request']['operation'] == 'component.catalog_apply':
             if response['ok'] != (case['label'] == 'catalog-component-stem-apply'):
                 raise RuntimeError('Unexpected component catalog result: ' + case['label'])
