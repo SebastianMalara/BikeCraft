@@ -1,11 +1,8 @@
-//! Pre-bent catalogue stays (issue #135).
+//! Pre-bent catalogue stays (issues #135 and #165).
 //!
-//! The document keeps a snapshot of the printed shape: bend vertices measured
-//! from the tapered tip parallel to the tip straight, radii, deflections and turn
-//! directions in one plane. The shape is locked. Only the tip cut (a rigid slide
-//! of the shape along the stay) and the roll of the bend plane about the chord are
-//! free. The fit produces ordinary vertex bends, so drawings, miters, mass and CAD
-//! use the existing stay path. The Python reference mirrors this module.
+//! A project snapshots either the Columbus tip-relative deflections or the
+//! source stations and headings of a stay measured in the pair datum. Both
+//! become ordinary 3D vertex bends for drawing, workshop reports and CAD.
 use crate::rear_triangle::Bend;
 use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
@@ -41,8 +38,11 @@ fn unit(a: P) -> CoreResult<P> {
     }
     Ok(mul(a, 1. / n))
 }
-fn dist2(a: Q, b: Q) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
+fn norm(a: P) -> f64 {
+    dot(a, a).sqrt()
+}
+fn transverse(axis: P, direction: P) -> CoreResult<P> {
+    unit(sub(direction, mul(axis, dot(direction, axis))))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -56,13 +56,49 @@ pub struct CatalogBend {
     pub angle_label: Option<String>,
 }
 
+/// Absolute headings in the two drawing views, ordered tip to joint. A
+/// positive heading points outwards in plan or upwards in elevation.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PairAxis {
+    pub headings_deg: Vec<Q>,
+    pub bends: Vec<PairBend>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<PairLayout>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PairBend {
+    pub station_mm: f64,
+    pub radius_mm: f64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub along_tip: bool,
+}
+
+/// The drawing gives horizontal stations and the closed pair's span and gap,
+/// with headings measured relative to an inclined middle straight.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PairLayout {
+    pub span_mm: f64,
+    pub tip_gap_mm: f64,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogTube {
     pub code: String,
     pub source: String,
-    pub stock_length_mm: f64,
+    pub stock_length_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bends: Vec<CatalogBend>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_axis: Option<PairAxis>,
     /// Material removed at the tapered tip, which sits at the dropout end.
     #[serde(default)]
     pub tip_cut_mm: f64,
@@ -77,10 +113,10 @@ impl CatalogTube {
         if self.code.trim().is_empty() || self.code.len() > 40 || self.source.len() > 160 {
             return bad("Invalid catalogue stay code or source");
         }
-        if !self.stock_length_mm.is_finite()
-            || self.stock_length_mm <= 0.
-            || self.stock_length_mm > 2000.
-            || self.bends.is_empty()
+        if self
+            .stock_length_mm
+            .is_some_and(|s| !s.is_finite() || s <= 0. || s > 2000.)
+            || self.bends.is_empty() == self.pair_axis.is_none()
             || self.bends.len() > 3
         {
             return bad("Invalid catalogue stay stock");
@@ -89,7 +125,7 @@ impl CatalogTube {
         for b in &self.bends {
             if !b.from_tip_mm.is_finite()
                 || b.from_tip_mm <= last
-                || b.from_tip_mm >= self.stock_length_mm
+                || self.stock_length_mm.is_some_and(|s| b.from_tip_mm >= s)
                 || !b.radius_mm.is_finite()
                 || b.radius_mm <= 0.
                 || b.radius_mm > 2000.
@@ -105,92 +141,213 @@ impl CatalogTube {
         }
         if !self.tip_cut_mm.is_finite()
             || self.tip_cut_mm < -500.
-            || self.tip_cut_mm > self.stock_length_mm
+            || self
+                .stock_length_mm
+                .map_or(self.tip_cut_mm != 0., |s| self.tip_cut_mm > s)
             || !self.plane_deg.is_finite()
             || self.plane_deg.abs() > 180.
         {
             return bad("Invalid catalogue stay cut or bend plane");
         }
+        if let Some(pair) = &self.pair_axis {
+            pair.validate()?;
+        }
         Ok(())
     }
     fn label(&self, i: usize) -> String {
-        self.bends[i]
-            .angle_label
-            .clone()
+        self.bends
+            .get(i)
+            .and_then(|b| b.angle_label.clone())
             .unwrap_or_else(|| format!("{}", i + 1))
     }
 }
 
-/// The printed shape in its own plane: tip at the origin, tip straight along +x.
+impl PairAxis {
+    fn validate(&self) -> CoreResult<()> {
+        let last = self.bends.last().map_or(0., |b| b.station_mm);
+        if !(1..=3).contains(&self.bends.len())
+            || self.headings_deg.len() != self.bends.len() + 1
+            || self
+                .headings_deg
+                .iter()
+                .flatten()
+                .any(|a| !a.is_finite() || a.abs() >= 75.)
+            || self.bends.iter().enumerate().any(|(i, b)| {
+                !b.station_mm.is_finite()
+                    || b.station_mm <= 0.
+                    || b.station_mm > 2000.
+                    || !b.radius_mm.is_finite()
+                    || b.radius_mm <= 0.
+                    || b.radius_mm > 2000.
+                    || (i != 0 && b.along_tip)
+            })
+            || self
+                .bends
+                .windows(2)
+                .any(|w| w[0].station_mm >= w[1].station_mm)
+            || self.layout.as_ref().is_some_and(|l| {
+                self.bends.len() != 2
+                    || !self.bends[0].along_tip
+                    || self
+                        .headings_deg
+                        .iter()
+                        .any(|h| h[1] != 0. || h[0].abs() >= 30.)
+                    || !l.span_mm.is_finite()
+                    || l.span_mm <= last
+                    || l.span_mm > 2000.
+                    || !l.tip_gap_mm.is_finite()
+                    || l.tip_gap_mm <= 0.
+                    || l.tip_gap_mm > 2000.
+            })
+        {
+            return Err(CoreError::validation(
+                "Invalid pair-axis catalogue stay dimensions",
+            ));
+        }
+        Ok(())
+    }
+
+    fn datum_angle(&self) -> CoreResult<f64> {
+        let Some(layout) = &self.layout else {
+            return Ok(0.);
+        };
+        let [tip, middle, exit] = [0, 1, 2].map(|i| self.headings_deg[i][0].to_radians());
+        let first = self.bends[0].station_mm;
+        let second = self.bends[1].station_mm;
+        // In the lower half of the plan the tip starts half the gap outboard.
+        // Add the three signed transverse runs until the far end reaches y=0.
+        let residual = |offset: f64| {
+            let (sin, cos) = (tip + offset).sin_cos();
+            layout.tip_gap_mm / 2.
+                + first * sin
+                + (second - first * cos) * (middle + offset).tan()
+                + (layout.span_mm - second) * (exit + offset).tan()
+        };
+        // All sections advance along x over this bracket. The residual is
+        // strictly increasing: the first two terms involving `first` combine
+        // to first*sin(tip-middle)/cos(middle+offset).
+        let (mut lo, mut hi) = (-45f64.to_radians(), 45f64.to_radians());
+        if residual(lo) > 0. || residual(hi) < 0. {
+            return Err(CoreError::validation(
+                "Catalogue stay pair dimensions do not close",
+            ));
+        }
+        for _ in 0..60 {
+            let mid = (lo + hi) / 2.;
+            if residual(mid) < 0. {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Ok((lo + hi) / 2.)
+    }
+}
+
+/// The unmounted shape, with the printed tip at the origin.
 struct Shape {
-    vertices: Vec<Q>,
-    exit: Q,
+    vertices: Vec<P>,
+    radii: Vec<f64>,
+    tip: P,
+    exit: P,
     tangents: Vec<f64>,
     arc_saving: f64,
 }
 
 fn shape(tube: &CatalogTube) -> CoreResult<Shape> {
-    let n = tube.bends.len();
-    let angles: Vec<f64> = tube
-        .bends
-        .iter()
-        .map(|b| b.angle_deg.to_radians())
-        .collect();
-    let mut heading = 0.;
-    let mut vertices = vec![[tube.bends[0].from_tip_mm, 0.]];
-    for k in 1..n {
-        heading += f64::from(tube.bends[k - 1].turn) * angles[k - 1];
-        let c = heading.cos();
-        if c < 0.2 {
+    let (stations, radii, directions): (Vec<_>, Vec<_>, Vec<_>) =
+        if let Some(pair) = &tube.pair_axis {
+            let datum = pair.datum_angle()?;
+            let directions: Vec<P> = pair
+                .headings_deg
+                .iter()
+                .map(|[plan, side]| {
+                    // Top and side headings are projections, not Euler rotations.
+                    unit([
+                        1.,
+                        (plan.to_radians() + datum).tan(),
+                        side.to_radians().tan(),
+                    ])
+                })
+                .collect::<CoreResult<_>>()?;
+            let stations = pair
+                .bends
+                .iter()
+                .map(|b| b.station_mm * if b.along_tip { directions[0][0] } else { 1. })
+                .collect();
+            (
+                stations,
+                pair.bends.iter().map(|b| b.radius_mm).collect(),
+                directions,
+            )
+        } else {
+            let mut heading: f64 = 0.;
+            let mut directions = vec![[1., 0., 0.]];
+            for b in &tube.bends {
+                heading += f64::from(b.turn) * b.angle_deg.to_radians();
+                directions.push([heading.cos(), heading.sin(), 0.]);
+            }
+            (
+                tube.bends.iter().map(|b| b.from_tip_mm).collect(),
+                tube.bends.iter().map(|b| b.radius_mm).collect(),
+                directions,
+            )
+        };
+    let mut origin = [0.; 3];
+    let mut vertices = Vec::new();
+    for (&station, &direction) in stations.iter().zip(&directions) {
+        if direction[0] < 0.2 || station <= origin[0] {
             return Err(CoreError::validation("Catalogue stay bends turn too far"));
         }
-        let run = (tube.bends[k].from_tip_mm - tube.bends[k - 1].from_tip_mm) / c;
-        let last = vertices[k - 1];
-        vertices.push([last[0] + run * heading.cos(), last[1] + run * heading.sin()]);
+        origin = add(origin, mul(direction, (station - origin[0]) / direction[0]));
+        vertices.push(origin);
     }
-    heading += f64::from(tube.bends[n - 1].turn) * angles[n - 1];
-    let tangents: Vec<f64> = tube
-        .bends
-        .iter()
-        .zip(&angles)
-        .map(|(b, a)| b.radius_mm * (a / 2.).tan())
-        .collect();
-    for k in 1..n {
-        if dist2(vertices[k], vertices[k - 1]) <= tangents[k] + tangents[k - 1] + 1e-7 {
+    let mut tangents = Vec::new();
+    let mut arc_saving = 0.;
+    for (i, &radius) in radii.iter().enumerate() {
+        let (a, b) = (directions[i], directions[i + 1]);
+        let angle = norm(cross(a, b)).atan2(dot(a, b));
+        if !(1e-8..std::f64::consts::FRAC_PI_2).contains(&angle) && tube.pair_axis.is_some() {
+            return Err(CoreError::validation(
+                "Invalid pair-axis catalogue stay turn",
+            ));
+        }
+        let angle = tube
+            .bends
+            .get(i)
+            .map_or(angle, |b| b.angle_deg.to_radians());
+        let tangent = radius * (angle / 2.).tan();
+        if i > 0 && norm(sub(vertices[i], vertices[i - 1])) <= tangent + tangents[i - 1] + 1e-7 {
             return Err(CoreError::validation("Catalogue stay bends overlap"));
         }
+        tangents.push(tangent);
+        arc_saving += 2. * tangent - radius * angle;
     }
-    let arc_saving = tube
-        .bends
-        .iter()
-        .zip(&angles)
-        .zip(&tangents)
-        .map(|((b, a), t)| 2. * t - b.radius_mm * a)
-        .sum();
     Ok(Shape {
         vertices,
-        exit: [heading.cos(), heading.sin()],
+        radii,
+        tip: directions[0],
+        exit: *directions.last().unwrap(),
         tangents,
         arc_saving,
     })
 }
 
 #[derive(Clone, Copy)]
-struct Planar {
+struct Closure {
     far_run: f64,
     tip_straight: f64,
     far_straight: f64,
     used: f64,
-    far_cut: f64,
+    far_cut: Option<f64>,
 }
 
-/// Place the tip end at `cut` on the tip axis and close the far straight on a
-/// circle of radius `chord` around it: the free far run follows in closed form.
-fn planar(s: &Shape, tube: &CatalogTube, cut: f64, chord: f64) -> Option<Planar> {
+/// Close the free far straight on the sphere of radius `chord` around the tip.
+fn close(s: &Shape, tube: &CatalogTube, cut: f64, chord: f64) -> Option<Closure> {
     let last = *s.vertices.last().unwrap();
-    let a = [last[0] - cut, last[1]];
-    let b = a[0] * s.exit[0] + a[1] * s.exit[1];
-    let disc = b * b - (a[0] * a[0] + a[1] * a[1]) + chord * chord;
+    let a = sub(last, mul(s.tip, cut));
+    let b = dot(a, s.exit);
+    let disc = b * b - dot(a, a) + chord * chord;
     if !disc.is_finite() || disc < 0. {
         return None;
     }
@@ -198,38 +355,39 @@ fn planar(s: &Shape, tube: &CatalogTube, cut: f64, chord: f64) -> Option<Planar>
     if far_run <= 0. {
         return None;
     }
-    let first = tube.bends[0].from_tip_mm - cut;
-    let inner: f64 = s.vertices.windows(2).map(|w| dist2(w[0], w[1])).sum();
+    let first = norm(s.vertices[0]) - cut;
+    let inner: f64 = s.vertices.windows(2).map(|w| norm(sub(w[0], w[1]))).sum();
     let used = first + inner + far_run - s.arc_saving;
-    Some(Planar {
+    Some(Closure {
         far_run,
         tip_straight: first - s.tangents[0],
         far_straight: far_run - s.tangents.last().unwrap(),
         used,
-        far_cut: tube.stock_length_mm - cut - used,
+        far_cut: tube.stock_length_mm.map(|stock| stock - cut - used),
     })
 }
 
-fn geometric(p: &Option<Planar>) -> bool {
+fn geometric(p: &Option<Closure>) -> bool {
     p.is_some_and(|p| p.tip_straight > 1e-6 && p.far_straight > 1e-6)
 }
-fn stock(p: &Option<Planar>, cut: f64) -> bool {
-    geometric(p) && p.is_some_and(|p| cut >= 0. && p.far_cut >= 0.)
+fn stock(p: &Option<Closure>, cut: f64) -> bool {
+    geometric(p) && p.is_some_and(|p| cut >= 0. && p.far_cut.is_some_and(|far| far >= 0.))
 }
 
 /// Contiguous tip-cut interval satisfying `ok`, scanned on a fixed grid and
 /// refined by bisection. Both engines use the same grid and iteration count.
 fn interval(s: &Shape, tube: &CatalogTube, chord: f64, use_stock: bool) -> Option<[f64; 2]> {
+    let stock_length = tube.stock_length_mm?;
     let ok = |cut: f64| {
-        let p = planar(s, tube, cut, chord);
+        let p = close(s, tube, cut, chord);
         if use_stock {
             stock(&p, cut)
         } else {
             geometric(&p)
         }
     };
-    let lo = -tube.stock_length_mm;
-    let hi = tube.bends[0].from_tip_mm;
+    let lo = -stock_length;
+    let hi = norm(s.vertices[0]);
     let steps = 600;
     let at = |i: usize| lo + (hi - lo) * i as f64 / steps as f64;
     let mut first = None;
@@ -274,26 +432,26 @@ fn interval(s: &Shape, tube: &CatalogTube, chord: f64, use_stock: bool) -> Optio
 pub struct Fit {
     pub bends: Vec<Bend>,
     tube: CatalogTube,
-    planar: Planar,
+    closure: Closure,
     geometric_range: Option<[f64; 2]>,
     stock_range: Option<[f64; 2]>,
 }
 
 impl Fit {
     pub fn report(&self) -> Value {
-        let p = &self.planar;
+        let p = &self.closure;
         let mut issues = vec![];
         if self.tube.tip_cut_mm < 0. {
             issues.push(json!({"code":"stock_short_tip","amount_mm":-self.tube.tip_cut_mm}));
         }
-        if p.far_cut < 0. {
-            issues.push(json!({"code":"stock_short_far","amount_mm":-p.far_cut}));
+        if let Some(far) = p.far_cut.filter(|far| *far < 0.) {
+            issues.push(json!({"code":"stock_short_far","amount_mm":-far}));
         }
-        json!({
+        let mut report = json!({
             "code": self.tube.code,
             "source": self.tube.source,
             "stock_length_mm": self.tube.stock_length_mm,
-            "tip_cut_mm": self.tube.tip_cut_mm,
+            "tip_cut_mm": self.tube.stock_length_mm.map(|_| self.tube.tip_cut_mm),
             "far_cut_mm": p.far_cut,
             "plane_deg": self.tube.plane_deg,
             "used_length_mm": p.used,
@@ -304,7 +462,11 @@ impl Fit {
             "tip_cut_range_mm": self.geometric_range,
             "stock_range_mm": self.stock_range,
             "issues": issues,
-        })
+        });
+        if self.tube.pair_axis.is_some() {
+            report["angle_reference"] = json!("pair_axis");
+        }
+        report
     }
 }
 
@@ -327,39 +489,49 @@ pub fn fit(tube: &CatalogTube, start: P, end: P, side: f64) -> CoreResult<Fit> {
     let chord_vec = sub(start, end);
     let chord = dot(chord_vec, chord_vec).sqrt();
     let cut = tube.tip_cut_mm;
-    let p = planar(&s, tube, cut, chord)
+    let p = close(&s, tube, cut, chord)
         .ok_or_else(|| CoreError::geometry("The catalogue stay shape cannot span this stay"))?;
     if p.tip_straight <= 1e-6 {
+        if tube.stock_length_mm.is_none() {
+            return Err(CoreError::geometry(
+                "The catalogue stay's first bend reaches the dropout end",
+            ));
+        }
         return Err(CoreError::geometry(format!(
             "The dropout-end cut falls inside catalogue bend {}",
             tube.label(0)
         )));
     }
     if p.far_straight <= 1e-6 {
+        if tube.stock_length_mm.is_none() {
+            return Err(CoreError::geometry(
+                "The catalogue stay's last bend reaches the joint end",
+            ));
+        }
         return Err(CoreError::geometry(format!(
             "The far-end cut falls inside catalogue bend {}",
-            tube.label(tube.bends.len() - 1)
+            tube.label(s.vertices.len() - 1)
         )));
     }
     let e1 = unit(chord_vec)?;
-    let out = [0., side, 0.];
-    let lateral = unit(sub(out, mul(e1, dot(out, e1))))?;
+    let lateral = transverse(e1, [0., side, 0.])?;
     let upward = mul(cross(e1, lateral), side);
     let roll = tube.plane_deg.to_radians();
     let e2 = add(mul(lateral, roll.cos()), mul(upward, roll.sin()));
-    let last = *s.vertices.last().unwrap();
-    let far = [
-        last[0] + p.far_run * s.exit[0],
-        last[1] + p.far_run * s.exit[1],
-    ];
-    let w = [far[0] - cut, far[1]];
-    let wn = w[0].hypot(w[1]);
-    let w = [w[0] / wn, w[1] / wn];
-    let place = |q: Q| {
-        let d = [q[0] - cut, q[1]];
+    let e3 = mul(cross(e1, e2), side);
+    let tip = mul(s.tip, cut);
+    let far = add(*s.vertices.last().unwrap(), mul(s.exit, p.far_run));
+    let local_chord = unit(sub(far, tip))?;
+    let local_lateral = transverse(local_chord, [0., 1., 0.])?;
+    let local_up = cross(local_chord, local_lateral);
+    let place = |q: P| {
+        let d = sub(q, tip);
         add(
-            add(end, mul(e1, d[0] * w[0] + d[1] * w[1])),
-            mul(e2, -d[0] * w[1] + d[1] * w[0]),
+            add(
+                add(end, mul(e1, dot(d, local_chord))),
+                mul(e2, dot(d, local_lateral)),
+            ),
+            mul(e3, dot(d, local_up)),
         )
     };
     let span = end[0] - start[0];
@@ -369,7 +541,7 @@ pub fn fit(tube: &CatalogTube, start: P, end: P, side: f64) -> CoreResult<Fit> {
         ));
     }
     let mut bends = vec![];
-    for k in (0..tube.bends.len()).rev() {
+    for k in (0..s.vertices.len()).rev() {
         let point = place(s.vertices[k]);
         let fraction = (point[0] - start[0]) / span;
         let base = add(start, mul(sub(end, start), fraction));
@@ -377,7 +549,7 @@ pub fn fit(tube: &CatalogTube, start: P, end: P, side: f64) -> CoreResult<Fit> {
             fraction,
             offset_y_mm: point[1] - base[1],
             offset_z_mm: point[2] - base[2],
-            radius_mm: tube.bends[k].radius_mm,
+            radius_mm: s.radii[k],
         });
     }
     let fits = bends.iter().all(|b| {
@@ -394,7 +566,7 @@ pub fn fit(tube: &CatalogTube, start: P, end: P, side: f64) -> CoreResult<Fit> {
     Ok(Fit {
         bends,
         tube: tube.clone(),
-        planar: p,
+        closure: p,
         geometric_range: interval(&s, tube, chord, false),
         stock_range: interval(&s, tube, chord, true),
     })
@@ -492,7 +664,8 @@ mod tests {
         CatalogTube {
             code: "ZON615560133".into(),
             source: "columbus-2021 p. 29".into(),
-            stock_length_mm: 560.,
+            stock_length_mm: Some(560.),
+            pair_axis: None,
             bends: vec![
                 CatalogBend {
                     from_tip_mm: 220.,
@@ -511,6 +684,56 @@ mod tests {
             ],
             tip_cut_mm: cut,
             plane_deg: 0.,
+        }
+    }
+
+    #[test]
+    fn converts_dedacciai_headings_and_station_projections() {
+        let t: CatalogTube = serde_json::from_value(json!({
+            "code":"MPV160B208", "source":"dedacciai-steel-2025 p. 14",
+            "pair_axis":{"headings_deg":[[-8., 0.],[0., 0.],[-21., 0.]],
+                         "bends":[{"station_mm":220.,"radius_mm":220.},
+                                  {"station_mm":370.,"radius_mm":150.}]}
+        }))
+        .unwrap();
+        let s = shape(&t).unwrap();
+        // Both outer straights point inboard. Their deflections from the
+        // middle straight are +8° and -21°, not a combined 29° turn.
+        let y = -220. * 8f64.to_radians().tan();
+        for (v, expected_x) in s.vertices.iter().zip([220., 370.]) {
+            assert!(norm(sub(*v, [expected_x, y, 0.])) < 1e-10);
+        }
+        assert!((s.tangents[0] - 220. * 4f64.to_radians().tan()).abs() < 1e-10);
+        assert!((s.tangents[1] - 150. * 10.5f64.to_radians().tan()).abs() < 1e-10);
+    }
+
+    #[test]
+    fn headings_in_two_projections_define_true_3d_deflections() {
+        let t: CatalogTube = serde_json::from_value(json!({
+            "code":"test only", "source":"Analytic two-plane fixture",
+            "pair_axis":{"headings_deg":[[0., 0.],[30., 0.],[30., 45.]],
+                         "bends":[{"station_mm":100.,"radius_mm":60.},
+                                  {"station_mm":220.,"radius_mm":50.}]}
+        }))
+        .unwrap();
+        let s = shape(&t).unwrap();
+        // The middle tangent is proportional to (1, 1/√3, 0); the exit
+        // tangent adds a z component of 1. Its turn is atan(√3/2).
+        let angle = (3f64.sqrt() / 2.).atan();
+        assert!(norm(sub(s.vertices[1], [220., 120. / 3f64.sqrt(), 0.])) < 1e-10);
+        assert!((s.tangents[0] - 60. * 15f64.to_radians().tan()).abs() < 1e-10);
+        assert!((s.tangents[1] - 50. * (angle / 2.).tan()).abs() < 1e-10);
+        let fitted = fit(&t, [0., 30., 65.], [-420., 66., 0.], 1.)
+            .unwrap()
+            .report();
+        for key in [
+            "tip_cut_mm",
+            "far_cut_mm",
+            "stock_length_mm",
+            "tip_cut_range_mm",
+            "stock_range_mm",
+        ] {
+            assert!(fitted[key].is_null());
         }
     }
 
