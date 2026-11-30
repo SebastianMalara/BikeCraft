@@ -249,6 +249,29 @@ def test_revision_notes_and_changes_stay_within_the_caller_projects(workspace):
     alice.post('archive/save', {'document': document, 'note': 'line\nbreak'}, status=422)
 
 
+def test_repeated_private_saves_keep_one_original(workspace):
+    """Apply a use variant, undo, apply another: Studio archives the same original
+    twice without a revision. The caller's identical private revision is reused;
+    a project another user shares never counts as a duplicate."""
+    _, _, _, alice, bob, document = workspace
+    first = alice.post('archive/save', {'document': document})
+    assert first['created'] is True
+    variant = copy.deepcopy(document)
+    variant.get('frame', variant)['geometry']['name'] = 'Alice gravel variant'
+    alice.post('archive/save', {'document': variant})
+    again = alice.post('archive/save', {'document': document, 'note': 'second apply'})
+    assert again['created'] is False and again['entry']['revision'] == first['entry']['revision']
+    assert again['entry']['note'] is None
+    originals = [row for row in alice.post('archive/list', {})['entries'] if row['revision'] == first['entry']['revision']]
+    assert len(alice.post('archive/list', {'query': 'Alice project'})['entries']) == 1 and len(originals) == 1
+    alice.post('archive/sharing', {'revision': first['entry']['revision'], 'username': 'bob', 'role': 'edit'})
+    copied = bob.post('archive/save', {'document': document})
+    assert copied['created'] is True and copied['entry']['role'] == 'owner'
+    assert copied['entry']['project_id'] != first['entry']['project_id']
+    # Bob's next identical private save reuses his own copy.
+    assert bob.post('archive/save', {'document': document})['entry']['revision'] == copied['entry']['revision']
+
+
 def test_profile_and_library_are_authorized(workspace):
     _, _, _, alice, bob, _ = workspace
     profile = {'body_measurements': {'height_mm': 1700, 'protocol':'bikecraft-body-v1', 'provenance':'self_measured'}}

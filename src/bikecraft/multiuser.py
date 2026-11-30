@@ -460,6 +460,15 @@ class UserArchive:
         with self.store.database(write=True) as db:
             self.store._active(db, self.actor)
             if revision is None:
+                # Like the single-user archive, saving a document the caller already keeps
+                # in one of their own projects returns that revision (note included).
+                # Projects shared by other users never count.
+                existing = db.execute(
+                    'SELECT r.id FROM revisions r JOIN projects p ON p.id=r.project_id '
+                    'WHERE p.owner=? AND r.digest=? ORDER BY r.sequence DESC LIMIT 1',
+                    (self.actor.id, digest)).fetchone()
+                if existing is not None:
+                    return {'entry': _entry(self._read(db, existing['id'])), 'created': False}
                 project = secrets.token_hex(16)
                 db.execute('INSERT INTO projects VALUES (?,?)', (project, self.actor.id))
             else:
