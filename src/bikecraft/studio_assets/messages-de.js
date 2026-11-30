@@ -4304,4 +4304,6 @@ export const german = {
   "file.cutlist": "zuschnittliste",
   "file.fixture": "vorrichtungsmasse",
   "tasks.resumeField": "Zurück zu {field}",
+  "step.chainstayYoke": "STEP kann diesen Hinterbau nicht exportieren: In {panel} ist {field} „{yoke}“, und dafür gibt es keine Volumenform. Mit „{tubular}“ lässt sich der Rahmen exportieren, aber die Brücke wird zu zwei getrennten Streben und der Hinterbau, den Sie bauen, ändert sich: Die Entscheidung liegt bei Ihnen. Das Projekt wurde nicht geändert.",
+  "step.showChainstays": "{field} in {panel} anzeigen",
 };

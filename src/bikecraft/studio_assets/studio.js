@@ -3901,6 +3901,7 @@ async function api(path, payload) {
     const error = new Error(result.error || "La richiesta non è riuscita.");
     error.status = response.status;
     error.code = result.code;
+    error.reason = result.reason;
     throw error;
   }
   return result;
@@ -5717,8 +5718,12 @@ function directStepStatusValues(result) {
   };
 }
 
+// The yoke refusal names the Studio control, never the document keys.
+const chainstayLayoutNames = () => ({panel:text("frame.chainStays"), field:text("geometry.field.chainstay_layout"),
+  yoke:text("geometry.yoke"), tubular:text("geometry.tubular")});
 function directStepErrorMessage(error) {
   return error.code === "core_mismatch" ? ["freecad.mismatch"]
+      : error.code === "step_unsupported" && error.reason === "chainstay_yoke" ? ["step.chainstayYoke", chainstayLayoutNames]
       : error.code === "step_busy" ? ["step.busy"]
       : error.code === "step_unavailable" ? ["step.unavailable"]
       : error.code === "step_unsupported" ? ["step.unsupported", {reason:error.message}]
@@ -5732,6 +5737,7 @@ async function runFreecad(outputFormat) {
   freecadBusy = true;
   $("#freecad-error").hidden = true;
   bindMessage($("#freecad-error"), "");
+  showChainstayLayout.hidden = true;
   syncControls();
   try {
     const result = await exportRequest(snapshot, outputFormat);
@@ -5739,11 +5745,20 @@ async function runFreecad(outputFormat) {
   } catch (error) {
     bindMessage($("#freecad-error"), ...exportErrorMessage(outputFormat, error));
     $("#freecad-error").hidden = false;
+    showChainstayLayout.hidden = !(outputFormat === "step" && error.reason === "chainstay_yoke");
   } finally {
     freecadBusy = false;
     syncControls();
   }
 }
+// Takes the builder to the Chainstay layout control; the design itself is left as it is.
+const showChainstayLayout = $("#step-show-chainstays");
+bindMessage(showChainstayLayout, "step.showChainstays", chainstayLayoutNames);
+showChainstayLayout.addEventListener("click", () => {
+  buildDialog.close();
+  openInspector("panel-chain-stays");
+  revealControl(inputs.get("chainstay_layout"), true);
+});
 $("#build-fcstd").addEventListener("click", () => runFreecad("fcstd"));
 $("#build-step").addEventListener("click", () => runFreecad("step"));
 $("#close-build-dialog").addEventListener("click", () => buildDialog.close());

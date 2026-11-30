@@ -82,7 +82,15 @@ class StepOcpError(ValueError):
 
 
 class UnsupportedStepData(StepOcpError):
-    """The supplied plan contains a shape the direct STEP backend cannot represent."""
+    """The supplied plan contains a shape the direct STEP backend cannot represent.
+
+    ``reason`` is a stable code for a cause Studio can explain in its own words
+    and link to the controls involved (``chainstay_yoke``); ``None`` otherwise.
+    """
+
+    def __init__(self, message: str, reason: str | None = None):
+        super().__init__(message)
+        self.reason = reason
 
 
 class StepBackendUnavailable(RuntimeError):
@@ -1168,8 +1176,9 @@ def plan_from_document(document: object) -> dict:
     except UnsupportedStepData:
         raise
     except ValueError as exc:
+        detail, reason = _diagnose(document, exc)
         raise UnsupportedStepData(
-            'This project cannot be exported directly to STEP: ' + _diagnose(document, exc)) from exc
+            'This project cannot be exported directly to STEP: ' + detail, reason) from exc
 
 
 def _neutral(message: str) -> str:
@@ -1180,16 +1189,16 @@ def _neutral(message: str) -> str:
     return message.replace('FreeCAD ', '').replace('Power-unit export', 'Power-unit STEP export')
 
 
-def _diagnose(document: dict, error: ValueError) -> str:
+def _diagnose(document: dict, error: ValueError) -> tuple[str, str | None]:
     """Name the field to change when the shared adapter refuses a frame.
 
     The adapter reports one generic scope sentence for several frame cases;
-    re-reading the normalized document gives the user the concrete cause.  No
-    geometry is changed here.
+    re-reading the normalized document gives the user the concrete cause, with
+    a reason code when Studio explains it itself.  No geometry is changed here.
     """
     reason = _neutral(str(error))
     if document.get('kind') not in (None, 'frame', 'assembly') and 'assembly_version' not in document:
-        return reason
+        return reason, None
     try:
         from . import native_runtime
         from .freecad_plan import _custom_tube
@@ -1200,19 +1209,22 @@ def _diagnose(document: dict, error: ValueError) -> str:
         geometry = frame['geometry']
         layout = geometry.get('chainstay_layout')
         if layout != 'tubular':
-            return (f'set geometry.chainstay_layout to "tubular" (currently "{layout}"); the '
-                    f'"{layout}" chainstay layout has no explicit solid definition for STEP.')
+            # The builder decides: two tubular stays are a different rear triangle.
+            return (f'the rear triangle uses the schematic yoke (geometry.chainstay_layout "{layout}"), '
+                    'which has no solid definition for STEP. Choosing two tubular stays '
+                    '(geometry.chainstay_layout "tubular") exports the frame but replaces the yoke '
+                    'with two separate stays; the project is unchanged.', 'chainstay_yoke')
         for key in ('seat_sleeve', 'seat_sleeve_lower'):
             if geometry.get(key):
-                return f'remove geometry.{key}; seat sleeves are not exported to STEP.'
+                return f'remove geometry.{key}; seat sleeves are not exported to STEP.', None
         if assembly and geometry.get('rear_triangle'):
-            return 'an assembly with a custom rear triangle is not exported; export the frame alone.'
+            return 'an assembly with a custom rear triangle is not exported; export the frame alone.', None
         if assembly:
             attached = [key for key in ('seating', 'drivetrain', 'brakes', 'accessories', 'fenders',
                                         'pump', 'rack', 'cables', 'cargo') if normalized.get(key)]
             if attached:
                 return ('remove ' + ', '.join(attached) + ' in a study copy; only frame, wheels and '
-                        'nominal front end are exported to STEP.')
+                        'nominal front end are exported to STEP.'), None
         overrides = geometry.get('tube_overrides') or {}
         if overrides:
             solved = native_runtime.run('frame.solve', {'document': frame})
@@ -1222,10 +1234,10 @@ def _diagnose(document: dict, error: ValueError) -> str:
                 except (ValueError, KeyError):
                     return (f'custom profile geometry.tube_overrides.{name} is not exportable: round or '
                             'oval stations must be distinct, ovals need a fixed major axis, and a curved '
-                            'tube needs a constant section with certified planar bends.')
+                            'tube needs a constant section with certified planar bends.'), None
     except Exception:  # The diagnosis is best effort; the original reason stands.
-        return reason
-    return reason
+        return reason, None
+    return reason, None
 
 
 def build_step_from_document(document: object, destination: str | os.PathLike[str]) -> dict:

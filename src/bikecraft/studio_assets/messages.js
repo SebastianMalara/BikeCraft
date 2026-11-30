@@ -4307,4 +4307,6 @@ export const messages = {
   "file.cutlist": {"it": "distinta-taglio", "en": "cut-list"},
   "file.fixture": {"it": "quote-attrezzaggio", "en": "fixture-dimensions"},
   "tasks.resumeField": {"it": "Torna al campo {field}", "en": "Back to {field}"},
+  "step.chainstayYoke": {"it": "STEP non può esportare questo carro: in {panel}, {field} è «{yoke}», che non ha una forma solida da modellare. Con «{tubular}» il telaio si esporta, ma lo yoke diventa due foderi separati e cambia il carro che costruirai: la scelta resta a te. Il progetto non è stato modificato.", "en": "STEP cannot export this rear triangle: in {panel}, {field} is “{yoke}”, which has no solid shape to model. With “{tubular}” the frame exports, but the yoke becomes two separate stays and changes the rear triangle you will build: the choice is yours. The project has not been changed."},
+  "step.showChainstays": {"it": "Mostra {field} in {panel}", "en": "Show {field} in {panel}"},
 };

@@ -80,7 +80,22 @@ def test_step_route_refuses_unsupported_geometry_with_the_field_to_change(studio
                           {'document': initial['document'], 'core': initial['core']}, initial['token'])
     assert code == 422 and reply['code'] == 'step_unsupported'
     assert 'geometry.chainstay_layout' in reply['error'] and 'FreeCAD' not in reply['error']
+    # Studio explains the yoke in its own words from the reason code.
+    assert reply['reason'] == 'chainstay_yoke'
     assert not output.exists() or list(output.iterdir()) == []
+
+
+def test_yoke_refusal_copy_names_studio_controls_in_six_languages():
+    script = (ASSETS / 'studio.js').read_text()
+    assert 'error.reason === "chainstay_yoke" ? ["step.chainstayYoke"' in script
+    assert 'openInspector("panel-chain-stays");\n  revealControl(inputs.get("chainstay_layout"), true);' in script
+    assert 'id="step-show-chainstays"' in (ASSETS / 'index.html').read_text()
+    for locale in LOCALES:
+        text = (ASSETS / locale).read_text()
+        for key in ('step.chainstayYoke', 'step.showChainstays'):
+            line = next(line for line in text.splitlines() if line.strip().startswith(f'"{key}"'))
+            assert 'chainstay_layout' not in line and 'legacy_yoke' not in line and 'tubular"' not in line
+            assert '{panel}' in line and '{field}' in line, (locale, key)
 
 
 @requires_native

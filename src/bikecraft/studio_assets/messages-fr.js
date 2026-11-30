@@ -4304,4 +4304,6 @@ export const french = {
   "file.cutlist": "liste-de-coupe",
   "file.fixture": "cotes-gabarit",
   "tasks.resumeField": "Revenir à {field}",
+  "step.chainstayYoke": "STEP ne peut pas exporter ce triangle arrière : dans {panel}, {field} est « {yoke} », qui n’a pas de forme solide à modéliser. Avec « {tubular} », le cadre s’exporte, mais la jonction devient deux bases séparées et change le triangle arrière que vous construirez : le choix vous appartient. Le projet n’a pas été modifié.",
+  "step.showChainstays": "Afficher {field} dans {panel}",
 };

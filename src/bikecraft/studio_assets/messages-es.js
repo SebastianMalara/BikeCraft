@@ -4304,4 +4304,6 @@ export const spanish = {
   "file.cutlist": "lista-de-corte",
   "file.fixture": "cotas-util",
   "tasks.resumeField": "Volver a {field}",
+  "step.chainstayYoke": "STEP no puede exportar este triángulo trasero: en {panel}, {field} es «{yoke}», que no tiene una forma sólida que modelar. Con «{tubular}» el cuadro se exporta, pero el puente pasa a ser dos vainas separadas y cambia el triángulo trasero que construirás: la decisión es tuya. El proyecto no se ha modificado.",
+  "step.showChainstays": "Mostrar {field} en {panel}",
 };

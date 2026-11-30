@@ -755,7 +755,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                                      f'{step_ocp.INSTALL_HINT} e riavvia Studio.'})
                             return
                         except step_ocp.UnsupportedStepData as exc:
-                            self.reply(422, {'code':'step_unsupported', 'error':str(exc)})
+                            self.reply(422, {'code':'step_unsupported', 'error':str(exc),
+                                             **({'reason':exc.reason} if exc.reason else {})})
                             return
                         except step_ocp.StepOcpError as exc:
                             self.reply(500, {'code':'step_failed', 'error':f'Verifica STEP non riuscita: {exc}'})
