@@ -178,6 +178,10 @@ const groups = [
 const geometryFieldKeys = new Set(groups.flatMap(([, keys]) => keys));
 const fieldLabel = key => geometryFieldKeys.has(key) ? text("geometry.field." + key) : undefined;
 const angleFields = new Set(["head_angle", "seat_angle", "top_tube_angle", "bb_to_hands_angle"]);
+const referenceFields = new Set(["reach", "stack", "head_angle", "seat_angle", "bb_drop",
+  "effective_top_tube", "top_tube_angle", "front_center", "rear_horizontal"]);
+const scheduleFields = new Set([...referenceFields, "head_length", "seat_length", "chainstay",
+  "fork_length", "fork_offset", "lower_headset_stack"]);
 const rearGapKey = "rear_wheel_gap";
 const axleSeatKey = "rear_axle_to_seat_tube";
 const axleSeatModes = new Map([["rear_axle_seat_direct", "chainstay"], ["rear_axle_seat_horizontal", "rear_horizontal"]]);
@@ -373,6 +377,28 @@ panelChooser.addEventListener("change", () => {
 $("#focus-drawing").before(panelChooser);
 const topologyPanel = inspectorPanels.get("panel-topology").content;
 const geometryPanel = inspectorPanels.get("panel-geometry").content;
+const geometryReference = $("#geometry-reference");
+const geometryReferenceEntry = $("#geometry-reference-entry");
+const geometryReferenceReview = $("#geometry-reference-review");
+const geometryReviewSummary = geometryReferenceReview.querySelector("summary");
+const geometryReviewLinks = document.querySelectorAll("[data-review-geometry-targets]");
+let geometryTargets = new Map();
+geometryReference.addEventListener("input", event => event.stopPropagation());
+geometryReference.addEventListener("change", () => syncGeometry(lastResult.effective_geometry, documentState.wheels));
+for (const button of geometryReviewLinks) {
+  button.addEventListener("click", () => {
+    button.closest("dialog")?.close();
+    revealControl(geometryReviewSummary, true);
+  });
+}
+for (const button of geometryReferenceReview.querySelectorAll("[data-geometry-field]")) {
+  button.addEventListener("click", () => {
+    const key = button.dataset.geometryField;
+    const control = key === "front_tire_height" && documentState.wheels
+      ? wheelInputs.front.tire_height_mm : inputs.get(key);
+    revealControl(control, true);
+  });
+}
 const tubesPanel = inspectorPanels.get("panel-tubes").content;
 // Topologia is its own palette; its controls (and their transactions) are the ones that used to sit in a disclosure.
 topologyPanel.append(...$("#topology-staging").children);
@@ -3357,6 +3383,8 @@ for (const id of ["panel-tubes", "panel-brakes", "panel-drivetrain"]) {
   inspectorPanels.get(id).content.append(link);
 }
 const syncDiagrams = mountDiagrams(panels, revealControl, drawing);
+geometryPanel.prepend(geometryReferenceEntry);
+geometryPanel.append(geometryReferenceReview);
 // Independent studies retain their own documents. Bind their primary dimensions
 // to the same keyboard-accessible letters used in component cards.
 const studyDiagrams = [
@@ -3882,6 +3910,8 @@ function syncControls() {
   undoEdit.disabled = !ready || undoHistory.length === 0;
   redoEdit.disabled = !ready || redoHistory.length === 0;
   for (const {select} of modeSelectors.values()) select.disabled = !ready || appliedSpecial;
+  geometryReference.disabled = !ready || appliedSpecial;
+  for (const button of geometryReviewLinks) button.disabled = !ready || appliedSpecial;
   handContactLink.disabled = !ready;
   const frameLock = $("#lock-frame");
   frameLock.disabled = !ready || appliedSpecial;
@@ -4026,6 +4056,100 @@ function activeControls() {
   return new Set([...modeOptions[constraints.mode], ...(rear ? [rear, axleSeatKey] : [constraints.rear_mode]), constraints.bb_mode]);
 }
 
+function geometryBasis(key, result = lastResult) {
+  if (Number.isFinite(result.ground_controls?.[key])) {
+    return referenceFields.has(key) && geometryReference.value === "frame" ? "frame" : "ground";
+  }
+  return scheduleFields.has(key) ? "part" : undefined;
+}
+
+function geometryReading(result, key, basis) {
+  const nominalForkLength = key === "fork_length" && result.document.front_end?.suspension
+    ? result.document.frame.geometry.fork_length : undefined;
+  return (basis === "ground" ? result.ground_controls?.[key] : undefined)
+    ?? result.controls[key] ?? nominalForkLength ?? geometryFieldValue(result.effective_geometry, key);
+}
+
+const geometryPrecision = key => angleFields.has(key) ? 2 : 1;
+const geometryUnit = key => angleFields.has(key) ? "°" : " mm";
+
+function geometryMeasurement(key, value) {
+  return Number.isFinite(value) ? number(value, geometryPrecision(key)) + geometryUnit(key) : "—";
+}
+
+function syncGeometryReference(result) {
+  geometryReferenceEntry.hidden = geometryReferenceReview.hidden = Boolean(result.reference_frame_controls);
+  $("#standard-geometry-reference").hidden = Boolean(result.reference_frame_controls);
+  const spec = result.effective_geometry;
+  const sag = result.front_end?.suspension?.compression_mm;
+  bindMessage($("#geometry-reference-model"), "geometry.modeHelp", () => ({help:[
+    text("geometry.reference.model", {front:number(spec.front_tire_height, 1), rear:number(spec.rear_tire_height, 1)}),
+    Number.isFinite(sag) && text("geometry.reference.sag", {value:number(sag, 1)}),
+    result.document.front_end?.fork_axle_diameter_mm == null && text("geometry.reference.axleUnset"),
+  ].filter(Boolean).join(" ")}));
+  const rows = [...referenceFields].map(key => {
+    const row = document.createElement("tr");
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    bindMessage(heading, "geometry.field." + key);
+    row.append(heading);
+    for (const basis of ["frame", "ground"]) {
+      const cell = document.createElement("td");
+      cell.dataset.reference = basis;
+      bindMessage(cell, "geometry.modeHelp", () => ({help:geometryMeasurement(key, geometryReading(result, key, basis))}));
+      row.append(cell);
+    }
+    row.dataset.geometryComparison = key;
+    return row;
+  });
+  geometryReferenceReview.querySelector("tbody").replaceChildren(...rows);
+  syncGeometryTargets(result);
+}
+
+function syncGeometryTargets(result) {
+  const list = $("#geometry-target-deltas");
+  const rows = result.reference_frame_controls ? [] : [...geometryTargets].flatMap(([id, {key, basis, target}]) => {
+    const actual = geometryReading(result, key, basis);
+    const delta = actual - target;
+    if (!Number.isFinite(actual) || Math.abs(delta) < .5 * 10 ** -geometryPrecision(key)) return [];
+    const row = document.createElement("li");
+    row.dataset.geometryTarget = id;
+    const reading = document.createElement("span");
+    reading.id = "geometry-target-readout-" + basis + "-" + key;
+    bindMessage(reading, "geometry.reference.delta", () => ({
+      field:fieldLabel(key), basis:text("geometry.reference." + basis), target:geometryMeasurement(key,target),
+      actual:geometryMeasurement(key,actual), delta:signedDecimal(delta,geometryPrecision(key)) + geometryUnit(key),
+    }));
+    const edit = document.createElement("button");
+    const accept = document.createElement("button");
+    edit.type = accept.type = "button";
+    edit.setAttribute("aria-describedby", reading.id);
+    accept.setAttribute("aria-describedby", reading.id);
+    bindMessage(edit, "geometry.reference.edit", () => ({field:fieldLabel(key)}));
+    bindMessage(accept, "geometry.reference.accept");
+    edit.addEventListener("click", () => {
+      if (referenceFields.has(key)) {
+        geometryReference.value = basis;
+        syncGeometry(result.effective_geometry, result.document.wheels);
+      }
+      revealControl(inputs.get(key), true);
+    });
+    accept.addEventListener("click", () => {
+      geometryTargets.set(id, {key, basis, target:actual});
+      syncGeometryTargets(result);
+      (list.querySelector("button") ?? geometryReviewSummary).focus();
+    });
+    row.append(reading,edit,accept);
+    return [row];
+  });
+  list.replaceChildren(...rows);
+  list.hidden = rows.length === 0;
+  for (const button of geometryReviewLinks) {
+    button.hidden = list.hidden;
+    bindMessage(button, "geometry.reference.review", {count:rows.length});
+  }
+}
+
 function syncGeometry(spec, wheels) {
   const active = activeControls();
   const gapAvailable = Number.isFinite(geometryControls[rearGapKey]);
@@ -4101,23 +4225,31 @@ function syncGeometry(spec, wheels) {
     const seatDriven = (key === "seat_angle" && seatingControlsSeatAngle())
       || (key === "seat_bend_offset" && axleSeatDrives);
     const unit = angleFields.has(key) ? "°" : "mm";
+    const basis = geometryBasis(key);
+    const reviewed = scheduleFields.has(key) || key === "bb_height" || key === pedalHeightKey;
     const indicator = unavailable ? "unavailable" : locked ? "locked" : mountedWheel ? "wheel"
-      : fixedStack ? "fixed" : derived || seatDriven ? "derived" : key === rearGapKey ? "driven" : "";
+      : fixedStack ? "fixed" : derived || seatDriven ? "derived" : reviewed || key === rearGapKey ? "driven" : "";
     const nominalForkLength = key === "fork_length" && documentState.front_end?.suspension
       ? documentState.frame.geometry.fork_length : undefined;
     const names = () => ({
       label: nominalForkLength ? text("geometry.extendedFork") : fieldLabel(key),
-      unit, indicator: indicator ? " · " + text("geometry." + indicator) : "",
+      unit, indicator: [
+        reviewed && basis && "geometry.reference." + basis,
+        basis === "frame" && constraints.locked_fields.includes(key) ? "geometry.reference.groundLocked"
+          : indicator && "geometry." + indicator,
+      ].filter(Boolean).map(id => " · " + text(id)).join(""),
     });
     const annotated = field.querySelector(".measure-unit");
     bindMessage($("#label-" + key), annotated ? "diagram.dimension" : "geometry.dimension", names);
     if (annotated) bindAriaLabel(input, "geometry.dimension", names);
     input.readOnly = locked || derived || mountedWheel || seatDriven;
-    const value = lastResult.ground_controls?.[key] ?? geometryControls[key] ?? nominalForkLength ?? geometryFieldValue(spec, key);
-    const displayed = lastResult.ground_controls?.[key] != null ? Number(value.toFixed(angleFields.has(key) ? 2 : 1))
+    const value = geometryReading(lastResult, key, basis);
+    const displayed = (basis === "ground" || basis === "frame") && Number.isFinite(value)
+      ? Number(value.toFixed(geometryPrecision(key)))
       : value != null && (input.readOnly || derivedFields.has(key)) ? Number(value.toFixed(3)) : value;
     displayedGeometryValues.set(key, displayed);
-    input.title = displayed !== value && value != null ? `Valore completo: ${value}` : "";
+    input.title = displayed !== value && value != null
+      ? text("geometry.reference.fullValue", {value:number(value, 16)}) : "";
     if (input.valueAsNumber !== displayed || input.validity.badInput) input.value = displayed ?? "";
   }
   syncDiagrams(handlebarType.value);
@@ -4128,22 +4260,23 @@ function syncDerivedDeltas(previous, reset) {
   if (reset) lastDerivedDeltas.clear();
   else if (previous) {
     const changed = [...pairedFields].flatMap((key) => {
-      const before = previous[key];
-      const after = lastResult.ground_controls?.[key] ?? geometryControls[key];
+      const before = previous.get(key);
+      const basis = geometryBasis(key);
+      const after = geometryReading(lastResult, key, basis);
       return Number.isFinite(before) && Number.isFinite(after) && Math.abs(after - before) >= .0005
-        ? [[key, after - before]] : [];
+        ? [[key, {basis, delta:after - before}]] : [];
     });
     if (changed.length) lastDerivedDeltas = new Map(changed);
   }
   const active = activeControls();
   for (const [group, {deltas}] of geometrySections) {
-    const rows = [...lastDerivedDeltas].flatMap(([key, delta]) => {
+    const rows = [...lastDerivedDeltas].flatMap(([key, {basis, delta}]) => {
       const belongs = rearControlFields.has(key) ? group === "rear" : group === "position";
       if (!belongs || active.has(key) || !Number.isFinite(geometryControls[key])) return [];
       const row = document.createElement("li");
       row.dataset.derivedChange = key;
-      const unit = angleFields.has(key) ? "°" : " mm";
-      row.textContent = `${fieldLabel(key)} ${signedDecimal(delta)}${unit}`;
+      row.textContent = [fieldLabel(key), basis && text("geometry.reference." + basis),
+        signedDecimal(delta) + geometryUnit(key)].filter(Boolean).join(" · ");
       return [row];
     });
     deltas.replaceChildren(...rows);
@@ -4239,12 +4372,18 @@ function syncProjectChecks(result, reset) {
 }
 
 function render(result, resetInputs, originalDrawing) {
-  const previousControls = lastResult && {...lastResult.controls, ...lastResult.ground_controls};
+  const previousControls = lastResult && new Map([...pairedFields].map(key =>
+    [key, geometryReading(lastResult, key, geometryBasis(key))]));
   clearInvalidControls();
   documentState = result.document;
   lastResult = result;
   constraints = result.constraints ?? (documentState.frame ?? documentState).constraints ?? defaultConstraints;
   geometryControls = result.controls;
+  if (resetInputs) {
+    geometryReference.value = "ground";
+    geometryReferenceReview.open = false;
+    geometryTargets.clear();
+  }
   renderedView = view;
   drawing.dataset.projection = renderedView;
   const spec = result.effective_geometry;
@@ -4318,6 +4457,7 @@ function render(result, resetInputs, originalDrawing) {
   bindMessage(clampHelp, result.tube_details?.seat_tube?.clamp_clearance_mm < 15
     ? "frame.clampWarning" : spec.seat_joint_inset === 0 ? "frame.zeroInset" : "geometry.review.seatInsetHelp");
   syncGeometry(spec, wheels);
+  syncGeometryReference(result);
   syncDerivedDeltas(previousControls, resetInputs);
   document.dispatchEvent(new CustomEvent("bikecraft:preview", {detail: result}));
 }
@@ -4394,7 +4534,7 @@ function previewPayload() {
     } else {
       const value = editValue(input);
       if (lastResult.ground_controls?.[key] != null && input.valueAsNumber === displayedGeometryValues.get(key)) continue;
-      if (value !== geometryFieldValue(frame, key) || lastResult.ground_controls?.[key] != null) changes[key] = value;
+      if (value !== geometryFieldValue(frame, key) || geometryBasis(key) === "ground") changes[key] = value;
     }
   }
   const controls = Object.fromEntries([...active].map((key) => {
@@ -4405,7 +4545,8 @@ function previewPayload() {
   const groundTargets = {};
   for (const key of Object.keys(lastResult.ground_controls ?? {})) {
     const input = inputs.get(key);
-    if (!input || input.disabled || input.readOnly || input.valueAsNumber === displayedGeometryValues.get(key)) continue;
+    if (!input || geometryBasis(key) !== "ground" || input.disabled || input.readOnly
+        || input.valueAsNumber === displayedGeometryValues.get(key)) continue;
     groundTargets[key] = input.valueAsNumber;
     if (active.has(key)) controls[key] = geometryControls[key];
     else changes[key] = geometryFieldValue(frame, key);
@@ -4499,7 +4640,7 @@ function recordEdit(document) {
   // Working on the open project answers an offered copy: it stays stored, unoffered.
   recoveryOffered = false;
   if (nextKey !== documentKey) {
-    undoHistory.push({document: documentState, key: documentKey});
+    undoHistory.push({document: documentState, key: documentKey, geometryTargets:new Map(geometryTargets)});
     if (undoHistory.length > historyLimit) undoHistory.shift();
     redoHistory.length = 0;
     setDocumentKey(nextKey);
@@ -4518,7 +4659,8 @@ async function restoreHistory(from, to, message, trigger) {
     const targetView = viewForProject(renderedView, target.document);
     const result = await core.request(++revision, {payload: {document: target.document}, view: targetView});
     from.pop();
-    to.push({document: documentState, key: documentKey});
+    to.push({document: documentState, key: documentKey, geometryTargets:new Map(geometryTargets)});
+    geometryTargets = target.geometryTargets;
     setDocumentKey(target.key);
     syncDocumentDirty();
     view = targetView;
@@ -4599,13 +4741,14 @@ function invalidPreview(error, editPanel, control) {
   if (panel === brakes.panel) brakes.setError(message);
 }
 
-async function update(ticket, payload, editPanel, control) {
+async function update(ticket, payload, editPanel, control, enteredTargets) {
   try {
     const {view: projectView, ...edits} = payload;
     const operation = "changes" in edits ? "project.geometry" : undefined;
     const result = await core.request(ticket, {operation, view: projectView, payload: edits});
     if (ticket !== revision) return;
     recordEdit(result.document);
+    for (const [id, target] of enteredTargets) geometryTargets.set(id, target);
     render(result, false);
     previewState = "ready";
     syncControls();
@@ -4615,7 +4758,7 @@ async function update(ticket, payload, editPanel, control) {
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => {
         status({id: "geometry.editing"});
-        return update(++revision, payload, editPanel, control);
+        return update(++revision, payload, editPanel, control, enteredTargets);
       });
     } else {
       invalidPreview(error, editPanel, control);
@@ -4638,13 +4781,21 @@ function scheduleUpdate(changed, control = null) {
   const editPanel = editPanelOf(control);
   try {
     const payload = !changed && previewState === "ready" ? {document: documentState, view} : previewPayload();
+    const enteredTargets = documentState.special_frame || !changed ? [] : [...scheduleFields].flatMap(key => {
+      const input = inputs.get(key);
+      const target = input.valueAsNumber;
+      if (input.disabled || input.readOnly || !Number.isFinite(target)
+          || (input !== control && target === displayedGeometryValues.get(key))) return [];
+      const basis = geometryBasis(key);
+      return [[basis + ":" + key, {key, basis, target}]];
+    });
     const hasFrontEndChanges = Object.keys(payload.front_end_changes ?? {}).length > 0;
     const draftPanel = payload.brake_changes ? brakes.panel : payload.drivetrain_changes ? drivetrainPanel
       : payload.seating_changes ? seatingPanel : hasFrontEndChanges ? frontEndPanel : null;
     previewState = "pending";
     syncControls();
     status({id: "geometry.editing"});
-    timer = setTimeout(() => update(ticket, payload, editPanel ?? draftPanel, control), 100);
+    timer = setTimeout(() => update(ticket, payload, editPanel ?? draftPanel, control, enteredTargets), 100);
   } catch (error) {
     invalidPreview(error, editPanel, control);
   }
@@ -6223,8 +6374,10 @@ const drawingHandles = bindDrawingHandles({
     for (const id of ["panel-topology", "panel-seat-stays", "panel-chain-stays"])
       panelControllers.get(id)?.update(result, false);
     for (const [k, input] of inputs) {
-      const value = result.ground_controls?.[k] ?? result.controls[k] ?? geometryFieldValue(result.effective_geometry, k);
-      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(result.ground_controls?.[k] != null ? (angleFields.has(k) ? 2 : 1) : 3));
+      const basis = geometryBasis(k, result);
+      const value = geometryReading(result, k, basis);
+      if (input.type === "number" && Number.isFinite(value)) input.value = Number(value.toFixed(
+        basis === "ground" || basis === "frame" ? geometryPrecision(k) : 3));
     }
     return gaps;
   },

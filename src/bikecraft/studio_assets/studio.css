@@ -200,6 +200,16 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 .mass-checkbox { display: block; margin: 8px 0; }
 .mass-checkbox input { width: auto; }
 .geometry-deltas { margin: 10px 0 0; padding-inline-start: 20px; font-size: 13px; }
+#geometry-reference-entry, .geometry-reference-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+#geometry-reference-entry select { width: auto; max-width: 100%; }
+#geometry-reference-entry small { color: var(--muted); }
+.geometry-reference-table { width: 100%; border-collapse: collapse; text-align: start; font-variant-numeric: tabular-nums; }
+.geometry-reference-table :is(td, th) { padding: 4px; border-bottom: 1px solid var(--line); text-align: start; }
+.geometry-reference-table td { white-space: nowrap; }
+#geometry-target-deltas li { margin-bottom: 6px; }
+#geometry-target-deltas span { display: block; }
+#geometry-target-deltas button { margin: 3px 4px 0 0; }
+[data-review-geometry-targets] { background: var(--warning-soft); color: var(--warning); border-color: #e7b4af; max-width: 100%; }
 .drivetrain-rows { margin: 10px 0; }
 .drivetrain-row { margin: 0 0 12px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
 .drivetrain-row legend { padding: 0; font-weight: 650; }
@@ -1473,9 +1483,15 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   #panel-geometry[open][data-panel-layout="wide"] > .section-content {
     grid-template-columns: 274px minmax(0, 1.55fr) minmax(0, 1fr);
   }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > #geometry-reference-entry {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > .diagram-selector { grid-row: 2; }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > .component-diagram { grid-row: 3 / span 2; }
   #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:first-of-type {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2 / span 2;
   }
   #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:first-of-type > .input-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1484,15 +1500,19 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   }
   #panel-geometry[open][data-panel-layout="wide"] > .section-content > section.group:nth-of-type(2) {
     grid-column: 3;
-    grid-row: 1 / span 2;
+    grid-row: 2 / span 2;
   }
   #panel-geometry[open][data-panel-layout="wide"] > .section-content > #dimensions-position-advanced {
     grid-column: 2;
-    grid-row: 3;
+    grid-row: 4;
   }
   #panel-geometry[open][data-panel-layout="wide"] > .section-content > #dimensions-rear-advanced {
     grid-column: 3;
-    grid-row: 3;
+    grid-row: 4;
+  }
+  #panel-geometry[open][data-panel-layout="wide"] > .section-content > #geometry-reference-review {
+    grid-column: 1 / -1;
+    grid-row: 5;
   }
 
   /* Tubi e costruzione (4 columns: diagram | primary fields | profiles | miter & workshop) */

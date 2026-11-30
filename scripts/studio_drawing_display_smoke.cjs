@@ -197,7 +197,8 @@ async function run(browser, width, height) {
     await checkEmphasis("reach",.8);
     const legend = page.locator("details:has(#standard-geometry-metrics)");
     await legend.locator("summary").click();
-    assert.match(await legend.locator("p").innerText(), /mm.*°.*LHS/);
+    assert.match(await legend.locator('[data-l10n="drawing.standardDimensions.units"]').innerText(), /mm.*°.*LHS/);
+    assert.match(await legend.locator("#standard-geometry-reference").innerText(), /riferimento suolo/);
     assert.match(await legend.locator('dt:has([data-standard-dimension-code="lower_headset_stack"])').innerText(),
       /Stack serie sterzo inferiore\s*LHS/);
     await capture("legenda");

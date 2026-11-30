@@ -18,6 +18,30 @@ La soluzione usa il ramo mostrato; inviluppi che non possono condividere un pian
 
 ## Modifica diretta e riapertura
 
+### Enter a frame-reference schedule in Studio
+
+1. Open **Primary dimensions** and choose **Frame reference** under **Entry reference**. In the two **Advanced** disclosures, choose **Reach + stack** as the front drivers, **Direct chainstay** as the rear driver and **BB drop** as the bottom-bracket driver. These are the starter settings. The fields identify the reference, driving dimensions, calculated values and locks.
+2. Enter the Albarda M review schedule below. Use the **Fork** and **Headset** shortcuts under **Compare references and targets** to reach the last three fields.
+
+   | Dimension | Target |
+   | --- | ---: |
+   | Reach | 382 mm |
+   | Stack | 600 mm |
+   | Head angle | 69.5° |
+   | Head tube length | 155 mm |
+   | Seat angle | 74° |
+   | Seat tube length | 500 mm |
+   | Direct chainstay | 420 mm |
+   | BB drop | 85 mm |
+   | Fork axle to crown | 410 mm |
+   | Fork offset | 53 mm |
+   | Lower headset stack | 12 mm |
+
+3. Use **Compare references and targets** to see frame and ground readings together. The side drawing's projected dimensions use the ground reference. The comparison identifies the tyre heights used in the model, fork compression when configured and an unset fork axle diameter. Supply the actual parts and tyre dimensions before treating the pose-dependent values as build targets. This workflow reproduces the schedule from the review on the starter project.
+4. If a later edit moves a previously entered target beyond the display precision, **Review geometry targets** appears in project feedback and in the drawing and scaled-sheet export dialogs. Open it to see the field, its reference, the original target, the current result and the signed change. Return to the field to adjust it or accept its current value. The review follows Undo and Redo during the open project session. JSON saves the solved frame and parts, and an opened project starts a fresh target review.
+
+Lengths measured directly on a part use the same value in either entry reference. Ground height and pedal height continue to use ground. The entry setting does not change the document, existing ground locks or the side view.
+
 Studio usa il movimento centrale come origine e il suolo come orizzontale. Il drop è la distanza verticale firmata fra l’asse posteriore e il movimento centrale, anche quando le ruote hanno diametri diversi. Reach e stack sono le coordinate della testa del tubo sterzo in questi assi. Le schede, le maniglie e la tavola in scala leggono la stessa posa. Il solutore cerca il valore delle quote di costruzione che produce la misura richiesta a terra e valida la transazione prima di restituirla.
 
 Quando una quota è bloccata, il solver usa il suo valore a terra a piena precisione insieme al valore inserito. Le coordinate di costruzione possono variare entrambe. Nell’assieme storico Albarda, per esempio, il reach bloccato resta a 378,174633 mm mentre lo stack passa a 605 mm. Il JSON risultante ha reach di costruzione 379,691798 mm e stack di costruzione 604,048997 mm. Alla riapertura si ritrovano le due quote a terra. Se le quote richieste e i blocchi sono incompatibili con la modalità pilotante, la transazione segnala il conflitto e conserva il documento precedente.
