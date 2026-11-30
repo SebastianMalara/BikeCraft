@@ -2,6 +2,7 @@
 import math
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from .catalog_stay import CatalogTube
 
 class StrictModel(BaseModel):
     model_config=ConfigDict(extra='forbid', allow_inf_nan=False)
@@ -99,6 +100,7 @@ class Stay(StrictModel):
     end_offset_mm: tuple[float,float,float]
     end_on_dropout: StrictBool=Field(default=False,exclude_if=lambda value: not value)
     bends: list[Bend]=Field(default_factory=list,max_length=3)
+    catalog_tube: CatalogTube|None=Field(default=None,exclude_if=lambda value: value is None)
     dropout_flange: DropoutFlange|None=Field(default=None,exclude_if=lambda value: value is None)
     @field_validator('diameter_mm','wall_mm',mode='before')
     @classmethod
@@ -116,6 +118,7 @@ class Stay(StrictModel):
         if self.start_host is not None and any(v!=0 for v in self.start_offset_mm):
             raise ValueError('A stay with a start host must keep a zero start offset')
         if any(a.fraction>=b.fraction for a,b in zip(self.bends,self.bends[1:])): raise ValueError('Stay bends must be ordered')
+        if self.catalog_tube is not None and self.bends: raise ValueError('A catalogue stay takes its bends from the catalogue shape')
         return self
 
 class BridgeNutRecess(StrictModel):
@@ -214,12 +217,17 @@ def _unit(a):
     return _mul(a,1/n)
 
 
-def resolve_stay(spec,start,end):
+def resolve_stay(spec,start,end,side=1):
+    catalog=None
+    bends=spec.bends
+    if spec.catalog_tube is not None:
+        from .catalog_stay import fit
+        bends,catalog=fit(spec.catalog_tube,list(start),list(end),side)
     chord=_sub(end,start)
-    points=[start]+[_add(_add(start,_mul(chord,b.fraction)),[0,b.offset_y_mm,b.offset_z_mm]) for b in spec.bends]+[end]
+    points=[start]+[_add(_add(start,_mul(chord,b.fraction)),[0,b.offset_y_mm,b.offset_z_mm]) for b in bends]+[end]
     directions=[_unit(_sub(b,a)) for a,b in zip(points,points[1:])]
     fillets=[]
-    for i,bend in enumerate(spec.bends):
+    for i,bend in enumerate(bends):
         if bend.radius_mm<=spec.diameter_mm/2+1e-8: raise ValueError('Stay bend radius is too small for its section')
         a,b=directions[i:i+2];normal=_cross(a,b);sine=_norm(normal)
         if sine<1e-8: raise ValueError('Stay bend has no definable angle')
@@ -233,13 +241,14 @@ def resolve_stay(spec,start,end):
     segments=[];current=start;s=0.
     for i,(entry,exit,center,normal,angle,_) in enumerate(fillets):
         length=_norm(_sub(entry,current));segments.append({'kind':'line','start_mm':current,'end_mm':entry,'s0_mm':s,'s1_mm':s+length});s+=length
-        length=spec.bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':spec.bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
+        length=bends[i].radius_mm*angle;segments.append({'kind':'arc','start_mm':entry,'end_mm':exit,'center_mm':center,'normal':normal,'radius_mm':bends[i].radius_mm,'angle_rad':angle,'s0_mm':s,'s1_mm':s+length});s+=length;current=exit
     length=_norm(_sub(end,current));segments.append({'kind':'line','start_mm':current,'end_mm':end,'s0_mm':s,'s1_mm':s+length});s+=length
     resolved = _circular_path(segments, spec.diameter_mm, spec.wall_mm)
     envelope = _stay_envelope(segments, spec.diameter_mm)
     witness = _stay_wall_intersection(segments, spec.diameter_mm, spec.wall_mm) if envelope['status'] == 'inconclusive' else None
     return {**resolved, 'points': points, 'self_intersection_status': 'overlap' if witness else 'not_certified',
-            **({'self_intersection_witness': witness} if witness else {}), 'continuous_envelope': envelope}
+            **({'self_intersection_witness': witness} if witness else {}), 'continuous_envelope': envelope,
+            **({'catalog_tube': catalog} if catalog else {})}
 
 
 def _arc_radial(segment, angle):
@@ -559,7 +568,7 @@ def resolve(spec,bb,seat_top,rear_axle,rear_old, *, seat_joint=None, seat_shift=
                 raise ValueError(f'{role}: Stay endpoint falls within the declared hub seat recess')
         ref=[carrier[0],d.left_reference_y_mm if left else d.drive_reference_y_mm,carrier[2]]
         try:
-            stays[role]=resolve_stay(stay,_add(base,stay.start_offset_mm),_add(ref,stay.end_offset_mm))
+            stays[role]=resolve_stay(stay,_add(base,stay.start_offset_mm),_add(ref,stay.end_offset_mm),1 if left else -1)
         except ValueError as exc:
             raise ValueError(f'{role}: {exc}') from exc
         if flange := stay.dropout_flange:

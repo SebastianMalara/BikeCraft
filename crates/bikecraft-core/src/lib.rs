@@ -10,6 +10,7 @@ mod brakes;
 mod cables;
 mod cargo;
 pub mod catalog;
+pub mod catalog_stay;
 mod cnc_drill;
 mod component_library;
 pub mod connectivity;

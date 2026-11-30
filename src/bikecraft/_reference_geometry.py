@@ -135,6 +135,11 @@ def solve(spec: FrameSpec):
     if spec.rear_triangle is not None:
         result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle, points['bb'], st, rear, spec.rear_old,
             seat_joint=stay_seat, seat_shift=sub(stay_seat, top_seat))
+        from .catalog_stay import zone_issues
+        for role, stay in result['rear_triangle']['stays'].items():
+            joint = ((points['bb'], [0, 1, 0], spec.bb_od / 2) if role.startswith('chain_')
+                     else (st, fit_axis, spec.seat_od / 2))
+            zone_issues(stay, result['rear_triangle']['dropouts'], *joint)
         from .rear_clearance import analyze
         result['rear_triangle']['clearance']=analyze(result['rear_triangle'],None,None)
     elif spec.seat_stay_drop:

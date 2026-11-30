@@ -553,6 +553,27 @@ fn solve_with_seat_policy(
             }
         }
         result["rear_triangle"] = rear_result;
+        // Catalogue stays: flag bends inside the dropout plate or the joint
+        // cylinder (BB shell for chain stays, seat tube for seat stays).
+        let dropouts = result["rear_triangle"]["dropouts"].clone();
+        for role in ["chain_left", "chain_drive", "seat_left", "seat_drive"] {
+            let joint = if role.starts_with("chain_") {
+                crate::catalog_stay::Joint {
+                    point: bb,
+                    axis: [0., 1., 0.],
+                    radius: spec.bb_od / 2.,
+                }
+            } else {
+                crate::catalog_stay::Joint {
+                    point: st,
+                    axis: fit_axis,
+                    radius: spec.seat_od / 2.,
+                }
+            };
+            if let Some(stay) = result["rear_triangle"]["stays"].get_mut(role) {
+                crate::catalog_stay::zone_issues(stay, &dropouts, &joint);
+            }
+        }
         result["rear_triangle"]["clearance"] =
             crate::rear_clearance::analyze(&result["rear_triangle"], None, None);
     } else if spec.seat_stay_drop > 0. {

@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
+pub use crate::catalog_stay::{CatalogBend, CatalogTube};
+
 type P = [f64; 3];
 fn add(a: P, b: P) -> P {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -232,6 +234,10 @@ pub struct Stay {
     pub end_on_dropout: bool,
     #[serde(default)]
     pub bends: Vec<Bend>,
+    /// A pre-bent catalogue tube. Its bends are derived from this locked
+    /// shape, the tip cut and the bend plane; `bends` must then stay empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_tube: Option<CatalogTube>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropout_flange: Option<DropoutFlange>,
 }
@@ -290,6 +296,12 @@ impl Stay {
             .any(|v| v[0].fraction >= v[1].fraction)
         {
             return invalid("Invalid or unordered stay bends");
+        }
+        if let Some(tube) = &self.catalog_tube {
+            if !self.bends.is_empty() {
+                return invalid("A catalogue stay takes its bends from the catalogue shape");
+            }
+            tube.validate()?;
         }
         Ok(())
     }
@@ -526,6 +538,7 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
                 end_offset_mm: [18., 0., 0.],
                 end_on_dropout: false,
                 bends: vec![],
+                catalog_tube: None,
                 dropout_flange: None,
             },
         );
@@ -550,10 +563,11 @@ pub(crate) fn proxy_seat_stays(frame: &Value) -> CoreResult<Value> {
             end_offset_mm: [0.; 3],
             end_on_dropout: false,
             bends: Vec::new(),
+            catalog_tube: None,
             dropout_flange: None,
         };
         let point = crate::interfaces::vector;
-        stays[role] = resolve_stay(&stay, point(&tube["start"])?, point(&tube["end"])?)?.0;
+        stays[role] = resolve_stay(&stay, point(&tube["start"])?, point(&tube["end"])?, 1.)?.0;
     }
     Ok(stays)
 }
@@ -746,10 +760,17 @@ fn section(point: P, tangent: P, s: f64) -> CoreResult<Value> {
     let v = cross(tangent, u);
     Ok(json!({"s_mm":s,"origin_mm":point,"tangent":tangent,"axis_u":u,"axis_v":v}))
 }
-fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment>)> {
+fn resolve_stay(spec: &Stay, start: P, end: P, side: f64) -> CoreResult<(Value, Vec<Segment>)> {
+    let (bends, catalog) = match &spec.catalog_tube {
+        Some(tube) => {
+            let fit = crate::catalog_stay::fit(tube, start, end, side)?;
+            (fit.bends.clone(), Some(fit.report()))
+        }
+        None => (spec.bends.clone(), None),
+    };
     let chord = sub(end, start);
     let mut points = vec![start];
-    for b in &spec.bends {
+    for b in &bends {
         points.push(add(
             add(start, mul(chord, b.fraction)),
             [0., b.offset_y_mm, b.offset_z_mm],
@@ -761,7 +782,7 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
         .map(|v| unit(sub(v[1], v[0])))
         .collect::<CoreResult<_>>()?;
     let mut fillets = vec![];
-    for (i, b) in spec.bends.iter().enumerate() {
+    for (i, b) in bends.iter().enumerate() {
         if b.radius_mm <= spec.diameter_mm / 2. + 1e-8 {
             return geometry("Stay bend radius is too small for its section");
         }
@@ -806,7 +827,7 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
             angle: 0.,
         });
         s += l;
-        let l = spec.bends[i].radius_mm * angle;
+        let l = bends[i].radius_mm * angle;
         segments.push(Segment {
             start: *entry,
             end: *exit,
@@ -814,7 +835,7 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
             s1: s + l,
             center: Some(*center),
             normal: *normal,
-            radius: spec.bends[i].radius_mm,
+            radius: bends[i].radius_mm,
             angle: *angle,
         });
         s += l;
@@ -848,6 +869,9 @@ fn resolve_stay(spec: &Stay, start: P, end: P) -> CoreResult<(Value, Vec<Segment
         resolved["self_intersection_witness"] = witness;
     }
     resolved["continuous_envelope"] = envelope;
+    if let Some(catalog) = catalog {
+        resolved["catalog_tube"] = catalog;
+    }
     Ok((resolved, segments))
 }
 
@@ -1250,11 +1274,16 @@ pub fn resolve(
                 None => add(base, stay.start_offset_mm),
             }
         };
-        let (mut resolved, segments) =
-            resolve_stay(stay, start, add(reference, stay.end_offset_mm)).map_err(|mut e| {
-                e.message = format!("{role}: {}", e.message);
-                e
-            })?;
+        let (mut resolved, segments) = resolve_stay(
+            stay,
+            start,
+            add(reference, stay.end_offset_mm),
+            if is_left { 1. } else { -1. },
+        )
+        .map_err(|mut e| {
+            e.message = format!("{role}: {}", e.message);
+            e
+        })?;
         if !spec.bridges.is_empty() {
             paths.insert(role.as_str(), segments);
         }

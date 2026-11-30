@@ -249,6 +249,16 @@
       "filename": "steel.pdf",
       "page_numbering": "1-based PDF page",
       "redistribution": "Manufacturer catalogue cited by link; PDF not bundled"
+    },
+    {
+      "id": "columbus-2023-bent-stays",
+      "url": "https://columbustubi.com/wp-content/uploads/2023/06/Columbus-2023-Steel-Catalog-v4-web.pdf",
+      "title": "Columbus 2023 Steel Catalog v4",
+      "reviewed_on": "2026-11-30",
+      "sha256": "ea240d44758e20ce6b5539b842e2bc1e68ed5f1d87795cc212f59ce57bcb5400",
+      "filename": "Columbus-2023-Steel-Catalog-v4-web.pdf",
+      "page_numbering": "1-based PDF page",
+      "redistribution": "Not established; source PDF not bundled"
     }
   ],
   "tubes": [
@@ -2250,6 +2260,563 @@
       ]
     }
   ],
+  "bent_stays": {
+    "conventions": {
+      "reference_end": "tip: the tapered end (DT), fitted at the dropout",
+      "from_tip_mm": "Distance from the tip to the bend vertex (intersection of the adjacent straight axes), measured parallel to the tip straight, as dimensioned on the source drawing",
+      "angle_deg": "Deflection between the two straights at that bend; angle_label is the letter printed for it, assigned by its position on the drawing",
+      "turn": "Turn direction relative to the first bend, read from the drawing; all bends of one tube lie in one plane",
+      "length_mm": "Length of the base tube, measured along the axis; the bent code is printed as the base tube plus the bend",
+      "wall_mm": "Central or plain-gauge wall (RC); butt_wall_mm and butt_length_mm are R1 and its length at the large end, before tapering",
+      "absent": "Bend plane relative to the frame, bend tolerances and post-bend length are not given by the source",
+      "currency": "Values are identical in the 2021 and 2023 v4 catalogues. The Columbus Tubing 2027 Framebuilder Workbook V17 (October 2026) lists stays under new codes with bend labels only and no bend dimensions, so these codes may no longer be orderable"
+    },
+    "records": [
+      {
+        "code": "ZON114V10425",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "10° single bend",
+        "section_code": "ZON114OV425",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 130,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 300, "radius_mm": 320, "angle_deg": 10, "angle_label": "X", "turn": 1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114V12425",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "12° single bend",
+        "section_code": "ZON114OV425",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 130,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 300, "radius_mm": 320, "angle_deg": 12, "angle_label": "X", "turn": 1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114OV440C10",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "10° single bend",
+        "section_code": "ZON114OV440",
+        "od_mm": 24,
+        "length_mm": 440,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.9,
+        "butt_length_mm": 150,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 300, "radius_mm": 320, "angle_deg": 10, "angle_label": "X", "turn": 1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "XCR114OV425133CR",
+        "stay": "chain_stay",
+        "family": "XCR",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "XCR114OV425133CR",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.7,
+        "oval_mm": [18, 28.5],
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 13.6,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 5, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 5, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ],
+        "aliases": ["XCR 114OV425133CR"],
+        "notes": ["Printed as \"XCR 114OV425133CR\" on PDF pages 22 and 28."]
+      },
+      {
+        "code": "SLF114OV410133E",
+        "stay": "chain_stay",
+        "family": "Life",
+        "description": "Road \"S\" bend",
+        "section_code": "SLF114OV410",
+        "od_mm": 24,
+        "length_mm": 410,
+        "wall_mm": 0.5,
+        "butt_wall_mm": 0.7,
+        "butt_length_mm": 100,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 80,
+        "tip_diameter_mm": 13.2,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 4, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ],
+        "notes": ["PDF page 28 prints this code on two double-bend rows with identical values; recorded once."]
+      },
+      {
+        "code": "SLF114OV410133CR",
+        "stay": "chain_stay",
+        "family": "Life",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "SLF114OV410133CR",
+        "od_mm": 24,
+        "length_mm": 410,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 150,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 80,
+        "tip_diameter_mm": 13.2,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "SLF114OV410001133CR",
+        "stay": "chain_stay",
+        "family": "Life",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "SLF114OV410001133CR",
+        "od_mm": 24,
+        "length_mm": 410,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 150,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ],
+        "aliases": ["SLF114OV410133CR001", "SLF114OV410001CR"],
+        "notes": ["Printed SLF114OV410133CR001 in the 2023 bend table and SLF114OV410001CR in the 2023 chain stay table; the 2021 tables print SLF114OV410001133CR."]
+      },
+      {
+        "code": "ZON114OV425133",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "MTB \"S\" bend",
+        "section_code": "ZON114OV425",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 130,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 230, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 230, "angle_deg": 12, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114OV425133CR",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "ZON114OV425",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 130,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114OV425133E",
+        "stay": "chain_stay",
+        "family": "Zona",
+        "description": "Road \"S\" bend",
+        "section_code": "ZON114OV425",
+        "od_mm": 24,
+        "length_mm": 425,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.8,
+        "butt_length_mm": 130,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 310, "radius_mm": 320, "angle_deg": 4, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114OV44029",
+        "stay": "chain_stay",
+        "family": "29'r",
+        "description": "29\" double bend",
+        "section_code": "ZON114OV440",
+        "od_mm": 24,
+        "length_mm": 440,
+        "wall_mm": 0.6,
+        "butt_wall_mm": 0.9,
+        "butt_length_mm": 150,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 230, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 345, "radius_mm": 230, "angle_deg": 12, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ]
+      },
+      {
+        "code": "ZON114OV470FAT",
+        "stay": "chain_stay",
+        "family": "FAT",
+        "description": "Double bend",
+        "section_code": "ZON114OV470FAT",
+        "od_mm": 24,
+        "length_mm": 470,
+        "wall_mm": 0.9,
+        "oval_mm": [20, 27],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 230, "angle_deg": 7, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 350, "radius_mm": 150, "angle_deg": 20, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 28,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 28, "section_page": 22}
+        ],
+        "notes": ["Family is FAT in the bend table and Zona in the chain stay table."]
+      },
+      {
+        "code": "ZON114OV47029",
+        "stay": "chain_stay",
+        "family": "29'r",
+        "description": "Triple bend for 29\" tire clearance",
+        "section_code": "ZON114OV47029",
+        "od_mm": 24,
+        "length_mm": 470,
+        "wall_mm": 0.9,
+        "oval_mm": [16, 30],
+        "taper_length_mm": 290,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 150, "radius_mm": 230, "angle_deg": 7, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 330, "radius_mm": 230, "angle_deg": 15, "angle_label": "X", "turn": -1},
+          {"from_tip_mm": 420, "radius_mm": 230, "angle_deg": 15, "angle_label": "Z", "turn": 1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 22,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 22}
+        ]
+      },
+      {
+        "code": "XCR615560133CR",
+        "stay": "seat_stay",
+        "family": "XCR",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "XCR615560",
+        "od_mm": 16,
+        "length_mm": 560,
+        "wall_mm": 0.5,
+        "taper_length_mm": 80,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 335, "radius_mm": 250, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "SLF715560133E",
+        "stay": "seat_stay",
+        "family": "Life",
+        "description": "Road \"S\" bend",
+        "section_code": "SLF715560",
+        "od_mm": 17,
+        "length_mm": 560,
+        "wall_mm": 0.5,
+        "taper_length_mm": 80,
+        "tip_diameter_mm": 11.8,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 330, "radius_mm": 320, "angle_deg": 4, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON615560133",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "MTB \"S\" bend",
+        "section_code": "ZON615560",
+        "od_mm": 16,
+        "length_mm": 560,
+        "wall_mm": 0.7,
+        "taper_length_mm": 300,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 220, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 335, "radius_mm": 320, "angle_deg": 15, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON615560133CR",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "ZON615560",
+        "od_mm": 16,
+        "length_mm": 560,
+        "wall_mm": 0.7,
+        "taper_length_mm": 300,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 335, "radius_mm": 250, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON615560133E",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "Road \"S\" bend",
+        "section_code": "ZON615560",
+        "od_mm": 16,
+        "length_mm": 560,
+        "wall_mm": 0.7,
+        "taper_length_mm": 300,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 320, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 330, "radius_mm": 320, "angle_deg": 4, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON915560133",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "MTB \"S\" bend",
+        "section_code": "ZON915560",
+        "od_mm": 19,
+        "length_mm": 560,
+        "wall_mm": 0.6,
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 220, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 335, "radius_mm": 250, "angle_deg": 15, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON915560133CR",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "Cyclocross \"S\" bend",
+        "section_code": "ZON915560",
+        "od_mm": 19,
+        "length_mm": 560,
+        "wall_mm": 0.6,
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 335, "radius_mm": 250, "angle_deg": 8, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON915560133E",
+        "stay": "seat_stay",
+        "family": "Zona",
+        "description": "Road \"S\" bend",
+        "section_code": "ZON915560",
+        "od_mm": 19,
+        "length_mm": 560,
+        "wall_mm": 0.6,
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 210, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 330, "radius_mm": 250, "angle_deg": 4, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON91556029",
+        "stay": "seat_stay",
+        "family": "29'r",
+        "description": "29\" double bend",
+        "section_code": "ZON915560",
+        "od_mm": 19,
+        "length_mm": 560,
+        "wall_mm": 0.6,
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 220, "radius_mm": 250, "angle_deg": 8, "angle_label": "Y", "turn": 1},
+          {"from_tip_mm": 345, "radius_mm": 250, "angle_deg": 18, "angle_label": "X", "turn": -1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 29,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 29, "section_page": 23}
+        ]
+      },
+      {
+        "code": "ZON915560FAT",
+        "stay": "seat_stay",
+        "family": "FAT",
+        "description": "Single bend",
+        "section_code": "ZON915560FAT",
+        "od_mm": 19,
+        "length_mm": 560,
+        "wall_mm": 0.6,
+        "taper_length_mm": 250,
+        "tip_diameter_mm": 12.5,
+        "bends": [
+          {"from_tip_mm": 345, "radius_mm": 250, "angle_deg": 18, "angle_label": "X", "turn": 1}
+        ],
+        "source_id": "columbus-2023-bent-stays",
+        "bend_page": 30,
+        "section_page": 23,
+        "confirmed_by": [
+          {"source_id": "columbus-2021", "bend_page": 30, "section_page": 23}
+        ],
+        "notes": ["The seat stay table lists ZON915560FAT as a plain tube; the bend table gives its single bend."]
+      }
+    ]
+  },
   "curation": {
     "tube_scope": "32 straight circular rows on PDF pages 13 and 14, including Spirit HSS, Life and EL Oversize",
     "verification": "Source transcription and numerical consistency, not manufacturer endorsement",

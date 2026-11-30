@@ -115,12 +115,76 @@ class CatalogUnits(StrictModel):
     mass: Literal['g']
 
 
+Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+
+class CatalogStayBend(StrictModel):
+    """One printed bend: vertex distance from the tip, radius and deflection."""
+    from_tip_mm: Positive
+    radius_mm: Annotated[float, Field(gt=0, le=2000)]
+    angle_deg: Annotated[float, Field(gt=0, lt=90)]
+    angle_label: Literal['X', 'Y', 'Z']
+    turn: Literal[-1, 1]
+
+
+class SourcePages(StrictModel):
+    source_id: Name
+    bend_page: Annotated[int, Field(ge=1)]
+    section_page: Annotated[int, Field(ge=1)]
+
+
+class BentStay(StrictModel):
+    """A pre-bent stay as printed by its manufacturer. Absent values stay absent."""
+    code: Name
+    stay: Literal['chain_stay', 'seat_stay']
+    family: Name
+    description: Name
+    section_code: Name
+    od_mm: Positive
+    length_mm: Positive
+    wall_mm: Positive
+    butt_wall_mm: Positive | None = None
+    butt_length_mm: Positive | None = None
+    oval_mm: tuple[Positive, Positive] | None = None
+    taper_length_mm: Positive | None = None
+    tip_diameter_mm: Positive | None = None
+    bends: list[CatalogStayBend] = Field(min_length=1, max_length=3)
+    source_id: Name
+    bend_page: Annotated[int, Field(ge=1)]
+    section_page: Annotated[int, Field(ge=1)]
+    # Other official editions re-read and found identical.
+    confirmed_by: list[SourcePages] = Field(default_factory=list)
+    # Other spellings printed by the sources, for search only.
+    aliases: list[Name] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode='after')
+    def consistent(self):
+        stations = [b.from_tip_mm for b in self.bends]
+        if any(a >= b for a, b in zip(stations, stations[1:])) or stations[-1] >= self.length_mm:
+            raise ValueError(f'{self.code}: bends must be ordered from the tip and inside the stock')
+        if 2 * self.wall_mm >= self.od_mm or (self.butt_wall_mm is not None and 2 * self.butt_wall_mm >= self.od_mm):
+            raise ValueError(f'{self.code}: wall must be below the radius')
+        if (self.butt_wall_mm is None) != (self.butt_length_mm is None):
+            raise ValueError(f'{self.code}: butt wall and butt length go together')
+        if self.bends[0].turn != 1:
+            raise ValueError(f'{self.code}: the first bend defines the positive turn')
+        return self
+
+
+class BentStays(StrictModel):
+    conventions: dict[Name, Name]
+    records: list[BentStay]
+
+
 class Catalog(StrictModel):
     schema_version: Literal[1]
     units: CatalogUnits
     sources: list[Source]
     tubes: list[Tube]
     components: list[Component]
+    # Optional section; catalogs without it stay valid.
+    bent_stays: BentStays | None = None
     curation: dict[str, str]
 
     @field_validator('schema_version', mode='before')
@@ -133,10 +197,18 @@ class Catalog(StrictModel):
     @model_validator(mode='after')
     def references(self):
         sources = [s.id for s in self.sources]
-        ids = [t.code for t in self.tubes] + [c.id for c in self.components]
+        bent = self.bent_stays.records if self.bent_stays else []
+        ids = [t.code for t in self.tubes] + [c.id for c in self.components] + [b.code for b in bent]
         if len(sources) != len(set(sources)) or len(ids) != len(set(ids)):
             raise ValueError('Duplicate source or catalog record ID')
         known = set(sources)
+        for record in bent:
+            refs = [record.source_id, *(c.source_id for c in record.confirmed_by)]
+            if not set(refs) <= known or len(refs) != len(set(refs)):
+                raise ValueError(f'Invalid bent stay sources: {record.code}')
+        aliases = [a for record in bent for a in record.aliases]
+        if len(aliases) != len(set(aliases)) or set(aliases) & set(ids):
+            raise ValueError('Bent stay aliases must be unique and differ from record IDs')
         for tube in self.tubes:
             if tube.source_id not in known:
                 raise ValueError(f'Unknown tube source: {tube.source_id}')
