@@ -338,6 +338,7 @@ def inspect(document):
     if not isinstance(doc,AssemblyDocument): return {'bindings':[]}
     rows=[]
     for slot,preset in sorted(doc.component_presets.items()):
+        if preset.get('catalog_version') == 1: continue
         try:
             normalized=validate_preset(preset,allow_unsupported=True)
             if slot_family(slot) is None or normalized['family']!=slot_family(slot) or normalized['generator_version']!=FAMILIES[normalized['family']]['generator_version']: status='unsupported_generator'
@@ -361,6 +362,7 @@ def apply(document,slot,preset):
         warnings.append('The previous rotor preset binding will be replaced.' if slot.startswith(('brake_','rotor_')) else 'The existing overlapping drivetrain preset bindings will be replaced.' if slot in ('crank_arms','crankset','chainring_set') else 'The overlapping wheel or component preset bindings will be replaced.' if slot.startswith('hub_') or any(other.startswith('hub_') and other in existing_bindings for other in overlap) else 'The overlapping wheel, tire or rim preset bindings will be replaced.' if slot.startswith('rim_') or any(other.startswith('rim_') and other in existing_bindings for other in overlap) else 'The overlapping wheel or tire preset binding will be replaced.')
     if isinstance(doc,AssemblyDocument):
         for old in doc.component_presets.values():
+            if old.get('catalog_version') == 1: continue
             if old.get('id')==preset['id'] and old.get('family')!=preset['family']:
                 raise ValueError('Component id cannot change family across revisions')
             if old.get('id')==preset['id'] and old.get('revision')==preset['revision']:

@@ -765,6 +765,19 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "component.catalog_apply",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "slot", "snapshot"],
+      "optional_payload_fields": ["gear_rows"],
+      "result": "updated document with applied published measurements and a frozen catalog selection",
+      "fixtures": ["assembly_flat.json"],
+      "other_inputs": ["Inline preset and fit witnesses in component_catalog.rs"],
+      "independent_proof": "A partial stem preset retains study dimensions and stays restorable after document normalization. Incompatible clamp, axle and SHIS checks reject the edit.",
+      "proof_suite": "tests/test_rust_components.py",
+      "tests": ["test_catalog_stem_keeps_unpublished_values_and_persists", "test_catalog_stem_refuses_incompatible_clamp"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "component.inspect",
       "boundary": "core-target",
       "required_payload_fields": ["document"],

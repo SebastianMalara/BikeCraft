@@ -12,6 +12,7 @@ mod cargo;
 pub mod catalog;
 pub mod catalog_stay;
 mod cnc_drill;
+mod component_catalog;
 mod component_library;
 pub mod connectivity;
 mod crank_sweep;
@@ -187,6 +188,7 @@ pub const OPERATIONS: &[&str] = &[
     "component.validate_library",
     "component.extract",
     "component.apply",
+    "component.catalog_apply",
     "component.inspect",
     "tube.cut",
 ];
@@ -334,6 +336,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
         "component.validate_library" => &["library"],
         "component.extract" => &["document", "slot", "id", "name", "revision"],
         "component.apply" => &["document", "slot", "preset"],
+        "component.catalog_apply" => &["document", "slot", "snapshot", "gear_rows"],
         "component.inspect" => &["document"],
         "tube.cut" => &["code", "length", "trim_start", "reverse"],
         "frame.workshop" => &["document", "setup"],
@@ -1172,7 +1175,7 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             Ok(json!({"library":component_library::validate_library(object_member(p,"library")?)?}))
         }
         "component.inspect" => component_library::inspect(object_member(p, "document")?),
-        "component.extract" | "component.apply" => {
+        "component.extract" | "component.apply" | "component.catalog_apply" => {
             let string = |field: &str| -> CoreResult<&str> {
                 member(p, field)?.as_str().ok_or_else(|| {
                     CoreError::new(
@@ -1184,7 +1187,15 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
             };
             let document = object_member(p, "document")?;
             let slot = string("slot")?;
-            if operation == "component.apply" {
+            if operation == "component.catalog_apply" {
+                component_catalog::apply(
+                    document,
+                    slot,
+                    object_member(p, "snapshot")?,
+                    &p["gear_rows"],
+                    resources,
+                )
+            } else if operation == "component.apply" {
                 component_library::apply(document, slot, object_member(p, "preset")?, resources)
             } else {
                 let revision = match p.get("revision") {

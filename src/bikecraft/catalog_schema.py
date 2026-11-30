@@ -72,9 +72,11 @@ class AssetProvenance(StrictModel):
 
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette']
     brand: Name
     name: Name
+    model: Name | None = None
+    variant: Name | None = None
     source_ids: list[Name] = Field(min_length=1)
     geometry_status: Literal['metadata_only', 'published_dimensions_only', 'published_geometry_only']
     # Legacy labels are kept unchanged. None means the new quality is unreviewed.

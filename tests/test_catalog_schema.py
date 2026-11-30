@@ -45,7 +45,11 @@ def test_catalog_validation_no_install():
 
 def test_dimension_filter_units_missing_and_conjunction():
     exact=DimensionFilter(name='clamp_diameter',unit='mm',minimum=31.8,maximum=31.8)
-    assert [r['id'] for r in search(dimensions=[exact])]==['ritchey-comp-beacon-460']
+    assert {r['id'] for r in search(dimensions=[exact])} == {
+        'ritchey-comp-beacon-460', 'ritchey-comp-venturemax-420', 'ritchey-comp-venturemax-440',
+        'fsa-omega-stem-90', 'fsa-omega-stem-100', 'fsa-omega-stem-110',
+        'fsa-omega-compact-400', 'fsa-omega-compact-420',
+    }
     assert search(dimensions=[DimensionFilter(name='clamp_diameter',unit='deg',minimum=0)])==[]
     assert search(kind='handlebar',dimensions=[DimensionFilter(name='mass',unit='g',minimum=0)])==[]
     assert search(dimensions=[exact,DimensionFilter(name='nominal_width',unit='mm',maximum=450)])==[]
@@ -400,3 +404,37 @@ async def test_sram_paceline_x_160_cli_mcp():
     assert source['sha256']=='1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a'
     assert source['page_numbering']=='Printed page 92; PDF page 92 of 132'
     assert search('Paceline X 160',dimensions=[DimensionFilter(name='rotor_diameter',unit='mm',minimum=161)])==[]
+
+
+def test_studio_component_batch_has_manufacturer_field_provenance():
+    catalog = load_catalog()
+    sources = {row['id']: row for row in catalog['sources'] if row['id'].startswith('component-134-')}
+    rows = [row for row in catalog['components'] if set(row['source_ids']) & sources.keys()]
+    assert {row['brand'] for row in rows} == {'Columbus', 'Deda', 'FSA', 'Ritchey', 'Shimano', 'SRAM'}
+    assert {row['kind'] for row in rows} == {
+        'fork', 'headset', 'stem', 'handlebar', 'seatpost', 'crankset', 'cassette', 'disc_brake_caliper', 'hub',
+    }
+    assert len({(row['kind'], row['brand'], row['model'], row['variant']) for row in rows}) == len(rows)
+    for row in rows:
+        assert 'asset' not in row and 'envelope_mm' not in row
+        assert row['geometry_status'] == 'published_dimensions_only'
+        fields = {f'{group}.{field}' for group in ('dimensions_mm', 'angles_deg', 'interfaces')
+                  for field in row.get(group, {})}
+        assert row['field_sources'].keys() == fields
+        for source_id in row['source_ids']:
+            source = sources[source_id]
+            assert source['url'].startswith('https://')
+            assert source['page_numbering'] and source['reviewed_on']
+            if source.get('filename'):
+                assert source['sha256'] and '#page=' in source['url']
+
+    fork = search('columbus-futura-cross-52', kind='fork')[0]
+    assert fork['dimensions_mm'] == {
+        'axle_to_crown': 392, 'offset': 52, 'axle_diameter': 12, 'uncut_steerer': 300, 'tire_clearance': 47,
+    }
+    assert sources[fork['source_ids'][0]]['sha256'] == '54343d799e0f1d7336a921309872513326bb4b154c158beec78da9c58d7ef0db'
+    stem = search('deda-zero100-stem-100', kind='stem')[0]
+    assert stem['dimensions_mm']['clamp_diameter'] == 31.7
+    assert stem['angles_deg']['included_angle'] == 82
+    cassette = search('sram-xg-1251', kind='cassette')[0]
+    assert cassette['interfaces']['sprocket_teeth'] == '10,11,13,15,17,19,21,24,28,32,38,44'

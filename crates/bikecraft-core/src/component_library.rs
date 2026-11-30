@@ -74,7 +74,7 @@ fn family_for_slot<'a>(registry: &'a Value, slot: &str) -> Option<&'a Value> {
             .is_some_and(|a| a.iter().any(|s| s == slot))
     })
 }
-fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
+pub(crate) fn overlapping_wheel_slots(slot: &str) -> &'static [&'static str] {
     match slot {
         "brake_front" => &["rotor_front"],
         "rotor_front" => &["brake_front"],
@@ -820,6 +820,9 @@ pub fn inspect(document: &Value) -> CoreResult<Value> {
     let mut rows = vec![];
     if let Some(bindings) = doc["component_presets"].as_object() {
         for (slot, preset) in bindings {
+            if crate::component_catalog::is_snapshot(preset) {
+                continue;
+            }
             let status = if let Ok(p) = validate(preset, true) {
                 if let Some(row) = family_for_slot(&reg, slot) {
                     if p["family"] != row["family"]
@@ -883,7 +886,10 @@ pub fn apply(
     }
     let original = normalized_document(document)?;
     if let Some(bindings) = original["component_presets"].as_object() {
-        for old in bindings.values() {
+        for old in bindings
+            .values()
+            .filter(|value| !crate::component_catalog::is_snapshot(value))
+        {
             if old["id"] == preset["id"] && old["family"] != preset["family"] {
                 return error("Component id cannot change family across revisions");
             }

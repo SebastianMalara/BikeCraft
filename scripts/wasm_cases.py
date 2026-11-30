@@ -1723,6 +1723,16 @@ def main():
     axle_xy_values['rear_axle_to_seat_tube'] -= 8
     add('rear-axle-seat-saddle-xy','project.geometry',{'document':seated,'mode':'reach_stack',
         'values':axle_xy_values,'seating_changes':{'position_control':{'mode':'saddle_xy','x_mm':sx,'z_mm':sz}}})
+    catalog_preset = {'catalog_version': 1, 'id': 'test-stem', 'brand': 'Test',
+                      'model': 'Stem', 'variant': '95 mm',
+                      'parameters': {'stem_length_mm': 95.0}}
+    add('catalog-component-stem-apply', 'component.catalog_apply', {
+        'document': documents['assembly_flat'], 'slot': 'stem', 'snapshot': catalog_preset,
+    })
+    incompatible = {**catalog_preset, 'parameters': {'stem_bar_clamp_diameter_mm': 31.7}}
+    add('catalog-component-stem-clamp-rejected', 'component.catalog_apply', {
+        'document': documents['assembly_flat'], 'slot': 'stem', 'snapshot': incompatible,
+    })
     binary = binary_path()
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
@@ -1743,6 +1753,9 @@ def main():
         elif case['label'].startswith('longtail-edit-'):
             if response['ok'] != (case['label'] == 'longtail-edit-valid'):
                 raise RuntimeError('Unexpected longtail edit result: ' + case['label'])
+        elif case['request']['operation'] == 'component.catalog_apply':
+            if response['ok'] != (case['label'] == 'catalog-component-stem-apply'):
+                raise RuntimeError('Unexpected component catalog result: ' + case['label'])
         elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:
                 raise RuntimeError('Unexpected native rear gap result: ' + case['label'])

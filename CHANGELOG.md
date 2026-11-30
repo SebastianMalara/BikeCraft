@@ -4,6 +4,7 @@
 
 - Pre-bent stays from the catalog: 23 Columbus single, double and triple bend chain and seat stays, verified on the official 2023 and 2021 catalogues. In the stay cards, choose a tube by family and size; the drawing follows its locked shape. Slide the shape along the stay to choose both cuts, pick the bend plane, read the cuts and warnings for short stock or bends inside the dropout or joint, or unlock it into a custom bent stay. The cut list and the construction table report the code and the cuts.
 - Studio filters straight tube stock by supplier, series and code. It adds nominal design sizes, Reynolds and more Dedacciai profiles, with catalogue pages and archive status for branded entries.
+- Studio can apply published vendor measurements in eight component panels and restore the original preset values from the saved project.
 
 ## 1.2.0
 
