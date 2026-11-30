@@ -1417,6 +1417,16 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   .project-heading { grid-area: heading; }
   .project > .project-feedback { grid-area: feedback; }
   .project > .actions { grid-area: actions; }
+  :root[data-host-cad="unavailable"] .project > .actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  :root[data-host-cad="unavailable"] .project > .actions > button {
+    min-width: 0;
+    justify-content: center;
+    overflow-wrap: anywhere;
+  }
   #project-guide { grid-area: guide; inline-size: 44px; block-size: 44px; }
 }
 .project > .project-feedback { flex: 1 1 180px; margin: 0; gap: 4px; min-width: 0; }
