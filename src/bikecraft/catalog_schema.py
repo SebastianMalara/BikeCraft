@@ -1,4 +1,5 @@
 """Validated catalog records. Published dimensions never imply an exact CAD asset."""
+from collections import Counter
 from datetime import date
 from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
@@ -16,6 +17,9 @@ class Source(StrictModel):
     filename: str | None = None
     page_numbering: str | None = None
     redistribution: str | None = None
+    tube_supplier: Literal['generic', 'columbus', 'dedacciai', 'reynolds'] | None = None
+    catalog_year: int | None = Field(default=None, ge=1900)
+    catalog_status: Literal['current', 'archived'] | None = None
 
 
 class ConflictValue(StrictModel):
@@ -186,6 +190,7 @@ class Catalog(StrictModel):
     # Optional section; catalogs without it stay valid.
     bent_stays: BentStays | None = None
     curation: dict[str, str]
+    tube_counts_by_source: dict[Name, Annotated[int, Field(gt=0)]] | None = None
 
     @field_validator('schema_version', mode='before')
     @classmethod
@@ -201,7 +206,12 @@ class Catalog(StrictModel):
         ids = [t.code for t in self.tubes] + [c.id for c in self.components] + [b.code for b in bent]
         if len(sources) != len(set(sources)) or len(ids) != len(set(ids)):
             raise ValueError('Duplicate source or catalog record ID')
-        known = set(sources)
+        by_source = {source.id: source for source in self.sources}
+        known = set(by_source)
+        if self.tube_counts_by_source is not None and self.tube_counts_by_source != Counter(
+            tube.source_id for tube in self.tubes
+        ):
+            raise ValueError('Tube counts must match the records grouped by source')
         for record in bent:
             refs = [record.source_id, *(c.source_id for c in record.confirmed_by)]
             if not set(refs) <= known or len(refs) != len(set(refs)):
@@ -212,6 +222,16 @@ class Catalog(StrictModel):
         for tube in self.tubes:
             if tube.source_id not in known:
                 raise ValueError(f'Unknown tube source: {tube.source_id}')
+            source = by_source[tube.source_id]
+            if source.tube_supplier == 'generic':
+                if tube.source_page is not None:
+                    raise ValueError('Nominal tube values have no manufacturer page')
+            elif tube.source_page is None:
+                raise ValueError(f'Tube requires a source page: {tube.code}')
+            if source.tube_supplier not in (None, 'generic') and not (
+                source.url and source.catalog_year and source.catalog_status
+            ):
+                raise ValueError(f'Incomplete manufacturer source: {source.id}')
         for component in self.components:
             refs = component.source_ids
             if len(refs) != len(set(refs)) or not set(refs) <= known:

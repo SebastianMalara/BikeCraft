@@ -512,7 +512,7 @@ async function main() {
     assert.ok(cablePreview.body.mass_properties.inventory.some(row => row.id === 'cable_clip:support'));
     // The bootstrap: same catalog, presets, first document and engine identity.
     const onlineBootstrap = await page.evaluate(async () => (await fetch("/api/project")).json());
-    for (const key of ["tubes", "catalog_references", "presets", "document", "core", "core_resources_json",
+    for (const key of ["tubes", "tube_sources", "catalog_references", "presets", "document", "core", "core_resources_json",
       "core_resources_sha256", "catalog_sha256", "shared_archive_enabled"]) {
       compared += 1;
       const delta = difference(comparable(bootstrap[key]), comparable(onlineBootstrap[key]), `$.${key}`);

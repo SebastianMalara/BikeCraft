@@ -9676,6 +9676,8 @@ async function exerciseTubingEnglish(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
 
   // This short stock can fail geometry validation. Its citation still follows the choice.
+  await page.locator('#field-down_tube-supplier').selectOption('dedacciai');
+  await page.locator('#field-down_tube-series').selectOption('Dedacciai ZERO (2017)');
   await page.locator('#field-down_tube').selectOption('MTO286A303');
   const source = page.locator('#field-down_tube-source');
   assert.equal(await source.getAttribute('href'), 'https://dedacciai.com/media/wysiwyg/download/steel.pdf#page=4');

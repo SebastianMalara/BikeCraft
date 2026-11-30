@@ -7,7 +7,7 @@ class StrictModel(BaseModel):
 
 
 class Tube(StrictModel):
-    """Straight circular stock. Distances are mm; painted end is station zero."""
+    """Straight circular stock in mm, oriented as declared by its source."""
     code: str
     family: str
     od: float = Field(gt=0)
@@ -15,7 +15,7 @@ class Tube(StrictModel):
     thickness: tuple[float, float, float]
     lengths: tuple[float, float, float, float, float]
     source_id: str
-    source_page: int = Field(gt=0)
+    source_page: int | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
     transition_model: Literal["linear_assumption"] = "linear_assumption"
 
     @model_validator(mode="after")

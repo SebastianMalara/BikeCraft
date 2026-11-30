@@ -131,6 +131,11 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .input-grid label { font-size: 12px; display: grid; gap: 4px; min-width: 0; }
 .input-grid .wide { grid-column: 1 / -1; }
 .geometry-field { min-width: 0; display: flex; flex-direction: column; justify-content: end; gap: 4px; }
+.tube-catalog-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.tube-catalog-filters label:last-child { grid-column: 1 / -1; }
+.tube-catalog-filters :is(input, select), .geometry-field:has(> .tube-catalog-filters) > select { min-width: 0; width: 100%; }
+.geometry-field:has(> .tube-catalog-filters) > small { overflow-wrap: anywhere; }
+.geometry-field:has(> .tube-catalog-filters) > small > span { display: block; }
 .geometry-field .dimension-hint { margin: 0 0 4px; font-size: 12px; }
 .dimension-control { display: flex; align-items: stretch; gap: 3px; }
 .dimension-control input { min-width: 0; }
@@ -1133,6 +1138,11 @@ dialog p { color: var(--muted); }
   display: grid; grid-template-columns: minmax(0,1fr) 67px 22px 28px; gap: 4px; align-items: center;
 }
 .dimension-card .geometry-field:has(> select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.dimension-card .geometry-field:has(> .tube-catalog-filters) {
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: 8px;
+}
+.geometry-field:has(> .tube-catalog-filters) > label:first-child { font-weight: 700; }
 .dimension-card .geometry-field > label { display: block; line-height: 1.2; }
 .dimension-card .dimension-control { display: contents; }
 .dimension-card .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }

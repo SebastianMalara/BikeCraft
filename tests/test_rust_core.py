@@ -156,8 +156,12 @@ def test_complete_rigid_transform_parity(native,facing,roll):
 
 
 @pytest.mark.parametrize('reverse',[False,True])
-def test_full_tube_cut_parity(native,reverse):
-    equivalent(native,'tube.cut',{'code':'ZONL12670','length':500,'trim_start':23,'reverse':reverse})
+@pytest.mark.parametrize('code', ['ZONL12670', 'BX2110L', 'MTO349T103',
+                                  'nominal/28.6x0.9x650', 'nominal/28.6x0.9/0.6/0.9x650'])
+def test_full_tube_cut_parity(native,reverse,code):
+    equivalent(native,'tube.cut',{'code':code,'length':500,'trim_start':23,'reverse':reverse})
+    too_short = equivalent(native,'tube.cut',{'code':code,'length':600,'trim_start':100,'reverse':reverse})
+    assert not too_short['ok']
 
 
 @pytest.mark.parametrize(('operation','payload'),[
