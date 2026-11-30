@@ -1099,13 +1099,23 @@ mod tests {
         assert_eq!(name("blank", None, "en"), "Blank / custom");
         assert_eq!(name("road", None, "de"), "Rennrad");
         assert_eq!(name("rigid_mtb", None, "pt"), "BTT rígida");
-        assert_eq!(name("road", Some(" Strada di Marta "), "en"), "Strada di Marta");
+        assert_eq!(
+            name("road", Some(" Strada di Marta "), "en"),
+            "Strada di Marta"
+        );
         assert_eq!(
             new("blank", None, &resources).unwrap()["geometry"]["name"],
             "Blank / custom"
         );
         for language in STARTER_LANGUAGES {
-            for preset in ["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"] {
+            for preset in [
+                "blank",
+                "road",
+                "gravel",
+                "rigid_mtb",
+                "minivelo_406",
+                "minivelo_451",
+            ] {
                 assert!(!starter_title(preset, language).unwrap().is_empty());
             }
         }
