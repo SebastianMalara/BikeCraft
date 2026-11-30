@@ -46,6 +46,9 @@ async def test_cli_mcp_same_current_coverage():
             result = await session.call_tool('catalog_coverage', {})
             assert not result.isError
             assert decode_result(result) == expected
+            sources = await session.call_tool('catalog_sources', {})
+            assert not sources.isError
+            assert decode_result(sources)['tube_counts_by_source'] == load_catalog()['tube_counts_by_source']
     families = expected['reusable_presets']['families']
     assert len(families) == 41 and sum(row['preset_count'] for row in families) == 106
     assert next(row for row in families if row['family'] == 'cable_guide')['slot_pattern'] == 'cable_guide:<id>'

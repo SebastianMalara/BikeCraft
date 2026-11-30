@@ -26,7 +26,7 @@ def test_tube_scope_counts_cover_every_source():
     assert actual == {
         'columbus-2021': 32,
         'dedacciai-steel-2025': 6,
-        'dedacciai-zero-2017': 13,
+        'dedacciai-zero-2017': 14,
         'tubes-133-dedacciai-aluminium-2017': 17,
         'tubes-133-dedacciai-titanium-2024': 9,
         'tubes-133-nominal-round': 20,

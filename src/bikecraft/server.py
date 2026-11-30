@@ -1420,7 +1420,8 @@ def catalog_validate(payload: dict) -> dict:
 def catalog_sources() -> dict:
     """Source URLs, PDF checksum, curation policy and known provenance limits."""
     c=load_catalog()
-    return {'sources':c['sources'],'curation':c['curation']}
+    return {'sources':c['sources'],'curation':c['curation'],
+            'tube_counts_by_source':c['tube_counts_by_source']}
 
 
 @mcp.tool()

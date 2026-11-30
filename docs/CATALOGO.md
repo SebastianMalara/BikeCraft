@@ -60,7 +60,7 @@ and a 40 mm transition. These zone lengths are nominal modelling choices.
 |---|---|---:|---:|
 | [Columbus Steel Catalogue 2021](https://www.columbustubi.com/wp-content/uploads/2020/12/Columbus-2021-Steel-Catalogue-v2-web.pdf#page=13) | 13–14 | 32 | 0 |
 | [Dedacciai Steel Tubing, 01.2025](https://dedacciai.com/pub/media/wysiwyg/download/dedacciai-steel-tubes-catalog-2025.pdf) | 3, 5–8 | 6 | 1 |
-| [Dedacciai ZERO / ZERO UNO, 03/2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf) | 4–5, 11–13 | 13 | 2 |
+| [Dedacciai ZERO / ZERO UNO, 03/2017](https://dedacciai.com/media/wysiwyg/download/steel.pdf) | 4–5, 7, 11–13 | 14 | 3 |
 | [Dedacciai K-19 Titanium, 01.2024](https://dedacciai.com/media/wysiwyg/download/Manuals/Manuale_tubi_titanio_min.pdf) | 3, 5–6 | 9 | 9 |
 | [Dedacciai AEGIS and FIRE Aluminum, 01/2017](https://dedacciai.com/media/wysiwyg/download/aluminum1.pdf) | 4, 6, 8, 12–14 | 17 | 17 |
 | [Reynolds Technology OEM Parts List, 2019](https://www.torchandfile.com/assets/images/PARTS%20LIST%202019.pdf) | 6, 8, 10–12, 14, 16, 18 | 99 | 99 |

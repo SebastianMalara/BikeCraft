@@ -2395,6 +2395,17 @@
       "transition_model": "linear_assumption"
     },
     {
+      "code": "MTV286A304",
+      "family": "Dedacciai ZERO (2017)",
+      "od": 28.6,
+      "length": 620,
+      "thickness": [0.6, 0.6, 0.8],
+      "lengths": [0, 0, 410, 60, 150],
+      "source_id": "dedacciai-zero-2017",
+      "source_page": 7,
+      "transition_model": "linear_assumption"
+    },
+    {
       "code": "MTO350K601",
       "family": "Dedacciai ZERO (2017)",
       "od": 35,
@@ -3920,7 +3931,7 @@
   "tube_counts_by_source": {
     "columbus-2021": 32,
     "dedacciai-steel-2025": 6,
-    "dedacciai-zero-2017": 13,
+    "dedacciai-zero-2017": 14,
     "tubes-133-dedacciai-aluminium-2017": 17,
     "tubes-133-dedacciai-titanium-2024": 9,
     "tubes-133-nominal-round": 20,
