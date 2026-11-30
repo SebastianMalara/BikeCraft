@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- The Self-hosted archive includes an English quick start for Studio, CLI and MCP, with English launcher and recovery messages.
+
 ## 1.3.0
 
 - Catalog-driven stock and parts in Studio, with every branded value traced to an official manufacturer document (edition, page and file fingerprint), and archived editions labelled as such.

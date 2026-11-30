@@ -85,7 +85,7 @@ Open **http://127.0.0.1:8769** on the Docker host. Sign in as **bikecraft**, usi
 
 ### Install a distributed archive when available
 
-Get the archive and its matching `.tar.gz.sha256` file from the distributor. Choose the archive for your platform and the CPython minor version in its name. Keep the two files in the same folder. Verify the checksum with `shasum -a 256 -c` on macOS or `sha256sum -c` on Linux, passing the checksum filename. Extract the archive into an empty directory, enter the extracted package and run `./start.sh`. Open **http://127.0.0.1:8769**. The build-from-source example above uses the same verification and launch steps. [Archive installation](docs/deploy/self-hosting.md#computer-personale)
+Get the archive and its matching `.tar.gz.sha256` file from the distributor. Choose the archive for your platform and the CPython minor version in its name. Keep the two files in the same folder. Verify the checksum with `shasum -a 256 -c` on macOS or `sha256sum -c` on Linux, passing the checksum filename. Extract into an empty directory and follow the bundled `README.md` to start Studio or run the installed CLI and MCP server. [Archive quick start](docs/deploy/archive-quick-start.md)
 
 For a backup, stop Studio and any CLI or MCP writers and copy the package’s `data/` directory or the Docker `/data` volume, along with any JSON files downloaded in the browser. [Archive updates and restore](docs/deploy/self-hosting.md#backup-ripristino-e-aggiornamento-dellarchivio) · [Docker updates and restore](docs/deploy/self-hosting.md#backup-ripristino-e-aggiornamento-docker)
 

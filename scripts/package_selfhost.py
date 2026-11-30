@@ -50,6 +50,7 @@ def main():
         for filename in ('THIRD-PARTY-NOTICES.txt', 'licenses.md', 'selfhost-sources.tsv'):
             shutil.copy2(ROOT / 'docs/deploy' / filename, package)
         (package / 'start.sh').chmod(0o755)
+        shutil.copy2(ROOT / 'docs/deploy/archive-quick-start.md', package / 'README.md')
         shutil.copy2(ROOT / 'docs/deploy/self-hosting.md', package / 'LEGGIMI.md')
         (package / 'PYTHON_VERSION').write_text(version + '\n')
         hashes = {str(path.relative_to(package)): hashlib.sha256(path.read_bytes()).hexdigest()
