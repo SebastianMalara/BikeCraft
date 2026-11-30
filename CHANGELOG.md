@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Self-hosted Studio reuses unchanged application assets across reloads and checks for a new version at the entry page. Project data and exports stay out of HTTP caches.
+
 ## 1.3.1
 
 - Language: a project Studio names for you follows the interface language ("Blank / custom" in English, "Vuoto / personalizzato" in Italian) on first launch and from the wizards; a name you typed, or the name of a project you open, is never translated. Workshop downloads are named in the interface language too: scaled drawing sheets (sheet-side-view.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.

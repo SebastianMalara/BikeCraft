@@ -157,8 +157,10 @@ def test_step_route_builds_verified_step_and_serves_hash_checked_download(studio
     assert first['backend'] == 'ocp' and first['profile'] == 'frame'
     assert first['solid_count'] == 9 and first['body_kinds']['bent_tube'] == 2
     assert first['document_sha256'] == canonical_sha(document)
-    code, headers, data = request(studio, 'GET', first['download'], raw_response=True)
+    code, headers, data = request(studio, 'GET', first['download'], raw_response=True,
+                                  extra_headers={'If-None-Match': '*'})
     assert code == 200 and b'filename="model.step"' in headers
+    assert b'Cache-Control: no-store' in headers and b'ETag:' not in headers
     assert hashlib.sha256(data).hexdigest() == first['sha256']
     assert data.startswith(b'ISO-10303-21;')
     code, second = request(studio, 'POST', '/api/step-build', payload, initial['token'])

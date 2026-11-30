@@ -3,6 +3,7 @@ from contextlib import closing
 import http.client
 import json
 from pathlib import Path
+import re
 import socket
 import stat
 import subprocess
@@ -146,6 +147,70 @@ def test_authentication_covers_bootstrap_assets_downloads_and_mutations(network)
             assert status == 401
             assert b'WWW-Authenticate: Basic' in head
             assert body == b''
+
+
+def test_studio_cache_revalidates_entry_and_keeps_authenticated_responses_private(network, monkeypatch):
+    server, access = network
+    auth = {'Authorization': access.authorization}
+
+    def get(path, headers=None, *, instance=server):
+        return request(instance, 'GET', path, host=access.authority,
+                       extra_headers=auth if headers is None else headers, raw_response=True)
+
+    def etag(headers):
+        return re.search(rb'(?m)^ETag: ([^\r]+)', headers)[1].decode('ascii')
+
+    status, headers, html = get('/')
+    assert status == 200 and b'Cache-Control: private, no-cache' in headers
+    conditional = {**auth, 'If-None-Match': etag(headers)}
+    status, headers, body = get('/', conditional)
+    assert status == 304 and not body
+    assert b'Content-Length:' not in headers and b'Cache-Control: private, no-cache' in headers
+    url = re.search(rb'src="(/_studio/[0-9a-f]{64}/studio.js)"', html)[1].decode()
+    assert url.replace('studio.js', 'studio.css').encode() in html
+    assert url.replace('studio.js', 'direct-edit.css').encode() in html
+    status, headers, asset = get(url)
+    assert status == 200 and b'Cache-Control: private, max-age=31536000, immutable' in headers
+    assert asset == get('/studio.js')[2]
+    assert get(url, {**auth, 'If-None-Match': 'W/' + etag(headers)})[0] == 304
+    assert get(url, {'If-None-Match': etag(headers)})[0] == 401
+    assert get(url.replace('studio.js', 'api/project'))[0] == 404
+    for path in ('/api/project', '/download/secret/step'):
+        status, headers, _ = get(path, {**auth, 'If-None-Match': '*'})
+        assert status in (200, 404) and b'Cache-Control: no-store' in headers
+        assert b'ETag:' not in headers
+
+    # Updating a transitive module changes the deployed URLs and entry ETag,
+    # even though the index source and the entry script bytes are identical.
+    from bikecraft.studio import ASSETS
+    monkeypatch.setitem(ASSETS, '/messages-fr.js', ASSETS['/messages-de.js'])
+    upgraded = make_server(from_geometry(FrameSpec()), 8769, access=access)
+    status, headers, html = get('/', conditional, instance=upgraded)
+    assert status == 200 and etag(headers) != conditional['If-None-Match']
+    upgraded_url = re.search(rb'src="(/_studio/[0-9a-f]{64}/studio.js)"', html)[1].decode()
+    assert upgraded_url != url
+    assert get(upgraded_url, instance=upgraded)[2] == asset
+    assert get(url, instance=upgraded)[0] == 404
+
+
+def test_unversioned_static_assets_support_conditional_get(network):
+    server, access = network
+    auth = {'Authorization': access.authorization}
+
+    def get(**extra):
+        return request(server, 'GET', '/guide.css', host=access.authority,
+                       extra_headers={**auth, **extra}, raw_response=True)
+
+    status, headers, body = get()
+    assert status == 200 and body and b'Cache-Control: private, no-cache' in headers
+    tag = re.search(rb'(?m)^ETag: ([^\r]+)', headers)[1].decode()
+    date = re.search(rb'(?m)^Last-Modified: ([^\r]+)', headers)[1].decode()
+    for conditional in ({'If-None-Match': f'"old", W/{tag}'}, {'If-Modified-Since': date}):
+        status, validated, body = get(**conditional)
+        assert status == 304 and not body
+        assert tag.encode() in validated and date.encode() in validated
+    assert get(**{'If-None-Match': '"old"', 'If-Modified-Since': date})[0] == 200
+    assert get(**{'If-Modified-Since': 'invalid'})[0] == 200
 
 
 def test_valid_password_does_not_bypass_host_origin_or_session_token(network):
