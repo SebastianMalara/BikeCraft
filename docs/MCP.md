@@ -158,9 +158,15 @@ Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md
 
 Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.
 
+`geometry_import_bikegeocalc(source, kind)` previews a new project from a bikegeocalc JSON export (`kind: "file"`) or a complete share link (`kind: "link"`), decoded locally, with the measurements read, derived and assumed. It is a single-user tool: see [Multi-user Self-hosted](#multi-user-self-hosted). [Import contract](specs/bikegeocalc-import.md)
+
 `import_preset_save`, `import_preset_list` e `geometry_import_preset` aggiungono preset persistenti, conversioni di unità esplicite e import multi-riga. Formato e limiti: [IMPORT_PRESETS.md](IMPORT_PRESETS.md).
 
 I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e recupero dopo il riavvio, con i limiti di timeout e piattaforma dichiarati. CLI, Studio e MCP condividono lo stesso gestore.
+
+## Multi-user Self-hosted
+
+In a multi-user installation (`--multi-user`, [#126](specs/selfhost-multiuser.md)) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and BikeCAD imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import from bikegeocalc** runs in the browser and then saves to the account archive.
 
 ## Libreria e provenienza
 
