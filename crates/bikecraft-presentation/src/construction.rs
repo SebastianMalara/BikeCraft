@@ -35,12 +35,12 @@ fn ground(s: &SolvedDrawing) -> &Value {
 }
 
 const FIELDS: &[Field] = &[
-    field!("reach_mm", "Reach a terra", "mm", "Telaio", true, |s| ground(s)
-        ["reach_mm"]
-        .as_f64()),
-    field!("stack_mm", "Stack a terra", "mm", "Telaio", true, |s| ground(s)
-        ["stack_mm"]
-        .as_f64()),
+    field!("reach_mm", "Reach a terra", "mm", "Telaio", true, |s| {
+        ground(s)["reach_mm"].as_f64()
+    }),
+    field!("stack_mm", "Stack a terra", "mm", "Telaio", true, |s| {
+        ground(s)["stack_mm"].as_f64()
+    }),
     field!(
         "head_angle_deg",
         "Angolo sterzo nel telaio",
@@ -88,9 +88,9 @@ const FIELDS: &[Field] = &[
             )
         }
     ),
-    field!("bb_drop_mm", "BB drop a terra", "mm", "Telaio", true, |s| ground(s)
-        ["bb_drop_mm"]
-        .as_f64()),
+    field!("bb_drop_mm", "BB drop a terra", "mm", "Telaio", true, |s| {
+        ground(s)["bb_drop_mm"].as_f64()
+    }),
     field!(
         "bb_width_mm",
         "Larghezza scatola movimento",
