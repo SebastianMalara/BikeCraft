@@ -233,7 +233,7 @@ def fit(tube, start, end, side):
     if p['far_straight'] <= 1e-6:
         if tube.stock_length_mm is None:
             raise ValueError("The catalogue stay's last bend reaches the joint end")
-        raise ValueError(f'The far-end cut falls inside catalogue bend {tube.label(len(shape['vertices']) - 1)}')
+        raise ValueError(f"The far-end cut falls inside catalogue bend {tube.label(len(shape['vertices']) - 1)}")
     e1 = _unit(chord_vec)
     lateral = _transverse(e1, [0., side, 0.])
     upward = _mul(_cross(e1, lateral), side)
