@@ -202,6 +202,22 @@ def main():
                          for b in row['bends']]}
     add('catalog-bent-stays-solve', 'frame.solve', {'document':catalog_rear})
     add('catalog-bent-stays-workshop', 'frame.workshop', {'document':catalog_rear})
+    # Different stays per side (#136, #137): declared flags, a catalogue stay on
+    # one side only, different sections, bends, planes and attachment points.
+    asymmetric = copy.deepcopy(catalog_rear)
+    rear = asymmetric['geometry']['rear_triangle']
+    rear['chain_stays_per_side'] = True
+    rear['seat_stays_per_side'] = True
+    chain_drive = rear['stays']['chain_drive']
+    del chain_drive['catalog_tube']
+    chain_drive.update(diameter_mm=22, wall_mm=1, bends=[
+        {'fraction':.45, 'offset_y_mm':-9, 'offset_z_mm':2, 'radius_mm':90}])
+    chain_drive['end_offset_mm'][1] -= 1
+    rear['stays']['seat_left'].update(diameter_mm=18, wall_mm=.9)
+    rear['stays']['seat_drive']['catalog_tube']['plane_deg'] = 0
+    add('asymmetric-stays-solve', 'frame.solve', {'document':asymmetric})
+    add('asymmetric-stays-workshop', 'frame.workshop', {'document':asymmetric})
+    add('asymmetric-stays-configure', 'project.rear_triangle', {'document':catalog_rear, 'configuration':rear})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
     add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
     add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})

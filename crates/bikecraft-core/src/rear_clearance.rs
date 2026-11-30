@@ -218,6 +218,14 @@ pub fn stay_brake(rear: &Value, brakes: Option<&Value>, roles: &[&str]) -> Value
             .flat_map(|b| b["primitives"].as_array())
             .flatten()
             .filter(|t| t["id"].as_str().is_some_and(|id| id.starts_with("rear_")))
+            // Only solids with a distance model; a rim track or a stepped bore
+            // primitive is a reference, not a brake body.
+            .filter(|t| {
+                matches!(
+                    t["kind"].as_str(),
+                    Some("annulus" | "cylinder" | "oriented_box" | "axial_cylinder")
+                )
+            })
         {
             let bound = row(
                 stay,
