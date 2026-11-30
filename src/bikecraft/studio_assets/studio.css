@@ -1027,10 +1027,12 @@ dialog p { color: var(--muted); }
 .palette-tip { position: fixed; z-index: 90; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: var(--shell); color: var(--shell-text); font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgb(14 26 43 / 28%); pointer-events: none; }
 /* On narrow screens an open sheet covers the dock; extra page height lets the launchers scroll clear of it. */
 @media(max-width: 760px) {
-  /* The sheet leaves the top of the screen free so another launcher can be scrolled into reach. */
+  /* The sheet leaves the top of the screen free so another launcher can be scrolled into reach.
+     On a short screen (such as 200% zoom) it keeps at least 200px, covering the end of the dock,
+     so its controls stay usable before the page is scrolled. */
   .inspector-section[open] {
-    bottom: min(8px, calc(100dvh - var(--palette-floor, 8px)));
-    max-height: clamp(0px, calc(100dvh - var(--palette-floor, 8px) - 8px), 64dvh);
+    bottom: 8px;
+    max-height: clamp(min(200px, calc(100dvh - 16px)), calc(100dvh - var(--palette-floor, 8px) - 8px), 64dvh);
   }
   .inspector-section[open][data-sheet-collapsed] { bottom: 8px; max-height: none; }
   .inspector-section[open][data-sheet-collapsed] > .section-content { display: none; }
