@@ -85,6 +85,11 @@ def native_archive(source, work, artifacts, evidence, env):
     install.mkdir()
     command('tar', '-xzf', archive, '-C', install)
     package, = install.iterdir()
+    missing = subprocess.run(['./start.sh'], cwd=package, env={'PATH': str(work / 'empty-path')},
+                             capture_output=True, text=True, timeout=10)
+    if missing.returncode != 1 or 'was not found. Install CPython' not in missing.stderr:
+        raise ValueError(f'Unexpected missing-interpreter result: {missing}')
+    print(missing.stderr.strip())
     port = free_port()
     url = f'http://127.0.0.1:{port}'
     launch_env = {**env, 'BIKECRAFT_PYTHON': sys.executable}
@@ -104,7 +109,8 @@ def native_archive(source, work, artifacts, evidence, env):
                     time.sleep(0.25)
             print(f'First HTTP 200 after {time.monotonic() - started:.2f} s')
             result = browser(source, evidence / 'native', url, env)
-            runtime, = (package / '.runtime').glob('*/bin')
+            python = Path(output('./start.sh', '--install-only', cwd=package, env=launch_env))
+            runtime = python.parent
             installed_env = {**env, 'PATH': str(runtime) + os.pathsep + env['PATH'],
                              'BIKECRAFT_OUTPUT_DIR': str(package / 'data')}
             installed_tools([], installed_env)
@@ -257,6 +263,9 @@ def verify_archive(archive, source, version):
                 if (tar.extractfile(f'{root}/{name}').read() != original
                         or wheel.read(f'bikecraft/{name}') != original):
                     raise ValueError(f'Incorrect {name} in {archive.name}')
+            if (tar.extractfile(f'{root}/README.md').read()
+                    != (source / 'docs/deploy/archive-quick-start.md').read_bytes()):
+                raise ValueError(f'Incorrect README.md in {archive.name}')
             for name in ('bikecraft/_native/bikecraft-core-cli',
                          'bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm',
                          'bikecraft/studio_assets/wasm/bikecraft_sheet_pdf_bg.wasm'):

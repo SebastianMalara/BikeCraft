@@ -22,6 +22,8 @@ src/bikecraft/studio_assets/wasm/
 !docs/deploy/
 !docs/deploy/licenses.md
 !docs/deploy/self-hosting.md
+!docs/deploy/archive-quick-start.md
+!docs/deploy/selfhost-runtime-inputs.json
 !deploy/
 !deploy/selfhost/
 !deploy/selfhost/start.py

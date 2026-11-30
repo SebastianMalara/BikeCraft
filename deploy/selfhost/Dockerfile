@@ -33,7 +33,7 @@ RUN --mount=type=cache,id=bikecraft-cargo-${TARGETARCH},target=/cache,sharing=lo
 
 FROM builder AS archive-builder
 COPY scripts/package_selfhost.py scripts/install_local_wheel.py scripts/
-COPY docs/deploy/self-hosting.md docs/deploy/self-hosting.md
+COPY docs/deploy/self-hosting.md docs/deploy/archive-quick-start.md docs/deploy/selfhost-runtime-inputs.json docs/deploy/
 COPY deploy/selfhost/start.py deploy/selfhost/start.sh deploy/selfhost/
 RUN python scripts/package_selfhost.py --wheel /wheels/bikecraft-*.whl --wheelhouse /dependencies --out-dir /archives
 

@@ -13,6 +13,8 @@
 - "Larger editor text" also enlarges the side-view measurement readings (12 → 15 px) without changing the model scale and keeps them clear of each other; the component strip captions stay on one line at 1366 × 768. Centrelines, layers and exported drawings are unchanged.
 - Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side-view.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
 - Self-hosted Studio keeps passwords and request credentials out of server diagnostics. Unexpected errors show a recovery hint for the affected operation, with tracebacks in the local log. MCP and CAD job errors use safe summaries.
+- The Self-hosted archive includes an English quick start for Studio, CLI and MCP, with English launcher and recovery messages.
+- Self-hosted archive builds can collect hash-pinned dependencies from a configured pip index or a local wheelhouse.
 
 ## 1.3.0
 
