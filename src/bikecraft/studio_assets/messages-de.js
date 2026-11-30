@@ -5,6 +5,7 @@ export const german = {
   "catalogPreset.vendor": "Hersteller",
   "catalogPreset.model": "Modell",
   "catalogPreset.variant": "Variante",
+  "catalogPreset.chooseVariant": "Wähle eine Variante, um ihre Maße zu übernehmen.",
   "catalogPreset.choose": "Auswählen…",
   "catalogPreset.standard": "Standard",
   "catalogPreset.apply": "Maße übernehmen",

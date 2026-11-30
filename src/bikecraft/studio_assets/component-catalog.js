@@ -207,6 +207,9 @@ export function bindComponentCatalog({current, commit}) {
     const apply = element("button", "catalogPreset.apply", actions);
     const restore = element("button", "catalogPreset.restore", actions);
     apply.type = restore.type = "button";
+    const unavailable = element("span", null, actions);
+    unavailable.id = `catalog-${panel}-unavailable`;
+    unavailable.className = "visually-hidden";
     const notice = element("p", null, content);
     notice.setAttribute("role", "status");
     const failure = element("p", null, content);
@@ -284,6 +287,12 @@ export function bindComponentCatalog({current, commit}) {
       apply.disabled = !allowed || !desired;
       restore.hidden = !modified;
       restore.disabled = !allowed;
+      bindMessage(unavailable, !mounted ? "catalogPreset.mountFirst"
+        : !ready ? "project.updating" : !desired ? "catalogPreset.chooseVariant" : null);
+      for (const action of [apply, restore]) {
+        if (action.disabled) action.setAttribute("aria-describedby", unavailable.id);
+        else action.removeAttribute("aria-describedby");
+      }
       if (mounted) {
         bindMessage(notice, active ? modified ? "library.state.modified" : "library.state.matching" : null);
       } else {

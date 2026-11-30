@@ -5,6 +5,7 @@ export const spanish = {
   "catalogPreset.vendor": "Fabricante",
   "catalogPreset.model": "Modelo",
   "catalogPreset.variant": "Variante",
+  "catalogPreset.chooseVariant": "Elige una variante para aplicar sus medidas.",
   "catalogPreset.choose": "Seleccionar…",
   "catalogPreset.standard": "Estándar",
   "catalogPreset.apply": "Aplicar medidas",

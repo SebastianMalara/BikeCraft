@@ -7,6 +7,7 @@ export const messages = {
   "catalogPreset.vendor": {"it": "Produttore", "en": "Vendor"},
   "catalogPreset.model": {"it": "Modello", "en": "Model"},
   "catalogPreset.variant": {"it": "Variante", "en": "Variant"},
+  "catalogPreset.chooseVariant": {"it": "Scegli una variante per applicarne le quote.", "en": "Choose a variant to apply its measurements."},
   "catalogPreset.choose": {"it": "Seleziona…", "en": "Choose…"},
   "catalogPreset.standard": {"it": "Standard", "en": "Standard"},
   "catalogPreset.apply": {"it": "Applica le quote", "en": "Apply measurements"},

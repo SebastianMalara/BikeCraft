@@ -5,6 +5,7 @@ export const french = {
   "catalogPreset.vendor": "Fabricant",
   "catalogPreset.model": "Modèle",
   "catalogPreset.variant": "Variante",
+  "catalogPreset.chooseVariant": "Choisissez une variante pour appliquer ses cotes.",
   "catalogPreset.choose": "Choisir…",
   "catalogPreset.standard": "Standard",
   "catalogPreset.apply": "Appliquer les cotes",
