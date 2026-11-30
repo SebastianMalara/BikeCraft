@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The Self-hosted archive includes an English quick start for Studio, CLI and MCP, with English launcher and recovery messages.
+- Self-hosted archive builds can collect hash-pinned dependencies from a configured pip index or a local wheelhouse.
 
 ## 1.3.0
 

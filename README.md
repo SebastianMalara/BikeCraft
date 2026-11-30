@@ -71,6 +71,8 @@ cd install/bikecraft-selfhost-*/
 
 Open **http://127.0.0.1:8769**. The first launch installs the bundled dependencies into `.runtime/` without downloading anything. If the port is busy, use `./start.sh --port 8879` with a free port and open the corresponding URL. Press Ctrl+C to stop Studio. The maintainer workflow in `scripts/release_selfhost.py` builds and tests the distribution matrix and collects the release manifests and corresponding sources. [Distribution build guide](docs/deploy/self-hosting.md#preparare-i-pacchetti-da-distribuire)
 
+`package_selfhost.py` uses the builder's pip settings, including `PIP_INDEX_URL`, `PIP_EXTRA_INDEX_URL` and pip configuration files, to collect platform-specific wheels. For a restricted index, configure the mirror or pass `--wheelhouse /absolute/path/to/wheels` to use a local collection offline. The collection must contain the dependency wheels listed for your platform in the audited inventory (Apple Silicon with CPython 3.12 or Linux arm64/x86_64 with CPython 3.11). The builder verifies their pinned hashes before resolving dependencies offline. If fetching fails, check the mirror or wheelhouse for the reported wheel and hash. If offline resolution fails after collection succeeds, check the BikeCraft wheel's platform and dependency constraints. [Audited dependency inventory](docs/deploy/selfhost-runtime-inputs.json)
+
 ### Build and run with Docker Compose
 
 Use Docker with Buildx and Compose on a Linux arm64/x86_64 server or Docker on Mac. Docker supplies Python and the build toolchain. Run these commands from the checkout root.
