@@ -104,3 +104,30 @@ def test_native_host_recovers_from_nonfinite_and_overflowed_placement(native):
     assert not equivalent(native, "component.place", payload)["ok"]
     placement["source"]["origin_mm"] = [10, 20, 30]
     assert equivalent(native, "component.place", payload)["ok"]
+
+
+def test_catalog_stem_keeps_unpublished_values_and_persists(native):
+    document = fixture('assembly_flat')
+    snapshot = {'catalog_version': 1, 'id': 'test-stem', 'brand': 'Test', 'model': 'Stem',
+                'variant': '95 mm', 'parameters': {'stem_length_mm': 95.0}}
+    applied = native(request('component.catalog_apply', {
+        'document': document, 'slot': 'stem', 'snapshot': snapshot,
+    }))
+    assert applied['ok'], applied
+    updated = applied['result']['document']
+    assert updated['front_end']['stem_length_mm'] == 95
+    assert updated['front_end']['stem_clamp_height_mm'] == document['front_end']['stem_clamp_height_mm']
+    assert updated['component_presets']['stem'] == snapshot
+    reopened = equivalent(native, 'document.normalize', {'document': updated})
+    assert reopened['result']['document']['component_presets']['stem'] == snapshot
+
+
+def test_catalog_stem_refuses_incompatible_clamp(native):
+    document = fixture('assembly_flat')
+    snapshot = {'catalog_version': 1, 'id': 'test-stem', 'brand': 'Test', 'model': 'Stem',
+                'variant': '31.7 mm', 'parameters': {'stem_bar_clamp_diameter_mm': 31.7}}
+    result = native(request('component.catalog_apply', {
+        'document': document, 'slot': 'stem', 'snapshot': snapshot,
+    }))
+    assert not result['ok']
+    assert result['errors'][0]['message'] == 'Stem bar clamp diameter must match handlebar clamp diameter'

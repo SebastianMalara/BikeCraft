@@ -92,6 +92,12 @@ class ComponentApplyPayload(DocumentPayload):
     preset: dict[str, Any]
 
 
+class CatalogComponentApplyPayload(DocumentPayload):
+    slot: StrictStr
+    snapshot: dict[str, Any]
+    gear_rows: list[dict[str, Any]] | None = None
+
+
 class AssemblyOptionalEquipment(DocumentPayload):
     changes: dict | None
 
@@ -286,6 +292,7 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.presets': ContractModel,
              'component.library': ContractModel, 'component.validate': ComponentPresetPayload,
              'component.validate_library': ComponentLibraryPayload, 'component.extract': ComponentExtractPayload,
              'component.apply': ComponentApplyPayload, 'component.inspect': DocumentPayload,
+             'component.catalog_apply': CatalogComponentApplyPayload,
              'frame.solve': SpatialDocument, 'frame.interfaces': SpatialDocument, 'frame.connectivity': DocumentPayload, 'frame.connectivity_geometry': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': SpatialDocument, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
              'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
