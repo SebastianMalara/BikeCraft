@@ -245,3 +245,47 @@ Questa non definisce un modello CAD completo. La scheda Tektro RL726 riporta
 unicamente il diametro nominale 26 mm del manubrio nella sede della leva;
 la geometria della leva e l'accoppiamento restano non verificati. Entrambe
 le schede sono classificate `metadata`, non come asset CAD esatti.
+
+## Studio component presets (issue #134)
+
+The first batch spreads coverage across all eight Studio panels. It favours
+road and gravel workhorse ranges with manufacturer specifications, matching
+available size combinations, and common interfaces. Representative sizes are
+enough to exercise variant selection. The dated Columbus and FSA drawings are
+identified in the records, with current production status unverified. Existing
+Ritchey stems, Shimano/SRAM rotors, and applicable component references are
+reused. Catalog records without a usable Studio measurement remain searchable
+under Project → Parts Library.
+
+| Panel | First-batch models and source edition | New records |
+| --- | --- | ---: |
+| Fork | Columbus Carbon Line 2021 v4, PDF pp. 4, 8 and 10. Futura Disc, Gravel and Cross, with both published Cross rakes. Columbus now lists Futura Gravel as Futura All Roads. | 4 |
+| Headset | Deda IN-4, Catalogue 2026 printed p. 223 (PDF p. 225). FSA Orbit C-40 No.42 assembly drawing, printed p. 98 (PDF p. 1). Ritchey Comp Integrated IS, current undated technical page, straight variant. | 3 |
+| Stem | Deda Zero100, Catalogue 2026 printed p. 114 (PDF p. 116). FSA Omega, undated specifications and references. Studio uses the positive-rise orientation from the published angles. | 6 |
+| Handlebar | Deda Zero100 RHM, Catalogue 2026 printed p. 110 (PDF p. 112). FSA Omega Compact Alloy product specifications and Handlebar Dimension Chart v4 p. 1; Ritchey Comp VentureMax product specifications. Undated sources. | 6 |
+| Seatpost | Deda Zero100 12 mm, Catalogue 2026 printed p. 116 (PDF p. 118). FSA Gossamer and Ritchey Comp 2-Bolt, undated product specifications. | 5 |
+| Drivetrain | FSA Gossamer Pro AGX+ 2× product specifications and SKU table. Shimano CS-HG710-12 combination table and SRAM XPLR XG-1251 service specifications. Undated web editions. | 4 |
+| Brakes | Shimano GRX BR-RX820 product specification and SRAM Apex AXS support article. Undated web editions. | 2 |
+| Wheels | Shimano HB-TC500-12 and FH-TC500-HL specifications and SRAM Zipp ZR1 specifications. Undated web editions. | 4 |
+
+A preset applies published measurements that match a Studio field's datum.
+Outside-to-outside handlebar width, width at the tails, uncut steerer length,
+nominal tyre clearance and stock seatpost length are supplemental specifications.
+For example, stock seatpost length does not determine exposed length and insertion.
+The catalog leaves unpublished values absent. The drawing still uses editable
+study dimensions for the rest of the envelope. The drivetrain grid keeps its
+study thickness and spacing when applying tooth counts. The published crankset
+chainline sets the study's mean chainline while retaining its relative ring offsets.
+
+Configured clamp diameters and axle dimensions pass through the assembly checks.
+The catalog also compares declared SHIS steerer and crown-race dimensions when
+the project supplies a matching datum, and compares known hub/rotor interfaces
+and the configured caliper mount. Studio's generic head-tube bore does not
+identify a headset bearing seat. Deda's published 31.7 mm clamp stays 31.7 mm,
+so both mating fields must agree for the assembly to be valid.
+
+The project saves a versioned snapshot under the existing component binding map.
+The snapshot stores the model, variant, applied measurements and source links.
+Editing a measurement changes the project geometry and marks the binding as
+modified. Restore uses the saved snapshot, including when the live catalog no
+longer includes the variant.

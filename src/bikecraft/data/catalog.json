@@ -249,6 +249,208 @@
       "filename": "steel.pdf",
       "page_numbering": "1-based PDF page",
       "redistribution": "Manufacturer catalogue cited by link; PDF not bundled"
+    },
+    {
+      "id": "component-134-columbus-disc",
+      "title": "Columbus Carbon Line 2021 — Futura Disc",
+      "url": "https://www.columbustubi.com/wp-content/uploads/2021/04/Columbus-Carbon-Catalogue-2021-web-v4.pdf#page=4",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2021 web v4, PDF page 4 of 32",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "Columbus-Carbon-Catalogue-2021-web-v4.pdf",
+      "sha256": "54343d799e0f1d7336a921309872513326bb4b154c158beec78da9c58d7ef0db"
+    },
+    {
+      "id": "component-134-columbus-gravel",
+      "title": "Columbus Carbon Line 2021 — Futura Gravel",
+      "url": "https://www.columbustubi.com/wp-content/uploads/2021/04/Columbus-Carbon-Catalogue-2021-web-v4.pdf#page=8",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2021 web v4, PDF page 8 of 32",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "Columbus-Carbon-Catalogue-2021-web-v4.pdf",
+      "sha256": "54343d799e0f1d7336a921309872513326bb4b154c158beec78da9c58d7ef0db"
+    },
+    {
+      "id": "component-134-columbus-cross",
+      "title": "Columbus Carbon Line 2021 — Futura Cross",
+      "url": "https://www.columbustubi.com/wp-content/uploads/2021/04/Columbus-Carbon-Catalogue-2021-web-v4.pdf#page=10",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2021 web v4, PDF page 10 of 32",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "Columbus-Carbon-Catalogue-2021-web-v4.pdf",
+      "sha256": "54343d799e0f1d7336a921309872513326bb4b154c158beec78da9c58d7ef0db"
+    },
+    {
+      "id": "component-134-deda-in4",
+      "title": "Deda Elementi Catalogue 2026 — IN-4",
+      "url": "https://dedaelementi.com/media/wysiwyg/download/2026_Deda_Elementi_Catalogue_hd_v1.pdf#page=225",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2026 V1, printed page 223, PDF page 225",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "2026_Deda_Elementi_Catalogue_hd_v1.pdf",
+      "sha256": "f281a8b125450f18064427dc6d3019365c675aba4a5a15e5d517f553a67cf097"
+    },
+    {
+      "id": "component-134-deda-zero100-stem",
+      "title": "Deda Elementi Catalogue 2026 — Zero100 Stem",
+      "url": "https://dedaelementi.com/media/wysiwyg/download/2026_Deda_Elementi_Catalogue_hd_v1.pdf#page=116",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2026 V1, printed page 114, PDF page 116",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "2026_Deda_Elementi_Catalogue_hd_v1.pdf",
+      "sha256": "f281a8b125450f18064427dc6d3019365c675aba4a5a15e5d517f553a67cf097"
+    },
+    {
+      "id": "component-134-deda-zero100-bar",
+      "title": "Deda Elementi Catalogue 2026 — Zero100 RHM",
+      "url": "https://dedaelementi.com/media/wysiwyg/download/2026_Deda_Elementi_Catalogue_hd_v1.pdf#page=112",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2026 V1, printed page 110, PDF page 112",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "2026_Deda_Elementi_Catalogue_hd_v1.pdf",
+      "sha256": "f281a8b125450f18064427dc6d3019365c675aba4a5a15e5d517f553a67cf097"
+    },
+    {
+      "id": "component-134-deda-zero100-post",
+      "title": "Deda Elementi Catalogue 2026 — Zero100 12 mm",
+      "url": "https://dedaelementi.com/media/wysiwyg/download/2026_Deda_Elementi_Catalogue_hd_v1.pdf#page=118",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "2026 V1, printed page 116, PDF page 118",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "2026_Deda_Elementi_Catalogue_hd_v1.pdf",
+      "sha256": "f281a8b125450f18064427dc6d3019365c675aba4a5a15e5d517f553a67cf097"
+    },
+    {
+      "id": "component-134-ritchey-comp-is",
+      "title": "Ritchey Comp Integrated IS Headset",
+      "url": "https://ritcheylogic.com/bike/headsets/comp-integrated-is-headset",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-ritchey-venturemax",
+      "title": "Ritchey Comp VentureMax Handlebar",
+      "url": "https://ritcheylogic.com/bike/handlebars/comp-venturemax-handlebar",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-ritchey-2bolt",
+      "title": "Ritchey Comp 2-Bolt Seatpost",
+      "url": "https://ritcheylogic.com/bike/seatposts/comp-2-bolt-seatpost",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-fsa-orbit-c40",
+      "title": "FSA Orbit C-40 No.42 — assembly drawing",
+      "url": "https://shop.fullspeedahead.com/en/files/index/download/id/5dea8e4ef75ea284b90068e4d45d46a830/#page=1",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Undated drawing, printed page 98, PDF page 1 of 1",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "Orbit C-40.pdf",
+      "sha256": "dbb2106ae4c551ae3fcb204ca9cdedcf2064e7de6d44d9dbd597d0df2ba63128"
+    },
+    {
+      "id": "component-134-fsa-omega-stem",
+      "title": "FSA Omega Stem",
+      "url": "https://shop.fullspeedahead.com/stems/road/omega-stem-5429",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), features and references",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-fsa-omega-compact",
+      "title": "FSA Omega Compact Alloy Handlebar",
+      "url": "https://shop.fullspeedahead.com/en/series/omega/handlebars/road/omega-compact-alloy-handlebar-3786",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-fsa-gossamer-post",
+      "title": "FSA Gossamer Seatpost",
+      "url": "https://shop.fullspeedahead.com/seatposts/road/gossamer-seatpost-4374",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-fsa-gossamer-agx",
+      "title": "FSA Gossamer Pro AGX+ 2X MegaExo Crankset",
+      "url": "https://shop.fullspeedahead.com/en/cranksets/gravel/gossamer-pro-agx-2x-megaexo-cranckset",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), features and references",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-sram-xg1251",
+      "title": "SRAM XPLR XG-1251 Cassette",
+      "url": "https://www.sram.com/en/service/models/cs-xg-1251-d1",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-shimano-hg710",
+      "title": "Shimano CS-HG710-12 — specifications",
+      "url": "https://productinfo.shimano.com/zh-CN/product/CS-HG710-12",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), Combination row 1",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-shimano-rx820-caliper",
+      "title": "Shimano GRX BR-RX820 product specification",
+      "url": "https://bike.shimano.com/products/components/pdp.P-BR-RX820.html",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-sram-apex-caliper",
+      "title": "SRAM Apex hydraulic caliper — mount specification",
+      "url": "https://support.sram.com/hc/en-us/articles/16378582922395-Is-there-a-post-mount-style-brake-caliper-available-for-Apex-hydraulic-brake-calipers",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), Apex AXS support article",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-shimano-hb-tc500-12",
+      "title": "Shimano HB-TC500-12 product specification",
+      "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-HB-TC500-12.html",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-shimano-fh-tc500-hl",
+      "title": "Shimano FH-TC500-HL product specification",
+      "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-FH-TC500-HL.html",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-sram-zipp-zr1",
+      "title": "SRAM Zipp ZR1 HU-ZR-1-A1",
+      "url": "https://www.sram.com/en/zipp/models/hu-zr-1-a1",
+      "reviewed_on": "2026-11-30",
+      "page_numbering": "Web edition (undated), product specifications",
+      "redistribution": "Published facts only, with attribution"
+    },
+    {
+      "id": "component-134-fsa-handlebar-chart",
+      "title": "FSA Handlebar Dimension Chart v4 — Omega Compact",
+      "reviewed_on": "2026-11-30",
+      "url": "https://shop.fullspeedahead.com/en/files/index/download/id/7a267b0f98caa7725f0cd270ee274e2b403/#page=1",
+      "page_numbering": "Undated chart v4, PDF page 1 of 1",
+      "redistribution": "Published facts only, with attribution",
+      "filename": "fsa_handlebar_dimension_chart_4.pdf",
+      "sha256": "f732ed59bc080c9b413386905c7cea6b62bd6dc2258459f2e841b7b37a3509fa"
     }
   ],
   "tubes": [
@@ -2248,6 +2450,1274 @@
       "compatibility_conditions": [
         "Verify the selected crank and chainrings against the bottom bracket, spacer stack and frame."
       ]
+    },
+    {
+      "id": "columbus-futura-disc-45",
+      "kind": "fork",
+      "brand": "Columbus",
+      "name": "Futura Disc 45 mm",
+      "model": "Futura Disc",
+      "variant": "45 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-columbus-disc"
+      ],
+      "dimensions_mm": {
+        "axle_to_crown": 368,
+        "offset": 45,
+        "axle_diameter": 12,
+        "uncut_steerer": 300,
+        "tire_clearance": 28
+      },
+      "interfaces": {
+        "steerer_standard": "1-1/8″–1-1/2″",
+        "axle_standard": "12 mm thru-axle",
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "dimensions_mm.axle_to_crown": [
+          "component-134-columbus-disc"
+        ],
+        "dimensions_mm.offset": [
+          "component-134-columbus-disc"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-columbus-disc"
+        ],
+        "dimensions_mm.uncut_steerer": [
+          "component-134-columbus-disc"
+        ],
+        "dimensions_mm.tire_clearance": [
+          "component-134-columbus-disc"
+        ],
+        "interfaces.steerer_standard": [
+          "component-134-columbus-disc"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-columbus-disc"
+        ],
+        "interfaces.brake_mount": [
+          "component-134-columbus-disc"
+        ]
+      },
+      "notes": [
+        "2021 catalogue specification. Current production status is unverified.",
+        "Tyre clearance is a published maximum."
+      ]
+    },
+    {
+      "id": "columbus-futura-gravel-47",
+      "kind": "fork",
+      "brand": "Columbus",
+      "name": "Futura Gravel 47 mm",
+      "model": "Futura Gravel",
+      "variant": "47 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-columbus-gravel"
+      ],
+      "dimensions_mm": {
+        "axle_to_crown": 382,
+        "offset": 47,
+        "axle_diameter": 12,
+        "uncut_steerer": 300,
+        "tire_clearance": 40
+      },
+      "interfaces": {
+        "steerer_standard": "1-1/8″–1-1/4″",
+        "axle_standard": "12 mm thru-axle",
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "dimensions_mm.axle_to_crown": [
+          "component-134-columbus-gravel"
+        ],
+        "dimensions_mm.offset": [
+          "component-134-columbus-gravel"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-columbus-gravel"
+        ],
+        "dimensions_mm.uncut_steerer": [
+          "component-134-columbus-gravel"
+        ],
+        "dimensions_mm.tire_clearance": [
+          "component-134-columbus-gravel"
+        ],
+        "interfaces.steerer_standard": [
+          "component-134-columbus-gravel"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-columbus-gravel"
+        ],
+        "interfaces.brake_mount": [
+          "component-134-columbus-gravel"
+        ]
+      },
+      "notes": [
+        "2021 catalogue specification. Gravel was subsequently listed as All Roads on the manufacturer site.",
+        "Tyre clearance is a published maximum."
+      ]
+    },
+    {
+      "id": "columbus-futura-cross-47",
+      "kind": "fork",
+      "brand": "Columbus",
+      "name": "Futura Cross 47 mm",
+      "model": "Futura Cross",
+      "variant": "47 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-columbus-cross"
+      ],
+      "dimensions_mm": {
+        "axle_to_crown": 392,
+        "offset": 47,
+        "axle_diameter": 12,
+        "uncut_steerer": 300,
+        "tire_clearance": 47
+      },
+      "interfaces": {
+        "steerer_standard": "1-1/8″–1-1/2″",
+        "axle_standard": "12 mm thru-axle",
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "dimensions_mm.axle_to_crown": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.offset": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.uncut_steerer": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.tire_clearance": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.steerer_standard": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.brake_mount": [
+          "component-134-columbus-cross"
+        ]
+      },
+      "notes": [
+        "2021 catalogue specification. Current production status is unverified.",
+        "Tyre clearance is a published maximum for 700c."
+      ]
+    },
+    {
+      "id": "columbus-futura-cross-52",
+      "kind": "fork",
+      "brand": "Columbus",
+      "name": "Futura Cross 52 mm",
+      "model": "Futura Cross",
+      "variant": "52 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-columbus-cross"
+      ],
+      "dimensions_mm": {
+        "axle_to_crown": 392,
+        "offset": 52,
+        "axle_diameter": 12,
+        "uncut_steerer": 300,
+        "tire_clearance": 47
+      },
+      "interfaces": {
+        "steerer_standard": "1-1/8″–1-1/2″",
+        "axle_standard": "12 mm thru-axle",
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "dimensions_mm.axle_to_crown": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.offset": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.uncut_steerer": [
+          "component-134-columbus-cross"
+        ],
+        "dimensions_mm.tire_clearance": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.steerer_standard": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-columbus-cross"
+        ],
+        "interfaces.brake_mount": [
+          "component-134-columbus-cross"
+        ]
+      },
+      "notes": [
+        "2021 catalogue specification. Current production status is unverified.",
+        "Tyre clearance is a published maximum for 700c."
+      ]
+    },
+    {
+      "id": "deda-in4",
+      "kind": "headset",
+      "brand": "Deda",
+      "name": "IN-4 1-1/8″–1-1/4″",
+      "model": "IN-4",
+      "variant": "1-1/8″–1-1/4″",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-in4"
+      ],
+      "dimensions_mm": {
+        "upper_stack_height": 8.8,
+        "lower_stack_height": 0.8,
+        "upper_steerer_nominal": 28.6,
+        "crown_race_seat_nominal": 33
+      },
+      "field_sources": {
+        "dimensions_mm.upper_stack_height": [
+          "component-134-deda-in4"
+        ],
+        "dimensions_mm.lower_stack_height": [
+          "component-134-deda-in4"
+        ],
+        "dimensions_mm.upper_steerer_nominal": [
+          "component-134-deda-in4"
+        ],
+        "dimensions_mm.crown_race_seat_nominal": [
+          "component-134-deda-in4"
+        ]
+      },
+      "sku": "HDIN84ASUJN"
+    },
+    {
+      "id": "deda-zero100-stem-90",
+      "kind": "stem",
+      "brand": "Deda",
+      "name": "Zero100 90 mm",
+      "model": "Zero100",
+      "variant": "90 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-stem"
+      ],
+      "dimensions_mm": {
+        "length": 90,
+        "clamp_height": 40,
+        "clamp_diameter": 31.7,
+        "steerer_upper": 28.6
+      },
+      "angles_deg": {
+        "included_angle": 82
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.steerer_upper": [
+          "component-134-deda-zero100-stem"
+        ],
+        "angles_deg.included_angle": [
+          "component-134-deda-zero100-stem"
+        ]
+      },
+      "sku": "D100BOB090",
+      "notes": [
+        "Studio uses the positive-rise orientation: 90° minus the published included angle."
+      ]
+    },
+    {
+      "id": "deda-zero100-stem-100",
+      "kind": "stem",
+      "brand": "Deda",
+      "name": "Zero100 100 mm",
+      "model": "Zero100",
+      "variant": "100 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-stem"
+      ],
+      "dimensions_mm": {
+        "length": 100,
+        "clamp_height": 40,
+        "clamp_diameter": 31.7,
+        "steerer_upper": 28.6
+      },
+      "angles_deg": {
+        "included_angle": 82
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.steerer_upper": [
+          "component-134-deda-zero100-stem"
+        ],
+        "angles_deg.included_angle": [
+          "component-134-deda-zero100-stem"
+        ]
+      },
+      "sku": "D100BOB100",
+      "notes": [
+        "Studio uses the positive-rise orientation: 90° minus the published included angle."
+      ]
+    },
+    {
+      "id": "deda-zero100-stem-110",
+      "kind": "stem",
+      "brand": "Deda",
+      "name": "Zero100 110 mm",
+      "model": "Zero100",
+      "variant": "110 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-stem"
+      ],
+      "dimensions_mm": {
+        "length": 110,
+        "clamp_height": 40,
+        "clamp_diameter": 31.7,
+        "steerer_upper": 28.6
+      },
+      "angles_deg": {
+        "included_angle": 82
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-deda-zero100-stem"
+        ],
+        "dimensions_mm.steerer_upper": [
+          "component-134-deda-zero100-stem"
+        ],
+        "angles_deg.included_angle": [
+          "component-134-deda-zero100-stem"
+        ]
+      },
+      "sku": "D100BOB110",
+      "notes": [
+        "Studio uses the positive-rise orientation: 90° minus the published included angle."
+      ]
+    },
+    {
+      "id": "deda-zero100-rhm-400",
+      "kind": "handlebar",
+      "brand": "Deda",
+      "name": "Zero100 RHM 400 mm",
+      "model": "Zero100 RHM",
+      "variant": "400 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-bar"
+      ],
+      "dimensions_mm": {
+        "width_outside_to_outside": 400,
+        "clamp_diameter": 31.7,
+        "reach": 75,
+        "drop": 130
+      },
+      "field_sources": {
+        "dimensions_mm.width_outside_to_outside": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-deda-zero100-bar"
+        ]
+      },
+      "sku": "D100BOB40"
+    },
+    {
+      "id": "deda-zero100-rhm-420",
+      "kind": "handlebar",
+      "brand": "Deda",
+      "name": "Zero100 RHM 420 mm",
+      "model": "Zero100 RHM",
+      "variant": "420 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-bar"
+      ],
+      "dimensions_mm": {
+        "width_outside_to_outside": 420,
+        "clamp_diameter": 31.7,
+        "reach": 75,
+        "drop": 130
+      },
+      "field_sources": {
+        "dimensions_mm.width_outside_to_outside": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-deda-zero100-bar"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-deda-zero100-bar"
+        ]
+      },
+      "sku": "D100BOB42"
+    },
+    {
+      "id": "deda-zero100-post-27",
+      "kind": "seatpost",
+      "brand": "Deda",
+      "name": "Zero100 12 mm 27.2 × 350 mm",
+      "model": "Zero100 12 mm",
+      "variant": "27.2 × 350 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-post"
+      ],
+      "dimensions_mm": {
+        "diameter": 27.2,
+        "stock_length": 350,
+        "setback": 12
+      },
+      "field_sources": {
+        "dimensions_mm.diameter": [
+          "component-134-deda-zero100-post"
+        ],
+        "dimensions_mm.stock_length": [
+          "component-134-deda-zero100-post"
+        ],
+        "dimensions_mm.setback": [
+          "component-134-deda-zero100-post"
+        ]
+      },
+      "sku": "D100BOB27"
+    },
+    {
+      "id": "deda-zero100-post-31",
+      "kind": "seatpost",
+      "brand": "Deda",
+      "name": "Zero100 12 mm 31.6 × 350 mm",
+      "model": "Zero100 12 mm",
+      "variant": "31.6 × 350 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-deda-zero100-post"
+      ],
+      "dimensions_mm": {
+        "diameter": 31.6,
+        "stock_length": 350,
+        "setback": 12
+      },
+      "field_sources": {
+        "dimensions_mm.diameter": [
+          "component-134-deda-zero100-post"
+        ],
+        "dimensions_mm.stock_length": [
+          "component-134-deda-zero100-post"
+        ],
+        "dimensions_mm.setback": [
+          "component-134-deda-zero100-post"
+        ]
+      },
+      "sku": "D100BOB31"
+    },
+    {
+      "id": "ritchey-comp-integrated-is-straight",
+      "kind": "headset",
+      "brand": "Ritchey",
+      "name": "Comp Integrated IS IS42/30",
+      "model": "Comp Integrated IS",
+      "variant": "IS42/30",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-ritchey-comp-is"
+      ],
+      "dimensions_mm": {
+        "upper_stack_height": 6,
+        "lower_stack_height": 0.8
+      },
+      "interfaces": {
+        "upper_shis": "IS42/28.6",
+        "lower_shis": "IS42/30"
+      },
+      "field_sources": {
+        "dimensions_mm.upper_stack_height": [
+          "component-134-ritchey-comp-is"
+        ],
+        "dimensions_mm.lower_stack_height": [
+          "component-134-ritchey-comp-is"
+        ],
+        "interfaces.upper_shis": [
+          "component-134-ritchey-comp-is"
+        ],
+        "interfaces.lower_shis": [
+          "component-134-ritchey-comp-is"
+        ]
+      }
+    },
+    {
+      "id": "ritchey-comp-venturemax-420",
+      "kind": "handlebar",
+      "brand": "Ritchey",
+      "name": "Comp VentureMax 420 mm",
+      "model": "Comp VentureMax",
+      "variant": "420 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-ritchey-venturemax"
+      ],
+      "dimensions_mm": {
+        "width_at_initial_bend": 420,
+        "clamp_diameter": 31.8,
+        "reach": 75,
+        "drop": 102
+      },
+      "angles_deg": {
+        "flare": 24
+      },
+      "field_sources": {
+        "dimensions_mm.width_at_initial_bend": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-ritchey-venturemax"
+        ],
+        "angles_deg.flare": [
+          "component-134-ritchey-venturemax"
+        ]
+      }
+    },
+    {
+      "id": "ritchey-comp-venturemax-440",
+      "kind": "handlebar",
+      "brand": "Ritchey",
+      "name": "Comp VentureMax 440 mm",
+      "model": "Comp VentureMax",
+      "variant": "440 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-ritchey-venturemax"
+      ],
+      "dimensions_mm": {
+        "width_at_initial_bend": 440,
+        "clamp_diameter": 31.8,
+        "reach": 75,
+        "drop": 102
+      },
+      "angles_deg": {
+        "flare": 24
+      },
+      "field_sources": {
+        "dimensions_mm.width_at_initial_bend": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-ritchey-venturemax"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-ritchey-venturemax"
+        ],
+        "angles_deg.flare": [
+          "component-134-ritchey-venturemax"
+        ]
+      }
+    },
+    {
+      "id": "ritchey-comp-2bolt-272-350",
+      "kind": "seatpost",
+      "brand": "Ritchey",
+      "name": "Comp 2-Bolt 27.2 × 350 mm",
+      "model": "Comp 2-Bolt",
+      "variant": "27.2 × 350 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-ritchey-2bolt"
+      ],
+      "dimensions_mm": {
+        "diameter": 27.2,
+        "stock_length": 350,
+        "setback": 25,
+        "minimum_insertion": 100
+      },
+      "field_sources": {
+        "dimensions_mm.diameter": [
+          "component-134-ritchey-2bolt"
+        ],
+        "dimensions_mm.stock_length": [
+          "component-134-ritchey-2bolt"
+        ],
+        "dimensions_mm.setback": [
+          "component-134-ritchey-2bolt"
+        ],
+        "dimensions_mm.minimum_insertion": [
+          "component-134-ritchey-2bolt"
+        ]
+      }
+    },
+    {
+      "id": "fsa-orbit-c40-no42",
+      "kind": "headset",
+      "brand": "FSA",
+      "name": "Orbit C-40 No.42",
+      "model": "Orbit C-40",
+      "variant": "No.42",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-orbit-c40"
+      ],
+      "dimensions_mm": {
+        "upper_stack_height": 15.5,
+        "lower_stack_height": 0.9,
+        "upper_steerer_nominal": 28.6
+      },
+      "field_sources": {
+        "dimensions_mm.upper_stack_height": [
+          "component-134-fsa-orbit-c40"
+        ],
+        "dimensions_mm.lower_stack_height": [
+          "component-134-fsa-orbit-c40"
+        ],
+        "dimensions_mm.upper_steerer_nominal": [
+          "component-134-fsa-orbit-c40"
+        ]
+      },
+      "notes": [
+        "Undated legacy drawing. Current production status is unverified."
+      ]
+    },
+    {
+      "id": "fsa-omega-stem-90",
+      "kind": "stem",
+      "brand": "FSA",
+      "name": "Omega 90 mm · +6°",
+      "model": "Omega",
+      "variant": "90 mm · +6°",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-omega-stem"
+      ],
+      "dimensions_mm": {
+        "length": 90,
+        "clamp_height": 40,
+        "clamp_diameter": 31.8
+      },
+      "angles_deg": {
+        "rise": 6
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-fsa-omega-stem"
+        ],
+        "angles_deg.rise": [
+          "component-134-fsa-omega-stem"
+        ]
+      },
+      "sku": "175-0050008050",
+      "notes": [
+        "Positive mounting orientation of the published ±6° stem."
+      ]
+    },
+    {
+      "id": "fsa-omega-stem-100",
+      "kind": "stem",
+      "brand": "FSA",
+      "name": "Omega 100 mm · +6°",
+      "model": "Omega",
+      "variant": "100 mm · +6°",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-omega-stem"
+      ],
+      "dimensions_mm": {
+        "length": 100,
+        "clamp_height": 40,
+        "clamp_diameter": 31.8
+      },
+      "angles_deg": {
+        "rise": 6
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-fsa-omega-stem"
+        ],
+        "angles_deg.rise": [
+          "component-134-fsa-omega-stem"
+        ]
+      },
+      "sku": "175-0050009050",
+      "notes": [
+        "Positive mounting orientation of the published ±6° stem."
+      ]
+    },
+    {
+      "id": "fsa-omega-stem-110",
+      "kind": "stem",
+      "brand": "FSA",
+      "name": "Omega 110 mm · +6°",
+      "model": "Omega",
+      "variant": "110 mm · +6°",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-omega-stem"
+      ],
+      "dimensions_mm": {
+        "length": 110,
+        "clamp_height": 40,
+        "clamp_diameter": 31.8
+      },
+      "angles_deg": {
+        "rise": 6
+      },
+      "field_sources": {
+        "dimensions_mm.length": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_height": [
+          "component-134-fsa-omega-stem"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-fsa-omega-stem"
+        ],
+        "angles_deg.rise": [
+          "component-134-fsa-omega-stem"
+        ]
+      },
+      "sku": "175-0050010050",
+      "notes": [
+        "Positive mounting orientation of the published ±6° stem."
+      ]
+    },
+    {
+      "id": "fsa-omega-compact-400",
+      "kind": "handlebar",
+      "brand": "FSA",
+      "name": "Omega Compact Alloy 400 mm",
+      "model": "Omega Compact Alloy",
+      "variant": "400 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-omega-compact",
+        "component-134-fsa-handlebar-chart"
+      ],
+      "dimensions_mm": {
+        "width_at_tails": 400,
+        "clamp_diameter": 31.8,
+        "reach": 74,
+        "drop": 118
+      },
+      "field_sources": {
+        "dimensions_mm.width_at_tails": [
+          "component-134-fsa-omega-compact"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-fsa-omega-compact"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-fsa-handlebar-chart"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-fsa-handlebar-chart"
+        ]
+      },
+      "sku": "185-1387N"
+    },
+    {
+      "id": "fsa-omega-compact-420",
+      "kind": "handlebar",
+      "brand": "FSA",
+      "name": "Omega Compact Alloy 420 mm",
+      "model": "Omega Compact Alloy",
+      "variant": "420 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-omega-compact",
+        "component-134-fsa-handlebar-chart"
+      ],
+      "dimensions_mm": {
+        "width_at_tails": 420,
+        "clamp_diameter": 31.8,
+        "reach": 74,
+        "drop": 118
+      },
+      "field_sources": {
+        "dimensions_mm.width_at_tails": [
+          "component-134-fsa-omega-compact"
+        ],
+        "dimensions_mm.clamp_diameter": [
+          "component-134-fsa-omega-compact"
+        ],
+        "dimensions_mm.reach": [
+          "component-134-fsa-handlebar-chart"
+        ],
+        "dimensions_mm.drop": [
+          "component-134-fsa-handlebar-chart"
+        ]
+      },
+      "sku": "185-1388N"
+    },
+    {
+      "id": "fsa-gossamer-post-192-0057001010",
+      "kind": "seatpost",
+      "brand": "FSA",
+      "name": "Gossamer 27.2 × 350 mm",
+      "model": "Gossamer",
+      "variant": "27.2 × 350 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-gossamer-post"
+      ],
+      "dimensions_mm": {
+        "diameter": 27.2,
+        "stock_length": 350,
+        "setback": 20
+      },
+      "field_sources": {
+        "dimensions_mm.diameter": [
+          "component-134-fsa-gossamer-post"
+        ],
+        "dimensions_mm.stock_length": [
+          "component-134-fsa-gossamer-post"
+        ],
+        "dimensions_mm.setback": [
+          "component-134-fsa-gossamer-post"
+        ]
+      },
+      "sku": "192-0057001010"
+    },
+    {
+      "id": "fsa-gossamer-post-192-0057005010",
+      "kind": "seatpost",
+      "brand": "FSA",
+      "name": "Gossamer 31.6 × 350 mm",
+      "model": "Gossamer",
+      "variant": "31.6 × 350 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-gossamer-post"
+      ],
+      "dimensions_mm": {
+        "diameter": 31.6,
+        "stock_length": 350,
+        "setback": 20
+      },
+      "field_sources": {
+        "dimensions_mm.diameter": [
+          "component-134-fsa-gossamer-post"
+        ],
+        "dimensions_mm.stock_length": [
+          "component-134-fsa-gossamer-post"
+        ],
+        "dimensions_mm.setback": [
+          "component-134-fsa-gossamer-post"
+        ]
+      },
+      "sku": "192-0057005010"
+    },
+    {
+      "id": "fsa-gossamer-agx-330-0429bj3090",
+      "kind": "crankset",
+      "brand": "FSA",
+      "name": "Gossamer Pro AGX+ 2× 46/30T · 170 mm",
+      "model": "Gossamer Pro AGX+ 2×",
+      "variant": "46/30T · 170 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-gossamer-agx"
+      ],
+      "dimensions_mm": {
+        "crank_length": 170,
+        "chainline": 47,
+        "q_factor": 154.7,
+        "spindle_diameter": 24
+      },
+      "interfaces": {
+        "chainring_combination": "46-30T",
+        "bottom_bracket": "MegaExo"
+      },
+      "field_sources": {
+        "dimensions_mm.crank_length": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.chainline": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.q_factor": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.spindle_diameter": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "interfaces.chainring_combination": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "interfaces.bottom_bracket": [
+          "component-134-fsa-gossamer-agx"
+        ]
+      },
+      "sku": "330-0429BJ3090"
+    },
+    {
+      "id": "fsa-gossamer-agx-330-0429bj4090",
+      "kind": "crankset",
+      "brand": "FSA",
+      "name": "Gossamer Pro AGX+ 2× 46/30T · 172.5 mm",
+      "model": "Gossamer Pro AGX+ 2×",
+      "variant": "46/30T · 172.5 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-fsa-gossamer-agx"
+      ],
+      "dimensions_mm": {
+        "crank_length": 172.5,
+        "chainline": 47,
+        "q_factor": 154.7,
+        "spindle_diameter": 24
+      },
+      "interfaces": {
+        "chainring_combination": "46-30T",
+        "bottom_bracket": "MegaExo"
+      },
+      "field_sources": {
+        "dimensions_mm.crank_length": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.chainline": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.q_factor": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "dimensions_mm.spindle_diameter": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "interfaces.chainring_combination": [
+          "component-134-fsa-gossamer-agx"
+        ],
+        "interfaces.bottom_bracket": [
+          "component-134-fsa-gossamer-agx"
+        ]
+      },
+      "sku": "330-0429BJ4090"
+    },
+    {
+      "id": "sram-xg-1251",
+      "kind": "cassette",
+      "brand": "SRAM",
+      "name": "XPLR XG-1251 10–44T",
+      "model": "XPLR XG-1251",
+      "variant": "10–44T",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "source_ids": [
+        "component-134-sram-xg1251"
+      ],
+      "interfaces": {
+        "sprocket_teeth": "10,11,13,15,17,19,21,24,28,32,38,44",
+        "freehub": "XDR"
+      },
+      "field_sources": {
+        "interfaces.sprocket_teeth": [
+          "component-134-sram-xg1251"
+        ],
+        "interfaces.freehub": [
+          "component-134-sram-xg1251"
+        ]
+      }
+    },
+    {
+      "id": "shimano-cs-hg710-12",
+      "kind": "cassette",
+      "brand": "Shimano",
+      "name": "CS-HG710-12 11–36T",
+      "model": "CS-HG710-12",
+      "variant": "11–36T",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "source_ids": [
+        "component-134-shimano-hg710"
+      ],
+      "interfaces": {
+        "sprocket_teeth": "11,12,13,14,15,17,19,21,24,28,32,36"
+      },
+      "field_sources": {
+        "interfaces.sprocket_teeth": [
+          "component-134-shimano-hg710"
+        ]
+      }
+    },
+    {
+      "id": "shimano-br-rx820",
+      "kind": "disc_brake_caliper",
+      "brand": "Shimano",
+      "name": "GRX BR-RX820 Flat Mount",
+      "model": "GRX BR-RX820",
+      "variant": "Flat Mount",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "source_ids": [
+        "component-134-shimano-rx820-caliper"
+      ],
+      "interfaces": {
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "interfaces.brake_mount": [
+          "component-134-shimano-rx820-caliper"
+        ]
+      }
+    },
+    {
+      "id": "sram-apex-hydraulic-caliper",
+      "kind": "disc_brake_caliper",
+      "brand": "SRAM",
+      "name": "Apex hydraulic Flat Mount",
+      "model": "Apex hydraulic",
+      "variant": "Flat Mount",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "metadata",
+      "source_ids": [
+        "component-134-sram-apex-caliper"
+      ],
+      "interfaces": {
+        "brake_mount": "flat_mount"
+      },
+      "field_sources": {
+        "interfaces.brake_mount": [
+          "component-134-sram-apex-caliper"
+        ]
+      }
+    },
+    {
+      "id": "shimano-hb-tc500-12",
+      "kind": "hub",
+      "brand": "Shimano",
+      "name": "HB-TC500-12 12 × 100 mm",
+      "model": "HB-TC500-12",
+      "variant": "12 × 100 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-shimano-hb-tc500-12"
+      ],
+      "dimensions_mm": {
+        "hub_spacing": 100,
+        "axle_diameter": 12
+      },
+      "interfaces": {
+        "position": "front",
+        "rotor_mount": "CENTER LOCK",
+        "axle_standard": "12 mm E-THRU"
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "component-134-shimano-hb-tc500-12"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-shimano-hb-tc500-12"
+        ],
+        "interfaces.position": [
+          "component-134-shimano-hb-tc500-12"
+        ],
+        "interfaces.rotor_mount": [
+          "component-134-shimano-hb-tc500-12"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-shimano-hb-tc500-12"
+        ]
+      }
+    },
+    {
+      "id": "shimano-fh-tc500-hl",
+      "kind": "hub",
+      "brand": "Shimano",
+      "name": "FH-TC500-HL 12 × 142 mm",
+      "model": "FH-TC500-HL",
+      "variant": "12 × 142 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-shimano-fh-tc500-hl"
+      ],
+      "dimensions_mm": {
+        "hub_spacing": 142,
+        "axle_diameter": 12
+      },
+      "interfaces": {
+        "position": "rear",
+        "rotor_mount": "CENTER LOCK",
+        "axle_standard": "12 mm E-THRU"
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "component-134-shimano-fh-tc500-hl"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-shimano-fh-tc500-hl"
+        ],
+        "interfaces.position": [
+          "component-134-shimano-fh-tc500-hl"
+        ],
+        "interfaces.rotor_mount": [
+          "component-134-shimano-fh-tc500-hl"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-shimano-fh-tc500-hl"
+        ]
+      }
+    },
+    {
+      "id": "zipp-zr1-front",
+      "kind": "hub",
+      "brand": "SRAM",
+      "name": "Zipp ZR1 12 × 100 mm",
+      "model": "Zipp ZR1",
+      "variant": "12 × 100 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-sram-zipp-zr1"
+      ],
+      "dimensions_mm": {
+        "hub_spacing": 100,
+        "axle_diameter": 12
+      },
+      "interfaces": {
+        "position": "front",
+        "rotor_mount": "Center Lock",
+        "axle_standard": "Thru-axle"
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.position": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.rotor_mount": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-sram-zipp-zr1"
+        ]
+      }
+    },
+    {
+      "id": "zipp-zr1-rear",
+      "kind": "hub",
+      "brand": "SRAM",
+      "name": "Zipp ZR1 12 × 142 mm",
+      "model": "Zipp ZR1",
+      "variant": "12 × 142 mm",
+      "geometry_status": "published_dimensions_only",
+      "geometry_quality": "dimensioned",
+      "source_ids": [
+        "component-134-sram-zipp-zr1"
+      ],
+      "dimensions_mm": {
+        "hub_spacing": 142,
+        "axle_diameter": 12
+      },
+      "interfaces": {
+        "position": "rear",
+        "rotor_mount": "Center Lock",
+        "axle_standard": "Thru-axle"
+      },
+      "field_sources": {
+        "dimensions_mm.hub_spacing": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "dimensions_mm.axle_diameter": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.position": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.rotor_mount": [
+          "component-134-sram-zipp-zr1"
+        ],
+        "interfaces.axle_standard": [
+          "component-134-sram-zipp-zr1"
+        ]
+      }
     }
   ],
   "curation": {
