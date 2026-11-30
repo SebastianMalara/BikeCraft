@@ -131,6 +131,7 @@
         <button id="open-bike-wizard" class="with-icon" type="button" aria-haspopup="dialog" disabled data-l10n="bikeWizard.entry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wizard"/></svg>Wizard</button>
         <button id="open" class="with-icon" type="button" disabled data-l10n="project.open"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="open-bikegeocalc" type="button" aria-haspopup="dialog" disabled data-l10n="bikegeocalc.title">Importa da bikegeocalc</button>
         <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
         <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
@@ -2100,6 +2101,63 @@
         <button id="bike-wizard-back" type="button" hidden data-l10n="wizard.back">Indietro</button>
         <button id="bike-wizard-next" class="primary" type="submit" hidden data-l10n="wizard.next">Avanti</button>
         <button id="bike-wizard-confirm" class="primary" type="button" hidden data-l10n="bikeWizard.confirm">Conferma e crea</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="bikegeocalc-dialog" aria-labelledby="bikegeocalc-title">
+    <form id="bikegeocalc-form">
+      <h2 id="bikegeocalc-title" data-l10n="bikegeocalc.title">Importa da bikegeocalc</h2>
+      <fieldset id="bikegeocalc-controls">
+        <legend class="editor-label" data-l10n="bikegeocalc.source">Sorgente delle misure</legend>
+        <div class="bikegeocalc-sources">
+          <label><input id="bikegeocalc-by-file" type="radio" name="bikegeocalc-kind" value="file" checked autofocus>
+            <span data-l10n="bikegeocalc.file">File esportato</span>
+          </label>
+          <label><input id="bikegeocalc-by-link" type="radio" name="bikegeocalc-kind" value="link">
+            <span data-l10n="bikegeocalc.link">Link di condivisione</span>
+          </label>
+        </div>
+        <div id="bikegeocalc-file-source">
+          <label class="editor-label" for="bikegeocalc-file" data-l10n="bikegeocalc.fileLabel">File JSON o bikecalc.txt</label>
+          <input id="bikegeocalc-file" type="file" accept=".json,.txt,application/json,text/plain" required>
+        </div>
+        <div id="bikegeocalc-link-source" hidden>
+          <label class="editor-label" for="bikegeocalc-link" data-l10n="bikegeocalc.linkLabel">Link completo di bikegeocalc</label>
+          <input id="bikegeocalc-link" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+                 maxlength="64000" aria-describedby="bikegeocalc-link-help" required disabled>
+          <p id="bikegeocalc-link-help" data-l10n="bikegeocalc.local">Il link viene letto nel browser, senza aprire il sito.</p>
+        </div>
+      </fieldset>
+      <p id="bikegeocalc-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      <section id="bikegeocalc-review" aria-labelledby="bikegeocalc-review-title" hidden>
+        <h3 id="bikegeocalc-review-title" tabindex="-1" data-l10n="import.preview">Anteprima importazione</h3>
+        <p id="bikegeocalc-name"></p>
+        <p id="bikegeocalc-shadow" hidden data-l10n="bikegeocalc.shadow">Il link contiene una bici di confronto. Verrà importata la bici principale.</p>
+        <details id="bikegeocalc-read">
+          <summary data-l10n="bikegeocalc.read">Misure lette</summary>
+          <dl></dl>
+        </details>
+        <details id="bikegeocalc-derived">
+          <summary data-l10n="bikegeocalc.derived">Misure ricavate</summary>
+          <dl></dl>
+        </details>
+        <details id="bikegeocalc-defaults">
+          <summary data-l10n="bikegeocalc.defaults">Valori predefiniti</summary>
+          <ul>
+            <li id="bikegeocalc-default-rim"></li>
+            <li data-l10n="bikegeocalc.defaultFrame">Le quote costruttive mancanti usano il preset Strada, inclusi i diametri dei tubi.</li>
+            <li id="bikegeocalc-default-front" data-l10n="bikegeocalc.defaultFront">Attacco e manubrio usano dimensioni standard dove mancano misure, compresi larghezza e forma della piega.</li>
+            <li id="bikegeocalc-default-seat" data-l10n="bikegeocalc.defaultSeat">Sella e reggisella usano dimensioni standard dove mancano misure, compresi larghezza della sella e diametro del reggisella.</li>
+            <li id="bikegeocalc-default-drive" data-l10n="bikegeocalc.defaultDrive">La trasmissione usa componenti standard e la lunghezza pedivella importata.</li>
+          </ul>
+          <dl></dl>
+        </details>
+        <p id="bikegeocalc-discard" class="discard-notice" hidden data-l10n="project.discardNotice">Le modifiche al progetto attuale verranno scartate.</p>
+      </section>
+      <div class="actions">
+        <button id="cancel-bikegeocalc" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="preview-bikegeocalc" type="submit" data-l10n="import.check">Verifica importazione</button>
+        <button id="accept-bikegeocalc" class="primary" type="button" hidden data-l10n="import.apply">Usa progetto importato</button>
       </div>
     </form>
   </dialog>

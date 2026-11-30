@@ -676,6 +676,18 @@
       "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
     },
     {
+      "id": "import.bikegeocalc",
+      "boundary": "core-target",
+      "required_payload_fields": ["source", "kind"],
+      "optional_payload_fields": [],
+      "result": "new native project and measurements read, derived or assumed",
+      "fixtures": [],
+      "proof_suite": "tests/test_bikegeocalc.py",
+      "independent_proof": "Three independently entered site geometries match their exported dimensions and produce identical file and link projects. Invalid inputs return structured errors.",
+      "tests": ["test_file_and_link_import_the_same_measured_project", "test_bad_sources_are_rejected"],
+      "comparison": ["exact", "length_mm_absolute", "angle_deg_absolute"]
+    },
+    {
       "id": "import.bcad",
       "boundary": "host-compatibility",
       "required_payload_fields": ["bcad_text", "preset"],

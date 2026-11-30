@@ -1752,6 +1752,18 @@ def geometry_import_bcad(bcad_text: str, preset: str, name: str | None = None) -
 
 
 @mcp.tool()
+def geometry_import_bikegeocalc(source: str, kind: Literal['file', 'link']) -> dict:
+    """Preview a new BikeCraft project from a bikegeocalc export or share link.
+
+    Supply the UTF-8 JSON contents for kind='file' or a full share URL for
+    kind='link'. Returns the document and a review of imported, derived and
+    assumed dimensions. Share links are decoded locally.
+    """
+    from .bikegeocalc import import_bikegeocalc
+    return import_bikegeocalc(source, kind)
+
+
+@mcp.tool()
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
     """Import a tabular BikeCAD-style CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)

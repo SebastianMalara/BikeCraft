@@ -596,6 +596,11 @@ def _main():
     p=sub.add_parser('import-bcad',help='Import supported frame controls from BikeCAD XML')
     p.add_argument('bcad',type=Path); p.add_argument('--preset',required=True)
     p.add_argument('--name'); p.add_argument('--document',action='store_true')
+    p=sub.add_parser('import-bikegeocalc', help='Import a bikegeocalc JSON export or share link locally')
+    source=p.add_mutually_exclusive_group(required=True)
+    source.add_argument('--file', type=Path, help='JSON export from bikegeocalc (including bikecalc.txt)')
+    source.add_argument('--link', help='Complete bikegeocalc share URL')
+    p.add_argument('--document', action='store_true', help='Emit only the BikeCraft project')
     p=sub.add_parser('import-csv'); p.add_argument('csv',type=Path); p.add_argument('--preset',required=True,type=Path)
     p.add_argument('--row',action='append',type=int); p.add_argument('--document',action='store_true',help='Emit one buildable document; requires exactly one imported row')
     p=sub.add_parser('compare'); p.add_argument('before',type=Path); p.add_argument('after',type=Path)
@@ -1262,6 +1267,22 @@ def _main():
             text = stream.read(MAX_BYTES+1).decode('utf-8')
         result = import_bcad(text, args.preset, args.name)
         if args.document: result=result['document']
+    elif args.command=='import-bikegeocalc':
+        from .bikegeocalc import import_bikegeocalc, MAX_BYTES
+        if args.file is not None:
+            with args.file.open('rb') as stream:
+                raw = stream.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                parser.error('The bikegeocalc export exceeds 64 kB.')
+            try:
+                source = raw.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                parser.error('The bikegeocalc export must be UTF-8 JSON.')
+            result = import_bikegeocalc(source, 'file')
+        else:
+            result = import_bikegeocalc(args.link, 'link')
+        if args.document:
+            result = result['document']
     elif args.command=='import-csv':
         preset=CSVImportPreset.model_validate_json(args.preset.read_text())
         result=import_with_preset(args.csv.read_bytes().decode('utf-8'),preset,args.row)

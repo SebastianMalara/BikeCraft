@@ -34,11 +34,11 @@ pub(crate) struct Seating {
     exposed_length_mm: f64,
     dropper_travel_mm: f64,
     dropper_compression_mm: f64,
-    post_setback_mm: f64,
+    pub(crate) post_setback_mm: f64,
     saddle_length_mm: f64,
     saddle_width_mm: f64,
     saddle_thickness_mm: f64,
-    rail_to_top_mm: f64,
+    pub(crate) rail_to_top_mm: f64,
     saddle_tilt_deg: f64,
     saddle_fore_aft_mm: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
