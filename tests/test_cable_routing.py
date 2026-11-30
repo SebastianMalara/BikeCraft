@@ -140,3 +140,69 @@ def test_project_clip_preset_and_inventory_revision(call):
     clip = next(row for row in inventory if row['id']==slot)
     assert (clip['preset_id'],clip['preset_revision'],clip['quantity']) == ('open-clip', 3, 1)
     assert applied['cables']['guides'][2]['distance_mm'] == 70
+
+
+def test_clip_on_routing_drawings_bom_and_legacy(call):
+    """#122: a clip-on line uses only clips; drawings, schedule and BOM report the routing."""
+    doc = example(call)
+    routes = doc['cables']['routes']
+    routes[2] = {**routes[2], 'routing': 'clip_on'}
+    clipped = call('assembly.cables', document=doc, changes={'routes': routes})['document']
+    assert clipped['cables']['routes'][2]['routing'] == 'clip_on'
+    solved = call('assembly.solve', document=clipped)
+    line = solved['cables']['routes'][2]
+    assert line['routing'] == 'clip_on' and line['fittings'] == ['support']
+    assert 'fittings' not in solved['cables']['routes'][3]  # an unspecified line keeps its old shape
+    assert solved['cables']['routes'][1]['fittings'] == ['port-a', 'port-b']
+    inventory = {row['id']: row for row in solved['mass_properties']['inventory']}
+    assert inventory['cable_route:line-a']['routing'] == 'clip_on'
+    assert inventory['cable_route:line-b']['routing'] == 'unspecified'
+    rows = {r['id']: r for r in csv.DictReader(io.StringIO(mass_bom_csv(solved['mass_properties'])))}
+    assert rows['cable_route:line-a']['routing'] == 'clip_on' and rows['cable_route:brake']['routing'] == 'internal'
+
+
+@pytest.mark.parametrize('execute', [reference_engine.execute, native_runtime.execute], ids=['python', 'rust'])
+def test_clip_on_line_refuses_ports_and_brazed_fittings(execute):
+    doc = example(lambda op, **payload: native_runtime.run(op, payload))
+    routes = doc['cables']['routes']
+    def refusal(changes):
+        reply = execute({'contract_version': 1, 'operation': 'assembly.cables', 'payload': {'document': doc, 'changes': changes}})
+        assert not reply['ok']
+        return json.dumps(reply)
+    assert 'A clip-on line can reference only clips.' in refusal(
+        {'routes': [{**routes[2], 'routing': 'clip_on', 'waypoints': [{'guide': 'port-a'}, [0, 30, 0]]}]})
+    assert 'A clip-on line can reference only clips.' in refusal({
+        'guides': [*GUIDES, {'id': 'braze', 'kind': 'guide', 'distance_mm': 200}],
+        'routes': [{'id': 'hose', 'routing': 'clip_on', 'waypoints': [{'guide': 'braze'}, [0, 30, 0]]}]})
+    assert 'Only mixed routing requires internal spans.' in refusal({'routes': [{**routes[0], 'routing': 'clip_on'}]})
+
+
+@pytest.mark.parametrize('execute', [reference_engine.execute, native_runtime.execute], ids=['python', 'rust'])
+def test_clip_on_line_in_svg_and_sheet(execute):
+    from bikecraft.drawing import draw_assembly
+    run = lambda op, **payload: native_runtime.run(op, payload)
+    doc = example(run)
+    doc['cables']['routes'][2]['routing'] = 'clip_on'
+    reply = execute({'contract_version': 1, 'operation': 'assembly.cables', 'payload': {'document': doc, 'changes': {}}})
+    assert reply['ok'], reply
+    doc = reply['result']['document']
+    sheet = native_runtime.drawing_sheet(doc, paper='a3', scale=10)['svg']
+    for svg in (native_runtime.preview(doc, 'side')['svg'], sheet, draw_assembly(AssemblyDocument.model_validate(doc))):
+        assert 'data-routing="clip_on"' in svg and 'stroke-dasharray="3 3"' in svg
+        for mark in ('Linea con clip', 'Con clip', 'Supporti', 'port-a, port-b'):
+            assert mark in svg, mark
+
+
+def test_clip_on_routing_from_cli_and_mcp(tmp_path):
+    from bikecraft.server import assembly_cables
+    doc = example(lambda op, **payload: native_runtime.run(op, payload))
+    path = tmp_path / 'cables.json'
+    path.write_text(json.dumps(doc))
+    routes = [*doc['cables']['routes'][:2], {**doc['cables']['routes'][2], 'routing': 'clip_on'}, doc['cables']['routes'][3]]
+    cli = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'cables', str(path), '--changes', json.dumps({'routes': routes})],
+                         capture_output=True, check=True, text=True)
+    assert json.loads(cli.stdout)['cables']['routes'][2]['routing'] == 'clip_on'
+    assert assembly_cables(doc, {'routes': routes})['document']['cables']['routes'][2]['routing'] == 'clip_on'
+    refused = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'cables', str(path), '--changes', json.dumps(
+        {'routes': [{**routes[2], 'waypoints': [{'guide': 'port-a'}, [0, 30, 0]]}]})], capture_output=True, text=True)
+    assert refused.returncode != 0 and 'only clips' in refused.stderr

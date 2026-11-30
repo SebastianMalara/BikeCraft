@@ -2294,3 +2294,6 @@ button.inline-link { display: inline; min-height: 0; padding: 0 2px; border: 0; 
 button.inline-link:hover:not(:disabled) { background: none; color: var(--ink); }
 button.inline-link:disabled { color: var(--muted); text-decoration: none; cursor: default; }
 @media (pointer: coarse) { button.inline-link { padding: 12px 2px; } }
+/* Each cable line's routing is chosen in its row (#122). */
+select.cable-routing-choice { width: auto; max-width: 100%; padding: 4px 6px; }
+#cable-routing-help { color: var(--muted); font-size: 12.5px; margin: 4px 0 8px; }

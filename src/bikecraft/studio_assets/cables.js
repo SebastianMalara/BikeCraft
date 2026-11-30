@@ -18,6 +18,8 @@ for (const message of ["Only mixed routing requires internal spans.", "Each tran
   errors.set(message, "cables.routing.spanError");
 }
 errors.set("A clip needs an opening smaller than its bore; only clips have openings.", "cables.clip.error");
+errors.set("A clip-on line can reference only clips.", "cables.routing.clipError");
+const routingModes = ["unspecified", "external", "internal", "clip_on", "mixed"];
 const itemErrors = [
   [/^Cable guide (\S+) exceeds the usable tube length\.$/, "cables.error.guideTubeLength"],
   [/^Cable guide (\S+) requires a modeled rear triangle\.$/, "cables.error.guideRear"],
@@ -91,9 +93,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
   const routeForm = routeDialog.querySelector("form");
   const routing = document.createElement("select");
   routing.name = "routing";
-  for (const mode of ["unspecified", "external", "internal", "mixed"]) {
-    routing.append(localizedOption("cables.routing." + mode, mode));
-  }
+  for (const mode of routingModes) routing.append(localizedOption("cables.routing." + mode, mode));
   const intervals = document.createElement("div");
   const pairs = document.createElement("div");
   function addSpan(span) {
@@ -123,6 +123,7 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
 
   function updateButtons() {
     for (const button of [...Object.values(entries), ...items.values()]) button.disabled = !ready;
+    for (const select of list.querySelectorAll("select[data-cable-routing]")) select.disabled = !ready || busy;
     for (const dialog of Object.values(dialogs)) {
       for (const button of dialog.querySelectorAll('button[type="submit"], [data-cable-remove]')) {
         button.disabled = !ready || busy;
@@ -394,6 +395,59 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
     }
   }
 
+  async function changeRouting(route, select) {
+    const value = select.value;
+    if (value === "mixed") {
+      // Mixed routing needs its internal sections: choose them in the line's editor.
+      select.value = route.routing ?? "unspecified";
+      open("routes", route.id);
+      routing.value = "mixed";
+      showIntervals();
+      if (!pairs.children.length) addSpan();
+      routing.focus();
+      return;
+    }
+    const {routing: _previous, internal_spans: _spans, ...rest} = route;
+    const updated = value === "unspecified" ? rest : {...rest, routing:value};
+    busy = true;
+    refocus = route.id;
+    updateButtons();
+    let failed = false;
+    await apply({routes: layout.routes.map(row => row.id === route.id ? updated : row)}, () => {}, error => {
+      failed = true;
+      select.value = route.routing ?? "unspecified";
+      const localized = cableError(error.message);
+      reportFailure(localized.message ?? text(localized.key, localized.values));
+    });
+    busy = false;
+    updateButtons();
+    // The rows are rebuilt when the solved project arrives (see sync): focus then
+    // returns to the same line's choice. A refusal leaves the rows as they were.
+    restoreFocus();
+  }
+  const routingChoice = id => list.querySelector(`select[data-cable-routing="${CSS.escape(id)}"]`);
+  let refocus;
+  // The choice is disabled while the project updates and rebuilt with the
+  // solved project; focus goes back to it once it can take focus again,
+  // unless the person has moved elsewhere meanwhile.
+  function restoreFocus(deadline = performance.now() + 4000) {
+    if (!refocus) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected && !list.contains(active)) {
+      refocus = undefined;
+      return;
+    }
+    const choice = routingChoice(refocus);
+    if (choice && !choice.disabled && choice.isConnected) {
+      choice.focus();
+      refocus = undefined;
+    } else if (performance.now() < deadline) {
+      setTimeout(() => restoreFocus(deadline), 50);
+    } else {
+      refocus = undefined;
+    }
+  }
+
   function renderRow(kind, value, titleKey, description, values) {
     const row = document.createElement("li");
     const button = addButton("cables.item", () => open(kind, value.id), () => ({kind:text(titleKey), id:value.id}));
@@ -440,8 +494,20 @@ export function bindCables({panel, guideDialog, routeDialog, apply, reportFailur
           points:solved?.sharp_waypoints?.join(", "),
         }));
         const summary = document.createElement("p");
-        const mode = document.createElement("span");
-        bindMessage(mode, "cables.routing." + (route.routing ?? "unspecified"));
+        // The routing of a line is one choice in its row: one undoable change, no dialog.
+        const mode = document.createElement("select");
+        mode.dataset.cableRouting = route.id;
+        mode.className = "cable-routing-choice";
+        for (const value of routingModes) mode.append(localizedOption("cables.routing." + value, value));
+        mode.value = route.routing ?? "unspecified";
+        bindAriaLabel(mode, "cables.routing.lineLabel", {id:route.id});
+        // The panel sits inside the geometry form: keep its input and change events
+        // from reaching the form, which would treat them as a frame dimension edit.
+        mode.addEventListener("input", event => event.stopPropagation());
+        mode.addEventListener("change", event => {
+          event.stopPropagation();
+          changeRouting(route, mode);
+        });
         const supports = document.createElement("span");
         bindMessage(supports, "cables.routing.supports");
         const fittings = new Set(route.waypoints.map(w => w.guide).filter(Boolean));

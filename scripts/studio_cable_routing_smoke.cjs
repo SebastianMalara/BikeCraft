@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {chromium} = require("playwright");
+const {studioEntryUrl} = require("./studio_smoke_input.cjs");
 const base = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 const old = require("../tests/fixtures/core_contract/v1/assembly_flat.json");
@@ -122,10 +123,11 @@ async function exercise(browser, width, height) {
       for (const source of ["tubes","brakes","drivetrain"]) {
         assert.equal(await el("#panel-"+source+" button[data-l10n='cables.routing.title']").textContent(),name);
       }
-      const translated = await page.evaluate(async () => {
-        const {text} = await import("./i18n.js");
+      // The Studio modules live under the entry point's (fingerprinted) folder.
+      const translated = await page.evaluate(async moduleUrl => {
+        const {text} = await import(moduleUrl);
         return ["cables.kind.clip","cables.routing.mixed","cables.purpose.motor"].map(key=>text(key));
-      });
+      }, new URL("i18n.js", await studioEntryUrl(page)).href);
       const summary = await el("#cable-list").textContent();
       for (const term of translated) assert.ok(summary.includes(term),lang+" "+term);
     }

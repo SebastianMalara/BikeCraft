@@ -2834,6 +2834,10 @@ function massCsv(report) {
     "row_type", "id", "label", "category", "variant", "quantity", "status", "unit_mass_g", "known_mass_g",
     "mass_min_g", "mass_max_g", "center_x_mm", "center_y_mm", "center_z_mm", "record_json",
   ];
+  // Cable fittings and lines add the same columns as the Self-hosted BOM.csv.
+  const cableColumns = report.inventory.some(row => "preset_id" in row)
+    ? ["preset_id", "preset_revision", "nominal_length_mm", "route_status", "routing"] : [];
+  columns.push(...cableColumns);
   const quote = (value) => {
     let text = value == null ? "" : String(value);
     if (typeof value === "string" && (/[\t\r\n]/.test(text.match(/^\s*/u)[0]) || /^[=+\-@−]/u.test(text.trimStart()))) {
@@ -2847,6 +2851,7 @@ function massCsv(report) {
       lines.push([
         type, row.id, row.label, row.category, row.variant, row.quantity, row.status, row.unit_mass_g, row.known_mass_g,
         ...(row.mass_interval_g ?? [null, null]), ...(row.center_mm ?? [null, null, null]), row.record && JSON.stringify(row.record),
+        ...cableColumns.map(key => row[key]),
       ].map(quote).join(","));
     }
   }

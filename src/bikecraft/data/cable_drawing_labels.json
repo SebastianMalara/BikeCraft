@@ -254,5 +254,37 @@
     "Marcador",
     "Repère",
     "Marcador"
+  ],
+  "clip_on": [
+    "Con clip",
+    "Clip-on",
+    "Mit Clips",
+    "Con clips",
+    "À clips",
+    "Com clipes"
+  ],
+  "clip_legend": [
+    "Linea con clip",
+    "Clip-on line",
+    "Leitung mit Clips",
+    "Línea con clips",
+    "Ligne à clips",
+    "Linha com clipes"
+  ],
+  "fittings": [
+    "Supporti",
+    "Fittings",
+    "Halterungen",
+    "Soportes",
+    "Supports",
+    "Suportes"
+  ],
+  "length": [
+    "Lunghezza (mm)",
+    "Length (mm)",
+    "Länge (mm)",
+    "Longitud (mm)",
+    "Longueur (mm)",
+    "Comprimento (mm)"
   ]
 }

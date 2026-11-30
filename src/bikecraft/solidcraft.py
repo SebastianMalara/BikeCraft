@@ -50,7 +50,7 @@ def _safe_csv_cell(value):
 def mass_bom_csv(properties):
     """Export the returned inventory and loads, retaining records and unknowns."""
     stream=io.StringIO(newline=''); writer=csv.writer(stream,quoting=csv.QUOTE_ALL,lineterminator='\n')
-    cable_columns = ('preset_id', 'preset_revision', 'nominal_length_mm', 'route_status') if any(
+    cable_columns = ('preset_id', 'preset_revision', 'nominal_length_mm', 'route_status', 'routing') if any(
         'preset_id' in row for row in properties['inventory']) else ()
     writer.writerow((*MASS_CSV_COLUMNS, *cable_columns))
     for key,row_type in (('inventory','inventory'),('orphan_components','orphan'),('loads','load')):

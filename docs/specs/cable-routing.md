@@ -11,6 +11,14 @@ In **Borracce e accessori → Passaggio cavi e tubi**, aggiungere una guida o un
 - Le chiavi di distinta sono `cable_guide:<id>`, `cable_stop:<id>`, `cable_clip:<id>` e `cable_route:<id>`. Un raccordo ha quantità uno anche con più linee. La famiglia di libreria `cable_clip` permette di applicare ed estrarre lunghezza, diametro utile e apertura preservando la posa. I preset montati conservano ID e revisione. La lunghezza nominale di una linea irrisolta è nulla. Una massa misurata diventa obsoleta al cambiamento del componente o delle guide referenziate.
 - CLI `bikecraft cables progetto.json --changes …`, MCP `assembly_cables` e WASM `assembly.cables` condividono il contratto. `assembly.solve` restituisce `cables.drillings` e la distinta in `mass_properties.inventory`.
 
+## Clip-on routing and the routing choice per line (1.4)
+
+`routing` also accepts `clip_on`: the line runs outside the tubes on bolt-on clips. A clip-on line may reference only `clip` fittings; a `port`, `guide` or `stop` waypoint is refused with "A clip-on line can reference only clips.", and internal spans are refused as for every routing other than `mixed`. Free waypoints are allowed, so a line can be classified before its clips are placed. Choosing a routing never creates ports, clips or waypoints.
+
+In Studio each line's row in **Passaggio cavi e tubi** has a routing choice (unspecified, external, internal, clip-on, mixed); a change is one undoable edit and keeps focus on the choice. **Mixed** opens the line editor so the internal sections can be chosen. A refusal is reported in the status line and the row returns to its previous value.
+
+Solved classified routes report `fittings`, the guide IDs they pass through once each in waypoint order; unspecified routes keep their previous shape. Drawings and sheets draw clip-on lines dotted in green (`stroke-dasharray="3 3"`) with the legend "Clip-on line", and add a table of the classified lines (line, purpose, routing, fittings, nominal length) after the port schedule. Inventory rows `cable_route:<id>` carry `routing` (`unspecified` when absent), exported as the last cable column of the BOM CSV by Self-hosted (`BOM.csv`) and by Studio's **Download CSV** in both editions. [Tests](../../tests/test_cable_routing.py) · [Smoke](../../scripts/studio_cable_clip_on_smoke.cjs)
+
 ## Indagine iniziale dell’issue #122 (16 novembre 2026)
 
 La funzione non è stata rimossa: è nel percorso **Tubi e costruzione → Attacchi e accessori → Guide e percorsi cavi**, con due dettagli inizialmente chiusi. **Aggiungi guida → Tipo** offre già guida esterna, fermaguaina e asola interna; **Aggiungi percorso → Funzione** distingue freno anteriore/posteriore, cambio anteriore/posteriore, dropper e altro. È un editor geometrico manuale, non una scelta immediata di installazione per linea. Non c’è un tipo motore, una clip distinta dalla guida generica o una proprietà interno/esterno del percorso.

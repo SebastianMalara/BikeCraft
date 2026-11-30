@@ -52,7 +52,7 @@ class InternalSpan(StrictModel):
 class CableRoute(StrictModel):
     id: Identifier
     purpose: Literal['front_shift', 'rear_shift', 'dropper', 'rear_brake', 'front_brake', 'motor', 'other'] = 'other'
-    routing: Literal['unspecified', 'external', 'internal', 'mixed'] = Field(
+    routing: Literal['unspecified', 'external', 'internal', 'mixed', 'clip_on'] = Field(
         default='unspecified', exclude_if=lambda v: v == 'unspecified')
     internal_spans: list[InternalSpan] = Field(default_factory=list, max_length=15, exclude_if=lambda v: not v)
     diameter_mm: float = Field(default=4, ge=1, le=12, strict=True)
@@ -70,9 +70,14 @@ class CableLayout(StrictModel):
             if len({item.id for item in items}) != len(items):
                 raise ValueError('Cable guides and routes require unique IDs within each list.')
         ports = {g.id for g in self.guides if g.kind == 'port'}
+        kinds = {g.id: g.kind for g in self.guides}
         for route in self.routes:
             if route.routing == 'mixed' or route.internal_spans:
                 span_indices(route, ports)
+            # A clip-on line runs outside the tubes on bolt-on clips: no port, no brazed fitting.
+            if route.routing == 'clip_on' and any(
+                    isinstance(w, GuidePoint) and kinds.get(w.guide, 'clip') != 'clip' for w in route.waypoints):
+                raise ValueError('A clip-on line can reference only clips.')
         return self
 
 
@@ -181,6 +186,8 @@ def resolve_route(route, guides):
     if route.routing == 'unspecified':
         return result
     result['routing'] = route.routing
+    # The fittings a classified line passes through, once each, in waypoint order.
+    result['fittings'] = list(dict.fromkeys(w.guide for w in route.waypoints if isinstance(w, GuidePoint)))
     if route.routing == 'mixed' and result['status'] == 'feasible':
         ports = {key for key, guide in guides.items() if guide['kind'] == 'port'}
         sections, cursor = [], 0
@@ -474,4 +481,5 @@ def cable_inventory(inventory, document, cables):
             if family == 'cable_route':
                 length = routes[key]['length_mm']
                 row['label'] += ' · ' + (f'{length:.1f} mm' if length is not None else '—') + ' · ' + routes[key]['status']
-                row.update(nominal_length_mm=routes[key]['length_mm'], route_status=routes[key]['status'])
+                row.update(nominal_length_mm=routes[key]['length_mm'], route_status=routes[key]['status'],
+                           routing=routes[key].get('routing', 'unspecified'))

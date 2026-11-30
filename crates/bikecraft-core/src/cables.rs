@@ -258,7 +258,7 @@ impl CableLayout {
                 )
                 || !matches!(
                     r.routing.as_str(),
-                    "unspecified" | "external" | "internal" | "mixed"
+                    "unspecified" | "external" | "internal" | "mixed" | "clip_on"
                 )
                 || !within(&[(r.diameter_mm, 1., 12.), (r.bend_radius_mm, 5., 200.)])
                 || !(2..=32).contains(&r.waypoints.len())
@@ -275,6 +275,16 @@ impl CableLayout {
             }
             if r.routing == "mixed" || !r.internal_spans.is_empty() {
                 span_indices(r, &ports)?;
+            }
+            // A clip-on line runs outside the tubes on bolt-on clips: no port, no brazed fitting.
+            if r.routing == "clip_on"
+                && r.waypoints.iter().any(|w| {
+                    matches!(w, Waypoint::Guide(p) if self.guides.iter().any(|g| g.id == p.guide && g.kind != "clip"))
+                })
+            {
+                return Err(CoreError::validation(
+                    "A clip-on line can reference only clips.",
+                ));
             }
         }
         Ok(())
@@ -829,6 +839,16 @@ fn resolve_route(r: &Route, guides: &[Value]) -> CoreResult<Value> {
     let mut result = route_geometry(r, guides)?;
     if r.routing != "unspecified" {
         result["routing"] = json!(r.routing);
+        // The fittings a classified line passes through, once each, in waypoint order.
+        let mut fittings: Vec<&str> = Vec::new();
+        for w in &r.waypoints {
+            if let Waypoint::Guide(p) = w {
+                if !fittings.contains(&p.guide.as_str()) {
+                    fittings.push(&p.guide);
+                }
+            }
+        }
+        result["fittings"] = json!(fittings);
     }
     if r.routing == "mixed" && result["status"] == "feasible" {
         let ports = guides
@@ -1058,6 +1078,10 @@ pub(crate) fn annotate_inventory(rows: &mut Value, presets: &Value, cables: &Val
             ));
             row["nominal_length_mm"] = route["length_mm"].clone();
             row["route_status"] = route["status"].clone();
+            row["routing"] = route
+                .get("routing")
+                .cloned()
+                .unwrap_or_else(|| json!("unspecified"));
         }
         row["label"] = json!(label);
         row["preset_id"] = preset["id"].clone();
@@ -1079,6 +1103,30 @@ mod routing_tests {
         input["routes"][0]["waypoints"] = json!([[0,0,0],{"guide":"out"},{"guide":"in"}]);
         let reordered: CableLayout = serde_json::from_value(input).unwrap();
         assert!(reordered.validate().is_err());
+    }
+
+    #[test]
+    fn clip_on_lines_reference_only_clips() {
+        let layout = |kind: &str| -> CableLayout {
+            let mut guide = json!({"id":"g","kind":kind});
+            if kind == "clip" {
+                guide["opening_mm"] = json!(2.);
+            }
+            serde_json::from_value(json!({"guides":[guide],
+                "routes":[{"id":"hose","routing":"clip_on","waypoints":[[0,0,0],{"guide":"g"}]}]}))
+            .unwrap()
+        };
+        layout("clip").validate().unwrap();
+        for kind in ["guide", "stop", "port"] {
+            let error = layout(kind).validate().unwrap_err();
+            assert!(format!("{error:?}").contains("only clips"), "{kind}");
+        }
+        let free: CableLayout = serde_json::from_value(
+            json!({"routes":[{"id":"hose","routing":"clip_on","waypoints":[[0,0,0],[1,0,0]]}]}),
+        )
+        .unwrap();
+        free.validate().unwrap();
+        assert_eq!(json!(free)["routes"][0]["routing"], "clip_on");
     }
 
     #[test]

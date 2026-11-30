@@ -511,6 +511,12 @@ async function main() {
     assert.equal(cablePreview.status, 200);
     assert.ok(cablePreview.body.svg.includes('data-cable-schedule'));
     assert.ok(cablePreview.body.mass_properties.inventory.some(row => row.id === 'cable_clip:support'));
+    const clipOnDoc = structuredClone(cableDoc);
+    clipOnDoc.cables.routes[2].routing = "clip_on";
+    const clipOnPreview = await compare("clip-on line, legend and classified-lines table", "/api/preview", {document:clipOnDoc, view:"side"});
+    assert.equal(clipOnPreview.status, 200);
+    assert.ok(clipOnPreview.body.svg.includes('data-routing="clip_on"'));
+    assert.equal(clipOnPreview.body.mass_properties.inventory.find(row => row.id === "cable_route:line-a").routing, "clip_on");
     // Archive revisions (#162): the note and the changed-dimension summary
     // against the previous same-name revision match. Content fingerprints and
     // times differ by design (number formatting, clock), so they are left out.
