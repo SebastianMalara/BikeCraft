@@ -13,6 +13,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from .diagnostics import redact
+
 
 class FailedLogins:
     """One bounded budget also covers clients behind a reverse proxy."""
@@ -37,17 +39,20 @@ class FailedLogins:
 class NetworkAccess:
     listen: str
     origin: str
-    password: str
+    password: str = field(repr=False)
     allow_insecure_http: bool = False
     logins: FailedLogins = field(default_factory=FailedLogins, repr=False, compare=False)
 
     def __post_init__(self):
-        url = urlsplit(self.origin)
+        try:
+            url = urlsplit(self.origin)
+            _ = url.port  # Reject malformed ports before binding a socket.
+        except ValueError:
+            raise ValueError('Public origin must be http(s)://host[:port], without a path.') from None
         if (url.scheme not in ('http', 'https') or not url.hostname or url.username
                 or url.password or url.path or url.query or url.fragment
                 or any(c.isspace() for c in self.origin)):
             raise ValueError('Public origin must be http(s)://host[:port], without a path.')
-        _ = url.port  # Reject malformed ports before binding a socket.
         if url.scheme == 'http' and url.hostname != '127.0.0.1' and not self.allow_insecure_http:
             raise ValueError('Remote HTTP requires --allow-insecure-http; use SSH or a TLS reverse proxy instead.')
         if self.listen not in ('127.0.0.1', '0.0.0.0'):
@@ -113,7 +118,10 @@ def password_file(path):
         data = os.read(fd, 4097)
         if len(data) > 4096:
             raise ValueError('Password file is too large.')
-        return data.decode('ascii').strip()
+        try:
+            return data.decode('ascii').strip()
+        except UnicodeError:
+            raise ValueError('Password file must contain an ASCII password.') from None
     finally:
         os.close(fd)
 
@@ -131,7 +139,9 @@ def main():
     args = parser.parse_args()
     try:
         access = NetworkAccess(args.listen, args.origin, password_file(args.password_file), args.allow_insecure_http)
-    except (ValueError, OSError) as exc:
+    except OSError:
+        parser.error('Unable to read or create the password file. Check its location and permissions.')
+    except ValueError as exc:
         parser.error(str(exc))
     if args.healthcheck:
         connection = http.client.HTTPConnection('127.0.0.1', args.port, timeout=10)
@@ -149,8 +159,9 @@ def main():
     # Match Ctrl-C for Docker's stop signal; close the socket on the main thread.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     with make_server(document, args.port, access=access, starter_preset='blank') as server:
-        print(f'BikeCraft · {access.origin} · utente: bikecraft', flush=True)
-        print(f'Password nel file {args.password_file} (non viene stampata nei log).', flush=True)
+        print(redact(f'BikeCraft · {access.origin} · utente: bikecraft', [access.password]), flush=True)
+        print(redact(f'Password nel file {args.password_file} (non viene stampata nei log).',
+                     [access.password]), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

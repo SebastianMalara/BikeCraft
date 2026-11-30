@@ -1,5 +1,13 @@
 """Network opt-in must not expose Studio's bootstrap token or bypass its checks."""
+from contextlib import closing
+import http.client
+import json
+from pathlib import Path
+import socket
 import stat
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -8,6 +16,107 @@ from bikecraft.studio import make_server
 from bikecraft.models import FrameSpec
 from bikecraft.specifications import from_geometry
 from test_studio import request
+
+
+def test_network_access_repr_and_str_hide_password():
+    password = 'dummy-test-password-at-least-24-chars'
+    access = NetworkAccess('0.0.0.0', 'https://bikes.example', password)
+    for display in (repr(access), str(access)):
+        assert 'https://bikes.example' in display
+        assert password not in display
+        assert access.authorization not in display
+
+
+def test_network_login_does_not_log_or_echo_password(tmp_path, monkeypatch):
+    password = 'bikecraft-smoke-DUMMY-a19zX27'
+    cookie = 'bikecraft-smoke-cookie-dummy'
+    password_path = tmp_path / 'password'
+    password_path.write_text(password + '\n', encoding='ascii')
+    password_path.chmod(0o600)
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+    access = NetworkAccess('0.0.0.0', f'http://127.0.0.1:{port}', password)
+    monkeypatch.setenv('PYTHONPATH', str(Path('src').resolve()))
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
+    monkeypatch.delenv('BIKECRAFT_ALLOW_INSECURE_HTTP', raising=False)
+    responses = []
+    server_log = tmp_path / 'studio.log'
+    with server_log.open('wb') as log, subprocess.Popen(
+        [sys.executable, '-m', 'bikecraft.selfhost', '--listen', access.listen, '--port', str(port),
+         '--origin', access.origin, '--password-file', str(password_path)],
+        stdout=log, stderr=subprocess.STDOUT,
+    ) as server:
+        try:
+            def get(method, path, headers=None, payload=None):
+                with closing(http.client.HTTPConnection('127.0.0.1', port, timeout=5)) as connection:
+                    connection.request(method, path, body=payload, headers=headers or {})
+                    response = connection.getresponse()
+                    raw = response.read()
+                    responses.extend((raw, repr(response.getheaders()).encode()))
+                    return response.status, raw
+
+            deadline = time.monotonic() + 15
+            while True:
+                try:
+                    assert get('GET', '/api/project')[0] == 401
+                    break
+                except ConnectionRefusedError:
+                    assert server.poll() is None and time.monotonic() < deadline
+                    time.sleep(0.05)
+
+            headers = {'Authorization': access.authorization, 'Cookie': f'dummy={cookie}'}
+            assert get('GET', '/', headers)[0] == 200
+            status, raw = get('GET', '/api/project', headers)
+            assert status == 200
+            session = json.loads(raw)['token']
+            headers['X-BikeCraft-Token'] = session
+            assert get('POST', '/api/new', headers, b'{"preset":"road"}')[0] == 200
+            assert get('POST', '/api/new', headers, b'{')[0] == 422
+            with socket.create_connection(('127.0.0.1', port), timeout=5) as connection:
+                connection.sendall(f'{password} / HTTP/1.1\r\nHost: {access.authority}\r\n\r\n'.encode())
+                with connection.makefile('rb') as stream:
+                    bad_method = stream.read()
+            assert bad_method.startswith(b'HTTP/1.0 501 ')
+            responses.append(bad_method)
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+    assert server.returncode == 0
+    log_text = server_log.read_bytes()
+    assert b'BikeCraft' in log_text
+    for secret in (password, access.authorization, access.authorization.split()[1], cookie):
+        assert all(secret.encode() not in data for data in [log_text, *responses])
+    assert session.encode() not in log_text
+    assert sum(session.encode() in data for data in responses) == 1  # Authenticated bootstrap.
+
+
+def test_archive_internal_diagnostic_redacts_credentials(network, monkeypatch, caplog):
+    _, access = network
+    server = make_server(from_geometry(FrameSpec()), 8769,
+                         shared_archive_relay='http://127.0.0.1:8768', access=access)
+    cookie = 'dummy-private-cookie-value'
+    relay_token = 'dummy-private-relay-token'
+    download_capability = 'a1b2c3d4e5f6g7h8i9j0k1l2'
+    headers = {'Authorization': access.authorization, 'Origin': access.origin, 'Cookie': f'session={cookie}'}
+    _, project = request(server, 'GET', '/api/project', host=access.authority, extra_headers=headers)
+    session = project['token']
+    private_values = (access.password, access.authorization, access.authorization.split()[1], cookie, relay_token,
+                      session, download_capability)
+
+    def broken_archive(*args):
+        raise RuntimeError('private relay fault: '
+                           + ' '.join(private_values[:-1]) + f' /download/{download_capability}/mesh')
+
+    monkeypatch.setattr('bikecraft.share_relay_client.search_shared_archive_with_token', broken_archive)
+    status, error = request(server, 'POST', '/api/shared-archive/search', {'token': f' {relay_token} ', 'query': ''},
+                            token=session, host=access.authority, extra_headers=headers)
+    assert status == 500 and error['code'] == 'studio_shared_search_failed'
+    assert 'private relay fault' not in json.dumps(error)
+    assert 'private relay fault' in caplog.text and 'Traceback' in caplog.text
+    for value in private_values:
+        assert value not in caplog.text
+        assert value not in json.dumps(error)
 
 
 @pytest.fixture

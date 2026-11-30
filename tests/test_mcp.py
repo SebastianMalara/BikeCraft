@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import os
 import sqlite3
+import subprocess
 import sys
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -9,6 +10,48 @@ from mcp.client.stdio import stdio_client
 from bikecraft.models import FrameSpec
 from bikecraft.solidcraft import decode_result
 from test_ground_metrics import witness
+
+
+@pytest.mark.asyncio
+async def test_stdio_errors_keep_validation_inputs_and_internal_details_private(tmp_path):
+    program = """
+from bikecraft import server
+
+def fail(*args):
+    raise OSError('dummy-private-path-or-token')
+
+server.ProjectArchive.list = fail
+server.main()
+"""
+    server = StdioServerParameters(command=sys.executable, args=['-c', program],
+                                   env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+    log_path = tmp_path / 'mcp.log'
+    with log_path.open('w') as log:
+        async with stdio_client(server, errlog=log) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                internal = await session.call_tool('project_archive_list', {})
+                invalid = await session.call_tool('project_archive_list', {'limit': ['dummy-private-argument']})
+                unknown = await session.call_tool('dummy-private-tool-name', {})
+                for result in (internal, invalid, unknown):
+                    assert result.isError
+                    assert 'dummy-private-' not in result.model_dump_json()
+                assert 'local server log' in internal.content[0].text
+    output = log_path.read_text()
+    assert 'Traceback' in output and 'OSError' in output
+    assert 'dummy-private-' not in output
+
+
+def test_invalid_stdio_frames_do_not_log_raw_inputs():
+    requests = (
+        '{"jsonrpc":"2.0","method":9,"params":{"key":"dummy-private-protocol-value"}}\n'
+        '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":["dummy-private-protocol-value"]}}\n'
+    )
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.server'], input=requests,
+                            capture_output=True, text=True, timeout=15,
+                            env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
+    assert result.returncode == 0
+    assert 'dummy-private-protocol-value' not in result.stdout + result.stderr
 
 
 @pytest.mark.asyncio

@@ -232,6 +232,49 @@ def test_real_bikecad_vertical_csv_through_studio(studio):
     assert result['svg'].startswith('<svg')
 
 
+@pytest.mark.parametrize('exception_type', [RuntimeError, ValueError, KeyError])
+def test_csv_internal_failure_returns_operation_and_logs_traceback(studio, monkeypatch, caplog, exception_type):
+    _, initial = request(studio, 'GET', '/api/project')
+    preset = json.loads(Path('examples/import-presets/geometry-table-v1.json').read_text())
+    detail = 'Synthetic CSV backend fault at /private/path/to/importer.py'
+
+    def broken_import(*args):
+        raise exception_type(detail)
+
+    monkeypatch.setattr('bikecraft.studio.import_with_preset', broken_import)
+    status, failure = request(studio, 'POST', '/api/import-csv',
+                              {'csv_text': 'dummy', 'preset': preset}, initial['token'])
+    assert status == 500
+    assert failure == {
+        'code': 'studio_csv_import_failed',
+        'error': 'CSV import failed. Retry the operation. If it still fails, check the local server log.',
+    }
+    assert detail in caplog.text
+    assert 'Traceback (most recent call last)' in caplog.text
+    assert 'broken_import' in caplog.text
+    assert request(studio, 'GET', '/api/project')[1]['document'] == initial['document']
+
+
+def test_project_bootstrap_failure_hides_core_details(studio, monkeypatch, caplog):
+    def broken_preview(*args):
+        raise RuntimeError('synthetic project bootstrap fault')
+
+    monkeypatch.setattr('bikecraft.studio.preview', broken_preview)
+    status, error = request(studio, 'GET', '/api/project')
+    assert status == 500 and error['code'] == 'studio_project_load_failed'
+    assert 'synthetic project bootstrap fault' not in json.dumps(error)
+    assert 'synthetic project bootstrap fault' in caplog.text
+
+
+def test_invalid_csv_preset_does_not_echo_input(studio):
+    _, initial = request(studio, 'GET', '/api/project')
+    arbitrary_input = 'dummy-secret-in-invalid-preset'
+    status, error = request(studio, 'POST', '/api/import-csv',
+                            {'csv_text': 'dummy', 'preset': {'name': [arbitrary_input]}}, initial['token'])
+    assert status == 422 and error['code'] == 'studio_invalid_input'
+    assert arbitrary_input not in json.dumps(error)
+
+
 def test_front_end_attach_edit_roundtrip_and_atomic_rejection(studio):
     _, initial = request(studio, 'GET', '/api/project')
     token = initial['token']

@@ -47,6 +47,8 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+from .diagnostics import PublicInputError
+
 SUPPORTED_PLAN_PROFILES = frozenset({
     'frame', 'frame_and_wheels', 'frame_wheels_and_front_end',
     'explicit-general-graph-v1',
@@ -1175,7 +1177,7 @@ def plan_from_document(document: object) -> dict:
         return make_freecad_plan(document)
     except UnsupportedStepData:
         raise
-    except ValueError as exc:
+    except PublicInputError as exc:
         detail, reason = _diagnose(document, exc)
         raise UnsupportedStepData(
             'This project cannot be exported directly to STEP: ' + detail, reason) from exc

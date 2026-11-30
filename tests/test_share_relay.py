@@ -55,6 +55,24 @@ def post(server, owner, data=None, ttl='60'):
                    {'Content-Type':'application/octet-stream', 'X-BikeCraft-TTL':ttl})
 
 
+def test_unexpected_relay_failure_does_not_log_bearer_token(relay, monkeypatch, caplog):
+    server, owner = relay
+
+    def fail(self):
+        raise RuntimeError(self.headers['Authorization'])
+
+    monkeypatch.setattr(share_relay.RelayHandler, 'do_GET', fail)
+    conn = http.client.HTTPConnection(*server.server_address, timeout=5)
+    try:
+        conn.request('GET', '/v1/public', headers={'Authorization': 'Bearer ' + owner})
+        with pytest.raises(http.client.RemoteDisconnected):
+            conn.getresponse()
+    finally:
+        conn.close()
+    assert 'Traceback' in caplog.text and 'RuntimeError' in caplog.text
+    assert owner not in caplog.text
+
+
 def test_real_http_retrieval_privileges_and_revocation(relay):
     server, owner = relay
     encrypted = envelope()

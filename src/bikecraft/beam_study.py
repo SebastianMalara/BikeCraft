@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 import math
 
+from .diagnostics import PublicInputError
 from .assembly import AssemblyDocument, load_project
 from .models import StrictModel
 from .solidcraft import (_native_resolve, build_plan, command, extra_tube_name,
@@ -50,40 +51,40 @@ class BeamStudyDocument(StrictModel):
     @classmethod
     def strict_version(cls, value):
         if type(value) is not int or value != 1:
-            raise ValueError('Unsupported beam study document version')
+            raise PublicInputError('Unsupported beam study document version')
         return value
 
     @model_validator(mode='after')
     def profile_matches_support(self):
         if (self.cad_profile == 'explicit-tube-graph-rear-v1') != (self.rear_support is not None):
-            raise ValueError('Beam CAD profile must match the declared rear support')
+            raise PublicInputError('Beam CAD profile must match the declared rear support')
         return self
 
 
 def _validate_reference(assembly):
     if not isinstance(assembly, AssemblyDocument):
-        raise ValueError('Beam study requires a reference assembly')
+        raise PublicInputError('Beam study requires a reference assembly')
     if assembly.seating is None or assembly.seating.independent_fit_datum is None:
-        raise ValueError('Beam study requires an independent saddle reference')
+        raise PublicInputError('Beam study requires an independent saddle reference')
     if any(getattr(assembly, key) is not None for key in ('front_end','drivetrain','rider','brakes','mass_properties','cargo','cables','rack','pump','fenders')) or assembly.accessories or assembly.component_presets:
-        raise ValueError('Beam study does not support mounted components other than the independent saddle reference')
+        raise PublicInputError('Beam study does not support mounted components other than the independent saddle reference')
     spec=assembly.frame.geometry; topology=spec.topology
     if (not topology or not topology.omit_top_tube or not topology.omit_down_tube
             or len(topology.extra_tubes) < 2):
-        raise ValueError('Beam study requires omitted standard top/down tubes and at least two declared extra tubes')
+        raise PublicInputError('Beam study requires omitted standard top/down tubes and at least two declared extra tubes')
     if spec.rear_triangle or spec.seat_sleeve or spec.seat_sleeve_lower or spec.tube_overrides:
-        raise ValueError('Beam study does not support rear triangle, sleeves or custom standard tubes')
+        raise PublicInputError('Beam study does not support rear triangle, sleeves or custom standard tubes')
     if not assembly.frame.appearance.empty():
-        raise ValueError('Beam study does not support frame appearance or decals')
+        raise PublicInputError('Beam study does not support frame appearance or decals')
     members={tube.id for tube in topology.extra_tubes}
     allowed={'head_tube','bb_shell','rear_axle'} | members | {'joint:'+joint.id for joint in topology.joints}
     for tube in topology.extra_tubes:
         for endpoint in (tube.start,tube.end):
             if endpoint.tube not in allowed:
-                raise ValueError(f'Beam study does not support host {endpoint.tube}')
+                raise PublicInputError('Beam study does not support the selected host tube.')
     for joint in topology.joints:
         if joint.host and joint.host.tube not in (members | {'head_tube','bb_shell'}):
-            raise ValueError(f'Beam study does not support joint host {joint.host.tube}')
+            raise PublicInputError('Beam study does not support the selected joint host.')
     return spec
 
 
@@ -127,7 +128,7 @@ def _beam_connectivity(spec, rear):
         if node in visited: continue
         visited.add(node)
         todo.extend((other,path+[other]) for other in sorted(graph[node]) if other not in visited)
-    raise ValueError('Beam study requires a declared nominal path between head tube and BB shell')
+    raise PublicInputError('Beam study requires a declared nominal path between head tube and BB shell')
 
 def create_beam_document(assembly, rear_support=None):
     source=load_project(assembly);_validate_reference(source)
@@ -144,11 +145,11 @@ def load_beam_document(payload):
 def _rear_support_geometry(support, spec, rear_axle, extras):
     d=support.dropouts
     if abs(d.left_reference_y_mm-spec.rear_old/2)>1e-7 or abs(d.drive_reference_y_mm+spec.rear_old/2)>1e-7:
-        raise ValueError('Beam dropout inner faces must match the declared rear OLD')
+        raise PublicInputError('Beam dropout inner faces must match the declared rear OLD')
     if d.hole_diameter_mm-support.axle_diameter_mm < .2-1e-9:
-        raise ValueError('Beam axle requires at least 0.2 mm diametral clearance in the holes')
+        raise PublicInputError('Beam axle requires at least 0.2 mm diametral clearance in the holes')
     if support.axle_length_mm < spec.rear_old+2*d.plate_thickness_mm:
-        raise ValueError('Beam axle must span both dropout plates')
+        raise PublicInputError('Beam axle must span both dropout plates')
     dropout_spec=Dropouts(mode='fixed',left_reference_y_mm=d.left_reference_y_mm,
         drive_reference_y_mm=d.drive_reference_y_mm,plate_length_mm=d.plate_length_mm,
         plate_height_mm=d.plate_height_mm,plate_thickness_mm=d.plate_thickness_mm,
@@ -158,17 +159,17 @@ def _rear_support_geometry(support, spec, rear_axle, extras):
     for connection in support.connections:
         key=(connection.member,connection.endpoint)
         if key in seen or connection.member not in members:
-            raise ValueError('Beam rear connections must reference distinct existing tube endpoints')
+            raise PublicInputError('Beam rear connections must reference distinct existing tube endpoints')
         seen.add(key); sides.add(connection.side)
         tube=members[connection.member]; point=tube[connection.endpoint]; radius=tube['diameter_mm']/2
         face=d.left_reference_y_mm if connection.side=='left' else d.drive_reference_y_mm
         x=point[0]-rear_axle[0]; z=point[2]-rear_axle[2]
         if (abs(point[1]-face)>1e-6 or abs(x)+radius >= d.plate_length_mm/2 or
                 abs(z)+radius >= d.plate_height_mm/2 or math.hypot(x,z)-radius <= d.hole_diameter_mm/2):
-            raise ValueError('Beam rear connection center and tube radius must lie on plate material outside the axle hole')
+            raise PublicInputError('Beam rear connection center and tube radius must lie on plate material outside the axle hole')
         connections.append({**connection.model_dump(mode='json'),'point_mm':point,'tube_radius_mm':radius})
     if sides != {'left','drive'}:
-        raise ValueError('Beam rear support requires a declared tube endpoint on each plate')
+        raise PublicInputError('Beam rear support requires a declared tube endpoint on each plate')
     axle={'start_mm':[rear_axle[0],-support.axle_length_mm/2,rear_axle[2]],
           'end_mm':[rear_axle[0],support.axle_length_mm/2,rear_axle[2]],
           'diameter_mm':support.axle_diameter_mm,'length_mm':support.axle_length_mm,
@@ -182,7 +183,7 @@ def compile_beam(payload):
     response,digest=_native_resolve('assembly.solve',assembly.model_dump(mode='json',exclude_none=True))
     result=response['result'];frame=result['geometry'];points=frame['points'];extras=frame.get('extra_tubes',[])
     if len(extras) != len(spec.topology.extra_tubes):
-        raise ValueError('Beam study could not resolve every declared tube')
+        raise PublicInputError('Beam study could not resolve every declared tube')
     head_start,head_end=points['head_bottom'],points['head_top']
     head_axis=unit(sub(head_end,head_start));lower,upper=spec.head_diameters
     rear = _rear_support_geometry(study.rear_support,spec,points['rear_axle'],extras) if study.rear_support else None

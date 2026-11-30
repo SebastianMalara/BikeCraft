@@ -10,6 +10,7 @@ import re
 import secrets
 from urllib.parse import urlsplit
 
+from .diagnostics import PublicInputError
 from .private_share import HEADER, MAX_SHARE_BYTES, NONCE_BYTES, TAG_BYTES, _decode_key
 
 _RESOURCE = re.compile(r'/v1/shares/[0-9a-f]{32}')
@@ -18,10 +19,12 @@ _ID = re.compile(r'[0-9a-f]{32}')
 
 
 def _token(value: str) -> str:
+    if not isinstance(value, str):
+        raise PublicInputError('Il token del servizio non è valido.')
     try:
         _decode_key(value)
     except ValueError as exc:
-        raise ValueError('Il token del servizio non è valido.') from exc
+        raise PublicInputError('Il token del servizio non è valido.') from exc
     return value.strip()
 
 
@@ -51,16 +54,19 @@ def generate_token(path: Path) -> None:
 def _url(value: str, *, resource: bool, public: bool = False):
     if len(value) > 2048 or any(character.isspace() or ord(character) < 32 or ord(character) == 127
                                 for character in value):
-        raise ValueError('Indirizzo del servizio non valido.')
-    target = urlsplit(value)
+        raise PublicInputError('Indirizzo del servizio non valido.')
+    try:
+        target = urlsplit(value)
+    except ValueError:
+        raise PublicInputError('Indirizzo del servizio non valido.') from None
     try:
         port = target.port
     except ValueError as exc:
-        raise ValueError('Porta del servizio non valida.') from exc
+        raise PublicInputError('Porta del servizio non valida.') from exc
     valid_path = (_PUBLIC_RESOURCE if public else _RESOURCE).fullmatch(target.path) if resource else target.path in ('', '/')
     if (not target.hostname or target.username is not None or target.password is not None
             or '?' in value or '#' in value or not valid_path or port == 0):
-        raise ValueError('Usa un indirizzo del servizio senza credenziali, query o frammenti.')
+        raise PublicInputError('Usa un indirizzo del servizio senza credenziali, query o frammenti.')
     if target.scheme == 'http':
         try:
             local = ip_address(target.hostname).is_loopback
@@ -69,7 +75,7 @@ def _url(value: str, *, resource: bool, public: bool = False):
         if local:
             return target
     if target.scheme != 'https':
-        raise ValueError('Per un servizio remoto usa HTTPS. HTTP è ammesso solo su un IP di loopback.')
+        raise PublicInputError('Per un servizio remoto usa HTTPS. HTTP è ammesso solo su un IP di loopback.')
     return target
 
 
@@ -82,20 +88,20 @@ def _request(target, method, path, token, status, *, data=None, extra=None, limi
         connection.request(method, path, body=data, headers=headers)
         response = connection.getresponse()
         if response.status != status:
-            raise ValueError(f'Il servizio di condivisione ha restituito HTTP {response.status}.')
+            raise PublicInputError(f'Il servizio di condivisione ha restituito HTTP {response.status}.')
         if content_type and response.headers.get_content_type() != content_type:
-            raise ValueError('Il servizio ha restituito un tipo di contenuto inatteso.')
+            raise PublicInputError('Il servizio ha restituito un tipo di contenuto inatteso.')
         declared_length = response.length
         if declared_length is not None and declared_length > limit:
-            raise ValueError('La risposta del servizio supera il limite.')
+            raise PublicInputError('La risposta del servizio supera il limite.')
         result = response.read(limit + 1)
         if declared_length is not None and len(result) < declared_length:
-            raise ValueError('La risposta del servizio è incompleta.')
+            raise PublicInputError('La risposta del servizio è incompleta.')
         if len(result) > limit:
-            raise ValueError('La risposta del servizio supera il limite.')
+            raise PublicInputError('La risposta del servizio supera il limite.')
         return result
     except (OSError, HTTPException) as exc:
-        raise ValueError('Il servizio di condivisione non risponde correttamente.') from exc
+        raise PublicInputError('Il servizio di condivisione non risponde correttamente.') from exc
     finally:
         connection.close()
 
@@ -103,7 +109,7 @@ def _request(target, method, path, token, status, *, data=None, extra=None, limi
 def _envelope(raw: bytes) -> bytes:
     if (not raw.startswith(HEADER)
             or not len(HEADER) + NONCE_BYTES + TAG_BYTES < len(raw) <= MAX_SHARE_BYTES):
-        raise ValueError('Il file deve essere una copia cifrata BikeCraft entro il limite.')
+        raise PublicInputError('Il file deve essere una copia cifrata BikeCraft entro il limite.')
     return raw
 
 
@@ -111,7 +117,7 @@ def publish_share(origin: str, source: Path, owner_file: Path, token_file: Path,
                   ttl: int = 86400) -> dict:
     target = _url(origin, resource=False)
     if not 60 <= ttl <= 604800:
-        raise ValueError('La durata deve essere compresa fra 60 e 604800 secondi.')
+        raise PublicInputError('La durata deve essere compresa fra 60 e 604800 secondi.')
     with source.open('rb') as stream:
         data = _envelope(stream.read(MAX_SHARE_BYTES + 1))
     owner = read_token(owner_file)
@@ -123,19 +129,19 @@ def publish_share(origin: str, source: Path, owner_file: Path, token_file: Path,
             record = json.loads(raw)
             if (not isinstance(record, dict) or not isinstance(record.get('id'), str)
                     or not _ID.fullmatch(record['id'])):
-                raise ValueError('Il servizio ha restituito un ID non valido.')
+                raise PublicInputError('Il servizio ha restituito un ID non valido.')
             resource_path = '/v1/shares/' + record['id']
             try:
                 if (not isinstance(record.get('read_token'), str)
                         or type(record.get('expires_at')) is not int or record['expires_at'] <= 0):
-                    raise ValueError('Il servizio ha restituito dati di condivisione non validi.')
+                    raise PublicInputError('Il servizio ha restituito dati di condivisione non validi.')
                 token_stream.write((_token(record['read_token']) + '\n').encode('ascii'))
                 token_stream.flush()
             except (OSError, ValueError) as exc:
                 try:
                     _request(target, 'DELETE', resource_path, owner, 204)
                 except ValueError:
-                    raise ValueError('Impossibile salvare il token o revocare la risorsa. '
+                    raise PublicInputError('Impossibile salvare il token o revocare la risorsa. '
                                      f'La risorsa ha ID {record["id"]}.') from exc
                 raise
         cleanup.pop_all()
@@ -163,7 +169,7 @@ def index_share(url: str, owner_file: Path, title: str) -> None:
     target = _url(url, resource=True)
     if (not isinstance(title, str) or not title.strip() or len(title) > 120
             or any(ord(c) < 32 or ord(c) == 127 or 0xD800 <= ord(c) <= 0xDFFF for c in title)):
-        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
+        raise PublicInputError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
     body = json.dumps({'title':title}, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     _request(target, 'POST', '/v1/archive/' + target.path.rsplit('/',1)[1], read_token(owner_file),
              204, data=body, extra={'Content-Type':'application/json'})
@@ -183,7 +189,7 @@ def search_shared_archive(origin: str, token_file: Path, query: str = '') -> dic
 def search_shared_archive_with_token(origin: str, token: str, query: str = '') -> dict:
     target = _url(origin, resource=False)
     if not isinstance(query, str) or len(query) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in query):
-        raise ValueError('Ricerca non valida.')
+        raise PublicInputError('Ricerca non valida.')
     raw = _request(target, 'GET', '/v1/archive', _token(token), 200,
                    limit=1024 * 1024, content_type='application/json')
     try:
@@ -203,14 +209,14 @@ def search_shared_archive_with_token(origin: str, token: str, query: str = '') -
                            'title':row['title'],'expires_at':row['expires_at']}
                           for row in rows if needle in row['title'].casefold()]}
     except (TypeError, KeyError, ValueError, UnicodeError) as exc:
-        raise ValueError('Il servizio ha restituito un archivio non valido.') from exc
+        raise PublicInputError('Il servizio ha restituito un archivio non valido.') from exc
 
 
 def fetch_archive_bytes(origin: str, share_id: str, token: str) -> bytes:
     """Fetch only a selected ID on the launch-configured origin."""
     target = _url(origin, resource=False)
     if not isinstance(share_id, str) or not _ID.fullmatch(share_id):
-        raise ValueError('ID della copia non valido.')
+        raise PublicInputError('ID della copia non valido.')
     data = _request(target, 'GET', '/v1/shares/' + share_id, _token(token), 200,
                     limit=MAX_SHARE_BYTES, content_type='application/octet-stream')
     return _envelope(data)
@@ -230,10 +236,10 @@ def grant_share(url: str, owner_file: Path, token_file: Path) -> dict:
                                limit=4096, content_type='application/json')
                 record = json.loads(raw)
                 if not isinstance(record,dict) or not isinstance(record.get('id'),str) or not _ID.fullmatch(record['id']):
-                    raise ValueError('Il servizio ha restituito un ID di permesso non valido.')
+                    raise PublicInputError('Il servizio ha restituito un ID di permesso non valido.')
                 if (not isinstance(record.get('read_token'),str)
                         or type(record.get('expires_at')) is not int or record['expires_at'] <= 0):
-                    raise ValueError('Il servizio ha restituito un permesso non valido.')
+                    raise PublicInputError('Il servizio ha restituito un permesso non valido.')
                 stream.write((_token(record['read_token'])+'\n').encode('ascii'))
                 stream.flush()
         except (OSError,ValueError) as exc:
@@ -241,7 +247,7 @@ def grant_share(url: str, owner_file: Path, token_file: Path) -> dict:
                 try:
                     _request(target,'DELETE',collection+'/'+record['id'],owner,204)
                 except ValueError:
-                    raise ValueError('Impossibile salvare o revocare il permesso. '
+                    raise PublicInputError('Impossibile salvare o revocare il permesso. '
                                      f'Il permesso ha ID {record["id"]}.') from exc
             raise
         cleanup.pop_all()
@@ -264,13 +270,13 @@ def list_share_grants(url: str, owner_file: Path) -> dict:
                 raise ValueError
         return {'grants':grants}
     except (TypeError,KeyError,ValueError,UnicodeError) as exc:
-        raise ValueError('Il servizio ha restituito permessi non validi.') from exc
+        raise PublicInputError('Il servizio ha restituito permessi non validi.') from exc
 
 
 def revoke_share_grant(url: str, owner_file: Path, grant_id: str) -> None:
     target=_url(url,resource=True)
     if not isinstance(grant_id,str) or not _ID.fullmatch(grant_id):
-        raise ValueError('ID del permesso non valido.')
+        raise PublicInputError('ID del permesso non valido.')
     _request(target,'DELETE',target.path+'/grants/'+grant_id,read_token(owner_file),204)
 
 
@@ -278,15 +284,15 @@ def publish_public_project(origin: str, project_file: Path, owner_file: Path, ti
     """Publish a separate plaintext project snapshot after explicit confirmation."""
     from .private_share import MAX_PROJECT_BYTES
     if confirm is not True:
-        raise ValueError('La pubblicazione richiede conferma esplicita.')
+        raise PublicInputError('La pubblicazione richiede conferma esplicita.')
     with project_file.open('rb') as stream:
         source=stream.read(MAX_PROJECT_BYTES+1)
     if len(source)>MAX_PROJECT_BYTES:
-        raise ValueError('Il progetto supera il limite di 512 kB.')
+        raise PublicInputError('Il progetto supera il limite di 512 kB.')
     try:
         document=json.loads(source)
     except (ValueError,UnicodeError,RecursionError) as exc:
-        raise ValueError('Il progetto JSON non è valido.') from exc
+        raise PublicInputError('Il progetto JSON non è valido.') from exc
     return publish_public_document(origin,document,read_token(owner_file),title,confirm)
 
 
@@ -294,10 +300,10 @@ def publish_public_document(origin: str, document: dict, owner_token: str, title
     """Publish an explicit snapshot using an in-memory owner credential."""
     from .private_share import _project_bytes
     if confirm is not True:
-        raise ValueError('La pubblicazione richiede conferma esplicita.')
+        raise PublicInputError('La pubblicazione richiede conferma esplicita.')
     if (not isinstance(title,str) or not title.strip() or len(title)>120
             or any(ord(c)<32 or ord(c)==127 or 0xD800<=ord(c)<=0xDFFF for c in title)):
-        raise ValueError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
+        raise PublicInputError('Il titolo deve contenere da 1 a 120 caratteri stampabili.')
     try:
         if not isinstance(document,dict): raise ValueError
         _project_bytes(document)
@@ -305,7 +311,7 @@ def publish_public_document(origin: str, document: dict, owner_token: str, title
         if require_exact is True: payload['require_exact']=True
         body=json.dumps(payload,ensure_ascii=False,separators=(',', ':'),allow_nan=False).encode('utf-8')
     except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
-        raise ValueError('Il progetto JSON non è valido.') from exc
+        raise PublicInputError('Il progetto JSON non è valido.') from exc
     target=_url(origin,resource=False)
     raw=_request(target,'POST','/v1/public',_token(owner_token),201,data=body,
                  extra={'Content-Type':'application/json'},limit=4096,content_type='application/json')
@@ -322,14 +328,14 @@ def _public_row(row):
             or type(row['created_at']) is not int or row['created_at']<=0
             or not isinstance(row['sha256'],str) or not re.fullmatch('[0-9a-f]{64}',row['sha256'])
             or type(row['bytes']) is not int or not 0<row['bytes']<=512000):
-        raise ValueError('Il servizio ha restituito metadati pubblici non validi.')
+        raise PublicInputError('Il servizio ha restituito metadati pubblici non validi.')
     return dict(row)
 
 
 def list_public_projects(origin: str, query: str = '') -> dict:
     target=_url(origin,resource=False)
     if not isinstance(query,str) or len(query)>120 or any(ord(c)<32 or ord(c)==127 for c in query):
-        raise ValueError('Ricerca non valida.')
+        raise PublicInputError('Ricerca non valida.')
     raw=_request(target,'GET','/v1/public',None,200,limit=128000,content_type='application/json')
     try:
         rows=json.loads(raw)['snapshots']
@@ -343,7 +349,7 @@ def list_public_projects(origin: str, query: str = '') -> dict:
                 result.append(row)
         return {'snapshots':result}
     except (KeyError,TypeError,ValueError,UnicodeError) as exc:
-        raise ValueError('Il servizio ha restituito un archivio pubblico non valido.') from exc
+        raise PublicInputError('Il servizio ha restituito un archivio pubblico non valido.') from exc
 
 
 def open_public_project(url: str, destination: Path) -> None:
@@ -355,7 +361,7 @@ def open_public_project(url: str, destination: Path) -> None:
         if not isinstance(document,dict): raise ValueError
         _normalize(document)
     except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
-        raise ValueError('Il progetto pubblico non è valido.') from exc
+        raise PublicInputError('Il progetto pubblico non è valido.') from exc
     _save_private(destination,data)
 
 
@@ -369,7 +375,7 @@ def fetch_public_bytes(origin: str, snapshot_id: str) -> bytes:
     from .private_share import MAX_PROJECT_BYTES, _normalize
     target=_url(origin,resource=False)
     if not isinstance(snapshot_id,str) or not _ID.fullmatch(snapshot_id):
-        raise ValueError('ID pubblico non valido.')
+        raise PublicInputError('ID pubblico non valido.')
     raw=_request(target,'GET','/v1/public/'+snapshot_id,None,200,
                  limit=MAX_PROJECT_BYTES,content_type='application/json')
     try:
@@ -377,7 +383,7 @@ def fetch_public_bytes(origin: str, snapshot_id: str) -> bytes:
         if not isinstance(document,dict): raise ValueError
         _normalize(document)
     except (ValueError,TypeError,UnicodeError,RecursionError) as exc:
-        raise ValueError('Il progetto pubblico non è valido.') from exc
+        raise PublicInputError('Il progetto pubblico non è valido.') from exc
     return raw
 
 
@@ -385,5 +391,5 @@ def unpublish_public_id(origin: str, snapshot_id: str, owner_token: str) -> None
     """Unpublish an ID only on the operator-configured relay."""
     target=_url(origin,resource=False)
     if not isinstance(snapshot_id,str) or not _ID.fullmatch(snapshot_id):
-        raise ValueError('ID pubblico non valido.')
+        raise PublicInputError('ID pubblico non valido.')
     _request(target,'DELETE','/v1/public/'+snapshot_id,_token(owner_token),204)

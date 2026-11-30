@@ -73,6 +73,22 @@ def test_step_route_reports_missing_optional_dependency(studio, output, monkeypa
 
 
 @requires_native
+def test_step_route_logs_verification_details_locally(studio, monkeypatch, caplog):
+    _, initial = request(studio, 'GET', '/api/project')
+    detail = 'internal STEP verifier path'
+
+    def fail(*args):
+        raise step_ocp.StepOcpError(detail)
+
+    monkeypatch.setattr(step_ocp, 'build_new_step', fail)
+    code, reply = request(studio, 'POST', '/api/step-build',
+                          {'document': tubular_frame(), 'core': initial['core']}, initial['token'])
+    assert code == 500 and reply['code'] == 'step_failed'
+    assert detail not in reply['error']
+    assert detail in caplog.text and 'Traceback' in caplog.text
+
+
+@requires_native
 def test_step_route_refuses_unsupported_geometry_with_the_field_to_change(studio, output):
     _, initial = request(studio, 'GET', '/api/project')
     assert initial['document']['geometry']['chainstay_layout'] == 'legacy_yoke'

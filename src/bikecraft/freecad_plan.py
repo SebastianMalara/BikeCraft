@@ -1,6 +1,7 @@
 """Resolve the geometry consumed by the direct FreeCAD backend."""
 import math
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .geometry import cross, norm, sub, unit
 from .steering import rotation
@@ -54,7 +55,7 @@ def _oval_major(sections, separation=0.):
         return 'u'
     if all(section['height_mm'] - section['width_mm'] > separation for section in sections):
         return 'v'
-    raise ValueError(_FRAME_SCOPE)
+    raise PublicInputError(_FRAME_SCOPE)
 
 
 def _custom_fillet(name, tube):
@@ -62,7 +63,7 @@ def _custom_fillet(name, tube):
     alternating = ['line', *(['arc', 'line'] * (len(segments) // 2))]
     if ([segment['kind'] for segment in segments] != alternating
             or tube['minimum_section_wall_exact_mm'] is None):
-        raise ValueError(_FRAME_SCOPE)
+        raise PublicInputError(_FRAME_SCOPE)
     section = tube['stations'][0]['section']
     kind = section['kind']
     if kind == 'round' and section['width_mm'] == section['height_mm']:
@@ -71,7 +72,7 @@ def _custom_fillet(name, tube):
         # Keep a clear distinction between the ellipse's two geometric axes.
         major = _oval_major([section], separation=1e-6)
     else:
-        raise ValueError(_FRAME_SCOPE)
+        raise PublicInputError(_FRAME_SCOPE)
     samples = {sample['s_mm']: sample for sample in tube['sections']}
     return {'name': name, 'kind': 'custom_fillet', 'major': major,
             'segments': [{**segment, 'station': samples[segment['s0_mm']]} for segment in segments],
@@ -85,11 +86,11 @@ def _custom_tube(name, tube, stock):
                           for station in stock['stations']]
     interior_count = sum(trim < position < trim + path['length_mm'] for position in material_positions)
     if tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count:
-        raise ValueError(_FRAME_SCOPE)
+        raise PublicInputError(_FRAME_SCOPE)
     if len(path['segments']) != 1:
         return _custom_fillet(name, tube)
     if path['segments'][0]['kind'] != 'line':
-        raise ValueError(_FRAME_SCOPE)
+        raise PublicInputError(_FRAME_SCOPE)
     kind = stations[0]['section']['kind']
     if kind == 'round':
         outer = [[station['s_mm'], station['section']['width_mm'] / 2] for station in stations]
@@ -102,7 +103,7 @@ def _custom_tube(name, tube, stock):
         bbox = section_envelope(tube)
         return {'name': name, 'kind': 'oval_loft', 'major': major, 'stations': stations,
                 'volume_mm3': tube['volume_mm3'], 'bbox_mm': [bbox['min'], bbox['max']]}
-    raise ValueError(_FRAME_SCOPE)
+    raise PublicInputError(_FRAME_SCOPE)
 
 
 def _add_study_tubes(plan, source_plan, names):
@@ -205,7 +206,7 @@ def _bakfiets_freecad_plan(document):
     checked = BakfietsStudyDocument.model_validate(document)
     if checked.cad_profile not in ('nominal-long-john-v1', 'nominal-long-john-bucket-v1',
                                    'nominal-long-john-tie-v1'):
-        raise ValueError('Unsupported FreeCAD long-john profile.')
+        raise PublicInputError('Unsupported FreeCAD long-john profile.')
     source, solved = load_bakfiets_document(document)
     frame = source.document.model_dump(mode='json')
     frame.pop('special_frame',None)
@@ -294,7 +295,7 @@ def _beam_freecad_plan(document):
         if (dropouts['mode'] != 'fixed'
                 or dropouts['slider_min_mm'] != dropouts['slider_max_mm']
                 or dropouts['hub_seat_diameter_mm'] is not None):
-            raise ValueError(
+            raise PublicInputError(
                 'FreeCAD beam rear profile supports fixed dropout plates without a hub seat recess.')
         carrier = dropouts['carrier_origin_mm']
         for side, sign in (('left', 1), ('drive', -1)):
@@ -325,7 +326,7 @@ def _explicit_rear_stay(name, stay):
     segments = stay['segments']
     if (stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
             or stay.get('dropout_flange') or stay.get('brake_hole')):
-        raise ValueError('FreeCAD explicit rear stays require a round section without flanges or brake holes.')
+        raise PublicInputError('FreeCAD explicit rear stays require a round section without flanges or brake holes.')
     if len(segments) == 1 and segments[0]['kind'] == 'line':
         segment = segments[0]
         return _constant_tube(name, {'radius': None,
@@ -334,12 +335,12 @@ def _explicit_rear_stay(name, stay):
     kinds = [segment['kind'] for segment in segments]
     arcs = segments[1::2]
     if not arcs or kinds != ['line', *(['arc', 'line'] * len(arcs))]:
-        raise ValueError('FreeCAD rear stays require alternating tangent lines and arcs.')
+        raise PublicInputError('FreeCAD rear stays require alternating tangent lines and arcs.')
     for arc in arcs:
         if (not math.isfinite(arc.get('radius_mm', math.nan))
                 or not math.isfinite(arc.get('angle_rad', math.nan))
                 or arc['radius_mm'] <= 0 or not 0 < arc['angle_rad'] < math.pi):
-            raise ValueError('FreeCAD rear arc requires a finite positive radius and an angle in (0, pi).')
+            raise PublicInputError('FreeCAD rear arc requires a finite positive radius and an angle in (0, pi).')
     first = stay['sections'][0]
     station_section = {'kind': 'round', 'width_mm': stay['diameter_mm'],
                        'height_mm': stay['diameter_mm'], 'wall_mm': stay['wall_mm']}
@@ -373,7 +374,7 @@ def _explicit_rear_bodies(rear):
             or dropouts['hub_seat_diameter_mm'] is not None
             or rear.get('bridges')
             or set(stays) != {'chain_drive', 'chain_left', 'seat_drive', 'seat_left'}):
-        raise ValueError('FreeCAD explicit rear triangle requires four round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
+        raise PublicInputError('FreeCAD explicit rear triangle requires four round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
     bodies = []
     for role, stay in sorted(stays.items()):
         bodies.append(_explicit_rear_stay('rear_' + role, stay))
@@ -428,22 +429,22 @@ def _power_unit_freecad_plan(document):
     source, result = load_power_unit_document(document)
     support = source.mounting_support
     if support is None:
-        raise ValueError('Power-unit FreeCAD export requires explicit mounting_support parameters.')
+        raise PublicInputError('Power-unit FreeCAD export requires explicit mounting_support parameters.')
     mounting = result['mounting']
     if mounting['status'] != 'aligned' or len(mounting['pairs']) != 2:
-        raise ValueError('Power-unit mounting interface requires exactly two aligned pairs.')
+        raise PublicInputError('Power-unit mounting interface requires exactly two aligned pairs.')
     tolerance = mounting['tolerance_mm']
     points = []
     for pair in mounting['pairs']:
         if not pair['within_tolerance']:
-            raise ValueError('Power-unit mounting pair is outside the declared tolerance.')
+            raise PublicInputError('Power-unit mounting pair is outside the declared tolerance.')
         if norm(sub(pair['frame_mm'], pair['unit_mm'])) > tolerance + 1e-9:
-            raise ValueError('Power-unit mounting references do not coincide within tolerance.')
+            raise PublicInputError('Power-unit mounting references do not coincide within tolerance.')
         points.append(pair['frame_mm'])
     axis = unit(support.hole_axis)
     projections = [sum(point[i] * axis[i] for i in range(3)) for point in points]
     if max(projections) - min(projections) > tolerance + 1e-9:
-        raise ValueError('Power-unit mounting holes are not coplanar on the declared hole axis.')
+        raise PublicInputError('Power-unit mounting holes are not coplanar on the declared hole axis.')
     centre = [sum(point[i] for point in points) / 2 for i in range(3)]
     seed = [1, 0, 0] if abs(axis[0]) < .9 else [0, 0, 1]
     projection = sum(axis[i] * seed[i] for i in range(3))
@@ -456,14 +457,14 @@ def _power_unit_freecad_plan(document):
         radius = support.hole_diameter_mm / 2
         if (abs(local[0]) + radius > support.plate_length_mm / 2 + 1e-9
                 or abs(local[1]) + radius > support.plate_height_mm / 2 + 1e-9):
-            raise ValueError(f'Mounting hole {index} does not fit inside the declared plate.')
+            raise PublicInputError(f'Mounting hole {index} does not fit inside the declared plate.')
         holes.append({'x_mm': local[0], 'y_mm': local[1],
                       'diameter_mm': support.hole_diameter_mm})
     if len(holes) == 2:
         projected = math.dist([holes[0]['x_mm'], holes[0]['y_mm']],
                               [holes[1]['x_mm'], holes[1]['y_mm']])
         if projected <= support.hole_diameter_mm:
-            raise ValueError('Mounting holes touch or overlap on the plate plane.')
+            raise PublicInputError('Mounting holes touch or overlap on the plate plane.')
     body = {'name': 'power_unit_mount_plate', 'kind': 'mounting_plate',
             'origin_mm': centre, 'x_axis': x_axis, 'y_axis': y_axis,
             'normal_axis': axis, 'length_mm': support.plate_length_mm,
@@ -507,17 +508,17 @@ def _power_unit_freecad_plan(document):
 def _seatless_frame_freecad_plan(document):
     """Conservative profile for declared material members of a seatless frame."""
     if not isinstance(document, dict) or document.get('kind') == 'assembly':
-        raise ValueError('Seat-tube-less FreeCAD profile requires a frame document, not an assembly.')
+        raise PublicInputError('Seat-tube-less FreeCAD profile requires a frame document, not an assembly.')
     normalized = native_runtime.run('document.normalize', {'document': document})['document']
     geometry = normalized.get('geometry')
     topology = geometry.get('topology') if isinstance(geometry, dict) else None
     if not isinstance(topology, dict) or topology.get('omit_seat_tube') is not True:
-        raise ValueError('Seat-tube-less FreeCAD profile requires omit_seat_tube.')
+        raise PublicInputError('Seat-tube-less FreeCAD profile requires omit_seat_tube.')
     resolved = native_runtime.run('frame.connectivity_geometry', {'document': normalized})
     rear = resolved.get('rear_triangle')
     points = resolved['points']
     if norm(points['bb']) > 1e-9:
-        raise ValueError('Seat-tube-less FreeCAD profile requires the bottom bracket at the origin.')
+        raise PublicInputError('Seat-tube-less FreeCAD profile requires the bottom bracket at the origin.')
     head_bottom, head_top = points['head_bottom'], points['head_top']
     head_length = norm(sub(head_top, head_bottom))
     lower = geometry['head_od'] / 2
@@ -533,7 +534,7 @@ def _seatless_frame_freecad_plan(document):
     tube = resolved['tubes']['down_tube']
     if ((resolved.get('tubing') or {}).get('down_tube')
             or ((geometry.get('tube_overrides') or {}).get('down_tube'))):
-        raise ValueError('Seat-tube-less FreeCAD profile supports only a straight round down_tube.')
+        raise PublicInputError('Seat-tube-less FreeCAD profile supports only a straight round down_tube.')
     bodies.append(_revolution('down_tube', tube['start'], tube['end'],
                               _round_profile(tube['length'], tube['stock']['od'], tube['profile'])))
     for tube in resolved.get('extra_tubes', []):
@@ -572,7 +573,7 @@ def _seatless_frame_freecad_plan(document):
 def make_freecad_plan(document, *, space="ground"):
     """Build a conservative body inventory from BikeCraft's resolved document."""
     if isinstance(document,dict) and document.get('special_frame'):
-        raise ValueError('Use the applied special frame family study CAD exporter')
+        raise PublicInputError('Use the applied special frame family study CAD exporter')
 
     if isinstance(document, dict) and document.get('kind') == 'tandem':
         return _tandem_freecad_plan(document)
@@ -593,17 +594,17 @@ def make_freecad_plan(document, *, space="ground"):
     assembly = normalized if 'assembly_version' in normalized else None
     frame = assembly['frame'] if assembly else normalized
     if frame['geometry'].get('front_cargo'):
-        raise ValueError('Front cargo CAD requires modeled steering linkage pivots')
+        raise PublicInputError('Front cargo CAD requires modeled steering linkage pivots')
     if assembly and any(assembly.get(key) for key in (
         'seating', 'drivetrain', 'brakes', 'accessories', 'fenders', 'pump', 'rack', 'cables', 'cargo',
     )):
-        raise ValueError('FreeCAD currently supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy.')
+        raise PublicInputError('FreeCAD currently supports frame, wheel and front-end geometry. Remove other attached geometry in a study copy.')
     solved_assembly = native_runtime.run('assembly.solve', {'document': assembly, 'space':space}) if assembly else None
     geometry = native_runtime.preview(assembly)['effective_geometry'] if assembly else frame['geometry']
     if (geometry['chainstay_layout'] != 'tubular' or
             (assembly and geometry.get('rear_triangle')) or
             any(geometry.get(key) for key in ('seat_sleeve', 'seat_sleeve_lower'))):
-        raise ValueError(_FRAME_SCOPE)
+        raise PublicInputError(_FRAME_SCOPE)
     resolved = solved_assembly['geometry'] if assembly else native_runtime.run('frame.solve', {'document': frame, 'space':space})
     points, proxies = resolved['points'], resolved['study_proxies']
     datums = native_runtime.run('frame.interfaces', {'document': {**frame, 'geometry': geometry}, 'space':space})['datums']
@@ -652,7 +653,7 @@ def make_freecad_plan(document, *, space="ground"):
             profile_name = 'frame_wheels_and_front_end'
             for primitive in front_end['primitives']:
                 if primitive['kind'] != 'cylinder':
-                    raise ValueError('FreeCAD does not support this front-end primitive.')
+                    raise PublicInputError('FreeCAD does not support this front-end primitive.')
                 start, end = primitive['start_mm'], primitive['end_mm']
                 radius = primitive['diameter_mm'] / 2
                 length = norm(sub(end, start))
