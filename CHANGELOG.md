@@ -10,6 +10,7 @@
 - Numeric fields accept the decimal comma in Italian, German, French, Spanish and Portuguese, typed or pasted, and still accept the point; in English a comma is refused with a message instead of being dropped.
 - A frame value outside the model's range states the admissible range at the field before any solve (for example "Head angle must be more than 45° and less than 90°"). A ground measurement that cannot be reached names the locked dimensions only when some are engaged, and says the drawing keeps the last valid geometry.
 - On phones and narrow touch screens the component strip adds an "Open a panel…" chooser that names all 18 panels by family before opening one; the icons, their keyboard names and the drawing size are unchanged.
+- "Larger editor text" also enlarges the side-view measurement readings (12 → 15 px) without changing the model scale and keeps them clear of each other; the component strip captions stay on one line at 1366 × 768. Centrelines, layers and exported drawings are unchanged.
 - Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
 
 ## 1.3.0

@@ -30,7 +30,10 @@ const memberEdits = {
 };
 const phoneKeys = new Set(["stack", "reach", "bb_drop", "wheelbase", "seat_angle", "head_angle"]);
 const measureContext = document.createElement("canvas").getContext("2d");
-measureContext.font = "600 12px system-ui";
+// Readings follow the "Larger editor text" preference (12 → 15 CSS px); the model
+// scale is unchanged and the placement below keeps them clear of each other.
+const readingSize = () => document.documentElement.dataset.largeText === "true"
+  ? {font:15, height:23, baseline:16.5} : {font:12, height:19, baseline:13.5};
 
 export function standardDimensionEdit(member, key, fallback) {
   const id = memberEdits[member]?.[key];
@@ -182,13 +185,15 @@ function drawStandards(svg, rows, narrow) {
     });
   const fit = box => box.left >= 5 && box.top >= 5 && box.right <= canvas.width - 5 &&
     box.bottom <= canvas.height - 5 && blockers.every(blocker => !overlaps(box, blocker));
+  const size = readingSize();
+  measureContext.font = `600 ${size.font}px system-ui`;
   for (const row of rows) {
     const angle = row.kind === "angle";
     const value = number(row.value, 1) + (angle ? "°" : "");
     const [code, message] = labels[row.id];
     const label = code + " " + value;
     const description = text(message) + " " + value + (angle ? "" : " mm");
-    const width = Math.ceil(measureContext.measureText(label).width) + 10, height = 19;
+    const width = Math.ceil(measureContext.measureText(label).width) + 10, height = size.height;
     const boxAt = ([x, y]) => ({left:x - width / 2, right:x + width / 2, top:y - height / 2, bottom:y + height / 2});
     const a = point(row.a), b = point(row.b);
     const lane = row.lane * (narrow ? .45 : 1);
@@ -241,7 +246,7 @@ function drawStandards(svg, rows, narrow) {
       role:"img", tabindex:"0", "aria-label":description});
     const title = svgElement("title");
     title.textContent = description;
-    const reading = svgElement("text", {x:box.left + width / 2, y:box.top + 13.5});
+    const reading = svgElement("text", {x:box.left + width / 2, y:box.top + size.baseline});
     reading.textContent = label;
     group.append(title, svgElement("rect", {x:box.left, y:box.top, width, height, rx:4}), reading);
     readings.append(group);

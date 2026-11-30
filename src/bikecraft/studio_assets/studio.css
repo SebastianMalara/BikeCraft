@@ -222,6 +222,7 @@ button:is([data-select-wheel], [data-select-front-end], [data-select-seating], [
 #drawing [data-standard-dimension] { pointer-events: visiblePainted; }
 #drawing [data-standard-dimension] rect { fill: #fafcff; stroke: #a6b9c7; stroke-width: .65; }
 #drawing [data-standard-dimension] text { fill: #1b394d; font: 600 12px system-ui; text-anchor: middle; opacity: .8; }
+:root[data-large-text="true"] #drawing [data-standard-dimension] text { font-size: 15px; }
 #drawing [data-standard-dimension-line][data-emphasized],
 #drawing [data-standard-dimension][data-emphasized] text { opacity: 1; }
 #drawing [data-standard-dimension]:focus-visible rect { stroke: #1b394d; stroke-width: 2; }
@@ -1209,6 +1210,9 @@ dialog p { color: var(--muted); }
     font-size: 11px; line-height: 12px;
   }
   .inspector-section:not([open]) > summary > .strip-caption { display: block; order: 1; }
+  /* Larger editor text: the captions grow a step but keep their two-line cell in the strip. */
+  :root[data-large-text="true"] #inspector-launchers .inspector-section:not([open]) > summary,
+  :root[data-large-text="true"] #inspector-launchers .launcher-slot:has(> .inspector-section[open]) > .slot-label { font-size: 12px; }
 }
 @media(max-width:1365px) {
   .launcher-group .inspector-section:not([open]) > summary,
