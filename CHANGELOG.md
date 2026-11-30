@@ -1,20 +1,15 @@
 # Novità di BikeCraft
 
-## Unreleased
+## 1.3.1
 
-- A new project Studio names for you is titled in the interface language (for example "Blank / custom" in English, "Vuoto / personalizzato" in Italian), on first launch and from the wizards, in both editions. A name you typed, or the name of a project you open, is never translated.
-- More › "Back to <field>" names the field it returns to and is hidden until there is one; it replaces the generic "Return to editor".
-- The bike wizard describes each ordinary topology by its tube layout (diamond, step-through, mixte, branched) in six languages; the note about the front of a special frame appears only for special frames.
-- Self-hosted STEP: when a schematic yoke blocks the export, Studio names it as in Chainstays › Chainstay layout, explains what choosing two tubular stays would change, and offers to show that control. The project is left unchanged.
-- Mudguard overlap: Checks to review and the Accessories summary give the signed clearance above the tread, and the check opens that mudguard's editor with the control to change in focus (gap, fixed radius, or width and edge depth when the sides cut into the tyre).
-- Numeric fields accept the decimal comma in Italian, German, French, Spanish and Portuguese, typed or pasted, and still accept the point; in English a comma is refused with a message instead of being dropped.
-- A frame value outside the model's range states the admissible range at the field before any solve (for example "Head angle must be more than 45° and less than 90°"). A ground measurement that cannot be reached names the locked dimensions only when some are engaged, and says the drawing keeps the last valid geometry.
-- On phones and narrow touch screens the component strip adds an "Open a panel…" chooser that names all 18 panels by family before opening one; the icons, their keyboard names and the drawing size are unchanged.
-- "Larger editor text" also enlarges the side-view measurement readings (12 → 15 px) without changing the model scale and keeps them clear of each other; the component strip captions stay on one line at 1366 × 768. Centrelines, layers and exported drawings are unchanged.
-- Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side-view.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
-- Self-hosted Studio keeps passwords and request credentials out of server diagnostics. Unexpected errors show a recovery hint for the affected operation, with tracebacks in the local log. MCP and CAD job errors use safe summaries.
-- The Self-hosted archive includes an English quick start for Studio, CLI and MCP, with English launcher and recovery messages.
-- Self-hosted archive builds can collect hash-pinned dependencies from a configured pip index or a local wheelhouse.
+- Language: a project Studio names for you follows the interface language ("Blank / custom" in English, "Vuoto / personalizzato" in Italian) on first launch and from the wizards; a name you typed, or the name of a project you open, is never translated. Workshop downloads are named in the interface language too: scaled drawing sheets (sheet-side-view.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
+- Clear labels: More › "Back to <field>" names the field it returns to and is hidden until there is one. The bike wizard describes diamond, step-through, mixte and branched by their tube layout in six languages, and keeps the note about the front of a special frame for special frames.
+- Checks you can act on: a mudguard overlap gives the signed clearance above the tread and opens that mudguard's editor on the control to change (gap, fixed radius, or width and edge depth). On Self-hosted, a STEP export blocked by a schematic yoke names Chainstays › Chainstay layout, explains what two tubular stays would change, leaves the project as it is and offers to show that control.
+- Number entry: numeric fields accept the decimal comma in Italian, German, French, Spanish and Portuguese, typed or pasted, alongside the point; in English a comma is refused with a message. A frame value outside the model's range states the admissible range at the field before any solve, and a ground measurement that cannot be reached names locks only when some are engaged.
+- Phones and reading size: below 761 px the component strip adds an "Open a panel…" chooser naming all 18 panels by family. "Larger editor text" enlarges the side-view measurement readings without changing the model scale or making them collide, and keeps the strip captions on one line at 1366 × 768.
+- Self-hosted diagnostics: passwords, Basic headers, cookies and tokens stay out of server responses, reprs and logs. An unexpected failure answers with a stable code and a recovery hint for that operation in six languages, with the traceback only in the local log; MCP and CAD job errors use safe summaries.
+- Self-hosted archive: an English quick start for Studio, CLI and MCP with English launcher and recovery messages; builds can collect hash-pinned dependencies from a configured pip index or a local wheelhouse.
+- Documentation: the guide and README explain that open panels survive a reload in the same tab while a fresh tab starts with none open, that each panel's position, size and pin are saved in the browser, and how to reset them. The 1.0, 1.1 and 1.2 release evidence now links to files available outside the maintainer workstation.
 
 ## 1.3.0
 

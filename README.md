@@ -1,6 +1,6 @@
 # BikeCraft Studio
 
-BikeCraft Studio 1.3.0 is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
+BikeCraft Studio 1.3.1 is a parametric bicycle design tool. Start with a frame, fit wheels and components, and see how dimensions and clearances change as you edit the drawing. Check fit and handling geometry, then prepare scaled drawings, tube-cut templates and workshop cut lists.
 
 [Open BikeCraft Online](https://bikecraft-online.jebysblog.workers.dev/) · [User guide in English](https://bikecraft-online.jebysblog.workers.dev/guide-en)
 
@@ -40,7 +40,7 @@ Online stores revisions, preferences and your parts library in site storage. Cle
 
 ## 3D and automation in Self-hosted
 
-- **Generate STEP directly.** The packaged OCP backend exports solids for supported frame profiles without a separate CAD application. CAD and STEP commands are unavailable for the editable front-cargo topologies in 1.3.0. [Supported STEP geometry](docs/specs/step-ocp.md) · [Release notes](CHANGELOG.md)
+- **Generate STEP directly.** The packaged OCP backend exports solids for supported frame profiles without a separate CAD application. CAD and STEP commands are unavailable for the editable front-cargo topologies in 1.3.1. [Supported STEP geometry](docs/specs/step-ocp.md) · [Release notes](CHANGELOG.md)
 - **Work with SolidCraft or FreeCAD.** Install SolidCraft CLI 0.48.1 or later on the host for native SolidCraft output and the Studio mesh preview. **Open in SolidCraft web** downloads the native file and opens the editor. Select it with **File → Open from computer**. For supported FreeCAD `.FCStd` and STEP exports, configure a local FreeCAD runtime. The supplied Docker image includes OCP. SolidCraft and FreeCAD require separate compatible runtimes. [SolidCraft integration](docs/specs/solidcraft-web-export.md) · [FreeCAD export](docs/specs/freecad-export.md) · [CAD setup](docs/deploy/self-hosting.md#integrazioni-cad)
 - **Automate work from the terminal or an MCP client.** The CLI and stdio MCP server expose geometry solving, catalog queries and provenance, drawings, workshop reports, project revisions and CAD builds. [CLI and source development](README-BIKECRAFT.md) · [MCP setup and tools](docs/MCP.md)
 
