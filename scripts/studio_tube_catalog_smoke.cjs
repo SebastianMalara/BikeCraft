@@ -22,10 +22,16 @@ async function exercise(browser, width, height, zoomContext) {
   }));
   const folder = artifacts && path.join(artifacts, zoomContext ? "zoom200" : String(width));
   if (folder) await fs.mkdir(folder, {recursive:true});
+  const capture = folder && zoomContext ? await context.newCDPSession(page) : null;
   let m = 0;
   async function shot(name, control) {
     await control?.scrollIntoViewIfNeeded();
-    if (folder) await page.screenshot({path:path.join(folder, `after-${String(++m).padStart(2, "0")}-${name}.png`)});
+    if (!folder) return;
+    const file = path.join(folder, `after-${String(++m).padStart(2, "0")}-${name}.png`);
+    if (capture) {
+      const {data} = await capture.send("Page.captureScreenshot", {format:"png"});
+      await fs.writeFile(file, Buffer.from(data, "base64"));
+    } else await page.screenshot({path:file});
   }
   const ready = () => page.locator("#save:enabled").waitFor();
   const top = page.locator("#field-top_tube");
