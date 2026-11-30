@@ -2087,6 +2087,10 @@ def main():
                 # Keep the independent Python reference for geometry and SVG.
                 for key in ('drawing_nodes', 'editable_parts', 'tube_details', 'tube_editor', 'project_review'):
                     expected[key] = production[key]
+                # Per-side stay state and brake gaps (#136/#137) are presenter metadata too.
+                for key in ('stay_sides', 'stay_brake_clearance'):
+                    if key in production:
+                        expected[key] = production[key]
                 if view == 'top':
                     for key in ('chain_bends_matched', 'chain_out_of_plane'):
                         expected[key] = production[key]
