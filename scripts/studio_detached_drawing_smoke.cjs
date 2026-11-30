@@ -50,7 +50,8 @@ async function closeView(child) {
 
 async function checkSvgSanitization(page) {
   const sanitized = await page.evaluate(async () => {
-    const {cloneSafeSvg} = await import('/detached-drawing.js');
+    const studio = document.querySelector('script[src$="/studio.js"]').src;
+    const {cloneSafeSvg} = await import(new URL('detached-drawing.js', studio));
     const svg = new DOMParser().parseFromString(
       `<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://invalid.example/base">
         <defs><pattern id="grid"/></defs>
