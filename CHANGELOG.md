@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Studio can apply published vendor measurements in eight component panels and restore the original preset values from the saved project.
+
 ## 1.2.0
 
 - Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.

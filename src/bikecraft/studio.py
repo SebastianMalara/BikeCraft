@@ -97,6 +97,7 @@ ASSETS = {
     "/miter-cnc.js": ("miter-cnc.js", "text/javascript; charset=utf-8"),
     "/miter-cnc-example.json": ("miter-cnc-example.json", "application/json"),
     "/miter-cnc-drill-example.json": ("miter-cnc-drill-example.json", "application/json"),
+    "/component-catalog.js": ("component-catalog.js", "text/javascript; charset=utf-8"),
     "/component-library.js": ("component-library.js", "text/javascript; charset=utf-8"),
     "/rack.js": ("rack.js", "text/javascript; charset=utf-8"),
     "/drivetrain-grid.js": ("drivetrain-grid.js", "text/javascript; charset=utf-8"),

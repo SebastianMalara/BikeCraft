@@ -1,3 +1,4 @@
+import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
 import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
@@ -772,6 +773,11 @@ const componentLibrary = bindComponentLibrary({
   applyDocument: (document, onSuccess, onError) =>
     commitProjectEdit(undefined, {document}, {id:"library.applied"}, onSuccess, onError),
   download,
+});
+const componentCatalog = bindComponentCatalog({
+  current: () => documentState,
+  commit: (document, payload, onError) => commitProjectEdit("component.catalog_apply", payload,
+    {id:"library.applied"}, undefined, onError, document),
 });
 const beamStudy = bindBeamStudy({
   entry: $("#open-beam-study"), dialog: $("#beam-study-dialog"),
@@ -3760,6 +3766,7 @@ function syncControls() {
   rider.setReady(ready && !appliedSpecial);
   riderProfile.setReady(ready && !appliedSpecial);
   componentLibrary.setReady(ready && !appliedSpecial);
+  componentCatalog.sync(ready && !appliedSpecial);
   rearTriangle.setReady(ready && !appliedSpecial);
   for (const controller of panelControllers.values()) controller.setReady?.(ready && !appliedSpecial);
   frameAppearance.setReady(ready && !appliedSpecial);
@@ -4555,7 +4562,8 @@ export async function commitProjectEdit(operation, changes, message, onSuccess, 
       const seatingEdit = operation === "assembly.seating" || changes.seating_changes;
       const message = seatingEdit ? seatingErrorMessage(error)
         : operation === "project.annotations" ? {id:annotationErrorId(error)}
-        : operation === "project.geometry" ? geometryErrorMessage(error) : error.message;
+        : operation === "project.geometry" ? geometryErrorMessage(error)
+        : operation === "component.catalog_apply" ? catalogErrorMessage(error) : error.message;
       status(message, true);
       if (operation === "assembly.front_end") setFrontEndError(error.message);
       if (seatingEdit) setSeatingError(message);
@@ -5951,6 +5959,8 @@ async function startCore(resume) {
     $("#shared-archive").hidden = !bootstrap.shared_archive_enabled;
     projectArchive.setPublicAvailable(bootstrap.shared_archive_enabled);
     await core.start(++revision, {core: config, core_resources_json, core_resources_sha256});
+    const builtInLibrary = await core.request(++revision, {operation:"component.library", payload:{}, resultOnly:true});
+    componentCatalog.load(bootstrap.catalog_references, builtInLibrary);
     if (!documentState) {
       const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});
       token = bootstrap.token;

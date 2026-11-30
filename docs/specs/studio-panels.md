@@ -4,6 +4,16 @@ La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattr
 
 Borracce e accessori raccoglie gli attacchi, i cavi, le borse e i relativi editor. Masse e carichi collega le quote ai risultati calcolati e all’editor del baricentro. Ciclista illustra le misure corporee e le scarpe. Progetto e libreria raccoglie le operazioni sul documento. Topologia e telai speciali mostra reach e stack oppure l’interasse di un telaio speciale. Tubi e costruzione collega sezioni e stazioni del grezzo al profilo corrente. Foderi verticali e Foderi orizzontali aprono il lato e il ponticello scelti nello stesso editor transazionale del carro.
 
+## From catalog
+
+Fork, Headset, Stem, Handlebar, Seatpost, Drivetrain, Brakes and Wheels offer a
+collapsed **From catalog** control in the component palette. Open it, select the
+component position where applicable, then choose vendor, model and variant.
+**Apply measurements** fills the supported fields and retains the normal
+assembly checks. The palette reports a mismatch after an edit and offers to
+restore the measurements from the saved revision. The disclosure works with
+the keyboard and scrolls with its palette on narrow screens.
+
 ## Come aggiungere una scheda
 
 1. Creare un modulo in `src/bikecraft/studio_assets/panels/`. Esportare `id` stabile, chiave `copy` (titolo e relativa chiave con suffisso `Hint`), `icon` della libreria SVG, `diagrams` e, se la scheda richiede il formato orizzontale su schermo largo, `format: "wide"` (di default `"tall"`). [Telaio](../../src/bikecraft/studio_assets/panels/primary.js) · [Avantreno](../../src/bikecraft/studio_assets/panels/handlebar.js)

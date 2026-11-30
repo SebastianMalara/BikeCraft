@@ -2179,3 +2179,55 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
     margin-top: 6px;
   }
 }
+
+.component-catalog {
+  margin-block-end: .5rem;
+  min-inline-size: 0;
+}
+.component-catalog > summary {
+  cursor: pointer;
+  padding: .45rem .55rem;
+  overflow-wrap: anywhere;
+}
+.component-catalog-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .45rem .65rem;
+  padding: .45rem .55rem;
+}
+.component-catalog-fields label {
+  display: grid;
+  gap: .2rem;
+  min-inline-size: 0;
+}
+.component-catalog-fields select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.component-catalog-fields > :not(label) {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.component-catalog-fields p:empty {
+  display: none;
+}
+.component-catalog-fields dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: .2rem .55rem;
+  margin-block: .3rem;
+}
+.component-catalog-fields dd {
+  margin: 0;
+}
+.component-catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+@media (pointer: coarse) {
+  .component-catalog :is(summary, select, button) {
+    min-block-size: 44px;
+  }
+}
