@@ -1180,7 +1180,11 @@ mod per_side_tests {
                 .unwrap()
                 .clone();
             assert!(row["length_mm"].is_null());
-            let source = format!("{} p. {}", row["source_id"].as_str().unwrap(), row["bend_page"]);
+            let source = format!(
+                "{} p. {}",
+                row["source_id"].as_str().unwrap(),
+                row["bend_page"]
+            );
             json!({"set_catalog":{"tube":{"code":code,"source":source,"stock_length_mm":null,
                 "pair_axis":row["pair_axis"]},"diameter_mm":row["od_mm"],"wall_mm":row["wall_mm"]}})
         };
@@ -1205,7 +1209,10 @@ mod per_side_tests {
         let mut s = Session::new(doc);
         s.edit("seatstay_drive", "side", json!({"set_per_side":true}));
         let out = s.edit("seatstay_drive", "side", row("MPV160B207"));
-        assert_eq!(stays(&out)["seat_drive"]["catalog_tube"]["code"], "MPV160B207");
+        assert_eq!(
+            stays(&out)["seat_drive"]["catalog_tube"]["code"],
+            "MPV160B207"
+        );
         assert!(stays(&out)["seat_left"].get("catalog_tube").is_none());
         let out = s.edit(
             "seatstay_drive",
@@ -1220,7 +1227,10 @@ mod per_side_tests {
         assert_eq!(r["seat_drive"]["catalog_tube"]["code"], "MPV160B207");
         assert_eq!(r["seat_drive"]["catalog_tube"]["plane_deg"], 90.);
         let solved = &out["rear_triangle"]["stays"];
-        assert_ne!(solved["seat_left"]["length_mm"], solved["seat_drive"]["length_mm"]);
+        assert_ne!(
+            solved["seat_left"]["length_mm"],
+            solved["seat_drive"]["length_mm"]
+        );
         assert_eq!(out["stay_sides"]["seat"]["per_side"], true);
         assert_eq!(out["stay_sides"]["seat"]["mirrored"], false);
 
@@ -1228,7 +1238,10 @@ mod per_side_tests {
         let out = s.edit("seatstay_drive", "side", json!({"set_per_side":false}));
         let r = rear(&out);
         assert!(mirrored(&r, "seat"));
-        assert_eq!(r["stays"]["seat_left"]["catalog_tube"]["code"], "MPV160B207");
+        assert_eq!(
+            r["stays"]["seat_left"]["catalog_tube"]["code"],
+            "MPV160B207"
+        );
         assert_eq!(r["stays"]["seat_left"]["catalog_tube"]["plane_deg"], 90.);
         assert!(r.get("seat_stays_per_side").is_none());
     }
