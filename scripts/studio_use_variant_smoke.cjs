@@ -85,9 +85,32 @@ async function exercise(page, label, checkLocales) {
   const latest = async (id, value) => page.waitForFunction(([selector, message]) =>
     document.querySelector(selector)?.getAttribute('data-l10n') === message, [id, value]);
 
+  // The archive may already hold revisions (other smokes, earlier runs, other
+  // users): the checks below use the entries this run adds, not absolute counts.
+  const archiveIds = async () => {
+    await activate(page, '#panel-project > summary');
+    await activate(page, '#open-project-archive');
+    await page.locator('#project-archive-dialog').waitFor();
+    await page.locator('#project-archive-dialog[aria-busy="false"]').waitFor();
+    const ids = await page.locator('#archive-list > li small').allInnerTexts();
+    await page.keyboard.press('Escape');
+    await page.locator('#project-archive-dialog').waitFor({state:'hidden'});
+    if (await page.locator('#panel-project').getAttribute('open') !== null) await activate(page, '#panel-project > summary');
+    return ids.map(text => /[0-9a-f]{12}/.exec(text)[0]);
+  };
+
   await page.locator('#save:enabled').waitFor();
   await makeRoad(page, capture);
+  // A per-run reach keeps this original distinct from revisions already archived.
+  await activate(page, '#panel-geometry > summary');
+  const reach = page.locator('#field-reach');
+  const target = Number(await reach.inputValue()) + (Date.now() % 40 + 1) / 10;
+  await reach.fill(String(target));
+  await reach.press('Tab');
+  await page.waitForFunction(value => Math.abs((window.latestProject.frame ?? window.latestProject).geometry.reach - value) < 1e-6, target);
+  await activate(page, '#panel-geometry > summary');
   const road = await view();
+  const archivedBefore = await archiveIds();
   assert.ok(road.front_end && road.seating && road.drivetrain);
 
   if (checkLocales) {
@@ -201,8 +224,15 @@ async function exercise(page, label, checkLocales) {
   await activate(page, '#open-project-archive');
   await page.locator('#project-archive-dialog').waitFor();
   await page.locator('#archive-list [data-l10n="archive.open"]').first().waitFor();
+  await page.locator('#project-archive-dialog[aria-busy="false"]').waitFor();
+  // Two applies from the same original (gravel, undo, touring) add one entry.
+  const archivedAfter = (await page.locator('#archive-list > li small').allInnerTexts())
+    .map(text => /[0-9a-f]{12}/.exec(text)[0]);
+  assert.equal(archivedAfter.slice(1, 1 + Math.min(archivedBefore.length, archivedAfter.length - 1)).join(),
+    archivedBefore.slice(0, archivedAfter.length - 1).join(), 'exactly one new archive entry');
+  assert.ok(!archivedBefore.includes(archivedAfter[0]), 'the original is a new archive entry');
   await capture('archive-original');
-  await activate(page, '#archive-list [data-l10n="archive.open"]');
+  await activate(page, '#archive-list > li:first-child [data-l10n="archive.open"]');
   await latest('#status', 'archive.opened');
   assert.deepEqual(await view(), road);
   await capture('original-reopened');
