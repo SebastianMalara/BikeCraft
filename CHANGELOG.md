@@ -1,6 +1,6 @@
 # Novità di BikeCraft
 
-## Unreleased
+## 1.3.3
 
 - Studio and the privacy notice link to the public BikeCraft source repository in both editions, with labels in all six interface languages.
 
