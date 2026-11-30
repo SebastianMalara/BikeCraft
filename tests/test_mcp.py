@@ -55,6 +55,39 @@ def test_invalid_stdio_frames_do_not_log_raw_inputs():
 
 
 @pytest.mark.asyncio
+async def test_expected_rejections_give_recovery_without_echoing_inputs(tmp_path):
+    environment = {**os.environ, 'PYTHONPATH': str(Path('src').resolve()),
+                   'BIKECRAFT_OUTPUT_DIR': str(tmp_path),
+                   'BIKECRAFT_PRESET_DIR': str(tmp_path / 'presets')}
+    server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
+    private = 'dummy-private-validation-value'
+    cases = [
+        ('project_archive_get', {'revision': 'a' * 64}, 'Revisione non trovata'),
+        ('build_job_status', {'job_id': private}, 'Job non trovato'),
+        ('project_share_open', {'file_base64': 'QQ==', 'key': private}, 'Il file di condivisione non è valido'),
+        ('project_share_fetch', {'url': private, 'read_token_path': '', 'destination': 'copy'},
+         'Percorso locale non valido'),
+        ('geometry_import_csv', {'csv_text': 'a,b\n1,2', 'column_map': {}, 'delimiter': private},
+         'Use comma, semicolon or tab delimiter'),
+        ('geometry_import_preset', {'csv_text': '', 'preset_id': private}, 'Preset ID must be a SHA-256'),
+        ('catalog_source_verify', {'source_id': private, 'content_base64': 'QQ=='}, 'Unknown catalog source'),
+        ('component_asset_verify', {'content_base64': private, 'metadata': {}}, 'must be valid base64'),
+        ('frame_miter', {'document': {}, 'joint': 'top_head', 'paper': 'a4'}, 'Paper size applies only to PDF'),
+    ]
+    log_path = tmp_path / 'mcp.log'
+    with log_path.open('w') as log:
+        async with stdio_client(server, errlog=log) as streams:
+            async with ClientSession(*streams) as session:
+                await session.initialize()
+                for tool, arguments, expected in cases:
+                    result = await session.call_tool(tool, arguments)
+                    assert result.isError, tool
+                    assert expected in result.content[0].text, tool
+                    assert private not in result.model_dump_json(), tool
+    assert private not in log_path.read_text()
+
+
+@pytest.mark.asyncio
 async def test_real_stdio_domain_tools(tmp_path):
     env={**os.environ,'BIKECRAFT_OUTPUT_DIR':str(tmp_path),'PYTHONPATH':str(__import__('pathlib').Path('src').resolve())}
     async with stdio_client(StdioServerParameters(command=sys.executable,args=['-m','bikecraft.server'],env=env)) as (r,w):

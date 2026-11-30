@@ -81,9 +81,9 @@ def _build_options(joints, study):
     return {**({'miter_joints': joints} if joints else {}), **({'study': study} if study else {})}
 
 
-class JobConflict(ValueError): pass
-class JobNotFound(ValueError): pass
-class SourceUnavailable(ValueError): pass
+class JobConflict(PublicInputError): pass
+class JobNotFound(PublicInputError): pass
+class SourceUnavailable(PublicInputError): pass
 
 
 class BuildJobs:

@@ -4,6 +4,7 @@ import json
 import math
 import sqlite3
 from pathlib import Path
+from .diagnostics import PublicInputError
 from .models import Tube
 from .catalog_schema import Catalog, DimensionFilter
 
@@ -143,15 +144,15 @@ def verify_source_bytes(source_id: str, data: bytes, catalog=None):
     Catalog.model_validate(document)
     source = next((entry for entry in document['sources'] if entry['id'] == source_id), None)
     if source is None:
-        raise ValueError('Unknown catalog source')
+        raise PublicInputError('Unknown catalog source')
     expected = source.get('sha256')
     if not expected:
-        raise ValueError('Source has no recorded digest to verify')
+        raise PublicInputError('Source has no recorded digest to verify')
     if not isinstance(data, bytes):
-        raise ValueError('Source must be supplied as bytes')
+        raise PublicInputError('Source must be supplied as bytes')
     digest = hashlib.sha256(data).hexdigest()
     if digest != expected:
-        raise ValueError('Source SHA-256 does not match catalog')
+        raise PublicInputError('Source SHA-256 does not match catalog')
     return {'source_id': source_id, 'sha256': digest, 'bytes': len(data), 'verified': True,
             'scope': 'Supplied bytes only; no live URL or rights verification.'}
 

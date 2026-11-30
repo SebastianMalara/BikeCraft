@@ -14,7 +14,7 @@ from .assembly import AssemblyDocument
 from .importers import import_geometry_csv
 from .models import FrameSpec
 from .core_contract import MiterCadJoint, MiterCncJoint, MiterStudyJoint
-from .presets import CSVImportPreset, RowIndex, save_preset, list_presets, load_preset, import_with_preset
+from .presets import CSVImportPreset, CSVInputError, RowIndex, save_preset, list_presets, load_preset, import_with_preset
 from .specifications import SpecDocument
 from .interfaces import PlacementRequest
 from .solidcraft import compile_frame, build_frame, build_assembly, build_power_unit, build_tandem, build_bakfiets, output_root
@@ -54,6 +54,12 @@ class BikeCraftMCP(FastMCP):
             cause = exc.__cause__ if isinstance(exc, ToolError) else exc
             if isinstance(cause, PublicInputError):
                 raise ToolError(str(cause)) from None
+            if isinstance(cause, native_runtime.NativeCoreError):
+                # Core messages can include submitted values. Report the rejection
+                # category without forwarding its message, path or attached input.
+                if any(error["code"] == "geometry_error" for error in cause.errors):
+                    raise ToolError("The geometry could not be resolved. Check the dimensions and component choices.") from None
+                raise ToolError("The native core rejected the request. Check the input document and tool parameters.") from None
             if cause is None:
                 raise ToolError("Unknown BikeCraft tool. Check the tool list and retry.") from None
             log_failure(_LOGGER, "BikeCraft MCP tool", cause)
@@ -111,7 +117,7 @@ def project_share_open(file_base64: Any = None, key: Any = None) -> dict:
     # Pydantic's standard type errors can echo inputs. Keep these two
     # arguments out of that formatter and reject wrong types here.
     if not isinstance(file_base64, str) or not isinstance(key, str):
-        raise ValueError('Il file Base64 e la chiave devono essere testo.')
+        raise PublicInputError('Il file Base64 e la chiave devono essere testo.')
     return {'document': open_share_base64(file_base64, key)}
 
 
@@ -123,13 +129,13 @@ RelayBoolean = Annotated[Any, Field(json_schema_extra={'type':'boolean'})]
 def _relay_path(value: Any) -> Path:
     # Avoid Pydantic echoing accidental credentials in validation errors.
     if not isinstance(value, str) or not value or len(value) > 4096 or '\x00' in value:
-        raise ValueError('Percorso locale non valido.')
+        raise PublicInputError('Percorso locale non valido.')
     return Path(value)
 
 
 def _relay_url(value: Any) -> str:
     if not isinstance(value, str):
-        raise ValueError('Indirizzo del servizio non valido.')
+        raise PublicInputError('Indirizzo del servizio non valido.')
     return value
 
 
@@ -143,12 +149,12 @@ def project_share_publish(origin: RelayText, share_path: RelayText, owner_token_
     """
     from .share_relay_client import publish_share
     if type(ttl_seconds) is not int:
-        raise ValueError('La durata deve essere un numero intero di secondi.')
+        raise PublicInputError('La durata deve essere un numero intero di secondi.')
     try:
         return publish_share(_relay_url(origin), _relay_path(share_path), _relay_path(owner_token_path),
                              _relay_path(read_token_path), ttl_seconds)
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere o creare un file locale richiesto.') from None
 
 
 @mcp.tool()
@@ -158,7 +164,7 @@ def project_share_fetch(url: RelayText, read_token_path: RelayText, destination:
     try:
         fetch_share(_relay_url(url), _relay_path(read_token_path), _relay_path(destination))
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere o creare un file locale richiesto.') from None
     return {'saved': True}
 
 
@@ -169,7 +175,7 @@ def project_share_revoke(url: RelayText, owner_token_path: RelayText) -> dict:
     try:
         revoke_share(_relay_url(url), _relay_path(owner_token_path))
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
     return {'revoked': True}
 
 
@@ -180,7 +186,7 @@ def project_share_index(url: RelayText, owner_token_path: RelayText, title: Rela
     try:
         index_share(_relay_url(url), _relay_path(owner_token_path), title)
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
     return {'indexed': True}
 
 
@@ -191,7 +197,7 @@ def project_share_unindex(url: RelayText, owner_token_path: RelayText) -> dict:
     try:
         unindex_share(_relay_url(url), _relay_path(owner_token_path))
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
     return {'indexed': False}
 
 
@@ -202,7 +208,7 @@ def project_share_search(origin: RelayText, archive_token_path: RelayText, query
     try:
         return search_shared_archive(_relay_url(origin), _relay_path(archive_token_path), query)
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
 
 
 @mcp.tool()
@@ -212,7 +218,7 @@ def project_share_grant(url: RelayText, owner_token_path: RelayText, read_token_
     try:
         return grant_share(_relay_url(url), _relay_path(owner_token_path), _relay_path(read_token_path))
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere o creare un file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere o creare un file locale richiesto.') from None
 
 
 @mcp.tool()
@@ -222,7 +228,7 @@ def project_share_grants(url: RelayText, owner_token_path: RelayText) -> dict:
     try:
         return list_share_grants(_relay_url(url), _relay_path(owner_token_path))
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
 
 
 @mcp.tool()
@@ -232,7 +238,7 @@ def project_share_revoke_grant(url: RelayText, owner_token_path: RelayText, gran
     try:
         revoke_share_grant(_relay_url(url), _relay_path(owner_token_path), grant_id)
     except (OSError, UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
     return {'revoked':True}
 
 
@@ -244,7 +250,7 @@ def project_public_publish(origin: RelayText, project_path: RelayText, owner_tok
     try:
         return publish_public_project(_relay_url(origin),_relay_path(project_path),_relay_path(owner_token_path),title,confirm_public)
     except (OSError,UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
 
 
 @mcp.tool()
@@ -261,7 +267,7 @@ def project_public_open(url: RelayText, destination: RelayText) -> dict:
     try:
         open_public_project(_relay_url(url),_relay_path(destination))
     except (OSError,UnicodeError):
-        raise ValueError('Impossibile creare il file locale richiesto.') from None
+        raise PublicInputError('Impossibile creare il file locale richiesto.') from None
     return {'saved':True}
 
 
@@ -272,7 +278,7 @@ def project_public_unpublish(url: RelayText, owner_token_path: RelayText) -> dic
     try:
         unpublish_public_project(_relay_url(url),_relay_path(owner_token_path))
     except (OSError,UnicodeError):
-        raise ValueError('Impossibile leggere il file locale richiesto.') from None
+        raise PublicInputError('Impossibile leggere il file locale richiesto.') from None
     return {'unpublished':True}
 
 
@@ -914,13 +920,13 @@ def _supplied_bytes(content_base64: str) -> bytes:
     import binascii
     from .asset_verification import MAX_ASSET_BYTES
     if len(content_base64) > 4 * ((MAX_ASSET_BYTES + 2) // 3):
-        raise ValueError('Supplied content exceeds the supported size limit')
+        raise PublicInputError('Supplied content exceeds the supported size limit')
     try:
         data = base64.b64decode(content_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise ValueError('Supplied content must be valid base64') from exc
+        raise PublicInputError('Supplied content must be valid base64') from exc
     if len(data) > MAX_ASSET_BYTES:
-        raise ValueError('Supplied content exceeds the supported size limit')
+        raise PublicInputError('Supplied content exceeds the supported size limit')
     return data
 
 
@@ -1521,7 +1527,7 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
         payload['template_format'] = output
     if paper is not None:
         if output != 'pdf':
-            raise ValueError('Paper size applies only to PDF templates.')
+            raise PublicInputError('Paper size applies only to PDF templates.')
         payload['paper'] = paper
     result = native_runtime.run('frame.miter', payload)
     result['template_available'] = result['template_svg'] is not None
@@ -1816,7 +1822,12 @@ def import_preset_list() -> dict:
 @mcp.tool()
 def geometry_import_preset(csv_text: str, preset_id: str, rows: list[RowIndex] | None = None) -> dict:
     """Import up to 100 CSV rows using a saved preset with explicit units and angle convention. No CAD mutation."""
-    return import_with_preset(csv_text,load_preset(preset_id),rows)
+    preset = load_preset(preset_id)
+    try:
+        return import_with_preset(csv_text, preset, rows)
+    except CSVInputError:
+        # CSV diagnostics can contain user-supplied column names and labels.
+        raise PublicInputError('Check the CSV layout, numeric values and row selection against the saved preset.') from None
 
 
 def main():

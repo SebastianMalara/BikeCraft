@@ -4,6 +4,7 @@ import math
 
 from pydantic import Field, StrictFloat
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .models import StrictModel
 
@@ -22,7 +23,7 @@ def check_front_stack(document: dict, measurements: FrontStackMeasurements | Non
     solved = native_runtime.run('assembly.solve', {'document': document})
     front = solved.get('front_end')
     if front is None:
-        raise ValueError('Mount a front end before checking the steerer stack.')
+        raise PublicInputError('Mount a front end before checking the steerer stack.')
     points = solved['geometry']['points']
     datums = front['datums']
     lengths = {body['id']: math.dist(body['start_mm'], body['end_mm']) for body in front['primitives']}
