@@ -5973,5 +5973,8 @@
     "tubes-133-dedacciai-titanium-2024": 9,
     "tubes-133-nominal-round": 20,
     "tubes-133-reynolds-oem-2019": 99
+  },
+  "bent_stay_counts_by_source": {
+    "columbus-2023-bent-stays": 23
   }
 }

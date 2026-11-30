@@ -193,6 +193,8 @@ class Catalog(StrictModel):
     bent_stays: BentStays | None = None
     curation: dict[str, str]
     tube_counts_by_source: dict[Name, Annotated[int, Field(gt=0)]] | None = None
+    # Same scope check for the pre-bent stays, counted by primary source.
+    bent_stay_counts_by_source: dict[Name, Annotated[int, Field(gt=0)]] | None = None
 
     @field_validator('schema_version', mode='before')
     @classmethod
@@ -214,6 +216,10 @@ class Catalog(StrictModel):
             tube.source_id for tube in self.tubes
         ):
             raise ValueError('Tube counts must match the records grouped by source')
+        if self.bent_stay_counts_by_source is not None and self.bent_stay_counts_by_source != Counter(
+            record.source_id for record in bent
+        ):
+            raise ValueError('Bent stay counts must match the records grouped by source')
         for record in bent:
             refs = [record.source_id, *(c.source_id for c in record.confirmed_by)]
             if not set(refs) <= known or len(refs) != len(set(refs)):

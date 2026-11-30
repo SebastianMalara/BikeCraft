@@ -6,14 +6,17 @@ I conteggi correnti derivano da `src/bikecraft/data/catalog.json`. La ricognizio
 
 | Voce | Conteggio |
 |---|---:|
-| Componenti | 26 |
-| Record di componente `dimensioned` | 22 |
-| Record di componente `metadata` | 2 |
+| Componenti | 60 |
+| Record di componente `dimensioned` | 52 |
+| Record di componente `metadata` | 6 |
 | Record di componente `exact_asset` | 1 |
 | Record di componente `unspecified` | 1 |
 | Conflitti dichiarati | 1 |
+| Tubi dritti (vedi `tube_counts_by_source`) | 197 |
+| Foderi piegati (vedi `bent_stay_counts_by_source`) | 23 |
+| Fonti | 59 |
 
-Le famiglie presenti sono `brake_rotor` (5), `crankset` (3), `hub` (3), `bb_shell` (2), `brake_lever` (2), `disc_brake_caliper` (2), `dropout` (2), `rim_brake_caliper` (2), e `frame`, `fork`, `handlebar`, `headset`, `yoke` (1 ciascuna). I record recenti includono SRAM Paceline X 160 mm Center Lock, Shimano GRX FC-RX820-2, Hope Pro5 front 100/110 e rear 135, Growtac EQUAL 140/160 e le scatole Paragon T47 BB2040/BB2042.
+Le famiglie presenti sono `handlebar` (7), `hub` (7), `stem` (6), `brake_rotor` (5), `crankset` (5), `fork` (5), `seatpost` (5), `disc_brake_caliper` (4), `headset` (4), `bb_shell` (2), `brake_lever` (2), `cassette` (2), `dropout` (2), `rim_brake_caliper` (2), e `frame`, `yoke` (1 ciascuna). I record recenti includono SRAM Paceline X 160 mm Center Lock, Shimano GRX FC-RX820-2, Hope Pro5 front 100/110 e rear 135, Growtac EQUAL 140/160 e le scatole Paragon T47 BB2040/BB2042.
 
 ## Scelte aggiunte in Studio
 
@@ -98,6 +101,8 @@ These entries remain excluded pending dimensions that resolve the discrepancies.
 `tube_counts_by_source` describes every straight tube record in the JSON,
 including generic stock. Schema validation recomputes the counts from `tubes`
 whenever this field is supplied. Older schema v1 catalogues may omit it.
+`bent_stay_counts_by_source` does the same for the `bent_stays` records,
+grouped by their primary source (`columbus-2023-bent-stays`: 23).
 
 ## Livelli di affidabilità
 

@@ -81,9 +81,19 @@ def test_bad_bent_stays_rejected(mutation):
         Catalog.model_validate(data)
 
 
+def test_bent_stay_counts_by_source_are_recomputed():
+    data = load_catalog()
+    assert data['bent_stay_counts_by_source'] == {'columbus-2023-bent-stays': 23}
+    data['bent_stay_counts_by_source']['columbus-2023-bent-stays'] = 22
+    with pytest.raises(ValueError):
+        Catalog.model_validate(data)
+    del data['bent_stay_counts_by_source']
+    Catalog.model_validate(data)
+
+
 def test_catalog_without_the_section_stays_valid():
     data = load_catalog()
-    del data['bent_stays']
+    del data['bent_stays'], data['bent_stay_counts_by_source']
     Catalog.model_validate(data)
 
 
