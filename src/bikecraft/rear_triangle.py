@@ -168,6 +168,9 @@ class RearTriangle(StrictModel):
     dropouts: Dropouts
     stays: dict[Literal['chain_left','chain_drive','seat_left','seat_drive'],Stay]
     bridges: dict[Literal['chain_bridge', 'seat_bridge'], Bridge] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    # Declared intent of #136/#137; only edits read it, the solve never does.
+    chain_stays_per_side: StrictBool = Field(default=False, exclude_if=lambda value: not value)
+    seat_stays_per_side: StrictBool = Field(default=False, exclude_if=lambda value: not value)
     @model_validator(mode='after')
     def valid(self):
         if set(self.stays)!={'chain_left','chain_drive','seat_left','seat_drive'}: raise ValueError('Four stays are required')

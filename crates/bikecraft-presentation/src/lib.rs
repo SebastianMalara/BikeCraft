@@ -2404,6 +2404,20 @@ fn preview_inner(
     }
     result["tube_editor"] = tube_editor;
 
+    // Per-side state of both stay families and the brake gap of each stay
+    // (#136/#137): the cards read them in every view.
+    if let Ok(rear) = serde_json::from_value::<bikecraft_core::rear_triangle::RearTriangle>(
+        effective["rear_triangle"].clone(),
+    ) {
+        result["stay_sides"] = rear.sides_report();
+    }
+    if let Some(stays) = geometry.get("rear_triangle") {
+        result["stay_brake_clearance"] = bikecraft_core::rear_clearance::stay_brake(
+            stays,
+            brakes,
+            &["chain_drive", "chain_left", "seat_drive", "seat_left"],
+        );
+    }
     if let Some(family) = stay_plane::family(view) {
         let rear = &effective["rear_triangle"];
         result[format!("{family}_bends_matched")] = json!(stay_plane::matched(rear, family));

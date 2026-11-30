@@ -1,6 +1,7 @@
 //! Drawing commands only populate existing, CAD-backed geometry fields.
 use super::{n, normalized, p, scaled, solve_drawing, sum, FrameSpec, SolvedDrawing};
 use bikecraft_core::catalog_stay::{self, CatalogTube};
+use bikecraft_core::rear_triangle::RearTriangle;
 use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 
@@ -153,6 +154,138 @@ fn implicit_stays(base: &SolvedDrawing) -> CoreResult<Value> {
     Ok(json!(rear))
 }
 
+fn rear_model(rear: &Value) -> CoreResult<RearTriangle> {
+    serde_json::from_value(rear.clone())
+        .map_err(|_| CoreError::validation("Invalid rear triangle configuration"))
+}
+
+/// Whether an edit of `family` must keep both sides mirrored (#136/#137): an
+/// explicit `link_stays` wins, otherwise the document decides. Implicit
+/// stays (no declared rear triangle) are always symmetric.
+pub(crate) fn linked(rear: &Value, family: &str, input: &Value) -> bool {
+    if let Some(value) = input.get("link_stays").and_then(Value::as_bool) {
+        return value;
+    }
+    rear.is_null() || rear_model(rear).is_ok_and(|model| !model.per_side(family))
+}
+
+/// Copy the stay of `role`, mirrored, onto the other side of its family.
+pub(crate) fn mirror_stay_onto_other(rear: &mut Value, role: &str) -> CoreResult<()> {
+    let mut model = rear_model(rear)?;
+    model.mirror_onto_other(role)?;
+    let (family, side) = role.split_once('_').unwrap();
+    let other = format!("{family}_{}", if side == "left" { "drive" } else { "left" });
+    rear["stays"][&other] = json!(model.stays[&other]);
+    Ok(())
+}
+
+fn number_field(value: &Value, key: &str) -> CoreResult<Option<f64>> {
+    match value.get(key) {
+        None => Ok(None),
+        Some(v) => v
+            .as_f64()
+            .filter(|x| x.is_finite())
+            .map(Some)
+            .ok_or_else(|| CoreError::validation(format!("Invalid {key}"))),
+    }
+}
+
+fn vector_field(value: &Value, key: &str) -> CoreResult<Option<[f64; 3]>> {
+    match value.get(key) {
+        None => Ok(None),
+        Some(v) => serde_json::from_value::<[f64; 3]>(v.clone())
+            .ok()
+            .filter(|x| x.iter().all(|c| c.is_finite()))
+            .map(Some)
+            .ok_or_else(|| CoreError::validation(format!("Invalid {key}"))),
+    }
+}
+
+/// Per-side stay edits that do not touch bends: the declared option itself,
+/// the section, the two attachment points and the catalogue slide and plane.
+/// Without the option the result is mirrored onto the other side.
+fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Option<Value>> {
+    let keys = [
+        "set_per_side",
+        "set_section",
+        "set_attachment",
+        "set_catalog_fit",
+    ];
+    let present: Vec<_> = keys.iter().filter(|k| input.get(**k).is_some()).collect();
+    if present.is_empty() {
+        return Ok(None);
+    }
+    if present.len() > 1 || input.get("set_bends").is_some() || input.get("remove").is_some() {
+        return Err(CoreError::validation("Expected one stay edit"));
+    }
+    let family = role.split('_').next().unwrap();
+    let mut rear = base.effective["rear_triangle"].clone();
+    if let Some(value) = input.get("set_per_side") {
+        let value = value
+            .as_bool()
+            .ok_or_else(|| CoreError::validation("Invalid set_per_side"))?;
+        if rear.is_null() {
+            if !value {
+                return Ok(Some(Value::Null));
+            }
+            rear = implicit_stays(base)?;
+        }
+        let key = format!("{family}_stays_per_side");
+        if value {
+            rear[&key] = json!(true);
+        } else {
+            mirror_stay_onto_other(&mut rear, role)?;
+            if let Some(object) = rear.as_object_mut() {
+                object.remove(&key);
+            }
+        }
+        return Ok(Some(rear));
+    }
+    let link = linked(&rear, family, input);
+    if rear.is_null() {
+        rear = implicit_stays(base)?;
+    }
+    let stay = &mut rear["stays"][role];
+    if !stay.is_object() {
+        return Err(CoreError::validation("Unknown stay"));
+    }
+    if let Some(section) = input.get("set_section") {
+        let diameter = number_field(section, "diameter_mm")?
+            .ok_or_else(|| CoreError::validation("Invalid diameter_mm"))?;
+        let wall = number_field(section, "wall_mm")?
+            .ok_or_else(|| CoreError::validation("Invalid wall_mm"))?;
+        stay["diameter_mm"] = json!(diameter);
+        stay["wall_mm"] = json!(wall);
+    } else if let Some(attachment) = input.get("set_attachment") {
+        let start = vector_field(attachment, "start_offset_mm")?;
+        let end = vector_field(attachment, "end_offset_mm")?;
+        if start.is_none() && end.is_none() {
+            return Err(CoreError::validation("Expected an attachment offset"));
+        }
+        if let Some(start) = start {
+            stay["start_offset_mm"] = json!(start);
+        }
+        if let Some(end) = end {
+            stay["end_offset_mm"] = json!(end);
+        }
+    } else if let Some(fit) = input.get("set_catalog_fit") {
+        let tube = &mut stay["catalog_tube"];
+        if !tube.is_object() {
+            return Err(CoreError::validation("This stay has no catalogue tube"));
+        }
+        if let Some(cut) = number_field(fit, "tip_cut_mm")? {
+            tube["tip_cut_mm"] = json!(cut);
+        }
+        if let Some(plane) = number_field(fit, "plane_deg")? {
+            tube["plane_deg"] = json!(plane);
+        }
+    }
+    if link {
+        mirror_stay_onto_other(&mut rear, role)?;
+    }
+    Ok(Some(rear))
+}
+
 pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let doc = &input["document"];
     let base = solve_drawing(doc, res)?;
@@ -171,6 +304,16 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     let role = stay_role(id);
     if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
+    }
+    if let Some(role) = role {
+        if let Some(rear) = side_change(&base, input, role)? {
+            let changes = if rear.is_null() {
+                json!({})
+            } else {
+                json!({"rear_triangle": rear})
+            };
+            return commit(&base, input, changes, res);
+        }
     }
     if input.get("set_catalog").is_some() || input["unlock_catalog"] == true {
         let role = role.ok_or_else(|| CoreError::validation("Catalogue tubes apply to stays"))?;
@@ -209,6 +352,7 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     } else {
         let mut rear = geometry["rear_triangle"].clone();
         if let Some(role) = role {
+            let link = linked(&rear, role.split('_').next().unwrap(), input);
             if rear.is_null() {
                 rear = implicit_stays(&base)?;
             }
@@ -227,7 +371,7 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
             } else {
                 edit_bends(&mut rear["stays"][role]["bends"], remove, Some(offsets))?;
             }
-            if input["link_stays"] == true && plane.is_some_and(|family| role.starts_with(family)) {
+            if link {
                 super::stay_plane::mirror(&mut rear, role);
             }
         } else if rear["bridges"][id].is_object() {
@@ -263,8 +407,9 @@ fn commit(
     super::preview_switchable(&updated, input["view"].as_str().unwrap_or("side"), res)
 }
 
-/// Apply a catalogue tube to both stays of a family, or unlock it into the
-/// custom vertex bends it currently produces. Both sides keep the same shape.
+/// Apply a catalogue tube to the member stay, or unlock it into the custom
+/// vertex bends it currently produces. Without "different stays per side"
+/// both stays of the family receive the same, mirrored shape.
 fn catalog_change(
     base: &SolvedDrawing,
     input: &Value,
@@ -272,8 +417,13 @@ fn catalog_change(
     res: &Resources,
 ) -> CoreResult<Value> {
     let family = role.split('_').next().unwrap();
-    let roles = [format!("{family}_left"), format!("{family}_drive")];
     let mut rear = base.effective["rear_triangle"].clone();
+    let link = linked(&rear, family, input);
+    let roles: Vec<String> = if link {
+        vec![format!("{family}_left"), format!("{family}_drive")]
+    } else {
+        vec![role.to_owned()]
+    };
     if rear.is_null() {
         rear = implicit_stays(base)?;
     }
@@ -289,10 +439,14 @@ fn catalog_change(
                 .unwrap()
                 .remove("catalog_tube");
         }
+        // The two fits mirror; copy the member so rounding cannot split them.
+        if link {
+            mirror_stay_onto_other(&mut rear, role)?;
+        }
         return Ok(rear);
     }
     let value = &input["set_catalog"];
-    let mut tube: CatalogTube = serde_json::from_value(value["tube"].clone())
+    let tube: CatalogTube = serde_json::from_value(value["tube"].clone())
         .map_err(|_| CoreError::validation("Invalid catalogue tube"))?;
     tube.validate()?;
     let diameter = value["diameter_mm"].as_f64();
@@ -317,11 +471,12 @@ fn catalog_change(
     // nearest an uncut tip when the stock cannot reach both ends).
     let provisional = apply(base, input, json!({"rear_triangle": rear.clone()}), res)?;
     let solved = solve_drawing(&provisional, res)?;
+    let mut spans = vec![];
     for r in &roles {
         let stay = &solved.geometry["rear_triangle"]["stays"][r];
         let (start, end) = (p(&stay["start_mm"]), p(&stay["end_mm"]));
         let (geometric, stock) = catalog_stay::ranges(&tube, start, end)?;
-        let [lo, hi] = match (stock, geometric) {
+        let range = match (stock, geometric) {
             (Some(range), _) => range,
             (None, Some([lo, hi])) => [0f64.clamp(lo, hi); 2],
             _ => {
@@ -330,16 +485,44 @@ fn catalog_change(
                 ))
             }
         };
-        // Round up to a workshop tenth when it stays inside the interval.
+        spans.push((start, end, range));
+    }
+    // Round up to a workshop tenth when it stays inside the interval.
+    let choose = |spans: &[([f64; 3], [f64; 3], [f64; 2])]| -> Option<f64> {
+        let lo = spans
+            .iter()
+            .map(|s| s.2[0])
+            .fold(f64::NEG_INFINITY, f64::max);
+        let hi = spans.iter().map(|s| s.2[1]).fold(f64::INFINITY, f64::min);
+        if lo > hi {
+            return None;
+        }
         let rounded = (lo * 10.).ceil() / 10.;
-        tube.tip_cut_mm = if rounded <= hi
-            && catalog_stay::fit(&tube_with(&tube, rounded), start, end, 1.).is_ok()
-        {
+        let fits = |cut| {
+            spans.iter().all(|(start, end, _)| {
+                catalog_stay::fit(&tube_with(&tube, cut), *start, *end, 1.).is_ok()
+            })
+        };
+        Some(if rounded <= hi && fits(rounded) {
             rounded
         } else {
             lo
-        };
-        rear["stays"][r]["catalog_tube"] = json!(tube);
+        })
+    };
+    // Linked sides share one cut so they keep mirroring each other; when
+    // asymmetric dropouts leave no common interval each side keeps its own.
+    match choose(&spans) {
+        Some(cut) => {
+            for r in &roles {
+                rear["stays"][r]["catalog_tube"] = json!(tube_with(&tube, cut));
+            }
+        }
+        None => {
+            for (r, span) in roles.iter().zip(&spans) {
+                let cut = choose(std::slice::from_ref(span)).unwrap();
+                rear["stays"][r]["catalog_tube"] = json!(tube_with(&tube, cut));
+            }
+        }
     }
     Ok(rear)
 }
@@ -696,5 +879,304 @@ mod rear_tests {
                 1
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod per_side_tests {
+    use super::*;
+
+    fn res() -> Resources {
+        Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn rear(out: &Value) -> Value {
+        let mut d = &out["document"];
+        d = d.get("frame").unwrap_or(d);
+        d = d.get("geometry").unwrap_or(d);
+        d["rear_triangle"].clone()
+    }
+
+    fn tube(code: &str, first: f64) -> Value {
+        json!({"code":code,"source":"columbus-2023-bent-stays p. 28","stock_length_mm":425.,
+            "bends":[{"from_tip_mm":first,"radius_mm":230.,"angle_deg":8.,"turn":1,"angle_label":"Y"},
+                     {"from_tip_mm":310.,"radius_mm":230.,"angle_deg":12.,"turn":-1,"angle_label":"X"}]})
+    }
+
+    struct Session {
+        res: Resources,
+        values: Value,
+        doc: Value,
+    }
+
+    impl Session {
+        fn new(doc: Value) -> Self {
+            let res = res();
+            let preview = super::super::preview(&doc, "side", &res).unwrap();
+            let c = &preview["controls"];
+            let values = json!({"reach":c["reach"],"stack":c["stack"],"chainstay":c["chainstay"],"bb_drop":c["bb_drop"]});
+            Self { res, values, doc }
+        }
+
+        fn edit(&mut self, member: &str, view: &str, edit: Value) -> Value {
+            let mut input =
+                json!({"document":self.doc,"view":view,"member":member,"values":self.values});
+            for (key, value) in edit.as_object().unwrap() {
+                input[key] = value.clone();
+            }
+            let out = change(&input, &self.res)
+                .unwrap_or_else(|e| panic!("{member} {edit}: {}", e.message));
+            self.doc = out["document"].clone();
+            out
+        }
+    }
+
+    fn mirrored(rear: &Value, family: &str) -> bool {
+        let model: RearTriangle = serde_json::from_value(rear.clone()).unwrap();
+        bikecraft_core::rear_triangle::sides_mirror(&model, family)
+    }
+
+    #[test]
+    fn without_the_option_every_stay_edit_reaches_both_sides() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        let mut s = Session::new(doc);
+        let out = s.edit(
+            "chainstay_drive",
+            "side",
+            json!({"set_section":{"diameter_mm":21.,"wall_mm":0.8}}),
+        );
+        let r = rear(&out);
+        assert_eq!(r["stays"]["chain_left"]["diameter_mm"], 21.);
+        assert!(mirrored(&r, "chain"));
+        assert_eq!(out["stay_sides"]["chain"]["per_side"], false);
+        // A bend added in the side view is mirrored too (any view).
+        let out = s.edit("chainstay_drive", "side", json!({}));
+        let r = rear(&out);
+        assert_eq!(
+            r["stays"]["chain_left"]["bends"].as_array().unwrap().len(),
+            1
+        );
+        assert!(mirrored(&r, "chain"));
+        s.edit("chainstay_drive", "side", json!({"remove":0}));
+        let out = s.edit(
+            "seatstay_left",
+            "side",
+            json!({"set_attachment":{"end_offset_mm":[16.,0.,2.]}}),
+        );
+        let r = rear(&out);
+        assert_eq!(
+            r["stays"]["seat_drive"]["end_offset_mm"],
+            json!([16., 0., 2.])
+        );
+        let out = s.edit("chainstay_drive", "top", json!({"set_catalog":{"tube":tube("ZON114OV425133",150.),"diameter_mm":24.,"wall_mm":0.6}}));
+        let r = rear(&out);
+        assert!(r["stays"]["chain_left"]["catalog_tube"].is_object());
+        assert!(mirrored(&r, "chain"));
+        let cut = r["stays"]["chain_drive"]["catalog_tube"]["tip_cut_mm"]
+            .as_f64()
+            .unwrap();
+        let out = s.edit(
+            "chainstay_drive",
+            "top",
+            json!({"set_catalog_fit":{"tip_cut_mm":cut+1.,"plane_deg":90.}}),
+        );
+        let r = rear(&out);
+        assert_eq!(r["stays"]["chain_left"]["catalog_tube"]["plane_deg"], 90.);
+        assert!(mirrored(&r, "chain"));
+        let out = s.edit("chainstay_left", "top", json!({"unlock_catalog":true}));
+        let r = rear(&out);
+        assert!(r["stays"]["chain_drive"].get("catalog_tube").is_none());
+        assert!(mirrored(&r, "chain"));
+        assert!(r.get("chain_stays_per_side").is_none());
+    }
+
+    #[test]
+    fn with_the_option_each_side_is_chosen_independently_and_reverts_by_mirroring() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        let mut s = Session::new(doc);
+        let before = s.edit("chainstay_drive", "side", json!({"set_per_side":true}));
+        let r = rear(&before);
+        assert_eq!(r["chain_stays_per_side"], true);
+        assert!(r.get("seat_stays_per_side").is_none());
+        assert_eq!(
+            before["stay_sides"]["chain"],
+            json!({"per_side":true,"declared":true,"mirrored":true})
+        );
+        let out = s.edit(
+            "chainstay_drive",
+            "side",
+            json!({"set_section":{"diameter_mm":22.,"wall_mm":0.9}}),
+        );
+        let r = rear(&out);
+        assert_eq!(r["stays"]["chain_drive"]["diameter_mm"], 22.);
+        assert_ne!(r["stays"]["chain_left"]["diameter_mm"], 22.);
+        // The left stay geometry is untouched by drive-side edits.
+        let left_before = before["rear_triangle"]["stays"]["chain_left"]["points"].clone();
+        let out = s.edit("chainstay_drive", "top", json!({}));
+        assert_eq!(
+            out["rear_triangle"]["stays"]["chain_left"]["points"],
+            left_before
+        );
+        let out = s.edit("chainstay_left", "top", json!({"set_catalog":{"tube":tube("ZON114OV425133",150.),"diameter_mm":24.,"wall_mm":0.6}}));
+        let r = rear(&out);
+        assert!(r["stays"]["chain_left"]["catalog_tube"].is_object());
+        assert!(r["stays"]["chain_drive"].get("catalog_tube").is_none());
+        assert_eq!(
+            r["stays"]["chain_drive"]["bends"].as_array().unwrap().len(),
+            1
+        );
+        let left_cut = r["stays"]["chain_left"]["catalog_tube"]["tip_cut_mm"]
+            .as_f64()
+            .unwrap();
+        s.edit("chainstay_drive", "top", json!({"remove":0}));
+        let out = s.edit("chainstay_drive", "top", json!({"set_catalog":{"tube":tube("ZON114OV425133",140.),"diameter_mm":24.,"wall_mm":0.6}}));
+        let out_rear = &out["rear_triangle"]["stays"];
+        assert_eq!(
+            out_rear["chain_left"]["catalog_tube"]["tip_cut_mm"]
+                .as_f64()
+                .unwrap(),
+            left_cut
+        );
+        let out = s.edit(
+            "chainstay_drive",
+            "top",
+            json!({"set_catalog_fit":{"tip_cut_mm":left_cut+2.}}),
+        );
+        let r = rear(&out);
+        assert_eq!(
+            r["stays"]["chain_left"]["catalog_tube"]["tip_cut_mm"]
+                .as_f64()
+                .unwrap(),
+            left_cut
+        );
+        assert_eq!(
+            r["stays"]["chain_drive"]["catalog_tube"]["tip_cut_mm"]
+                .as_f64()
+                .unwrap(),
+            left_cut + 2.
+        );
+        let out = s.edit("chainstay_drive", "top", json!({"set_attachment":{"start_offset_mm":r["stays"]["chain_drive"]["start_offset_mm"],"end_offset_mm":[20.,-1.,0.]}}));
+        let r = rear(&out);
+        assert_eq!(
+            r["stays"]["chain_drive"]["end_offset_mm"],
+            json!([20., -1., 0.])
+        );
+        assert_ne!(
+            r["stays"]["chain_left"]["end_offset_mm"],
+            json!([20., 1., 0.])
+        );
+        // Clearances and brake gaps are reported for each side.
+        assert!(out["stay_brake_clearance"].is_object());
+        for role in ["chain_left", "chain_drive"] {
+            assert!(out["rear_triangle"]["clearance"]["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["stay_id"] == role));
+        }
+        // Turning it off keeps the member side and mirrors it onto the other.
+        let out = s.edit("chainstay_drive", "side", json!({"set_per_side":false}));
+        let r = rear(&out);
+        assert!(r.get("chain_stays_per_side").is_none());
+        assert!(mirrored(&r, "chain"));
+        assert_eq!(
+            r["stays"]["chain_left"]["catalog_tube"]["tip_cut_mm"]
+                .as_f64()
+                .unwrap(),
+            left_cut + 2.
+        );
+        assert_eq!(
+            r["stays"]["chain_left"]["end_offset_mm"],
+            json!([20., 1., 0.])
+        );
+        assert_eq!(out["stay_sides"]["chain"]["per_side"], false);
+    }
+
+    #[test]
+    fn a_document_with_different_sides_opens_per_side_and_stays_unchanged() {
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        doc["rear_triangle"]["stays"]["seat_drive"]["diameter_mm"] = json!(18.);
+        let res = res();
+        let preview = super::super::preview(&doc, "side", &res).unwrap();
+        assert_eq!(
+            preview["stay_sides"]["seat"],
+            json!({"per_side":true,"declared":false,"mirrored":false})
+        );
+        assert_eq!(preview["stay_sides"]["chain"]["per_side"], false);
+        let mut s = Session::new(doc.clone());
+        let out = s.edit(
+            "seatstay_left",
+            "side",
+            json!({"set_section":{"diameter_mm":15.,"wall_mm":0.7}}),
+        );
+        let r = rear(&out);
+        assert_eq!(r["stays"]["seat_drive"]["diameter_mm"], 18.);
+        assert_eq!(r["stays"]["seat_left"]["diameter_mm"], 15.);
+        // An explicit link still overrides the derived state for one edit.
+        let out = s.edit("seatstay_left", "side", json!({"link_stays":true}));
+        let r = rear(&out);
+        assert_eq!(
+            r["stays"]["seat_drive"]["bends"].as_array().unwrap().len(),
+            1
+        );
+    }
+
+    #[test]
+    fn side_view_bend_drags_follow_the_option() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        for per_side in [false, true] {
+            let mut s = Session::new(doc.clone());
+            if per_side {
+                s.edit("chainstay_drive", "side", json!({"set_per_side":true}));
+            }
+            let out = s.edit("chainstay_drive", "side", json!({}));
+            let id = "bend:chainstay_drive:0";
+            let xy = &out["drawing_nodes"][id]["xy"];
+            let drag = json!({"document":s.doc,"view":"side","values":s.values,"node":id,
+                "target":[n(&xy[0])+5.,n(&xy[1])+4.]});
+            let moved = crate::direct_edit::preview(&drag, &s.res).unwrap();
+            let r = rear(&moved);
+            assert_ne!(
+                r["stays"]["chain_drive"]["bends"],
+                rear(&out)["stays"]["chain_drive"]["bends"]
+            );
+            assert_eq!(mirrored(&r, "chain"), !per_side, "per side {per_side}");
+        }
+    }
+
+    #[test]
+    fn implicit_stays_are_adopted_when_the_option_is_turned_on() {
+        let mut doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/rear_clearance_assumed_29.json"
+        ))
+        .unwrap();
+        for path in ["/frame/geometry", "/geometry"] {
+            if let Some(object) = doc.pointer_mut(path).and_then(Value::as_object_mut) {
+                object.remove("rear_triangle");
+            }
+        }
+        let mut s = Session::new(doc.clone());
+        let off = s.edit("seatstay_drive", "side", json!({"set_per_side":false}));
+        assert!(rear(&off).is_null());
+        let on = s.edit("seatstay_drive", "side", json!({"set_per_side":true}));
+        let r = rear(&on);
+        assert_eq!(r["seat_stays_per_side"], true);
+        assert!(mirrored(&r, "seat") && mirrored(&r, "chain"));
     }
 }

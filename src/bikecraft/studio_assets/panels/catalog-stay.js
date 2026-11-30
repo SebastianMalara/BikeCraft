@@ -1,6 +1,7 @@
 // Pre-bent catalogue stays (#135). The shape is locked: the card chooses a
 // tube, slides it along the stay (the tip cut) and picks the bend plane. Both
-// stays of the family keep the same tube; the core fits and reports the cuts.
+// stays of the family keep the same tube unless the family has different
+// stays per side (#136/#137); the core fits and reports the cuts.
 import {bindMessage, localizedOption, number} from "../i18n.js";
 
 const planes = [0, 180, 90, -90];
@@ -26,7 +27,7 @@ function readout(list, key) {
 }
 
 export function catalogStayControls(context, side, family) {
-  const {content, rearTriangle, applyBends, applySection, bentStays, catalogSources} = context;
+  const {content, rearTriangle, applyBends, bentStays, catalogSources} = context;
   const id = family + "-stay-catalog-";
   const stayKind = family === "chain" ? "chain_stay" : "seat_stay";
   const box = document.createElement("fieldset");
@@ -162,6 +163,8 @@ export function catalogStayControls(context, side, family) {
     const lockedFrame = !ready || current.constraints.frame_locked || current.constraints.locked_fields.includes("rear_triangle");
     box.hidden = !records().length;
     apply.disabled = lockedFrame || !record(codeSelect.value);
+    const linked = !current.stay_sides?.[family]?.per_side;
+    bindMessage(apply, linked ? "rear.catalog.apply" : "rear.catalog.applySide");
     active.hidden = !report;
     update.disabled = unlock.disabled = cut.disabled = plane.disabled = lockedFrame;
     if (!report) return;
@@ -175,7 +178,7 @@ export function catalogStayControls(context, side, family) {
     cut.disabled = lockedFrame || partial;
     bindMessage(locked, partial ? "rear.catalog.partial" : "rear.catalog.locked");
     bindMessage(planeLabel, sourceAxes ? "rear.catalog.rotation" : "rear.catalog.plane");
-    bindMessage(update, partial ? "rear.catalog.updateRotation" : "rear.catalog.update");
+    bindMessage(update, "rear.catalog." + (partial ? "updateRotation" : "update") + (linked ? "" : "Side"));
     for (const cell of [stock, tip, far]) cell.hidden = cell.previousElementSibling.hidden = partial;
     if (!partial) {
       if (document.activeElement !== cut) cut.value = Number(report.tip_cut_mm.toFixed(2));
@@ -230,15 +233,13 @@ export function catalogStayControls(context, side, family) {
       return;
     }
     error.hidden = true;
-    const snapshot = current.document;
-    const config = structuredClone((snapshot.frame ?? snapshot).geometry.rear_triangle);
-    for (const role of [family + "_left", family + "_drive"]) {
-      const tube = config.stays[role].catalog_tube;
-      if (!tube) continue;
-      tube.plane_deg = Number(plane.value);
-      if (!cut.disabled && tube.stock_length_mm != null) tube.tip_cut_mm = value;
-    }
-    await applySection(snapshot, config, failure => { fail(failure); (cut.disabled ? plane : cut).focus(); });
+    // Linked sides receive the same slide and plane, mirrored by the core; with
+    // different stays per side only this stay changes. A partial row (#165) has
+    // no published blank length, so only its rotation is sent.
+    const fit = {plane_deg:Number(plane.value)};
+    if (!cut.disabled) fit.tip_cut_mm = value;
+    await applyBends(member(), {set_catalog_fit:fit},
+      failure => { fail(failure); (cut.disabled ? plane : cut).focus(); }, current.document);
   });
   unlock.addEventListener("click", async () => {
     error.hidden = true;

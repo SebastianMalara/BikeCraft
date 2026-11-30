@@ -1583,10 +1583,11 @@ dalla mezzeria meno il raggio esterno del fodero. In prossimità di un’estremi
 piana la distanza fra i solidi STEP può essere maggiore. Un valore negativo
 richiede di esaminare gli inviluppi nel rapporto del carro.
 
-**Rispecchia le pieghe sul fodero opposto** parte attivo con due profili
-simmetrici. Aprire un progetto con pieghe diverse mantiene i lati indipendenti.
-Riattivando il comando, la successiva modifica nel piano copia le pieghe del
-lato modificato sull’altro, invertendo Y. Gli innesti conservano i propri offset.
+**Different stays per side** in the plan controls is the same option as in the
+stay cards, for the family drawn in true size (see
+[Different stays per side](#different-stays-per-side)). Off, a bend drag or
+arrow move in any view is mirrored onto the other stay; on, it changes the
+dragged side only.
 Nella scheda **Foderi orizzontali → Posizioni e raggi delle pieghe** si possono
 impostare percentuale della corda, offset Y e Z e raggio per il lato scelto.
 Nel disegno, fissare la scheda del tubo per rimuovere una piega per indice.
@@ -1618,11 +1619,39 @@ Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
 per ciascuna edizione, aggiungendo `--seat` per i verticali, e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
 salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.
 
+#### Different stays per side
+
+The **Chain stays** and **Seat stays** cards start with **Different stays per
+side** (#136, #137). Task: decide whether the two stays of the family stay
+mirrored or are designed one by one. Primary control: the checkbox and its
+help line; the side selector, section, bends, attachment points and catalogue
+tube keep their places. Initial state: off for mirrored stays, on when the
+document declares it or when its two stays already differ, so a project saved
+before opens unchanged.
+
+Off, **Apply section to both stays**, the bend fields, **Attachment points**,
+**Apply to both stays** (catalogue) and the slide reach both sides in one
+revision. On, the buttons read **Apply to this stay** and change the side
+chosen in **Rear triangle part** only; the catalogue tube, its slide and plane
+are chosen per side. Turning the option off copies the selected side, mirrored,
+onto the other; Undo restores both. **Attachment points** (collapsed) gives the
+front end (BB or seat cluster) and the dropout end as forward, outward and up
+offsets, outward measured from the centre plane on both sides; a stay hosted on
+a declared tube keeps its front attachment in the rear triangle editor and says
+so. **Clearance by side** lists tyre, outer chainrings (chain stays) and disc or
+caliper lower bounds for the drive and non-drive stays; it hides on a frame
+without a mounted wheel, drivetrain or brake. Errors stay in the card alert or
+the group alert, the focus returns to the field or checkbox. Contract:
+[Different stays per side](rear-triangle.md#different-stays-per-side). Run
+`scripts/studio_asymmetric_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
+edition at 1366 × 768 and 390 × 844.
+
 #### Bent tube from catalog
 
 The **Chain stays** and **Seat stays** cards end with a **Bent tube from
 catalog** group: task, choose a pre-bent catalogue stay and fit it; primary
-controls family, diameter, tube and **Apply to both stays**; once applied, the
+controls family, diameter, tube and **Apply to both stays** (**Apply to this stay**
+with different stays per side); once applied, the
 slide (tip cut), bend plane and **Apply slide and plane**, the cut readouts, the
 warnings and **Unlock from catalog** with its explanation. The group hides when
 the bootstrap has no catalogue stays. Invalid slides keep the focus on the

@@ -1,4 +1,4 @@
-import {bindMessage, localizedOption} from "../i18n.js";
+import {bindMessage, localizedOption, number} from "../i18n.js";
 import {measureField} from "./diagram.js";
 
 import {populateBendFields} from "../rear-triangle.js";
@@ -76,10 +76,187 @@ function bendControls(context, side, family) {
   };
 }
 
+// Attachment points of the selected stay: the front end (BB or seat cluster)
+// and the dropout end. Lateral values are shown outward from the centre plane
+// on both sides; the document keeps frame Y (#136/#137).
+function attachmentControls(context, side, family) {
+  const {content, rearTriangle, applyBends} = context;
+  const details = document.createElement("details");
+  details.className = "advanced-controls";
+  details.id = family + "-stay-attachment";
+  const title = document.createElement("summary");
+  bindMessage(title, "rear.attachment.title");
+  const groups = [["start", family === "chain" ? "rear.attachment.chainStart" : "rear.attachment.seatStart"],
+    ["end", "rear.attachment.end"]].map(([end, key]) => {
+    const group = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    bindMessage(legend, key);
+    const grid = document.createElement("div");
+    grid.className = "input-grid";
+    const fields = ["x", "outward", "z"].map(axis =>
+      measureField(grid, `${family}-stay-${end}-${axis}`, "rear.attachment." + axis, false));
+    for (const field of fields) Object.assign(field, {min:"-500", max:"500", step:"any"});
+    group.append(legend, grid);
+    return {end, group, fields};
+  });
+  const hosted = document.createElement("p");
+  hosted.className = "field-help";
+  bindMessage(hosted, "rear.attachment.hosted");
+  const apply = document.createElement("button");
+  apply.type = "button";
+  apply.id = family + "-stay-attachment-apply";
+  const error = document.createElement("p");
+  error.className = "dialog-error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  details.append(title, ...groups.map(g => g.group), hosted, apply, error);
+  content.append(details);
+  const drafts = new Map();
+  let current, ready = false;
+  const sign = role => role.endsWith("_left") ? 1 : -1;
+  function sync() {
+    if (!current) return;
+    const role = side.value;
+    const stay = current.effective_geometry.rear_triangle?.stays?.[role];
+    details.hidden = !stay;
+    if (!stay) return;
+    const linked = !current.stay_sides?.[family]?.per_side;
+    bindMessage(apply, linked ? "rear.applyBoth" : "rear.applySide");
+    const basis = JSON.stringify([stay.start_offset_mm, stay.end_offset_mm]);
+    const draft = drafts.get(role);
+    for (const {end, fields} of groups) {
+      const vector = stay[end + "_offset_mm"];
+      fields.forEach((field, i) => {
+        const saved = i === 1 ? sign(role) * vector[1] : vector[i];
+        field.value = draft?.basis === basis ? draft.values[end][i] : Number((saved + 0).toFixed(3));
+      });
+    }
+    if (draft && draft.basis !== basis) drafts.delete(role);
+    const host = Boolean(stay.start_host);
+    hosted.hidden = !host;
+    const locked = !ready || current.constraints.frame_locked || current.constraints.locked_fields.includes("rear_triangle");
+    apply.disabled = locked;
+    for (const {end, group} of groups) group.disabled = locked || (end === "start" && host);
+  }
+  details.addEventListener("input", event => {
+    event.stopPropagation();
+    const stay = current?.effective_geometry.rear_triangle?.stays?.[side.value];
+    if (!stay) return;
+    drafts.set(side.value, {basis:JSON.stringify([stay.start_offset_mm, stay.end_offset_mm]),
+      values:Object.fromEntries(groups.map(({end, fields}) => [end, fields.map(f => f.value)]))});
+    error.hidden = true;
+  });
+  details.addEventListener("change", event => event.stopPropagation());
+  apply.addEventListener("click", async () => {
+    const role = side.value;
+    const change = {};
+    for (const {end, group, fields} of groups) {
+      if (group.disabled) continue;
+      const invalid = fields.find(field => !field.reportValidity() || !Number.isFinite(field.valueAsNumber));
+      if (invalid) {
+        error.hidden = false;
+        bindMessage(error, "rear.attachment.invalid");
+        invalid.focus();
+        return;
+      }
+      const [x, outward, z] = fields.map(field => field.valueAsNumber);
+      change[end + "_offset_mm"] = [x, sign(role) * outward + 0, z];
+    }
+    error.hidden = true;
+    if (await applyBends(role.replace("_", "stay_"), {set_attachment:change}, failure => {
+      error.hidden = false;
+      error.removeAttribute("data-l10n");
+      error.textContent = rearTriangle.errorMessage(failure);
+      groups.find(g => !g.group.disabled)?.fields[0].focus();
+    }, current.document)) drafts.delete(role);
+  });
+  side.addEventListener("change", () => { error.hidden = true; sync(); });
+  return {
+    update(value, reset) { current = value; if (reset) { drafts.clear(); error.hidden = true; } sync(); },
+    setReady(value) { ready = value; sync(); },
+    sync,
+  };
+}
+
+// Clearances of both sides at once: tyre, outer chainring (chain stays) and
+// the modelled rear brake, disc and caliper or rim caliper.
+function sideClearance(content, family) {
+  const table = document.createElement("table");
+  table.className = "stay-side-clearance";
+  table.id = family + "-stay-side-clearance";
+  const caption = document.createElement("caption");
+  bindMessage(caption, "rear.sides.title");
+  const head = document.createElement("thead");
+  const header = head.insertRow();
+  const corner = document.createElement("td");
+  header.append(corner);
+  for (const key of ["rear.sides.drive", "rear.sides.left"]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    bindMessage(cell, key);
+    header.append(cell);
+  }
+  const body = document.createElement("tbody");
+  const kinds = family === "chain" ? ["tire", "ring", "brake"] : ["tire", "brake"];
+  const cells = new Map(kinds.map(kind => {
+    const row = body.insertRow();
+    const label = document.createElement("th");
+    label.scope = "row";
+    bindMessage(label, "rear.sides." + kind);
+    row.append(label);
+    return [kind, ["drive", "left"].map(() => row.insertCell())];
+  }));
+  table.append(caption, head, body);
+  content.append(table);
+  const value = bounds => {
+    const finite = bounds.filter(Number.isFinite);
+    return finite.length ? number(Math.floor(Math.min(...finite) * 10) / 10, 1) + " mm" : "—";
+  };
+  return result => {
+    const rear = result?.rear_triangle;
+    table.hidden = !rear;
+    if (!rear) return;
+    const rows = rear.clearance?.rows ?? [];
+    let known = false;
+    ["drive", "left"].forEach((suffix, column) => {
+      const role = family + "_" + suffix;
+      const mine = rows.filter(row => row.stay_id === role);
+      const outer = mine.filter(row => row.target_kind === "sprocket_outer_envelope" && row.target_id.startsWith("chainring_"));
+      const rings = outer.length ? outer : mine.filter(row => row.target_kind === "chainring_pitch_proxy");
+      const text = {
+        tire: value(mine.filter(row => row.target_kind === "tire").map(row => row.lower_mm)),
+        ring: value(rings.map(row => row.lower_mm)),
+        brake: value([result.stay_brake_clearance?.[role]?.lower_mm]),
+      };
+      for (const kind of kinds) {
+        cells.get(kind)[column].textContent = text[kind];
+        known ||= text[kind] !== "—";
+      }
+    });
+    // A frame without a mounted wheel, drivetrain or brake has nothing to show.
+    table.hidden = !known;
+  };
+}
+
 // Both cards edit the same four-member rear-triangle transaction as the full editor.
 export function prepareStayCard(context, family) {
-  const {content, rearTriangle, applySection, advanced, refreshDiagrams} = context;
+  const {content, rearTriangle, applyBends, advanced, refreshDiagrams} = context;
   const id = family + "-stay-";
+  // Different stays per side (#136/#137): off, every edit reaches both sides.
+  const perSideRow = document.createElement("div");
+  perSideRow.className = "stay-per-side";
+  const perSideLabel = document.createElement("label");
+  const perSide = document.createElement("input");
+  perSide.type = "checkbox";
+  perSide.id = id + "per-side";
+  const perSideText = document.createElement("span");
+  bindMessage(perSideText, "rear.perSide");
+  perSideLabel.append(perSide, " ", perSideText);
+  const perSideHelp = document.createElement("p");
+  perSideHelp.className = "field-help";
+  perSideHelp.id = id + "per-side-help";
+  perSide.setAttribute("aria-describedby", perSideHelp.id);
+  perSideRow.append(perSideLabel, perSideHelp);
   const grid = document.createElement("div");
   grid.className = "input-grid";
   const sideLabel = document.createElement("label");
@@ -104,6 +281,7 @@ export function prepareStayCard(context, family) {
   bindMessage(apply, "frame.sectionEdit");
   bindMessage(edit, "rear.configure");
   edit.id = id + "edit";
+  apply.id = id + "section-apply";
   const bridge = document.createElement("button");
   bridge.type = "button";
   bindMessage(bridge, "rear.part." + family + "_bridge");
@@ -112,8 +290,10 @@ export function prepareStayCard(context, family) {
   alert.className = "dialog-error";
   alert.setAttribute("role", "alert");
   alert.hidden = true;
-  content.prepend(grid);
-  content.append(apply, alert, edit, bridge);
+  content.prepend(perSideRow, grid);
+  content.append(apply, alert);
+  const renderSides = sideClearance(content, family);
+  content.append(edit, bridge);
   let clearance;
   if (family === "seat") {
     clearance = document.createElement("details");
@@ -155,6 +335,12 @@ export function prepareStayCard(context, family) {
     }
     apply.hidden = !stay;
     apply.disabled = diameter.readOnly = wall.readOnly = locked;
+    const sides = current.stay_sides?.[family];
+    if (!togglePending) perSide.checked = Boolean(sides?.per_side);
+    perSide.disabled = locked || current.effective_geometry.chainstay_layout === "legacy_yoke" && !current.rear_triangle;
+    bindMessage(perSideHelp, sides?.per_side ? "rear.perSide.onHelp" : "rear.perSide.offHelp");
+    bindMessage(apply, sides?.per_side ? "frame.sectionEdit" : "rear.sectionBoth");
+    renderSides(current);
     bridge.disabled = edit.disabled = document.getElementById("configure-rear-triangle").disabled;
     drop.value = Number(current.ground_controls.bb_drop.toFixed(1));
     if (spacing) spacing.value = current.effective_geometry.rear_old;
@@ -200,25 +386,37 @@ export function prepareStayCard(context, family) {
       input.focus();
       return;
     }
-    const snapshot = current.document;
-    const config = structuredClone((snapshot.frame ?? snapshot).geometry.rear_triangle);
-    Object.assign(config.stays[side.value], {diameter_mm:d, wall_mm:w});
     alert.removeAttribute("data-l10n");
-    if (await applySection(snapshot, config, error => {
+    if (await applyBends(side.value.replace("_", "stay_"), {set_section:{diameter_mm:d, wall_mm:w}}, error => {
       alert.hidden = false;
       alert.textContent = rearTriangle.errorMessage(error);
       diameter.focus();
-    })) {
+    }, current.document)) {
       drafts.delete(side.value);
       alert.hidden = true;
     }
   });
+  let togglePending = false;
+  perSide.addEventListener("change", async () => {
+    const value = perSide.checked;
+    alert.hidden = true;
+    togglePending = true;
+    const done = await applyBends(side.value.replace("_", "stay_"), {set_per_side:value}, failure => {
+      alert.hidden = false;
+      alert.removeAttribute("data-l10n");
+      alert.textContent = rearTriangle.errorMessage(failure);
+    }, current.document).finally(() => { togglePending = false; });
+    perSide.checked = done ? Boolean(current.stay_sides?.[family]?.per_side) : !value;
+    perSide.focus();
+  });
   const catalog = catalogStayControls(context, side, family);
   const bends = bendControls(context, side, family);
+  const attachment = attachmentControls(context, side, family);
   return {
     update(result, reset) {
       bends.update(result, reset);
       catalog.update(result, reset);
+      attachment.update(result, reset);
       current = result;
       if (reset) {
         drafts.clear();
@@ -231,13 +429,14 @@ export function prepareStayCard(context, family) {
     refreshLanguage() {
       if (clearance) rearTriangle.renderClearance(side.value, clearance);
     },
-    setReady(value) { ready = value; sync(); bends.setReady(value); catalog.setReady(value); },
+    setReady(value) { ready = value; sync(); bends.setReady(value); catalog.setReady(value); attachment.setReady(value); },
     select(role) {
       if (role === family + "_left" || role === family + "_drive") side.value = role;
       if (clearance) rearTriangle.renderClearance(role, clearance);
       sync();
       bends.sync();
       catalog.sync();
+      attachment.sync();
       refreshDiagrams();
     },
   };

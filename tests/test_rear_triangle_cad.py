@@ -250,3 +250,26 @@ async def test_rear_pipes_slots_native_revision_and_removal(tmp_path):
     assert len(checks)==8
     legacy=await build_frame(FrameSpec(),root=tmp_path,source_bundle=Path(fixed['directory']))
     assert set(before).intersection(legacy['update_summary']['removed'])=={name for name in before if name.startswith('rear_')}
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='Requires SolidCraft')
+async def test_stays_different_per_side_build_and_reopen_as_four_bodies(tmp_path):
+    # #136/#137: each side is its own solid with its own section and bends.
+    config = defaults(FrameSpec()).model_dump(mode='json')
+    config['chain_stays_per_side'] = config['seat_stays_per_side'] = True
+    config['stays']['chain_drive'].update(diameter_mm=22, wall_mm=1, bends=[
+        {'fraction': .45, 'offset_y_mm': -9, 'offset_z_mm': 2, 'radius_mm': 90}])
+    config['stays']['seat_left'].update(diameter_mm=18, wall_mm=.9)
+    result = await build_frame(FrameSpec(rear_triangle=config), root=tmp_path)
+    folder = Path(result['directory'])
+    report = json.loads((folder/'validation.json').read_text())
+    checks = {row['body']: row for row in report['rear_triangle_checks'] if 'body' in row}
+    roles = ['rear_chain_left', 'rear_chain_drive', 'rear_seat_left', 'rear_seat_drive']
+    assert all(checks[name]['passed'] for name in roles)
+    volume = {name: checks[name]['expected_volume_mm3'] for name in roles}
+    assert volume['rear_chain_drive'] > volume['rear_chain_left'] * 1.1
+    assert volume['rear_seat_left'] > volume['rear_seat_drive'] * 1.1
+    for key in ('native_roundtrip', 'step_roundtrip'):
+        passed = {row['body'] for row in report[key]['body_checks'] if row['passed'] and row.get('shells', 1) == 1}
+        assert set(roles) <= passed

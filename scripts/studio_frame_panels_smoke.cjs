@@ -182,13 +182,13 @@ async function exercise(browser, width, height) {
   const original = Number(await wall.inputValue());
   await wall.focus();
   await wall.fill("20");
-  await page.locator("#panel-seat-stays button[data-l10n='frame.sectionEdit']").press("Enter");
+  await page.locator("#seat-stay-section-apply").press("Enter");
   await page.locator("#panel-seat-stays [role=alert]:visible").waitFor();
   await shot("wall-error");
   assert.ok(await wall.evaluate(n => n === document.activeElement));
   const updated = original === 1.1 ? 1.2 : 1.1;
   await wall.fill(String(updated));
-  await edit(() => page.locator("#panel-seat-stays button[data-l10n='frame.sectionEdit']").press("Enter"));
+  await edit(() => page.locator("#seat-stay-section-apply").press("Enter"));
   const value = () => page.evaluate(role => window.frameResult.document.geometry.rear_triangle.stays[role].wall_mm, role);
   assert.equal(await value(), updated);
   await edit(() => page.locator("#undo-edit").press("Enter"));

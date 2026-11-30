@@ -143,7 +143,7 @@ async function exercise(browser,width,height) {
     await change(() => page.locator(`[data-view="${view}"]`).click());
     await member.scrollIntoViewIfNeeded();
     const initial = await preview();
-    assert.ok(await page.locator("#chain-bends-linked").isChecked());
+    assert.equal(await page.locator("#plane-stays-per-side").isChecked(),false);
     if (vertical) assert.ok(await page.locator('#drawing [data-brake="rear"]').count());
     else assert.equal(await page.locator('#drawing [data-chainring-envelope="outer"]').count(),1);
     assert.equal(await page.locator("#drawing [data-projected-stay]").count(),2);
@@ -236,7 +236,8 @@ async function exercise(browser,width,height) {
     await shot("annulla");
     await change(()=>page.locator("#redo-edit").press("Enter"));
     await shot("ripeti");
-    await page.locator("#chain-bends-linked").uncheck();
+    // Different stays per side (#136/#137) is a document edit, kept on save.
+    await change(()=>page.locator("#plane-stays-per-side").check());
     await shot("sganciati");
     await change(()=>bend.press("ArrowUp"));
     const solo=await preview();
@@ -251,7 +252,7 @@ async function exercise(browser,width,height) {
     await open(saved);
     await shot("riaperto");
     assert.deepEqual(config(await preview()),config(solo));
-    assert.equal(await page.locator("#chain-bends-linked").isChecked(),false);
+    assert.equal(await page.locator("#plane-stays-per-side").isChecked(),true);
     await member.press("Enter");
     await shot("rimozione");
     await change(()=>card.locator('[data-bend-remove="0"]').click());

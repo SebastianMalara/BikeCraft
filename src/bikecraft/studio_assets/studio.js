@@ -969,6 +969,7 @@ const rearTriangle = bindRearTriangle({
     existing ? {changes: {rear_triangle: configuration}} : {configuration},
     {id:"rear.status.updated"}, onSuccess, onError,
   ),
+  setPerSide: (family, value) => editTubeBends(family + "stay_drive", {set_per_side:value}),
   reveal: revealControl,
   cancel: () => status({id:"rear.status.unchanged"}),
   active: () => rearContext,
@@ -3365,8 +3366,6 @@ for (const panel of panels) {
     applyBends: editTubeBends,
     bentStays: () => bentStayCatalog,
     catalogSources: () => catalogSourceMap,
-    applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
-      {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
   });
   if (controller) panelControllers.set(panel.id, controller);
 }
@@ -6502,7 +6501,9 @@ const drawingTubes=bindDrawingTubes({drawing,inspector:tubeCard,current:()=>last
 });
 
 function editTubeBends(member, changes, failure, snapshot) {
-  return commitProjectEdit("studio.tube_bend", {member, ...changes, link_stays:rearTriangle.linkedBends(),
+  // The core keeps the two stays of a family mirrored unless the document
+  // declares different stays per side (#136/#137).
+  return commitProjectEdit("studio.tube_bend", {member, ...changes,
     values:Object.fromEntries([...activeControls()].map(k => [k,geometryControls[k]]))},
     {id:"geometry.edited"}, undefined, failure, snapshot);
 }
@@ -6515,7 +6516,7 @@ const drawingHandles = bindDrawingHandles({
   drawing, overlays, selectedPart:tubeCard.selection, current: () => lastResult, ready: () => !$("#save").disabled,
   busy: value => { drag = value; syncControls(); },
   request: (base,node,target,snap,increment) => core.request(++revision, {operation:"studio.move_node",view,
-    payload:{document:base.document,node,target,snap,increment,link_stays:rearTriangle.linkedBends(),values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
+    payload:{document:base.document,node,target,snap,increment,values:Object.fromEntries([...activeControls()].map(k => [k,base.controls[k]]))}}),
   fields(result, node) {
     const member = /^bend:(chain|seat)stay_(left|drive):/.exec(node);
     const gaps = !node.startsWith("component/") && ["top", "seat_plan"].includes(view)

@@ -871,6 +871,10 @@ def project_rear_triangle(document: dict, configuration: dict | None = None) -> 
     normal_diameter_mm for an oval section. diameter_mm is then radial and
     the second diameter is perpendicular to the bend plane. Both bore
     semi-axes subtract wall_mm. Ends need coping.
+    The four stays are independent; set chain_stays_per_side or
+    seat_stays_per_side to true to declare that a family differs per side
+    (Studio edits then change one side). Without them Studio keeps the two
+    sides mirrored, unless they already differ.
     The operation preserves locks and writes no file.
     """
     payload = {'document': document}
