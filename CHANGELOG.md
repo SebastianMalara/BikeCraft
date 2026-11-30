@@ -6,6 +6,8 @@
 - Commit one-finger datum drags on the phone canvas while preserving page scrolling and two-finger view gestures.
 - Give the mounted headset a labelled target in Side view so the headset, head tube and head datums can be selected independently.
 - Choose ground or frame-reference entry in Primary dimensions, compare both, and review previously entered targets that move after an edit.
+- Studio palettes: Primary dimensions, Headset and Fork open compact beside the frame. On phones, Show drawing folds the palette and Resume editing returns to the current field and scroll position.
+- Panel arrangement: Reset panel layout takes effect when you save Preferences. The header lock explains how to lock or unlock both movement and resizing.
 
 ## 1.3.2
 

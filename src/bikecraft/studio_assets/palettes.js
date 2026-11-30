@@ -17,6 +17,7 @@ const horizontal = window.matchMedia("(min-width: 900px)");
 const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
 const edges = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+const edgePanels = new Set(["panel-geometry", "panel-headset", "panel-fork"]);
 const current = (panel) => {
   const {x, y, width, height} = panel.getBoundingClientRect();
   return {x, y, width, height};
@@ -41,7 +42,7 @@ function writeStorage(storage, key, value) {
   }
 }
 
-export function bindPalettes({dock, reset}) {
+export function bindPalettes({dock, drawing}) {
   const strip = dock.closest(".inspector");
   const session = readStorage("sessionStorage", sessionKey);
   const saved = readStorage("localStorage", layoutKey);
@@ -93,7 +94,7 @@ export function bindPalettes({dock, reset}) {
   const openPanels = () => stack.map(id => palettes.get(id));
   const isPinned = (panel) => placements.get(panel.id)?.pinned === true;
   const panelIsWide = (panel, width) => horizontal.matches && (width === undefined
-    ? panel.dataset.panelFormat === "wide" : width >= 780);
+    ? panel.dataset.panelFormat === "wide" && !edgePanels.has(panel.id) : width >= 780);
 
   function persist() {
     if (restoring) return;
@@ -125,6 +126,7 @@ export function bindPalettes({dock, reset}) {
     const set = (property, value) => panel.style.setProperty(property, value === undefined ? "" : value + "px");
     if (width !== undefined) width = clamp(width, 340, innerWidth - 2 * margin);
     panel.dataset.panelLayout = desktop.matches && panelIsWide(panel, width) ? "wide" : "tall";
+    panel.toggleAttribute("data-compact-default", edgePanels.has(panel.id) && height === undefined);
     set("--palette-width", width);
     if (height !== undefined) height = clamp(height, panel.firstElementChild.offsetHeight + 2, innerHeight - 2 * margin);
     set("--palette-height", height);
@@ -134,10 +136,12 @@ export function bindPalettes({dock, reset}) {
     return panel.firstElementChild.offsetHeight + (panel.dataset.panelLayout === "wide" ? 168 : 194);
   }
 
-  function center(panel, offset) {
+  function automaticPosition(panel, offset) {
     const {width, height} = current(panel);
+    const atEdge = edgePanels.has(panel.id);
     return {
-      x: clamp((innerWidth - width) / 2 - offset * cascadeX, margin, innerWidth - width - margin),
+      x: clamp(atEdge ? margin + Math.min(offset, 3) * cascadeX
+        : (innerWidth - width) / 2 - offset * cascadeX, margin, innerWidth - width - margin),
       y: clamp((innerHeight - height) / 2 + offset * cascadeY, margin, innerHeight - height - margin),
     };
   }
@@ -146,16 +150,16 @@ export function bindPalettes({dock, reset}) {
     const {width, height} = current(panel);
     const peers = openPanels().filter(other => other !== panel && other.open);
     const boxes = peers.map(current);
-    const initial = center(panel, 0);
+    const initial = automaticPosition(panel, 0);
     if (!boxes.some(box => initial.x < box.x + box.width && initial.x + width > box.x
       && initial.y < box.y + box.height && initial.y + height > box.y)) return 0;
 
-    // Cascade down and left so the title and right-hand controls of earlier windows stay exposed.
+    // Keep earlier headers exposed when several palettes share the same area.
     let best = 1;
     let leastCovered = Infinity;
     const headers = peers.map(peer => current(peer.firstElementChild));
     for (let offset = 1; offset < palettes.size; offset++) {
-      const {x, y} = center(panel, offset);
+      const {x, y} = automaticPosition(panel, offset);
       const covered = headers.reduce((sum, header) => {
         const w = Math.max(0, Math.min(header.x + header.width, x + width) - Math.max(header.x, x));
         const h = Math.max(0, Math.min(header.y + header.height, y + height) - Math.max(header.y, y));
@@ -173,8 +177,11 @@ export function bindPalettes({dock, reset}) {
   function applyPlacement(panel) {
     const placement = placements.get(panel.id);
     const {pin, handles} = panel.paletteState;
-    pin.setAttribute("aria-pressed", String(isPinned(panel)));
-    for (const handle of handles) handle.disabled = isPinned(panel);
+    const pinned = isPinned(panel);
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.dataset.l10nTitle = pinned ? "panel.unlockTip" : "panel.lockTip";
+    pin.title = text(pin.dataset.l10nTitle);
+    for (const handle of handles) handle.disabled = pinned;
     setSize(panel, desktop.matches ? placement?.width : undefined, desktop.matches ? placement?.height : undefined);
     if (!panel.open || !desktop.matches) {
       panel.style.left = panel.style.top = "";
@@ -186,7 +193,7 @@ export function bindPalettes({dock, reset}) {
       return;
     }
     panel.paletteState.offset ??= cascade(panel);
-    const {x, y} = center(panel, panel.paletteState.offset);
+    const {x, y} = automaticPosition(panel, panel.paletteState.offset);
     setPosition(panel, x, y);
   }
 
@@ -248,6 +255,7 @@ export function bindPalettes({dock, reset}) {
       }
     } else if (stack.includes(id)) {
       stack = stack.filter(other => other !== id);
+      setSheetCollapsed(panel, false);
       panel.paletteState.offset = undefined;
       applyPlacement(panel);
     }
@@ -258,6 +266,25 @@ export function bindPalettes({dock, reset}) {
     const status = panel.paletteState.status;
     status.textContent = "";
     requestAnimationFrame(() => { status.textContent = text(id); });
+  }
+
+  function setSheetCollapsed(panel, collapsed) {
+    const {peek} = panel.paletteState;
+    panel.toggleAttribute("data-sheet-collapsed", collapsed);
+    peek.setAttribute("aria-expanded", String(!collapsed));
+    bindMessage(peek, collapsed ? "panel.resumeEditing" : "panel.showDrawing");
+  }
+
+  function resumeSheet(panel, {restoreFocus = false, restorePage = true} = {}) {
+    if (!panel.hasAttribute("data-sheet-collapsed")) return;
+    const {content, peek, editFocus, scroll, pageScroll} = panel.paletteState;
+    setSheetCollapsed(panel, false);
+    if (restorePage) window.scrollTo({top: pageScroll, behavior: "instant"});
+    updateFloor();
+    content.scrollTop = scroll;
+    if (restoreFocus) {
+      (editFocus?.getClientRects().length && !editFocus.disabled ? editFocus : peek).focus({preventScroll: true});
+    }
   }
 
   function remember(panel) {
@@ -343,7 +370,7 @@ export function bindPalettes({dock, reset}) {
     }, true);
     handle.addEventListener("pointerdown", event => {
       suppressClick = false;
-      if (drag || !panel.open || !desktop.matches || isPinned(panel) || event.button !== 0 || !canStart(event)) return;
+      if (drag || !panel.open || !desktop.matches || event.button !== 0 || !canStart(event)) return;
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY, origin: current(panel), started: false};
       handle.setPointerCapture(event.pointerId);
     });
@@ -352,6 +379,8 @@ export function bindPalettes({dock, reset}) {
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.started && Math.hypot(dx, dy) < dragThreshold) return;
       drag.started = true;
+      // An attempted drag of a locked header should not become a close click.
+      if (isPinned(panel)) return;
       panel.classList.add("panel-dragging");
       update(drag.origin, dx, dy);
     });
@@ -362,6 +391,7 @@ export function bindPalettes({dock, reset}) {
       panel.classList.remove("panel-dragging");
       if (!started) return;
       suppressClick = true;
+      if (isPinned(panel)) return;
       if (cancelled) applyPlacement(panel);
       else remember(panel);
     }
@@ -380,6 +410,11 @@ export function bindPalettes({dock, reset}) {
     const content = panel.querySelector(":scope > .section-content");
     const tools = document.createElement("div");
     tools.className = "panel-tools";
+    const peek = document.createElement("button");
+    peek.type = "button";
+    peek.className = "palette-peek";
+    content.id = panel.id + "-content";
+    peek.setAttribute("aria-controls", content.id);
     const status = document.createElement("span");
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
@@ -399,7 +434,7 @@ export function bindPalettes({dock, reset}) {
       front(target);
       target.querySelector(":scope > summary").focus();
     });
-    tools.append(switcher);
+    tools.append(switcher, peek);
     // The switcher belongs to the palette chrome, not its scrollable content: opening a second
     // palette must not insert a row above the user's scroll anchor.
     content.before(tools);
@@ -408,11 +443,22 @@ export function bindPalettes({dock, reset}) {
     pin.type = "button";
     pin.className = "palette-pin";
     bindAriaLabel(pin, "panel.pin");
-    pin.dataset.l10nTitle = "panel.pin";
-    pin.title = text("panel.pin");
     summary.after(pin);
     const handles = addHandles(panel);
-    panel.paletteState = {status, switcher, select, copy, pin, handles, scroll: 0};
+    panel.paletteState = {status, switcher, select, copy, pin, handles, peek, content, scroll: 0};
+    setSheetCollapsed(panel, false);
+    peek.addEventListener("click", () => {
+      if (panel.hasAttribute("data-sheet-collapsed")) {
+        resumeSheet(panel, {restoreFocus: true});
+        return;
+      }
+      panel.paletteState.scroll = content.scrollTop;
+      panel.paletteState.pageScroll = window.scrollY;
+      setSheetCollapsed(panel, true);
+      peek.focus({preventScroll: true});
+      drawing.scrollIntoView({block: "start", behavior: "instant"});
+      updateFloor();
+    });
     pin.addEventListener("click", () => {
       const placement = placements.get(panel.id);
       if (placement?.pinned) {
@@ -423,11 +469,13 @@ export function bindPalettes({dock, reset}) {
       }
       applyPlacement(panel);
       persistPlacement(panel.id);
+      if (pin.matches(":focus-visible") || !tip.hidden) showTip(pin, pin.dataset.l10nTitle);
     });
     content.addEventListener("scroll", () => {
       // Native details may reset its hidden content's scrollTop before the open observer runs.
-      if (panel.open) panel.paletteState.scroll = content.scrollTop;
+      if (panel.open && !panel.hasAttribute("data-sheet-collapsed")) panel.paletteState.scroll = content.scrollTop;
     });
+    content.addEventListener("focusin", event => { panel.paletteState.editFocus = event.target; });
     summary.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Home");
     bindAriaLabel(summary, copy);
     applyPlacement(panel);
@@ -449,7 +497,8 @@ export function bindPalettes({dock, reset}) {
     bindAriaLabel(slotButton, "panel.bringFrontNamed", () => ({name: text(copy)}));
     slotButton.addEventListener("click", () => {
       front(panel);
-      summary.focus();
+      if (panel.hasAttribute("data-sheet-collapsed")) resumeSheet(panel, {restoreFocus: true});
+      else summary.focus();
     });
     slot.append(slotButton);
 
@@ -482,12 +531,13 @@ export function bindPalettes({dock, reset}) {
       return event.clientX <= right - 48;
     });
 
-    for (const trigger of [summary, slotButton]) {
-      trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) showTip(trigger, copy); });
+    for (const trigger of [summary, slotButton, pin]) {
+      const show = () => showTip(trigger, trigger === pin ? pin.dataset.l10nTitle : copy);
+      trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) show(); });
       trigger.addEventListener("blur", hideTip);
       trigger.addEventListener("pointerenter", () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => showTip(trigger, copy), 500);
+        tipTimer = setTimeout(show, 500);
       });
       trigger.addEventListener("pointerleave", hideTip);
       trigger.addEventListener("pointerdown", hideTip);
@@ -526,14 +576,18 @@ export function bindPalettes({dock, reset}) {
     if (!panel) return;
     if (!panel.open) panel.open = true;
     front(panel);
+    resumeSheet(panel);
   }
 
   const refit = () => {
     updateFloor();
-    for (const panel of palettes.values()) applyPlacement(panel);
+    for (const panel of palettes.values()) {
+      if (desktop.matches) resumeSheet(panel, {restorePage: false});
+      applyPlacement(panel);
+    }
   };
   window.addEventListener("resize", refit);
-  reset.addEventListener("click", () => {
+  function resetLayout() {
     placements.clear();
     for (const panel of palettes.values()) {
       panel.paletteState.offset = undefined;
@@ -549,8 +603,8 @@ export function bindPalettes({dock, reset}) {
     }
     writeStorage("localStorage", layoutKey, {panels: {}});
     persist();
-    reset.nextElementSibling.textContent = text("panel.layoutRestored");
-  });
+    if (open.length) announce(open.at(-1), "panel.layoutRestored");
+  }
 
   // Restore the tab's open set separately from the browser's saved manual layouts.
   function restore() {
@@ -572,5 +626,5 @@ export function bindPalettes({dock, reset}) {
     updateFloor();
   }
 
-  return {register, show, front, close, restore};
+  return {register, show, close, restore, resetLayout};
 }

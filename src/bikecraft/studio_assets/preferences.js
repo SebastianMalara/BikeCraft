@@ -60,9 +60,10 @@ function validate(raw) {
   return Object.freeze(value);
 }
 
-export function bindPreferences({entry, dialog, drawing, download, onChange}) {
+export function bindPreferences({entry, dialog, drawing, download, resetPaletteLayout, onChange}) {
   const get = id => dialog.querySelector("#preferences-" + id);
   const form = dialog.querySelector("form");
+  const resetLayout = dialog.querySelector("#reset-palette-layout");
   const controls = Object.fromEntries(fields.map(key => [key, get(key.replace("_", "-"))]));
   // Without saved preferences, interface and drawing text follow the browser languages; a saved choice wins.
   const detected = browserLanguage(browserLanguages());
@@ -105,6 +106,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
 
   entry.addEventListener("click", () => {
     fill(current);
+    resetLayout.checked = false;
     get("sheet").open = false;
     get("transfer").open = false;
     get("file").value = "";
@@ -125,6 +127,7 @@ export function bindPreferences({entry, dialog, drawing, download, onChange}) {
       storageWarning = false;
       refresh();
       onChange(current);
+      if (resetLayout.checked) resetPaletteLayout();
       dialog.close();
     } catch (failure) {
       message(failure.message, true);

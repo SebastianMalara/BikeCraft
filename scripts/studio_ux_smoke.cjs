@@ -192,8 +192,8 @@ async function exerciseLaunchers(page, label) {
   assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 0.5 && box.y + box.height <= viewport.height + 0.5,
     `${label}: the panel stays inside the viewport ${JSON.stringify(box)}`);
   const geoLayout = await page.locator('#panel-geometry').getAttribute('data-panel-layout');
-  assert.equal(geoLayout, viewport.width >= 900 ? 'wide' : 'tall');
-  assert.ok(geoLayout === 'wide' ? box.width > 420 : box.width <= 420);
+  assert.equal(geoLayout, 'tall');
+  assert.ok(box.width <= 420);
   await checkLauncherName(page.locator('#panel-geometry + .slot-label'), 'Dimensioni primarie');
   assert.equal(await page.locator('#panel-geometry').evaluate((panel) => getComputedStyle(panel).position), 'fixed');
   await assertNoHorizontalOverflow(page);
@@ -264,9 +264,8 @@ async function exerciseDimensionCards(page, label) {
   const ownsFocus = control => control.evaluate(el => el === document.activeElement);
   await openPanel(page, 'panel-geometry', 'Enter');
   const geoBox = await page.locator('#panel-geometry').boundingBox();
-  const expectWide = await page.evaluate(() => innerWidth >= 900);
-  assert.equal(await page.locator('#panel-geometry').getAttribute('data-panel-layout'), expectWide ? 'wide' : 'tall');
-  assert.ok(expectWide ? geoBox.width > 420 : geoBox.width <= 420);
+  assert.equal(await page.locator('#panel-geometry').getAttribute('data-panel-layout'), 'tall');
+  assert.ok(geoBox.width <= 420);
   const geometry = page.locator('#panel-geometry');
   await assertDimensionAlphabet(geometry);
   assert.deepEqual(await geometry.locator('.measure-letter:visible').allTextContents(), [...'ABCDEFGH']);
@@ -328,17 +327,19 @@ async function exercisePanelBounds(page, label) {
       const box = panel.getBoundingClientRect();
       const contentBox = content.getBoundingClientRect();
       const header = panel.querySelector(':scope > summary').getBoundingClientRect();
+      const tools = panel.querySelector(':scope > .panel-tools').getBoundingClientRect();
       const visible = [...content.querySelectorAll('*')].filter((el) => el.checkVisibility({visibilityProperty: true}) && el.getClientRects().length);
       const lastBottom = Math.max(contentBox.top, ...visible.map((el) => el.getBoundingClientRect().bottom));
       const close = getComputedStyle(panel.querySelector(':scope > summary'), '::after');
       return {box: [box.left, box.top, box.right, box.bottom], headerTop: header.top, headerBottom: header.bottom,
-        contentTop: contentBox.top, contentBottom: contentBox.bottom, lastBottom, closeGlyph: close.content};
+        toolsBottom: tools.bottom, contentTop: contentBox.top, contentBottom: contentBox.bottom, lastBottom, closeGlyph: close.content};
     }, id);
     const [left, top, right, bottom] = m.box;
     assert.ok(left >= 0 && top >= 0 && right <= viewport.width + 0.5 && bottom <= viewport.height + 0.5, `${label} ${id} stays inside the viewport ${JSON.stringify(m.box)}`);
     assert.ok(Math.abs(m.headerTop - top) < 1.5, `${label} ${id}: the header stays pinned to the top after scrolling`);
     // The header row and the scrolling content row tile the panel: nothing is hidden behind either edge.
-    assert.ok(Math.abs(m.contentTop - m.headerBottom) < 1.5, `${label} ${id}: content starts right under the header`);
+    assert.ok(Math.abs(m.contentTop - Math.max(m.headerBottom, m.toolsBottom)) < 1.5,
+      `${label} ${id}: content starts under the panel controls`);
     assert.ok(m.contentBottom <= bottom + 1, `${label} ${id}: the scroll region ends inside the panel (${m.contentBottom} > ${bottom})`);
     assert.ok(m.lastBottom <= m.contentBottom + 0.5, `${label} ${id}: the last control is reachable at the end of the scroll (${m.lastBottom} > ${m.contentBottom})`);
     assert.notEqual(m.closeGlyph, 'none', `${label} ${id}: the header shows a close affordance`);
@@ -405,7 +406,6 @@ async function exercisePanelDrag(page, label) {
   const geometry = page.locator('#panel-geometry');
   const header = page.locator('#panel-geometry > summary');
   const box = () => geometry.evaluate((panel) => { const r = panel.getBoundingClientRect(); return {x: r.x, y: r.y, right: r.right, bottom: r.bottom}; });
-  const isWide = viewport.width >= 900;
   await page.evaluate(() => scrollTo(0, 0));
   const footprint = () => page.locator('#drawing').evaluate(el => ({
     rect: el.getBoundingClientRect().toJSON(), viewBox: el.querySelector('svg').getAttribute('viewBox'),
@@ -420,16 +420,16 @@ async function exercisePanelDrag(page, label) {
     await page.mouse.move(h.x - 40, h.y - 150, {steps: 5});
     await page.mouse.up();
     assert.deepEqual(await geometry.evaluate((panel) => [panel.style.left, panel.style.top, panel.style.right]), ['', '', ''], `${label}: the bottom sheet never moves`);
-    assert.equal(await page.locator('#panel-geometry .panel-tools').isVisible(), false, `${label}: no move controls on narrow screens`);
+    assert.equal(await geometry.locator('.palette-resize:visible, .palette-pin:visible').count(), 0, `${label}: no move controls on narrow screens`);
     await assertNoHorizontalOverflow(page);
     await closeOpenPanels(page);
     return;
   }
-  assert.equal(await geometry.getAttribute('data-panel-layout'), isWide ? 'wide' : 'tall');
+  assert.equal(await geometry.getAttribute('data-panel-layout'), 'tall');
   const h = await header.boundingBox();
   const grab = {x: h.x + 120, y: h.y + h.height / 2};
-  const dragDx = isWide ? 0 : -150;
-  const dragDy = isWide ? -60 : 40;
+  const dragDx = 100;
+  const dragDy = 40;
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + dragDx, grab.y + dragDy, {steps: 8});
@@ -479,17 +479,10 @@ async function exercisePanelDrag(page, label) {
   assert.ok(Math.abs((await box()).y - before.y + 16) < 1.5 || before.y <= floor + .5, `${label}: Alt+arrow moves by one step`);
   await page.keyboard.press('Alt+Home');
   assert.ok(Math.abs((await box()).x - home.x) < 1 && Math.abs((await box()).y - home.y) < 1, `${label}: Alt+Home restores`);
-  if (isWide) {
-    await page.keyboard.press('Alt+ArrowUp');
-    await page.keyboard.press('Alt+Shift+ArrowUp');
-    const stepped = await box();
-    assert.ok(Math.abs(stepped.y - (home.y - 80)) < 1.5, `${label}: small and large steps`);
-  } else {
-    await page.keyboard.press('Alt+ArrowDown');
-    await page.keyboard.press('Alt+Shift+ArrowLeft');
-    const stepped = await box();
-    assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x + 64) < 1.5, `${label}: small and large steps`);
-  }
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  const stepped = await box();
+  assert.ok(Math.abs(stepped.y - home.y - 16) < 1.5 && Math.abs(stepped.x - home.x - 64) < 1.5, `${label}: small and large steps`);
   await geometry.getByRole('status').filter({hasText: 'Pannello spostato.'}).waitFor({state: 'attached'});
   // A double click on the grip (the left edge of the header) is the mouse route back to the default place.
   const g = await header.boundingBox();

@@ -97,6 +97,7 @@ bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-stat
 const fields = $("#fields");
 const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
+  resetPaletteLayout: () => palettes.resetLayout(),
   onChange: values => {
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
@@ -294,7 +295,7 @@ launchers.setAttribute("role", "group");
 bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
-const palettes = bindPalettes({dock: launchers, reset: $("#reset-palette-layout")});
+const palettes = bindPalettes({dock: launchers, drawing});
 function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy, format = "tall"}) {
   const panel = document.createElement("details");
   panel.id = id;
@@ -998,7 +999,7 @@ function revealControl(control, focus = false) {
   for (const panel of panels) panel.open = true;
   // The palette that holds the control comes forward (and is the one shown on narrow screens).
   const palette = control.closest(".inspector-section");
-  if (palette) palettes.front(palette);
+  if (palette) palettes.show(palette.id);
   const component = control.closest("[data-front-end-details]");
   if (component) selectComponent(component.dataset.frontEndDetails);
   const wheel = control.closest("[data-wheel-details], [data-frame-wheel]");

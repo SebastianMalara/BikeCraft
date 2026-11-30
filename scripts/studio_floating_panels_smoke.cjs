@@ -63,7 +63,7 @@ async function observe(context) {
 }
 async function desktop(page, width, height) {
   const prefix = width + 'x' + height;
-  const a = panel(page,'drivetrain'), b = panel(page,'geometry'), stem = panel(page,'stem');
+  const a = panel(page,'drivetrain'), b = panel(page,'cockpit'), stem = panel(page,'stem');
   const project = structuredClone(await page.evaluate(() => window.floatingDocument));
   const initial = await drawing(page);
   const unchanged = async () => assert.deepEqual(await drawing(page), initial);
@@ -173,9 +173,9 @@ async function desktop(page, width, height) {
     await pin(reopened).press('Enter');
     assert.equal(await pin(reopened).getAttribute('aria-pressed'),'true');
     await newTab.locator('#open-preferences').press('Enter');
-    await newTab.locator('#reset-palette-layout').press('Enter');
+    await newTab.locator('#reset-palette-layout').press('Space');
+    await newTab.locator('#preferences-save').press('Enter');
     assert.deepEqual(await newTab.evaluate(key=>JSON.parse(localStorage.getItem(key)).panels,layoutKey),{});
-    await newTab.locator('#preferences-close').press('Enter');
     assert.equal(await reopened.evaluate(el => el.open),true);
     assert.equal(await pin(reopened).getAttribute('aria-pressed'),'false');
     same(await reopened.boundingBox(),home);
