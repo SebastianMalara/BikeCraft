@@ -73,6 +73,7 @@ ASSETS = {
     "/panels/tubes.js": ("panels/tubes.js", "text/javascript; charset=utf-8"),
     "/panels/seat-stays.js": ("panels/seat-stays.js", "text/javascript; charset=utf-8"),
     "/panels/chain-stays.js": ("panels/chain-stays.js", "text/javascript; charset=utf-8"),
+    "/panels/catalog-stay.js": ("panels/catalog-stay.js", "text/javascript; charset=utf-8"),
     "/panels/frame-messages.js": ("panels/frame-messages.js", "text/javascript; charset=utf-8"),
     "/panels/primary.js": ("panels/primary.js", "text/javascript; charset=utf-8"),
     "/panels/handlebar.js": ("panels/handlebar.js", "text/javascript; charset=utf-8"),
@@ -435,6 +436,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             elif self.path == "/api/project":
                 try:
                     self.reply(200, {"token": token, "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
+                                     "bent_stays": catalog.get("bent_stays"),
                                      "catalog_references": {"components": catalog["components"], "sources": [
                                          {"id": source["id"], "title": source["title"], "url": source.get("url")}
                                          for source in catalog["sources"]]},

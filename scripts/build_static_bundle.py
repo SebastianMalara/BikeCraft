@@ -279,6 +279,7 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         "token": STATIC_TOKEN,
         "shared_archive_enabled": False,
         "tubes": catalog["tubes"],
+        "bent_stays": catalog.get("bent_stays"),
         "catalog_references": {
             "components": catalog.get("components", []),
             "sources": [

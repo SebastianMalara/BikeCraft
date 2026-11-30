@@ -262,7 +262,44 @@ const FIELDS: &[Field] = &[
         false,
         |s| s.spec.rear_tire_width
     ),
+    field!(
+        "chain_stay_tip_cut_mm",
+        "Taglio fodero orizzontale a catalogo, punta",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "chain_left", "tip_cut_mm")
+    ),
+    field!(
+        "chain_stay_far_cut_mm",
+        "Taglio fodero orizzontale a catalogo, lato movimento",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "chain_left", "far_cut_mm")
+    ),
+    field!(
+        "seat_stay_tip_cut_mm",
+        "Taglio fodero verticale a catalogo, punta",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "seat_left", "tip_cut_mm")
+    ),
+    field!(
+        "seat_stay_far_cut_mm",
+        "Taglio fodero verticale a catalogo, lato piantone",
+        "mm",
+        "Telaio",
+        false,
+        |s| catalog_cut(s, "seat_left", "far_cut_mm")
+    ),
 ];
+
+// Catalogue stays keep both sides equal; the left stay carries the cuts.
+fn catalog_cut(s: &SolvedDrawing, role: &str, key: &str) -> Option<f64> {
+    s.geometry["rear_triangle"]["stays"][role]["catalog_tube"][key].as_f64()
+}
 
 fn describe(field: &Field) -> Value {
     json!({"id":field.id,"label":field.label,"unit":field.unit,"group":field.group,"default":field.selected})

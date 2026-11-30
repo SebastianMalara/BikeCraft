@@ -331,6 +331,15 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #vendor-results h4 { margin: 0; }
 #vendor-results dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4px 8px; }
 #vendor-results dd { margin: 0; }
+/* Pre-bent catalogue stays (#135): compact cut readouts and issue list. */
+.catalog-stay { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin-block: 12px; min-width: 0; }
+.catalog-stay legend { font-weight: 650; padding-inline: 4px; }
+.catalog-stay-code { font-weight: 600; overflow-wrap: anywhere; }
+.catalog-stay-readouts { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 4px 10px; margin: 8px 0; }
+.catalog-stay-readouts dt { font-size: 13px; font-weight: 500; color: var(--muted); }
+.catalog-stay-readouts dd { margin: 0; font-size: 14px; font-weight: 600; text-align: end; white-space: nowrap; }
+.catalog-stay-issues { margin: 6px 0; padding-inline-start: 18px; color: #674719; font-size: 13px; }
+.catalog-stay-issues:empty { display: none; }
 #component-library .advanced-controls { margin-top: 12px; }
 #library-status:empty { display: none; }
 #library-binding { padding: 8px; background: var(--canvas); border-radius: 6px; }

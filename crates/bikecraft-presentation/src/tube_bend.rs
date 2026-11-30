@@ -1,5 +1,6 @@
 //! Drawing commands only populate existing, CAD-backed geometry fields.
 use super::{n, normalized, p, scaled, solve_drawing, sum, FrameSpec, SolvedDrawing};
+use bikecraft_core::catalog_stay::{self, CatalogTube};
 use bikecraft_core::{assembly, CoreError, CoreResult, Resources};
 use serde_json::{json, Value};
 
@@ -167,6 +168,19 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
     if replacement.is_some() && (remove.is_some() || role.is_none()) {
         return Err(CoreError::validation("Expected one stay bend edit"));
     }
+    if input.get("set_catalog").is_some() || input["unlock_catalog"] == true {
+        let role = role.ok_or_else(|| CoreError::validation("Catalogue tubes apply to stays"))?;
+        let rear = catalog_change(&base, input, role, res)?;
+        return commit(&base, input, json!({"rear_triangle": rear}), res);
+    }
+    // A catalogue shape is locked: only its slide and bend plane change.
+    if let Some(role) = role {
+        if geometry["rear_triangle"]["stays"][role]["catalog_tube"].is_object() {
+            return Err(CoreError::geometry(
+                "Unlock the catalogue tube before editing its bends",
+            ));
+        }
+    }
     let mut changes = json!({});
     if id == "seat_tube" && !geometry["tube_overrides"][id].is_object() {
         changes["seat_bend_offset"] = json!(single_bend(base.spec.seat_bend_offset, remove, 10.)?);
@@ -220,11 +234,111 @@ pub fn change(input: &Value, res: &Resources) -> CoreResult<Value> {
         }
         changes["rear_triangle"] = rear;
     }
+    commit(&base, input, changes, res)
+}
+
+fn apply(
+    base: &SolvedDrawing,
+    input: &Value,
+    changes: Value,
+    res: &Resources,
+) -> CoreResult<Value> {
     let frame = base.doc.get("frame").unwrap_or(&base.doc);
     let payload =
         json!({"changes":changes,"mode":frame["constraints"]["mode"],"values":input["values"]});
-    let updated = assembly::apply_geometry(&base.doc, &payload, res)?;
+    assembly::apply_geometry(&base.doc, &payload, res)
+}
+
+fn commit(
+    base: &SolvedDrawing,
+    input: &Value,
+    changes: Value,
+    res: &Resources,
+) -> CoreResult<Value> {
+    let updated = apply(base, input, changes, res)?;
     super::preview_switchable(&updated, input["view"].as_str().unwrap_or("side"), res)
+}
+
+/// Apply a catalogue tube to both stays of a family, or unlock it into the
+/// custom vertex bends it currently produces. Both sides keep the same shape.
+fn catalog_change(
+    base: &SolvedDrawing,
+    input: &Value,
+    role: &str,
+    res: &Resources,
+) -> CoreResult<Value> {
+    let family = role.split('_').next().unwrap();
+    let roles = [format!("{family}_left"), format!("{family}_drive")];
+    let mut rear = base.effective["rear_triangle"].clone();
+    if rear.is_null() {
+        rear = implicit_stays(base)?;
+    }
+    if input["unlock_catalog"] == true {
+        for r in &roles {
+            let report = &base.geometry["rear_triangle"]["stays"][r]["catalog_tube"];
+            if !report.is_object() {
+                return Err(CoreError::validation("This stay has no catalogue tube"));
+            }
+            rear["stays"][r]["bends"] = report["bends"].clone();
+            rear["stays"][r]
+                .as_object_mut()
+                .unwrap()
+                .remove("catalog_tube");
+        }
+        return Ok(rear);
+    }
+    let value = &input["set_catalog"];
+    let mut tube: CatalogTube = serde_json::from_value(value["tube"].clone())
+        .map_err(|_| CoreError::validation("Invalid catalogue tube"))?;
+    tube.validate()?;
+    let diameter = value["diameter_mm"].as_f64();
+    let wall = value["wall_mm"].as_f64();
+    for r in &roles {
+        let stay = &mut rear["stays"][r];
+        stay["bends"] = json!([]);
+        stay.as_object_mut().unwrap().remove("catalog_tube");
+        if let (Some(d), Some(w)) = (diameter, wall) {
+            stay["diameter_mm"] = json!(d);
+            stay["wall_mm"] = json!(w);
+        }
+    }
+    // Solve the straight stays once to read their end points, then pick the
+    // smallest tip cut that keeps both cuts in stock (or the geometric slide
+    // nearest an uncut tip when the stock cannot reach both ends).
+    let provisional = apply(base, input, json!({"rear_triangle": rear.clone()}), res)?;
+    let solved = solve_drawing(&provisional, res)?;
+    for r in &roles {
+        let stay = &solved.geometry["rear_triangle"]["stays"][r];
+        let (start, end) = (p(&stay["start_mm"]), p(&stay["end_mm"]));
+        let (geometric, stock) = catalog_stay::ranges(&tube, start, end)?;
+        let [lo, hi] = match (stock, geometric) {
+            (Some(range), _) => range,
+            (None, Some([lo, hi])) => [0f64.clamp(lo, hi); 2],
+            _ => {
+                return Err(CoreError::geometry(
+                    "This catalogue tube cannot span the stay",
+                ))
+            }
+        };
+        // Round up to a workshop tenth when it stays inside the interval.
+        let rounded = (lo * 10.).ceil() / 10.;
+        tube.tip_cut_mm = if rounded <= hi
+            && catalog_stay::fit(&tube_with(&tube, rounded), start, end, 1.).is_ok()
+        {
+            rounded
+        } else {
+            lo
+        };
+        rear["stays"][r]["catalog_tube"] = json!(tube);
+    }
+    Ok(rear)
+}
+
+fn tube_with(tube: &CatalogTube, cut: f64) -> CatalogTube {
+    CatalogTube {
+        tip_cut_mm: cut,
+        ..tube.clone()
+    }
 }
 
 // For a minor circular arc the sum of the end radials bisects the arc.
@@ -292,6 +406,10 @@ pub(super) fn handles(
         .into_iter()
         .flatten()
     {
+        // Catalogue shapes are locked; their bends have no drawing handles.
+        if stay["catalog_tube"].is_object() {
+            continue;
+        }
         let segments = stay["segments"].as_array().unwrap();
         for (i, arc) in segments.iter().filter(|s| s["kind"] == "arc").enumerate() {
             if !projects_as_curve(arc, side) {
@@ -439,6 +557,67 @@ mod rear_tests {
                     .unwrap()
                     .iter()
                     .any(|segment| segment["kind"] == "arc"));
+            }
+        }
+    }
+
+    #[test]
+    fn catalogue_stays_lock_their_shape_and_unlock_to_the_same_bends() {
+        let res = Resources::from_catalog(
+            &serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        let preview = super::super::preview(&doc, "top", &res).unwrap();
+        let controls = &preview["controls"];
+        let values = json!({"reach":controls["reach"],"stack":controls["stack"],"chainstay":controls["chainstay"],"bb_drop":controls["bb_drop"]});
+        let tube = json!({"code":"ZON114OV425133","source":"columbus-2023-bent-stays p. 28","stock_length_mm":425.,
+            "bends":[{"from_tip_mm":150.,"radius_mm":230.,"angle_deg":8.,"turn":1,"angle_label":"Y"},
+                     {"from_tip_mm":310.,"radius_mm":230.,"angle_deg":12.,"turn":-1,"angle_label":"X"}]});
+        let input = json!({"document":doc,"view":"top","member":"chainstay_drive","values":values,
+            "set_catalog":{"tube":tube,"diameter_mm":24.,"wall_mm":0.6}});
+        let applied = change(&input, &res).unwrap();
+        let stays = &applied["rear_triangle"]["stays"];
+        for role in ["chain_left", "chain_drive"] {
+            let report = &stays[role]["catalog_tube"];
+            assert_eq!(report["code"], "ZON114OV425133");
+            assert_eq!(stays[role]["diameter_mm"], 24.);
+            let cut = report["tip_cut_mm"].as_f64().unwrap();
+            if let Some(range) = report["stock_range_mm"].as_array() {
+                assert!(cut >= range[0].as_f64().unwrap() - 1e-9);
+                assert!(cut <= range[1].as_f64().unwrap() + 1e-9);
+            }
+            assert_eq!(stays[role]["segments"].as_array().unwrap().len(), 5);
+        }
+        assert!(!applied["drawing_nodes"]["bend:chainstay_drive:0"].is_object());
+        let locked = json!({"document":applied["document"],"view":"top","member":"chainstay_drive","values":values});
+        assert!(change(&locked, &res)
+            .unwrap_err()
+            .message
+            .contains("Unlock"));
+        let mut unlock = locked.clone();
+        unlock["unlock_catalog"] = json!(true);
+        let custom = change(&unlock, &res).unwrap();
+        let mut d = &custom["document"];
+        d = d.get("frame").unwrap_or(d);
+        d = d.get("geometry").unwrap_or(d);
+        let config = &d["rear_triangle"]["stays"]["chain_drive"];
+        assert!(config.get("catalog_tube").is_none());
+        assert_eq!(config["bends"].as_array().unwrap().len(), 2);
+        let before = &stays["chain_drive"]["points"];
+        let after = &custom["rear_triangle"]["stays"]["chain_drive"]["points"];
+        for (a, b) in before
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(after.as_array().unwrap())
+        {
+            for i in 0..3 {
+                assert!((a[i].as_f64().unwrap() - b[i].as_f64().unwrap()).abs() < 1e-9);
             }
         }
     }

@@ -709,6 +709,19 @@ fn members(spec: &FrameSpec, frame: &Value) -> CoreResult<Vec<Member>> {
                 .as_f64()
                 .ok_or_else(|| CoreError::geometry("Missing resolved stay length"))?;
             let mut row = Member::new(id, "declared_path", chord, length);
+            // A catalogue stay is cut from its printed stock: the tip (stock
+            // origin) sits at the dropout end, which is this member's end.
+            let catalog = &stay["catalog_tube"];
+            if catalog.is_object() {
+                row.stock = Stock {
+                    code: catalog["code"].as_str().map(str::to_owned),
+                    source: catalog["source"].as_str().map(str::to_owned),
+                    length_mm: catalog["stock_length_mm"].as_f64(),
+                    trim_start_mm: catalog["tip_cut_mm"].as_f64(),
+                    trim_end_mm: catalog["far_cut_mm"].as_f64(),
+                    reversed: Some(true),
+                };
+            }
             let hoods = &frame["rear_triangle"]["dropouts"]["hood_envelopes"];
             let has_hood = !stay["dropout_flange"].is_null()
                 || !hoods[if side == "Left" { "left" } else { "drive" }].is_null();

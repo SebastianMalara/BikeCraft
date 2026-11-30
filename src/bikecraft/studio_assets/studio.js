@@ -3229,6 +3229,9 @@ for (const [ids, canonical] of [[["panel-fork", "panel-stem", "panel-headset"], 
   }
 }
 $("#drivetrain-advanced").append($("#drivetrain-details > p[data-l10n='drive.intro']"));
+// Pre-bent catalogue stays and source titles reach the stay cards from the
+// bootstrap of either edition.
+let bentStayCatalog = [], catalogSourceMap = new Map();
 const panelControllers = new Map();
 for (const panel of panels) {
   const controller = panel.prepare?.({
@@ -3236,6 +3239,8 @@ for (const panel of panels) {
     refreshDiagrams: () => syncDiagrams(handlebarType.value),
     mountDraftDiagram: (id, spec) => mountDiagrams([{id, diagrams:[spec]}], revealControl, drawing),
     applyBends: editTubeBends,
+    bentStays: () => bentStayCatalog,
+    catalogSources: () => catalogSourceMap,
     applySection: (snapshot, config, failure) => commitProjectEdit("project.geometry",
       {changes:{rear_triangle:config}}, {id:"rear.status.updated"}, undefined, failure, snapshot),
   });
@@ -5917,6 +5922,8 @@ function loadProjectOptions(bootstrap) {
     bcadPreset.add(importOption);
   }
   const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
+  bentStayCatalog = bootstrap.bent_stays?.records ?? [];
+  catalogSourceMap = sources;
   for (const field of tubeFields) {
     for (const tube of bootstrap.tubes) {
       const option = new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code);

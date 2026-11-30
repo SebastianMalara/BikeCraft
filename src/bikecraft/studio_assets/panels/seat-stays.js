@@ -2,6 +2,7 @@ import {bindMessage, localizedOption} from "../i18n.js";
 import {measureField} from "./diagram.js";
 
 import {populateBendFields} from "../rear-triangle.js";
+import {catalogStayControls} from "./catalog-stay.js";
 
 function bendControls(context, side, family) {
   const {content, rearTriangle, applyBends} = context;
@@ -212,10 +213,12 @@ export function prepareStayCard(context, family) {
       alert.hidden = true;
     }
   });
+  const catalog = catalogStayControls(context, side, family);
   const bends = bendControls(context, side, family);
   return {
     update(result, reset) {
       bends.update(result, reset);
+      catalog.update(result, reset);
       current = result;
       if (reset) {
         drafts.clear();
@@ -228,12 +231,13 @@ export function prepareStayCard(context, family) {
     refreshLanguage() {
       if (clearance) rearTriangle.renderClearance(side.value, clearance);
     },
-    setReady(value) { ready = value; sync(); bends.setReady(value); },
+    setReady(value) { ready = value; sync(); bends.setReady(value); catalog.setReady(value); },
     select(role) {
       if (role === family + "_left" || role === family + "_drive") side.value = role;
       if (clearance) rearTriangle.renderClearance(role, clearance);
       sync();
       bends.sync();
+      catalog.sync();
       refreshDiagrams();
     },
   };
