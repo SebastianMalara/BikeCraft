@@ -25,6 +25,7 @@
   const STRINGS = {
     it: {
       back: "Torna a Studio",
+      sourceCode: "Codice sorgente su GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Privacy e dati locali",
       lede: "BikeCraft Studio Online funziona interamente nel browser. Non ci sono account, analytics, cookie di profilazione, fingerprinting o geolocalizzazione IP.",
@@ -161,6 +162,7 @@
     },
     en: {
       back: "Back to Studio",
+      sourceCode: "Source code on GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Privacy and local data",
       lede: "BikeCraft Studio Online runs entirely in your browser. There are no accounts, analytics, profiling cookies, fingerprinting or IP geolocation.",
@@ -297,6 +299,7 @@
     },
     fr: {
       back: "Retour à Studio",
+      sourceCode: "Code source sur GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Confidentialité et données locales",
       lede: "BikeCraft Studio Online fonctionne entièrement dans le navigateur. Pas de comptes, d'analytics, de cookies de profilage, d'empreinte numérique ni de géolocalisation IP.",
@@ -433,6 +436,7 @@
     },
     de: {
       back: "Zurück zu Studio",
+      sourceCode: "Quellcode auf GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Datenschutz und lokale Daten",
       lede: "BikeCraft Studio Online läuft vollständig im Browser. Es gibt keine Konten, Analytics, Profiling-Cookies, Fingerprinting oder IP-Geolokalisierung.",
@@ -569,6 +573,7 @@
     },
     es: {
       back: "Volver a Studio",
+      sourceCode: "Código fuente en GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Privacidad y datos locales",
       lede: "BikeCraft Studio Online funciona enteramente en el navegador. No hay cuentas, analítica, cookies de perfilado, fingerprinting ni geolocalización por IP.",
@@ -705,6 +710,7 @@
     },
     pt: {
       back: "Voltar ao Studio",
+      sourceCode: "Código-fonte no GitHub",
       kicker: "BikeCraft Studio Online",
       title: "Privacidade e dados locais",
       lede: "BikeCraft Studio Online funciona inteiramente no navegador. Não há contas, analítica, cookies de perfilagem, fingerprinting ou geolocalização por IP.",
