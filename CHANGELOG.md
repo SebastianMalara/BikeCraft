@@ -1,10 +1,11 @@
 # Novità di BikeCraft
 
-## Unreleased
+## 1.3.0
 
-- Pre-bent stays from the catalog: 23 Columbus single, double and triple bend chain and seat stays, verified on the official 2023 and 2021 catalogues. In the stay cards, choose a tube by family and size; the drawing follows its locked shape. Slide the shape along the stay to choose both cuts, pick the bend plane, read the cuts and warnings for short stock or bends inside the dropout or joint, or unlock it into a custom bent stay. The cut list and the construction table report the code and the cuts.
-- Studio filters straight tube stock by supplier, series and code. It adds nominal design sizes, Reynolds and more Dedacciai profiles, with catalogue pages and archive status for branded entries.
-- Studio can apply published vendor measurements in eight component panels and restore the original preset values from the saved project.
+- Catalog-driven stock and parts in Studio, with every branded value traced to an official manufacturer document (edition, page and file fingerprint), and archived editions labelled as such.
+- Tubes and construction: the top and down tube pickers filter straight round stock by supplier, series and code. The catalog grows to 197 tubes: nominal generic design sizes, Reynolds OEM, Dedacciai steel, titanium and aluminium, and Columbus; per-source counts are validated.
+- Component panels: "From catalog" applies published vendor measurements (34 Deda, FSA, Ritchey, Shimano, SRAM and Columbus variants) in eight panels, flags edits that depart from the applied preset and restores the saved preset values.
+- Chain and seat stays: 23 Columbus single, double and triple bend stays can be chosen by family and size. The drawing follows their locked shape; slide it along the stay to choose both cuts, pick the bend plane, and read the cuts and warnings for short stock or bends inside the dropout or joint, or unlock it into a custom bent stay. The cut list and the construction table report the code and the cuts.
 
 ## 1.2.0
 
