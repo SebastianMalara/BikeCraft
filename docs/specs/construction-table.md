@@ -10,6 +10,8 @@ Ogni riga contiene nome e SHA-256 della revisione normalizzata, uguale a quella 
 
 **Interasse nel telaio** è la differenza delle coordinate X dei due assi nel sistema del telaio. **Interasse a terra** usa le proiezioni orizzontali nell’assetto con entrambe le ruote appoggiate. Lo stesso criterio distingue le quote dell’avancentro, del carro e dell’angolo sterzo. Il piantone riporta quote nominali. La distinta di taglio e le coordinate della dima restano disponibili nei [CSV d’officina](workshop-report.md).
 
+**Riferimento delle coordinate.** Ogni quota che dipende dal riferimento aggiunge in coda una colonna `<id>_reference`. `frame` indica gli assi nominali del telaio, con il movimento centrale nell’origine. `ground` indica entrambe le gomme appoggiate su un terreno orizzontale con le altezze dichiarate; in un assieme vale l’assetto montato, abbassamento compreso. Per esempio `head_angle_deg` è nel telaio, mentre `reach_mm`, `stack_mm`, `bb_drop_mm` ed `effective_top_tube_mm` sono a terra. Lunghezze dei tubi, larghezze e misure delle ruote non dipendono dal riferimento e non aggiungono colonne. Le colonne esistenti mantengono nome, ordine e valori: chi legge per nome, o per posizione fino all’ultima colonna precedente, non deve cambiare nulla, mentre chi pretende un numero fisso di colonne deve accettare quelle nuove. Il catalogo dei campi riporta `reference` per ogni colonna.
+
 ## CLI e MCP
 
 ```sh

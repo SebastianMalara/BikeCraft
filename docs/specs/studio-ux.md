@@ -658,7 +658,7 @@ A 390 px sono stati verificati import di cartella, ordine, esclusione dei file e
 
 ### Contratto BC-017 · Tabella di costruzione CSV
 
-**Esporta disegno** raggruppa il CSV con gli altri formati. **Tabella di costruzione CSV** parte chiusa e permette di esportare il progetto corrente appena caricate le quote. **Scegli colonne** e **Altri progetti** aprono le opzioni quando servono. I gruppi di quote sono richiudibili. Il riepilogo indica progetti e colonne prima dell’export. Le colonne si conservano nel browser e i file di confronto si svuotano alla chiusura. [Contratto](construction-table.md)
+**Esporta disegno** raggruppa il CSV con gli altri formati. **Tabella di costruzione CSV** parte chiusa e permette di esportare il progetto corrente appena caricate le quote. **Scegli colonne** e **Altri progetti** aprono le opzioni quando servono. I gruppi di quote sono richiudibili. Il riepilogo indica progetti e colonne prima dell’export. Le colonne si conservano nel browser e i file di confronto si svuotano alla chiusura. Le quote che dipendono dal riferimento aggiungono in coda una colonna `<id>_reference` con `frame` o `ground` (#140). [Contratto](construction-table.md)
 
 A 390 px sono stati verificati selezione da tastiera, recupero da JSON invalido, cartella locale, download con due revisioni, ripristino del focus e persistenza delle colonne dopo il riavvio della pagina. A zoom reale del 200% sono stati verificati selezione e download offline dopo l’avvio di Studio. La prova con screen reader resta aperta. [Dialogo a 390 px](../images/construction-mobile.png) · [Zoom al 200%](../images/construction-zoom200.png)
 

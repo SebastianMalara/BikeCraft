@@ -35,10 +35,10 @@ fn ground(s: &SolvedDrawing) -> &Value {
 }
 
 const FIELDS: &[Field] = &[
-    field!("reach_mm", "Reach", "mm", "Telaio", true, |s| ground(s)
+    field!("reach_mm", "Reach a terra", "mm", "Telaio", true, |s| ground(s)
         ["reach_mm"]
         .as_f64()),
-    field!("stack_mm", "Stack", "mm", "Telaio", true, |s| ground(s)
+    field!("stack_mm", "Stack a terra", "mm", "Telaio", true, |s| ground(s)
         ["stack_mm"]
         .as_f64()),
     field!(
@@ -75,7 +75,7 @@ const FIELDS: &[Field] = &[
     ),
     field!(
         "effective_top_tube_mm",
-        "Orizzontale virtuale",
+        "Orizzontale virtuale a terra",
         "mm",
         "Telaio",
         false,
@@ -88,7 +88,7 @@ const FIELDS: &[Field] = &[
             )
         }
     ),
-    field!("bb_drop_mm", "BB drop", "mm", "Telaio", true, |s| ground(s)
+    field!("bb_drop_mm", "BB drop a terra", "mm", "Telaio", true, |s| ground(s)
         ["bb_drop_mm"]
         .as_f64()),
     field!(
@@ -301,8 +301,46 @@ fn catalog_cut(s: &SolvedDrawing, role: &str, key: &str) -> Option<f64> {
     s.geometry["rear_triangle"]["stays"][role]["catalog_tube"][key].as_f64()
 }
 
+// Coordinate reference of the measures that depend on one (#140).
+// "frame": the nominal frame axes, BB at the origin, as the frame is designed.
+// "ground": both tyres on a level ground plane at their declared heights; an
+// assembly also uses its mounted pose, including sag. The remaining measures
+// are intrinsic lengths, widths and sizes, equal in both references.
+const FRAME_REFERENCE: &[&str] = &[
+    "head_angle_deg",
+    "seat_angle_deg",
+    "rear_center_frame_mm",
+    "front_center_frame_mm",
+    "wheelbase_frame_mm",
+];
+const GROUND_REFERENCE: &[&str] = &[
+    "reach_mm",
+    "stack_mm",
+    "effective_top_tube_mm",
+    "bb_drop_mm",
+    "bb_height_ground_mm",
+    "standover_ground_mm",
+    "head_angle_ground_deg",
+    "trail_ground_mm",
+    "front_center_ground_mm",
+    "rear_center_ground_mm",
+    "wheelbase_ground_mm",
+    "ground_pitch_deg",
+];
+
+fn reference(field: &Field) -> Option<&'static str> {
+    if FRAME_REFERENCE.contains(&field.id) {
+        Some("frame")
+    } else if GROUND_REFERENCE.contains(&field.id) {
+        Some("ground")
+    } else {
+        None
+    }
+}
+
 fn describe(field: &Field) -> Value {
-    json!({"id":field.id,"label":field.label,"unit":field.unit,"group":field.group,"default":field.selected})
+    json!({"id":field.id,"label":field.label,"unit":field.unit,"group":field.group,"default":field.selected,
+        "reference":reference(field)})
 }
 
 pub fn catalog() -> Value {
@@ -370,11 +408,19 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             )
         })?;
     let mut rows = Vec::with_capacity(documents.len());
+    // Existing columns keep their names, order and meaning. Each measure that
+    // depends on a coordinate reference gains a trailing `<id>_reference`
+    // column, so the file states its basis without Studio (#140).
+    let references: Vec<_> = fields
+        .iter()
+        .filter_map(|field| reference(field).map(|basis| (field.id, basis)))
+        .collect();
     let mut csv = format!(
         "project,revision,{}\r\n",
         fields
             .iter()
-            .map(|field| field.id)
+            .map(|field| field.id.to_owned())
+            .chain(references.iter().map(|(id, _)| format!("{id}_reference")))
             .collect::<Vec<_>>()
             .join(",")
     );
@@ -401,7 +447,8 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
             &mut csv,
             [solved.spec.name.clone(), revision.clone()]
                 .into_iter()
-                .chain(values.iter().map(|value| value.clone().unwrap_or_default())),
+                .chain(values.iter().map(|value| value.clone().unwrap_or_default()))
+                .chain(references.iter().map(|(_, basis)| (*basis).to_owned())),
         );
         let numbers: Vec<_> = values
             .iter()
@@ -413,4 +460,30 @@ pub fn from_payload(payload: &Value, resources: &Resources) -> CoreResult<Value>
     Ok(
         json!({"filename":"quote-costruzione.csv","content_type":"text/csv","fields":fields,"rows":rows,"csv":csv}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_measure_has_a_known_reference_or_none() {
+        for id in FRAME_REFERENCE.iter().chain(GROUND_REFERENCE) {
+            assert!(FIELDS.iter().any(|field| field.id == *id), "{id}");
+        }
+        for field in FIELDS {
+            let basis = reference(field);
+            if field.id.contains("_ground_") || field.id.starts_with("ground_") {
+                assert_eq!(basis, Some("ground"), "{}", field.id);
+            }
+            if field.id.contains("_frame_") {
+                assert_eq!(basis, Some("frame"), "{}", field.id);
+            }
+            if field.group == "Quote a terra" {
+                assert_eq!(basis, Some("ground"), "{}", field.id);
+            }
+            assert_eq!(describe(field)["reference"], json!(basis));
+        }
+        assert_eq!(reference(&FIELDS[0]), Some("ground"));
+    }
 }
