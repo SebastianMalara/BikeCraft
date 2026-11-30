@@ -1,4 +1,4 @@
-import {bindMessage, number, text} from "./i18n.js";
+import {bindMessage, number, signedDecimal, text} from "./i18n.js";
 
 const defaults = {gap_mm: 10, inner_width_mm: 60, start_deg: 35, sweep_deg: 150, lip_depth_mm: 12, thickness_mm: 1.5};
 const stayDefaults = {angle_deg: 140, diameter_mm: 4, eyelet_x_mm: 0, eyelet_z_mm: 0, eyelet_outboard_mm: 5};
@@ -14,7 +14,26 @@ export function bindFenders({panel, dialog, apply}) {
   let ready = false;
   let busy = false;
   let active = "front";
-  let fenders;
+  let fenders, sides = {};
+  const review = get("review");
+  const fieldName = key => text(key).replace(/\s*\([^)]*\)\s*$/, "");
+
+  // Which control an overlap points to: the gap (or the fixed radius that replaces it)
+  // when the crown sits inside the tyre, otherwise the inner width and edge depth.
+  function overlap(side) {
+    const row = sides[side];
+    if (row?.shell_clearance?.status !== "overlap") return null;
+    const crown = row.crown_clearance_mm;
+    const fixed = fenders?.[side]?.fixed_inner_radius_mm != null;
+    if (!(crown >= 0)) {
+      return fixed
+        ? {input:"fixed_inner_radius_mm", message:"fender.review.radius", values:() => ({mm:signedDecimal(crown, 1),
+          field:fieldName("fender.radius"), min:number(Math.ceil(row.tire_radius_mm * 10) / 10, 1)})}
+        : {input:"gap_mm", message:"fender.review.gap", values:() => ({mm:signedDecimal(crown, 1), field:fieldName("fender.gap")})};
+    }
+    return {input:"inner_width_mm", message:"fender.review.sides",
+      values:() => ({mm:number(crown, 1), field:fieldName("fender.width"), other:fieldName("fender.edgeDepth")})};
+  }
 
   function updateFields() {
     get("save").disabled = busy || !ready;
@@ -38,7 +57,7 @@ export function bindFenders({panel, dialog, apply}) {
     }
   }
 
-  function open(side) {
+  function open(side, {toOverlap = false} = {}) {
     if (!ready || dialog.open) return;
     active = side;
     const saved = fenders?.[side];
@@ -50,9 +69,22 @@ export function bindFenders({panel, dialog, apply}) {
     get("remove").hidden = !saved;
     dialog.querySelector("details").open = false;
     error();
+    for (const input of form.querySelectorAll("[aria-describedby='fender-review']")) input.removeAttribute("aria-describedby");
+    const issue = overlap(side);
+    review.hidden = !issue;
+    bindMessage(review, issue?.message, issue?.values);
+    const target = issue && field(issue.input);
+    if (target) {
+      target.setAttribute("aria-describedby", "fender-review");
+      if (toOverlap && target.closest("details")) target.closest("details").open = true;
+    }
     updateFields();
     panel.open = true;
     dialog.showModal();
+    if (toOverlap && target && !target.disabled) {
+      target.focus();
+      target.select?.();
+    }
   }
 
   function close() {
@@ -100,12 +132,16 @@ export function bindFenders({panel, dialog, apply}) {
     },
     sync(project, report) {
       fenders = project.fenders;
-      summary.replaceChildren(...Object.entries(report?.sides ?? {}).map(([side, row]) => {
+      sides = report?.sides ?? {};
+      summary.replaceChildren(...Object.entries(sides).map(([side, row]) => {
         const item = document.createElement("li");
         const clearance = row.shell_clearance;
+        // An overlap states the signed clearance above the tread.
+        const crown = row.crown_clearance_mm;
+        const state = clearance.status === "overlap" && crown >= 0 ? "overlapSides" : clearance.status;
         bindMessage(item, "attachment.row", () => ({
           label:text("fender." + side),
-          result:text("fender.state." + clearance.status, {mm:number(clearance.minimum_mm)}),
+          result:text("fender.state." + state, {mm:clearance.status === "overlap" ? signedDecimal(crown, 1) : number(clearance.minimum_mm)}),
         }));
         return item;
       }));

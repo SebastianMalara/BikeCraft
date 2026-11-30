@@ -6,6 +6,7 @@
 - More › "Back to <field>" names the field it returns to and is hidden until there is one; it replaces the generic "Return to editor".
 - The bike wizard describes each ordinary topology by its tube layout (diamond, step-through, mixte, branched) in six languages; the note about the front of a special frame appears only for special frames.
 - Self-hosted STEP: when a schematic yoke blocks the export, Studio names it as in Chainstays › Chainstay layout, explains what choosing two tubular stays would change, and offers to show that control. The project is left unchanged.
+- Mudguard overlap: Checks to review and the Accessories summary give the signed clearance above the tread, and the check opens that mudguard's editor with the control to change in focus (gap, fixed radius, or width and edge depth when the sides cut into the tyre).
 - Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
 
 ## 1.3.0

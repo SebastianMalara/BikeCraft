@@ -28,7 +28,7 @@ async def test_project_review_reports_the_same_findings_in_all_channels(tmp_path
         'scope':'nominal_study_model',
         'findings':[
             {'kind':'fork_axle_diameter_missing'},
-            {'kind':'fender_tire_overlap', 'subject':'rear'},
+            {'kind':'fender_tire_overlap', 'subject':'rear', 'crown_clearance_mm':-33.0, 'cause':'gap'},
             {'kind':'rack_overlap'},
             {'kind':'cage_boss_count', 'subject':'cage'},
         ],
@@ -140,3 +140,21 @@ async def test_cargo_review_reports_study_overlaps_once_per_part(tmp_path):
         'pannier_right':{'drop_mm':25, 'rail_gap_mm':12},
     }})['document']
     assert native_runtime.preview(corrected)['project_review']['findings'] == [{'kind':'rack_overlap'}]
+
+
+def test_fender_overlap_reports_signed_clearance_and_the_control_to_change():
+    fixture = Path(__file__).parent/'fixtures/core_contract/v1/assembly_flat.json'
+    project = json.loads(fixture.read_bytes())
+
+    def fender_findings(fenders):
+        review = native_runtime.preview({**project, 'fenders':fenders}, 'side')['project_review']
+        return [item for item in review['findings'] if item['kind'] == 'fender_tire_overlap']
+
+    # A deliberately negative gap: the crown sits 5 mm inside the tyre.
+    assert fender_findings({'front':{'gap_mm':-5}}) == [
+        {'kind':'fender_tire_overlap', 'subject':'front', 'crown_clearance_mm':-5.0, 'cause':'gap'}]
+    # Narrow, deep sides cut into the tyre while the crown clears it.
+    assert fender_findings({'front':{'gap_mm':2, 'inner_width_mm':20, 'lip_depth_mm':30}}) == [
+        {'kind':'fender_tire_overlap', 'subject':'front', 'crown_clearance_mm':2.0, 'cause':'profile'}]
+    # Clearing the gap removes the check.
+    assert fender_findings({'front':{'gap_mm':10}}) == []

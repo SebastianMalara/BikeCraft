@@ -4086,12 +4086,14 @@ const cargoCheckTargets = new Map([
 ]);
 
 function syncProjectChecks(result, reset) {
-  const checks = (result.project_review?.findings ?? []).flatMap(({kind, subject}) => {
+  const checks = (result.project_review?.findings ?? []).flatMap(({kind, subject, cause, crown_clearance_mm}) => {
     switch (kind) {
       case "fork_axle_diameter_missing":
         return [{label:"projectChecks.axle", target:"#front-end-fork_axle_diameter_mm"}];
       case "fender_tire_overlap":
-        return [{label:"projectChecks.fender", part:"fender." + subject, target:"#fender-" + subject}];
+        // The entry gives the signed clearance and opens that side's editor on the control to change.
+        return [{label:cause === "profile" ? "projectChecks.fenderSides" : "projectChecks.fender",
+          part:"fender." + subject, mm:crown_clearance_mm, fender:subject}];
       case "rack_overlap":
         return [{label:"projectChecks.rack", target:"#rack-open"}];
       case "cargo_overlap": {
@@ -4123,15 +4125,16 @@ function syncProjectChecks(result, reset) {
   const count = () => ({count:number(checks.length)});
   bindMessage(projectChecksTitle, "projectChecks.title", count);
   bindMessage($("#review-project-checks-label"), "projectChecks.title", count);
-  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target, stay, mountId}) => {
+  $("#project-checks-list").replaceChildren(...checks.map(({label, part, target, stay, mountId, mm, fender}) => {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.reviewCheck = label + ":" + (part ?? mountId ?? "");
     if (mountId) bindMessage(button, label, {id:mountId});
-    else bindMessage(button, label, () => part ? {part:text(part)} : {});
+    else bindMessage(button, label, () => part ? {part:text(part), mm:Number.isFinite(mm) ? signedDecimal(mm, 1) : ""} : {});
     button.addEventListener("click", () => {
-      if (stay) {
+      if (fender) fenders.open(fender, {toOverlap:true});
+      else if (stay) {
         selectRearPart(stay);
         const clearance = $(stay.startsWith("seat_") ? "#seat-stay-clearance" : "#rear-clearance-details");
         revealControl(clearance.querySelector("summary"), true);

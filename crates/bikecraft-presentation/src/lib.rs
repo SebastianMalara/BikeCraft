@@ -2463,7 +2463,17 @@ fn project_review(preview: &Value) -> Value {
     if let Some(sides) = preview["fenders"]["sides"].as_object() {
         for (side, fender) in sides {
             if fender["shell_clearance"]["status"] == "overlap" {
-                findings.push(json!({"kind":"fender_tire_overlap","subject":side}));
+                // Signed radial clearance at the crown: negative when the shell's
+                // inner radius sits inside the tyre (the gap), otherwise the
+                // sides (inner width or lip depth) cut into the tyre.
+                let crown = fender["crown_clearance_mm"].as_f64();
+                let cause = if crown.is_some_and(|value| value >= 0.) {
+                    "profile"
+                } else {
+                    "gap"
+                };
+                findings.push(json!({"kind":"fender_tire_overlap","subject":side,
+                    "crown_clearance_mm":crown,"cause":cause}));
             }
         }
     }
