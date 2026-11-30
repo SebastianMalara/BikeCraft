@@ -63,6 +63,7 @@ import {annotationErrorId, bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 import {bindSeatSleeve} from "./seat-sleeve.js";
 import {bindProjectArchive} from "./project-archive.js";
+import {bindFabrication} from "./fabrication.js";
 import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
@@ -1145,6 +1146,9 @@ for (const button of taskButtons) {
         entry.click();
         break;
       }
+      case "fabrication":
+        fabrication.open(openStudioTasks);
+        break;
     }
   });
 }
@@ -1309,6 +1313,10 @@ const workshop = bindWorkshop({
     }
   },
   download: (csv, filename) => download(csv, "text/csv;charset=utf-8", filename),
+});
+const fabrication = bindFabrication({
+  dialog: $("#fabrication-dialog"), entries: [...document.querySelectorAll("[data-open-fabrication]")],
+  exportSheetLink: $("#export-open-sheet"),
 });
 const miterCnc = bindMiterCnc({
   entry: $("#open-miter-cnc"), dialog: $("#miter-cnc-dialog"), current: () => documentState, download,
@@ -3903,7 +3911,7 @@ function syncControls() {
   $("#restore-geometry").hidden = !invalid;
   openStudioTasks.disabled = locked || Boolean(drag);
   for (const button of taskButtons) {
-    const needsValidPreview = ["steering", "export"].includes(button.dataset.studioTask);
+    const needsValidPreview = ["steering", "export", "fabrication"].includes(button.dataset.studioTask);
     button.disabled = needsValidPreview ? !ready : locked || Boolean(drag);
   }
   $("#restore-geometry").disabled = locked;

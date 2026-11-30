@@ -246,6 +246,7 @@
             <section class="group" id="workshop-entry" aria-labelledby="workshop-entry-title">
               <h3 id="workshop-entry-title" data-l10n="shop.entry">Officina</h3>
               <button id="open-workshop" type="button" data-l10n="shop.open" disabled>Quote e distinta</button>
+              <button id="open-fabrication-tubes" type="button" aria-haspopup="dialog" data-open-fabrication disabled data-l10n="fabrication.title">Officina e fabbricazione</button>
             </section>
             <section class="group" id="miter-entry" aria-labelledby="miter-entry-title">
               <h3 id="miter-entry-title" data-l10n="miter.entry.heading">Sgolature</h3>
@@ -663,6 +664,7 @@
               <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
               <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
               <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
+              <button id="open-fabrication" type="button" aria-haspopup="dialog" data-open-fabrication disabled data-l10n="fabrication.title">Officina e fabbricazione</button>
               <button id="resume-editor" type="button" hidden></button>
             </div>
           </div>
@@ -1715,6 +1717,7 @@
       <button type="button" data-studio-task="panel-rider" data-l10n="panel.rider">Ciclista</button>
       <button type="button" data-studio-task="panel-project" data-l10n="equipmentPanel.project">Progetto e libreria</button>
       <button type="button" data-studio-task="export" data-l10n="drawing.export">Esporta disegno</button>
+      <button type="button" data-studio-task="fabrication" data-l10n="tasks.fabrication">Prepara la fabbricazione</button>
     </div>
     <div class="actions"><button id="close-studio-tasks" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
@@ -2476,7 +2479,7 @@
 
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
-    <p id="drawing-export-help" data-l10n="export.help">Salva la vista attiva. Per un foglio con scala e cartiglio, usa Tavola in scala.</p>
+    <p id="drawing-export-help"><span data-l10n="export.help">Salva la vista attiva.</span> <span data-l10n="export.sheetLead">Per un foglio con scala e cartiglio della stessa vista, apri</span> <button id="export-open-sheet" class="inline-link" type="button" aria-haspopup="dialog" data-l10n="drawing.sheet">Tavola in scala</button></p>
     <label class="choice export-choice" data-l10n="export.standardInclude"><input id="export-standard" type="checkbox" aria-describedby="export-standard-summary"> Includi le quote standard scelte</label>
     <p id="export-standard-summary"></p>
     <button id="export-svg" type="button" autofocus data-l10n="export.svg">Scarica SVG</button>
@@ -2535,9 +2538,27 @@
     <div class="actions"><button id="drawing-export-close" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
 
+  <dialog id="fabrication-dialog" aria-labelledby="fabrication-heading" aria-describedby="fabrication-help">
+    <h2 id="fabrication-heading" data-l10n="fabrication.title">Officina e fabbricazione</h2>
+    <p id="fabrication-help" data-l10n="fabrication.help">Uscite per costruire il telaio del progetto aperto. Ognuna apre il proprio dialogo e non modifica il progetto.</p>
+    <ul class="fabrication-list">
+      <li><button id="fabrication-sheet" type="button" aria-haspopup="dialog" aria-describedby="fabrication-sheet-help" data-fabrication-target="open-sheet" autofocus data-l10n="drawing.sheet">Tavola in scala</button>
+        <small id="fabrication-sheet-help" data-l10n="fabrication.sheetHelp">Stampa la vista attiva del disegno con scala, unità e cartiglio.</small></li>
+      <li><button id="fabrication-workshop" type="button" aria-haspopup="dialog" aria-describedby="fabrication-workshop-help" data-fabrication-target="open-workshop" data-l10n="shop.open">Quote e distinta</button>
+        <small id="fabrication-workshop-help" data-l10n="fabrication.workshopHelp">Coordinate della dima, quote di costruzione dei tubi e distinta di taglio in CSV.</small></li>
+      <li><button id="fabrication-construction" type="button" aria-haspopup="dialog" aria-describedby="fabrication-construction-help" data-fabrication-target="open-drawing-export" data-l10n="export.construction">Tabella di costruzione CSV</button>
+        <small id="fabrication-construction-help" data-l10n="fabrication.constructionHelp">Una riga per progetto con le quote scelte e la revisione.</small></li>
+      <li><button id="fabrication-miter" type="button" aria-haspopup="dialog" aria-describedby="fabrication-miter-help" data-fabrication-target="open-miter" data-l10n="fabrication.miter">Dima di sgolatura 1:1</button>
+        <small id="fabrication-miter-help" data-l10n="fabrication.miterHelp">Scegli una giunzione e scarica il PDF da stampare a dimensioni effettive.</small></li>
+    </ul>
+    <p id="fabrication-unavailable" role="status"></p>
+    <div class="actions"><button id="fabrication-close" type="button" data-l10n="common.close">Chiudi</button></div>
+  </dialog>
+
   <dialog id="sheet-dialog" aria-labelledby="sheet-heading" aria-describedby="sheet-help">
     <h2 id="sheet-heading" data-l10n="drawing.sheet">Tavola in scala</h2>
     <p id="sheet-help" data-l10n="sheet.help">Prepara la vista corrente su un foglio con scala, unità e revisione.</p>
+    <p id="sheet-view-name"></p>
     <form id="sheet-form">
       <div class="input-grid">
         <div>

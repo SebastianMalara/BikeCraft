@@ -2,6 +2,10 @@
 
 In Studio aprire **Tubi e costruzione → Officina → Quote e distinta**. La vista **Attrezzaggio** mostra le coordinate della dima. **Distinta di taglio** confronta lunghezza centro-centro, lunghezza sviluppata e grezzo. Il dettaglio per tubo mostra fonte, inversione, rifili e profili calcolabili. Le due viste hanno CSV separati. Il rapporto è in sola lettura. Le impostazioni della dima si possono cambiare nel dialogo durante la sessione.
 
+## Workshop and fabrication destination
+
+**Go to a task → Prepare for fabrication**, **More → Workshop and fabrication** and **Tubes → Workshop → Workshop and fabrication** open the same dialog. It links the four workshop outputs without duplicating them: **Scaled drawing sheet** (the active drawing view, which the sheet dialog names), **Dimensions and cut list** (this report), **Construction table CSV** (the section of Export drawing, opened and focused) and **1:1 miter template** (the miter study with the print PDF preselected; choose a joint, calculate and download). An output that is unavailable for the project stays disabled with a note. In **Export drawing**, the scaled-sheet reference is a button that closes the export dialog and opens the sheet for the same view. **Tubes → Miters → Study a joint** remains the contextual joint route. [Smoke](../../scripts/studio_fabrication_smoke.cjs)
+
 Da CLI, `bikecraft workshop progetto.json` restituisce il rapporto JSON. Per salvare la tabella di attrezzaggio o la distinta, usare `--format fixture-csv` o `--format cutlist-csv`. In MCP, `frame_workshop` accetta il documento, le stesse impostazioni e `output=report|fixture_csv|cutlist_csv`. Il rapporto MCP contiene i dati strutturati e ogni CSV è disponibile su richiesta.
 
 ## Riferimenti di attrezzaggio

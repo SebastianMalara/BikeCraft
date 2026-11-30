@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Workshop and fabrication (#159): one named destination, reachable from Go to a task › "Prepare for fabrication", from More and from Tubes › Workshop, opens the scaled drawing sheet, the jig and construction dimensions with the cut list, the construction table CSV and a 1:1 miter template with the print PDF already selected. Each output keeps its own dialog and the active drawing view; closing it returns focus to the launcher. In Export drawing, "Scaled drawing sheet" is now a command that opens the sheet for the same view, and the sheet dialog names that view. Tubes › Miters › Study a joint is unchanged.
+
 ## 1.3.2
 
 - Saving: Save JSON keeps a safety copy of the saved revision in the browser until the next save, because a page cannot tell whether a blocked or cancelled download reached the disk. After a restart, or when you open an older project, Studio offers Restore the copy or Discard the copy; reopening the same revision or a newer file ends the offer. When the browser refuses to start the download, or allows no room for the copy, the changes stay unsaved and Studio offers Download again and Copy JSON.

@@ -46,7 +46,8 @@ async function exercise(browser, width, height, locale) {
     const context = `${width}×${height} ${locale} ${JSON.stringify(dimensions)}`;
     const {box, anchor, items, paddingAndBorder, contentHeight, scrolls} = dimensions;
     // With no edited field there is nothing to return to: the return command is hidden.
-    assert.equal(items.length, 4, context);
+    // Add tube, separate view, UCI, lean and the workshop destination (#159).
+    assert.equal(items.length, 5, context);
     assert.equal(await page.locator('#resume-editor').isHidden(), true, context);
     for (const item of items) {
       assert.ok(item.height >= (mobile ? 44 : 32) && item.height <= 48 && item.fits, context);
@@ -74,7 +75,7 @@ async function exercise(browser, width, height, locale) {
     assert.equal(await resume.isVisible(), true, `${context} resume visible`);
     const resumeText = (await resume.textContent()).trim();
     assert.ok(fieldName && resumeText.includes(fieldName), `${width}×${height} ${locale}: ${resumeText} / ${fieldName}`);
-    assert.equal(await menu.evaluate(el => [...el.querySelectorAll('button')].filter(b => !b.hidden).length), 5);
+    assert.equal(await menu.evaluate(el => [...el.querySelectorAll('button')].filter(b => !b.hidden).length), 6);
     await capture('torna-al-campo');
     await resume.click();
     await page.waitForFunction(() => document.activeElement?.id === 'field-head_angle');

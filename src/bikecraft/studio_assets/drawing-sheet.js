@@ -1,5 +1,5 @@
 import {bindDrawingView} from "./drawing-view.js";
-import {fileName, number, plural, text} from "./i18n.js";
+import {bindMessage, fileName, number, plural, text} from "./i18n.js";
 import {imageTypes} from "./drawing-export.js";
 
 const maxPages = 20;
@@ -191,6 +191,8 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
 
   entry.addEventListener("click", () => {
     applyDefaults();
+    const view = current().view;
+    bindMessage($("#sheet-view-name"), "sheet.viewName", () => ({view:viewNames[view] ? text(viewNames[view]) : view}));
     const chosen = current().standards;
     standards.checked = chosen.active && chosen.codes.length > 0;
     syncStandards();

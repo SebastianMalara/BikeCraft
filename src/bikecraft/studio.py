@@ -136,6 +136,7 @@ ASSETS = {
     "/frame-appearance.js": ("frame-appearance.js", "text/javascript; charset=utf-8"),
     "/preferences.js": ("preferences.js", "text/javascript; charset=utf-8"),
     "/project-archive.js": ("project-archive.js", "text/javascript; charset=utf-8"),
+    "/fabrication.js": ("fabrication.js", "text/javascript; charset=utf-8"),
     "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
     "/topology-presets.js": ("topology-presets.js", "text/javascript; charset=utf-8"),
