@@ -170,10 +170,14 @@ async function desktop(page, width, height) {
     await pin(reopened).press('Enter');
     assert.equal(await pin(reopened).getAttribute('aria-pressed'),'false');
     same(await reopened.boundingBox(),saved);
+    await pin(reopened).press('Enter');
+    assert.equal(await pin(reopened).getAttribute('aria-pressed'),'true');
     await newTab.locator('#open-preferences').press('Enter');
     await newTab.locator('#reset-palette-layout').press('Enter');
     assert.deepEqual(await newTab.evaluate(key=>JSON.parse(localStorage.getItem(key)).panels,layoutKey),{});
     await newTab.locator('#preferences-close').press('Enter');
+    assert.equal(await reopened.evaluate(el => el.open),true);
+    assert.equal(await pin(reopened).getAttribute('aria-pressed'),'false');
     same(await reopened.boundingBox(),home);
     await shot(newTab,prefix+'-disposizione-ripristinata');
 
