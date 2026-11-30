@@ -23,6 +23,7 @@ export function bindDrawingView(board, tools, cancelNodeDrag) {
   let pressedId;
   let suppressClick = false;
   let pinch;
+  let firstTouch;
 
   function fitting() {
     const {width, height} = svg.getBoundingClientRect();
@@ -180,13 +181,17 @@ export function bindDrawingView(board, tools, cancelNodeDrag) {
   // A single touch still scrolls or edits a node. Claim a pair only when both
   // contacts started on this drawing (possibly on different SVG elements).
   function touches(event, ids) {
-    const pair = [...event.touches].filter(t => ids ? ids.includes(t.identifier) : board.contains(t.target));
+    const pair = [...event.touches].filter(t => ids ? ids.includes(t.identifier)
+      : board.contains(t.target) || (t.identifier === firstTouch?.identifier && t.target === firstTouch.target));
     if (pair.length !== 2) return;
     const [a,b] = pair;
     return {ids:[a.identifier,b.identifier], x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2,
       distance:Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY)};
   }
   board.addEventListener("touchstart", event => {
+    // A node preview replaces the SVG. Its original touch target can be
+    // detached by the time the second finger lands on the same board.
+    if (event.touches.length === 1) firstTouch = event.touches[0];
     const pair = touches(event);
     if (!pair?.distance || !svg) { pinch = undefined; return; }
     cancelNodeDrag?.();
@@ -205,7 +210,10 @@ export function bindDrawingView(board, tools, cancelNodeDrag) {
     pinch = pair;
   }, {passive:false});
   for (const type of ["touchend","touchcancel"]) {
-    board.addEventListener(type, () => { pinch = undefined; });
+    board.addEventListener(type, event => {
+      pinch = undefined;
+      if (!event.touches.length) firstTouch = undefined;
+    });
   }
   const observer = new ResizeObserver(apply);
   observer.observe(board);

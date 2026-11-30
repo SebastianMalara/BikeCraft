@@ -264,6 +264,12 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     if (!node || event.button!==0) return;
     event.preventDefault();begin(node,event);
   });
+  // SVG circles do not reliably negotiate touch-action with the page scroller.
+  // Claim the touch before the browser can turn a captured pointer into a scroll.
+  // The drawing camera owns two-finger gestures and cancels the datum preview.
+  drawing.addEventListener("touchstart",event => {
+    if (event.touches.length === 1 && gesture?.pointer != null) event.preventDefault();
+  }, {passive:false});
   drawing.addEventListener("pointermove",event => {
     if (gesture?.pointer===event.pointerId) move(gesture,event);
   });
@@ -276,7 +282,7 @@ export function bindDrawingHandles({drawing,overlays,selectedPart,current,ready,
     if (!g.running) finish(g,g.last,g.failure);
   });
   const cancel=() => {if (gesture) finish(gesture,null,null,true);};
-  drawing.addEventListener("pointercancel",cancel);
+  drawing.addEventListener("pointercancel",event => {if (gesture?.pointer===event.pointerId) cancel();});
   drawing.addEventListener("lostpointercapture",event => {if (gesture?.pointer===event.pointerId && !gesture.ended) cancel();});
   window.addEventListener("blur",cancel);
   window.addEventListener("keydown",event => {
