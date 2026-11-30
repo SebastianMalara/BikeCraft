@@ -1129,6 +1129,32 @@ mod per_side_tests {
     }
 
     #[test]
+    fn side_view_bend_drags_follow_the_option() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        for per_side in [false, true] {
+            let mut s = Session::new(doc.clone());
+            if per_side {
+                s.edit("chainstay_drive", "side", json!({"set_per_side":true}));
+            }
+            let out = s.edit("chainstay_drive", "side", json!({}));
+            let id = "bend:chainstay_drive:0";
+            let xy = &out["drawing_nodes"][id]["xy"];
+            let drag = json!({"document":s.doc,"view":"side","values":s.values,"node":id,
+                "target":[n(&xy[0])+5.,n(&xy[1])+4.]});
+            let moved = crate::direct_edit::preview(&drag, &s.res).unwrap();
+            let r = rear(&moved);
+            assert_ne!(
+                r["stays"]["chain_drive"]["bends"],
+                rear(&out)["stays"]["chain_drive"]["bends"]
+            );
+            assert_eq!(mirrored(&r, "chain"), !per_side, "per side {per_side}");
+        }
+    }
+
+    #[test]
     fn implicit_stays_are_adopted_when_the_option_is_turned_on() {
         let mut doc: Value = serde_json::from_str(include_str!(
             "../../../tests/fixtures/rear_clearance_assumed_29.json"
