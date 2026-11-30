@@ -1594,6 +1594,19 @@ Eseguire `scripts/studio_chain_plane_smoke.cjs` con `BIKECRAFT_STUDIO_URL`
 per ciascuna edizione, aggiungendo `--seat` per i verticali, e `BIKECRAFT_UX_ARTIFACTS` per le schermate, il documento
 salvato e le misure di confronto a 1366 × 768 e 390 × 844 CSS px.
 
+#### Bent tube from catalog
+
+The **Chain stays** and **Seat stays** cards end with a **Bent tube from
+catalog** group: task, choose a pre-bent catalogue stay and fit it; primary
+controls family, diameter, tube and **Apply to both stays**; once applied, the
+slide (tip cut), bend plane and **Apply slide and plane**, the cut readouts, the
+warnings and **Unlock from catalog** with its explanation. The group hides when
+the bootstrap has no catalogue stays. Invalid slides keep the focus on the
+field with a message; core rejections appear in the group's alert. Contract and
+limits: [Catalogue bent stays](rear-triangle.md#catalogue-bent-stays). Run
+`scripts/studio_catalog_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
+edition.
+
 ### Mezzerie e quote standard nel disegno
 
 In **Parti visibili**, **Mezzerie dei tubi** attiva le linee tratto-punto in

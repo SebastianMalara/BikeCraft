@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Pre-bent stays from the catalog: 23 Columbus single, double and triple bend chain and seat stays, verified on the official 2023 and 2021 catalogues. In the stay cards, choose a tube by family and size; the drawing follows its locked shape. Slide the shape along the stay to choose both cuts, pick the bend plane, read the cuts and warnings for short stock or bends inside the dropout or joint, or unlock it into a custom bent stay. The cut list and the construction table report the code and the cuts.
+
 ## 1.2.0
 
 - Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.

@@ -98,3 +98,55 @@ sintetico e un datum dichiarato. La prova congiunta verifica
 gomma–yoke e corona–yoke nella posa montata e pedivelle–foderi
 bassi sul giro nominale completo.
 [Condizioni, distanze e limiti](../harnesses/project-tasks.md#verifica-congiunta-di-gomma-corona-e-pedivelle)
+
+## Catalogue bent stays
+
+A declared stay may carry `catalog_tube`, a snapshot of one
+[catalogue bent stay](../CATALOGO.md#pre-bent-stays-bent_stays-issue-135):
+`code`, `source`, `stock_length_mm` and its `bends` (`from_tip_mm`,
+`radius_mm`, `angle_deg`, `turn`, optional `angle_label`), plus the two free
+values `tip_cut_mm` and `plane_deg`. The document is self-contained, so a
+project reopens identically even if the catalogue changes. A stay with
+`catalog_tube` keeps `bends` empty; documents without the field are unchanged.
+
+**Fit.** The shape is rigid. The tip sits at the dropout end point, `tip_cut_mm`
+from the uncut tip. The printed vertices follow from the distances and
+deflections; the far straight closes on the stay chord in closed form and the
+shape rotates in its plane to meet the joint end. The bend plane contains the
+chord and is rolled about it by `plane_deg`: 0 lateral (plan view, first bend
+outward), 180 inward, 90 upward and -90 downward in the side view. The left and
+drive fits mirror each other. The vertices become ordinary stay bends, so the
+drawing, clearances, miters, mass, cut list and CAD use the existing path.
+Increasing `tip_cut_mm` slides the shape towards the joint.
+
+**Report.** `rear_triangle.stays.<role>.catalog_tube` in `frame.solve` gives
+both cuts (`tip_cut_mm`, `far_cut_mm`), the developed length, the stock, the
+straight lengths before the first and after the last bend, the fitted vertex
+bends, the slide range that keeps the geometry valid (`tip_cut_range_mm`) and
+the narrower range where the stock reaches both ends (`stock_range_mm`).
+`issues` lists `stock_short_tip`, `stock_short_far`, `bend_in_dropout` (a bend
+starts inside the dropout plate outline) and `bend_in_joint` (inside the BB
+shell for chain stays, the seat tube radius for seat stays). Short stock and
+zone conflicts are reported, not rejected. A cut that falls inside a bend, or a
+shape that cannot span the stay, is rejected and the previous document stays.
+
+**Studio.** The chain and seat stay cards offer **Bent tube from catalog**,
+filtered by family and diameter. Applying a tube sets both stays of the family
+through `studio.tube_bend` with `set_catalog`; the transaction chooses the
+smallest tip cut that keeps both cuts in stock, or the slide nearest an uncut
+tip when the stock cannot reach both ends. The diameter and wall become the
+catalogue outside diameter and central wall; the oval section, butting and taper
+are not modelled and the card says so. While locked, bend handles are hidden and
+bend edits are refused; the card changes only the slide and the plane, shows
+both cuts and the warnings. **Unlock from catalog** (`unlock_catalog`) writes the
+fitted vertices back as custom bends with identical geometry.
+
+**Exports.** The workshop cut list fills the stock code, source, length and
+both trims of each catalogue stay (stock origin at the dropout end). The
+construction table offers `chain_stay_tip_cut_mm`, `chain_stay_far_cut_mm`,
+`seat_stay_tip_cut_mm` and `seat_stay_far_cut_mm`, empty for other stays.
+
+Verification: [catalogue and parity tests](../../tests/test_catalog_bent_stays.py),
+Rust `catalog_stay::tests` and `tube_bend::rear_tests`, and
+`scripts/studio_catalog_stays_smoke.cjs` with `BIKECRAFT_STUDIO_URL` on each
+edition at 1366 × 768 and 390 × 844.

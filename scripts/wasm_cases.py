@@ -188,6 +188,20 @@ def main():
         {'fraction':.5, 'offset_y_mm':10, 'offset_z_mm':0, 'radius_mm':60},
     ]
     add('rear-chain-host-bent', 'frame.solve', {'document':bent_rear_host})
+    # Catalogue bent stays (#135): the locked Columbus shape, slid and rolled.
+    bend_rows = {r['code']: r for r in json.loads(CATALOG.read_text())['bent_stays']['records']}
+    catalog_rear = json.loads((FIXTURES / 'bridge_miters.json').read_text())
+    for role, code, cut, plane in (('chain', 'ZON114OV425133', 12.5, 0), ('seat', 'ZON615560133CR', 20, 90)):
+        row = bend_rows[code]
+        for side in ('left', 'drive'):
+            stay = catalog_rear['geometry']['rear_triangle']['stays'][f'{role}_{side}']
+            stay['bends'] = []
+            stay['catalog_tube'] = {'code':code, 'source':f"{row['source_id']} p. {row['bend_page']}",
+                'stock_length_mm':row['length_mm'], 'tip_cut_mm':cut, 'plane_deg':plane,
+                'bends':[{k: b[k] for k in ('from_tip_mm', 'radius_mm', 'angle_deg', 'turn', 'angle_label')}
+                         for b in row['bends']]}
+    add('catalog-bent-stays-solve', 'frame.solve', {'document':catalog_rear})
+    add('catalog-bent-stays-workshop', 'frame.workshop', {'document':catalog_rear})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
     add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
     add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})

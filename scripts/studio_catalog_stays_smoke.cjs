@@ -88,6 +88,20 @@ async function exercise(browser, width, height) {
   assert.equal(await page.locator("#chain-stay-catalog-cut").inputValue(), String(target));
   await shot("chain-slid");
 
+  // Past the stock range the geometry stays valid and the card warns.
+  if (report.stock_range_mm && report.tip_cut_range_mm[1] - report.stock_range_mm[1] > 4) {
+    const short = Math.round(report.stock_range_mm[1] + 3);
+    await page.locator("#chain-stay-catalog-cut").fill(String(short));
+    await edit(() => page.locator("#chain-stay-catalog-update").press("Enter"));
+    const warned = (await stays()).solved.chain_left.catalog_tube;
+    assert.ok(warned.issues.some(issue => issue.code === "stock_short_far"));
+    await page.locator("#chain-stay-catalog .catalog-stay-issues li").first().waitFor();
+    await page.locator("#chain-stay-catalog .catalog-stay-issues").scrollIntoViewIfNeeded();
+    await shot("chain-short-stock-warning");
+    await page.locator("#chain-stay-catalog-cut").fill(String(target));
+    await edit(() => page.locator("#chain-stay-catalog-update").press("Enter"));
+  }
+
   // A slide outside the range is refused before reaching the core.
   const before = await page.evaluate(() => window.stayVersion);
   await page.locator("#chain-stay-catalog-cut").fill(String(Math.ceil(report.tip_cut_range_mm[1]) + 40));

@@ -245,3 +245,48 @@ Questa non definisce un modello CAD completo. La scheda Tektro RL726 riporta
 unicamente il diametro nominale 26 mm del manubrio nella sede della leva;
 la geometria della leva e l'accoppiamento restano non verificati. Entrambe
 le schede sono classificate `metadata`, non come asset CAD esatti.
+
+## Pre-bent stays (`bent_stays`, issue #135)
+
+The optional `bent_stays` section holds pre-bent chain and seat stays exactly as
+the manufacturer prints them. It is separate from `tubes`, which keeps only
+straight circular stock, and catalogs without it stay valid.
+
+| Vendor | Document | Pages | Rows |
+| --- | --- | --- | ---: |
+| Columbus | [Columbus 2023 Steel Catalog v4](https://columbustubi.com/wp-content/uploads/2023/06/Columbus-2023-Steel-Catalog-v4-web.pdf#page=28) (`columbus-2023-bent-stays`, SHA-256 recorded) | bends 28–30, sections 22–23 | 23 |
+| Columbus | Columbus Steel Catalogue 2021 (`columbus-2021`), re-read as `confirmed_by` | bends 28–30, sections 22–23 | same 23, identical values |
+
+The 23 rows are 3 single-bend, 9 double-bend and 1 triple-bend chain stays and
+9 double-bend and 1 single-bend seat stays. Each row records code, stay type,
+family and description as printed, every bend (distance from the tip, radius,
+deflection, printed letter, turn direction), outside diameter, length, central
+or plain-gauge wall, butt wall and length where printed, oval section, taper
+length and tip diameter, and the source pages. All ten rows quoted in issue #135
+match the official tables. Printed inconsistencies stay visible in `notes` and
+`aliases`: `SLF114OV410133E` appears twice in every edition and is recorded
+once; `SLF114OV410001133CR` is spelled differently in the 2023 tables.
+
+Reading conventions, stored in `bent_stays.conventions`:
+
+- Distances run from the tip, the tapered end that goes to the dropout, to the
+  bend vertex (the intersection of the adjacent straight axes), parallel to the
+  tip straight, as the drawings dimension them.
+- Each angle is the deflection between the two straights at its bend. The
+  printed letter is assigned by where the drawing places it: in double bends Y
+  belongs to the bend nearest the tip and X to the second; in the triple bend
+  Y, X and Z belong to the first, second and third bend.
+- All bends of one tube lie in one plane and alternate direction, as drawn.
+  The bend plane relative to the frame, tolerances and post-bend length are not
+  given and stay absent.
+- The Columbus Tubing 2027 Framebuilder Workbook V17 (October 2026) lists stays
+  under new codes with bend labels only and no dimensions, so these codes may no
+  longer be orderable.
+
+Not added: the Dedacciai Steel Tubes Products Overview Rev. 01.2025 draws
+several bent stays with positions and radii, but it gives the angles relative to
+the axis of the stay pair, mixes side and top views and mostly omits the stock
+length; turning them into bend deflections would be an interpretation. The
+Reynolds parts list gives bend angles without positions or radii. Bend
+geometry, slide and cuts in Studio are described in the
+[rear triangle spec](specs/rear-triangle.md#catalogue-bent-stays).
