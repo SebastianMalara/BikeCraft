@@ -406,10 +406,26 @@ export function bindRider({
   function refresh() {
     if (dialog.open && ready && !saving && !exporting) open();
   }
+  function closeStudy() {
+    dialog.close();
+    ticket++;
+    clearTimeout(timer);
+    clearPlayback();
+    const previous = opener;
+    opener = summary;
+    focusTorso = false;
+    panel.returnFocusTo = undefined;
+    return previous;
+  }
   panel.addEventListener("toggle", () => {
     if (panel.open && !dialog.open) {
       open();
-    } else if (!panel.open && dialog.open) dialog.close();
+    } else if (!panel.open && dialog.open) {
+      const previous = closeStudy();
+      if (!previous.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+        previous.focus();
+      }
+    }
   });
   viewEntry.addEventListener("click", () => {
     opener = viewEntry;
@@ -493,24 +509,11 @@ export function bindRider({
   }
   get("save").addEventListener("click", () => { if (report?.status === "ready") void persist(report.configuration); });
   get("remove").addEventListener("click", () => void persist(null));
-  // The dialog's own close restores focus at once but fires "close" later; closing the palette in the
-  // same task keeps focus, palette and study consistent for the next action.
+  // Finish closing in this task. A deferred dialog close event could reach a reopened palette.
   get("close").addEventListener("click", () => {
-    dialog.close();
+    const previous = closeStudy();
     if (panel.open) panel.open = false;
-    if (!opener.disabled) opener.focus();
-  });
-  dialog.addEventListener("close", () => {
-    ticket++;
-    clearTimeout(timer);
-    clearPlayback();
-    if (panel.open) panel.open = false;
-    if (!opener.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
-      opener.focus();
-    }
-    opener = summary;
-    focusTorso = false;
-    panel.returnFocusTo = undefined;
+    if (!previous.disabled) previous.focus();
   });
   return {
     dialog, refresh,

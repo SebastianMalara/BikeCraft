@@ -10,6 +10,7 @@ import re
 import tempfile
 from typing import Annotated, Literal
 from pydantic import Field, ValidationError, field_validator, model_validator
+from .diagnostics import PublicInputError
 from .models import FrameSpec, StrictModel
 from .specifications import FieldEvidence, from_geometry
 from .importers import REQUIRED_GEOMETRY
@@ -103,12 +104,12 @@ def preset_root():
 
 
 def load_preset(identifier: str, *, root: Path | None = None):
-    if not re.fullmatch(r'[0-9a-f]{64}',identifier): raise ValueError('Preset ID must be a SHA-256 hex string')
+    if not re.fullmatch(r'[0-9a-f]{64}',identifier): raise PublicInputError('Preset ID must be a SHA-256 hex string')
     root=(root or preset_root()).resolve()
     path=root/(identifier+'.json')
     if path.is_symlink(): raise ValueError('Preset symlinks are not supported')
     try: payload=json.loads(path.read_text())
-    except FileNotFoundError as exc: raise ValueError(f'Preset not found: {identifier}') from exc
+    except FileNotFoundError as exc: raise PublicInputError('Preset not found') from exc
     preset=CSVImportPreset.model_validate(payload)
     if preset_id(preset)!=identifier: raise ValueError('Preset content does not match its ID')
     return preset

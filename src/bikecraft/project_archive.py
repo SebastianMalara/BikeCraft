@@ -18,7 +18,7 @@ MAX_PAGE = 50
 _REVISION = re.compile(r'[0-9a-f]{64}')
 
 
-class ArchiveNotFound(ValueError):
+class ArchiveNotFound(PublicInputError):
     pass
 
 

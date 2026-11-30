@@ -16,6 +16,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from . import cad_updates, tubing_cad
+from .diagnostics import PublicInputError
 from .geometry import add, norm, scale, sub
 from .solidcraft import backend_identity, decode_result
 
@@ -24,15 +25,19 @@ class InteriorSectionError(ValueError):
     """The bundle or the requested CAD section is unsupported or invalid."""
 
 
+class InteriorSectionInputError(InteriorSectionError, PublicInputError):
+    """A section selection that the caller can correct."""
+
+
 def _section_spec(plan, role, fraction):
     if role not in ('top_tube', 'down_tube', 'seat_tube'):
-        raise InteriorSectionError('Choose top_tube, down_tube or seat_tube')
+        raise InteriorSectionInputError('Choose top_tube, down_tube or seat_tube')
     if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not math.isfinite(fraction) or not .05 <= fraction <= .95:
-        raise InteriorSectionError('Section fraction must be between 0.05 and 0.95')
+        raise InteriorSectionInputError('Section fraction must be between 0.05 and 0.95')
     tube = (plan['geometry'].get('tubing') or {}).get(role)
     if (not tube or tubing_cad.round_taper_profile(tube) is None
             or role in plan.get('miter_cuts', {}) or role in plan.get('cable_port_cuts', {})):
-        raise InteriorSectionError('Requires an uncut straight tapered round custom tube')
+        raise InteriorSectionInputError('Requires an uncut straight tapered round custom tube')
     length = tube['path']['length_mm']
     station = length * fraction
     left,right = next((a,b) for a,b in zip(tube['stations'],tube['stations'][1:])
@@ -141,10 +146,8 @@ async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) ->
         except TimeoutError as exc:
             raise InteriorSectionError('CAD section verification timed out') from exc
         except ExceptionGroup as exc:
-            cause = exc
-            while isinstance(cause, ExceptionGroup) and cause.exceptions:
-                cause = cause.exceptions[0]
-            raise InteriorSectionError(f'CAD section verification failed: {cause}') from exc
+            # Station reports include the exception message. The backend can include paths or inputs.
+            raise InteriorSectionError('CAD section verification failed') from exc
     return {'body':body,'fraction':fraction,'station_mm':section['station_mm'],
             'center_mm':section['center_mm'],'native':native,'step':step,
             'source_manifest_sha256':source['manifest_sha256'], 'radial_wall_tolerance_mm':.002,
@@ -154,10 +157,10 @@ async def verify_tube_interior(bundle: Path, role: str, fraction: float = .5) ->
 async def verify_tube_interior_stations(bundle: Path, role: str, fractions: list[float]) -> dict:
     """Collect independent local section witnesses, never a global minimum."""
     if not isinstance(fractions, list) or not 1 <= len(fractions) <= 8:
-        raise InteriorSectionError('Choose between 1 and 8 section fractions')
+        raise InteriorSectionInputError('Choose between 1 and 8 section fractions')
     folder, source, _, _ = _preflight(bundle, role, fractions)
     if len(set(fractions)) != len(fractions):
-        raise InteriorSectionError('Section fractions must be distinct')
+        raise InteriorSectionInputError('Section fractions must be distinct')
     rows = []
     for fraction in fractions:
         try:

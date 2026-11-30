@@ -39,9 +39,9 @@ pub(crate) fn apply(
         .ok_or_else(|| CoreError::geometry("Catalog component has no published preset fields"))?;
     if !is_snapshot(snapshot)
         || ["id", "brand", "model", "variant"].iter().any(|key| {
-            !snapshot[key]
+            snapshot[key]
                 .as_str()
-                .is_some_and(|value| !value.trim().is_empty())
+                .is_none_or(|value| value.trim().is_empty())
         })
     {
         return fail("Invalid catalog component identity");

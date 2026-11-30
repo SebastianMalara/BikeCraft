@@ -12,6 +12,7 @@ import secrets
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 
 HEADER = b'BikeCraft share v1\n'
@@ -30,10 +31,10 @@ def _key_text(key: bytes) -> str:
 def _decode_key(text: str) -> bytes:
     cleaned = text.strip() if len(text) <= 64 else ''
     if not _KEY.fullmatch(cleaned):
-        raise ValueError('La chiave deve contenere 43 caratteri base64url.')
+        raise PublicInputError('La chiave deve contenere 43 caratteri base64url.')
     key = base64.urlsafe_b64decode(cleaned + '=')
     if _key_text(key) != cleaned:
-        raise ValueError('La chiave di condivisione non è valida.')
+        raise PublicInputError('La chiave di condivisione non è valida.')
     return key
 
 
@@ -41,13 +42,13 @@ def _project_bytes(document: dict) -> bytes:
     raw = json.dumps(document, ensure_ascii=False, separators=(',', ':'),
                      allow_nan=False).encode('utf-8')
     if len(raw) > MAX_PROJECT_BYTES:
-        raise ValueError('Il progetto supera il limite di 512 kB per la condivisione.')
+        raise PublicInputError('Il progetto supera il limite di 512 kB per la condivisione.')
     return raw
 
 
 def _normalize(document: dict) -> dict:
     if not isinstance(document, dict):
-        raise ValueError('Il progetto deve essere un oggetto JSON.')
+        raise PublicInputError('Il progetto deve essere un oggetto JSON.')
     return native_runtime.run('document.normalize', {'document': document})['document']
 
 
@@ -66,37 +67,37 @@ def open_share(raw: bytes, key: str) -> dict:
     data_offset = len(HEADER) + NONCE_BYTES
     if (not raw.startswith(HEADER)
             or not data_offset + TAG_BYTES < len(raw) <= MAX_SHARE_BYTES):
-        raise ValueError('Il file di condivisione non è valido o supera il limite.')
+        raise PublicInputError('Il file di condivisione non è valido o supera il limite.')
     decoded_key = _decode_key(key)
     try:
         payload = AESGCM(decoded_key).decrypt(raw[len(HEADER):data_offset],
                                               raw[data_offset:], HEADER)
     except InvalidTag as exc:
-        raise ValueError('Chiave errata o file di condivisione alterato.') from exc
+        raise PublicInputError('Chiave errata o file di condivisione alterato.') from exc
     try:
         document = json.loads(payload.decode('utf-8'))
     except (ValueError, RecursionError) as exc:
-        raise ValueError('Il contenuto autenticato non è un progetto JSON valido.') from exc
+        raise PublicInputError('Il contenuto autenticato non è un progetto JSON valido.') from exc
     try:
         return _normalize(document)
     except RecursionError as exc:
-        raise ValueError('Il contenuto autenticato non è un progetto JSON valido.') from exc
+        raise PublicInputError('Il contenuto autenticato non è un progetto JSON valido.') from exc
 
 
 def open_share_base64(encoded: str, key: str) -> dict:
     if len(encoded) > 4 * ((MAX_SHARE_BYTES + 2) // 3):
-        raise ValueError('Il file di condivisione supera il limite.')
+        raise PublicInputError('Il file di condivisione supera il limite.')
     try:
         raw = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise ValueError('Usa un file di condivisione codificato in Base64.') from exc
+        raise PublicInputError('Usa un file di condivisione codificato in Base64.') from exc
     return open_share(raw, key)
 
 
 def write_share(document: dict, destination: Path, key_file: Path) -> None:
     """Create two private files exclusively. Existing paths are never overwritten."""
     if destination.resolve() == key_file.resolve():
-        raise ValueError('Usa due percorsi distinti per il file e la chiave.')
+        raise PublicInputError('Usa due percorsi distinti per il file e la chiave.')
     envelope, key = export_share(document)
     with ExitStack() as cleanup:
         _write_exclusive(key_file, (key + '\n').encode('ascii'), cleanup)
