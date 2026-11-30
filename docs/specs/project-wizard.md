@@ -156,3 +156,48 @@ Il riepilogo espone il numero dei membri e la luce ruota-piano; la conferma
 mostra i membri nella vista del progetto. JSON e relativa riapertura conservano
 configurazione e attacchi. Il core respinge dichiarazioni salvate private dei
 membri generati. Restano geometrie nominali: non qualificano saldature o resistenza.
+
+### Road starter assembly
+
+In Studio the first step offers a choice between a frame and basic equipment when
+Road is selected. The equipped choice mounts the standard nominal fork and cockpit,
+saddle and seatpost, wheels and drivetrain using the same operations as the
+component panels. The review identifies the project content and whether it includes
+a rider profile. Braking and clearances need checking against the intended parts.
+No branded part is assigned.
+
+The optional v2 draft answer is `road_setup: "equipped"` or `"frame"` and applies
+to `use: "road"`. Studio selects equipped initially. Existing drafts and MCP
+callers that omit `road_setup` retain the frame default. The project is created
+only on confirmation.
+
+### Gravel and touring variants
+
+From an ordinary open project, use **Create a Gravel or touring variant** in
+the first Wizard step or in **Project and library**. Gravel initially proposes
+the tyre width and heights from the existing Gravel geometry preset. Deselect
+the option to keep the current tyres. The option requires matching rim bead
+seat diameters. Touring initially keeps the current tyres and offers separate
+choices for each missing mudguard and the rear rack using existing generic
+editor defaults. Existing mudguards and rack retain their settings.
+
+The review compares tyre dimensions, BB height, rear wheel gap in side view
+and nominal clearance estimates where the model provides them. It lists any
+tyre or whole-wheel preset links replaced by the generic tyre dimensions.
+Rim, hub and axle dimensions, declared frame geometry and the rest of the
+equipment are preserved. Ground readings and the drawn shape of implicit
+stays can depend on tyre dimensions. The review covers nominal envelopes and
+the real fork, brakes and mounts need their own checks.
+
+**Archive original and apply** first stores the source revision in the
+edition's private Project archive. A failure to archive leaves the current
+project open and allows a retry. The applied variant is one undoable edit.
+Use **Undo** to restore the prior document in Studio, or reopen or compare the
+archived revision later. The variant can be saved as its own JSON file.
+
+MCP `project_use_variant` and CLI `bikecraft core-run` with
+`project.use_variant` return the candidate, before-and-after values and
+replaced preset slots. Pass `document` and `options` for the core operation.
+The options are `target` (`gravel` or `touring`) and optional booleans
+`gravel_tires`, `front_fender`, `rear_fender`, `rear_rack`. Save the candidate
+to a separate file to keep both versions outside Studio.

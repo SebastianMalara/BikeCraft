@@ -300,6 +300,14 @@ const wizards = [
     { action: "update", answers: { posture: "endurance" }, move: "next" },
     { action: "confirm" },
   ]],
+  ["bike wizard: equipped road", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "road", road_setup: "equipped" }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", move: "next" },
+    { action: "confirm" },
+  ]],
   ["bike wizard: city with its original stays", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "city" }, move: "next" },

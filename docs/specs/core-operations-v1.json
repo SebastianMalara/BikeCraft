@@ -101,6 +101,17 @@
       "comparison": ["exact"]
     },
     {
+      "id": "project.use_variant",
+      "boundary": "core-target",
+      "required_payload_fields": ["document", "options"],
+      "result": "Independent variant document, before/after study readings and replaced preset slots.",
+      "fixtures": ["road.json"],
+      "independent_proof": "Compare the candidate frame and wheels with the source, then verify the three Touring parts against the existing equipment editor defaults.",
+      "proof_suite": "tests/test_use_variant.py",
+      "tests": ["test_gravel_variant_uses_preset_tires_and_keeps_structural_decisions", "test_touring_variant_uses_editor_defaults_and_retains_existing_accessories"],
+      "comparison": ["exact", "length_mm_absolute"]
+    },
+    {
       "id": "project.annotations",
       "boundary": "core-target",
       "required_payload_fields": ["document", "annotations"],

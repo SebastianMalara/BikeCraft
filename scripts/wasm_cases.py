@@ -60,6 +60,13 @@ def main():
     for model in ('road', 'gravel'):
         for op in ('frame.solve', 'frame.interfaces'):
             add(f'{model}-ground-{op}', op, {'document': documents[model], 'space':'ground'})
+    for label, options in [
+        ('gravel', {'target':'gravel', 'gravel_tires':True}),
+        ('touring', {'target':'touring', 'front_fender':True, 'rear_fender':True, 'rear_rack':True}),
+        ('keep', {'target':'touring'}),
+        ('invalid', {'target':'gravel', 'rear_rack':True}),
+    ]:
+        add(f'use-variant-{label}', 'project.use_variant', {'document':documents['road'], 'options':options})
     locked_albarda = json.loads((ROOT / 'tests/fixtures/historical/albarda-custom-assembly.json').read_text())
     locked_albarda['frame']['constraints'] = {'locked_fields':['reach']}
     for stack in (605, 607.4):
@@ -1807,6 +1814,9 @@ def main():
         elif case['request']['operation'] == 'import.bikegeocalc':
             if response['ok'] != (case['label'] != 'bikegeocalc-no-state'):
                 raise RuntimeError('Unexpected bikegeocalc import result: ' + str(response))
+        elif case['request']['operation'] == 'project.use_variant':
+            if response['ok'] != (case['label'] != 'use-variant-invalid'):
+                raise RuntimeError('Unexpected use variant result: ' + case['label'])
         elif case['request']['operation'] == 'component.catalog_apply':
             if response['ok'] != (case['label'] == 'catalog-component-stem-apply'):
                 raise RuntimeError('Unexpected component catalog result: ' + case['label'])

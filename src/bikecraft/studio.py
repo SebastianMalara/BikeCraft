@@ -96,6 +96,7 @@ ASSETS = {
     "/mass-support.js": ("mass-support.js", "text/javascript; charset=utf-8"),
     "/project-wizard.js": ("project-wizard.js", "text/javascript; charset=utf-8"),
     "/bike-wizard.js": ("bike-wizard.js", "text/javascript; charset=utf-8"),
+    "/use-variant.js": ("use-variant.js", "text/javascript; charset=utf-8"),
     "/front-cargo.js": ("front-cargo.js", "text/javascript; charset=utf-8"),
     "/longtail-wizard.js": ("longtail-wizard.js", "text/javascript; charset=utf-8"),
     "/station-launch.js": ("station-launch.js", "text/javascript; charset=utf-8"),

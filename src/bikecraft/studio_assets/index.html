@@ -2024,11 +2024,18 @@
       <h2 id="bike-wizard-title" data-l10n="bikeWizard.title">Wizard bici</h2>
       <ol id="bike-wizard-progress" class="wizard-progress" aria-label="Passaggi" data-l10n-aria-label="bikeWizard.progress"></ol>
       <p id="bike-wizard-step" class="wizard-step" tabindex="-1"></p>
+      <div id="bike-wizard-body">
       <p id="bike-wizard-intro" data-l10n="bikeWizard.intro">Il progetto aperto non cambia finché non confermi il riepilogo. Annulla chiude il wizard senza modifiche.</p>
       <section id="bike-wizard-use" hidden>
+        <button id="wizard-use-variant-entry" type="button" aria-haspopup="dialog" disabled data-l10n="useVariant.entry"></button>
+        <p data-l10n="bikeWizard.road.intro"></p>
         <fieldset>
           <legend data-l10n="bikeWizard.useLegend">Uso della bici</legend>
           <div id="bike-wizard-uses" class="wizard-choices"></div>
+        </fieldset>
+        <fieldset id="bike-wizard-road-setup" hidden>
+          <legend data-l10n="bikeWizard.road.legend"></legend>
+          <div id="bike-wizard-road-setups" class="wizard-choices wizard-inline"></div>
         </fieldset>
         <fieldset id="bike-wizard-minivelo" hidden>
           <legend data-l10n="bikeWizard.wheelLegend">Ruote del minivelo</legend>
@@ -2096,6 +2103,7 @@
       </section>
       <p id="bike-wizard-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <button id="bike-wizard-retry" type="button" hidden data-l10n="wizard.retry">Riprova</button>
+      </div>
       <div class="actions">
         <button id="bike-wizard-cancel" type="button" data-l10n="common.cancel">Annulla</button>
         <button id="bike-wizard-back" type="button" hidden data-l10n="wizard.back">Indietro</button>
@@ -2158,6 +2166,41 @@
         <button id="cancel-bikegeocalc" type="button" data-l10n="common.cancel">Annulla</button>
         <button id="preview-bikegeocalc" type="submit" data-l10n="import.check">Verifica importazione</button>
         <button id="accept-bikegeocalc" class="primary" type="button" hidden data-l10n="import.apply">Usa progetto importato</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="use-variant" aria-labelledby="use-variant-title" aria-describedby="use-variant-help">
+    <form>
+      <h2 id="use-variant-title" data-l10n="useVariant.entry" tabindex="-1"></h2>
+      <div class="use-variant-body">
+        <p id="use-variant-help" data-l10n="useVariant.help"></p>
+        <fieldset id="use-variant-target">
+          <legend data-l10n="bikeWizard.useLegend"></legend>
+          <label class="choice"><input name="target" type="radio" value="gravel" checked><span data-l10n="bikeWizard.use.gravel">Gravel</span></label>
+          <label class="choice"><input name="target" type="radio" value="touring"><span data-l10n="useVariant.touring"></span></label>
+        </fieldset>
+        <label class="choice"><input name="gravel_tires" type="checkbox"><span data-l10n="useVariant.gravelTires"></span></label>
+        <fieldset id="use-variant-touring" hidden disabled>
+          <legend data-l10n="useVariant.touringEquipment"></legend>
+          <label class="choice"><input name="front_fender" type="checkbox"><span data-l10n="fender.front"></span><small data-existing hidden data-l10n="useVariant.kept"></small></label>
+          <label class="choice"><input name="rear_fender" type="checkbox"><span data-l10n="fender.rear"></span><small data-existing hidden data-l10n="useVariant.kept"></small></label>
+          <label class="choice"><input name="rear_rack" type="checkbox"><span data-l10n="rack.title"></span><small data-existing hidden data-l10n="useVariant.kept"></small></label>
+        </fieldset>
+        <section id="use-variant-review" hidden>
+          <h3 id="use-variant-review-title" data-l10n="wizard.review" tabindex="-1"></h3>
+          <p data-l10n="useVariant.keep"></p>
+          <p id="use-variant-promote" hidden data-l10n="useVariant.promote"></p>
+          <dl id="use-variant-diff"></dl>
+          <p id="use-variant-replaced" hidden></p>
+          <p data-l10n="useVariant.limits"></p>
+          <p id="use-variant-unchanged" data-l10n="useVariant.unchanged" hidden></p>
+        </section>
+        <p id="use-variant-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
+      </div>
+      <div class="actions">
+        <button id="use-variant-cancel" type="button" data-l10n="common.cancel">Annulla</button>
+        <button id="use-variant-preview" type="submit" data-l10n="useVariant.preview"></button>
+        <button id="use-variant-apply" type="button" class="primary" data-l10n="useVariant.apply" disabled></button>
       </div>
     </form>
   </dialog>
@@ -3129,6 +3172,7 @@
     <div class="actions"><button id="share-close" type="button" data-l10n="common.close">Chiudi</button></div>
   </dialog>
   <button id="open-project-archive" type="button" disabled data-l10n="inspector.archive">Archivio progetti</button>
+  <button id="project-use-variant-entry" type="button" aria-haspopup="dialog" disabled data-l10n="useVariant.entry"></button>
   <dialog id="project-archive-dialog" aria-labelledby="archive-heading">
     <h2 id="archive-heading" data-l10n="inspector.archive">Archivio progetti</h2>
     <p data-l10n="archive.help">Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>

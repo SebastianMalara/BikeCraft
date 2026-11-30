@@ -12,6 +12,8 @@
 - Bent-stay catalog: apply six Dedacciai steel stays as documented shapes. Studio shows the developed length and labels rows with no published blank length as partial dimensions. The stay model supports bends in two planes.
 - Different stays per side (#136, #137): the chain and seat stay cards and the plan views offer **Different stays per side**. Off, every edit reaches both stays, mirrored; on, the drive and non-drive stays get their own section, bends, attachment points at the BB or seat cluster and at the dropout, and catalogue bent stay with its slide and cuts. Turning it off copies the selected side onto the other. A clearance table gives tyre, chainring and disc or caliper gaps for each side; the construction table adds the drive-side cuts and the developed length of each stay. Projects saved before open unchanged; projects whose stays already differ open with the option on.
 - Added opt-in Self-hosted multi-user Studio with a SQLite archive, named project sharing, personal rider profiles, account administration, personal MCP access, and fair CAD scheduling.
+- The Road wizard offers a frame or a generic starter assembly with fork and cockpit, saddle and drivetrain. The step, selected use and navigation stay visible while the options scroll.
+- Studio previews Gravel tyres and touring equipment on the open project. Apply archives the original and creates one undoable edit. Choose either mudguard or the rear rack while keeping existing equipment and frame dimensions.
 
 ## 1.3.2
 

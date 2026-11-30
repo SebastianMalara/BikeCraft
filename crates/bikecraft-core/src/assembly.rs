@@ -463,6 +463,161 @@ pub(crate) fn promote_document(document: &Value) -> CoreResult<Value> {
     Ok(json!(assembly))
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum VariantUse {
+    Gravel,
+    Touring,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VariantOptions {
+    target: VariantUse,
+    #[serde(default)]
+    gravel_tires: bool,
+    #[serde(default)]
+    front_fender: bool,
+    #[serde(default)]
+    rear_fender: bool,
+    #[serde(default)]
+    rear_rack: bool,
+}
+
+fn variant_readings(assembly: &Value, solved: &Value) -> CoreResult<Value> {
+    let geometry = &solved["geometry"];
+    let rear_clearance = [
+        &geometry["rear_triangle"]["clearance"]["rows"],
+        &geometry["proxy_seat_stays"]["clearance"]["rows"],
+    ]
+    .into_iter()
+    .filter_map(Value::as_array)
+    .flatten()
+    .filter(|row| row["target_id"] == "rear_tire")
+    .filter_map(|row| row["lower_mm"].as_f64())
+    .reduce(f64::min);
+    let tire = |side: &str| {
+        let w = &assembly["wheels"][side];
+        json!({"width_mm":w["tire_width_mm"],"height_mm":w["tire_height_mm"]})
+    };
+    let spec = frame_spec(&effective_geometry(assembly)?)?;
+    let wheel_gap = crate::rear_gap::measure(&spec);
+    Ok(json!({
+        "front_tire":tire("front"),"rear_tire":tire("rear"),
+        "bb_height_mm":solved["ground"]["bb_height_mm"],"rear_clearance_mm":rear_clearance,
+        "rear_wheel_gap_mm":wheel_gap["rear_wheel_gap_mm"],
+        "front_fender":assembly["fenders"]["front"].is_object(),
+        "rear_fender":assembly["fenders"]["rear"].is_object(),
+        "rear_rack":assembly["rack"].is_object(),
+        "front_fender_gap_mm":solved["fenders"]["sides"]["front"]["shell_clearance"]["minimum_mm"],
+        "rear_fender_gap_mm":solved["fenders"]["sides"]["rear"]["shell_clearance"]["minimum_mm"],
+        "rack_tire_gap_mm":solved["rack"]["clearance"]["tire"]["lower_mm"],
+        "rack_fender_gap_mm":solved["rack"]["clearance"]["fender"]["lower_mm"],
+    }))
+}
+
+/// Prepare an independent variant, retaining the structural frame and existing equipment.
+pub fn use_variant(document: &Value, options: &Value, resources: &Resources) -> CoreResult<Value> {
+    let options: VariantOptions = parse(options.clone())?;
+    let frame = document.get("frame").unwrap_or(document);
+    let geometry = &frame["geometry"];
+    if frame["special_frame"].is_object()
+        || ["longtail", "tandem_variant", "front_cargo"]
+            .iter()
+            .any(|key| !geometry[*key].is_null())
+    {
+        return Err(CoreError::validation(
+            "Use variants require an ordinary frame",
+        ));
+    }
+    if matches!(options.target, VariantUse::Gravel)
+        && (options.front_fender || options.rear_fender || options.rear_rack)
+    {
+        return Err(CoreError::validation(
+            "Choose Touring for mudguards and a rear rack",
+        ));
+    }
+    let original = promote_document(document)?;
+    let mut assembly = Assembly::parse(&original)?;
+    let mut replaced_presets = Vec::new();
+    if options.gravel_tires {
+        let gravel = projects::new("gravel", None, resources)?;
+        let spec = frame_spec(&gravel["geometry"])?;
+        let width = spec
+            .rear_tire_width
+            .expect("Gravel preset defines tire width");
+        let mut edits = Map::new();
+        for (side, wheel, bsd, height) in [
+            (
+                "front",
+                &assembly.wheels.front,
+                spec.front_bsd,
+                spec.front_tire_height,
+            ),
+            (
+                "rear",
+                &assembly.wheels.rear,
+                spec.rear_bsd,
+                spec.rear_tire_height,
+            ),
+        ] {
+            if wheel.rim_bsd_mm != bsd {
+                return Err(CoreError::new(
+                    "validation_error",
+                    "/payload/options/gravel_tires",
+                    "Gravel preset tires require matching rim diameters",
+                ));
+            }
+            if wheel.tire_height_mm != height || wheel.tire_width_mm != width {
+                edits.insert(
+                    side.into(),
+                    json!({
+                        "tire_height_mm":height,"tire_width_mm":width,
+                        "tire_label":"Generic assumed tire",
+                    }),
+                );
+                for slot in [format!("wheel_{side}"), format!("tire_{side}")] {
+                    if assembly.component_presets.remove(&slot).is_some() {
+                        replaced_presets.push(slot);
+                    }
+                }
+            }
+        }
+        assembly.wheels = assembly.wheels.apply(&edits)?;
+    }
+    let mut fenders = Map::new();
+    for (side, selected) in [
+        ("front", options.front_fender),
+        ("rear", options.rear_fender),
+    ] {
+        if selected && original["fenders"][side].is_null() {
+            fenders.insert(side.into(), json!({}));
+        }
+    }
+    if !fenders.is_empty() {
+        assembly.fenders =
+            crate::fenders::Fenders::apply(assembly.fenders.as_ref(), &Value::Object(fenders))?;
+    }
+    if options.rear_rack && assembly.rack.is_none() {
+        assembly.rack = Some(crate::rack::RearRack::default());
+    }
+    let candidate = json!(assembly);
+    let changed = candidate != original;
+    let before = solve(&original, resources)?;
+    let after = if changed {
+        solve(&candidate, resources)?
+    } else {
+        before.clone()
+    };
+    Ok(json!({
+        "document": if changed { &candidate } else { document },
+        "changed":changed,
+        "before":variant_readings(&original, &before)?,
+        "after":variant_readings(&candidate, &after)?,
+        "replaced_presets":replaced_presets,
+    }))
+}
+
 /// Canonical mounted dimensions at the selected pose for presentation adapters.
 pub fn effective_geometry(document: &Value) -> CoreResult<Value> {
     Ok(json!(Assembly::parse(document)?.posed_spec()?))
