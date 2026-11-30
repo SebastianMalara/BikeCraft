@@ -43,6 +43,16 @@ def test_catalog_validation_no_install():
     assert load_catalog() == before
 
 
+def test_component_sources_name_the_document_and_location():
+    catalog = load_catalog()
+    sources = {source['id']: source for source in catalog['sources']}
+    referenced_sources = {source_id for component in catalog['components'] for source_id in component['source_ids']}
+    for source_id in referenced_sources:
+        source = sources[source_id]
+        assert source['url'].startswith('https://'), source_id
+        assert source['title'].strip() and source['page_numbering'].strip(), source_id
+
+
 def test_dimension_filter_units_missing_and_conjunction():
     exact=DimensionFilter(name='clamp_diameter',unit='mm',minimum=31.8,maximum=31.8)
     assert {r['id'] for r in search(dimensions=[exact])} == {

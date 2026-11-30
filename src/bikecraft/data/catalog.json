@@ -23,19 +23,22 @@
       "id": "nordest-albarda3",
       "url": "https://nordestcycles.com/en/product/albarda-3-frame",
       "title": "Nordest Albarda 3 frame",
-      "reviewed_on": "2026-10-28"
+      "reviewed_on": "2026-10-28",
+      "page_numbering": "Web edition, unpaginated English Albarda 3 frame product page"
     },
     {
       "id": "nordest-albarda3-es",
       "url": "https://nordestcycles.com/producto/cuadro-albarda-3",
       "title": "Nordest Albarda 3, Spanish page",
-      "reviewed_on": "2026-10-28"
+      "reviewed_on": "2026-10-28",
+      "page_numbering": "Web edition, unpaginated Spanish Albarda 3 frame product page"
     },
     {
       "id": "seido-mgv410",
       "url": "https://www.seido-components.com/products/mgv-fork",
       "title": "SEIDO MGV 410 fork",
-      "reviewed_on": "2026-11-09"
+      "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated MGV fork product page"
     },
     {
       "id": "seido-mgv410-manual",
@@ -51,7 +54,8 @@
       "id": "ritchey-beacon",
       "url": "https://ritcheylogic.com/bike/handlebars/comp-beacon-handlebar",
       "title": "Ritchey Comp Beacon handlebar",
-      "reviewed_on": "2026-10-28"
+      "reviewed_on": "2026-10-28",
+      "page_numbering": "Web edition, unpaginated Comp Beacon product specifications"
     },
     {
       "id": "ritchey-beacon-drawing",
@@ -76,31 +80,36 @@
       "id": "bfs-jbypm3019",
       "url": "https://www.bikefabsupply.com/yokes-mtbgravel/p/jbypm3019-plate-yoke-kit-mtb-29x26275x28-tire-for-19mm-stays-any-bb-shell",
       "title": "Bicycle Fabrication Supply JBYPM3019 plate yoke kit",
-      "reviewed_on": "2026-11-09"
+      "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated JBYPM3019 kit product page"
     },
     {
       "id": "firsthand-paragon-t47-steel-2in",
       "url": "https://firsthand.bike/collections/paragon-machine-works/products/bb-shell-steel-t47-2-od-108mm",
       "title": "Firsthand Framebuilding specifications for Paragon 4130 T47 shells",
-      "reviewed_on": "2026-11-09"
+      "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated T47 2-inch steel shell product specifications"
     },
     {
       "id": "paragon-dr0079",
       "url": "https://paragonmachineworks.com/files/public-docs/DR0079.pdf",
       "title": "Paragon DR0079 drawing",
       "reviewed_on": "2026-10-28",
+      "page_numbering": "Archival drawing, December 2024, sheet 1 of 1",
       "redistribution": "Drawing requires permission for reproduction; linked, not bundled"
     },
     {
       "id": "firsthand-paragon-dr0079",
       "url": "https://firsthand.bike/products/dropout-titanium-sram-udh-flat-mount-140-160-integrated-eccentric",
       "title": "Firsthand Framebuilding product specifications for Paragon DR0079",
-      "reviewed_on": "2026-11-09"
+      "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated DR0079 product specifications"
     },
     {
       "id": "openframe-v02-7d0f914",
       "title": "OpenFrame v0.2 experimental frame assembly, pinned source",
       "reviewed_on": "2026-11-08",
+      "page_numbering": "OpenFrame v0.2 at 7d0f914, standalone frame-only STEP file",
       "url": "https://github.com/openframe-cc/openframe-v0.2-experimental/blob/7d0f91432d3b644b24582dff4d7fd32deeaab03f/Openframe_frame_only_V0.2.stp",
       "sha256": "2ec9e2431340821f25cb0f1d8054638dfea440fbd430263e8b240e6e0fc56cc8",
       "filename": "Openframe_frame_only_V0.2.stp",
@@ -110,6 +119,7 @@
       "id": "openframe-v02-mit",
       "title": "OpenFrame v0.2 experimental repository MIT license",
       "reviewed_on": "2026-11-08",
+      "page_numbering": "OpenFrame v0.2 at 7d0f914, repository LICENSE file",
       "url": "https://github.com/openframe-cc/openframe-v0.2-experimental/blob/7d0f91432d3b644b24582dff4d7fd32deeaab03f/LICENSE",
       "sha256": "30f68063db64f7ef5b550c9b29c52a74e4680e28945c2e97d7f4853841507a07",
       "filename": "LICENSE",
@@ -119,6 +129,7 @@
       "id": "shimano-fc-rx820-2-product",
       "title": "Shimano GRX FC-RX820-2 product specifications",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated FC-RX820-2 product specifications",
       "url": "https://bike.shimano.com/en-AU/products/components/pdp.P-FC-RX820-2.html",
       "redistribution": "Manufacturer product information cited by link; no source page or CAD bundled"
     },
@@ -136,6 +147,7 @@
       "id": "shimano-rt-6b750",
       "title": "Shimano RT-6B750 disc brake rotor product page",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated RT-6B750 product specifications",
       "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-6B750.html",
       "redistribution": "Product information cited by link; no CAD or source page bundled"
     },
@@ -143,6 +155,7 @@
       "id": "shimano-rt-cl750",
       "title": "Shimano RT-CL750 disc brake rotor product page",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated RT-CL750 product specifications",
       "url": "https://bike.shimano.com/en-NA/products/components/pdp.P-RT-CL750.html",
       "redistribution": "Product information cited by link; no CAD or source page bundled"
     },
@@ -150,6 +163,7 @@
       "id": "shimano-road-caliper-specs",
       "title": "Shimano Brake (Caliper Brake) specifications, ROAD",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, ROAD caliper brake specification table",
       "url": "https://productinfo.shimano.com/index.html/spec/road-brake-caliper-brake",
       "redistribution": "Product information cited by link; no CAD or source page bundled"
     },
@@ -197,30 +211,35 @@
       "id": "cane-creek-hellbender-70",
       "title": "Cane Creek Hellbender 70 product variants and specifications",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated Hellbender 70 product specifications",
       "url": "https://www.canecreek.com/products/hellbender-70"
     },
     {
       "id": "cane-creek-ec44-40-bore",
       "title": "Cane Creek support: EC44/40 insertion bore depth",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, EC44/40 insertion bore depth in the support article",
       "url": "https://support.canecreek.com/support/solutions/articles/62000202393-do-you-make-an-adapter-that-will-allow-me-to-use-a-tapered-fork-on-my-bike-"
     },
     {
       "id": "sram-force-1-wide-d2-product",
       "title": "SRAM Force 1 Wide FC-FRC-1W-D2 product specifications",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated FC-FRC-1W-D2 product specifications",
       "url": "https://www.sram.com/en/sram/models/fc-frc-1w-d2"
     },
     {
       "id": "sram-force-1-wide-d2-service",
       "title": "SRAM Force 1 Wide FC-FRC-1W-D2 service specifications",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated FC-FRC-1W-D2 service specifications",
       "url": "https://www.sram.com/en/service/models/fc-frc-1w-d2"
     },
     {
       "id": "sram-red-e1-product",
       "title": "SRAM RED FC-RED-E1 product specifications",
       "reviewed_on": "2026-11-09",
+      "page_numbering": "Web edition, unpaginated FC-RED-E1 product specifications",
       "url": "https://www.sram.com/en/sram/models/fc-red-e1"
     },
     {
