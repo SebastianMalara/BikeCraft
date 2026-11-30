@@ -49,6 +49,7 @@ import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
 import {bindDrawingOverlays} from "./drawing-overlays.js";
 import {bindTubeInspector} from "./tube-inspector.js";
+import {bindTubeCatalogPicker} from "./tube-catalog-picker.js";
 import {bindStandardDimensions} from "./standard-dimensions.js";
 import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
@@ -242,6 +243,7 @@ const displayedGeometryValues = new Map();
 const lockButtons = new Map();
 const modeSelectors = new Map();
 const tubeFields = new Set(["top_tube", "down_tube"]);
+const tubePickers = new Map();
 const wheelDriven = new Set(["front_bsd", "rear_bsd", "front_tire_height", "rear_tire_height", "rear_tire_width"]);
 const frameLockExceptions = new Set([...wheelDriven, "fork_length", "fork_offset", "lower_headset_stack"]);
 
@@ -2918,6 +2920,7 @@ const rearGapReasons = new Map([
 
 function geometryErrorMessage(error) {
   const message = error.message;
+  if (message === "Tube stock is too short for this cut") return text("tube.stockError");
   const groundFailure = /^(?:Cannot satisfy ground dimension|Ground dimension) (\w+)/.exec(message);
   const coupledFailure = /^Cannot satisfy ground dimensions with the active driving mode or locks: (.+)$/.exec(message);
   const fields = coupledFailure?.[1].split(", ") ?? (groundFailure ? [groundFailure[1]] : []);
@@ -3100,16 +3103,7 @@ for (const [group, entries] of groups) {
       field.append(control);
     }
     if (tubeFields.has(key)) {
-      const link = document.createElement("a");
-      link.id = control.id + "-source";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      const citation = document.createElement("small");
-      citation.hidden = true;
-      citation.append(link);
-      field.append(citation);
-      control.setAttribute("aria-describedby", link.id);
-      control.addEventListener("input", () => syncTubeSource(control));
+      tubePickers.set(key, bindTubeCatalogPicker(field, label, control));
     }
     if (key === "head_upper_od") {
       field.classList.add("wide");
@@ -3366,7 +3360,8 @@ function syncTubeInspector(reset = false) {
     }));
   } else {
     const code = lastResult?.effective_geometry[role]?.code;
-    bindMessage(profile, role === "seat_tube" ? "tube.profileSeat" : code ? "tube.profileWithCode" : "tube.profileCatalogue", {code});
+    bindMessage(profile, role === "seat_tube" ? "tube.profileSeat" : code ? "tube.profileWithCode" : "tube.profileCatalogue",
+      () => ({code: tubePickers.get(role)?.profileLabel(code) ?? code}));
   }
   const envelope = $("#tube-envelope-status");
   envelope.hidden = !resolved?.continuous_envelope;
@@ -3953,9 +3948,12 @@ function syncGeometry(spec, wheels) {
       || (key === "seat_stay_drop" && (spec.topology?.omit_seat_tube || documentState?.special_frame));
     field.hidden = customized || missingComponent;
     if (input.type !== "number") {
-      input.value = tubeFields.has(key) ? spec[key].code : spec[key];
-      if (tubeFields.has(key)) syncTubeSource(input);
-      input.disabled = locked || customized;
+      const disabled = locked || customized;
+      if (tubeFields.has(key)) tubePickers.get(key).sync(spec[key].code, disabled);
+      else {
+        input.value = spec[key];
+        input.disabled = disabled;
+      }
       continue;
     }
     const unavailable = missingComponent || (key === rearGapKey && !gapAvailable)
@@ -4696,6 +4694,7 @@ $("#restore-geometry").addEventListener("click", () => {
 });
 $("#geometry").addEventListener("submit", (event) => event.preventDefault());
 function onFieldInput(event) {
+  if (event.target.closest(".tube-catalog-filters")) return;
   if (event.target === seatingPositionMode || event.target.closest(".drive-place, #plan-chainline, #rider-dialog, #rider-profile, #rider-mass, #mass-panel, #tube-profiles, #rear-triangle-selection, #boss-access, #seating-independent-details")) return;
   if (event.target === handlebarType) syncHandlebarKind(true);
   if (event.target === forkType) syncForkType();
@@ -5894,16 +5893,6 @@ const drawingHandles = bindDrawingHandles({
   status, label:fieldLabel,
 });
 
-function syncTubeSource(control) {
-  const option = control.selectedOptions[0];
-  const link = document.getElementById(control.id + "-source");
-  link.parentElement.hidden = !option?.dataset.sourceUrl;
-  if (option?.dataset.sourceUrl) {
-    link.href = option.dataset.sourceUrl;
-    bindMessage(link, "catalog.sourcePage", {source:option.dataset.sourceTitle, page:option.dataset.sourcePage});
-  }
-}
-
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
     const option = new Option(preset.label, preset.id);
@@ -5916,18 +5905,8 @@ function loadProjectOptions(bootstrap) {
     newPreset.add(option);
     bcadPreset.add(importOption);
   }
-  const sources = new Map((bootstrap.catalog_references?.sources ?? []).map(source => [source.id, source]));
-  for (const field of tubeFields) {
-    for (const tube of bootstrap.tubes) {
-      const option = new Option(tube.code + " · " + tube.family + " · Ø" + tube.od, tube.code);
-      const source = sources.get(tube.source_id);
-      if (source?.url?.startsWith("https://")) {
-        const url = new URL(source.url);
-        url.hash = "page=" + tube.source_page;
-        Object.assign(option.dataset, {sourceTitle:source.title, sourceUrl:url.href, sourcePage:tube.source_page});
-      }
-      inputs.get(field).add(option);
-    }
+  for (const picker of tubePickers.values()) {
+    picker.load(bootstrap.tubes, bootstrap.tube_sources ?? bootstrap.catalog_references?.sources ?? []);
   }
 }
 

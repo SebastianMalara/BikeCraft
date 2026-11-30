@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Studio filters straight tube stock by supplier, series and code. It adds nominal design sizes, Reynolds and more Dedacciai profiles, with catalogue pages and archive status for branded entries.
+
 ## 1.2.0
 
 - Le mezzerie tratto-punto seguono i tubi del telaio e della forcella. Parti visibili consente di spegnerle nel disegno e nelle tavole esportate.

@@ -144,6 +144,7 @@ ASSETS = {
     "/compact-part-card.js": ("compact-part-card.js", "text/javascript; charset=utf-8"),
     "/side-dimensions.js": ("side-dimensions.js", "text/javascript; charset=utf-8"),
     "/tube-inspector.js": ("tube-inspector.js", "text/javascript; charset=utf-8"),
+    "/tube-catalog-picker.js": ("tube-catalog-picker.js", "text/javascript; charset=utf-8"),
     "/direct-edit-messages.js": ("direct-edit-messages.js", "text/javascript; charset=utf-8"),
     "/direct-edit.css": ("direct-edit.css", "text/css; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -309,6 +310,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     freecad_lock = threading.Lock()
     step_lock = threading.Lock()
     catalog = load_catalog()
+    tube_source_ids = {tube["source_id"] for tube in catalog["tubes"]}
+    tube_sources = [source for source in catalog["sources"] if source["id"] in tube_source_ids]
     resources_json = json.dumps({"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False)
     resource_metadata = {
         "core": {"contract_version": native_runtime.CONTRACT_VERSION,
@@ -435,6 +438,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             elif self.path == "/api/project":
                 try:
                     self.reply(200, {"token": token, "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
+                                     "tube_sources": tube_sources,
                                      "catalog_references": {"components": catalog["components"], "sources": [
                                          {"id": source["id"], "title": source["title"], "url": source.get("url")}
                                          for source in catalog["sources"]]},

@@ -46,6 +46,14 @@ La barra sopra il disegno contiene 18 icone con nome accessibile suddivise in qu
 
 **Topologia e telai speciali** illustra il documento attivo. **Tubi e costruzione** collega le quote di ciascuna stazione al profilo selezionato. Le due schede **Foderi** selezionano il lato prima di aprire l’editor del carro o del ponticello. Cambiare scheda conserva le modifiche in corso.
 
+In **Tubes and construction**, each frame stock picker opens on the assigned
+tube's supplier and series. The supplier, series, and filter narrow the available
+tubes while keeping the current selection visible. Choosing a code or generic size
+uses the existing project edit and stock-length recovery. A source link and edition
+status follow the active choice. The two pickers retain independent filters during
+panel disclosure and ordinary geometry edits. Native selects and the labelled
+search field are reachable in order by keyboard.
+
 **Borracce e accessori** apre gli editor dal disegno principale e dai richiami dello schema. Nella scheda **Masse e carichi** le lettere portano ai risultati di massa complessiva e reazione sulle due ruote. Il valore si aggiorna conservando il focus. **Ciclista** collega profilo corporeo e scarpe ai campi, incluso il riferimento punta o tallone scelto. **Progetto e libreria** raccoglie le operazioni sul documento. Tutte e quattro le schede si aprono anche da Vai a un’attività.
 
 - **Indipendenza.** I launcher sono `summary` di `details` indipendenti. Aprire una scheda conserva quote, posizione e scroll delle altre. L’icona di una scheda aperta la porta davanti. ×, il toggle dell’intestazione ed Esc dalla scheda la chiudono. Le finestre sul desktop si aprono al centro e si sfalsano per esporre le intestazioni di quelle sotto. Il riquadro del disegno mantiene dimensioni e inquadratura.

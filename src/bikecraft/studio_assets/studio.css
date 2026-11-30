@@ -131,6 +131,11 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .input-grid label { font-size: 12px; display: grid; gap: 4px; min-width: 0; }
 .input-grid .wide { grid-column: 1 / -1; }
 .geometry-field { min-width: 0; display: flex; flex-direction: column; justify-content: end; gap: 4px; }
+.tube-catalog-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+.tube-catalog-filters label:last-child { grid-column: 1 / -1; }
+.tube-catalog-filters :is(input, select), .geometry-field:has(> .tube-catalog-filters) > select { min-width: 0; width: 100%; }
+.geometry-field:has(> .tube-catalog-filters) > small { overflow-wrap: anywhere; }
+.geometry-field:has(> .tube-catalog-filters) > small > span { display: block; }
 .geometry-field .dimension-hint { margin: 0 0 4px; font-size: 12px; }
 .dimension-control { display: flex; align-items: stretch; gap: 3px; }
 .dimension-control input { min-width: 0; }

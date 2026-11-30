@@ -275,10 +275,12 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
     resources_json = json.dumps(
         {"tubes": catalog["tubes"]}, separators=(",", ":"), allow_nan=False,
     )
+    tube_source_ids = {tube["source_id"] for tube in catalog["tubes"]}
     bootstrap = {
         "token": STATIC_TOKEN,
         "shared_archive_enabled": False,
         "tubes": catalog["tubes"],
+        "tube_sources": [source for source in catalog["sources"] if source["id"] in tube_source_ids],
         "catalog_references": {
             "components": catalog.get("components", []),
             "sources": [
