@@ -163,13 +163,13 @@ def _native_resolve(operation, document, **options):
 
 def compile_frame(spec: FrameSpec, *, document: SpecDocument | None = None, miter_joints=None):
     if spec.topology and spec.topology.omit_seat_tube:
-        raise ValueError('Seat-tube-less topology is supported only by frame.connectivity and project.connectivity')
+        raise PublicInputError('Seat-tube-less topology is supported only by frame.connectivity and project.connectivity')
     document = document or from_geometry(spec, origin_format='legacy_v0.1')
     if document.geometry != spec:
-        raise ValueError('Document geometry does not match the requested build')
-    if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
+        raise PublicInputError('Document geometry does not match the requested build')
+    if document.geometry != spec: raise PublicInputError('Document geometry does not match the requested build')
     if document.special_frame is not None:
-        raise ValueError('Use the applied special frame family study CAD exporter')
+        raise PublicInputError('Use the applied special frame family study CAD exporter')
     raw = document.model_dump(mode='json')
     response, binary_sha256 = _native_resolve('frame.solve', raw, space='ground')
     plan = _compile_frame(spec, response['result'], response, binary_sha256, look=raw.get('appearance'))
@@ -567,7 +567,7 @@ def output_root():
 
 async def build_frame(spec: FrameSpec, *, root: Path | None = None, document: SpecDocument | None = None, source_bundle: Path | None = None, miter_joints=None):
     document=document or from_geometry(spec,origin_format='legacy_v0.1')
-    if document.geometry != spec: raise ValueError('Document geometry does not match the requested build')
+    if document.geometry != spec: raise PublicInputError('Document geometry does not match the requested build')
     return await build_plan(spec, compile_frame(spec, document=document, miter_joints=miter_joints), document, root=root, source_bundle=source_bundle)
 
 

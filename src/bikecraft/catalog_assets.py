@@ -9,6 +9,7 @@ from importlib.resources import files
 from .asset_verification import verify_asset_bytes
 from .catalog import load_catalog
 from .catalog_schema import Component
+from .diagnostics import PublicInputError
 
 
 _BUNDLED = {
@@ -23,7 +24,7 @@ _BUNDLED = {
 
 def _reviewed(component_id):
     if type(component_id) is not str or component_id not in _BUNDLED:
-        raise ValueError('Unknown bundled asset component ID')
+        raise PublicInputError('Unknown bundled asset component ID')
     review = _BUNDLED[component_id]
     matches = [item for item in load_catalog()['components'] if item['id'] == component_id]
     if len(matches) != 1:

@@ -61,6 +61,7 @@ async def test_expected_rejections_give_recovery_without_echoing_inputs(tmp_path
                    'BIKECRAFT_PRESET_DIR': str(tmp_path / 'presets')}
     server = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=environment)
     private = 'dummy-private-validation-value'
+    road = json.loads(Path('tests/fixtures/core_contract/v1/road.json').read_text())
     cases = [
         ('project_archive_get', {'revision': 'a' * 64}, 'Revisione non trovata'),
         ('build_job_status', {'job_id': private}, 'Job non trovato'),
@@ -73,6 +74,14 @@ async def test_expected_rejections_give_recovery_without_echoing_inputs(tmp_path
         ('catalog_source_verify', {'source_id': private, 'content_base64': 'QQ=='}, 'Unknown catalog source'),
         ('component_asset_verify', {'content_base64': private, 'metadata': {}}, 'must be valid base64'),
         ('frame_miter', {'document': {}, 'joint': 'top_head', 'paper': 'a4'}, 'Paper size applies only to PDF'),
+        ('project_task_change_stem', {'document': road, 'parameters': {'length_mm': 90}, 'context': {}},
+         'Mount a front end before changing the stem'),
+        ('project_task_mount_catalog_reference', {'document': road, 'component_id': private},
+         'Unknown bundled asset component ID'),
+        ('brake_boss_spacing_check', {'spacing_mm': 0, 'evidence': private}, 'spacing_mm must be positive'),
+        ('frame_plan', {'spec': road['geometry'], 'miter_joints': ['top_head', 'top_head']}, 'senza duplicati'),
+        ('tube_interior_check_stations', {'bundle': private, 'role': 'top_tube', 'fractions': []},
+         'Choose between 1 and 8 section fractions'),
     ]
     log_path = tmp_path / 'mcp.log'
     with log_path.open('w') as log:

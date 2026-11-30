@@ -13,6 +13,7 @@ from uuid import uuid4
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from .diagnostics import PublicInputError
 from .assembly import AssemblyDocument, load_project
 from .catalog_schema import AssetDatum
 from .project_tasks import AccessoryCorridorCheck, AccessoryFastenerCheck, SuppliedStep, YokeImport, _measure_supplied_step, _normalize
@@ -362,7 +363,7 @@ async def mount_catalog_reference(document: dict, component_id: str, target: Ref
     component, content = load_bundled_asset(component_id)
     if (target != 'rear_axle_left' or component['kind'] != 'dropout'
             or component.get('interfaces', {}).get('study_reference_target') != target):
-        raise ValueError('The reviewed component is unavailable for this reference target.')
+        raise PublicInputError('The reviewed component is unavailable for this reference target.')
     license_bytes = load_bundled_asset_license(component_id)
     project = load_project(_normalize(document))
     executable = os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI') or shutil.which('solidcraft-cli')
@@ -424,7 +425,7 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
     original = _normalize(document)
     measurement = await _measure_supplied_step(parameters, data, 'yoke')
     if measurement['status'] != 'passed':
-        raise ValueError('The supplied yoke dimensions exceed the declared tolerance.')
+        raise PublicInputError('The supplied yoke dimensions exceed the declared tolerance.')
     request = PlacementRequest(source=_declared_datum(parameters.metadata.datum, 'supplied_yoke'),
                                target=_declared_datum(target, 'frame_target'))
     placement = native_runtime.run('component.place', {'request': request.model_dump(mode='json')})
@@ -439,21 +440,21 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
             or check_crank_sweep or check_chainstay_crank_sweep):
         if not isinstance(project, AssemblyDocument):
             if chainring_id is not None:
-                raise ValueError('A chainring envelope requires an assembly.')
+                raise PublicInputError('A chainring envelope requires an assembly.')
             if check_rear_tire:
-                raise ValueError('A rear tire clearance check requires an assembly.')
-            raise ValueError('A crank arm clearance check requires an assembly.')
+                raise PublicInputError('A rear tire clearance check requires an assembly.')
+            raise PublicInputError('A crank arm clearance check requires an assembly.')
         solved = native_runtime.run('assembly.solve', {'document': original, 'space': 'ground'})
         if check_rear_tire:
             rear = solved['wheels']['rear']
             rear_tire = {field: rear[field] for field in ('id', 'center_mm', 'axis', 'parameters')}
             rear_tire['profile'] = rear['profiles']['tire']
         if check_chainstay_crank_sweep and not solved['geometry'].get('rear_triangle'):
-            raise ValueError('A chainstay crank sweep requires an explicit rear triangle.')
+            raise PublicInputError('A chainstay crank sweep requires an explicit rear triangle.')
         if check_crank_arms or check_crank_sweep or check_chainstay_crank_sweep:
             drivetrain = solved.get('drivetrain')
             if not drivetrain:
-                raise ValueError('A crank arm clearance check requires an installed drivetrain.')
+                raise PublicInputError('A crank arm clearance check requires an installed drivetrain.')
             arms = {item['id']: item for item in drivetrain['primitives'] if item['kind'] == 'oriented_box'}
             sides = {side: arms['crank_' + side] for side in ('left', 'right')}
             if check_crank_arms:
@@ -469,7 +470,7 @@ async def mount_supplied_yoke(document: dict, parameters: YokeImport,
         matches = [item for item in envelopes if item.get('id') == chainring_id
                    and chainring_id.startswith('chainring_') and item.get('kind') == 'axial_cylinder']
         if len(matches) != 1:
-            raise ValueError('The requested chainring has no declared outer envelope.')
+            raise PublicInputError('The requested chainring has no declared outer envelope.')
         chainring = matches[0]
     return await _publish_supplied_reference(
         project, data, 'yoke', measurement, placement, target, matrix,
@@ -485,13 +486,13 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
                                    fastener_check: AccessoryFastenerCheck | None = None) -> dict:
     """Place a dimension-checked, user-supplied cage or adapter in a CAD study."""
     if kind not in ('cage', 'adapter'):
-        raise ValueError('An accessory STEP kind must be cage or adapter.')
+        raise PublicInputError('An accessory STEP kind must be cage or adapter.')
     if corridor_check is not None and capsule_check is not None:
-        raise ValueError('Choose either the cylindrical or capsule approach check.')
+        raise PublicInputError('Choose either the cylindrical or capsule approach check.')
     tool_check = corridor_check or capsule_check
     if (tool_check is not None and fastener_check is not None
             and (tool_check.mount_id, tool_check.boss_index) != (fastener_check.mount_id, fastener_check.boss_index)):
-        raise ValueError('Tool and fastener checks must target the same boss.')
+        raise PublicInputError('Tool and fastener checks must target the same boss.')
     original = _normalize(document)
     chosen = tool_check or fastener_check
     corridor = None
@@ -504,18 +505,18 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
         matches = [row for row in report['rows'] if row['mount_id'] == chosen.mount_id
                    and row['boss_index'] == chosen.boss_index]
         if len(matches) != 1:
-            raise ValueError('The requested boss must exist exactly once in the saved project.')
+            raise PublicInputError('The requested boss must exist exactly once in the saved project.')
         row = matches[0]
         capsule = row['corridor']
         start, end, direction = capsule.get('start_mm'), capsule.get('end_mm'), row.get('insertion_direction')
         if any(not isinstance(v, (list, tuple)) or len(v) != 3 or
                any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in v)
                for v in (start, end, direction)):
-            raise ValueError('The requested boss has no valid resolved approach pose.')
+            raise PublicInputError('The requested boss has no valid resolved approach pose.')
         length = math.dist(start, end)
         if (not math.isfinite(length) or length <= 0 or
             any(not math.isclose(direction[i], (start[i]-end[i])/length, abs_tol=1e-8, rel_tol=0) for i in range(3))):
-            raise ValueError('The requested boss has no valid resolved approach pose.')
+            raise PublicInputError('The requested boss has no valid resolved approach pose.')
         corridor = {'mount_id':row['mount_id'], 'boss_index':row['boss_index'],
                     'insertion_direction':row['insertion_direction'],
                     'cylinder':{'start_mm':start, 'axis':[(b-a)/length for a,b in zip(start,end,strict=True)],
@@ -528,7 +529,7 @@ async def mount_supplied_accessory(document: dict, kind: AccessoryKind, paramete
                         'seated_cylinders':_fastener_cylinders(fastener_check, start, axis)}
     measurement = await _measure_supplied_step(parameters, data, 'supplied accessory')
     if measurement['status'] != 'passed':
-        raise ValueError('The supplied accessory dimensions exceed the declared tolerance.')
+        raise PublicInputError('The supplied accessory dimensions exceed the declared tolerance.')
     request = PlacementRequest(source=_declared_datum(parameters.metadata.datum, f'supplied_{kind}'),
                                target=_declared_datum(target, 'frame_target'))
     placement = native_runtime.run('component.place', {'request': request.model_dump(mode='json')})

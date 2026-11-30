@@ -2,6 +2,7 @@
 import math
 from typing import get_args
 
+from .diagnostics import PublicInputError
 from . import native_runtime, rear_triangle_cad, tubing_cad
 from .core_contract import MiterCadJoint
 from .geometry import add, cross, norm, radial_axis, scale, sub, unit
@@ -18,9 +19,9 @@ def selection(value):
     if (not isinstance(value, (list, tuple))
             or any(not isinstance(joint, str) or joint not in JOINTS for joint in value)
             or len(set(value)) != len(value)):
-        raise ValueError('Seleziona giunzioni di sgolatura valide, senza duplicati.')
+        raise PublicInputError('Seleziona giunzioni di sgolatura valide, senza duplicati.')
     if 'down_bb' in value and 'down_bb_seat' in value:
-        raise ValueError('Scegli una sola sgolatura per l’estremità inferiore dell’obliquo.')
+        raise PublicInputError('Scegli una sola sgolatura per l’estremità inferiore dell’obliquo.')
     return [joint for joint in JOINTS if joint in value]
 
 

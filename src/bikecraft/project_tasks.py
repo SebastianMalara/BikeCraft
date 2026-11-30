@@ -13,6 +13,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from pydantic import Field, StrictFloat, StrictInt, StringConstraints
 
+from .diagnostics import PublicInputError
 from . import native_runtime
 from .asset_verification import verify_asset_bytes
 from .catalog_schema import AssetProvenance
@@ -75,13 +76,13 @@ def _normalize(document):
 
 def _assembly(document):
     if 'assembly_version' not in document:
-        raise ValueError('This task requires an existing assembly.')
+        raise PublicInputError('This task requires an existing assembly.')
     return native_runtime.run('assembly.solve', {'document': document})
 
 
 def _stem(document, change):
     if not document.get('front_end'):
-        raise ValueError('Mount a front end before changing the stem.')
+        raise PublicInputError('Mount a front end before changing the stem.')
     current = _assembly(document)['front_end']['datums']
     changes = {'stem_length_mm': change.length_mm}
     if change.angle_deg is not None:
@@ -119,7 +120,7 @@ def _cage(document, check):
     mount = next((m for m in (assembly.get('accessories') or {}).get('mounts', [])
                   if m['id'] == check.mount_id), None)
     if mount is None:
-        raise ValueError('The project does not contain that accessory mount.')
+        raise PublicInputError('The project does not contain that accessory mount.')
     result = mount['equipment_status']
     return document, {
         'status': {'aligned': 'passed', 'incompatible': 'failed',
@@ -156,13 +157,13 @@ async def _measure_supplied_step(request: SuppliedStep, data: bytes, label: str)
     measured = await _measure_step(data)
     bodies = measured['bodies']
     if len(bodies) != 1 or bodies[0]['closed'] is not True:
-        raise ValueError(f'A {label} import requires one closed STEP solid.')
+        raise PublicInputError(f'A {label} import requires one closed STEP solid.')
     body = bodies[0]
     volume = body['volume_mm3']
     box = body['bbox']
     size = [hi - lo for lo, hi in zip(box['min'], box['max'])]
     if not (len(size) == 3 and all(math.isfinite(x) and x > 0 for x in [volume, *size])):
-        raise ValueError('The imported STEP has no measurable solid volume or extent.')
+        raise PublicInputError('The imported STEP has no measurable solid volume or extent.')
     error = max(abs(a-b) for a, b in zip(size, request.expected_size_mm))
     return {
         'status': 'passed' if error <= request.size_tolerance_mm else 'failed',
@@ -188,7 +189,7 @@ async def run_task(document: dict, parameters: StemChange | CageCheck | YokeImpo
         updated, evidence = _cage(original, parameters)
     else:
         if step is None:
-            raise ValueError('A yoke import requires STEP bytes.')
+            raise PublicInputError('A yoke import requires STEP bytes.')
         task = 'import_yoke'
         updated, evidence = await _yoke(original, parameters, step)
     report = {

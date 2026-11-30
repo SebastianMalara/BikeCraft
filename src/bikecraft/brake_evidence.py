@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StringConstraints, field_validator
 
+from .diagnostics import PublicInputError
+
 SOURCE = {
     'manufacturer': 'SRAM',
     'product': 'Shorty Ultimate',
@@ -331,18 +333,18 @@ def _measurement_interval(field, value_mm, uncertainty_mm, evidence, *, signed=F
     for name, value, lower in ((field, value_mm, minimum), ('uncertainty_mm', uncertainty_mm, 0)):
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
                                   or not lower <= value <= 1000):
-            raise ValueError(f'{name} must be a finite number between {lower} and 1000 mm')
+            raise PublicInputError(f'{name} must be a finite number between {lower} and 1000 mm')
     if not signed and not allow_zero and value_mm == 0:
-        raise ValueError(f'{field} must be positive')
+        raise PublicInputError(f'{field} must be positive')
     if uncertainty_mm is not None and value_mm is None:
-        raise ValueError(f'uncertainty_mm requires {field}')
+        raise PublicInputError(f'uncertainty_mm requires {field}')
     if not signed and value_mm is not None and uncertainty_mm is not None:
         if allow_zero and uncertainty_mm > value_mm:
-            raise ValueError('uncertainty interval must remain nonnegative')
+            raise PublicInputError('uncertainty interval must remain nonnegative')
         if not allow_zero and uncertainty_mm >= value_mm:
-            raise ValueError('uncertainty interval must remain positive')
+            raise PublicInputError('uncertainty interval must remain positive')
     if evidence is not None and (not isinstance(evidence, str) or not evidence.strip() or len(evidence) > 500):
-        raise ValueError('evidence must be a non-empty description of at most 500 characters')
+        raise PublicInputError('evidence must be a non-empty description of at most 500 characters')
     if value_mm is None or uncertainty_mm is None:
         return None
     value, uncertainty = Decimal(str(value_mm)), Decimal(str(uncertainty_mm))
@@ -609,7 +611,7 @@ def rear_flat_mount_height(rotor_diameter_mm: int, datums: RearFlatMountHeightDa
     from .geometry import sub, unit
 
     if rotor_diameter_mm not in REAR_FLAT_MOUNT_HEIGHT_MM:
-        raise ValueError('Select one of the rotor diameters in the SRAM dimension A table')
+        raise PublicInputError('Select one of the rotor diameters in the SRAM dimension A table')
     nominal = REAR_FLAT_MOUNT_HEIGHT_MM[rotor_diameter_mm]
     axle_direction = unit(datums.axle.direction)
     normals = {role: unit(getattr(datums, role).outward_normal) for role in ('forward_face', 'rear_face')}
@@ -652,7 +654,7 @@ def rear_flat_mount_thickness(nominal_thickness_mm: RearFlatMountThickness,
     from .geometry import sub, unit
 
     if nominal_thickness_mm not in REAR_FLAT_MOUNT_THICKNESSES_MM:
-        raise ValueError('Select a published SRAM rear mount thickness')
+        raise PublicInputError('Select a published SRAM rear mount thickness')
     tolerance = Decimal('0.5')
     minimum, maximum = nominal_thickness_mm - tolerance, nominal_thickness_mm + tolerance
     bosses = {}
@@ -694,7 +696,7 @@ def rear_flat_mount_lateral(hub_spacing_mm: RearFlatMountHubSpacing,
     from .geometry import sub, unit
 
     if hub_spacing_mm not in REAR_FLAT_MOUNT_LATERAL_MM:
-        raise ValueError('Select a hub spacing from the SRAM dimension C table')
+        raise PublicInputError('Select a hub spacing from the SRAM dimension C table')
     nominal = REAR_FLAT_MOUNT_LATERAL_MM[hub_spacing_mm]
     normal = unit(datums.dropout_face.outward_normal)
     uncertainty = Decimal(str(datums.uncertainty_mm))
@@ -769,7 +771,7 @@ def front_flat_mount_bracket(rotor_pair: FrontFlatMountBracketRow, datums: Front
     from .geometry import cross, sub, unit
 
     if rotor_pair not in FRONT_FLAT_MOUNT_BRACKET_MM:
-        raise ValueError('Select a published SRAM front bracket rotor pair')
+        raise PublicInputError('Select a published SRAM front bracket rotor pair')
     nominal_a, nominal_b = FRONT_FLAT_MOUNT_BRACKET_MM[rotor_pair]
     uncertainty = Decimal(str(datums.uncertainty_mm))
 
