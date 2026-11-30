@@ -30,6 +30,13 @@ def test_legacy_catalog_is_not_promoted_or_mutated():
     parsed = Catalog.model_validate(before)
     declared = {component.id:component.geometry_quality for component in parsed.components
                 if component.geometry_quality is not None}
+    # Studio presets from #134 declare their own quality; only four are metadata.
+    presets = {component.id for component in parsed.components
+               if any(source.startswith('component-134-') for source in component.source_ids)}
+    preset_metadata = {'sram-apex-hydraulic-caliper', 'sram-xg-1251', 'shimano-br-rx820', 'shimano-cs-hg710-12'}
+    assert len(presets) == 34 and preset_metadata <= presets
+    assert {key: declared.pop(key) for key in presets} == {
+        key: 'metadata' if key in preset_metadata else 'dimensioned' for key in presets}
     assert declared == {'openframe-dl0009-v02':'exact_asset', 'tektro-rl726':'metadata', 'paul-duplex-lever':'dimensioned',
                         'seido-mgv410':'dimensioned', 'paragon-dr0079':'dimensioned',
                         'paragon-bb2040':'dimensioned', 'paragon-bb2042':'dimensioned',
@@ -256,7 +263,8 @@ def test_quality_filter_is_explicit_and_legacy_is_not_promoted(monkeypatch):
     data = load_catalog()
     data['components'][0]['geometry_quality'] = 'metadata'
     monkeypatch.setattr(catalog, 'load_catalog', lambda: data)
-    assert {item['id'] for item in catalog.search(geometry_quality='metadata')} == {data['components'][0]['id'], 'tektro-rl726', 'ritchey-comp-beacon-460'}
+    assert {item['id'] for item in catalog.search(geometry_quality='metadata')} == {data['components'][0]['id'], 'tektro-rl726', 'ritchey-comp-beacon-460',
+        'sram-apex-hydraulic-caliper', 'sram-xg-1251', 'shimano-br-rx820', 'shimano-cs-hg710-12'}
     assert [item['id'] for item in catalog.search(geometry_quality='exact_asset')] == ['openframe-dl0009-v02']
 
 
