@@ -4311,4 +4311,11 @@ export const german = {
   "fender.review.gap": "Der Freiraum über der Lauffläche beträgt {mm} mm: Das Schutzblech schneidet in den Reifen. Setzen Sie „{field}“ auf 0 mm oder mehr.",
   "fender.review.radius": "Mit dem festen Radius beträgt der Freiraum über der Lauffläche {mm} mm: Das Schutzblech schneidet in den Reifen. Setzen Sie „{field}“ auf mindestens {min} mm.",
   "fender.review.sides": "Über der Lauffläche bleiben {mm} mm, aber die Schutzblechränder schneiden in die Reifenflanken: Erhöhen Sie „{field}“ oder verringern Sie „{other}“.",
+  "geometry.range.open": "{field} muss größer als {min} und kleiner als {max} sein.",
+  "geometry.range.from": "{field} muss mindestens {min} und kleiner als {max} sein.",
+  "geometry.range.closed": "{field} muss zwischen {min} und {max} liegen.",
+  "geometry.groundUnreachable": "Mit den übrigen steuernden Maßen ist dieses Maß am Boden nicht erreichbar. Die Zeichnung zeigt die letzte gültige Geometrie.",
+  "geometry.groundLocked": "Gesperrte Maße verhindern dieses Maß am Boden: {locked}. Die Zeichnung zeigt die letzte gültige Geometrie.",
+  "geometry.lockedFrame": "gesperrter Rahmen",
+  "input.decimalPoint": "In dieser Sprache werden Dezimalstellen mit Punkt geschrieben, zum Beispiel 69.5. Das Komma wurde nicht übernommen.",
 };

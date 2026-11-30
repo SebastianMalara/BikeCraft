@@ -4311,4 +4311,11 @@ export const spanish = {
   "fender.review.gap": "La holgura sobre la banda de rodadura es de {mm} mm: el guardabarros invade el neumático. Pon «{field}» a 0 mm o más para liberarlo.",
   "fender.review.radius": "Con el radio fijo, la holgura sobre la banda de rodadura es de {mm} mm: el guardabarros invade el neumático. Pon «{field}» en al menos {min} mm.",
   "fender.review.sides": "Quedan {mm} mm sobre la banda de rodadura, pero los bordes del guardabarros invaden los flancos del neumático: aumenta «{field}» o reduce «{other}».",
+  "geometry.range.open": "{field} debe ser mayor que {min} y menor que {max}.",
+  "geometry.range.from": "{field} debe ser al menos {min} y menor que {max}.",
+  "geometry.range.closed": "{field} debe estar entre {min} y {max}.",
+  "geometry.groundUnreachable": "Con las demás cotas de control no se alcanza esta medida respecto al suelo. El dibujo muestra la última geometría válida.",
+  "geometry.groundLocked": "Cotas bloqueadas impiden esta medida respecto al suelo: {locked}. El dibujo muestra la última geometría válida.",
+  "geometry.lockedFrame": "cuadro bloqueado",
+  "input.decimalPoint": "En este idioma los decimales usan punto, por ejemplo 69.5. La coma no se ha introducido.",
 };

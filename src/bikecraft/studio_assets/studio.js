@@ -1,6 +1,8 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
 import {bindAriaLabel, bindMessage, decimal, fileName, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
+import {acceptDecimalComma} from "./decimal-input.js";
+import {limitFor, withinLimit} from "./geometry-limits.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
@@ -109,6 +111,11 @@ const preferences = bindPreferences({
       if (lastResult.mass_properties) renderMassReport(lastResult.mass_properties);
     }
   },
+});
+// Every numeric field takes the decimal separator Studio displays.
+acceptDecimalComma(document, {
+  language: () => preferences.current().ui_language,
+  reject: () => status(text("input.decimalPoint"), true),
 });
 const onExportCoreError = error => { if (error instanceof CoreUnavailableError) coreFailed(error); };
 let drawingRequestPending = false;
@@ -964,7 +971,28 @@ const clearInvalidControls = () => {
   for (const input of [...fields.querySelectorAll("[aria-invalid]"), ...driveDimensions.querySelectorAll("[aria-invalid]")]) {
     input.removeAttribute("aria-invalid");
   }
+  for (const input of inputs.values()) if (input.validity?.customError) input.setCustomValidity("");
+  for (const note of document.querySelectorAll(".geometry-field > .field-error")) {
+    const control = document.getElementById(note.dataset.control);
+    const described = control?.getAttribute("aria-describedby")?.split(/\s+/).filter(id => id && id !== note.id).join(" ");
+    if (described) control.setAttribute("aria-describedby", described);
+    else control?.removeAttribute("aria-describedby");
+    note.remove();
+  }
 };
+// The reason a geometry value was refused stays next to its field as well as in the status.
+function showFieldError(control, message) {
+  const field = control?.closest(".geometry-field");
+  if (!field || !message) return;
+  const note = document.createElement("small");
+  note.className = "field-error";
+  note.id = "error-" + control.id;
+  note.dataset.control = control.id;
+  note.textContent = message;
+  field.append(note);
+  const described = (control.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+  control.setAttribute("aria-describedby", [...described, note.id].join(" "));
+}
 $("#focus-drawing").addEventListener("click", () => drawing.focus());
 const drawingStage = $(".drawing-stage");
 const gestureNote = $("#drawing-gestures");
@@ -2945,6 +2973,13 @@ const rearGapReasons = new Map([
   ["Rear wheel gap has no solution on the supported branch", "geometry.clearance.noGapSolution"],
 ]);
 
+// Locks are named only when some are engaged.
+function groundLimitMessage() {
+  const locked = [...(constraints.frame_locked ? [text("geometry.lockedFrame")] : []),
+    ...(constraints.locked_fields ?? []).map(key => fieldLabel(key) || key)];
+  return locked.length ? text("geometry.groundLocked", {locked:locked.join(", ")}) : text("geometry.groundUnreachable");
+}
+
 function geometryErrorMessage(error) {
   const message = error.message;
   if (message === "Tube stock is too short for this cut") return text("tube.stockError");
@@ -2954,9 +2989,9 @@ function geometryErrorMessage(error) {
   if (fields.length) {
     if (constraints.rear_mode === rearGapKey && fields.some(key => ["bb_height", "pedal_axle_height"].includes(key)))
       return text("geometry.clearance.noUniqueGap");
-    return directText("groundLimit") + " · " + fields.map(key => fieldLabel(key) || key).join(", ");
+    return groundLimitMessage() + " · " + fields.map(key => fieldLabel(key) || key).join(", ");
   }
-  if (message === "Ground dimensions conflict with the active driving mode or locks") return directText("groundLimit");
+  if (message === "Ground dimensions conflict with the active driving mode or locks") return groundLimitMessage();
   if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
   if (message === "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets") return text("longtail.edit.position");
   if (message === "The deck underside must stay above the frame origin") return text("longtail.edit.position");
@@ -4247,7 +4282,27 @@ function inputChanges(controls, current) {
     .filter(([key, value]) => value !== current[key]));
 }
 
+// A typed frame value outside the model's range is refused before any solve,
+// with the admissible range; a value already in the project is left alone.
+function rangeMessage(key, [minimum, maximum, minimumIncluded, maximumIncluded]) {
+  const unit = angleFields.has(key) ? "°" : " mm";
+  const values = {field:fieldLabel(key), min:number(minimum, 1) + unit, max:number(maximum, 1) + unit};
+  return text(minimumIncluded && maximumIncluded ? "geometry.range.closed" : minimumIncluded ? "geometry.range.from" : "geometry.range.open", values);
+}
+function checkGeometryLimits() {
+  const geometry = (documentState.frame ?? documentState).geometry;
+  for (const [key, input] of inputs) {
+    const limit = limitFor(key, geometry);
+    if (!limit || input.type !== "number") continue;
+    const value = input.valueAsNumber;
+    const outside = !input.disabled && !input.readOnly && Number.isFinite(value) &&
+      value !== displayedGeometryValues.get(key) && !withinLimit(value, limit);
+    input.setCustomValidity(outside ? rangeMessage(key, limit) : "");
+  }
+}
+
 function previewPayload() {
+  checkGeometryLimits();
   const invalid = [...$("#geometry").elements].find((input) => input.willValidate && !input.validity.valid && !input.closest("#rider-dialog"));
   if (invalid) {
     revealControl(invalid);
@@ -4469,6 +4524,7 @@ function invalidPreview(error, editPanel, control) {
   syncControls();
   const panel = editPanelOf(control) ?? editPanel;
   const message = panel === seatingPanel ? seatingErrorMessage(error) : geometryErrorMessage(error);
+  showFieldError(invalidGeometryControl, message);
   $("#geometry-recovery-message").textContent = message;
   status(message, true);
   if (panel === frontEndPanel) {

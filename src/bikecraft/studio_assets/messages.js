@@ -4314,4 +4314,11 @@ export const messages = {
   "fender.review.gap": {"it": "La luce sopra il battistrada è {mm} mm: il parafango entra nella gomma. Porta «{field}» a 0 mm o più per liberarla.", "en": "The clearance above the tread is {mm} mm: the mudguard cuts into the tyre. Set “{field}” to 0 mm or more to clear it."},
   "fender.review.radius": {"it": "Con il raggio fisso la luce sopra il battistrada è {mm} mm: il parafango entra nella gomma. Porta «{field}» ad almeno {min} mm.", "en": "With the fixed radius the clearance above the tread is {mm} mm: the mudguard cuts into the tyre. Set “{field}” to at least {min} mm."},
   "fender.review.sides": {"it": "Sopra il battistrada restano {mm} mm, ma i bordi del parafango entrano nei fianchi della gomma: aumenta «{field}» o riduci «{other}».", "en": "The tread clears by {mm} mm, but the mudguard sides cut into the tyre: increase “{field}” or reduce “{other}”."},
+  "geometry.range.open": {"it": "{field} deve essere maggiore di {min} e minore di {max}.", "en": "{field} must be more than {min} and less than {max}."},
+  "geometry.range.from": {"it": "{field} deve essere almeno {min} e minore di {max}.", "en": "{field} must be at least {min} and less than {max}."},
+  "geometry.range.closed": {"it": "{field} deve essere compreso tra {min} e {max}.", "en": "{field} must be between {min} and {max}."},
+  "geometry.groundUnreachable": {"it": "Con le altre quote pilotanti questa misura a terra non è raggiungibile. Il disegno mostra l’ultima geometria valida.", "en": "The other driving dimensions cannot reach this ground measurement. The drawing shows the last valid geometry."},
+  "geometry.groundLocked": {"it": "Le quote bloccate impediscono questa misura a terra: {locked}. Il disegno mostra l’ultima geometria valida.", "en": "Locked dimensions prevent this ground measurement: {locked}. The drawing shows the last valid geometry."},
+  "geometry.lockedFrame": {"it": "telaio bloccato", "en": "locked frame"},
+  "input.decimalPoint": {"it": "In questa lingua i decimali usano il punto, per esempio 69.5. La virgola non è stata inserita.", "en": "Use a point for decimals in this language, for example 69.5. The comma was not entered."},
 };

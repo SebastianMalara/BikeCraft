@@ -137,6 +137,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .geometry-field:has(> .tube-catalog-filters) > small { overflow-wrap: anywhere; }
 .geometry-field:has(> .tube-catalog-filters) > small > span { display: block; }
 .geometry-field .dimension-hint { margin: 0 0 4px; font-size: 12px; }
+.geometry-field > .field-error { color: var(--warning); font-size: 12px; overflow-wrap: anywhere; }
 .dimension-control { display: flex; align-items: stretch; gap: 3px; }
 .dimension-control input { min-width: 0; }
 .dimension-lock { display: grid; place-items: center; flex: 0 0 30px; padding: 0; }

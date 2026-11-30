@@ -4311,4 +4311,11 @@ export const french = {
   "fender.review.gap": "Le dégagement au-dessus de la bande de roulement est de {mm} mm : le garde-boue entre dans le pneu. Réglez « {field} » à 0 mm ou plus pour le libérer.",
   "fender.review.radius": "Avec le rayon fixe, le dégagement au-dessus de la bande de roulement est de {mm} mm : le garde-boue entre dans le pneu. Réglez « {field} » à au moins {min} mm.",
   "fender.review.sides": "Il reste {mm} mm au-dessus de la bande de roulement, mais les bords du garde-boue entrent dans les flancs du pneu : augmentez « {field} » ou réduisez « {other} ».",
+  "geometry.range.open": "{field} doit être supérieur à {min} et inférieur à {max}.",
+  "geometry.range.from": "{field} doit être d’au moins {min} et inférieur à {max}.",
+  "geometry.range.closed": "{field} doit être compris entre {min} et {max}.",
+  "geometry.groundUnreachable": "Les autres cotes pilotes ne permettent pas d’atteindre cette mesure au sol. Le dessin montre la dernière géométrie valide.",
+  "geometry.groundLocked": "Des cotes verrouillées empêchent cette mesure au sol : {locked}. Le dessin montre la dernière géométrie valide.",
+  "geometry.lockedFrame": "cadre verrouillé",
+  "input.decimalPoint": "Dans cette langue, les décimales s’écrivent avec un point, par exemple 69.5. La virgule n’a pas été saisie.",
 };

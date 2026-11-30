@@ -4311,4 +4311,11 @@ export const portuguese = {
   "fender.review.gap": "A folga acima do piso do pneu é de {mm} mm: o guarda-lamas entra no pneu. Coloque «{field}» a 0 mm ou mais para a libertar.",
   "fender.review.radius": "Com o raio fixo, a folga acima do piso do pneu é de {mm} mm: o guarda-lamas entra no pneu. Coloque «{field}» em pelo menos {min} mm.",
   "fender.review.sides": "Restam {mm} mm acima do piso do pneu, mas as bordas do guarda-lamas entram nos flancos do pneu: aumente «{field}» ou reduza «{other}».",
+  "geometry.range.open": "{field} tem de ser maior que {min} e menor que {max}.",
+  "geometry.range.from": "{field} tem de ser pelo menos {min} e menor que {max}.",
+  "geometry.range.closed": "{field} tem de estar entre {min} e {max}.",
+  "geometry.groundUnreachable": "Com as restantes cotas de controlo esta medida ao solo não é alcançável. O desenho mostra a última geometria válida.",
+  "geometry.groundLocked": "Cotas bloqueadas impedem esta medida ao solo: {locked}. O desenho mostra a última geometria válida.",
+  "geometry.lockedFrame": "quadro bloqueado",
+  "input.decimalPoint": "Neste idioma as casas decimais usam ponto, por exemplo 69.5. A vírgula não foi introduzida.",
 };
