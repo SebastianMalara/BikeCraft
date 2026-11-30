@@ -32,6 +32,8 @@ def collect_source_storage_keys() -> set[str]:
         "bikecraft.paletteLayout",
         "bikecraft.palettes",
         "bikecraft-static-demo-archive-v1",
+        "bikecraft:studio-recovery:v1",
+        "bikecraft:studio-recovery-reload:v1",
     }
 
 
@@ -93,13 +95,16 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
 
 
 def test_privacy_sources_cover_real_storage_keys():
-    privacy = (ROOT / "src/bikecraft/studio_assets" / "privacy.js").read_text(encoding="utf-8")
-    source = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "bikecraft" / "studio_assets").glob("*.js"))
+    assets = ROOT / "src/bikecraft/studio_assets"
+    privacy = (assets / "privacy.js").read_text(encoding="utf-8")
+    inventory = (assets / "privacy.html").read_text(encoding="utf-8")
+    source = "\n".join(path.read_text(encoding="utf-8") for path in assets.glob("*.js") if path.name != "privacy.js")
     source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
     keys = collect_source_storage_keys()
     for key in keys:
         assert key in source, f"storage key disappeared from the source: {key}"
         assert key in privacy, f"privacy inventory misses {key}"
+        assert f'data-storage-row data-key="{key}"' in inventory, f"privacy page has no row for {key}"
 
 
 def test_privacy_translations_cover_all_page_keys():

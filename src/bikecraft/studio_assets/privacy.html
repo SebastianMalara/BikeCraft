@@ -97,6 +97,20 @@
               <td data-i18n="archiveDuration">Fino a cancellazione; massimo 24 revisioni o 4 MB.</td>
               <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft-static-demo-archive-v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
             </tr>
+            <tr data-storage-row data-key="bikecraft:studio-recovery:v1" data-area="local">
+              <td><code>bikecraft:studio-recovery:v1</code></td>
+              <td data-i18n="areaLocal">localStorage</td>
+              <td data-i18n="recoveryPurpose">Copia di sicurezza del progetto, comprese le misure del ciclista presenti nel documento. Studio la crea con Salva JSON o quando scegli di conservare il progetto e ricaricare.</td>
+              <td data-i18n="recoveryDuration">Una sola copia, fino a sostituzione o cancellazione.</td>
+              <td><span data-i18n="removePage">Da questa pagina o dai dati del sito nel browser.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-recovery:v1" data-area="local" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
+            <tr data-storage-row data-key="bikecraft:studio-recovery-reload:v1" data-area="session">
+              <td><code>bikecraft:studio-recovery-reload:v1</code></td>
+              <td data-i18n="areaSession">sessionStorage</td>
+              <td data-i18n="recoveryReloadPurpose">Indicatore che riapre la copia di sicurezza dopo una ricarica richiesta. Non contiene il progetto.</td>
+              <td data-i18n="recoveryReloadDuration">Fino alla successiva apertura di Studio nella scheda o alla chiusura della scheda.</td>
+              <td><span data-i18n="removeSession">Chiudendo la scheda, da questa pagina o dai dati del sito.</span> <button type="button" class="clear-key" data-key="bikecraft:studio-recovery-reload:v1" data-area="session" hidden data-i18n="removeKey">Elimina</button></td>
+            </tr>
             <tr data-storage-row data-key="bikecraft.paletteLayout" data-area="local">
               <td><code>bikecraft.paletteLayout</code></td>
               <td data-i18n="areaLocal">localStorage</td>
@@ -142,7 +156,7 @@
 
     <section id="project-data" aria-labelledby="project-title">
       <h2 id="project-title" data-i18n="projectTitle">Progetti, misure e file</h2>
-      <p data-i18n="projectBody1">Il documento del progetto, le quote e le misure del ciclista restano nella memoria della scheda. Non vengono inviati a un server: BikeCraft online non ha un'API di salvataggio.</p>
+      <p data-i18n="projectBody1">Il documento del progetto, le quote e le misure del ciclista restano nel browser. Non vengono inviati a un server: BikeCraft online non ha un'API di salvataggio.</p>
       <p data-i18n="projectBody2">Apri e Salva JSON leggono e scrivono file sul tuo dispositivo. L'archivio progetti usa localStorage e resta su questo browser. La copia cifrata viene creata localmente e il file scaricato resta sotto il tuo controllo.</p>
       <p data-i18n="projectBody3">Se elimini i dati del sito, perdi l'archivio locale e le preferenze non esportate. Scarica i JSON che vuoi conservare.</p>
     </section>

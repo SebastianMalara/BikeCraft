@@ -40,6 +40,8 @@ chiavi usate dal codice e dallo smoke browser contro lo storage osservato.
 | `bikecraft.construction.columns.v1` | localStorage | Colonne scelte per l'export costruzione. | Fino a cancellazione/nuova scelta. |
 | `bikecraft:visibility-defaults:v1` | localStorage | Visibilità predefinita delle parti del disegno. | Fino a cancellazione/ripristino. |
 | `bikecraft-static-demo-archive-v1` | localStorage | Revisioni di progetto, incluso il documento e i dati rider salvati nel progetto. Massimo 24 revisioni/4 MB. | Fino a cancellazione. |
+| `bikecraft:studio-recovery:v1` | localStorage | One safety copy of the project, including any rider measurements in the document. Studio creates it on Save JSON or Keep the project and reload. | Until replaced or deleted. |
+| `bikecraft:studio-recovery-reload:v1` | sessionStorage | Flag to restore the safety copy after a requested reload. It contains no project data. | Until Studio next opens in the tab or the tab closes. |
 | `bikecraft.palettes` | sessionStorage | Posizione e pannelli aperti delle palette (solo layout). | Fino alla chiusura della scheda. |
 | `bikecraft:studio-builds:v1` | localStorage | Stato di vecchie build 3D. L'edizione online non lo scrive e non ha generazione 3D; può restare da una versione precedente. | Fino a cancellazione. |
 

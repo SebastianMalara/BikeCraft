@@ -22,6 +22,7 @@ const root = resolve(__dirname, "..");
 const bundle = resolve(process.argv.includes("--bundle") ? process.argv[process.argv.indexOf("--bundle") + 1] : join(root, "dist", "bikecraft-static"));
 const screenshot = resolve(process.argv.includes("--screenshot") ? process.argv[process.argv.indexOf("--screenshot") + 1] : join(root, "build", "privacy-page-browser.png"));
 
+const RECOVERY_KEY = "bikecraft:studio-recovery:v1";
 const KNOWN = new Set([
   "bikecraft:preferences:v1",
   "bikecraft:component-library:v1",
@@ -31,6 +32,8 @@ const KNOWN = new Set([
   "bikecraft.paletteLayout",
   "bikecraft.palettes",
   "bikecraft-static-demo-archive-v1",
+  RECOVERY_KEY,
+  "bikecraft:studio-recovery-reload:v1",
 ]);
 
 function playwright() {
@@ -231,6 +234,8 @@ async function main() {
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await createBikeWithRider(page);
     await archiveCurrent(page);
+    const [exported] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    assert.equal(await exported.failure(), null);
 
     const audit = await page.evaluate(() => window.__privacyAudit);
     if (audit.uploads.length || audit.fetchBodies || audit.beacons || audit.geolocation) {
@@ -261,6 +266,7 @@ async function main() {
     if (!localKeys.includes("bikecraft-static-demo-archive-v1")) {
       throw new Error(`Archive key missing from storage: ${localKeys}`);
     }
+    assert.ok(localKeys.includes(RECOVERY_KEY), "Save JSON creates a documented local safety copy");
     if (localKeys.includes("bikecraft:studio-builds:v1")) throw new Error("The disabled 3D build key was written");
     for (const key of [...localKeys, ...sessionKeys]) {
       if (!KNOWN.has(key)) throw new Error(`Unknown BikeCraft storage key: ${key}`);
@@ -289,6 +295,7 @@ async function main() {
       logs == null ? "Da definire" : logs ? "Sì" : "No");
     const actualText = await page.locator("#actual-list").innerText();
     if (!actualText.includes("bikecraft-static-demo-archive-v1")) throw new Error(`Actual archive key not listed: ${actualText}`);
+    assert.ok(actualText.includes(RECOVERY_KEY), "The actual inventory lists the safety copy");
     if (actualText.includes("Privacy smoke bike")) throw new Error("Privacy page displayed project content");
     if (actualText.includes("1765")) throw new Error("Privacy page displayed rider measurements");
     const otherText = await page.locator("#other-storage").innerText();
@@ -297,6 +304,9 @@ async function main() {
     mkdirSync(join(root, "build"), { recursive: true });
     await page.screenshot({ path: screenshot, fullPage: true });
     page.on("dialog", (dialog) => dialog.accept());
+    await page.locator(`[data-storage-row][data-key="${RECOVERY_KEY}"] .clear-key`).press("Enter");
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), RECOVERY_KEY), null);
+    assert.ok(await page.evaluate(() => localStorage.getItem("bikecraft-static-demo-archive-v1")));
     await page.click("#clear-all");
     await page.waitForFunction(() => {
       const keys = [];
