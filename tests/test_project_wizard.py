@@ -240,7 +240,11 @@ def test_bike_wizard_lists_unmodelled_uses_only_as_unavailable():
 
 @requires_core
 @pytest.mark.asyncio
-async def test_bike_wizard_draft_crosses_mcp_boundary():
+@pytest.mark.parametrize('answers', [
+    {'use': 'minivelo', 'wheel_format': '451'},
+    {'use': 'road', 'road_setup': 'equipped'},
+])
+async def test_bike_wizard_draft_crosses_mcp_boundary(answers):
     parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'],
                                        env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())})
     async with stdio_client(parameters) as (reader, writer):
@@ -254,10 +258,36 @@ async def test_bike_wizard_draft_crosses_mcp_boundary():
 
             started = await call('start', version=2)
             assert started == wizard_action('start', version=2)
-            studio = wizard_action('update', started['draft'], {'use': 'minivelo', 'wheel_format': '451'}, 'next')
+            studio = wizard_action('update', started['draft'], answers, 'next')
             resumed = await call('resume', draft=studio['draft'])
             assert resumed == studio
             review = {**resumed['draft'], 'step': 'review'}
             confirmed = await call('confirm', draft=review)
     assert confirmed == wizard_action('confirm', review)
-    assert confirmed['document']['geometry']['front_bsd'] == 451
+    if answers['use'] == 'minivelo':
+        assert confirmed['document']['geometry']['front_bsd'] == 451
+    else:
+        assert confirmed['summary']['road_setup'] == 'equipped'
+        assert all(confirmed['document'][key] for key in ('front_end', 'seating', 'drivetrain'))
+
+
+def test_road_starter_matches_existing_mounts_and_keeps_frame_only_available():
+    from bikecraft import native_runtime
+
+    start = wizard_action('start', version=2)['draft']
+    road = wizard_action('update', start, {'use': 'road', 'road_setup': 'equipped'}, 'next')['draft']
+    review = {**road, 'step': 'review'}
+    equipped = wizard_action('confirm', review)
+    frame = wizard_action('confirm', {**review, 'answers': {'use': 'road', 'road_setup': 'frame'}})
+    assert equipped['summary']['document_kind'] == 'assembly'
+    assert equipped['summary']['rider_saved'] is False
+    assert frame['summary']['document_kind'] == 'frame'
+    expected = frame['document']
+    for operation in ('assembly.front_end', 'assembly.seating', 'assembly.drivetrain'):
+        expected = native_runtime.run(operation, {'document': expected})['document']
+    assert equipped['document'] == expected
+
+    changed = wizard_action('update', road, {'use': 'gravel'})
+    assert 'road_setup' not in changed['draft']['answers']
+    with pytest.raises(ValueError):
+        wizard_action('update', start, {'use': 'gravel', 'road_setup': 'equipped'})

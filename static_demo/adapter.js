@@ -331,7 +331,7 @@
     city: ["gravel", "step-through", null],
     minivelo: ["minivelo_406", "diamond", null],
   };
-  const BIKE_ANSWER_KEYS = ["use", "name", "wheel_format", "topology", "longtail", "front_cargo", "tandem", ...RIDER_ANSWERS];
+  const BIKE_ANSWER_KEYS = ["use", "road_setup", "name", "wheel_format", "topology", "longtail", "front_cargo", "tandem", ...RIDER_ANSWERS];
 
   function invalid(message) {
     throw new DemoError(422, message, "wizard_invalid");
@@ -461,6 +461,7 @@
     checkKeys(value, BIKE_ANSWER_KEYS, diagnostic("wizardAnswers"));
     const answers = {
       use: value.use ?? null,
+      road_setup: value.road_setup ?? null,
       name: readName(value.name),
       wheel_format: value.wheel_format ?? null,
       topology: value.topology ?? null,
@@ -474,6 +475,9 @@
     for (const key of AVATAR_FIELDS) answers[key] = value[key] ?? null;
 
     if (answers.use !== null && !USES.includes(answers.use)) invalid(diagnostic("wizardUse"));
+    if (answers.road_setup !== null && (answers.use !== "road" || !["frame", "equipped"].includes(answers.road_setup))) {
+      invalid(diagnostic("wizardAnswers"));
+    }
     if (answers.topology !== null && !TOPOLOGIES.includes(answers.topology)) invalid(diagnostic("wizardTopology"));
     if (answers.posture !== null && !POSTURES.includes(answers.posture)) invalid(diagnostic("wizardPosture"));
     if (answers.body_provenance !== null && !PROVENANCES.includes(answers.body_provenance)) {
@@ -592,6 +596,12 @@
       const changes = topologyChanges(topology);
       if (changes !== null) document=(await execute("project.geometry", {document, changes:{topology:changes}})).document;
     }
+    const equipped = values.road_setup === "equipped";
+    if (equipped) {
+      for (const operation of ["assembly.front_end", "assembly.seating", "assembly.drivetrain"]) {
+        document = (await execute(operation, {document})).document;
+      }
+    }
     const avatar = values.thigh_mm !== null;
     const body = bodyProfile(values);
     const savesRider = avatar || body !== null || values.posture !== null;
@@ -633,6 +643,7 @@
       rider_saved: savesRider,
       document_kind: "assembly_version" in document ? "assembly" : "frame",
       special_study: frontCargo || tandem ? null : special,
+      ...(use === "road" ? {road_setup: equipped ? "equipped" : "frame"} : {}),
       ...(tandem ? {tandem:{inputs:tandem.inputs,wheelbase_mm:tandem.wheelbase_mm}} : {}),
       ...(frontCargo ? {front_cargo:{inputs:frontCargo.inputs,wheelbase_mm:frontCargo.wheelbase_mm}} : {}),
       ...(longtail === null ? {} : {longtail}),
@@ -669,6 +680,7 @@
         // null is an explicit clear, just like the Python contract.
         const merged = { ...values, ...patch };
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "minivelo") merged.wheel_format = null;
+        if ("use" in patch && !("road_setup" in patch) && merged.use !== "road") merged.road_setup = null;
         if ("use" in patch && merged.use!=="tandem") merged.tandem=null;
         if ("use" in patch && !("front_cargo" in patch)) merged.front_cargo=null;
         if (Object.prototype.hasOwnProperty.call(patch, "use") && merged.use !== "longtail") merged.longtail = null;

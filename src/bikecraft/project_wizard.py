@@ -165,6 +165,7 @@ class BikeWizardAnswers(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
 
     use: Use | None = None
+    road_setup: Literal['frame', 'equipped'] | None = None
     name: str | None = Field(default=None, max_length=120)
     wheel_format: MiniveloWheel | None = None
     topology: TopologyChoice | None = None
@@ -202,6 +203,8 @@ class BikeWizardAnswers(BaseModel):
             raise PublicInputError('Say who took the body measurements.')
         if self.wheel_format is not None and self.use != 'minivelo':
             raise PublicInputError('406 and 451 mm wheels are offered only for a minivelo.')
+        if self.road_setup is not None and self.use != 'road':
+            raise PublicInputError('The road starter setup requires Road use.')
         if self.tandem is not None and (self.use != 'tandem' or self.tandem.keys() - {f['key'] for f in FAMILIES['tandem']['launch_fields']}):
             raise PublicInputError('Invalid tandem dimensions.')
         if self.front_cargo is not None and not FAMILIES.get(self.use, {}).get('cargo_presets'):
@@ -280,6 +283,11 @@ def _resolve_bike(answers, language=None):
         changes = topology_changes(topology)
         if changes is not None:
             document = native_runtime.run('project.geometry', {'document':document, 'changes':{'topology':changes}})['document']
+    equipped = answers.road_setup == 'equipped'
+    if equipped:
+        # Use the same nominal equipment as the three Studio mounting actions.
+        for operation in ('assembly.front_end', 'assembly.seating', 'assembly.drivetrain'):
+            document = native_runtime.run(operation, {'document': document})['document']
     avatar = answers.thigh_mm is not None
     body = body_profile(answers)
     saves_rider = avatar or body is not None or answers.posture is not None
@@ -324,6 +332,8 @@ def _resolve_bike(answers, language=None):
     }
     if minivelo is not None:
         summary['minivelo'] = minivelo
+    if use == 'road':
+        summary['road_setup'] = 'equipped' if equipped else 'frame'
     if tandem:
         summary["tandem"] = {k:tandem[k] for k in ("inputs","wheelbase_mm")}
     if front_cargo:
@@ -347,6 +357,8 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay', language=N
             merged = {**values.model_dump(), **patch}
             if 'use' in patch and merged['use'] != 'minivelo':
                 merged['wheel_format'] = None
+            if 'use' in patch and 'road_setup' not in patch and merged['use'] != 'road':
+                merged['road_setup'] = None
             if 'use' in patch and merged['use'] != 'tandem':
                 merged['tandem'] = None
             if 'use' in patch and 'front_cargo' not in patch:

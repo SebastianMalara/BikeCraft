@@ -17,6 +17,7 @@ const STEP_KEYS = {use: 'bikeWizard.step.use', topology: 'bikeWizard.step.topolo
 export function bindBikeWizard({entries, dialog, request, current, isDirty, replace, openStudy, cargoPreview}) {
   const get = id => dialog.querySelector('#bike-wizard-' + id);
   const form = get('form');
+  const roadSetup = get('road-setup');
   const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-');
   const station = bindStationLaunch(get('station'),cargoPreview);
   const cargo=bindFrontCargo(get('cargo'),cargoPreview);
@@ -72,6 +73,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       const family=state.special_frames.families.find(f=>f.id===use);
       list.append(radio('bike-use',use,family?.label_key ?? 'bikeWizard.use.'+use,
         family?.description_key ?? 'bikeWizard.use.'+use+'Hint'));
+      if (use === 'road') list.append(roadSetup);
     }
     for (const use of state.unavailable_uses) {
       const family=state.special_frames.families.find(f=>f.id===use);
@@ -82,6 +84,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   }
   function syncUseDetails() {
     const use = checked('bike-use');
+    roadSetup.hidden = use !== 'road';
     get('minivelo').hidden = use !== 'minivelo';
     const layout=state.special_frames.families.find(f=>f.id===use && f.launch_fields);
     station.show(layout, checked('bike-topology')||layout?.default_variant);
@@ -91,10 +94,22 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('special').hidden=true;
   }
 
+  function useLabel(use) {
+    return text(state.special_frames.families.find(f => f.id === use)?.label_key ?? 'bikeWizard.use.' + use);
+  }
+
+  function renderStep(use) {
+    const {steps, draft} = state;
+    const step = text('bikeWizard.stepOf', {
+      n: steps.indexOf(draft.step) + 1, total: steps.length, name: text(STEP_KEYS[draft.step]),
+    });
+    get('step').textContent = use ? step + ' · ' + useLabel(use) : step;
+  }
+
   function summaryRows(summary) {
     const rows = [
       ['project.name', summary.name],
-      ['bikeWizard.summary.use', text(state.special_frames.families.find(f=>f.id===summary.use)?.label_key ?? 'bikeWizard.use.' + summary.use)],
+      ['bikeWizard.summary.use', useLabel(summary.use)],
       ...(summary.front_cargo ? [] : [['project.initialGeometry', text('preset.' + summary.preset)]]),
       ['panel.topology', text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology)[1] + '.label')],
       ['wizard.frontBsd', number(summary.front_bsd_mm, 0) + ' mm'],
@@ -127,7 +142,9 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       rows.push(['bikeWizard.summary.avatar', !summary.avatar ? text('bikeWizard.summary.none')
         : summary.avatar_basis === 'example' ? text('riderProfile.avatar.example')
         : RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm']);
-      rows.push(['bikeWizard.summary.document', text(summary.rider_saved ? 'bikeWizard.summary.assembly' : 'bikeWizard.summary.frame')]);
+      rows.push(['bikeWizard.summary.document', text(summary.road_setup === 'equipped'
+        ? (summary.rider_saved ? 'bikeWizard.road.withRider' : 'bikeWizard.road.equipped')
+        : (summary.rider_saved ? 'bikeWizard.summary.assembly' : 'bikeWizard.summary.frame'))]);
     }
     return rows;
   }
@@ -140,8 +157,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       for(const v of state.special_frames.variants)get('topologies').append(radio('bike-topology',v.id,v.label_key,v.label_key.replace(/\.label$/,'.description')));
     }
     for (const name of Object.keys(STEP_KEYS)) get(name).hidden = draft.step !== name;
-    const position = state.steps.indexOf(draft.step) + 1;
-    bindMessage(get('step'), 'bikeWizard.stepOf', {n: position, total: state.steps.length, name: text(STEP_KEYS[draft.step])});
+    renderStep(summary.use);
     const progress = get('progress');
     progress.replaceChildren(...state.steps.map(step => {
       const item = document.createElement('li');
@@ -151,6 +167,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     }));
     if (!get('uses').childElementCount) renderUses();
     check('bike-use', answers.use ?? summary.use);
+    check('road-setup', answers.road_setup ?? 'equipped');
     check('bike-wheel', answers.wheel_format ?? summary.wheel_format ?? '406');
     get('name').value = answers.name ?? '';
     get('name').placeholder = summary.name;
@@ -183,7 +200,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     get('copy-status').textContent = '';
     get('discard').hidden = !isDirty();
     busy(false); cargo.sync(); station.sync();
-    if (focus) get('step').focus();
+    if (focus) {
+      get('body').scrollTop = 0;
+      get('step').focus();
+    }
   }
 
   function answers() {
@@ -191,7 +211,8 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       case 'use': {
         const use = checked('bike-use');
         const family=state.special_frames.families.find(f=>f.id===use && (f.cargo_presets||f.launch_fields));
-        return {use, name: get('name').value.trim() || (family ? text(family.label_key) : null), wheel_format: use === 'minivelo' ? checked('bike-wheel') : null,
+        return {use, road_setup: use === 'road' ? checked('road-setup') : null,
+          name: get('name').value.trim() || (family ? text(family.label_key) : null), wheel_format: use === 'minivelo' ? checked('bike-wheel') : null,
           front_cargo: get('cargo').hidden ? null : cargo.read(), tandem:use==='tandem'?station.read():null, longtail:use==='longtail'?{...state.draft.answers.longtail,...station.read()}:null};
       }
       // A choice equal to the use's proposal stays a default, so changing the use later updates it
@@ -266,7 +287,12 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     ++ticket; pending = false;
     if (!committing && (document.activeElement === document.body || dialog.contains(document.activeElement))) opener?.focus();
   });
-  form.addEventListener('change', event => { if (event.target.name === 'bike-use') syncUseDetails(); });
+  form.addEventListener('change', event => {
+    if (event.target.name === 'bike-use') {
+      syncUseDetails();
+      renderStep(checked('bike-use'));
+    }
+  });
   get('copy-profile').addEventListener('click', () => {
     const rider = riderOf(original);
     const saved = profileOf(rider);
@@ -314,6 +340,9 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   });
 
   // Static choices are built once; their copy follows the Studio language.
+  for (const id of ['equipped', 'frame']) {
+    get('road-setups').append(radio('road-setup', id, 'bikeWizard.road.' + id, 'bikeWizard.road.' + id + 'Hint'));
+  }
   const postures = get('postures');
   for (const id of POSTURES) postures.append(radio('bike-posture', id, id === 'none' ? 'riderProfile.posture.none' : 'bikeWizard.posture.' + id, 'bikeWizard.posture.' + id + 'Hint'));
   const wheels = get('wheels');

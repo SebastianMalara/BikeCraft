@@ -156,3 +156,17 @@ Il riepilogo espone il numero dei membri e la luce ruota-piano; la conferma
 mostra i membri nella vista del progetto. JSON e relativa riapertura conservano
 configurazione e attacchi. Il core respinge dichiarazioni salvate private dei
 membri generati. Restano geometrie nominali: non qualificano saldature o resistenza.
+
+### Road starter assembly
+
+In Studio the first step offers a choice between a frame and basic equipment when
+Road is selected. The equipped choice mounts the standard nominal fork and cockpit,
+saddle and seatpost, wheels and drivetrain using the same operations as the
+component panels. The review identifies the project content and whether it includes
+a rider profile. Braking and clearances need checking against the intended parts.
+No branded part is assigned.
+
+The optional v2 draft answer is `road_setup: "equipped"` or `"frame"` and applies
+to `use: "road"`. Studio selects equipped initially. Existing drafts and MCP
+callers that omit `road_setup` retain the frame default. The project is created
+only on confirmation.

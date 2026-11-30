@@ -79,6 +79,14 @@ Il wizard si apre solo da **Wizard** nella barra del progetto, accanto a **Nuovo
 
 Verifica: `node scripts/studio_bike_wizard_smoke.cjs` con le variabili dello smoke Studio, su 1366 × 768, 390 × 844 e 720 × 500.
 
+For Road, choose a bare frame or the generic starter equipment on the first step.
+The header shows the selected use and current step. The content scrolls inside
+the dialog and leaves navigation visible. Tab from the selected Road option
+reaches the setup choice. Back preserves it and Escape returns focus to Wizard
+with the open project intact. The review identifies the equipment and profile
+before confirmation. Run `scripts/studio_road_wizard_smoke.cjs` on both editions,
+including `--zoom` for real Chrome 200%.
+
 ### Minivelo: valori iniziali e pedali
 
 Nel wizard bici la scelta 406/451 usa geometrie dedicate, disponibili anche in
