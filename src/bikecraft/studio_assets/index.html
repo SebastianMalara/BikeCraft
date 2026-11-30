@@ -3064,7 +3064,14 @@
     <h2 id="archive-heading" data-l10n="inspector.archive">Archivio progetti</h2>
     <p data-l10n="archive.help">Le revisioni restano su questo computer. Scarica il JSON di una revisione per condividerla.</p>
     <fieldset id="archive-controls">
-      <button id="archive-save" class="primary" type="button" data-l10n="archive.save">Archivia revisione corrente</button>
+      <div class="archive-snapshot">
+        <label for="archive-note" data-l10n="archive.note">Nota di revisione (facoltativa)</label>
+        <div class="archive-snapshot-row">
+          <input id="archive-note" type="text" maxlength="120" autocomplete="off" spellcheck="true" aria-describedby="archive-note-help">
+          <button id="archive-save" class="primary" type="button" data-l10n="archive.save">Archivia revisione corrente</button>
+        </div>
+        <small id="archive-note-help" data-l10n="archive.noteHelp">Ad esempio «reach 397, sella arretrata». Ogni riga indica anche le quote cambiate rispetto alla revisione precedente con lo stesso nome.</small>
+      </div>
       <form id="archive-search" class="archive-search">
         <label data-l10n="archive.searchLabel">Cerca per nome<input id="archive-query" type="search" maxlength="120"></label>
         <button type="submit" data-l10n="archive.search">Cerca</button>

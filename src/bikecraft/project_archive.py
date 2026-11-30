@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import unicodedata
 
 from .diagnostics import PublicInputError
 from . import native_runtime
@@ -15,6 +16,8 @@ from .solidcraft import output_root
 
 MAX_DOCUMENT_BYTES = 512_000
 MAX_PAGE = 50
+MAX_NOTE = 120
+MAX_CHANGED_FIELDS = 12
 _REVISION = re.compile(r'[0-9a-f]{64}')
 
 
@@ -39,7 +42,61 @@ def _revision(raw):
 
 
 def _entry(row):
-    return {key: row[key] for key in ('revision', 'name', 'archived_at', 'kind')}
+    entry = {key: row[key] for key in ('revision', 'name', 'archived_at', 'kind')}
+    entry['note'] = row['note']
+    entry['changes'] = json.loads(row['changes']) if row['changes'] else None
+    return entry
+
+
+def _note(note):
+    """A short human label for the revision; blank means none."""
+    if note is None:
+        return None
+    if (not isinstance(note, str) or len(note) > MAX_NOTE
+            or any(unicodedata.category(char) == 'Cc' for char in note)):
+        raise PublicInputError(f'An archive note can contain up to {MAX_NOTE} characters, without line breaks or control characters.')
+    return note.strip() or None
+
+
+def _geometry(document):
+    frame = document.get('frame', document)
+    geometry = frame.get('geometry') if isinstance(frame, dict) else None
+    return geometry if isinstance(geometry, dict) else {}
+
+
+def _scalar(value):
+    return value is None or (isinstance(value, (int, float)) and not isinstance(value, bool))
+
+
+def changed_dimensions(previous_revision, previous, current):
+    """Frame dimensions that differ from the previous revision with the same name.
+
+    Numeric top-level geometry fields are listed by key (at most twelve; count
+    has the total). other is true when anything else differs, apart from the
+    evidence records that accompany a dimension edit. The online edition
+    computes the same summary in static_demo/adapter.js.
+    """
+    before, after = _geometry(previous), _geometry(current)
+    fields = []
+    for key in sorted(set(before) | set(after)):
+        old, new = before.get(key), after.get(key)
+        if _scalar(old) and _scalar(new) and old != new:
+            fields.append({'field': key, 'before': old, 'after': new})
+    changed = {row['field'] for row in fields}
+
+    def rest(document):
+        document = {key: value for key, value in document.items() if key != 'evidence'}
+        frame = document.get('frame')
+        trimmed = {key: value for key, value in _geometry(document).items() if key not in changed}
+        if isinstance(frame, dict):
+            document['frame'] = {key: value for key, value in frame.items() if key != 'evidence'}
+            document['frame']['geometry'] = trimmed
+        else:
+            document['geometry'] = trimmed
+        return document
+
+    return {'against': previous_revision, 'fields': fields[:MAX_CHANGED_FIELDS],
+            'count': len(fields), 'other': rest(previous) != rest(current)}
 
 
 class ProjectArchive:
@@ -75,6 +132,15 @@ class ProjectArchive:
                         document BLOB NOT NULL
                     )
                 """)
+                # Archives from 1.3 and earlier gain the optional revision metadata in place.
+                columns = {row['name'] for row in db.execute('PRAGMA table_info(revisions)')}
+                for column in ('note', 'changes'):
+                    if column not in columns:
+                        try:
+                            db.execute(f'ALTER TABLE revisions ADD COLUMN {column} TEXT')
+                        except sqlite3.OperationalError as exc:
+                            if 'duplicate column' not in str(exc):  # another process migrated first
+                                raise
                 db.execute("""
                     CREATE TABLE IF NOT EXISTS task_runs (
                         revision TEXT PRIMARY KEY,
@@ -89,10 +155,16 @@ class ProjectArchive:
             if db is not None:
                 db.close()
 
-    def save(self, document):
-        """Archive the resolved, normalized document. Repeating a save returns the same entry."""
+    def save(self, document, note=None):
+        """Archive the resolved, normalized document. Repeating a save returns the same entry.
+
+        The optional note and the dimensions changed since the previous revision
+        with the same name are stored with a new revision; they are metadata and
+        do not change its content fingerprint. A repeated save keeps them as they were.
+        """
         if not isinstance(document, dict):
             raise PublicInputError('Il progetto da archiviare deve essere un oggetto JSON.')
+        note = _note(note)
         _encode(document)
         normalized = native_runtime.preview(document)['document']
         raw = _encode(normalized)
@@ -102,10 +174,23 @@ class ProjectArchive:
         kind = 'assembly' if 'assembly_version' in normalized else 'frame'
         archived_at = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
         with self._database(create=True) as db:
+            db.execute('BEGIN IMMEDIATE')
+            previous = db.execute("""
+                SELECT revision,document FROM revisions
+                WHERE name_search = ? AND kind = ? AND revision != ?
+                ORDER BY sequence DESC LIMIT 1
+            """, (name.casefold(), kind, revision)).fetchone()
+            changes = None
+            if previous is not None:
+                try:
+                    changes = json.dumps(changed_dimensions(previous['revision'], json.loads(previous['document']), normalized),
+                                         ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+                except ValueError:
+                    changes = None
             cursor = db.execute("""
-                INSERT INTO revisions(revision,name,name_search,kind,archived_at,document)
-                VALUES(?,?,?,?,?,?) ON CONFLICT(revision) DO NOTHING
-            """, (revision, name, name.casefold(), kind, archived_at, raw))
+                INSERT INTO revisions(revision,name,name_search,kind,archived_at,document,note,changes)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(revision) DO NOTHING
+            """, (revision, name, name.casefold(), kind, archived_at, raw, note, changes))
             row = db.execute("SELECT * FROM revisions WHERE revision = ?", (revision,)).fetchone()
             if row['document'] != raw:
                 raise ArchiveUnavailable('La revisione archiviata non supera la verifica di integrità.')
@@ -123,7 +208,7 @@ class ProjectArchive:
             if db is None:
                 return {'entries': [], 'next_before': None}
             rows = db.execute("""
-                SELECT sequence,revision,name,kind,archived_at FROM revisions
+                SELECT sequence,revision,name,kind,archived_at,note,changes FROM revisions
                 WHERE (? IS NULL OR sequence < ?) AND instr(name_search, ?) > 0
                 ORDER BY sequence DESC LIMIT ?
             """, (before, before, query.strip().casefold(), limit + 1)).fetchall()

@@ -657,6 +657,15 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 .archive-list { list-style: none; padding: 0; margin: 6px 0; }
 .archive-row { display: grid; gap: 4px; padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .archive-row small { color: var(--muted); }
+/* A revision note and the changed dimensions tell same-name revisions apart (#162). */
+.archive-snapshot { display: grid; gap: 4px; }
+.archive-snapshot label { font-weight: 600; }
+.archive-snapshot-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.archive-snapshot-row input { flex: 1 1 14em; min-width: 0; width: auto; }
+.archive-snapshot-row button { flex: 0 0 auto; max-width: 100%; }
+.archive-snapshot small { color: var(--muted); font-size: 12.5px; }
+.archive-note { margin: 0; font-style: italic; }
+.archive-changes { margin: 0; font-size: 12.5px; }
 
 #uci-profile label { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 10px; min-height: 32px; }
 #uci-profile input { width: auto; min-height: 0; margin: 0; accent-color: var(--accent); }

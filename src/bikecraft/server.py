@@ -78,9 +78,13 @@ MiterJoints = list[MiterCadJoint]
 
 
 @mcp.tool()
-def project_archive_save(document: dict) -> dict:
-    """Archive a private local snapshot. Saving the same normalized document is idempotent."""
-    return ProjectArchive().save(document)
+def project_archive_save(document: dict, note: str | None = None) -> dict:
+    """Archive a private local snapshot. Saving the same normalized document is idempotent.
+
+    note is an optional label of up to 120 characters kept with a new revision. Each
+    entry also reports changes: the frame dimensions that differ from the previous
+    revision with the same name (null for the first one)."""
+    return ProjectArchive().save(document, note)
 
 
 @mcp.tool()

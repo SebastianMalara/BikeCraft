@@ -324,7 +324,8 @@ export function bindDrawingComparison({entry, dialog, current, history, language
         String(index), {count:number(index + 1)})));
     $("#comparison-revision-options").open = false;
     templatePanel.open = false;
-    differences.open = false;
+    // Comparing an archived revision is about its dimensions: show them open (#162).
+    differences.open = Boolean(archivedRevision);
     evidence.open = false;
     morph.open = false;
     morphStatus.textContent = "";

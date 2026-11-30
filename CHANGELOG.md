@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Workshop and fabrication (#159): one named destination, reachable from Go to a task › "Prepare for fabrication", from More and from Tubes › Workshop, opens the scaled drawing sheet, the jig and construction dimensions with the cut list, the construction table CSV and a 1:1 miter template with the print PDF already selected. Each output keeps its own dialog and the active drawing view; closing it returns focus to the launcher. In Export drawing, "Scaled drawing sheet" is now a command that opens the sheet for the same view, and the sheet dialog names that view. Tubes › Miters › Study a joint is unchanged.
+- Archive revisions (#162): Archive current revision takes an optional revision note (up to 120 characters; type it and press Enter), and every row shows the note and the frame dimensions changed since the previous revision with the same name, for example "Since 0b75c30a2f2c: Reach 385 → 392 mm", or "First revision with this name". The note and summary are metadata: the content fingerprint, Open, Compare, Share encrypted and Download JSON are unchanged, and a repeated save keeps the stored entry. Compare opens an archived revision with its dimension differences expanded. CLI `bikecraft archive save --note`, MCP `project_archive_save(document, note)` and both editions return `note` and `changes`; archives from earlier releases are upgraded in place and their rows show neither.
 
 ## 1.3.2
 

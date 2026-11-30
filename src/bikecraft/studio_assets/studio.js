@@ -735,7 +735,7 @@ projectPanel.append($("label[for='field-name']"), nameInput, projectChecks, $("#
 projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
-  current: () => documentState,
+  current: () => documentState, fieldLabel,
   request: (action, payload) => api("/api/archive/" + action, payload),
   publicRequest: (action, payload) => api("/api/public-archive/" + action, payload),
   openPublic: async (documentJson, reportError) => {

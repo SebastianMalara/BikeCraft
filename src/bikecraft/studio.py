@@ -336,7 +336,7 @@ def export_preview_mesh(native):
 
 
 _ARCHIVE_ROUTES = {
-    "/api/archive/save": ("save", {"document"}, {"document"}),
+    "/api/archive/save": ("save", {"document", "note"}, {"document"}),
     "/api/archive/list": ("list", {"query", "limit", "before"}, set()),
     "/api/archive/get": ("get", {"revision"}, {"revision"}),
 }

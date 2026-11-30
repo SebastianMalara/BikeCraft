@@ -1,6 +1,23 @@
-import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
+import {bindAriaLabel, bindMessage, dateTime, number, plural, text} from "./i18n.js";
 
-export function bindProjectArchive({entry, dialog, current, request, publicRequest, openPublic, openRevision, compareRevision, shareRevision, saved, download}) {
+// "Reach 385 → 397 mm" for each frame dimension that changed since the previous
+// revision with the same name; angles in degrees, other dimensions in millimetres.
+export function changeSummary(changes, fieldLabel = () => undefined) {
+  if (!changes) return text("archive.firstRevision");
+  const fields = Array.isArray(changes.fields) ? changes.fields : [];
+  const value = v => typeof v === "number" ? number(v, 1) : "—";
+  const parts = fields.map(({field, before, after}) => text("archive.change", {
+    field:fieldLabel(field) ?? field, before:value(before), after:value(after),
+    unit:field.endsWith("_angle") ? "°" : "mm",
+  }));
+  const hidden = Math.max(0, (changes.count ?? fields.length) - fields.length);
+  if (hidden) parts.push(text("archive.changesMore", {count:hidden}));
+  if (changes.other) parts.push(text(parts.length ? "archive.otherChanges" : "archive.onlyOtherChanges"));
+  if (!parts.length) return text("archive.noChanges");
+  return text("archive.changes", {revision:String(changes.against ?? "").slice(0, 12), changes:parts.join(", ")});
+}
+
+export function bindProjectArchive({entry, dialog, current, request, publicRequest, openPublic, openRevision, compareRevision, shareRevision, saved, download, fieldLabel}) {
   const get = id => dialog.querySelector("#archive-" + id);
   const list = get("list");
   let ready = false;
@@ -52,6 +69,15 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
     const details = document.createElement("small");
     details.textContent = text("archive." + entry.kind) + " · " + dateTime(entry.archived_at) +
       " · " + entry.revision.slice(0,12);
+    const changes = document.createElement("p");
+    changes.className = "archive-changes";
+    changes.textContent = changeSummary(entry.changes, fieldLabel);
+    let note;
+    if (entry.note) {
+      note = document.createElement("p");
+      note.className = "archive-note";
+      note.textContent = text("archive.noteQuote", {note:entry.note});
+    }
     const actions = document.createElement("div");
     actions.className = "actions";
     for (const [label, action] of [
@@ -84,14 +110,15 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       const button = document.createElement("button");
       button.type = "button";
       bindMessage(button, label);
-      bindAriaLabel(button, "archive.action", () => ({action:text(label), name:entry.name, revision:entry.revision.slice(0,12)}));
+      bindAriaLabel(button, "archive.action", () => ({action:text(label),
+        name:entry.note ? entry.name + " · " + entry.note : entry.name, revision:entry.revision.slice(0,12)}));
       button.addEventListener("click", async () => {
         await perform(() => action(button));
         if (dialog.open && get("error").hidden) button.focus();
       });
       actions.append(button);
     }
-    row.append(title, details, actions);
+    row.append(...[title, note, details, changes, actions].filter(Boolean));
     list.append(row);
   }
 
@@ -108,6 +135,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
 
   entry.addEventListener("click", () => {
     clearOwner();
+    get("note").value = "";
     query = "";
     before = null;
     get("query").value = "";
@@ -132,15 +160,24 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       if (get("error").hidden) list.children[firstNew]?.querySelector("button")?.focus();
     });
   });
+  get("note").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      get("save").click();
+    }
+  });
   get("save").addEventListener("click", () => {
     const document = current();
     if (!document) return;
     let archived = false;
+    const note = get("note").value.trim();
     perform(async () => {
-      const result = await request("save", {document});
+      const result = await request("save", note ? {document, note} : {document});
       archived = true;
       saved(document);
-      const message = text(result.created ? "archive.saved" : "archive.alreadySaved");
+      // A repeated save keeps the stored revision as it was, note included.
+      const message = text(result.created ? "archive.saved" : note ? "archive.noteKept" : "archive.alreadySaved");
+      if (result.created) get("note").value = "";
       get("status").textContent = message;
       await load({message, requestedQuery:""});
       get("query").value = "";

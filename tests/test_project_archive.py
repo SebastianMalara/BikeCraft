@@ -103,3 +103,80 @@ async def test_archive_cli_and_mcp_share_a_store(tmp_path):
             assert not reopened.isError
             cli_result = json.loads(subprocess.check_output([*cli, 'get', revision], env=env))
             assert cli_result == decode_result(reopened)['document']
+
+
+def test_archive_note_and_changed_dimensions_tell_same_name_revisions_apart(tmp_path):
+    archive = ProjectArchive(tmp_path)
+    first = archive.save(fixture(), note='  First fit  ')['entry']
+    assert first['note'] == 'First fit' and first['changes'] is None
+    document = archive.get(first['revision'])['document']
+    edited = native_runtime.run('project.geometry', {'document': document, 'changes': {'reach': 397}})['document']
+    second = archive.save(edited)['entry']
+    assert second['name'] == first['name'] and second['note'] is None
+    assert second['changes'] == {
+        'against': first['revision'], 'count': 1, 'other': False,
+        'fields': [{'field': 'reach', 'before': document['geometry']['reach'], 'after': 397.0}]}
+    # The note is metadata: the fingerprint is the document's, and a repeated save keeps the entry.
+    assert archive.save(edited, note='ignored')['entry'] == second
+    assert archive.list()['entries'] == [second, first]
+    # Anything else that differs is reported without listing it.
+    described = json.loads(json.dumps(edited))
+    described['geometry']['top_tube']['trim_start'] = 20.0
+    third = archive.save(described, note='Longer trim')['entry']
+    assert third['changes'] == {'against': second['revision'], 'count': 0, 'fields': [], 'other': True}
+    # Another name starts its own history.
+    renamed = native_runtime.run('project.geometry', {'document': edited, 'changes': {'name': 'Strada B'}})['document']
+    assert archive.save(renamed)['entry']['changes'] is None
+
+
+@pytest.mark.parametrize('note', ['x' * 121, 'two\nlines', 'tab\there', 42])
+def test_archive_rejects_invalid_notes_before_writing(tmp_path, note):
+    archive = ProjectArchive(tmp_path)
+    with pytest.raises(ValueError, match='120 characters'):
+        archive.save(fixture(), note=note)
+    assert not archive.path.exists()
+
+
+def test_archive_from_an_earlier_release_gains_the_columns_in_place(tmp_path):
+    path = tmp_path / 'project-archive-v1.sqlite'
+    raw = json.dumps(native_runtime.preview(fixture())['document'], ensure_ascii=False, sort_keys=True,
+                     separators=(',', ':'), allow_nan=False).encode('utf-8')
+    revision = hashlib.sha256(raw).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE revisions (sequence INTEGER PRIMARY KEY, revision TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL, name_search TEXT NOT NULL, kind TEXT NOT NULL, archived_at TEXT NOT NULL,
+            document BLOB NOT NULL)""")
+        db.execute('INSERT INTO revisions(revision,name,name_search,kind,archived_at,document) VALUES(?,?,?,?,?,?)',
+                   (revision, 'Strada', 'strada', 'frame', '2026-11-01T12:00:00.000+00:00', raw))
+    archive = ProjectArchive(tmp_path)
+    old = {'revision': revision, 'name': 'Strada', 'archived_at': '2026-11-01T12:00:00.000+00:00',
+           'kind': 'frame', 'note': None, 'changes': None}
+    assert archive.list()['entries'] == [old]
+    assert archive.get(revision)['entry'] == old
+    edited = native_runtime.run('project.geometry', {'document': archive.get(revision)['document'],
+                                                     'changes': {'stack': 590}})['document']
+    newer = archive.save(edited, note='Taller stack')['entry']
+    assert newer['changes']['against'] == revision
+    assert [row['field'] for row in newer['changes']['fields']] == ['stack']
+
+
+@pytest.mark.asyncio
+async def test_archive_note_from_cli_and_mcp(tmp_path):
+    env = {**os.environ, 'BIKECRAFT_OUTPUT_DIR': str(tmp_path), 'PYTHONPATH': str(Path('src').resolve())}
+    cli = [sys.executable, '-m', 'bikecraft.cli', 'archive']
+    saved = json.loads(subprocess.check_output([*cli, 'save', str(FIXTURES / 'road.json'), '--note', 'Baseline'], env=env))
+    assert saved['entry']['note'] == 'Baseline'
+    edited = fixture()
+    edited['geometry']['reach'] += 5
+    parameters = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=env)
+    async with stdio_client(parameters) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            reply = await session.call_tool('project_archive_save', {'document': edited, 'note': 'Reach +5'})
+            assert not reply.isError
+            entry = decode_result(reply)['entry']
+            assert entry['note'] == 'Reach +5'
+            assert entry['changes']['against'] == saved['entry']['revision']
+            assert [row['field'] for row in entry['changes']['fields']] == ['reach']
+    listed = json.loads(subprocess.check_output([*cli, 'list'], env=env))
+    assert [row['note'] for row in listed['entries']] == ['Reach +5', 'Baseline']

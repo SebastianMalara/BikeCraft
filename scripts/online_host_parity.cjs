@@ -511,6 +511,36 @@ async function main() {
     assert.equal(cablePreview.status, 200);
     assert.ok(cablePreview.body.svg.includes('data-cable-schedule'));
     assert.ok(cablePreview.body.mass_properties.inventory.some(row => row.id === 'cable_clip:support'));
+    // Archive revisions (#162): the note and the changed-dimension summary
+    // against the previous same-name revision match. Content fingerprints and
+    // times differ by design (number formatting, clock), so they are left out.
+    const archiveDocument = JSON.parse(text("tests", "fixtures", "core_contract", "v1", "road.json"));
+    archiveDocument.geometry.name = `Archive parity ${Date.now()}`;
+    const archiveEdited = structuredClone(archiveDocument);
+    archiveEdited.geometry.reach += 12;
+    archiveEdited.geometry.head_angle += 0.5;
+    archiveEdited.geometry.top_tube.trim_start += 5;
+    const stable = ({entry, created}) => ({created, entry:{...entry, revision:undefined, archived_at:undefined,
+      changes:entry.changes && {...entry.changes, against:undefined}}});
+    for (const [label, payload] of [
+      ["archive first revision with a note", {document:archiveDocument, note:"  First fit  "}],
+      ["archive same-name revision with changed dimensions", {document:archiveEdited}],
+    ]) {
+      const [expected, actual] = [await askReference("/api/archive/save", payload), await askOnline("/api/archive/save", payload)];
+      compared += 1;
+      if (expected.status !== 200 || actual.status !== 200) {
+        failures.push(`${label}: status ${expected.status} != online ${actual.status}`);
+        continue;
+      }
+      const delta = difference(JSON.parse(JSON.stringify(stable(expected.body))), JSON.parse(JSON.stringify(stable(actual.body))));
+      if (delta) failures.push(`${label}: ${delta}`);
+    }
+    for (const note of ["x".repeat(121), "line\nbreak", 42]) {
+      const [expected, actual] = [await askReference("/api/archive/save", {document:archiveDocument, note}),
+        await askOnline("/api/archive/save", {document:archiveDocument, note})];
+      compared += 1;
+      if (expected.status !== 422 || actual.status !== 422) failures.push(`archive note ${JSON.stringify(note).slice(0, 20)}: ${expected.status} / ${actual.status}`);
+    }
     // The bootstrap: same catalog, presets, first document and engine identity.
     const onlineBootstrap = await page.evaluate(async () => (await fetch("/api/project")).json());
     for (const key of ["tubes", "tube_sources", "catalog_references", "presets", "document", "core", "core_resources_json",
