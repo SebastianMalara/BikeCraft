@@ -145,8 +145,17 @@ def test_bundle_manifest_and_provenance():
 
     assert manifest["totals"]["files"] == len(listed)
     assert manifest["totals"]["bytes"] == sum(row["bytes"] for row in listed.values())
+    runtime_path = manifest["runtime_path"]
+    assert re.fullmatch(r"_studio/[0-9a-f]{64}", runtime_path)
+    fingerprint = hashlib.sha256()
+    for path, item in sorted(listed.items()):
+        if path.startswith(f"{runtime_path}/"):
+            relative = path.removeprefix(f"{runtime_path}/")
+            fingerprint.update(f"{relative}\0{item['sha256']}\n".encode())
+    assert runtime_path == f"_studio/{fingerprint.hexdigest()}"
     compiled = {row["path"]: row for row in manifest["compiled_assets"]}
-    assert set(compiled) == {"wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm"}
+    assert set(compiled) == {f"{runtime_path}/wasm/{name}"
+                             for name in ("bikecraft_wasm_bg.wasm", "bikecraft_sheet_pdf_bg.wasm")}
     assert all(row["wasm_bindgen"] == "0.2.106" for row in compiled.values())
 
 
@@ -154,17 +163,17 @@ def test_bundle_is_self_contained_and_private():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     index = (BUNDLE / "index.html").read_text(encoding="utf-8")
+    runtime_path = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))["runtime_path"]
     assert index.index("static-demo-adapter.js") < index.index("studio.js")
     assert "<title>BikeCraft Studio Online · Progettazione bici 2D</title>" in index
     for name in ("index.html", "guide.html", "privacy.html", "404.html"):
         html = (BUNDLE / name).read_text(encoding="utf-8")
         assert '<meta name="description" content="' in html
         assert re.search(r'<link rel="icon" type="image/svg\+xml" href="/?favicon.svg">', html)
-    assert "static-demo.css" in index
-    assert 'src="/studio.js"' not in index
-    assert 'href="/studio.css"' not in index
+    for name in ("studio.js", "static-demo-adapter.js", "studio.css", "static-demo.css", "direct-edit.css"):
+        assert f'"{runtime_path}/{name}"' in index
 
-    worker = (BUNDLE / "core-worker.js").read_text(encoding="utf-8")
+    worker = (BUNDLE / runtime_path / "core-worker.js").read_text(encoding="utf-8")
     assert 'import("./wasm/bikecraft_wasm.js")' in worker
     assert 'const path = "./wasm/bikecraft_sheet_pdf.js";' in worker
     assert '"/wasm/' not in worker
@@ -198,7 +207,8 @@ def test_bundle_is_self_contained_and_private():
 def test_bundle_adapter_documents_host_limits():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
-    adapter = (BUNDLE / "static-demo-adapter.js").read_text(encoding="utf-8")
+    runtime = BUNDLE / json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))["runtime_path"]
+    adapter = (runtime / "static-demo-adapter.js").read_text(encoding="utf-8")
     for endpoint in ("/api/project", "/api/project-wizard", "/api/archive/save", "/api/build/start",
                      "/api/import-csv", "/api/import-bcad", "/api/tandem-document",
                      "/api/bakfiets-document", "/api/power-unit-document", "/api/beam-document"):
@@ -214,7 +224,7 @@ def test_bundle_adapter_documents_host_limits():
     assert all(route.startswith(("/api/build", "/api/shared-archive/", "/api/public-archive/"))
                or route in {"/api/freecad-build", "/api/step-build", "/api/beam-build"} for route in refused)
     for module in ("host-imports.js", "host-studies.js"):
-        assert (BUNDLE / module).read_bytes() == (ROOT / "static_demo" / module).read_bytes()
+        assert (runtime / module).read_bytes() == (ROOT / "static_demo" / module).read_bytes()
         assert f'"{module}"' in adapter
 
 
@@ -249,11 +259,15 @@ def test_bundle_headers_file_matches_manifest_and_host(tmp_path):
         pytest.skip("Node.js is required for the static host test")
     manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
     declared = manifest["headers"]["values"]
+    runtime_path = '/' + manifest["runtime_path"]
+    cache = manifest["headers"]["runtime_cache"]
     lines = (BUNDLE / "_headers").read_text(encoding="utf-8").splitlines()
     rules = [line for line in lines if line and not line.startswith("#")]
     assert rules[0] == "/*"
     assert all(len(line) <= 2000 for line in lines)
-    assert dict(line.strip().split(": ", 1) for line in rules[1:]) == declared
+    assert dict(line.strip().split(": ", 1) for line in rules[1:-3]) == declared
+    assert rules[-3:] == [f"{runtime_path}/*", "  ! Cache-Control", f"  Cache-Control: {cache}"]
+    assert cache == "public, max-age=31536000, immutable"
     policy = declared["Content-Security-Policy"]
     for directive in ("default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "worker-src 'self'",
                       "connect-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "form-action 'self'"):
@@ -269,11 +283,17 @@ def test_bundle_headers_file_matches_manifest_and_host(tmp_path):
     )
     try:
         _wait_for(f"http://127.0.0.1:{port}/version.json")
-        for path, media in (("/", "text/html; charset=utf-8"), ("/wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
-                            ("/host-imports.js", "text/javascript; charset=utf-8"), ("/favicon.svg", "image/svg+xml")):
+        for path, media in (("/", "text/html; charset=utf-8"),
+                            (f"{runtime_path}/wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
+                            (f"{runtime_path}/host-imports.js", "text/javascript; charset=utf-8"),
+                            ("/version.json", "application/json; charset=utf-8"),
+                            ("/static-demo-config.json", "application/json; charset=utf-8"),
+                            ("/favicon.svg", "image/svg+xml")):
             status, headers, _ = _request(port, "GET", path)
             assert status == 200 and headers["content-type"] == media
             for name, value in declared.items():
+                if name == "Cache-Control" and path.startswith(runtime_path):
+                    value = cache
                 assert headers[name.lower()] == value, (path, name)
         assert _request(port, "GET", "/_headers")[0] == 404
         error_page = (BUNDLE / "404.html").read_bytes()

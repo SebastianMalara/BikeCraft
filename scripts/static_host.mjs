@@ -9,8 +9,8 @@
  * When the served folder has a _headers file (the bundle does), its rules are
  * the response headers, so a local run uses the same policy as the static
  * host that publishes the bundle. Supported subset: path lines with "*"
- * wildcards and indented "Name: value" lines; a later matching rule replaces
- * an earlier value. _headers itself is never served.
+ * wildcards and indented "Name: value" or "! Name" lines. _headers itself
+ * is never served.
  *
  * Usage:
  *   node serve-static.mjs [--port 8769] [--host 127.0.0.1] [--root .] [--log-requests]
@@ -109,6 +109,11 @@ async function loadHeaderRules() {
       rules.push({ match: new RegExp(`^${source}$`), headers: [] });
       continue;
     }
+    const directive = line.trim();
+    if (rules.length && directive.startsWith("! ")) {
+      rules.at(-1).headers.push([directive.slice(2), null]);
+      continue;
+    }
     const separator = line.indexOf(":");
     if (!rules.length || separator === -1) {
       console.error(`Invalid _headers line: ${line}`);
@@ -125,7 +130,11 @@ function headersFor(pathname, type, length) {
   const headers = { "Content-Type": type, "Content-Length": String(length) };
   if (headerRules === null) return Object.assign(headers, DEFAULT_HEADERS);
   for (const rule of headerRules) {
-    if (rule.match.test(pathname)) for (const [name, value] of rule.headers) headers[name] = value;
+    if (!rule.match.test(pathname)) continue;
+    for (const [name, value] of rule.headers) {
+      if (value === null) delete headers[name];
+      else headers[name] = Object.hasOwn(headers, name) ? `${headers[name]}, ${value}` : value;
+    }
   }
   return headers;
 }

@@ -28,6 +28,7 @@
 
   const CONTRACT_VERSION = 1;
   const CONFIG_PATH = "static-demo-config.json";
+  const runtimeBase = new URL(".", document.currentScript.src);
   const ARCHIVE_KEY = "bikecraft-static-demo-archive-v1";
   const MAX_DOCUMENT_BYTES = 512_000;
   const ARCHIVE_MAX_BYTES = 4_000_000;
@@ -154,7 +155,7 @@
   // asks again with a counter so a retry reaches the network.
   const loadAttempts = new Map();
   function lazyUrl(name) {
-    const url = new URL(name, document.baseURI);
+    const url = new URL(name, runtimeBase);
     const attempt = loadAttempts.get(name) ?? 0;
     if (attempt) url.searchParams.set("retry", String(attempt));
     return url.href;
@@ -954,11 +955,11 @@
   };
 
   // Studio's core client asks for the absolute /core-worker.js. Resolve the
-  // same file next to the generated index so the bundle can live in a folder.
+  // same file next to the adapter in this build's runtime directory.
   function StaticDemoWorker(url, options) {
     const text = String(url);
     if (text === "/core-worker.js" || text.endsWith("/core-worker.js")) {
-      url = new URL("core-worker.js", document.baseURI).href;
+      url = new URL("core-worker.js", runtimeBase).href;
     }
     return new NativeWorker(url, options);
   }

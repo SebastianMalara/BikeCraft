@@ -54,6 +54,8 @@ EDITION = "online"
 VERSION_FORMAT = "bikecraft-online-version-v1"
 # Host modules loaded on demand by the adapter (static_demo/ -> bundle root).
 HOST_MODULES = ("host-imports.js", "host-studies.js")
+PAGE_ASSETS = {"guide.css", "guide.js", "privacy.css", "privacy.js"}
+RUNTIME_CACHE = "public, max-age=31536000, immutable"
 # What Studio must not offer in this edition. Keys absent here are available;
 # the self-hosted service omits these keys and provides all capabilities.
 CAPABILITIES = {"cad": False, "study_documents": True}
@@ -72,8 +74,7 @@ CONTENT_SECURITY_POLICY = "; ".join((
     "frame-ancestors 'none'",
     "form-action 'self'",
 ))
-# One rule for every path. no-cache means "revalidate": after a deploy a page
-# never mixes modules, WASM and config from two builds.
+# Stable URLs, including the entry page and bootstrap, revalidate.
 RESPONSE_HEADERS = (
     ("Cache-Control", "no-cache"),
     ("X-Content-Type-Options", "nosniff"),
@@ -315,14 +316,28 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
     return bootstrap, core_meta, catalog
 
 
-def headers_file() -> str:
+def headers_file(runtime_path: str) -> str:
     lines = [
         "# BikeCraft online: response headers for every file of the bundle.",
         "# Read by Cloudflare static hosting and by serve-static.mjs.",
         "/*",
     ]
     lines += [f"  {name}: {value}" for name, value in RESPONSE_HEADERS]
+    lines += ["", f"/{runtime_path}/*", "  ! Cache-Control", f"  Cache-Control: {RUNTIME_CACHE}"]
     return "\n".join(lines) + "\n"
+
+
+def version_runtime(bundle: Path, files: list[str]) -> str:
+    """Give the module graph one content address while keeping relative imports."""
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        digest.update(f"{name}\0{sha256_file(bundle / name)}\n".encode())
+    prefix = f"_studio/{digest.hexdigest()}"
+    for name in files:
+        target = bundle / prefix / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (bundle / name).rename(target)
+    return prefix
 
 
 def build_id(temp: Path, commit: str, *unstamped: str) -> str:
@@ -336,15 +351,18 @@ def build_id(temp: Path, commit: str, *unstamped: str) -> str:
     return digest.hexdigest()[:20]
 
 
-def rewrite_index(source_index: str, build: str = "unstamped") -> str:
+def rewrite_index(source_index: str, build: str, runtime_path: str) -> str:
     replacements = [
         (
             '<link rel="stylesheet" href="/studio.css">',
-            '<link rel="stylesheet" href="studio.css">\n  <link rel="stylesheet" href="static-demo.css">',
+            f'<link rel="stylesheet" href="{runtime_path}/studio.css">\n'
+            f'  <link rel="stylesheet" href="{runtime_path}/static-demo.css">',
         ),
+        ('href="./direct-edit.css"', f'href="{runtime_path}/direct-edit.css"'),
         (
             '<script src="/studio.js" type="module"></script>',
-            '<script src="static-demo-adapter.js"></script>\n  <script src="studio.js" type="module"></script>',
+            f'<script src="{runtime_path}/static-demo-adapter.js"></script>\n'
+            f'  <script src="{runtime_path}/studio.js" type="module"></script>',
         ),
         ('href="/miter-cnc-example.json"', 'href="miter-cnc-example.json"'),
         ('href="/miter-cnc-drill-example.json"', 'href="miter-cnc-drill-example.json"'),
@@ -464,7 +482,7 @@ manifest.json elenca commit, versioni degli strumenti e SHA-256 di ogni file.
 
 def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: dict,
                  wasm_bindgen: str, worker_source: bytes, privacy_meta: dict,
-                 build: str, created_at: str) -> dict:
+                 build: str, created_at: str, runtime_path: str, runtime_files: list[str]) -> dict:
     files = []
     for path in sorted(out.rglob("*")):
         if not path.is_file() or path.name == "manifest.json":
@@ -473,14 +491,15 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
         files.append({"path": relative, "bytes": path.stat().st_size, "sha256": sha256_file(path)})
     compiled = [
         item for item in files
-        if item["path"] in COMPILED
+        if item["path"].removeprefix(f"{runtime_path}/") in COMPILED
     ]
-    worker_copy = out / "core-worker.js"
+    worker_path = f"{runtime_path}/core-worker.js"
     return {
         "format": BUNDLE_FORMAT,
         "version": core_meta["engine_version"],
         "edition": EDITION,
         "build_id": build,
+        "runtime_path": runtime_path,
         "created_at": created_at,
         "capabilities": dict(CAPABILITIES),
         "source": {
@@ -505,18 +524,18 @@ def manifest_for(out: Path, source: Path, commit: str, core_meta: dict, assets: 
             for item in compiled
         ],
         "transforms": [{
-            "path": "core-worker.js",
+            "path": worker_path,
             "source_sha256": sha256_bytes(worker_source),
-            "output_sha256": sha256_file(worker_copy),
+            "output_sha256": sha256_file(out / worker_path),
             "description": "absolute /wasm/ imports made relative to the bundle folder",
         }],
         "assets": {
-            url: {"path": item[0], "media": item[1]}
+            url: {"path": f"{runtime_path}/{item[0]}" if item[0] in runtime_files else item[0], "media": item[1]}
             for url, item in sorted(assets.items())
         },
         "files": files,
         "totals": {"files": len(files), "bytes": sum(item["bytes"] for item in files)},
-        "headers": {"path": "_headers", "values": dict(RESPONSE_HEADERS)},
+        "headers": {"path": "_headers", "values": dict(RESPONSE_HEADERS), "runtime_cache": RUNTIME_CACHE},
         "limits": {
             "host_api": False,
             "runtime_python": False,
@@ -612,18 +631,22 @@ def build(args: argparse.Namespace) -> Path:
         for name in HOST_MODULES:
             shutil.copyfile(source / "static_demo" / name, temp / name)
         shutil.copyfile(source / "static_demo" / "demo.css", temp / "static-demo.css")
+        runtime_files = [name for name, _ in assets.values()
+                         if name.endswith((".js", ".css", ".wasm")) and name not in PAGE_ASSETS]
+        runtime_files += ["static-demo-adapter.js", "static-demo.css", *HOST_MODULES]
+        runtime_path = version_runtime(temp, runtime_files)
         shutil.copyfile(source / "scripts" / "static_host.mjs", temp / "serve-static.mjs")
         shutil.copyfile(source / "static_demo" / "404.html", temp / "404.html")
         if args.privacy_config:
             shutil.copyfile(Path(args.privacy_config).resolve(), temp / "privacy-config.json")
-        (temp / "_headers").write_text(headers_file(), encoding="utf-8")
+        (temp / "_headers").write_text(headers_file(runtime_path), encoding="utf-8")
         # Everything above is the build's input. Stamp its identity into the
         # files a deployed page reads, so a mixed deploy is detectable.
         source_index = (asset_dir / "index.html").read_text(encoding="utf-8")
         build = build_id(temp, commit, source_index,
                          json.dumps(bootstrap, sort_keys=True, ensure_ascii=False, allow_nan=False))
         created_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-        (temp / "index.html").write_text(rewrite_index(source_index, build), encoding="utf-8")
+        (temp / "index.html").write_text(rewrite_index(source_index, build, runtime_path), encoding="utf-8")
         (temp / "static-demo-config.json").write_text(
             json.dumps({"format": CONFIG_FORMAT, "edition": EDITION, "build_id": build,
                         "bootstrap": bootstrap},
@@ -650,7 +673,7 @@ def build(args: argparse.Namespace) -> Path:
         elif shutil.which("wasm-bindgen"):
             wasm_bindgen = run_version(["wasm-bindgen", "--version"]).removeprefix("wasm-bindgen ")
         manifest = manifest_for(temp, source, commit, core_meta, assets, wasm_bindgen, worker_source,
-                                privacy_meta, build, created_at)
+                                privacy_meta, build, created_at, runtime_path, runtime_files)
         (temp / "manifest.json").write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8",

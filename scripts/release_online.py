@@ -224,7 +224,6 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
     """Prove the published site: same build, headers, MIME, redirect, browser."""
     base = url if url.endswith("/") else url + "/"
     expected = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-    hashes = {row["path"]: row["sha256"] for row in expected["files"]}
     for attempt in range(attempts):
         try:
             status, _, body = fetch(base + "version.json")
@@ -247,12 +246,16 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
             raise ReleaseError(f"Header {name} is {headers.get(name.lower())!r}, expected {value!r}")
     print(f"Studio page: 200, all {len(declared)} headers of _headers present")
 
-    for path in ("wasm/bikecraft_wasm_bg.wasm", "wasm/bikecraft_sheet_pdf_bg.wasm"):
+    for asset in expected["compiled_assets"]:
+        path = asset["path"]
         status, headers, body = fetch(base + path)
         if status != 200 or headers.get("content-type") != "application/wasm":
             raise ReleaseError(f"{path}: status {status}, content-type {headers.get('content-type')}")
-        if hashlib.sha256(body).hexdigest() != hashes[path]:
+        if hashlib.sha256(body).hexdigest() != asset["sha256"]:
             raise ReleaseError(f"{path} served differs from the bundle")
+        cache = expected["headers"]["runtime_cache"]
+        if headers.get("cache-control") != cache:
+            raise ReleaseError(f"{path}: Cache-Control is {headers.get('cache-control')!r}, expected {cache!r}")
         print(f"{path}: application/wasm, bytes identical to the bundle")
 
     for path in ("_headers", "api/project"):

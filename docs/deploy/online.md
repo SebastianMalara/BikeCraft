@@ -108,9 +108,13 @@ ed è lo stesso in `index.html` (`<meta name="bikecraft-build">`),
 `static-demo-config.json`, `version.json` e `manifest.json`. All'avvio il
 Worker verifica inoltre che il motore WebAssembly caricato abbia versione del
 contratto, versioni dei generatori e impronta del catalogo scritte nel
-bootstrap, e si ferma se non coincidono. `_headers` imposta
-`Cache-Control: no-cache` su tutto: dopo una pubblicazione il browser rivalida
-ogni file e non mescola moduli di due build.
+bootstrap, e si ferma se non coincidono.
+
+The entry page, bootstrap and other stable URLs revalidate. Studio loads
+its CSS, JavaScript modules and WebAssembly under the content
+fingerprint recorded as `runtime_path` in the manifest. `_headers` lets the
+browser reuse these immutable assets for one year. A change anywhere in the
+runtime graph gives it a new path.
 
 Il bundle non contiene percorsi locali né segreti: la build fallisce se ne trova.
 

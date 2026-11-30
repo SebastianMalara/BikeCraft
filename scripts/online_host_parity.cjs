@@ -490,7 +490,8 @@ async function main() {
       const expected = JSON.parse(native.stdout);
       const actual = await page.evaluate(async ([request, resources]) => {
         if (!window.tandemParityEngine) {
-          const { default: init, Engine } = await import("/wasm/bikecraft_wasm.js");
+          const studio = document.querySelector('script[src$="/studio.js"]').src;
+          const { default: init, Engine } = await import(new URL("wasm/bikecraft_wasm.js", studio));
           await init();
           window.tandemParityEngine = new Engine(resources);
         }

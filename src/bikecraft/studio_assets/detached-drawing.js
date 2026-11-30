@@ -89,7 +89,7 @@ export function bindDetachedDrawing({entry, status, drawing, paint}) {
       const doc = child.document;
       doc.documentElement.lang = document.documentElement.lang;
       const meta = doc.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1';
-      const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('studio.css', location.href).href;
+      const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('studio.css', import.meta.url).href;
       doc.head.append(meta, link);
       doc.body.className = 'detached-drawing';
       const heading = doc.createElement('h1'); heading.id = 'detached-heading';

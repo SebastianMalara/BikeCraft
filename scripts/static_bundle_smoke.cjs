@@ -499,12 +499,12 @@ async function main() {
     console.log("OK import: CSV table mapped with its preset and reviewed");
 
     // WASM MIME from the bundled host and explicit refusal of CAD for a stale caller.
-    const wasmType = await page.evaluate(async () => {
-      const response = await fetch("/wasm/bikecraft_wasm_bg.wasm");
+    const wasmType = await page.evaluate(async path => {
+      const response = await fetch(path);
       const type = response.headers.get("content-type");
       await response.arrayBuffer();
       return type;
-    });
+    }, `${edition.manifest.runtime_path}/wasm/bikecraft_wasm_bg.wasm`);
     if (wasmType !== "application/wasm") throw new Error(`Unexpected WASM MIME: ${wasmType}`);
     const unsupported = await page.evaluate(async () => {
       const bootstrap = await (await fetch("/api/project")).json();

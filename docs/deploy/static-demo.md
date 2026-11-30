@@ -154,9 +154,9 @@ node scripts/static_privacy_smoke.cjs --bundle dist/bikecraft-static
 
 ## Hosting statico
 
-Pubblicare la cartella così com'è, alla radice del sito, senza riscrivere URL:
-`index.html`, `studio.js`, `core-worker.js` e `wasm/` devono stare allo stesso
-livello. Configurare:
+Serve the bundle as built and preserve its relative paths. The entry page
+loads the Studio runtime from the fingerprinted directory recorded in
+`manifest.json`. Configure the host with these MIME types and headers.
 
 - `.wasm` → `application/wasm`
 - `.js` / `.mjs` → `text/javascript`
