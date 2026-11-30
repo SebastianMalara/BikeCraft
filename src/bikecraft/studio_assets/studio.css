@@ -354,6 +354,16 @@ dialog .actions { justify-content: flex-end; margin-top: 16px; }
 .catalog-stay-readouts dd { margin: 0; font-size: 14px; font-weight: 600; text-align: end; white-space: nowrap; }
 .catalog-stay-issues { margin: 6px 0; padding-inline-start: 18px; color: #674719; font-size: 13px; }
 .catalog-stay-issues:empty { display: none; }
+.stay-per-side { margin-block: 4px 10px; }
+.stay-per-side label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.stay-per-side input { width: 20px; height: 20px; margin: 0; }
+.stay-per-side .field-help { margin: 0; }
+.stay-side-clearance { width: 100%; border-collapse: collapse; margin-block: 12px; font-size: 14px; table-layout: fixed; }
+.stay-side-clearance caption { padding: 0 0 6px; color: var(--muted); text-align: start; font-size: 13px; }
+.stay-side-clearance :is(th, td) { padding: 4px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.stay-side-clearance thead th { font-size: 13px; font-weight: 600; text-align: end; }
+.stay-side-clearance tbody th { font-weight: 500; text-align: start; }
+.stay-side-clearance td { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #component-library .advanced-controls { margin-top: 12px; }
 #library-status:empty { display: none; }
 #library-binding { padding: 8px; background: var(--canvas); border-radius: 6px; }

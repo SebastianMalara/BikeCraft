@@ -262,7 +262,7 @@ function targetName(row) {
   return row.target_id;
 }
 
-export function bindRearTriangle({drawing, currentDocument, currentConstraints, seed, apply, reveal, cancel, active, activate, refresh, formatError, reportFailure}) {
+export function bindRearTriangle({drawing, currentDocument, currentConstraints, seed, apply, setPerSide, reveal, cancel, active, activate, refresh, formatError, reportFailure}) {
   const byId = (id) => document.getElementById(id);
   const dialog = byId("rear-triangle-editor");
   const form = byId("rear-triangle-form");
@@ -348,7 +348,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   function syncAvailability() {
     edit.disabled = !ready || !sliderAllowed();
     planeConfigure.disabled = edit.disabled;
-    linkBends.disabled = !ready || !plan || !result?.rear_triangle || currentConstraints().frame_locked || currentConstraints().locked_fields.includes("rear_triangle");
+    perSide.disabled = !ready || !plan || !result?.rear_triangle || currentConstraints().frame_locked || currentConstraints().locked_fields.includes("rear_triangle");
     byId("rear-editor-controls").disabled = busy || !draft;
     applyButton.disabled = busy || !draft;
     cancelButton.disabled = busy;
@@ -446,12 +446,16 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     drawing.dataset.rearClearPlan = String(visible && !overlays.checked);
   }
 
-  const linkBends = byId("chain-bends-linked");
+  // The plan views show the same "different stays per side" option as the
+  // stay cards, for the family drawn in true size (#136/#137).
+  const perSide = byId("plane-stays-per-side");
   const planeConfigure = byId("chain-plane-configure");
   planeConfigure.addEventListener("click", () => { member.value = family + "_drive"; open(planeConfigure); });
   let family = "chain";
-  const linked = new Map();
-  linkBends.addEventListener("change", () => linked.set(family, linkBends.checked));
+  perSide.addEventListener("change", async () => {
+    const value = perSide.checked;
+    if (!await setPerSide(family, value)) perSide.checked = !value;
+  });
   function planeReadings(next, activeRole) {
     let activeGaps = "";
     const rear = next.rear_triangle ?? (family === "seat" ? next.proxy_seat_stays : null);
@@ -469,7 +473,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
         if (!Number.isFinite(row.lower_mm)) return targetName(row) + " · " + text(clearanceStates.unknown);
         return targetName(row) + " " + interval(row.lower_mm,row.upper_mm);
       });
-      const brake = next.seat_brake_clearance?.[role];
+      const brake = (next.stay_brake_clearance ?? next.seat_brake_clearance)?.[role];
       if (brake) values.push(text("frame.rearBrake") + " " + interval(brake.lower_mm,brake.upper_mm));
       const envelope = values.length ? [text("rear.clearance.title"), ...values].join(" · ") : "";
       if (role === activeRole) activeGaps = envelope;
@@ -483,15 +487,13 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     result = next;
     plan = view === "top" || view === "seat_plan";
     family = view === "seat_plan" ? "seat" : "chain";
-    if (reset) linked.clear();
     const legend = byId("projected-stay-legend");
     legend.hidden = !plan;
     if (!legend.hidden) bindMessage(legend, family === "seat" ? "frame.projectedChain" : "frame.projectedSeat");
     byId("chain-plane-controls").hidden = !plan;
     if (plan) {
-      if (next.rear_triangle && !next[family + "_bends_matched"]) linked.set(family, false);
-      linkBends.checked = linked.get(family) ?? true;
-      linkBends.parentElement.hidden = !next.rear_triangle;
+      perSide.checked = Boolean(next.stay_sides?.[family]?.per_side);
+      perSide.parentElement.hidden = !next.rear_triangle;
       planeConfigure.hidden = Boolean(next.rear_triangle);
       planeReadings(next);
     }
@@ -834,7 +836,6 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
 
   return {
     dialog, open, sync, syncSelection, errorMessage, renderClearance, planeReadings,
-    linkedBends: () => plan && linkBends.checked,
     refreshLanguage() { if (result) sync(result, false, plan ? (family === "seat" ? "seat_plan" : "top") : "side"); },
     setReady(value) { ready = value; syncAvailability(); },
     select(role) {
