@@ -3702,7 +3702,8 @@ async function exerciseStudioEnglish(page) {
   assert.deepEqual(await page.evaluate(() => window.__lastPreview.document),edited.document);
   assert.match(await page.locator('#wheelbase').textContent(),/\d\.\d mm/);
   await page.getByRole('button',{name:'Open JSON',exact:true}).waitFor();
-  await page.getByRole('spinbutton',{name:'Reach (mm)',exact:true}).waitFor();
+  // #151 names the coordinate reference and the role after the unit.
+  await page.getByRole('spinbutton',{name:/^Reach \(mm\) · (Ground|Frame) · /}).waitFor();
   const modes = page.locator('#dimensions-position-advanced > summary');
   assert.match(await modes.innerText(), /Advanced.*Position/s);
   await modes.press('Enter');
