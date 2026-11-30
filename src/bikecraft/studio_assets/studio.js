@@ -829,6 +829,7 @@ const componentLibrary = bindComponentLibrary({
   reloadReferences: async () => (await api("/api/project")).catalog_references,
   sharedStorage: multiUser ? (update, version) =>
     api("/api/tenant/library", update === undefined ? {} : {update, version}) : undefined,
+  sharedLabel: key => workspace.local(key),
   request: async (operation, payload) => {
     try {
       return await core.request(++revision, {operation, payload, resultOnly: true});

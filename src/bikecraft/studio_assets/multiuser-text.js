@@ -1,5 +1,7 @@
 const strings = {
   en: {
+    partsHelp: "Reuse built-in parts and parts from this server.", partsIntro: "The server-wide parts library is available to all signed-in users. Administrators can add parts.",
+    partsScope: "Server library", partSaved: "Part saved to the server library.",
     language: "Language", account: "Account", username: "Username", password: "Password", signin: "Sign in",
     signout: "Sign out", reset: "Reset password", resetCode: "One-time reset code", newPassword: "New password",
     currentPassword: "Current password", changePassword: "Change password", studio: "Open Studio",
@@ -20,6 +22,8 @@ const strings = {
     profileClear: "Remove my saved profile", profileEmpty: "There is no saved profile for this account.",
   },
   it: {
+    partsHelp: "Riusa parti incluse e parti della libreria di questo server.", partsIntro: "La libreria del server è disponibile a tutti gli utenti autenticati. Gli amministratori possono aggiungere parti.",
+    partsScope: "Libreria del server", partSaved: "Parte salvata nella libreria del server.",
     language: "Lingua", account: "Account", username: "Nome utente", password: "Password", signin: "Accedi",
     signout: "Esci", reset: "Reimposta password", resetCode: "Codice di ripristino monouso", newPassword: "Nuova password",
     currentPassword: "Password attuale", changePassword: "Cambia password", studio: "Apri Studio",
@@ -40,6 +44,8 @@ const strings = {
     profileClear: "Rimuovi il mio profilo salvato", profileEmpty: "Nessun profilo salvato per questo account.",
   },
   de: {
+    partsHelp: "Verwende mitgelieferte Teile und Teile von diesem Server.", partsIntro: "Alle angemeldeten Benutzer können die Teilebibliothek des Servers nutzen. Administratoren können Teile hinzufügen.",
+    partsScope: "Serverbibliothek", partSaved: "Teil in der Serverbibliothek gespeichert.",
     language: "Sprache", account: "Konto", username: "Benutzername", password: "Passwort", signin: "Anmelden",
     signout: "Abmelden", reset: "Passwort zurücksetzen", resetCode: "Einmaliger Rücksetzcode", newPassword: "Neues Passwort",
     currentPassword: "Aktuelles Passwort", changePassword: "Passwort ändern", studio: "Studio öffnen",
@@ -60,6 +66,8 @@ const strings = {
     profileClear: "Mein gespeichertes Profil löschen", profileEmpty: "Für dieses Konto ist kein Profil gespeichert.",
   },
   es: {
+    partsHelp: "Reutiliza las piezas incluidas y las de este servidor.", partsIntro: "La biblioteca del servidor está disponible para todos los usuarios autenticados. Los administradores pueden añadir piezas.",
+    partsScope: "Biblioteca del servidor", partSaved: "Pieza guardada en la biblioteca del servidor.",
     language: "Idioma", account: "Cuenta", username: "Usuario", password: "Contraseña", signin: "Iniciar sesión",
     signout: "Cerrar sesión", reset: "Restablecer contraseña", resetCode: "Código de restablecimiento de un solo uso", newPassword: "Nueva contraseña",
     currentPassword: "Contraseña actual", changePassword: "Cambiar contraseña", studio: "Abrir Studio",
@@ -80,6 +88,8 @@ const strings = {
     profileClear: "Eliminar mi perfil guardado", profileEmpty: "Esta cuenta no tiene un perfil guardado.",
   },
   fr: {
+    partsHelp: "Réutilisez les pièces incluses et celles de ce serveur.", partsIntro: "La bibliothèque de pièces du serveur est accessible à tous les utilisateurs connectés. Les administrateurs peuvent ajouter des pièces.",
+    partsScope: "Bibliothèque du serveur", partSaved: "Pièce enregistrée dans la bibliothèque du serveur.",
     language: "Langue", account: "Compte", username: "Nom d’utilisateur", password: "Mot de passe", signin: "Se connecter",
     signout: "Se déconnecter", reset: "Réinitialiser le mot de passe", resetCode: "Code de réinitialisation à usage unique", newPassword: "Nouveau mot de passe",
     currentPassword: "Mot de passe actuel", changePassword: "Changer le mot de passe", studio: "Ouvrir Studio",
@@ -100,6 +110,8 @@ const strings = {
     profileClear: "Supprimer mon profil enregistré", profileEmpty: "Ce compte ne possède aucun profil enregistré.",
   },
   pt: {
+    partsHelp: "Reutilize as peças incluídas e as deste servidor.", partsIntro: "A biblioteca de peças do servidor está disponível a todos os utilizadores autenticados. Os administradores podem adicionar peças.",
+    partsScope: "Biblioteca do servidor", partSaved: "Peça guardada na biblioteca do servidor.",
     language: "Idioma", account: "Conta", username: "Nome de utilizador", password: "Palavra-passe", signin: "Iniciar sessão",
     signout: "Terminar sessão", reset: "Redefinir palavra-passe", resetCode: "Código de redefinição de utilização única", newPassword: "Nova palavra-passe",
     currentPassword: "Palavra-passe atual", changePassword: "Alterar palavra-passe", studio: "Abrir o Studio",

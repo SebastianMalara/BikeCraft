@@ -395,7 +395,7 @@ function bindVendorReferences(reload) {
   return set;
 }
 
-export function bindComponentLibrary({currentDocument, request, applyDocument, download, reloadReferences, sharedStorage}) {
+export function bindComponentLibrary({currentDocument, request, applyDocument, download, reloadReferences, sharedStorage, sharedLabel}) {
   const byId = (id) => document.getElementById(id);
   const setReferences = bindVendorReferences(reloadReferences);
   const dialog = byId("component-library");
@@ -520,7 +520,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     const note = byId("library-selection");
     note.textContent = choice
       ? [displayName(choice.preset, choice.personal), text("library.revisionDisplay", {revision:number(choice.preset.revision, 0)}),
-        text(choice.personal ? "library.personal" : "library.builtIn"), text("library.envelope")].join(" · ")
+        choice.personal && sharedStorage ? sharedLabel("partsScope") : text(choice.personal ? "library.personal" : "library.builtIn"),
+        text("library.envelope")].join(" · ")
       : text("library.noMatches");
     const references = new Set(Object.values(choice?.preset.evidence ?? {}).map(item => item.reference).filter(Boolean));
     if (references.size) {
@@ -550,7 +551,7 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
     const term = search.value.trim().toLocaleLowerCase(language);
     for (const [items, isPersonal, label] of [[catalog.presets, false, "library.groupIncluded"], [personal, true, "library.groupPersonal"]]) {
       const group = document.createElement("optgroup");
-      group.label = text(label);
+      group.label = isPersonal && sharedStorage ? sharedLabel("partsScope") : text(label);
       for (const preset of items.filter((item) => item.family === family.value &&
         displayName(item, isPersonal).toLocaleLowerCase(language).includes(term)).sort((a, b) => a.name.localeCompare(b.name, language) || b.revision - a.revision)) {
         const key = keyOf(preset);
@@ -813,7 +814,8 @@ export function bindComponentLibrary({currentDocument, request, applyDocument, d
       invalidateReview();
       search.value = "";
       updateChoices(keyOf(preset));
-      status(persisted ? text("library.saved") : text("library.inTab"));
+      status(sharedStorage && persisted ? sharedLabel("partSaved")
+        : persisted ? text("library.saved") : text("library.inTab"));
       return byId("library-status");
     });
   });

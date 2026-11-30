@@ -6,7 +6,18 @@ export function connectWorkspace({api, language, currentProfile, applyProfile, l
   const account = document.createElement("a");
   account.href = "/account";
   account.id = "studio-account";
-  account.textContent = local("account");
+  const partsLabels = [
+    ["inspector.libraryHelp", "partsHelp"], ["library.intro", "partsIntro"],
+  ].map(([original, key]) => {
+    const node = document.querySelector(`[data-l10n="${original}"]`);
+    node.removeAttribute("data-l10n");
+    return [node, key];
+  });
+  function refreshLabels() {
+    account.textContent = local("account");
+    for (const [node, key] of partsLabels) node.textContent = local(key);
+  }
+  refreshLabels();
   account.addEventListener("click", event => { if (!leave()) event.preventDefault(); });
   document.querySelector(".topbar-tools").append(account);
   channel?.addEventListener("message", () => location.replace("/account"));
@@ -124,7 +135,7 @@ export function connectWorkspace({api, language, currentProfile, applyProfile, l
   return {
     local, sharing,
     refreshLanguage() {
-      account.textContent = local("account");
+      refreshLabels();
       [...profile.querySelectorAll("button")].forEach((control, index) => {
         control.textContent = local(profileKeys[index]);
       });
