@@ -409,7 +409,7 @@ export function bindRider({
   panel.addEventListener("toggle", () => {
     if (panel.open && !dialog.open) {
       open();
-    } else if (!panel.open && dialog.open) dialog.close();
+    } else if (!panel.open && dialog.open) close();
   });
   viewEntry.addEventListener("click", () => {
     opener = viewEntry;
@@ -493,24 +493,25 @@ export function bindRider({
   }
   get("save").addEventListener("click", () => { if (report?.status === "ready") void persist(report.configuration); });
   get("remove").addEventListener("click", () => void persist(null));
-  // The dialog's own close restores focus at once but fires "close" later; closing the palette in the
-  // same task keeps focus, palette and study consistent for the next action.
-  get("close").addEventListener("click", () => {
+  function close() {
+    // Clean up with the close itself. A queued "close" event can arrive
+    // after a task has already reopened the palette, before its next toggle.
     dialog.close();
-    if (panel.open) panel.open = false;
-    if (!opener.disabled) opener.focus();
-  });
-  dialog.addEventListener("close", () => {
     ticket++;
     clearTimeout(timer);
     clearPlayback();
-    if (panel.open) panel.open = false;
     if (!opener.disabled && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
       opener.focus();
     }
     opener = summary;
     focusTorso = false;
     panel.returnFocusTo = undefined;
+  }
+  get("close").addEventListener("click", () => {
+    const returnTo = opener;
+    close();
+    panel.open = false;
+    if (!returnTo.disabled) returnTo.focus();
   });
   return {
     dialog, refresh,
