@@ -6514,6 +6514,9 @@ async function exerciseHistoryAndGround(page) {
   await page.locator('#new').press('Enter');
   await editAndReadPreview(page, () => page.locator('#create-project').press('Enter'));
   await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+  // A download stays unconfirmed until the user says the file arrived (#138).
+  assert.equal(await page.locator('#project-state').getAttribute('data-l10n'), 'shell.downloadUnconfirmed');
+  await page.locator('#save-confirm').press('Enter');
   const historyUndo = page.locator('#undo-edit');
   const historyRedo = page.locator('#redo-edit');
   await showPanel(page, 'panel-geometry');

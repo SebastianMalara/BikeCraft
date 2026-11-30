@@ -2257,3 +2257,8 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
     min-block-size: 44px;
   }
 }
+
+/* Recovery after an unconfirmed download or a failed lazy load (#138, #142). */
+.project-recovery { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex-basis: 100%; min-width: 0; }
+.project-recovery p { margin: 0; flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.project-recovery button { padding: 4px 10px; font-size: 12.5px; }

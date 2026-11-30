@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Saving (#138): Save JSON no longer marks the project as saved as soon as the browser receives the download, because a page cannot tell whether a blocked or cancelled download reached the disk. The project shows "Download not confirmed" with I have the file, Download again and Copy JSON. A copy stays in this browser until you confirm the file, reopen it, archive the revision or discard the copy; after opening another project or reloading, Studio offers to restore it. When the browser refuses to start the download, the changes stay unsaved and Studio says so.
+
 ## 1.3.1
 
 - Language: a project Studio names for you follows the interface language ("Blank / custom" in English, "Vuoto / personalizzato" in Italian) on first launch and from the wizards; a name you typed, or the name of a project you open, is never translated. Workshop downloads are named in the interface language too: scaled drawing sheets (sheet-side-view.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.

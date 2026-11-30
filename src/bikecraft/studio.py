@@ -170,6 +170,7 @@ ASSETS = {
     "/drawing-sheet.js": ("drawing-sheet.js", "text/javascript; charset=utf-8"),
     "/decimal-input.js": ("decimal-input.js", "text/javascript; charset=utf-8"),
     "/geometry-limits.js": ("geometry-limits.js", "text/javascript; charset=utf-8"),
+    "/project-recovery.js": ("project-recovery.js", "text/javascript; charset=utf-8"),
     "/annotations.js": ("annotations.js", "text/javascript; charset=utf-8"),
     "/core-worker.js": ("core-worker.js", "text/javascript; charset=utf-8"),
     "/wasm/bikecraft_sheet_pdf.js": ("wasm/bikecraft_sheet_pdf.js", "text/javascript; charset=utf-8"),

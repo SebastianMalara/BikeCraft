@@ -72,6 +72,7 @@ import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets, confirmFrameType} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
+import {clearCopy, keepCopy, readCopy} from "./project-recovery.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -211,6 +212,12 @@ let experimentalSleeve;
 let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
+// A browser download cannot report whether the file reached the disk (#138).
+// pendingDownload is the requested save, failedDownloadKey a save the browser
+// refused to start. recoveryCopy mirrors the browser copy of project-recovery.js.
+let pendingDownload, failedDownloadKey;
+let recoveryCopy = readCopy();
+let recoveryOffered = Boolean(recoveryCopy);
 const undoHistory = [];
 const redoHistory = [];
 const historyLimit = 50;
@@ -737,6 +744,10 @@ const projectArchive = bindProjectArchive({
   saved: document => {
     if (document !== documentState) return;
     savedDocumentKey = documentKey;
+    // The archive is a confirmed copy: it ends a pending download of the same revision.
+    if (pendingDownload?.key === documentKey) pendingDownload = undefined;
+    if (failedDownloadKey === documentKey) failedDownloadKey = undefined;
+    if (recoveryCopy?.key === documentKey) forgetCopy();
     syncDocumentDirty();
     syncControls();
     status({id:"archive.saved"});
@@ -3926,7 +3937,7 @@ function syncControls() {
     : drawing.dataset.rearClearPlan === "true"
       ? "drawing.topClear"
       : "drawing.topReferences";
-  $("#project-state").hidden = !dirty;
+  syncRecovery();
   const caption = {
     pending: "drawing.pending",
     invalid: "drawing.invalid",
@@ -4964,6 +4975,7 @@ async function replaceProject(load, options) {
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
     resetHistory(result.document, unsaved);
+    projectReplaced(result.document);
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
@@ -5461,12 +5473,116 @@ function download(contents, type, filename) {
   setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
-$("#save").addEventListener("click", () => {
-  download(JSON.stringify(documentState, null, 2) + "\n", "application/json", "bikecraft.json");
-  savedDocumentKey = documentKey;
+function recoveryTime(record) {
+  try {
+    return new Date(record.saved_at).toLocaleString(document.documentElement.lang || undefined, {dateStyle:"short", timeStyle:"short"});
+  } catch {
+    return record.saved_at;
+  }
+}
+
+function syncRecovery() {
+  const failed = failedDownloadKey !== undefined && failedDownloadKey === documentKey;
+  const pending = !failed && pendingDownload !== undefined && pendingDownload.key === documentKey;
+  const copy = !failed && !pending && recoveryOffered && recoveryCopy && recoveryCopy.key !== documentKey ? recoveryCopy : undefined;
+  const textNode = $("#project-recovery-text");
+  $("#project-recovery").hidden = !(failed || pending || copy);
+  $("#save-confirm").hidden = !pending;
+  $("#save-retry").hidden = $("#save-copy").hidden = !(failed || pending);
+  $("#recovery-restore").hidden = $("#recovery-discard").hidden = !copy;
+  $("#recovery-restore").disabled = Boolean(replacing) || coreState !== "ready" || Boolean(drag);
+  if (failed) bindMessage(textNode, "recovery.failed");
+  else if (pending) bindMessage(textNode, pendingDownload.kept ? "recovery.pending" : "recovery.pendingNoCopy");
+  else if (copy) bindMessage(textNode, "recovery.available", () => ({name:copy.name || "BikeCraft", time:recoveryTime(copy)}));
+  const state = $("#project-state");
+  const stateMessage = pending ? "shell.downloadUnconfirmed" : "shell.unsaved";
+  state.hidden = !dirty && !pending;
+  if (state.getAttribute("data-l10n") !== stateMessage) bindMessage(state, stateMessage);
+}
+
+function forgetCopy() {
+  clearCopy();
+  recoveryCopy = undefined;
+  recoveryOffered = false;
+}
+
+// A project that replaces the open one ends the pending download. A reopened
+// file equal to the browser copy proves the round trip, so the copy goes.
+function projectReplaced(document) {
+  pendingDownload = failedDownloadKey = undefined;
+  if (recoveryCopy?.key === JSON.stringify(document)) forgetCopy();
+  else if (recoveryCopy) recoveryOffered = true;
+}
+
+function saveProjectJson() {
+  const snapshot = documentState, key = documentKey, name = lastResult?.effective_geometry?.name;
+  try {
+    download(JSON.stringify(snapshot, null, 2) + "\n", "application/json", "bikecraft.json");
+  } catch {
+    // The browser refused before a download existed: the changes stay unsaved.
+    failedDownloadKey = key;
+    pendingDownload = undefined;
+    syncControls();
+    status({id: "project.saveFailed"}, true);
+    return;
+  }
+  failedDownloadKey = undefined;
+  const kept = keepCopy(snapshot, {reason:"download", dirty, name});
+  if (kept) {
+    recoveryCopy = kept;
+    recoveryOffered = false;
+    // The browser copy keeps the design, so replacing the project no longer asks.
+    savedDocumentKey = key;
+  }
+  pendingDownload = {key, kept:Boolean(kept)};
   syncDocumentDirty();
   syncControls();
   status({id: "project.saved"});
+}
+
+function confirmSave() {
+  if (pendingDownload?.key !== documentKey) return;
+  pendingDownload = undefined;
+  if (recoveryCopy?.key === documentKey) forgetCopy();
+  savedDocumentKey = documentKey;
+  syncDocumentDirty();
+  syncControls();
+  status({id: "project.saveConfirmed"});
+  $("#save").focus();
+}
+
+async function copyProjectJson() {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(documentState, null, 2) + "\n");
+    status({id: "recovery.copied"});
+  } catch {
+    status({id: "recovery.copyFailed"}, true);
+  }
+}
+
+async function restoreCopy() {
+  const copy = recoveryCopy;
+  if (!copy || replacing || coreState !== "ready") return;
+  if (dirty && !window.confirm(text("recovery.restoreConfirm"))) return;
+  const generation = projectGeneration;
+  await replaceProject((view, ticket) => core.request(ticket, {payload:{document:copy.document}, view:viewForProject(view, copy.document)}),
+    {unsaved:copy.dirty || copy.reason === "download", message:{id:"recovery.restored"}});
+  // The copy is open again; the unsaved-changes guard protects it from here.
+  if (projectGeneration !== generation) forgetCopy();
+  syncControls();
+  $("#save").focus();
+}
+
+$("#save").addEventListener("click", saveProjectJson);
+$("#save-retry").addEventListener("click", saveProjectJson);
+$("#save-confirm").addEventListener("click", confirmSave);
+$("#save-copy").addEventListener("click", copyProjectJson);
+$("#recovery-restore").addEventListener("click", () => restoreCopy());
+$("#recovery-discard").addEventListener("click", () => {
+  forgetCopy();
+  syncControls();
+  status({id: "recovery.discarded"});
+  $("#save").focus();
 });
 function currentDrawingExport() {
   const original = drawing.querySelector("svg");

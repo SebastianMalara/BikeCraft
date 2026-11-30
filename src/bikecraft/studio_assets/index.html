@@ -115,6 +115,14 @@
         <p id="status" role="status" aria-live="polite" tabindex="0" data-l10n="core.loading">Caricamento del motore di calcolo…</p>
         <button id="retry-core" class="with-icon" type="button" aria-describedby="status" hidden data-l10n="common.retry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-retry"/></svg>Riprova</button>
         <button id="review-project-checks" class="with-icon" type="button" aria-controls="project-checks" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-review"/></svg><span id="review-project-checks-label"></span></button>
+        <div id="project-recovery" class="project-recovery" role="group" aria-labelledby="project-recovery-text" hidden>
+          <p id="project-recovery-text"></p>
+          <button id="save-confirm" type="button" hidden data-l10n="recovery.confirm">Ho il file</button>
+          <button id="save-retry" type="button" hidden data-l10n="recovery.retry">Scarica di nuovo</button>
+          <button id="save-copy" type="button" hidden data-l10n="recovery.copyJson">Copia JSON</button>
+          <button id="recovery-restore" type="button" hidden data-l10n="recovery.restore">Ripristina la copia</button>
+          <button id="recovery-discard" type="button" hidden data-l10n="recovery.discard">Scarta la copia</button>
+        </div>
       </div>
       <div class="actions">
         <button id="new" class="with-icon" type="button" disabled data-l10n="project.new"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-new"/></svg>Nuovo</button>
