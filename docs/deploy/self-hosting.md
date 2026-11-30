@@ -34,7 +34,7 @@ Verificare il checksum e scegliere una directory di estrazione vuota. Nel
 comando seguente, sostituire il nome con quello dell’archivio da installare.
 
 ```sh
-archive=bikecraft-selfhost-1.3.1-darwin-arm64-py3.12.tar.gz
+archive=bikecraft-selfhost-1.3.2-darwin-arm64-py3.12.tar.gz
 shasum -a 256 -c "$archive.sha256"  # Linux: sha256sum -c "$archive.sha256"
 mkdir bikecraft-install
 tar -xzf "$archive" -C bikecraft-install
