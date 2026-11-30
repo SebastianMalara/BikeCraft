@@ -84,6 +84,28 @@ async function exercise(browser, width, height) {
       await item('#panel-' + name + '.palette-front[open]').waitFor();
     }
 
+    await openCard('rider');
+    await item('#rider-dialog[open]').waitFor();
+    const riderStayedOpen = await page.evaluate(async () => {
+      const panel = document.querySelector('#panel-rider');
+      const dialog = document.querySelector('#rider-dialog');
+      // Reopen through the real task before the browser delivers the previous dialog's close event.
+      const reopen = new MutationObserver(() => {
+        if (dialog.open) return;
+        reopen.disconnect();
+        document.querySelector('#open-studio-tasks').click();
+        document.querySelector('[data-studio-task="panel-rider"]').click();
+      });
+      reopen.observe(dialog, {attributeFilter: ['open']});
+      const closed = new Promise(resolve => dialog.addEventListener('close', resolve, {once: true}));
+      panel.querySelector('summary').click();
+      await closed;
+      return panel.open && panel.classList.contains('palette-front');
+    });
+    assert.equal(riderStayedOpen, true, 'A deferred close must leave the reopened Rider palette open');
+    await item('#rider-dialog[open]').waitFor();
+    await snapshot('rider-reopened');
+
     await openCard('accessories');
     await pair('#panel-accessories', 'accessory-distance_mm');
     await item('#accessory-dialog [name="equipment"]').selectOption('bosses');
