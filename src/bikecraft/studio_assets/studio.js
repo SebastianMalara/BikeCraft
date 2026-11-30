@@ -97,6 +97,7 @@ bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-stat
 const fields = $("#fields");
 const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
+  resetPaletteLayout: () => palettes.resetLayout(),
   onChange: values => {
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
@@ -290,7 +291,7 @@ launchers.setAttribute("role", "group");
 bindAriaLabel(launchers, "panel.launchers");
 fields.append(launchers);
 const inspectorPanels = new Map();
-const palettes = bindPalettes({dock: launchers, drawing, reset: $("#reset-palette-layout")});
+const palettes = bindPalettes({dock: launchers, drawing});
 function disclosure(group, {id, copy, icon, hint = copy + "Hint", caption = copy, format = "tall"}) {
   const panel = document.createElement("details");
   panel.id = id;

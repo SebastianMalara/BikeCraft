@@ -38,9 +38,10 @@ async function shot(page, prefix, name) {
   const cdp = await page.context().newCDPSession(page);
   try {
     const {cssVisualViewport: viewport} = await cdp.send('Page.getLayoutMetrics');
-    const {data} = await cdp.send('Page.captureScreenshot', {clip:{
-      x:viewport.pageX, y:viewport.pageY,
-      width:viewport.clientWidth, height:viewport.clientHeight, scale:1,
+    const zoom = viewport.zoom;
+    const {data} = await cdp.send('Page.captureScreenshot', {captureBeyondViewport:false, clip:{
+      x:viewport.pageX * zoom, y:viewport.pageY * zoom,
+      width:viewport.clientWidth * zoom, height:viewport.clientHeight * zoom, scale:1,
     }});
     await fs.writeFile(file, Buffer.from(data, 'base64'));
   } finally { await cdp.detach(); }

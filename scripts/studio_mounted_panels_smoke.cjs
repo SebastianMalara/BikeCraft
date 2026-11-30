@@ -85,7 +85,7 @@ async function exercise(browser, width, height, directory) {
     assert.match(letter, /^[A-Z]+$/);
     const box = await front(id).boundingBox();
     const layout = await front(id).getAttribute('data-panel-layout');
-    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem'].includes(id);
+    const expectWide = width >= 900 && !['wheels', 'seatpost', 'headset', 'stem', 'fork'].includes(id);
     assert.equal(layout, expectWide ? 'wide' : 'tall', id + ' layout');
     assert.ok(expectWide ? box.width > 420 && box.x >= 0 && box.x + box.width <= width + 1 : box.width <= 420, id + ' width');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

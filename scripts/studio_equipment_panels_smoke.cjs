@@ -202,7 +202,7 @@ async function exercise(browser, width, height) {
     await page.waitForFunction(() => window.equipmentDocument.rider?.body_measurements?.inseam_mm === 832);
     await openCard('project');
     await press('#open-component-library');
-    await item('#component-library[open]').waitFor();
+    await item('#component-library[open] #close-component-library:enabled').waitFor();
     await press('#close-component-library');
     await item('#component-library').waitFor({state:'hidden'});
     await item('#save:enabled').waitFor();

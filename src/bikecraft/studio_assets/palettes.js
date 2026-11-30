@@ -42,7 +42,7 @@ function writeStorage(storage, key, value) {
   }
 }
 
-export function bindPalettes({dock, drawing, reset}) {
+export function bindPalettes({dock, drawing}) {
   const strip = dock.closest(".inspector");
   const session = readStorage("sessionStorage", sessionKey);
   const saved = readStorage("localStorage", layoutKey);
@@ -177,8 +177,11 @@ export function bindPalettes({dock, drawing, reset}) {
   function applyPlacement(panel) {
     const placement = placements.get(panel.id);
     const {pin, handles} = panel.paletteState;
-    pin.setAttribute("aria-pressed", String(isPinned(panel)));
-    for (const handle of handles) handle.disabled = isPinned(panel);
+    const pinned = isPinned(panel);
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.dataset.l10nTitle = pinned ? "panel.unlockTip" : "panel.lockTip";
+    pin.title = text(pin.dataset.l10nTitle);
+    for (const handle of handles) handle.disabled = pinned;
     setSize(panel, desktop.matches ? placement?.width : undefined, desktop.matches ? placement?.height : undefined);
     if (!panel.open || !desktop.matches) {
       panel.style.left = panel.style.top = "";
@@ -367,7 +370,7 @@ export function bindPalettes({dock, drawing, reset}) {
     }, true);
     handle.addEventListener("pointerdown", event => {
       suppressClick = false;
-      if (drag || !panel.open || !desktop.matches || isPinned(panel) || event.button !== 0 || !canStart(event)) return;
+      if (drag || !panel.open || !desktop.matches || event.button !== 0 || !canStart(event)) return;
       drag = {id: event.pointerId, x: event.clientX, y: event.clientY, origin: current(panel), started: false};
       handle.setPointerCapture(event.pointerId);
     });
@@ -376,6 +379,8 @@ export function bindPalettes({dock, drawing, reset}) {
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!drag.started && Math.hypot(dx, dy) < dragThreshold) return;
       drag.started = true;
+      // An attempted drag of a locked header should not become a close click.
+      if (isPinned(panel)) return;
       panel.classList.add("panel-dragging");
       update(drag.origin, dx, dy);
     });
@@ -386,6 +391,7 @@ export function bindPalettes({dock, drawing, reset}) {
       panel.classList.remove("panel-dragging");
       if (!started) return;
       suppressClick = true;
+      if (isPinned(panel)) return;
       if (cancelled) applyPlacement(panel);
       else remember(panel);
     }
@@ -437,8 +443,6 @@ export function bindPalettes({dock, drawing, reset}) {
     pin.type = "button";
     pin.className = "palette-pin";
     bindAriaLabel(pin, "panel.pin");
-    pin.dataset.l10nTitle = "panel.pin";
-    pin.title = text("panel.pin");
     summary.after(pin);
     const handles = addHandles(panel);
     panel.paletteState = {status, switcher, select, copy, pin, handles, peek, content, scroll: 0};
@@ -465,6 +469,7 @@ export function bindPalettes({dock, drawing, reset}) {
       }
       applyPlacement(panel);
       persistPlacement(panel.id);
+      if (pin.matches(":focus-visible") || !tip.hidden) showTip(pin, pin.dataset.l10nTitle);
     });
     content.addEventListener("scroll", () => {
       // Native details may reset its hidden content's scrollTop before the open observer runs.
@@ -526,12 +531,13 @@ export function bindPalettes({dock, drawing, reset}) {
       return event.clientX <= right - 48;
     });
 
-    for (const trigger of [summary, slotButton]) {
-      trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) showTip(trigger, copy); });
+    for (const trigger of [summary, slotButton, pin]) {
+      const show = () => showTip(trigger, trigger === pin ? pin.dataset.l10nTitle : copy);
+      trigger.addEventListener("focus", () => { if (trigger.matches(":focus-visible")) show(); });
       trigger.addEventListener("blur", hideTip);
       trigger.addEventListener("pointerenter", () => {
         clearTimeout(tipTimer);
-        tipTimer = setTimeout(() => showTip(trigger, copy), 500);
+        tipTimer = setTimeout(show, 500);
       });
       trigger.addEventListener("pointerleave", hideTip);
       trigger.addEventListener("pointerdown", hideTip);
@@ -581,7 +587,7 @@ export function bindPalettes({dock, drawing, reset}) {
     }
   };
   window.addEventListener("resize", refit);
-  reset.addEventListener("click", () => {
+  function resetLayout() {
     placements.clear();
     for (const panel of palettes.values()) {
       panel.paletteState.offset = undefined;
@@ -597,8 +603,8 @@ export function bindPalettes({dock, drawing, reset}) {
     }
     writeStorage("localStorage", layoutKey, {panels: {}});
     persist();
-    reset.nextElementSibling.textContent = text("panel.layoutRestored");
-  });
+    if (open.length) announce(open.at(-1), "panel.layoutRestored");
+  }
 
   // Restore the tab's open set separately from the browser's saved manual layouts.
   function restore() {
@@ -620,5 +626,5 @@ export function bindPalettes({dock, drawing, reset}) {
     updateFloor();
   }
 
-  return {register, show, front, close, restore};
+  return {register, show, close, restore, resetLayout};
 }
