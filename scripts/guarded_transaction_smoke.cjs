@@ -23,7 +23,9 @@ const base=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773';
  });
  try{
   await page.goto(base);await page.locator('#save:enabled').waitFor();
-  await page.evaluate(async()=>{window.__module=await import('/studio.js');window.__ok=true;window.__recovered=0;window.__callbacks=0;
+  await page.evaluate(async()=>{
+    const studio=document.querySelector('script[src$="/studio.js"]');
+    window.__module=await import(studio.src);window.__ok=true;window.__recovered=0;window.__callbacks=0;
     window.__start=(length, guarded=true)=>{
       window.__controller=new AbortController();window.__done=null;
       const guard=guarded?{signal:window.__controller.signal,isCurrent:()=>window.__ok,onRecovered:()=>window.__recovered++}:undefined;

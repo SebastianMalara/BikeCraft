@@ -408,7 +408,8 @@ async function legacyProjectReplay(browser) {
       const resources = await page.evaluate(() => window.__studioHostProbe.resources);
       assert.ok(resources);
       await page.evaluate(async resources => {
-        const module = await import('/wasm/bikecraft_wasm.js');
+        const studio = document.querySelector('script[src$="/studio.js"]').src;
+        const module = await import(new URL('wasm/bikecraft_wasm.js', studio));
         await module.default();
         window.__miterWitnessEngine = new module.Engine(resources);
       }, resources);
@@ -483,7 +484,8 @@ async function legacyAssemblyEditReplay(browser) {
     const resources = await page.evaluate(() => window.__studioHostProbe.resources);
     assert.ok(resources);
     await page.evaluate(async resources => {
-      const module = await import('/wasm/bikecraft_wasm.js');
+      const studio = document.querySelector('script[src$="/studio.js"]').src;
+      const module = await import(new URL('wasm/bikecraft_wasm.js', studio));
       await module.default();
       window.__historicalWitnessEngine = new module.Engine(resources);
     }, resources);
