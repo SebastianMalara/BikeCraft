@@ -23,13 +23,14 @@ export function bindTubeCatalogPicker(field, roleLabel, code) {
   search.autocomplete = "off";
   for (const [control, key] of [[supplier, "Supplier"], [series, "Series"], [search, "Filter"]]) {
     const label = document.createElement("label");
-    label.id = code.id + "-" + key.toLowerCase() + "-label";
+    const caption = document.createElement("span");
     control.id = code.id + "-" + key.toLowerCase();
+    caption.id = control.id + "-label";
     label.htmlFor = control.id;
-    bindMessage(label, "catalog.tube" + key);
-    label.append(control);
+    bindMessage(caption, "catalog.tube" + key);
+    label.append(caption, control);
     filters.append(label);
-    control.setAttribute("aria-labelledby", roleLabel.id + " " + label.id);
+    control.setAttribute("aria-labelledby", roleLabel.id + " " + caption.id);
   }
   field.insertBefore(filters, code);
 

@@ -1627,6 +1627,11 @@ def main():
     add('tubing-exact-rounded-radius', 'project.geometry',
         {'document':road, 'changes':{'tube_overrides':{'seat_tube':rounded_bend}}})
     add('cut', 'tube.cut', {'code': 'ZONL12670', 'length': 500, 'trim_start': 23, 'reverse': True})
+    for label, code in [('reynolds', 'BX2110L'), ('dedacciai', 'MTO349T103'),
+                        ('nominal-plain', 'nominal/28.6x0.9x650'),
+                        ('nominal-butted', 'nominal/28.6x0.9/0.6/0.9x650')]:
+        add(f'cut-{label}', 'tube.cut', {'code': code, 'length': 500, 'trim_start': 23, 'reverse': True})
+        add(f'cut-{label}-short', 'tube.cut', {'code': code, 'length': 600, 'trim_start': 100})
     add('place', 'component.place', {'request': {'source': {'name': 'source', 'origin_mm': [3,7,11], 'x_axis':[0,1,0], 'z_axis':[1,0,0], 'basis':'proxy'}, 'target': {'name':'target', 'origin_mm':[70,-5,32], 'x_axis':[1,0,0], 'z_axis':[0,1,0], 'basis':'derived'}, 'facing':'opposed', 'roll_deg':47, 'offset_mm':23}})
     target = copy.deepcopy(road)
     target['geometry']['reach'] += 4

@@ -1129,6 +1129,11 @@ dialog p { color: var(--muted); }
   display: grid; grid-template-columns: minmax(0,1fr) 67px 22px 28px; gap: 4px; align-items: center;
 }
 .dimension-card .geometry-field:has(> select) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+.dimension-card .geometry-field:has(> .tube-catalog-filters) {
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: 8px;
+}
+.geometry-field:has(> .tube-catalog-filters) > label:first-child { font-weight: 700; }
 .dimension-card .geometry-field > label { display: block; line-height: 1.2; }
 .dimension-card .dimension-control { display: contents; }
 .dimension-card .dimension-lock { grid-column: 4; width: 28px; min-width: 0; }
