@@ -11,6 +11,7 @@ services:
     environment:
       # Explicit container bind; publishing on the host remains loopback-only.
       BIKECRAFT_LISTEN: 0.0.0.0
+      BIKECRAFT_MULTI_USER: "${BIKECRAFT_MULTI_USER:-0}"
       BIKECRAFT_PUBLIC_ORIGIN: "${BIKECRAFT_PUBLIC_ORIGIN:-http://127.0.0.1:8769}"
       BIKECRAFT_ALLOW_INSECURE_HTTP: "${BIKECRAFT_ALLOW_INSECURE_HTTP:-0}"
     volumes:

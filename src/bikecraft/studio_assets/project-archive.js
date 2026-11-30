@@ -1,18 +1,31 @@
 import {bindAriaLabel, bindMessage, dateTime, plural, text} from "./i18n.js";
 
-export function bindProjectArchive({entry, dialog, current, request, publicRequest, openPublic, openRevision, compareRevision, shareRevision, saved, download}) {
+export function bindProjectArchive({entry, dialog, current, request, publicRequest, openPublic, openRevision, compareRevision, shareRevision, saved, download, workspace}) {
   const get = id => dialog.querySelector("#archive-" + id);
   const list = get("list");
   let ready = false;
   let busy = false;
   let query = "";
   let before = null;
+  const copy = document.createElement("button");
+  if (workspace) {
+    copy.type = "button";
+    copy.id = "archive-private-copy";
+    get("save").after(copy);
+    dialog.querySelector("[data-l10n='archive.help']").hidden = true;
+  }
 
   function sync() {
     entry.disabled = !ready;
     get("controls").disabled = busy || !ready;
     get("close").disabled = busy;
     get("more").hidden = before === null;
+    if (workspace) {
+      const active = workspace.active();
+      get("save").disabled = active?.role === "read";
+      copy.hidden = !active;
+      copy.textContent = workspace.local("saveCopy") ?? "";
+    }
     dialog.setAttribute("aria-busy", String(busy));
   }
 
@@ -51,7 +64,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
     title.textContent = entry.name;
     const details = document.createElement("small");
     details.textContent = text("archive." + entry.kind) + " · " + dateTime(entry.archived_at) +
-      " · " + entry.revision.slice(0,12);
+      " · " + entry.revision.slice(0,12) + (workspace ? " · " + workspace.local(entry.role) : "");
     const actions = document.createElement("div");
     actions.className = "actions";
     for (const [label, action] of [
@@ -81,6 +94,7 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
         get("status").textContent = text("archive.downloadReady");
       }],
     ]) {
+      if (workspace && label === "archive.share") continue;
       const button = document.createElement("button");
       button.type = "button";
       bindMessage(button, label);
@@ -90,6 +104,14 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
         if (dialog.open && get("error").hidden) button.focus();
       });
       actions.append(button);
+    }
+    if (workspace && entry.role === "owner") {
+      const sharing = document.createElement("button");
+      sharing.type = "button";
+      sharing.textContent = workspace.local("share");
+      sharing.setAttribute("aria-label", sharing.textContent + " · " + entry.name);
+      sharing.addEventListener("click", () => perform(() => workspace.sharing(entry, sharing)));
+      actions.append(sharing);
     }
     row.append(title, details, actions);
     list.append(row);
@@ -132,14 +154,15 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       if (get("error").hidden) list.children[firstNew]?.querySelector("button")?.focus();
     });
   });
-  get("save").addEventListener("click", () => {
+  function save(privateCopy, control) {
     const document = current();
     if (!document) return;
     let archived = false;
     perform(async () => {
-      const result = await request("save", {document});
+      const revision = !privateCopy && workspace?.active()?.revision;
+      const result = await request("save", revision ? {document, revision} : {document});
       archived = true;
-      saved(document);
+      saved(document, result.entry);
       const message = text(result.created ? "archive.saved" : "archive.alreadySaved");
       get("status").textContent = message;
       await load({message, requestedQuery:""});
@@ -148,10 +171,12 @@ export function bindProjectArchive({entry, dialog, current, request, publicReque
       if (archived && !get("error").hidden) {
         error(text("archive.saved") + " " + get("error").textContent);
       } else if (get("error").hidden) {
-        get("save").focus();
+        (control.hidden ? get("save") : control).focus();
       }
     });
-  });
+  }
+  get("save").addEventListener("click", () => save(false, get("save")));
+  copy.addEventListener("click", () => save(true, copy));
   const publicQuery = get("public-query");
   const publicResults = get("public-results");
   const publicOpen = get("public-open");

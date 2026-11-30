@@ -227,6 +227,90 @@ contemporanee, con scadenze assolute di 10 s per gli header e 15 s per il corpo.
 Compose limita il processo a 2 GiB e 128 PID; gli export CAD possono richiedere
 più memoria su progetti grandi: adeguare il limite alla macchina, se necessario.
 
+## Multi-user mode
+
+Enable this mode to give each member a named account and a private project archive.
+A local operator initializes the data folder and chooses the first administrator's password.
+Pause Studio and any local CLI or MCP writers, then back up the existing data folder
+before the first migration. The old archive stays on disk. Browser-downloaded JSON
+can be opened and archived from the new account, and a personal parts library can
+be exported from the old browser and imported by an administrator.
+
+For the extracted archive, run these commands from its directory:
+
+```sh
+runtime="$(./start.sh --install-only)"
+export BIKECRAFT_OUTPUT_DIR="$PWD/data"
+"$runtime" -I -m bikecraft.cli users init workshop-admin
+./start.sh --multi-user --origin https://bikes.example
+```
+
+For Compose, keep the same project name to reuse the existing volume. Run the
+initialization once at a terminal. The Compose port publication stays on loopback.
+
+```sh
+export BIKECRAFT_MULTI_USER=1
+export BIKECRAFT_PUBLIC_ORIGIN=https://bikes.example
+docker compose -p bikecraft stop studio
+docker compose -p bikecraft run --rm --no-deps studio bikecraft users init workshop-admin
+docker compose -p bikecraft up --no-build -d --wait
+```
+
+Put a reverse proxy with a valid TLS certificate in front of Studio. Use a
+dedicated hostname and forward to `http://127.0.0.1:8769` on the same host.
+Preserve the exact public `Host`, `Origin`, `Cookie`, `Authorization`,
+`Content-Type` and `X-BikeCraft-*` request headers. Forward `Set-Cookie`,
+leave API responses out of shared caches, and allow up to 315 seconds for
+an interactive CAD export. Keep the app's HTTP port private. The public
+origin sets the host policy and Secure cookie attribute. TLS terminates at the
+proxy. For an isolated local trial, omit `--origin` with the archive or set
+`BIKECRAFT_PUBLIC_ORIGIN=http://127.0.0.1:8769` in Compose.
+
+The **Account** page manages credentials and membership. Sessions end after 12
+hours. A password reset code works once within 30 minutes and should be
+delivered privately. From the service's OS account, with the same
+`BIKECRAFT_OUTPUT_DIR`, local administrators can use:
+
+```sh
+bikecraft users create mechanic
+bikecraft users reset mechanic --code-file ./mechanic-reset.txt
+bikecraft users backup /private/backup/studio-multiuser.sqlite
+```
+
+The reset file is mode 0600. Delete it after delivering the code.
+Run `bikecraft users create another-admin --admin` to add an administrator.
+The backup subcommand uses SQLite's consistent snapshot and clears all login,
+reset and MCP credentials in the copy. The database backup contains user password
+verifiers, projects and rider profiles. Restrict its permissions and keep it in
+encrypted backup storage.
+
+A full backup also includes `data/accounts/` with CAD files and the untouched
+legacy records. Stop Studio and wait for CAD workers to finish before copying the
+data directory. For a full recovery, restore that directory to an empty data
+volume with the original service ownership. To restore a database-only backup,
+install the file as `studio-multiuser.sqlite` in an empty data directory with
+mode 0600 and the service's ownership. Restart in multi-user mode and verify
+sign-in, the project archive and an expected sharing grant. A full backup can
+carry previously issued credentials. Use the sanitized database snapshot in
+place of its database file when the restore should invalidate old credentials.
+Keep the pre-migration copy and matching earlier package for rollback to
+single-user mode.
+
+For MCP, generate a personal token from **Account** and save it on the machine
+running the MCP client in a file owned by that user with mode 0600. Configure
+the `bikecraft-mcp` stdio command with `BIKECRAFT_MCP_ORIGIN=https://bikes.example`
+and `BIKECRAFT_MCP_TOKEN_FILE=/absolute/path/to/file`. The bridge works without
+mounting the data directory. Rotate or revoke the token from Account. It expires
+after 90 days and can access projects through the same permissions as Studio.
+
+The operator manages server, proxy and backup access, retention and deletion
+requests. The built-in notice is linked from **Account** and available in six
+languages. Tell participants who to contact and how long their files and backups
+are retained. Named grants include prior revisions and any rider measurements
+embedded in them. Review project contents before granting access. Configure the
+proxy to omit credentials and request bodies from logs. See the
+[multi-user design decisions](../specs/selfhost-multiuser.md).
+
 ## Integrazioni CAD
 
 | Funzione | Archivio locale | Container fornito |

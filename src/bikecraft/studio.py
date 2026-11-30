@@ -1,5 +1,6 @@
 """Loopback-only studio for editing BikeCraft documents and exporting CAD."""
 import asyncio
+from contextlib import contextmanager
 import base64
 import hashlib
 import json
@@ -380,6 +381,16 @@ class ArtifactRejected(Exception):
     """Generated output failed Studio’s integrity checks."""
 
 
+@contextmanager
+def _local_slot(lock):
+    admitted = lock.acquire(blocking=False)
+    try:
+        yield admitted
+    finally:
+        if admitted:
+            lock.release()
+
+
 def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None, starter_preset=None):
     # `starter_preset` marks `document` as the app-generated starting project of
     # a fresh launch: Studio recreates it titled in the interface language. A
@@ -387,10 +398,27 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     if shared_archive_relay is not None:
         from .share_relay_client import _url
         _url(shared_archive_relay, resource=False)
-    token = secrets.token_urlsafe(24)
+    from .multiuser_http import MultiUserAccess
+    multi = access if isinstance(access, MultiUserAccess) else None
+    if multi:
+        if shared_archive_relay is not None:
+            raise ValueError('Named account sharing is required in multi-user mode.')
+        document = native_runtime.run('project.new', {})['document']
+        starter_preset = 'blank'
+    if access is None:
+        from .multiuser import MultiUserStore
+        if MultiUserStore().path.exists():
+            raise ValueError('Use multi-user Studio or a separate data folder.')
+    token = None if multi else secrets.token_urlsafe(24)
+    if multi:
+        from .cad_queue import CadQueue
+        queue = CadQueue(multi.store.root / '.cad.lock')
+        account_cad = {}
+        account_cad_lock = threading.Lock()
     artifacts = {}
-    jobs = BuildJobs()
+    jobs = None if multi else BuildJobs()
     job_downloads = {}
+    download_lock = threading.Lock()
     build_lock = threading.Lock()
     mesh_lock = threading.Lock()
     freecad_lock = threading.Lock()
@@ -409,7 +437,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     }
     asset_prefix, versioned_assets = _versioned_studio_assets()
 
-    def public_job(job):
+    def public_job(job, artifacts=artifacts, job_downloads=job_downloads):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
         data['source_job_id'] = job['source']['job_id'] if job.get('source') else None
         data['source'] = job.get('source')
@@ -417,20 +445,22 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         if job.get('study'): data['study'] = job['study']
         if job['status'] == 'complete':
             key=(job['job_id'],job['attempt'],job['manifest_sha256'])
-            if key not in job_downloads:
-                prefix = f"/download/{secrets.token_urlsafe(18)}"
-                kinds = ['native','step','manifest','validation','report','mesh']
-                if 'mass_report' in job['result'] and 'bom' in job['result']: kinds += ['mass_report','bom']
-                if 'update_report' in job['result']: kinds += ['update_report']
-                if job.get('source'):
-                    source_kinds={'source_native':'frame.solidcraft','source_step':'frame.step',
-                                  'source_manifest':'manifest.json','source_report':'validation.json',
-                                  'source_mass_report':'mass-report.json','source_bom':'BOM.csv',
-                                  'source_update_report':'update-report.json'}
-                    kinds += [kind for kind,name in source_kinds.items() if name in job['source_files']]
-                job_downloads[key] = {kind: f'{prefix}/{kind}' for kind in kinds}
-                for kind, url in job_downloads[key].items():
-                    artifacts[url] = (job['job_id'],kind,job['attempt'],job['manifest_sha256'])
+            with download_lock:
+                if key not in job_downloads:
+                    prefix = f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}"
+                    kinds = ['native','step','manifest','validation','report','mesh']
+                    if 'mass_report' in job['result'] and 'bom' in job['result']: kinds += ['mass_report','bom']
+                    if 'update_report' in job['result']: kinds += ['update_report']
+                    if job.get('source'):
+                        source_kinds={'source_native':'frame.solidcraft','source_step':'frame.step',
+                                      'source_manifest':'manifest.json','source_report':'validation.json',
+                                      'source_mass_report':'mass-report.json','source_bom':'BOM.csv',
+                                      'source_update_report':'update-report.json'}
+                        kinds += [kind for kind,name in source_kinds.items() if name in job['source_files']]
+                    downloads = {kind: f'{prefix}/{kind}' for kind in kinds}
+                    for kind, url in downloads.items():
+                        artifacts[url] = (job['job_id'],kind,job['attempt'],job['manifest_sha256'])
+                    job_downloads[key] = downloads
             data['download'] = job_downloads[key]
             data['body_count'] = job['result']['body_count']
             # status() already checked the manifest hash. Runtime compatibility
@@ -444,8 +474,26 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         return data
 
     class Handler(BaseHTTPRequestHandler):
+        def cad_root(self):
+            if multi:
+                return multi.store.root / 'accounts' / str(self.account.id)
+            return output_root()
+
+        def cad_state(self):
+            if not multi:
+                return jobs, artifacts, job_downloads
+            with account_cad_lock:
+                owner = self.account.id
+                if owner not in account_cad:
+                    account_cad[owner] = (BuildJobs(self.cad_root() / 'jobs', queue=queue, owner=owner), {}, {})
+                return account_cad[owner]
+
+        def cad_slot(self, lock):
+            return queue.slot(self.account.id) if multi else _local_slot(lock)
+
         def handle_one_request(self):
             self._relay_token = None
+            self.account = self.session = None
             try:
                 if access is None:
                     return super().handle_one_request()
@@ -533,7 +581,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             values = [token, self._relay_token]
             if self._relay_token:
                 values.append(self._relay_token.strip())
-            if access is not None:
+            if access is not None and not multi:
                 values.extend((access.password, access.authorization))
             for header in self.headers.get_all("Authorization", []):
                 values.append(header)
@@ -547,7 +595,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
         def internal_error(self, operation, exc, *, status=500):
             key, label = operation
-            log_failure(_LOGGER, label, exc, secrets=self.diagnostic_secrets())
+            log_failure(_LOGGER, label, exc, secrets=None if multi else self.diagnostic_secrets())
             self.reply(status, {"code": f"studio_{key}_failed",
                              "error": f"{label} failed. Retry the operation. If it still fails, check the local server log."})
 
@@ -564,9 +612,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             return access.origin if access is not None else f"http://127.0.0.1:{self.server.server_port}"
 
         def do_GET(self):
-            if access is not None and not access.authorize(self):
-                return
             try:
+                if access is not None and not access.authorize(self):
+                    return
                 self.dispatch_get()
             except (BrokenPipeError, ConnectionResetError):
                 self.close_connection = True
@@ -581,6 +629,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
         def dispatch_get(self):
             path = urlsplit(self.path).path
+            if multi and multi.get(self, path):
+                return
             if not self.valid_host():
                 self.reply(403, {"error": "Usa l'indirizzo 127.0.0.1 indicato dal comando."})
             elif pilot_assets is not None and path in pilot_assets:
@@ -607,7 +657,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 self.read_asset(path)
             elif self.path == "/api/project":
                 try:
-                    self.reply(200, {"token": token, "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
+                    self.reply(200, {**({"multi_user": True, "account": self.account.username, "admin": self.account.admin}
+                                       if multi else {"token": token}), "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
                                      "bent_stays": catalog.get("bent_stays"),
                                      "tube_sources": tube_sources,
                                      "catalog_references": {"components": catalog["components"], "sources": [
@@ -617,32 +668,36 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                      **({"starter_preset": starter_preset} if starter_preset else {}),
                                      **preview(document), **resource_metadata})
                 except native_runtime.NativeCoreUnavailable as exc:
-                    log_failure(_LOGGER, "Open project", exc, secrets=self.diagnostic_secrets())
+                    log_failure(_LOGGER, "Open project", exc, secrets=None if multi else self.diagnostic_secrets())
                     self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
             elif path == "/api/build/status":
-                if self.headers.get("X-BikeCraft-Token") != token:
+                if not multi and self.headers.get("X-BikeCraft-Token") != token:
                     self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."}); return
                 try:
                     query = parse_qs(urlsplit(self.path).query)
                     if set(query) != {'id'} or len(query['id']) != 1: raise JobNotFound('Job non trovato.')
-                    self.reply(200, public_job(jobs.status(query['id'][0])))
+                    jobs, artifacts, job_downloads = self.cad_state()
+                    self.reply(200, public_job(jobs.status(query['id'][0]), artifacts, job_downloads))
                 except JobNotFound:
                     self.reply(404, {"error": "Job non trovato."})
-            elif self.path in artifacts:
+            elif self.path.startswith('/download/'):
+                jobs, artifacts, _ = self.cad_state()
+                if self.path not in artifacts:
+                    self.reply(404, {"error":"Artefatto non disponibile."})
+                    return
                 try:
                     target = artifacts[self.path]
                     if isinstance(target, tuple):
                         if target[1] == 'mesh':
-                            if not mesh_lock.acquire(blocking=False):
-                                self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D temporaneamente occupata. Riprova."}); return
-                            try:
+                            with self.cad_slot(mesh_lock) as admitted:
+                                if not admitted:
+                                    self.reply(503, {"code":"mesh_unavailable", "error":"Anteprima 3D temporaneamente occupata. Riprova."})
+                                    return
                                 native_target = (target[0], 'native', target[2], target[3])
                                 native = jobs.artifact(*native_target)
                                 data = export_preview_mesh(native)
                                 # Recheck the pinned revision after conversion; stale links never serve a mesh.
                                 jobs.artifact(*native_target)
-                            finally:
-                                mesh_lock.release()
                             try:
                                 self.send_data(200, data, "text/plain; charset=utf-8")
                             except (BrokenPipeError, ConnectionResetError):
@@ -690,14 +745,31 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             if path == "/":
                 # The rendered HTML also depends on the module graph. Its ETag
                 # changes even if its file timestamp is preserved on upgrade.
-                self.send_asset(_studio_entry(data, asset_prefix), media)
+                entry = _studio_entry(data, asset_prefix)
+                if multi:
+                    entry = entry.replace(b'</head>', b'<meta name="bikecraft-mode" content="multi-user"></head>')
+                    self.send_data(200, entry, media)
+                else:
+                    self.send_asset(entry, media)
             else:
                 self.send_asset(data, media, modified=modified)
 
         def do_POST(self):
-            if access is not None and not access.authorize(self):
+            try:
+                if access is not None and not access.authorize(self):
+                    return
+                if multi and multi.post(self):
+                    return
+                if multi and self.path.startswith(('/api/public-archive/', '/api/shared-archive/')):
+                    self.reply(404, {"error": "Resource not found."})
+                    return
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
                 return
-            if not self.valid_host() or self.headers.get("X-BikeCraft-Token") != token:
+            except Exception as exc:
+                self.internal_error(('authorization', 'Studio authorization'), exc)
+                return
+            if not self.valid_host() or (not multi and self.headers.get("X-BikeCraft-Token") != token):
                 self.reply(403, {"error": "Sessione locale non valida. Ricarica l'editor."})
                 return
             operation = _OPERATIONS.get(self.path)
@@ -804,11 +876,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     if not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or payload['core'] != resource_metadata['core']:
                         self.reply(409, {'code':'core_mismatch','error':'Versione incompatibile. Ricarica l’editor.'})
                         return
-                    if not build_lock.acquire(blocking=False):
-                        self.reply(409, {'error':'È già in corso una generazione SolidCraft.'})
-                        return
-                    try:
-                        result = asyncio.run(build_beam(payload['study']))
+                    with self.cad_slot(build_lock) as admitted:
+                        if not admitted:
+                            self.reply(409, {'error':'È già in corso una generazione SolidCraft.'})
+                            return
+                        _, artifacts, _ = self.cad_state()
+                        options = {'root': self.cad_root() / 'beam'} if multi else {}
+                        result = asyncio.run(build_beam(payload['study'], **options))
                         folder=Path(result['directory']); manifest_path=folder/'manifest.json'
                         manifest_bytes=manifest_path.read_bytes(); manifest=json.loads(manifest_bytes)
                         manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest()
@@ -816,7 +890,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         if (hashlib.sha256(document_bytes).hexdigest() != manifest.get('document_sha256') or
                                 json.loads(document_bytes) != BeamStudyDocument.model_validate(payload['study']).model_dump(mode='json')):
                             raise ArtifactRejected('Il documento generato non corrisponde allo studio aperto.')
-                        prefix=f"/download/{secrets.token_urlsafe(18)}"; downloads={}
+                        prefix=f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}"; downloads={}
                         for kind, filename in (('native','frame.solidcraft'),('step','frame.step')):
                             path=Path(result[kind]); entry=manifest['artifacts'].get(filename)
                             data=path.read_bytes()
@@ -827,8 +901,6 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                                        'manifest':manifest_path,'manifest_sha256':manifest_sha256,
                                                        'document':folder/'document.json','document_sha256':manifest['document_sha256']}
                         self.reply(200, {'body_count':result['body_count'], 'download':downloads})
-                    finally:
-                        build_lock.release()
                     return
                 if self.path == "/api/tandem-document":
                     from .tandem_document import create_tandem_document, load_tandem_document
@@ -852,8 +924,9 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path in {"/api/build/cancel", "/api/build/retry"}:
                     if set(payload) != {'job_id'}: raise PublicInputError('Richiesta job non valida.')
+                    jobs, artifacts, job_downloads = self.cad_state()
                     action = jobs.cancel if self.path.endswith('/cancel') else jobs.retry
-                    self.reply(200, public_job(action(payload['job_id'])))
+                    self.reply(200, public_job(action(payload['job_id']), artifacts, job_downloads))
                     return
                 if self.path == "/api/freecad-build":
                     if set(payload) - {'document', 'core', 'format'} or not {'document', 'core'} <= set(payload):
@@ -877,13 +950,14 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     else:
                         native_runtime.preview(document)
                         profiles = ('frame', 'frame_and_wheels', 'frame_wheels_and_front_end')
-                    if not freecad_lock.acquire(blocking=False):
-                        self.reply(409, {'code':'freecad_busy','error':'È già in corso una generazione FreeCAD.'})
-                        return
-                    try:
+                    with self.cad_slot(freecad_lock) as admitted:
+                        if not admitted:
+                            self.reply(409, {'code':'freecad_busy','error':'È già in corso una generazione FreeCAD.'})
+                            return
                         from .freecad_export import build_new_freecad, build_new_freecad_step
                         from .freecad_runtime import FreeCADRuntimeError, FreeCADUnavailableError
-                        root = output_root() / 'freecad-studio'
+                        _, artifacts, _ = self.cad_state()
+                        root = self.cad_root() / 'freecad-studio'
                         try:
                             build = build_new_freecad_step if step else build_new_freecad
                             result = build(document, root)
@@ -891,7 +965,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                             self.reply(503, {'code':'freecad_unavailable','error':'FreeCAD non disponibile. Controlla installazione e configurazione.'})
                             return
                         except FreeCADRuntimeError as exc:
-                            log_failure(_LOGGER, "FreeCAD export", exc, secrets=self.diagnostic_secrets())
+                            log_failure(_LOGGER, "FreeCAD export", exc, secrets=None if multi else self.diagnostic_secrets())
                             self.reply(503, {'code':'freecad_failed','error':'Generazione FreeCAD non riuscita.'})
                             return
                         path = Path(result['path'])
@@ -909,13 +983,11 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 or not isinstance(result.get('freecad_version'), str)
                                 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', result['freecad_version'])):
                             raise ArtifactRejected('Artefatto FreeCAD non valido.')
-                        url = f"/download/{secrets.token_urlsafe(18)}/freecad"
+                        url = f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}/freecad"
                         artifacts[url] = {'freecad':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'],
                                          'document_sha256':result['document_sha256'], 'profile':result['profile'],
                                          'freecad_version':result['freecad_version']})
-                    finally:
-                        freecad_lock.release()
                     return
                 if self.path == "/api/step-build":
                     # Direct STEP with the optional OCP backend: no FreeCAD,
@@ -930,11 +1002,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     document = payload['document']
                     if not isinstance(document, dict):
                         raise PublicInputError('Documento non valido.')
-                    if not step_lock.acquire(blocking=False):
-                        self.reply(409, {'code':'step_busy','error':'È già in corso un’esportazione STEP.'})
-                        return
-                    try:
-                        root = output_root() / 'step-studio'
+                    with self.cad_slot(step_lock) as admitted:
+                        if not admitted:
+                            self.reply(409, {'code':'step_busy','error':'È già in corso un’esportazione STEP.'})
+                            return
+                        _, artifacts, _ = self.cad_state()
+                        root = self.cad_root() / 'step-studio'
                         try:
                             result = step_ocp.build_new_step(document, root)
                         except step_ocp.StepBackendUnavailable:
@@ -947,7 +1020,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                              **({'reason':exc.reason} if exc.reason else {})})
                             return
                         except step_ocp.StepOcpError as exc:
-                            log_failure(_LOGGER, "STEP export", exc, secrets=self.diagnostic_secrets())
+                            log_failure(_LOGGER, "STEP export", exc, secrets=None if multi else self.diagnostic_secrets())
                             self.reply(500, {'code':'step_failed', 'error':'STEP export failed. Check the local server log and retry.'})
                             return
                         path = Path(result['path'])
@@ -964,14 +1037,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                 or result['solid_count'] <= 0 or result.get('validated_bodies') != result['solid_count']
                                 or result.get('profile') not in step_ocp.SUPPORTED_PLAN_PROFILES):
                             raise ArtifactRejected('Artefatto STEP non valido.')
-                        url = f"/download/{secrets.token_urlsafe(18)}/step-ocp"
+                        url = f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}/step-ocp"
                         artifacts[url] = {'step':True, 'path':path, 'resolved':path.resolve(), 'artifact_sha256':result['sha256']}
                         self.reply(200, {'download':url, 'sha256':result['sha256'], 'document_sha256':result['document_sha256'],
                                          'profile':result['profile'], 'backend':'ocp', 'ocp_version':result['ocp_version'],
                                          'solid_count':result['solid_count'], 'body_kinds':result['body_kinds'],
                                          'limitations':result['limitations']})
-                    finally:
-                        step_lock.release()
                     return
                 if self.path == "/api/build/start":
                     if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):
@@ -981,8 +1052,10 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         raise PublicInputError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
                     options = {key:payload[key] for key in ('miter_joints','study') if key in payload}
-                    self.reply(200, public_job(jobs.start(payload['document'], payload.get('idempotency_key'),
-                                                        source_job_id=payload.get('source_job_id'), **options)))
+                    jobs, artifacts, job_downloads = self.cad_state()
+                    job = jobs.start(payload['document'], payload.get('idempotency_key'),
+                                     source_job_id=payload.get('source_job_id'), **options)
+                    self.reply(200, public_job(job, artifacts, job_downloads))
                     return
                 if self.path == "/api/project-wizard":
                     if set(payload) - {'action', 'draft', 'answers', 'move', 'version', 'language'} or 'action' not in payload:
@@ -1048,14 +1121,17 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 if self.path == "/api/preview":
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
-                if not build_lock.acquire(blocking=False):
-                    self.reply(409, {"error": "È già in corso una generazione SolidCraft."})
-                    return
-                try:
+                with self.cad_slot(build_lock) as admitted:
+                    if not admitted:
+                        self.reply(409, {"error": "È già in corso una generazione SolidCraft."})
+                        return
                     active = load_project(active)
-                    job = build_assembly(active) if isinstance(active, AssemblyDocument) else build_frame(active.geometry, document=active)
+                    _, artifacts, _ = self.cad_state()
+                    options = {'root': self.cad_root() / 'solidcraft'} if multi else {}
+                    job = (build_assembly(active, **options) if isinstance(active, AssemblyDocument)
+                           else build_frame(active.geometry, document=active, **options))
                     result = asyncio.run(job)
-                    prefix = f"/download/{secrets.token_urlsafe(18)}"
+                    prefix = f"/download/{(secrets.token_hex(16) if multi else secrets.token_urlsafe(18))}"
                     folder=Path(result['directory']); manifest_path=folder/'manifest.json'
                     manifest_bytes=manifest_path.read_bytes(); manifest=json.loads(manifest_bytes)
                     manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest()
@@ -1072,9 +1148,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                         downloads[kind]=f"{prefix}/{kind}"
                         artifacts[downloads[kind]]={'path':path,'artifact_sha256':manifest['artifacts'][filename]['sha256'],
                                                    'manifest':manifest_path,'manifest_sha256':manifest_sha256}
-                    self.reply(200, {**result, "download": downloads})
-                finally:
-                    build_lock.release()
+                    self.reply(200, {**({"body_count": result["body_count"]} if multi else result), "download": downloads})
             except SourceUnavailable as exc:
                 self.reply(409, {"error": str(exc), "code": "source_unavailable"})
             except JobConflict as exc:
@@ -1082,12 +1156,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
             except JobNotFound as exc:
                 self.reply(404, {"error": str(exc)})
             except native_runtime.NativeCoreUnavailable as exc:
-                log_failure(_LOGGER, operation[1], exc, secrets=self.diagnostic_secrets())
+                log_failure(_LOGGER, operation[1], exc, secrets=None if multi else self.diagnostic_secrets())
                 self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
             except ArchiveNotFound as exc:
                 self.reply(404, {"error": str(exc)})
             except ArchiveUnavailable as exc:
-                log_failure(_LOGGER, operation[1], exc, secrets=self.diagnostic_secrets())
+                log_failure(_LOGGER, operation[1], exc, secrets=None if multi else self.diagnostic_secrets())
                 self.reply(503, {"error": str(exc)})
             except native_runtime.NativeCoreError as exc:
                 self.reply(422, {"error": str(exc), "errors": exc.errors})
@@ -1110,6 +1184,16 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
 
     if access is not None:
         from .selfhost_http import BoundedHTTPServer
+        if multi:
+            class MultiUserServer(BoundedHTTPServer):
+                def server_close(self):
+                    queue.close()
+                    super().server_close()
+            try:
+                return MultiUserServer((access.listen, port), Handler)
+            except OSError:
+                queue.close()
+                raise
         return BoundedHTTPServer((access.listen, port), Handler)
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 

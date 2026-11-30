@@ -75,6 +75,9 @@ import {bindMassSupport} from "./mass-support.js";
 import {clearCopy, keepCopy, markCopy, markReload, readCopy, takeReload} from "./project-recovery.js";
 
 const $ = (selector) => document.querySelector(selector);
+const multiUser = $('meta[name="bikecraft-mode"]')?.content === "multi-user";
+let workspace, workspaceModule, accountName, activeArchive;
+
 const drawing = $("#drawing");
 const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
   $("#drawing-standard-details"), $("#drawing-standard-list"));
@@ -99,6 +102,7 @@ const preferences = bindPreferences({
   entry: $("#open-preferences"), dialog: $("#preferences-dialog"), drawing, download,
   resetPaletteLayout: () => palettes.resetLayout(),
   onChange: values => {
+    workspace?.refreshLanguage();
     drawingParts.setDefaultGrid(values.canvas_grid);
     translateDrawing(drawing.querySelector("svg"));
     standardDimensions.refresh();
@@ -222,7 +226,7 @@ let documentKey, savedDocumentKey, projectKey;
 // after a restart or another project. failedDownloadKey is a save the browser
 // refused to start, uncopiedKey a save without the copy: both stay unsaved.
 let failedDownloadKey, uncopiedKey;
-let recoveryCopy = readCopy();
+let recoveryCopy = multiUser ? undefined : readCopy();
 // A start offers a copy once: after a crash, not at every visit.
 let recoveryOffered = Boolean(recoveryCopy && !recoveryCopy.reopened && !recoveryCopy.start_offered);
 if (recoveryOffered) recoveryCopy = markCopy({start_offered:true}) ?? recoveryCopy;
@@ -763,6 +767,11 @@ const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
   current: () => documentState,
   request: (action, payload) => api("/api/archive/" + action, payload),
+  workspace: multiUser ? {
+    local: key => workspace?.local(key),
+    sharing: (entry, button) => workspace.sharing(entry, button),
+    active: () => activeArchive,
+  } : undefined,
   publicRequest: (action, payload) => api("/api/public-archive/" + action, payload),
   openPublic: async (documentJson, reportError) => {
     const imported = JSON.parse(documentJson);
@@ -772,8 +781,9 @@ const projectArchive = bindProjectArchive({
       {unsaved:false, message:{id:"archive.opened"}, dialog:projectArchive.dialog, reportError, opened:true});
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
-  saved: document => {
+  saved: (document, entry) => {
     if (document !== documentState) return;
+    if (multiUser) activeArchive = entry;
     savedDocumentKey = documentKey;
     // The archive keeps this revision: a failed download of it no longer threatens the design.
     if (failedDownloadKey === documentKey) failedDownloadKey = undefined;
@@ -786,10 +796,13 @@ const projectArchive = bindProjectArchive({
   shareRevision: (document, entry, restore) => openArchiveShare(document, entry, restore),
   openRevision: async (revision, reportError) => {
     if (dirty && !window.confirm(text("archive.discard"))) return;
-    await replaceProject(async (view, ticket) => {
-      const {document} = await api("/api/archive/get", {revision});
+    let archived;
+    const opened = await replaceProject(async (view, ticket) => {
+      archived = await api("/api/archive/get", {revision});
+      const {document} = archived;
       return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
     }, {unsaved: false, message: {id:"archive.opened"}, dialog: projectArchive.dialog, reportError, opened: true});
+    if (opened && multiUser) activeArchive = archived.entry;
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
   download,
@@ -841,6 +854,9 @@ const frameAppearance = bindFrameAppearance({
 const componentLibrary = bindComponentLibrary({
   currentDocument: () => documentState,
   reloadReferences: async () => (await api("/api/project")).catalog_references,
+  sharedStorage: multiUser ? (update, version) =>
+    api("/api/tenant/library", update === undefined ? {} : {update, version}) : undefined,
+  sharedLabel: key => workspace.local(key),
   request: async (operation, payload) => {
     try {
       return await core.request(++revision, {operation, payload, resultOnly: true});
@@ -3995,8 +4011,10 @@ const lazyRoutes = /^\/api\/(import-(csv|bcad)|(tandem|bakfiets|power-unit|beam)
 async function api(path, payload) {
   const options = {headers: {}};
   if (token) options.headers["X-BikeCraft-Token"] = token;
+  if (accountName) options.headers["X-BikeCraft-Account"] = accountName;
   if (payload !== undefined) {
     options.method = "POST";
+    if (multiUser) options.headers["X-BikeCraft-Intent"] = "studio";
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(payload);
   }
@@ -4016,7 +4034,14 @@ async function api(path, payload) {
       syncControls();
     }
     const copy = lazy ? {id:"lazy.unavailable"} : serverErrorCopy(result.code);
-    const error = new Error(copy ? text(copy.id, copy.values?.()) : result.error || "La richiesta non è riuscita.");
+    const accountError = workspaceModule?.errorKey(result.code);
+    const error = new Error(accountError ? workspace.local(accountError)
+      : copy ? text(copy.id, copy.values?.()) : result.error || "La richiesta non è riuscita.");
+    if (multiUser && response.status === 401) {
+      // Keep the open design visible for a JSON download if there are edits.
+      // The account header prevents these edits from reaching another user's session.
+      $("#studio-account")?.focus();
+    }
     error.status = response.status;
     error.code = result.code;
     error.reason = result.reason;
@@ -4626,6 +4651,7 @@ function setDocumentKey(key) {
 }
 
 function resetHistory(document, unsaved) {
+  activeArchive = undefined;
   undoHistory.length = redoHistory.length = 0;
   projectGeneration++;
   reuseLoadedProjectSource = !unsaved;
@@ -5154,6 +5180,7 @@ async function replaceProject(load, options) {
     status(message?.id === "project.opened" && Math.abs(result.metrics?.pitch) >= 0.05
       ? text("project.opened") + " " + directText("grounded") + " " + number(result.metrics.pitch, 1) + "°."
       : message);
+    return true;
   } catch (error) {
     if (error instanceof CoreUnavailableError) {
       coreFailed(error, () => replaceProject(load, options));
@@ -5865,6 +5892,10 @@ function saveProjectJson() {
     return;
   }
   failedDownloadKey = undefined;
+  if (multiUser) {
+    status({id: "project.savedWithoutCopy"});
+    return;
+  }
   // The safety copy replaces the previous one. Without it a download that
   // never reaches the disk would lose the design, so the changes stay unsaved.
   const kept = keepCopy(snapshot, {reason:"download", dirty, name});
@@ -5906,6 +5937,10 @@ async function restoreCopy({automatic = false} = {}) {
 
 // Keep the open design in this browser, then reload: the next start reopens it (#142).
 function keepAndReload() {
+  if (multiUser) {
+    if (!dirty || window.confirm(text("archive.discard"))) location.reload();
+    return;
+  }
   if (documentState) {
     const kept = keepCopy(documentState, {reason:"reload", dirty, name:lastResult?.effective_geometry?.name});
     if (!kept) {
@@ -6078,6 +6113,7 @@ function buildOrigin(job) {
 }
 
 async function persistBuilds() {
+  if (multiUser) return;
   const active = buildJob;
   const completed = completedBuild;
   const reference = async (job) => job?.id ? {
@@ -6228,6 +6264,7 @@ function buildRequestFailed(error) {
 }
 
 async function restoreBuilds() {
+  if (multiUser) return;
   let stored;
   try {
     stored = JSON.parse(localStorage.getItem(buildStorageKey));
@@ -6586,11 +6623,28 @@ async function startCore(resume) {
     if (!bootstrap) {
       try { bootstrap = await api("/api/project"); }
       catch (error) {
+        if (multiUser && error.status === 401 && !accountName) {
+          location.replace("/account");
+          return;
+        }
         if (error instanceof TypeError) throw new CoreUnavailableError(error.message, "core.connection");
         throw error;
       }
     }
     const {core: config, core_resources_json, core_resources_sha256} = bootstrap;
+    if (multiUser) {
+      accountName = bootstrap.account;
+      if (!workspace) {
+        workspaceModule = await import("/multiuser-studio.js");
+        workspace = workspaceModule.connectWorkspace({
+          api, language: () => preferences.current().ui_language,
+          currentProfile: () => documentState?.rider,
+          applyProfile: configuration => commitProjectEdit("assembly.rider", {configuration}, {id:"riderProfile.projectUpdated"}),
+          leave: () => !dirty || window.confirm(text("archive.discard")),
+        });
+        componentLibrary.setWritable(bootstrap.admin);
+      }
+    }
     componentLibrary.setReferences(bootstrap.catalog_references);
     applyHostCapabilities(bootstrap.capabilities);
     if (hostCapabilities.cad) void import("./solidcraft-web.js");
@@ -6627,7 +6681,7 @@ async function startCore(resume) {
   if (resume) await resume();
   else status({id: "core.study"});
   // A reload the user asked for reopens the design it kept (#142).
-  if (takeReload() && recoveryCopy) await restoreCopy({automatic:true});
+  if (!multiUser && takeReload() && recoveryCopy) await restoreCopy({automatic:true});
 }
 
 retryCore.addEventListener("click", () => {
