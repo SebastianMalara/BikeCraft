@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {tabTo} = require('./studio_smoke_input.cjs');
 
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
@@ -27,36 +28,54 @@ async function load(page, document) {
 }
 
 async function witness(page, mode) {
+  const screenshot = state => artifacts && page.screenshot({path: path.join(artifacts, `studio-step-${mode}-${state}.png`)});
+  const build = page.locator('#build-step');
+  const unreachable = /#build-step unreachable after 12 Tabs \(focus: (?:#[\w-]+|[a-z][\w-]*)\)/;
+  await screenshot('ready');
+  if (await page.locator('html[data-host-cad="unavailable"]').count()) {
+    assert.ok(await page.locator('#build').isHidden());
+    assert.ok(await page.locator('#build-dialog').isHidden());
+    await assert.rejects(() => tabTo(page, 'build-step', 12), unreachable);
+    return;
+  }
   // Keyboard path: focus the toolbar button, open with Enter, Tab to STEP,
   // Escape closes the dialog and focus returns to the opener.
   await page.locator('#build').focus();
   await page.keyboard.press('Enter');
   const dialog = page.locator('#build-dialog');
   await dialog.locator('[data-l10n="build.dialog.step"]').filter({hasText:/STEP/}).waitFor();
-  let tabs = 0;
-  while (await page.evaluate(() => document.activeElement?.id) !== 'build-step') {
-    assert.ok(++tabs <= 12, 'STEP action not reachable with Tab');
-    await page.keyboard.press('Tab');
-  }
+  await tabTo(page, 'build-step', 12);
   assert.ok(await page.evaluate(() => document.querySelector('#build-dialog').contains(document.activeElement)));
+  await screenshot('focused');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#build-dialog').open);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'build');
   await page.keyboard.press('Enter');
   await dialog.locator('[data-l10n="build.dialog.step"]').filter({hasText:/STEP/}).waitFor();
-  const build = page.locator('#build-step');
   const status = page.locator('#freecad-status');
   const error = page.locator('#freecad-error');
   const download = page.locator('#freecad-download');
+  const expectYokeRefusal = async () => {
+    const refusal = error.filter({hasText: /STEP non può esportare questo carro.*Tipo di carro.*Due foderi tubolari.*Il progetto non è stato modificato/});
+    await refusal.waitFor({timeout: 60000});
+    assert.doesNotMatch(await refusal.textContent(), /FreeCAD|geometry\.chainstay_layout/);
+    assert.ok(await page.locator('#step-show-chainstays').isVisible());
+  };
 
   // Refused legacy-yoke geometry: the message names the field and no file appears.
   await load(page, yoke);
-  while (await page.evaluate(() => document.activeElement?.id) !== 'build-step') await page.keyboard.press('Tab');
+  await build.evaluate(button => { button.hidden = true; });
+  try {
+    await assert.rejects(() => tabTo(page, 'build-step', 12), unreachable);
+    await screenshot('unreachable');
+  } finally {
+    await build.evaluate(button => { button.hidden = false; });
+  }
+  await tabTo(page, 'build-step', 12);
   await page.keyboard.press('Enter');
-  await error.filter({hasText: 'geometry.chainstay_layout'}).waitFor({timeout: 60000});
-  assert.match(await error.textContent(), /Questa geometria non può essere esportata in STEP/);
-  assert.doesNotMatch(await error.textContent(), /FreeCAD/);
+  await expectYokeRefusal();
   assert.equal(await download.isVisible(), false);
+  await screenshot('refused');
 
   // Real direct export of a tubular frame.
   await load(page, road);
@@ -65,6 +84,7 @@ async function witness(page, mode) {
   assert.match(await status.textContent(), /progetto [0-9a-f]{12}/);
   assert.equal(await error.isHidden(), true);
   assert.equal((await download.textContent()).trim(), 'Scarica STEP');
+  await screenshot('download');
   const [file] = await Promise.all([page.waitForEvent('download'), download.press('Enter')]);
   assert.equal(file.suggestedFilename(), 'model.step');
   const data = fs.readFileSync(await file.path());
@@ -77,6 +97,7 @@ async function witness(page, mode) {
   await load(page, changed);
   await status.filter({hasText: 'della revisione precedente'}).waitFor();
   assert.equal(await download.isVisible(), true);
+  await screenshot('stale');
 
   // Missing optional dependency: install guidance, previous file kept.
   await page.route('**/api/step-build', route => route.fulfill({status: 503, contentType: 'application/json',
@@ -84,28 +105,31 @@ async function witness(page, mode) {
   await build.press('Enter');
   await error.filter({hasText: 'bikecraft[step-ocp]'}).waitFor();
   assert.equal(await download.isVisible(), true);
+  await screenshot('dependency');
   await page.unroute('**/api/step-build');
 
   // Refusal again, then recovery without reload.
   await load(page, yoke);
   await build.press('Enter');
-  await error.filter({hasText: 'geometry.chainstay_layout'}).waitFor({timeout: 60000});
+  await expectYokeRefusal();
   await load(page, road);
   await build.press('Enter');
   await status.filter({hasText: /STEP pronto · telaio/}).waitFor({timeout: 120000});
   assert.equal(await error.isHidden(), true);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  if (artifacts) await page.screenshot({path: path.join(artifacts, `studio-step-${mode}.png`)});
+  await screenshot('recovered');
 }
 
 async function main() {
+  if (artifacts) fs.mkdirSync(artifacts, {recursive:true});
   const executablePath = process.env.BIKECRAFT_BROWSER_EXECUTABLE || undefined;
   const browser = await chromium.launch({executablePath});
   try {
     const viewports = {desktop: {width: 1366, height: 768}, mobile: {width: 390, height: 844},
                        reflow: {width: 720, height: 500}};
     for (const [mode, viewport] of Object.entries(viewports)) {
-      const context = await browser.newContext({locale: 'it-IT', acceptDownloads: true, viewport});
+      const deviceScaleFactor = Math.ceil(Math.max(1650 / viewport.width, 962 / viewport.height));
+      const context = await browser.newContext({locale: 'it-IT', acceptDownloads: true, viewport, deviceScaleFactor});
       const page = await context.newPage();
       await page.addInitScript(() => document.addEventListener('bikecraft:preview',
         () => { window.__previewCount = (window.__previewCount || 0) + 1; }));
@@ -114,11 +138,11 @@ async function main() {
       await page.waitForFunction(() => window.__previewCount && !document.querySelector('#save').disabled);
       await witness(page, mode);
       assert.deepEqual(errors, []);
+      console.log(`STEP availability and keyboard checks passed at ${viewport.width}x${viewport.height}.`);
       await context.close();
     }
   } finally {
     await browser.close();
   }
-  console.log('Direct STEP Studio smoke passed at 1366x768, 390x844 and 720x500.');
 }
 main().catch(failure => { console.error(failure); process.exitCode = 1; });

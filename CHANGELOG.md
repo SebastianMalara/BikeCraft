@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Self-hosted Studio reuses unchanged application assets across reloads and checks for a new version at the entry page. Project data and exports stay out of HTTP caches.
+- The Rider panel stays open when reopened quickly from Tasks. Studio browser tests verify real pointer targets and report keyboard navigation failures after a fixed number of steps.
 
 ## 1.3.1
 
