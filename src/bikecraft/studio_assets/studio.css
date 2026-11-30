@@ -1408,10 +1408,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   border-color: var(--accent); color: var(--accent-strong);
   font-size: 18px; font-weight: 750; text-decoration: none;
 }
-@media (min-width: 1200px) {
-  .project { column-gap: 8px; }
-  .project > .actions > button { padding-inline: 8px; }
-}
 @media (max-width: 540px) {
   .project {
     display: grid;
@@ -1427,6 +1423,16 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .project > .project-feedback #status {
   flex-basis: auto; margin: 0; min-width: 0; padding-block: 3px;
   max-height: calc(2lh + 8px); overflow: auto; overflow-wrap: anywhere;
+}
+@media (min-width: 1200px) {
+  .project {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(180px, 1fr) fit-content(55%) auto;
+    column-gap: 8px;
+  }
+  .project > .project-feedback #status { flex-basis: 0; }
+  .project > .actions { justify-content: flex-end; }
+  .project > .actions > button { padding-inline: 8px; }
 }
 @media (max-width: 760px) {
   .project > .project-feedback { order: 1; flex-basis: 100%; }
