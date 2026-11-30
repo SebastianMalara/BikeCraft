@@ -235,6 +235,24 @@ def main():
     add('asymmetric-stays-solve', 'frame.solve', {'document':asymmetric})
     add('asymmetric-stays-workshop', 'frame.workshop', {'document':asymmetric})
     add('asymmetric-stays-configure', 'project.rear_triangle', {'document':catalog_rear, 'configuration':rear})
+    # Dedacciai bent stays (#165) with different stays per side: pair-axis
+    # partial rows that differ per side, a rotation on one side only, the
+    # synthetic two-plane stay against a Columbus stay with its slide.
+    asymmetric_pair_axis = copy.deepcopy(catalog_rear)
+    rear_pair = asymmetric_pair_axis['geometry']['rear_triangle']
+    rear_pair['chain_stays_per_side'] = True
+    rear_pair['seat_stays_per_side'] = True
+    pair_stays = rear_pair['stays']
+    pair_stays['chain_left']['catalog_tube'] = spatial_tube
+    for role, code, plane in (('seat_left', 'MPV160B206', 0), ('seat_drive', 'MPV160B207', 90)):
+        row = bend_rows[code]
+        pair_stays[role].update(diameter_mm=row['od_mm'], wall_mm=row['wall_mm'], bends=[])
+        pair_stays[role]['catalog_tube'] = {'code':code, 'source':f"{row['source_id']} p. {row['bend_page']}",
+                                            'stock_length_mm':None, 'pair_axis':row['pair_axis'], 'plane_deg':plane}
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('asymmetric-pair-axis-' + op, op, {'document':asymmetric_pair_axis})
+    add('asymmetric-pair-axis-configure', 'project.rear_triangle',
+        {'document':catalog_rear, 'configuration':rear_pair})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
     add('curved-hosted-mixte-solve', 'frame.solve', {'document':curved_mixte})
     add('curved-hosted-mixte-connectivity', 'frame.connectivity', {'document':curved_mixte})
@@ -2127,6 +2145,9 @@ def main():
     for view in ('side', 'top'):
         previews.append({'label':'drawing-fitted-tube-'+view,'document':fitted,'view':view,
                          'reference':native_preview(fitted,view),'reference_engine':'rust-native'})
+    for view in ('side', 'top', 'seat_plan'):
+        previews.append({'label':'asymmetric-pair-axis-'+view, 'document':asymmetric_pair_axis, 'view':view,
+                         'reference':native_preview(asymmetric_pair_axis, view), 'reference_engine':'rust-native'})
     for label,document in special_documents.items():
         previews.append({'label':label+'-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'),'reference_engine':'rust-native'})

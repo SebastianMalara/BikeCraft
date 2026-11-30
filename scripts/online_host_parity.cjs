@@ -525,6 +525,28 @@ async function main() {
       assert.equal(stay.catalog_tube.far_cut_mm, null);
       assert.equal(stay.segments.filter(segment => segment.kind === "arc").length, 2);
     }
+    // The same Dedacciai rows with different stays per side (#136/#137): each
+    // seat stay has its own partial row and rotation, the chain stays differ.
+    const perSideDoc = JSON.parse(JSON.stringify(catalogDoc));
+    const perSideRear = perSideDoc.geometry.rear_triangle;
+    Object.assign(perSideRear, {chain_stays_per_side:true, seat_stays_per_side:true});
+    const otherSeat = bootstrap.bent_stays.records.find(row => row.code === "MPV160B206");
+    Object.assign(perSideRear.stays.seat_left, {diameter_mm:otherSeat.od_mm, wall_mm:otherSeat.wall_mm, catalog_tube:{
+      code:otherSeat.code, source:`${otherSeat.source_id} p. ${otherSeat.bend_page}`, stock_length_mm:null,
+      pair_axis:otherSeat.pair_axis}});
+    perSideRear.stays.seat_drive.catalog_tube = {...seatTube, plane_deg:90};
+    Object.assign(perSideRear.stays.chain_drive, {
+      bends:[{fraction:.45, offset_y_mm:-9, offset_z_mm:2, radius_mm:90}]});
+    delete perSideRear.stays.chain_drive.catalog_tube;
+    for (const view of ["side", "top", "seat_plan"]) {
+      const fitted = await compare(`per-side pair-axis stays ${view}`, "/api/preview", {document:perSideDoc, view});
+      const stays = fitted.body.rear_triangle.stays;
+      assert.equal(fitted.body.stay_sides.seat.per_side, true);
+      assert.equal(stays.seat_left.catalog_tube.code, "MPV160B206");
+      assert.equal(stays.seat_drive.catalog_tube.plane_deg, 90);
+      assert.equal(stays.chain_drive.catalog_tube, undefined);
+      assert.notEqual(stays.seat_left.length_mm, stays.seat_drive.length_mm);
+    }
     const cablePreview = await compare("classified cable routes, clip and drilling schedule", "/api/preview", {document:cableDoc, view:"side"});
     assert.equal(cablePreview.status, 200);
     assert.ok(cablePreview.body.svg.includes('data-cable-schedule'));

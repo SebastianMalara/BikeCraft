@@ -183,6 +183,47 @@ async function exercise(browser, width, height) {
   await page.locator("#seat-stay-per-side").scrollIntoViewIfNeeded();
   await shot("seat-on");
   await noHorizontalScroll("seat stays per side");
+
+  // Dedacciai bent stays (#165) per side: a pair-axis partial row on the drive
+  // side only, its own rotation, then a different row on the other side.
+  const rows = require("../src/bikecraft/data/catalog.json").bent_stays.records;
+  const dedacciai = code => rows.find(row => row.code === code);
+  const seatCode = page.locator("#seat-stay-catalog-code");
+  const seatApply = page.locator("#seat-stay-catalog-apply");
+  const seatUpdate = page.locator("#seat-stay-catalog-update");
+  await page.locator("#seat-stay-side").selectOption("seat_drive");
+  await page.locator("#seat-stay-catalog").scrollIntoViewIfNeeded();
+  assert.equal(await seatApply.getAttribute("data-l10n"), "rear.catalog.applySide");
+  await seatCode.selectOption("MPV160B207");
+  await edit(() => seatApply.press("Enter"));
+  ({config, solved} = await state());
+  assert.deepEqual(config.seat_drive.catalog_tube.pair_axis, dedacciai("MPV160B207").pair_axis);
+  assert.equal(config.seat_left.catalog_tube, undefined);
+  assert.equal(config.seat_left.wall_mm, 1);
+  assert.equal(solved.seat_drive.catalog_tube.stock_length_mm, null);
+  assert.equal(solved.seat_drive.catalog_tube.angle_reference, "pair_axis");
+  assert.equal(solved.seat_left.catalog_tube, undefined);
+  assert.ok(await page.locator("#seat-stay-catalog-cut").isHidden());
+  assert.equal(await seatUpdate.getAttribute("data-l10n"), "rear.catalog.updateRotationSide");
+  await page.locator("#seat-stay-catalog-plane").selectOption("90");
+  await edit(() => seatUpdate.press("Enter"));
+  ({config} = await state());
+  assert.equal(config.seat_drive.catalog_tube.plane_deg, 90);
+  assert.equal(config.seat_left.catalog_tube, undefined);
+  await page.locator("#seat-stay-catalog-active").scrollIntoViewIfNeeded();
+  await shot("seat-drive-dedacciai");
+  await page.locator("#seat-stay-side").selectOption("seat_left");
+  await seatCode.selectOption("MPV160B206");
+  await edit(() => seatApply.press("Enter"));
+  ({config, solved} = await state());
+  assert.deepEqual(config.seat_left.catalog_tube.pair_axis, dedacciai("MPV160B206").pair_axis);
+  assert.equal(config.seat_drive.catalog_tube.code, "MPV160B207");
+  assert.equal(config.seat_drive.catalog_tube.plane_deg, 90);
+  assert.notEqual(solved.seat_left.length_mm, solved.seat_drive.length_mm);
+  assert.equal((await state()).sides.seat.per_side, true);
+  await page.locator("#seat-stay-catalog-active").scrollIntoViewIfNeeded();
+  await shot("seat-left-dedacciai");
+  await noHorizontalScroll("Dedacciai stays per side");
   await closePanel();
 
   // Clearances by side on a mounted assembly with a rear disc: tyre, chainring

@@ -1160,6 +1160,79 @@ mod per_side_tests {
         }
     }
 
+    /// Dedacciai pair-axis partial rows (#165) follow "different stays per
+    /// side" (#136/#137): each side gets its own row and rotation, linked
+    /// sides stay mirrored, and turning the option off copies the chosen side.
+    #[test]
+    fn pair_axis_catalogue_stays_follow_the_per_side_option() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let row = |code: &str| {
+            let row = catalog["bent_stays"]["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["code"] == code)
+                .unwrap()
+                .clone();
+            assert!(row["length_mm"].is_null());
+            let source = format!("{} p. {}", row["source_id"].as_str().unwrap(), row["bend_page"]);
+            json!({"set_catalog":{"tube":{"code":code,"source":source,"stock_length_mm":null,
+                "pair_axis":row["pair_axis"]},"diameter_mm":row["od_mm"],"wall_mm":row["wall_mm"]}})
+        };
+        let stays = |out: &Value| rear(out)["stays"].clone();
+
+        // Linked: one edit reaches both stays, mirrored, rotation included.
+        let mut s = Session::new(doc.clone());
+        s.edit("seatstay_drive", "side", row("MPV160B207"));
+        let out = s.edit(
+            "seatstay_left",
+            "side",
+            json!({"set_catalog_fit":{"plane_deg":90.}}),
+        );
+        let r = rear(&out);
+        assert_eq!(r["stays"]["seat_drive"]["catalog_tube"]["plane_deg"], 90.);
+        assert!(mirrored(&r, "seat"));
+        let report = &out["rear_triangle"]["stays"]["seat_left"]["catalog_tube"];
+        assert_eq!(report["angle_reference"], "pair_axis");
+        assert!(report["stock_length_mm"].is_null() && report["tip_cut_mm"].is_null());
+
+        // Per side: each side has its own row and rotation.
+        let mut s = Session::new(doc);
+        s.edit("seatstay_drive", "side", json!({"set_per_side":true}));
+        let out = s.edit("seatstay_drive", "side", row("MPV160B207"));
+        assert_eq!(stays(&out)["seat_drive"]["catalog_tube"]["code"], "MPV160B207");
+        assert!(stays(&out)["seat_left"].get("catalog_tube").is_none());
+        let out = s.edit(
+            "seatstay_drive",
+            "seat_plan",
+            json!({"set_catalog_fit":{"plane_deg":90.}}),
+        );
+        assert_eq!(stays(&out)["seat_drive"]["catalog_tube"]["plane_deg"], 90.);
+        assert!(stays(&out)["seat_left"].get("catalog_tube").is_none());
+        let out = s.edit("seatstay_left", "side", row("MPV160B206"));
+        let r = stays(&out);
+        assert_eq!(r["seat_left"]["catalog_tube"]["code"], "MPV160B206");
+        assert_eq!(r["seat_drive"]["catalog_tube"]["code"], "MPV160B207");
+        assert_eq!(r["seat_drive"]["catalog_tube"]["plane_deg"], 90.);
+        let solved = &out["rear_triangle"]["stays"];
+        assert_ne!(solved["seat_left"]["length_mm"], solved["seat_drive"]["length_mm"]);
+        assert_eq!(out["stay_sides"]["seat"]["per_side"], true);
+        assert_eq!(out["stay_sides"]["seat"]["mirrored"], false);
+
+        // Off from the drive side: its row and rotation are copied, mirrored.
+        let out = s.edit("seatstay_drive", "side", json!({"set_per_side":false}));
+        let r = rear(&out);
+        assert!(mirrored(&r, "seat"));
+        assert_eq!(r["stays"]["seat_left"]["catalog_tube"]["code"], "MPV160B207");
+        assert_eq!(r["stays"]["seat_left"]["catalog_tube"]["plane_deg"], 90.);
+        assert!(r.get("seat_stays_per_side").is_none());
+    }
+
     #[test]
     fn implicit_stays_are_adopted_when_the_option_is_turned_on() {
         let mut doc: Value = serde_json::from_str(include_str!(
