@@ -104,11 +104,19 @@ async function exercise(page, label, checkLocales) {
   // A per-run reach keeps this original distinct from revisions already archived.
   await activate(page, '#panel-geometry > summary');
   const reach = page.locator('#field-reach');
-  const target = Number(await reach.inputValue()) + (Date.now() % 40 + 1) / 10;
-  await reach.fill(String(target));
+  const reachTarget = Number(await reach.inputValue()) + (Date.now() % 40 + 1) / 10;
+  const unedited = JSON.stringify(await view());
+  await reach.fill(String(reachTarget));
   await reach.press('Tab');
-  await page.waitForFunction(value => Math.abs((window.latestProject.frame ?? window.latestProject).geometry.reach - value) < 1e-6, target);
+  // The field may show the ground reach (#151): wait for the project to change.
+  await page.waitForFunction(previous => JSON.stringify(window.latestProject) !== previous, unedited);
+  assert.ok(Math.abs(Number(await reach.inputValue()) - reachTarget) < 0.051);
   await activate(page, '#panel-geometry > summary');
+  // Reopen it as a file so the variant checks start with an empty undo history.
+  const edited = await view();
+  await page.locator('#file').setInputFiles({name:'road.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(edited))});
+  await latest('#status', 'project.opened');
+  await page.locator('#undo-edit:disabled').waitFor();
   const road = await view();
   const archivedBefore = await archiveIds();
   assert.ok(road.front_end && road.seating && road.drivetrain);
