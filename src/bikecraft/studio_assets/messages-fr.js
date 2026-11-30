@@ -4298,4 +4298,10 @@ export const french = {
   "bikeWizard.longtail.title": "Longtail du projet",
   "bikeWizard.longtail.scope": "Le projet conserve le plateau arrière et les tubes de support nominaux. Aucune vérification structurelle.",
   "bikeWizard.longtail.members": "Éléments arrière et du plateau",
+  "file.sheetName": "plan-{view}",
+  "file.sheetBatch": "plans-bikecraft",
+  "file.miterName": "grugeage-{joint}",
+  "file.bagTemplate": "gabarit-sacoche-cadre",
+  "file.cutlist": "liste-de-coupe",
+  "file.fixture": "cotes-gabarit",
 };

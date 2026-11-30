@@ -148,7 +148,7 @@ def main():
     document = native_runtime.run('project.new', {})['document']
     # Match Ctrl-C for Docker's stop signal; close the socket on the main thread.
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
-    with make_server(document, args.port, access=access) as server:
+    with make_server(document, args.port, access=access, starter_preset='blank') as server:
         print(f'BikeCraft · {access.origin} · utente: bikecraft', flush=True)
         print(f'Password nel file {args.password_file} (non viene stampata nei log).', flush=True)
         try:

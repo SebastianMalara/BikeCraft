@@ -93,7 +93,7 @@
     {
       "id": "project.new",
       "boundary": "core-target",
-      "optional_payload_fields": ["preset", "name"],
+      "optional_payload_fields": ["preset", "name", "language"],
       "result": "document",
       "fixtures": ["road.json", "gravel.json", "rigid_mtb.json"],
       "independent_proof": "Declared name and assumed evidence on preset dimensions.",

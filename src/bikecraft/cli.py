@@ -666,7 +666,7 @@ def _main():
     if args.command=='studio':
         from .studio import serve
         document=load_project(json.loads(args.spec.read_text()) if args.spec else native_runtime.run('project.new',{})['document'])
-        serve(document,args.port,args.shared_archive_relay)
+        serve(document,args.port,args.shared_archive_relay,starter_preset=None if args.spec else 'blank')
         return
     if args.command=='annotations':
         result = native_runtime.run('project.annotations', {

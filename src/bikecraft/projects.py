@@ -44,6 +44,28 @@ for _wheel in (406, 451):
     _PRESETS[_id] = (f'Minivelo {_wheel}', f'Minivelo rigido {_wheel} con geometria e luce pedali dedicate.', _MINIVELO['presets'][_id])
 
 
+STARTER_LANGUAGES = ('it', 'en', 'de', 'fr', 'es', 'pt')
+# The title given to a project the user has not named, in the interface
+# language. Mirrors `starter_title` in crates/bikecraft-core/src/projects.rs.
+_STARTER_TITLES = {
+    'blank': ('Vuoto / personalizzato', 'Blank / custom', 'Leer / individuell', 'Vierge / personnalisé',
+              'En blanco / personalizado', 'Em branco / personalizado'),
+    'road': ('Strada', 'Road', 'Rennrad', 'Route', 'Carretera', 'Estrada'),
+    'gravel': ('Gravel',) * 6,
+    'rigid_mtb': ('MTB rigida', 'Rigid MTB', 'Starrgabel-MTB', 'VTT rigide', 'MTB rígida', 'BTT rígida'),
+    'minivelo_406': ('Minivelo 406',) * 6,
+    'minivelo_451': ('Minivelo 451',) * 6,
+}
+
+
+def starter_title(preset, language='en'):
+    if language not in STARTER_LANGUAGES:
+        raise ValueError('Language must be it, en, de, fr, es or pt')
+    if preset not in _STARTER_TITLES:
+        raise ValueError(f'Unknown project preset: {preset}')
+    return _STARTER_TITLES[preset][STARTER_LANGUAGES.index(language)]
+
+
 def list_project_presets():
     for preset in ('minivelo_406', 'minivelo_451'):
         create_project(preset)
@@ -51,10 +73,11 @@ def list_project_presets():
             for key, (label, description, _) in _PRESETS.items()]
 
 
-def create_project(preset='blank', name=None) -> SpecDocument:
+def create_project(preset='blank', name=None, language=None) -> SpecDocument:
     if not isinstance(preset, str) or preset not in _PRESETS:
         raise ValueError(f'Unknown project preset: {preset}')
-    label, _, dimensions = _PRESETS[preset]
+    _, _, dimensions = _PRESETS[preset]
+    label = starter_title(preset, 'en' if language is None else language)
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise ValueError('Project name must be nonblank text')
     geometry = FrameSpec.model_validate({**dimensions, 'name': name.strip() if name is not None else label,

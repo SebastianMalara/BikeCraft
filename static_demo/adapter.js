@@ -362,9 +362,9 @@
     return { wizard_version: 1, step: draft.step, answers: validateV1Answers(draft.answers) };
   }
 
-  async function resolveV1(values) {
+  async function resolveV1(values, language) {
     const preset = values.preset || "blank";
-    let document = (await execute("project.new", { preset, name: values.name })).document;
+    let document = (await execute("project.new", { preset, name: values.name, language })).document;
     const changes = {};
     for (const key of ["reach", "stack"]) {
       const value = values[`${key}_mm`];
@@ -394,7 +394,7 @@
     };
   }
 
-  async function wizardActionV1(action, draft, answers, move) {
+  async function wizardActionV1(action, draft, answers, move, language) {
     let state;
     if (action === "start") {
       if (draft !== undefined && draft !== null) invalid(diagnostic("wizardNewDraft"));
@@ -414,7 +414,7 @@
     if (action === "confirm" && step !== V1_STEPS.length - 1) {
       invalid(diagnostic("wizardReview"));
     }
-    const { document, summary } = await resolveV1(values);
+    const { document, summary } = await resolveV1(values, language);
     const result = {
       draft: { wizard_version: 1, step: V1_STEPS[step], answers: stripNulls(values) },
       summary,
@@ -524,7 +524,7 @@
     return structuredClone(row.topology);
   }
 
-  async function resolveBike(values) {
+  async function resolveBike(values, language) {
     const use = values.use || "gravel";
     let [preset, topologyDefault, special] = USE_DEFAULTS[use];
     const familyCatalog = await execute("project.special_frame.catalog", {});
@@ -552,7 +552,7 @@
       frontCargo=result.front_cargo;
       document=result.document; longtail=result.longtail || null;
     } else {
-      document = (await execute("project.new", {preset, name:values.name})).document;
+      document = (await execute("project.new", {preset, name:values.name, language})).document;
       // City shares the base dimensions of Gravel and keeps its own stay geometry.
       if (use === "city") {
         delete document.geometry.seat_stay_drop;
@@ -614,7 +614,7 @@
     return { document, summary };
   }
 
-  async function wizardActionV2(action, draft, answers, move) {
+  async function wizardActionV2(action, draft, answers, move, language) {
     const catalog=await execute("project.special_frame.catalog", {});
     variantDefinitions=catalog.variants;
     TOPOLOGIES=catalog.variants.map(v=>v.id);
@@ -654,7 +654,7 @@
     if (action === "confirm" && current !== "review") {
       invalid(diagnostic("wizardReview"));
     }
-    const { document, summary } = await resolveBike(values);
+    const { document, summary } = await resolveBike(values, language);
     const index = steps.indexOf(current);
     const result = {
       draft: { wizard_version: 2, step: current, answers: stripNulls(values) },
@@ -672,7 +672,7 @@
 
   async function projectWizard(payload) {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) invalid(diagnostic("wizardRequest"));
-    const allowed = ["action", "draft", "answers", "move", "version"];
+    const allowed = ["action", "draft", "answers", "move", "version", "language"];
     for (const key of Object.keys(payload)) if (!allowed.includes(key)) invalid(diagnostic("wizardRequest"));
     const action = payload.action;
     const move = payload.move ?? "stay";
@@ -686,9 +686,11 @@
     if (![1, 2].includes(version) || !Number.isInteger(version)) invalid(diagnostic("wizardVersion"));
     const bike = (action === "start" && version === 2)
       || (action !== "start" && payload.draft && payload.draft.wizard_version === 2);
+    const language = payload.language ?? null;
+    if (language !== null && !["it", "en", "de", "fr", "es", "pt"].includes(language)) invalid(diagnostic("wizardRequest"));
     return bike
-      ? wizardActionV2(action, payload.draft, payload.answers, move)
-      : wizardActionV1(action, payload.draft, payload.answers, move);
+      ? wizardActionV2(action, payload.draft, payload.answers, move, language)
+      : wizardActionV1(action, payload.draft, payload.answers, move, language);
   }
 
   // --- Project archive in this browser ---------------------------------------
@@ -886,7 +888,7 @@
     if (path === "/api/new") {
       const preset = payload.preset ?? "blank";
       const name = payload.name ?? null;
-      const created = await execute("project.new", { preset, name });
+      const created = await execute("project.new", { preset, name, language: payload.language ?? null });
       return jsonResponse(200, await preview(created.document, payload.view || "side"));
     }
     if (path === "/api/preview") {

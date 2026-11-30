@@ -1,5 +1,5 @@
 import {bindComponentCatalog, catalogErrorMessage} from "./component-catalog.js";
-import {bindAriaLabel, bindMessage, decimal, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
+import {bindAriaLabel, bindMessage, decimal, fileName, localizedOption, number, signedDecimal, text, translateDrawing} from "./i18n.js";
 import {bindDrivetrainGrid} from "./drivetrain-grid.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
 import {bindComponentLibrary} from "./component-library.js";
@@ -102,6 +102,7 @@ const preferences = bindPreferences({
     for (const controller of panelControllers.values()) controller.refreshLanguage?.();
     syncMountedWheelTitles(documentState?.wheels);
     syncControls();
+    void retitleStarterProject();
     if (lastResult) {
       syncBoardMetrics(lastResult);
       syncDerivedDeltas(undefined, false);
@@ -203,6 +204,7 @@ let experimentalSleeve;
 let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
+let starterProject;
 const undoHistory = [];
 const redoHistory = [];
 const historyLimit = 50;
@@ -1109,8 +1111,8 @@ const cargo = bindCargo({
         if (!a4 && [result.width_mm, result.height_mm].some(value => value < 100 || value > 2000)) throw new Error(text("cargo.bag.pdfTooLarge"));
         const pdf = await core.request(++revision, {operation:"studio.frame_bag_pdf", payload:{a4,page:{svg:result.svg,page_mm:[Number(result.width_mm.toFixed(6)),Number(result.height_mm.toFixed(6))]}}, resultOnly:true});
         if (document !== documentState) throw new Error(text("frameEvidence.projectChanged"));
-        download(pdf, "application/pdf", a4 ? "sagoma-borsa-a4.pdf" : "sagoma-borsa.pdf");
-      } else download(result.svg, "image/svg+xml", "sagoma-borsa.svg");
+        download(pdf, "application/pdf", a4 ? fileName("file.bagTemplate", {}, "a4.pdf") : fileName("file.bagTemplate", {}, "pdf"));
+      } else download(result.svg, "image/svg+xml", fileName("file.bagTemplate", {}, "svg"));
     } catch (error) {
       onExportCoreError(error);
       throw error;
@@ -1540,12 +1542,17 @@ $("#miter-form").addEventListener("submit", async (event) => {
     }
   }
 });
+// The template file names its joint (and paper) in the interface language.
+function miterFileName(joint, extension, paper) {
+  const label = [...miterJoint.options].find(option => option.value === joint)?.textContent.trim() || joint;
+  return fileName("file.miterName", {joint: paper ? label + " " + paper : label}, extension);
+}
 miterDownload.addEventListener("click", async () => {
   if (!currentMiter?.template_svg || miterExportPending) return;
   const {joint, template_svg: svg} = currentMiter;
   const format = miterFormat.value;
   if (format === "svg") {
-    download(svg, "image/svg+xml", `sgolatura-${joint}.svg`);
+    download(svg, "image/svg+xml", miterFileName(joint, "svg"));
     return;
   }
   const requestId = ++miterExportRevision;
@@ -1562,7 +1569,7 @@ miterDownload.addEventListener("click", async () => {
     const file = result.template_export;
     if (!file) throw new Error(text("miter.export.unavailable"));
     const bytes = Uint8Array.from(atob(file.content_base64), char => char.charCodeAt(0));
-    download(bytes, file.media_type, file.filename);
+    download(bytes, file.media_type, miterFileName(joint, file.format, file.paper));
     if (file.pages > 1) bindMessage(miterExportStatus, "miter.export.tiled", {pages:number(file.pages), overlap:number(file.overlap_mm)});
     else bindMessage(miterExportStatus, "miter.export.ready", {format:format.toUpperCase()});
   } catch (error) {
@@ -4841,6 +4848,7 @@ function viewForProject(requestedView, document) {
 
 async function replaceProject(load, options) {
   const {unsaved, message, dialog, reportError, projectView = renderedView} = options;
+  starterProject = undefined;
   replacing++;
   syncControls();
   if (!dialog?.open) status({id: "project.loading"});
@@ -5059,7 +5067,7 @@ function newProjectError(message = "") {
 
 bindProjectWizard({
   entry: $("#start-project-wizard"), initialDialog: newDialog, dialog: $("#project-wizard"),
-  request: payload => api('/api/project-wizard', payload),
+  request: payload => api('/api/project-wizard', {...payload, language: preferences.current().ui_language}),
   presets: () => [...newPreset.options], current: () => documentState, isDirty: () => dirty,
   returnFocus: () => $("#new").focus(), download,
   replace: (document, dialog, reportError) => replaceProject(
@@ -5070,7 +5078,7 @@ bindProjectWizard({
 bindBikeWizard({
   cargoPreview,
   entries: [$("#open-bike-wizard")], dialog: $("#bike-wizard"),
-  request: payload => api('/api/project-wizard', payload),
+  request: payload => api('/api/project-wizard', {...payload, language: preferences.current().ui_language}),
   current: () => documentState, isDirty: () => dirty,
   replace: (document, dialog, reportError) => replaceProject(
     (view, ticket) => core.request(ticket, {payload: {document}, view: viewForProject(view, document)}),
@@ -5120,7 +5128,7 @@ newForm.addEventListener("submit", async (event) => {
   newProjectError();
   try {
     await replaceProject(
-      (view, ticket) => core.request(ticket, {operation: "project.new", payload: {preset, name}, view: viewForProject(view)}),
+      (view, ticket) => core.request(ticket, {operation: "project.new", payload: {preset, name, language: preferences.current().ui_language}, view: viewForProject(view)}),
       {unsaved: true, message: {id: "project.created"}, dialog: newDialog, reportError: newProjectError},
     );
   } finally {
@@ -5906,6 +5914,27 @@ const drawingHandles = bindDrawingHandles({
   status, label:fieldLabel,
 });
 
+// The untouched starting project of a fresh launch follows the interface
+// language. Any edit, open or new project ends this: names are never translated.
+async function retitleStarterProject() {
+  const starter = starterProject, language = preferences.current().ui_language;
+  if (!starter || starter.language === language) return;
+  if (coreState !== "ready" || replacing || undoHistory.length || documentKey !== starter.key) {
+    starterProject = undefined;
+    return;
+  }
+  starterProject = {...starter, language};
+  try {
+    const result = await core.request(++revision, {operation: "project.new", payload: {preset: starter.preset, language}, view: viewForProject(view)});
+    if (starterProject?.language !== language || documentKey !== starter.key || replacing) return;
+    resetHistory(result.document, false);
+    render(result, true);
+    starterProject = {...starter, language, key: documentKey};
+  } catch (error) {
+    if (error instanceof CoreUnavailableError) coreFailed(error);
+  }
+}
+
 function loadProjectOptions(bootstrap) {
   for (const preset of bootstrap.presets) {
     const option = new Option(preset.label, preset.id);
@@ -5949,11 +5978,17 @@ async function startCore(resume) {
     const builtInLibrary = await core.request(++revision, {operation:"component.library", payload:{}, resultOnly:true});
     componentCatalog.load(bootstrap.catalog_references, builtInLibrary);
     if (!documentState) {
-      const result = await core.request(++revision, {payload: {document: bootstrap.document}, view});
+      // A fresh launch recreates the host's starting project titled in the
+      // interface language; a project the host opened from a file is kept as is.
+      const preset = bootstrap.starter_preset, language = preferences.current().ui_language;
+      const result = preset
+        ? await core.request(++revision, {operation: "project.new", payload: {preset, language}, view})
+        : await core.request(++revision, {payload: {document: bootstrap.document}, view});
       token = bootstrap.token;
       loadProjectOptions(bootstrap);
       resetHistory(result.document, false);
       render(result, true);
+      starterProject = preset ? {preset, language, key: documentKey} : undefined;
       previewState = "ready";
     }
     coreResources = bootstrap;

@@ -77,11 +77,64 @@ pub(crate) fn check_minivelo_default(document: &Value, resources: &Resources) ->
     }
     Ok(())
 }
+/// Interface languages for the app-generated project title.
+pub const STARTER_LANGUAGES: [&str; 6] = ["it", "en", "de", "fr", "es", "pt"];
+
+/// The title Studio gives a new project the user has not named, in the
+/// interface language (it, en, de, fr, es, pt). A user-provided name is never
+/// translated: this applies only when the project is created without a name.
+pub fn starter_title(preset: &str, language: &str) -> CoreResult<&'static str> {
+    let index = STARTER_LANGUAGES
+        .iter()
+        .position(|code| *code == language)
+        .ok_or_else(|| {
+            CoreError::new(
+                "validation_error",
+                "/payload/language",
+                "Language must be it, en, de, fr, es or pt",
+            )
+        })?;
+    let titles: [&'static str; 6] = match preset {
+        "blank" => [
+            "Vuoto / personalizzato",
+            "Blank / custom",
+            "Leer / individuell",
+            "Vierge / personnalisé",
+            "En blanco / personalizado",
+            "Em branco / personalizado",
+        ],
+        "road" => ["Strada", "Road", "Rennrad", "Route", "Carretera", "Estrada"],
+        "gravel" => ["Gravel"; 6],
+        "rigid_mtb" => [
+            "MTB rigida",
+            "Rigid MTB",
+            "Starrgabel-MTB",
+            "VTT rigide",
+            "MTB rígida",
+            "BTT rígida",
+        ],
+        "minivelo_406" => ["Minivelo 406"; 6],
+        "minivelo_451" => ["Minivelo 451"; 6],
+        _ => return Err(err("Unknown project preset")),
+    };
+    Ok(titles[index])
+}
+
 pub fn new(preset: &str, name: Option<&str>, resources: &Resources) -> CoreResult<Value> {
-    let (_, label, _, mut g) = presets_data()
+    new_in(preset, name, "en", resources)
+}
+
+pub fn new_in(
+    preset: &str,
+    name: Option<&str>,
+    language: &str,
+    resources: &Resources,
+) -> CoreResult<Value> {
+    let (_, _, _, mut g) = presets_data()
         .into_iter()
         .find(|x| x.0 == preset)
         .ok_or_else(|| err("Unknown project preset"))?;
+    let label = starter_title(preset, language)?;
     if name.is_some_and(|n| n.trim().is_empty()) {
         return Err(err("Project name must be nonblank text"));
     }
@@ -1030,6 +1083,34 @@ pub(crate) fn apply_geometry_with_components(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn starter_title_follows_language_and_never_renames_user_projects() {
+        let data: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let resources = Resources::from_catalog(&data).unwrap();
+        let name = |preset: &str, name: Option<&str>, language: &str| {
+            new_in(preset, name, language, &resources).unwrap()["geometry"]["name"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(name("blank", None, "it"), "Vuoto / personalizzato");
+        assert_eq!(name("blank", None, "en"), "Blank / custom");
+        assert_eq!(name("road", None, "de"), "Rennrad");
+        assert_eq!(name("rigid_mtb", None, "pt"), "BTT rígida");
+        assert_eq!(name("road", Some(" Strada di Marta "), "en"), "Strada di Marta");
+        assert_eq!(
+            new("blank", None, &resources).unwrap()["geometry"]["name"],
+            "Blank / custom"
+        );
+        for language in STARTER_LANGUAGES {
+            for preset in ["blank", "road", "gravel", "rigid_mtb", "minivelo_406", "minivelo_451"] {
+                assert!(!starter_title(preset, language).unwrap().is_empty());
+            }
+        }
+        assert!(new_in("blank", None, "xx", &resources).is_err());
+    }
     use super::*;
     #[test]
     fn original_lock_blocks_indirect_change_and_unlock_is_atomic() {

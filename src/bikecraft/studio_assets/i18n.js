@@ -41,6 +41,15 @@ function translateNode(node) {
   }
 }
 
+const fileWord = value => String(value).replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+// Download names follow the interface language, as ASCII words joined by hyphens.
+export function fileName(id, values = {}, extension) {
+  const words = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, fileWord(value)]));
+  return fileWord(text(id, words)) + "." + extension;
+}
+
 export function bindMessage(node, id, values) {
   if (!id) {
     boundValues.delete(node);

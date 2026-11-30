@@ -291,6 +291,8 @@ def make_bootstrap(source: Path, core_binary: Path) -> tuple[dict, dict, dict]:
         },
         "presets": presets_envelope["result"]["presets"],
         "document": document,
+        # Studio recreates this starting project titled in the interface language.
+        "starter_preset": "blank",
         "core": {
             "contract_version": new_envelope["contract_version"],
             "engine_version": engine["version"],

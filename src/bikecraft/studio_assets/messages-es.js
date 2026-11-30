@@ -4298,4 +4298,10 @@ export const spanish = {
   "bikeWizard.longtail.title": "Longtail del proyecto",
   "bikeWizard.longtail.scope": "El proyecto guarda la plataforma trasera y los tubos de soporte nominales. Sin evaluación estructural.",
   "bikeWizard.longtail.members": "Miembros de cola y plataforma",
+  "file.sheetName": "hoja-{view}",
+  "file.sheetBatch": "hojas-bikecraft",
+  "file.miterName": "entallado-{joint}",
+  "file.bagTemplate": "plantilla-bolsa-cuadro",
+  "file.cutlist": "lista-de-corte",
+  "file.fixture": "cotas-util",
 };

@@ -4301,4 +4301,10 @@ export const messages = {
   "bikeWizard.longtail.title": {"it": "Longtail del progetto", "en": "Project longtail"},
   "bikeWizard.longtail.scope": {"it": "Il progetto conserva piano posteriore e tubi di supporto nominali. Nessuna verifica strutturale.", "en": "The project stores the rear deck and nominal support tubes. No structural assessment."},
   "bikeWizard.longtail.members": {"it": "Membri di coda e piano", "en": "Tail and deck members"},
+  "file.sheetName": {"it": "tavola-{view}", "en": "sheet-{view}"},
+  "file.sheetBatch": {"it": "tavole-bikecraft", "en": "bikecraft-sheets"},
+  "file.miterName": {"it": "sgolatura-{joint}", "en": "miter-{joint}"},
+  "file.bagTemplate": {"it": "sagoma-borsa", "en": "frame-bag-template"},
+  "file.cutlist": {"it": "distinta-taglio", "en": "cut-list"},
+  "file.fixture": {"it": "quote-attrezzaggio", "en": "fixture-dimensions"},
 };

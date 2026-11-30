@@ -1,4 +1,4 @@
-import {bindMessage, number as localizedNumber, text} from "./i18n.js";
+import {bindMessage, fileName, number as localizedNumber, text} from "./i18n.js";
 
 const pointLabels = {
   bb_center: "shop.pointLabels.bb_center", bb_left: "shop.pointLabels.bb_left", bb_drive: "shop.pointLabels.bb_drive",
@@ -249,8 +249,8 @@ export function bindWorkshop({entry, dialog, document: activeDocument, request, 
   });
   exportButton.addEventListener("click", () => {
     if (exportButton.disabled) return;
-    if (view === "fixture") download(report.fixture_csv, "quote-attrezzaggio.csv");
-    else download(report.cutlist_csv, "distinta-taglio.csv");
+    if (view === "fixture") download(report.fixture_csv, fileName("file.fixture", {}, "csv"));
+    else download(report.cutlist_csv, fileName("file.cutlist", {}, "csv"));
   });
   new MutationObserver(() => { if (dialog.open && report) render(); }).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
   return {setReady: ready => {entry.disabled = !ready;}};

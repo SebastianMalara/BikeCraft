@@ -248,7 +248,7 @@ fn pointer(s: &str) -> String {
 fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Value> {
     let empty = json!({});
     let fields: &[&str] = match operation {
-        "project.new" => &["preset", "name"],
+        "project.new" => &["preset", "name", "language"],
         "project.presets" | "project.special_frame.catalog" => &[],
         "project.special_frame.apply" => &[
             "document",
@@ -460,7 +460,13 @@ fn dispatch(operation: &str, p: &Value, resources: &Resources) -> CoreResult<Val
                     CoreError::new("validation_error", "/payload/name", "Expected string")
                 })?),
             };
-            Ok(json!({"document": projects::new(preset, name, resources)?}))
+            let language = match p.get("language") {
+                None | Some(Value::Null) => "en",
+                Some(v) => v.as_str().ok_or_else(|| {
+                    CoreError::new("validation_error", "/payload/language", "Expected string")
+                })?,
+            };
+            Ok(json!({"document": projects::new_in(preset, name, language, resources)?}))
         }
         "document.normalize" => {
             let document = object_member(p, "document")?;

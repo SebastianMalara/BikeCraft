@@ -299,7 +299,10 @@ _ARCHIVE_ROUTES = {
 }
 
 
-def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None):
+def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *, access=None, starter_preset=None):
+    # `starter_preset` marks `document` as the app-generated starting project of
+    # a fresh launch: Studio recreates it titled in the interface language. A
+    # project opened from a file keeps its name.
     if shared_archive_relay is not None:
         from .share_relay_client import _url
         _url(shared_archive_relay, resource=False)
@@ -446,6 +449,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                          {"id": source["id"], "title": source["title"], "url": source.get("url")}
                                          for source in catalog["sources"]]},
                                      "presets": native_runtime.run("project.presets", {})["presets"],
+                                     **({"starter_preset": starter_preset} if starter_preset else {}),
                                      **preview(document), **resource_metadata})
                 except native_runtime.NativeCoreUnavailable:
                     self.reply(503, {"error": "Motore locale non disponibile. Ripristina il servizio e riprova."})
@@ -791,12 +795,12 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                                         source_job_id=payload.get('source_job_id'), **options)))
                     return
                 if self.path == "/api/project-wizard":
-                    if set(payload) - {'action', 'draft', 'answers', 'move', 'version'} or 'action' not in payload:
+                    if set(payload) - {'action', 'draft', 'answers', 'move', 'version', 'language'} or 'action' not in payload:
                         raise ValueError('Richiesta della procedura guidata non valida.')
                     from .project_wizard import wizard_action
                     self.reply(200, wizard_action(payload['action'], draft=payload.get('draft'),
                                                   answers=payload.get('answers'), move=payload.get('move', 'stay'),
-                                                  version=payload.get('version', 1)))
+                                                  version=payload.get('version', 1), language=payload.get('language')))
                     return
                 if self.path == "/api/special-frame-catalog":
                     self.reply(200, native_runtime.run("project.special_frame.catalog", payload))
@@ -807,7 +811,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     return
                 if self.path == "/api/new":
                     active = native_runtime.run("project.new", {"preset": payload.get("preset", "blank"),
-                                                               "name": payload.get("name")})["document"]
+                                                               "name": payload.get("name"),
+                                                               "language": payload.get("language")})["document"]
                     self.reply(200, preview(active, payload.get("view", "side")))
                     return
                 if self.path == "/api/front-end":
@@ -910,8 +915,8 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def serve(document, port=8769, shared_archive_relay=None):
-    with make_server(document, port, shared_archive_relay) as server:
+def serve(document, port=8769, shared_archive_relay=None, starter_preset=None):
+    with make_server(document, port, shared_archive_relay, starter_preset=starter_preset) as server:
         print(f"BikeCraft · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

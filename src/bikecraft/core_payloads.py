@@ -15,6 +15,7 @@ from .templates import TemplateKind
 class ProjectNew(ContractModel):
     preset: StrictStr = 'blank'
     name: StrictStr | None = None
+    language: Literal['it', 'en', 'de', 'fr', 'es', 'pt'] | None = None
 
 
 class DocumentPayload(ContractModel):

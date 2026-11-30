@@ -1,9 +1,14 @@
 import {bindDrawingView} from "./drawing-view.js";
-import {number, plural, text} from "./i18n.js";
+import {fileName, number, plural, text} from "./i18n.js";
 import {imageTypes} from "./drawing-export.js";
 
 const maxPages = 20;
 const viewNames = {side:"common.side", top:"common.rearPlan", seat_plan:"common.seatPlan", cockpit:"common.cockpitPlan"};
+// The file keeps the view apart in the interface language, e.g. sheet-side.pdf.
+const sheetFile = (sheet, extension) => {
+  const view = sheet.result.sheet.view;
+  return fileName("file.sheetName", {view:viewNames[view] ? text(viewNames[view]) : view}, extension);
+};
 
 export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeBatch, makeRaster, download, defaults, onCoreError}) {
   const $ = selector => dialog.querySelector(selector);
@@ -223,7 +228,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   });
 
   save.addEventListener("click", () => {
-    if (sheet) download(sheet.result.svg, "image/svg+xml", `tavola-${sheet.result.sheet.view}.svg`);
+    if (sheet) download(sheet.result.svg, "image/svg+xml", sheetFile(sheet, "svg"));
   });
 
   image.addEventListener("input", () => {
@@ -275,9 +280,9 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
   }
 
   savePdf.addEventListener("click", () => {
-    if (sheet) exportPdf([sheet], `tavola-${sheet.result.sheet.view}.pdf`, savePdf);
+    if (sheet) exportPdf([sheet], sheetFile(sheet, "pdf"), savePdf);
   });
-  saveBatch.addEventListener("click", () => exportPdf([...pages], "tavole-bikecraft.pdf", saveBatch));
+  saveBatch.addEventListener("click", () => exportPdf([...pages], fileName("file.sheetBatch", {}, "pdf"), saveBatch));
   addCurrent.addEventListener("click", () => {
     if (!sheet || pending || pages.length >= maxPages) return;
     pages.push(sheet);
@@ -293,7 +298,7 @@ export function bindDrawingSheet({entry, dialog, current, render, makePdf, makeB
     try {
       const bytes = await makeBatch(entries, format);
       if (!active(session)) return;
-      download(bytes, "application/zip", "tavole-bikecraft.zip");
+      download(bytes, "application/zip", fileName("file.sheetBatch", {}, "zip"));
       pdfStatus.textContent = plural("sheet.zipReady", entries.length);
     } catch (error) {
       if (!active(session)) return;

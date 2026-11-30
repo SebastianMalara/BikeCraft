@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
 
 from . import native_runtime
+from .projects import STARTER_LANGUAGES
 from .rider import BODY_PROTOCOL
 from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
 
@@ -49,9 +50,9 @@ class WizardDraft(BaseModel):
         return value
 
 
-def _resolve(answers):
+def _resolve(answers, language=None):
     preset = answers.preset or 'blank'
-    document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name})['document']
+    document = native_runtime.run('project.new', {'preset': preset, 'name': answers.name, 'language': language})['document']
     changes = {}
     for key in ('reach', 'stack'):
         value = getattr(answers, key + '_mm')
@@ -73,8 +74,13 @@ def _resolve(answers):
     }
 
 
-def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay', version: Literal[1, 2] = 1):
-    """Resolve an immutable draft, with a project returned only after review."""
+def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay', version: Literal[1, 2] = 1,
+                  language=None):
+    """Resolve an immutable draft, with a project returned only after review.
+
+    `language` (it, en, de, fr, es, pt) names a project the user left unnamed."""
+    if language is not None and language not in STARTER_LANGUAGES:
+        raise ValueError('Unknown wizard language.')
     if action not in ('start', 'resume', 'update', 'confirm') or move not in ('stay', 'next', 'back'):
         raise ValueError('Unknown wizard action or direction.')
     if action != 'update' and (answers is not None or move != 'stay'):
@@ -84,7 +90,7 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
     if version not in (1, 2) or type(version) is not int:
         raise ValueError('Unknown wizard version.')
     if action == 'start' and version == 2 or action != 'start' and isinstance(draft, dict) and draft.get('wizard_version') == 2:
-        return bike_wizard_action(action, draft, answers, move)
+        return bike_wizard_action(action, draft, answers, move, language)
     if action == 'start':
         if draft is not None:
             raise ValueError('Start a new draft without an existing draft.')
@@ -101,7 +107,7 @@ def wizard_action(action: Action, draft=None, answers=None, move: Move = 'stay',
         step = min(len(STEPS) - 1, max(0, step + delta))
     if action == 'confirm' and step != len(STEPS) - 1:
         raise ValueError('Review the wizard summary before confirming.')
-    document, summary = _resolve(values)
+    document, summary = _resolve(values, language)
     result = {
         'draft': WizardDraft(wizard_version=1, step=STEPS[step], answers=values).model_dump(exclude_none=True),
         'summary': summary,
@@ -238,7 +244,7 @@ def body_profile(answers):
             **{key: value for key, value in values.items() if value is not None}}
 
 
-def _resolve_bike(answers):
+def _resolve_bike(answers, language=None):
     use = answers.use or 'gravel'
     preset, topology_default, special = USE_DEFAULTS[use]
     topology = answers.topology or topology_default
@@ -265,7 +271,7 @@ def _resolve_bike(answers):
         front_cargo = generated.get('front_cargo')
         document, longtail = generated['document'], generated.get('longtail')
     else:
-        document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name})['document']
+        document = native_runtime.run('project.new', {'preset':preset, 'name':answers.name, 'language':language})['document']
         # City shares the base dimensions of Gravel and keeps its own stay geometry.
         if use == 'city':
             document['geometry'].pop('seat_stay_drop', None)
@@ -326,7 +332,7 @@ def _resolve_bike(answers):
     return document, summary
 
 
-def bike_wizard_action(action, draft=None, answers=None, move='stay'):
+def bike_wizard_action(action, draft=None, answers=None, move='stay', language=None):
     if action == 'start':
         state = BikeWizardDraft(wizard_version=2, step='use', answers=BikeWizardAnswers())
     else:
@@ -356,7 +362,7 @@ def bike_wizard_action(action, draft=None, answers=None, move='stay'):
         current = steps[min(len(steps) - 1, max(0, index + delta))]
     if action == 'confirm' and current != 'review':
         raise ValueError('Review the wizard summary before confirming.')
-    document, summary = _resolve_bike(values)
+    document, summary = _resolve_bike(values, language)
     index = steps.index(current)
     result = {
         'draft': BikeWizardDraft(wizard_version=2, step=current, answers=values).model_dump(exclude_none=True),

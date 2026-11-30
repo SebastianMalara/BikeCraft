@@ -1,5 +1,10 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- A new project Studio names for you is titled in the interface language (for example "Blank / custom" in English, "Vuoto / personalizzato" in Italian), on first launch and from the wizards, in both editions. A name you typed, or the name of a project you open, is never translated.
+- Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
+
 ## 1.3.0
 
 - Catalog-driven stock and parts in Studio, with every branded value traced to an official manufacturer document (edition, page and file fingerprint), and archived editions labelled as such.

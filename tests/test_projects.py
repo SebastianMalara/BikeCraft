@@ -230,3 +230,30 @@ def test_bb_height_inverse_rejects_multiple_physical_roots():
     target = _bb_height(SimpleNamespace(**raw))
     with pytest.raises(ValueError, match='no unique valid solution'):
         _inverse_bb_height(raw, target, None)
+
+
+def test_starter_title_follows_interface_language_and_keeps_user_names():
+    from bikecraft import native_runtime
+    from bikecraft.projects import STARTER_LANGUAGES
+    from bikecraft.reference_engine import execute
+    expected = {'it': 'Vuoto / personalizzato', 'en': 'Blank / custom', 'de': 'Leer / individuell',
+                'fr': 'Vierge / personnalisé', 'es': 'En blanco / personalizado', 'pt': 'Em branco / personalizado'}
+    assert create_project().geometry.name == 'Blank / custom'
+    for language in STARTER_LANGUAGES:
+        assert create_project('blank', language=language).geometry.name == expected[language]
+        for preset in ('blank', 'road', 'rigid_mtb', 'minivelo_406'):
+            payload = {'preset': preset, 'language': language}
+            python = execute({'contract_version': 1, 'operation': 'project.new', 'payload': payload})['result']
+            rust = native_runtime.run('project.new', payload)
+            assert python['document']['geometry']['name'] == rust['document']['geometry']['name']
+            assert rust['document']['evidence']['name']['basis'] == 'assumed'
+            # A name the user typed is never translated.
+            named = native_runtime.run('project.new', {**payload, 'name': 'Strada di Marta'})['document']
+            assert named['geometry']['name'] == 'Strada di Marta'
+            assert named['evidence']['name']['basis'] == 'declared'
+    assert native_runtime.run('project.new', {'preset': 'road', 'language': 'it'})['document']['geometry']['name'] == 'Strada'
+    assert native_runtime.run('project.new', {'preset': 'road'})['document']['geometry']['name'] == 'Road'
+    with pytest.raises(ValueError):
+        create_project('blank', language='xx')
+    with pytest.raises(Exception):
+        native_runtime.run('project.new', {'preset': 'blank', 'language': 'xx'})

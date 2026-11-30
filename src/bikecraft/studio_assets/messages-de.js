@@ -4298,4 +4298,10 @@ export const german = {
   "bikeWizard.longtail.title": "Longtail im Projekt",
   "bikeWizard.longtail.scope": "Das Projekt speichert Ladefläche und nominale Stützrohre. Keine Festigkeitsprüfung.",
   "bikeWizard.longtail.members": "Heck- und Ladeflächenrohre",
+  "file.sheetName": "massstabsblatt-{view}",
+  "file.sheetBatch": "bikecraft-massstabsblaetter",
+  "file.miterName": "ausklinkung-{joint}",
+  "file.bagTemplate": "rahmentaschen-schablone",
+  "file.cutlist": "zuschnittliste",
+  "file.fixture": "vorrichtungsmasse",
 };

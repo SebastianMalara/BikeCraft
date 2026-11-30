@@ -186,7 +186,7 @@ def _dispatch(operation, payload):
                 'volume_mm3': tube_volume(tube, profile),
                 'trim_end_mm': tube.length-payload.trim_start-payload.length}
     if operation == 'project.new':
-        return {'document': create_project(payload.preset, payload.name).model_dump(mode='json')}
+        return {'document': create_project(payload.preset, payload.name, payload.language).model_dump(mode='json')}
     if operation == 'document.normalize':
         if 'assembly_version' in payload.document:
             doc=AssemblyDocument.model_validate(payload.document)
