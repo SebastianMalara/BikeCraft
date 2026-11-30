@@ -32,7 +32,20 @@ async function start(page, label) {
     if (/bikegeocalc\.com|bottomBracketX/.test(request.postData() || '')) transmitted.push(request.url());
   });
   const shot = async name => {
-    if (artifacts) await page.screenshot({path: path.join(artifacts, `${edition}-${label}-${name}.png`)});
+    if (!artifacts) return;
+    const filename = path.join(artifacts, `${edition}-${label}-${name}.png`);
+    if (label !== 'zoom200') {
+      await page.screenshot({path: filename});
+      return;
+    }
+    // Capture the physical viewport at real page zoom, rather than a CSS-sized image.
+    const session = await page.context().newCDPSession(page);
+    try {
+      const {data} = await session.send('Page.captureScreenshot', {format:'png'});
+      await fs.writeFile(filename, Buffer.from(data, 'base64'));
+    } finally {
+      await session.detach();
+    }
   };
   await page.addInitScript(() => {
     window.importRevision = 0;
@@ -204,7 +217,7 @@ async function main() {
   let zoomed;
   try {
     zoomed = await chromium.launchPersistentContext(profile, {...options, locale:'en-GB', viewport:null,
-      acceptDownloads:true, args:['--window-size=1700,1100']});
+      acceptDownloads:true, args:['--window-size=1700,1100', '--force-device-scale-factor=2']});
     const page = zoomed.pages()[0];
     await page.goto('chrome://settings/');
     await page.waitForFunction(() => typeof window.chrome?.settingsPrivate?.setDefaultZoom === 'function');
