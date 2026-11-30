@@ -452,9 +452,12 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
   const planeConfigure = byId("chain-plane-configure");
   planeConfigure.addEventListener("click", () => { member.value = family + "_drive"; open(planeConfigure); });
   let family = "chain";
+  let perSidePending = false;
   perSide.addEventListener("change", async () => {
     const value = perSide.checked;
-    if (!await setPerSide(family, value)) perSide.checked = !value;
+    perSidePending = true;
+    const done = await setPerSide(family, value).finally(() => { perSidePending = false; });
+    perSide.checked = done ? Boolean(result?.stay_sides?.[family]?.per_side) : !value;
   });
   function planeReadings(next, activeRole) {
     let activeGaps = "";
@@ -492,7 +495,7 @@ export function bindRearTriangle({drawing, currentDocument, currentConstraints, 
     if (!legend.hidden) bindMessage(legend, family === "seat" ? "frame.projectedChain" : "frame.projectedSeat");
     byId("chain-plane-controls").hidden = !plan;
     if (plan) {
-      perSide.checked = Boolean(next.stay_sides?.[family]?.per_side);
+      if (!perSidePending) perSide.checked = Boolean(next.stay_sides?.[family]?.per_side);
       perSide.parentElement.hidden = !next.rear_triangle;
       planeConfigure.hidden = Boolean(next.rear_triangle);
       planeReadings(next);

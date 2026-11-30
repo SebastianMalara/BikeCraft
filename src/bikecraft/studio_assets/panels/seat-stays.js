@@ -336,7 +336,7 @@ export function prepareStayCard(context, family) {
     apply.hidden = !stay;
     apply.disabled = diameter.readOnly = wall.readOnly = locked;
     const sides = current.stay_sides?.[family];
-    perSide.checked = Boolean(sides?.per_side);
+    if (!togglePending) perSide.checked = Boolean(sides?.per_side);
     perSide.disabled = locked || current.effective_geometry.chainstay_layout === "legacy_yoke" && !current.rear_triangle;
     bindMessage(perSideHelp, sides?.per_side ? "rear.perSide.onHelp" : "rear.perSide.offHelp");
     bindMessage(apply, sides?.per_side ? "frame.sectionEdit" : "rear.sectionBoth");
@@ -396,15 +396,17 @@ export function prepareStayCard(context, family) {
       alert.hidden = true;
     }
   });
+  let togglePending = false;
   perSide.addEventListener("change", async () => {
     const value = perSide.checked;
     alert.hidden = true;
+    togglePending = true;
     const done = await applyBends(side.value.replace("_", "stay_"), {set_per_side:value}, failure => {
       alert.hidden = false;
       alert.removeAttribute("data-l10n");
       alert.textContent = rearTriangle.errorMessage(failure);
-    }, current.document);
-    if (!done) perSide.checked = !value;
+    }, current.document).finally(() => { togglePending = false; });
+    perSide.checked = done ? Boolean(current.stay_sides?.[family]?.per_side) : !value;
     perSide.focus();
   });
   const catalog = catalogStayControls(context, side, family);
