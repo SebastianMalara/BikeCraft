@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {chromium} = require("playwright");
+const {setStudioLanguage} = require("./studio_smoke_input.cjs");
 
 const studio = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const editor = "https://app.solidcraft.io/";
@@ -17,9 +18,13 @@ const screenshots = process.env.BIKECRAFT_UX_ARTIFACTS;
 fs.mkdirSync(artifactDir, {recursive:true});
 
 async function run() {
+  const size = process.argv.find(arg => arg.startsWith("--viewport="))?.split("=")[1] || "1680x1000";
+  assert.match(size, /^[1-9]\d*x[1-9]\d*$/);
+  const [width, height] = size.split("x").map(Number);
+  const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({acceptDownloads:true, locale:"it-IT", viewport:{width:1680,height:1000}});
+    const context = await browser.newContext({acceptDownloads:true, locale:"it-IT", viewport:{width,height}, deviceScaleFactor});
     context.setDefaultTimeout(20000);
     const external = [];
     // Exercise the browser navigation, including its headers. Only its document
@@ -38,6 +43,13 @@ async function run() {
     await page.goto(studio);
     await page.locator("#save:enabled").waitFor();
     await shot("01-studio");
+    if (await page.locator('html[data-host-cad="unavailable"]').count()) {
+      assert.equal(await page.locator("#build").isVisible(), false);
+      assert.equal(await page.locator("#native-solidcraft-web").count(), 0);
+      assert.deepEqual(external, []);
+      console.log(`PASS Online hides the SolidCraft launcher at ${size}`);
+      return;
+    }
     for (const [group, native] of [["downloads","native"], ["beam-study-downloads","beam-study-native"]]) {
       const button = page.locator(`#${group} #${native} + #${native}-solidcraft-web`);
       await button.waitFor({state:"attached"});
@@ -65,11 +77,11 @@ async function run() {
     const labels = {it:"Apri in SolidCraft web", en:"Open in SolidCraft web", de:"In SolidCraft web öffnen",
       fr:"Ouvrir dans SolidCraft web", es:"Abrir en SolidCraft web", pt:"Abrir no SolidCraft web"};
     for (const [language, label] of Object.entries(labels)) {
-      await page.evaluate(async lang => (await import("/i18n.js")).setLanguage(lang), language);
+      await setStudioLanguage(page, language);
       assert.equal(await action.textContent(), label);
       assert.match(await page.locator("#native-solidcraft-web-help").textContent(), /File → Open from computer/);
     }
-    await page.evaluate(async () => (await import("/i18n.js")).setLanguage("it"));
+    await setStudioLanguage(page, "it");
     assert.deepEqual(external, []);
     let downloads = 0;
     context.on("page", next => next.on("download", () => downloads++));

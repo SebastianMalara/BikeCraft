@@ -6,6 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const { chromium } = require('playwright');
+const {clickDrawingPart, studioEntryUrl, setStudioLanguage} = require('./studio_smoke_input.cjs');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
@@ -816,7 +817,9 @@ async function assertLabeledIcons(page, online) {
 async function closeOpenPanels(page) {
   // Close the front palette until none is left; on narrow screens the next one then comes into view.
   const front = page.locator(`${selector}.palette-front[open] > summary`);
-  while (await front.count()) await front.first().click();
+  for (let count = 0; count < panelIds.length && await front.count(); count++) {
+    await front.first().click();
+  }
   const left = await page.locator(`${selector}[open]`).evaluateAll((panels) => panels.map(({ id, className }) => `${id}:${className}`));
   assert.deepEqual(left, [], 'Every open palette is reachable through the front-most header');
 }
@@ -3576,10 +3579,10 @@ async function exerciseStudioTranslated(page, language) {
     assert.equal(await svg.getAttribute('aria-label'),translatedName);
     await page.getByRole('button',{name:copy.open,exact:true}).waitFor();
     assert.match(await page.locator('#wheelbase').textContent(),/\d,\d mm/);
-    const locale = await page.evaluate(async () => {
-      const {decimal, dateTime, plural} = await import('/i18n.js');
+    const locale = await page.evaluate(async url => {
+      const {decimal, dateTime, plural} = await import(new URL('i18n.js', url));
       return [decimal(13.25,2), dateTime('2026-11-06T12:00:00'), plural('archive.count',1), plural('archive.count',2)];
-    });
+    }, await studioEntryUrl(page));
     assert.equal(locale[0],'13,25');
     assert.match(locale[1],copy.date);
     assert.match(locale[2],copy.one);
@@ -3640,12 +3643,12 @@ async function exerciseStudioTranslated(page, language) {
 }
 
 async function exerciseStudioEnglish(page) {
-  const missing = await page.evaluate(async () => {
-    const {messages} = await import('/messages.js');
-    const {german} = await import('/messages-de.js');
-    const {spanish} = await import('/messages-es.js');
-    const {french} = await import('/messages-fr.js');
-    const {portuguese} = await import('/messages-pt.js');
+  const missing = await page.evaluate(async url => {
+    const {messages} = await import(new URL('messages.js', url));
+    const {german} = await import(new URL('messages-de.js', url));
+    const {spanish} = await import(new URL('messages-es.js', url));
+    const {french} = await import(new URL('messages-fr.js', url));
+    const {portuguese} = await import(new URL('messages-pt.js', url));
     const placeholders = copy => [...copy.matchAll(/\{([a-zA-Z]+)\}/g)].map(match => match[1]).sort().join(',');
     const languages = [...document.querySelector('#preferences-ui-language').options].map(option => option.value);
     const catalogs = {de:german, es:spanish, fr:french, pt:portuguese};
@@ -3666,7 +3669,7 @@ async function exerciseStudioEnglish(page) {
       }
     }
     return errors;
-  });
+  }, await studioEntryUrl(page));
   assert.deepEqual(missing,[]);
   const baseline = await page.evaluate(() => window.__lastPreview.document);
   await showPanel(page, 'panel-geometry');
@@ -5779,8 +5782,9 @@ async function exerciseRearDerailleur(page) {
   assert.equal(await cage.inputValue(), '85');
   await panel.locator(':scope > summary').press('Enter'); // Collapse the detail; selecting from the drawing must reopen it.
   assert.equal(await panel.getAttribute('open'), null);
-  await page.locator('#drawing [data-drivetrain-part="derailleur_guide"] circle').first().dispatchEvent('click');
-  await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
+  await closeOpenPanels(page);
+  await clickDrawingPart(page, '[data-drivetrain-part="derailleur_guide"] circle');
+  await page.locator('#drawing-tube-card[data-component="rear-derailleur"] [data-open-part]').press('Enter');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await cage.inputValue(), '85');
   const shifted = await editAndReadPreview(page, () => selectGear(page, 'cassette', 9));
@@ -5851,7 +5855,8 @@ async function exerciseFrontDerailleur(page) {
   assert.equal(await page.locator('#drawing [data-drivetrain-part="front_derailleur_outer"]').count(), 0);
   assert.equal(await width.isVisible(), false);
   await panel.locator(':scope > summary').press('Enter'); // Collapse the detail; selecting from the drawing must reopen it.
-  await mounts.first().locator('polygon').dispatchEvent('click');
+  await closeOpenPanels(page);
+  await clickDrawingPart(page, '[data-drivetrain-part^="front_derailleur_direct_"] polygon');
   await page.locator('#drawing-tube-card[data-component="front-derailleur"] .tube-actions > button[data-open-part]').press('Enter');
   assert.equal(await select.getAttribute('aria-pressed'), 'true');
   assert.equal(await visibility.inputValue(), 'hide');
@@ -5954,8 +5959,13 @@ async function exerciseRimBrakes(page) {
   const aligned = await editAndReadPreview(page, () => drop.fill('5'));
   assert.equal(aligned.brakes.sides.rear.pad_rim_alignment, 'within_envelope');
   await openPanel(page, 'panel-project', 'Enter');
-  await page.locator('#drawing [data-brake-part="rear_rim_pad_left"] polygon').dispatchEvent('click');
-  await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
+  await closeOpenPanels(page);
+  // The two pads coincide in the side projection. The chainstay plan
+  // separates them so the actual left pad can receive the pointer.
+  await page.locator('[data-view="top"]').press('Enter');
+  await page.locator('#drawing[data-projection="top"]').waitFor();
+  await clickDrawingPart(page, '[data-brake-part="rear_rim_pad_left"] polygon');
+  await page.locator('#drawing-tube-card[data-component="brake:rear"] [data-open-part]').press('Enter');
   await assertOpenPanel(page, 'panel-brakes');
   assert.equal(await spacing.inputValue(), '76');
   await assertNoHorizontalOverflow(page);
@@ -6353,9 +6363,9 @@ async function exerciseMassSupportEnglish(page) {
   for (const [name,value] of Object.entries({front_x:3,front_z:8,rear_x:2,rear_z:5,front_radius:12,rear_radius:7}))
     await dialog.locator(`[name=${name}]`).fill(String(value));
   await dialog.getByLabel('Tolerance source').fill('Banco Δ 12');
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  await setStudioLanguage(page, 'it');
   assert.equal(await dialog.getByLabel('Fonte delle tolleranze').inputValue(),'Banco Δ 12');
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  await setStudioLanguage(page, 'en');
   const bounded = await editAndReadPreview(page, () => save.press('Enter'));
   await dialog.waitFor({state:'hidden'});
   assert.equal(await entry.evaluate(node => node === document.activeElement),true);
@@ -7109,14 +7119,13 @@ async function exerciseWorkshop(page) {
   await page.waitForFunction(() => document.activeElement?.id === 'open-workshop');
   assert.equal(await page.evaluate(() => window.__previewSequence),sequence);
 
-  // A close event is queued by the browser. A quick reopen must not let that
-  // old event discard the new report or leave the panel waiting forever.
+  // Reopen with a pointer and deliver a late close notification from the
+  // previous session while the new report is being displayed.
   await entry.press('Enter');
   await coords.waitFor();
-  await page.evaluate(() => {
-    document.querySelector('#workshop-dialog').close();
-    document.querySelector('#open-workshop').click();
-  });
+  await dialog.locator('#workshop-close').click();
+  await entry.click();
+  await dialog.dispatchEvent('close');
   await coords.waitFor();
   assert.equal(await fixture.getAttribute('aria-pressed'), 'true');
   await cutlist.press('Enter');
@@ -7163,9 +7172,9 @@ async function exerciseWorkshopCncEnglish(page) {
   await upload({...profile, a_range_deg:[-10,100]});
   await calculate.press('Enter');
   await cnc.getByRole('alert').filter({hasText:'exceeds the declared X or A travel'}).waitFor();
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  await setStudioLanguage(page, 'it');
   await cnc.getByRole('alert').filter({hasText:'corsa dichiarata'}).waitFor();
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  await setStudioLanguage(page, 'en');
   await cnc.getByRole('alert').filter({hasText:'exceeds the declared X or A travel'}).waitFor();
   assert.equal(await output.isDisabled(), true);
   await upload(profile);
@@ -8667,10 +8676,10 @@ async function exerciseAnnotationsEnglish(page) {
   await dialog.getByRole('alert').filter({hasText:'Choose distinct annotation points.'}).waitFor();
   assert.equal(await dialog.getByLabel('Label or text').inputValue(), 'User note unchanged');
   assert.equal(await dialog.getByRole('alert').evaluate(el => el === document.activeElement), true);
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('it'));
+  await setStudioLanguage(page, 'it');
   await dialog.getByRole('alert').filter({hasText:'Scegli riferimenti distinti.'}).waitFor();
   assert.equal(await dialog.locator('#annotation-label').inputValue(), 'User note unchanged');
-  await page.evaluate(async () => (await import('/i18n.js')).setLanguage('en'));
+  await setStudioLanguage(page, 'en');
   await dialog.getByRole('alert').filter({hasText:'Choose distinct annotation points.'}).waitFor();
   await dialog.locator('#annotation-anchor-2').selectOption('head_top');
   const applied = await editAndReadPreview(page, () => dialog.getByRole('button', {name:'Apply to view'}).press('Enter'));
@@ -12404,6 +12413,29 @@ async function run() {
         const notice = page.locator('#static-demo-banner button');
         if (await notice.isVisible()) await notice.press('Enter');
       }
+    }
+    if (process.argv.includes('--pointer-input-only')) {
+      const studies = [exerciseRearDerailleur, exerciseFrontDerailleur, exerciseRimBrakes, exerciseWorkshop];
+      for (const [width, height] of [[1366, 768], [390, 844]]) {
+        for (const exercise of studies) {
+          const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+          const study = await browser.newPage({locale:'it-IT', viewport:{width,height}, deviceScaleFactor});
+          study.on('pageerror', error => pageErrors.push(error.message));
+          try {
+            await observePreview(study);
+            await openStudio(study);
+            await study.screenshot({path:path.join(artifacts, `${exercise.name}-${width}-before.png`)});
+            await exercise(study);
+            await study.screenshot({path:path.join(artifacts, `${exercise.name}-${width}-after.png`)});
+            console.log(`PASS ${exercise.name} at ${width}x${height}`);
+          } finally {
+            await study.close();
+          }
+        }
+      }
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(serverCalculations, []);
+      return;
     }
     const page = await browser.newPage({locale: 'it-IT', viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2 });
     page.on('pageerror', (error) => pageErrors.push(error.message));

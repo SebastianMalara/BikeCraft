@@ -3,18 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {clickDrawingPart} = require('./studio_smoke_input.cjs');
 
 const fixture = path.resolve(__dirname, '../examples/mixte-mounted-assembly-study.json');
 const cards = [
-  ['wheels', 'wheel-rear-rim_bsd_mm', '[data-wheel="wheel.rear"]'],
-  ['brakes', 'brake-front-rotor_diameter_mm', '[data-brake="front"]'],
-  ['drivetrain', 'drivetrain-crank_length_mm', '[data-drivetrain="pedals"]'],
-  ['seating', 'seating-saddle_fore_aft_mm', '[data-seating="saddle"]'],
-  ['seatpost', 'seating-exposed_length_mm', '[data-seating="post"]'],
-  ['fork', 'field-fork_offset', '[data-component="fork"]'],
-  ['headset', 'field-lower_headset_stack', '[data-component="headset"]'],
-  ['stem', 'front-end-stem_length_mm', '[data-component="stem"]'],
-  ['cockpit', 'front-end-handlebar_width_mm', '[data-component="handlebar"]'],
+  ['wheels', 'wheel-rear-rim_bsd_mm', 'wheel.rear'],
+  ['brakes', 'brake-front-rotor_diameter_mm', 'brake:front'],
+  ['drivetrain', 'drivetrain-crank_length_mm', 'pedals'],
+  ['seating', 'seating-saddle_fore_aft_mm', 'saddle'],
+  ['seatpost', 'seating-exposed_length_mm', 'post'],
+  ['fork', 'field-fork_offset', 'fork'],
+  ['headset', 'field-lower_headset_stack', 'headset'],
+  ['stem', 'front-end-stem_length_mm', 'stem'],
+  ['cockpit', 'front-end-handlebar_width_mm', 'handlebar'],
 ];
 module.exports = {fixture, cards};
 
@@ -116,7 +117,7 @@ async function exercise(browser, width, height, directory) {
       rect: el.getBoundingClientRect().toJSON(), viewBox: el.querySelector('svg').getAttribute('viewBox'),
     }));
     const closedDrawing = await drawingState();
-    for (const [id, field, geometry] of cards) {
+    for (const [id, field, component] of cards) {
       await open(id);
       if (id === 'drivetrain' && width >= 1366) {
         const fit = await front(id).locator('.section-content').evaluate(body => body.scrollHeight-body.clientHeight);
@@ -132,12 +133,34 @@ async function exercise(browser, width, height, directory) {
       await front(id).waitFor();
       await picture('task-' + id);
       await close();
-      // Pick a primitive from this projection. Tiny, overlapping parts share the
-      // hit-test area, so dispatch to the named SVG part as in the rim-brake smoke.
-      await page.locator('#drawing ' + geometry).first().dispatchEvent('click');
-      await page.locator('#drawing-tube-card[data-component] .tube-actions > button[data-open-part]').press('Enter');
+      const geometry = `[data-drawing-component="${component}"]`;
+      const inspector = page.locator(`#drawing-tube-card[data-component="${component}"]`);
+      const openPart = inspector.locator('.tube-actions > button[data-open-part]');
+      if (id === 'wheels') {
+        await page.locator('#drawing').evaluate(drawing => {
+          const overlay = document.createElement('div');
+          overlay.id = 'pointer-smoke-overlay';
+          overlay.style.cssText = 'position:fixed;inset:0;z-index:10000';
+          drawing.after(overlay);
+        });
+        try {
+          await assert.rejects(() => clickDrawingPart(page, geometry), /No topmost painted hit point.*pointer-smoke-overlay/);
+        } finally {
+          await page.locator('#pointer-smoke-overlay').evaluate(overlay => overlay.remove());
+        }
+      }
+      await clickDrawingPart(page, geometry);
+      await inspector.waitFor();
+      await picture('pointer-' + id);
+      await openPart.press('Enter');
       await front(id).waitFor();
       await picture('drawing-' + id);
+      await close();
+
+      // Independently verify routing for a named SVG component.
+      await page.locator('#drawing ' + geometry).first().dispatchEvent('click');
+      await openPart.press('Enter');
+      await front(id).waitFor();
       await close();
     }
     await open('wheels');
@@ -191,6 +214,9 @@ async function exercise(browser, width, height, directory) {
     assert.deepEqual(await page.evaluate(() => window.mountedDocument), JSON.parse(buffer));
     assert.deepEqual(errors, []);
     console.log('Mounted component cards passed at ' + width + ' × ' + height);
+  } catch (error) {
+    await picture('failure');
+    throw error;
   } finally {
     await page.close();
   }

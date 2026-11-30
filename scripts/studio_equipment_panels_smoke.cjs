@@ -16,7 +16,8 @@ const languageLabels = {
 };
 
 async function exercise(browser, width, height) {
-  const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, bypassCSP: true});
+  const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+  const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, deviceScaleFactor, bypassCSP: true});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -80,8 +81,22 @@ async function exercise(browser, width, height) {
       }
       await closeCard();
       await press('#open-studio-tasks');
-      await press('[data-studio-task="panel-' + name + '"]');
+      const task = item('#studio-tasks-dialog[open] [data-studio-task="panel-' + name + '"]');
+      await task.waitFor();
+      await task.press('Enter');
       await item('#panel-' + name + '.palette-front[open]').waitFor();
+      if (name === 'rider') {
+        const study = item('#rider-dialog[open]');
+        await study.waitFor();
+        await snapshot('rider-reopened');
+        // A native close notification from the previous study can arrive late.
+        // The check below covers the other path: the palette closed from its
+        // summary and reopened before the browser delivers that event.
+        await study.dispatchEvent('close');
+        assert.ok(await study.isVisible(), 'A previous close must not dismiss the reopened Rider study');
+        assert.ok(await item('#panel-rider.palette-front[open]').isVisible());
+        await snapshot('rider-after-late-close');
+      }
     }
 
     await openCard('rider');
@@ -104,7 +119,7 @@ async function exercise(browser, width, height) {
     });
     assert.equal(riderStayedOpen, true, 'A deferred close must leave the reopened Rider palette open');
     await item('#rider-dialog[open]').waitFor();
-    await snapshot('rider-reopened');
+    await snapshot('rider-reopened-before-close-event');
 
     await openCard('accessories');
     await pair('#panel-accessories', 'accessory-distance_mm');

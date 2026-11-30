@@ -74,7 +74,15 @@ async function exercise(page,label){
   }
   const prefix=path.join(artifacts,`${family.id}-${variant}-${label}`);
   await fs.writeFile(prefix+'.json',JSON.stringify(topology,null,2));
-  while(await page.locator('.inspector-section[open]').count())await page.locator('.inspector-section[open].palette-front > summary').press('Enter');
+  const openPanels = page.locator('.inspector-section[open]');
+  const frontPanel = page.locator('.inspector-section[open].palette-front > summary');
+  const maxClosures = await openPanels.count();
+  for (let count = 0; count < maxClosures && await openPanels.count(); count++) {
+    assert.ok(await frontPanel.isVisible(), 'An open panel needs a reachable front header');
+    await frontPanel.press('Enter');
+  }
+  const stillOpen = await openPanels.evaluateAll(panels => panels.map(panel => panel.id));
+  assert.deepEqual(stillOpen, [], `Panels still open after ${maxClosures} header activations`);
   await page.locator('#drawing').screenshot({path:prefix+'.png'});
   const [download]=await Promise.all([page.waitForEvent('download'),activate(page.locator('#save'))]);await download.saveAs(prefix+'-saved.json');
   const n=(await read()).sequence;await page.locator('#file').setInputFiles(path.resolve(prefix+'-saved.json'));await changed(n);
@@ -140,5 +148,9 @@ if(require.main===module)(async()=>{
   }finally{await context.close();await fs.rm(profile,{recursive:true,force:true});}return;
  }
  const browser=await chromium.launch();
- try{for(const [label,width,height]of(process.argv.includes('--keyboard')?[['keyboard',1366,768]]:process.argv.includes('--desktop')?[['desktop',1366,768]]:[['desktop',1366,768],['mobile',390,844],['reflow',720,500]])){const page=await browser.newPage({viewport:{width,height},acceptDownloads:true,locale:'it-IT'});try{await exercise(page,label);}finally{await page.close();}}}finally{await browser.close();}
+ try{for(const [label,width,height]of(process.argv.includes('--keyboard')?[['keyboard',1366,768]]:process.argv.includes('--desktop')?[['desktop',1366,768]]:[['desktop',1366,768],['mobile',390,844],['reflow',720,500]])){
+  const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor,acceptDownloads:true,locale:'it-IT'});
+  try{await exercise(page,label);}finally{await page.close();}
+ }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

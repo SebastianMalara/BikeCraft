@@ -3,9 +3,11 @@
 // strip captions stay legible at 1366 × 768, and centreline/layer choices are kept.
 //   BIKECRAFT_STUDIO_URL=http://127.0.0.1:8773/ node scripts/studio_drawing_label_size_smoke.cjs
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const {chromium} = require('playwright');
 
 const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
+const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 
 async function measure(page) {
   return page.evaluate(() => {
@@ -41,22 +43,38 @@ async function setLargeText(page, value) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const locale of ['en-US', 'it-IT', 'de-DE']) {
-      const page = await browser.newPage({locale, viewport: {width: 1366, height: 768}});
+    for (const [width, height] of [[1366, 768], [390, 844]]) for (const locale of ['en-US', 'it-IT', 'de-DE']) {
+      const deviceScaleFactor = Math.ceil(Math.max(1650 / width, 962 / height));
+      const page = await browser.newPage({locale, viewport: {width, height}, deviceScaleFactor});
+      const shot = state => artifacts && page.screenshot({path:path.join(artifacts, `labels-${locale}-${width}-${state}.png`)});
       await page.goto(url);
       await page.locator('#save:enabled').waitFor();
+      await shot('ready');
+      const banner = page.locator('#static-demo-banner button');
+      if (await banner.isVisible()) await banner.click();
       await page.waitForTimeout(400);
       // Centrelines off before the preference change: the readability control keeps it.
-      await page.locator('#drawing-centerlines').evaluate(input => { if (input.checked) input.click(); });
+      const parts = page.locator('#drawing-parts > summary');
+      const centerlines = page.locator('#drawing-centerlines');
+      await parts.click();
+      if (await centerlines.isChecked()) await centerlines.click();
+      await shot('centerlines-off');
+      await parts.click();
       await page.waitForTimeout(300);
       const normal = await measure(page);
+      await shot('normal');
       await setLargeText(page, true);
       const large = await measure(page);
+      await shot('large');
       for (const [label, state] of [['normal', normal], ['large', large]]) {
-        assert.ok(state.count >= 10, `${locale} ${label} readings ${state.count}`);
+        assert.ok(state.count >= (width === 1366 ? 10 : 6), `${locale} ${label} readings ${state.count}`);
         assert.equal(state.overlaps, 0, `${locale} ${label} overlaps`);
         assert.equal(state.captions.length, 18);
-        assert.ok(state.captions.every(caption => caption.visible && caption.inside), `${locale} ${label} captions ${JSON.stringify(state.captions)}`);
+        if (width === 1366) {
+          assert.ok(state.captions.every(caption => caption.visible && caption.inside), `${locale} ${label} captions ${JSON.stringify(state.captions)}`);
+        } else {
+          assert.ok(await page.locator('#panel-chooser').isVisible());
+        }
         assert.equal(state.centerlines, false);
         assert.equal(state.axes, 0);
       }
@@ -65,7 +83,8 @@ async function setLargeText(page, value) {
       assert.equal(large.viewBox, normal.viewBox, 'the model scale is unchanged');
       await setLargeText(page, false);
       assert.deepEqual((await measure(page)).heights, [19]);
-      console.log(`PASS ${locale}: readings ${normal.heights} → ${large.heights} px, ${large.count} without overlap`);
+      await shot('restored');
+      console.log(`PASS ${locale} at ${width}x${height}: readings ${normal.heights} → ${large.heights} px, ${large.count} without overlap`);
       await page.close();
     }
   } finally {

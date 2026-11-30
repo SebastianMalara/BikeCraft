@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import secrets
 import threading
+from datetime import timezone
+from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
@@ -178,6 +180,38 @@ ASSETS = {
     "/wasm/bikecraft_wasm.js": ("wasm/bikecraft_wasm.js", "text/javascript; charset=utf-8"),
     "/wasm/bikecraft_wasm_bg.wasm": ("wasm/bikecraft_wasm_bg.wasm", "application/wasm"),
 }
+
+
+def _versioned_studio_assets():
+    """Keep one immutable module graph, including its WASM dependencies."""
+    directory = files("bikecraft").joinpath("studio_assets")
+    assets = {}
+    fingerprint = hashlib.sha256()
+    for path, (name, media) in sorted(ASSETS.items()):
+        if not name.endswith((".js", ".css", ".wasm")):
+            continue
+        try:
+            data = directory.joinpath(name).read_bytes()
+            if name.startswith("wasm/"):
+                wheel_integrity.verify(f"studio_assets/{name}", data=data)
+        except (OSError, wheel_integrity.WheelIntegrityError):
+            # Leave a missing or damaged optional build retryable.
+            continue
+        if name == "core-client.js":
+            data = data.replace(b'"/core-worker.js"', b'new URL("./core-worker.js", import.meta.url)')
+        elif name == "core-worker.js":
+            data = data.replace(b'"/wasm/', b'"./wasm/')
+        digest = hashlib.sha256(data).hexdigest()
+        fingerprint.update(f"{path}\0{digest}\n".encode("ascii"))
+        assets[path] = (data, media, f'"{digest}"')
+    return f"/_studio/{fingerprint.hexdigest()}", assets
+
+
+def _studio_entry(data, prefix):
+    prefix = prefix.encode("ascii")
+    for attr, url in ((b"href", b"/studio.css"), (b"href", b"./direct-edit.css"), (b"src", b"/studio.js")):
+        data = data.replace(attr + b'="' + url + b'"', attr + b'="' + prefix + b"/" + url.lstrip(b"./") + b'"')
+    return data
 
 
 def reference_preview(document, view="side"):
@@ -373,6 +407,7 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
         "core_resources_sha256": hashlib.sha256(resources_json.encode()).hexdigest(),
         "catalog_sha256": hashlib.sha256(files("bikecraft").joinpath("data/catalog.json").read_bytes()).hexdigest(),
     }
+    asset_prefix, versioned_assets = _versioned_studio_assets()
 
     def public_job(job):
         data = {key: job.get(key) for key in ('job_id','status','input_sha256','attempt','error')}
@@ -443,17 +478,44 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                 raise PublicInputError('Richiesta incompleta o scaduta.')
             return body
 
-        def send_data(self, status, data, media, *, filename=None):
+        def send_data(self, status, data, media, *, filename=None, cache="no-store", validators=()):
             self.send_response(status)
-            self.send_header("Content-Type", media)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
+            if status != 304:
+                self.send_header("Content-Type", media)
+                self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", cache)
+            for key, value in validators:
+                self.send_header(key, value)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'")
             if filename:
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.end_headers()
-            self.wfile.write(data)
+            if status != 304:
+                self.wfile.write(data)
+
+        def send_asset(self, data, media, *, etag=None, modified=None, immutable=False):
+            etag = etag or f'"{hashlib.sha256(data).hexdigest()}"'
+            validators = [("ETag", etag)]
+            if modified is not None:
+                validators.append(("Last-Modified", formatdate(modified, usegmt=True)))
+            tags = self.headers.get_all("If-None-Match")
+            if tags:
+                unchanged = any(
+                    tag.strip().removeprefix("W/") in ("*", etag)
+                    for header in tags for tag in header.split(",")
+                )
+            else:
+                unchanged = False
+                since = self.headers.get("If-Modified-Since")
+                if since and modified is not None:
+                    try:
+                        date = parsedate_to_datetime(since)
+                        unchanged = date.tzinfo == timezone.utc and modified <= date.timestamp()
+                    except (ValueError, OverflowError, OSError):
+                        pass  # Ignore invalid HTTP dates.
+            cache = "private, max-age=31536000, immutable" if immutable else "private, no-cache"
+            self.send_data(304 if unchanged else 200, data, media, cache=cache, validators=validators)
 
         def reply(self, status, data):
             if status >= 400:
@@ -532,17 +594,17 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     self.reply(503, {"error":"Risorsa del prototipo non disponibile. Ricompila e riprova."})
                 else:
                     self.send_data(200, data, media)
-            elif path in ASSETS:
-                name, media = ASSETS[path]
-                asset = files("bikecraft").joinpath("studio_assets", name)
-                try:
-                    data = asset.read_bytes()
-                    if name.startswith("wasm/"):
-                        wheel_integrity.verify(f"studio_assets/{name}", data=data)
-                except (OSError, wheel_integrity.WheelIntegrityError):
-                    self.reply(503, {"error": "Risorsa dell’editor non disponibile."})
+            elif path.startswith(asset_prefix + "/"):
+                original = path.removeprefix(asset_prefix)
+                if original in versioned_assets:
+                    data, media, etag = versioned_assets[original]
+                    self.send_asset(data, media, etag=etag, immutable=True)
+                elif original.startswith("/wasm/") and original in ASSETS:
+                    self.read_asset(original)
                 else:
-                    self.send_data(200, data, media)
+                    self.reply(404, {"error": "Risorsa dell’editor non disponibile."})
+            elif path in ASSETS:
+                self.read_asset(path)
             elif self.path == "/api/project":
                 try:
                     self.reply(200, {"token": token, "shared_archive_enabled": shared_archive_relay is not None, "tubes": catalog["tubes"],
@@ -612,6 +674,25 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                     self.reply(404, {"error":"Artefatto non disponibile."})
             else:
                 self.reply(404, {"error": "Risorsa non trovata."})
+
+        def read_asset(self, path):
+            name, media = ASSETS[path]
+            asset = files("bikecraft").joinpath("studio_assets", name)
+            try:
+                with asset.open("rb") as stream:
+                    data = stream.read()
+                    modified = int(os.fstat(stream.fileno()).st_mtime)
+                if name.startswith("wasm/"):
+                    wheel_integrity.verify(f"studio_assets/{name}", data=data)
+            except (OSError, wheel_integrity.WheelIntegrityError):
+                self.reply(503, {"error": "Risorsa dell’editor non disponibile."})
+                return
+            if path == "/":
+                # The rendered HTML also depends on the module graph. Its ETag
+                # changes even if its file timestamp is preserved on upgrade.
+                self.send_asset(_studio_entry(data, asset_prefix), media)
+            else:
+                self.send_asset(data, media, modified=modified)
 
         def do_POST(self):
             if access is not None and not access.authorize(self):
