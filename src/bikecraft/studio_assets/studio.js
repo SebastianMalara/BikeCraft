@@ -46,7 +46,7 @@ import {bindDrawingParts} from "./drawing-parts.js";
 import {bindDetachedDrawing} from "./detached-drawing.js";
 import {directText} from "./direct-edit-messages.js";
 import {bindTubeBend} from "./tube-bend.js";
-import {componentInspector, componentControl} from "./component-inspector.js";
+import {componentInspector, componentControl, positionHeadsetTarget} from "./component-inspector.js";
 import {bindDrawingTubes} from "./drawing-tubes.js";
 import {bindDrawingHandles} from "./drawing-handles.js";
 import {bindSideDimensions} from "./side-dimensions.js";
@@ -91,7 +91,7 @@ centerlines.addEventListener("change", () => {
   applyCenterlines();
   try { localStorage.setItem(centerlinePreference, centerlines.checked ? "on" : "off"); } catch {}
 });
-const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel());
+const drawingView = bindDrawingView(drawing, $("#drawing-view-tools"), () => drawingHandles.cancel(), positionHeadsetTarget);
 bindDetachedDrawing({entry:$("#open-detached-drawing"), status:$("#detached-status"), drawing,
   paint:svg => applyTubeShades(svg, lastResult?.document)});
 const fields = $("#fields");
@@ -5634,7 +5634,7 @@ $("#keep-reload").addEventListener("click", keepAndReload);
 const editorAttributes = ["tabindex", "aria-disabled", "aria-pressed", "aria-expanded", "aria-controls", "aria-describedby"];
 const svgNS = "http://www.w3.org/2000/svg";
 function staticDrawing(svg) {
-  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader]")) handle.remove();
+  for (const handle of svg.querySelectorAll("[data-drag], [data-handle-leader], [data-headset-target]")) handle.remove();
   for (const node of [svg, ...svg.querySelectorAll("*")]) {
     for (const name of editorAttributes) node.removeAttribute(name);
     if (node.getAttribute("role") === "button") node.removeAttribute("role");

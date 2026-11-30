@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Commit one-finger datum drags on the phone canvas while preserving page scrolling and two-finger view gestures.
+- Give the mounted headset a labelled target in Side view so the headset, head tube and head datums can be selected independently.
 
 ## 1.3.2
 

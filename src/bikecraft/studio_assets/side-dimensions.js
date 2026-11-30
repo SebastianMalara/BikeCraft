@@ -187,6 +187,7 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
     context.replaceChildren();
     const card=compact(member);
     box.classList.toggle("tube-labelled",Boolean(card));
+    const nodeName = node && source?.getAttribute("aria-label")?.split(" · ")[0];
     const members = node
       ? Object.keys(result.editable_parts).filter(
           (id) => result.editable_parts[id].side && result.editable_parts[id].nodes.includes(node),
@@ -201,7 +202,13 @@ export function bindSideDimensions({ drawing, current, apply, resources, overlay
       select.onchange = () => show(result, select.value, node, true);
       title.append(select);
     } else title.textContent = name(member);
-    box.setAttribute("aria-label", directText("partDimensions") + " · " + name(member));
+    if (nodeName) {
+      const label = document.createElement("small");
+      label.dataset.selectedDatum = node;
+      label.textContent = nodeName;
+      title.prepend(label);
+    }
+    box.setAttribute("aria-label", [directText("partDimensions"),nodeName,name(member)].filter(Boolean).join(" · "));
     for (const key of ["length", "angle"]) {
       if (!Number.isFinite(part[key]) || card?.querySelector('[data-dimension="'+key+'"]')) continue;
       const {id, label} = standardDimensionEdit(member, key, directText(key === "length" ? "chord" : "sideAngle"));

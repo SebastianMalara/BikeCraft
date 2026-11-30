@@ -45,6 +45,59 @@ export function componentControl(id, field, doc) {
   return document.getElementById(field.control);
 }
 
+// Keep the headset label a usable size as the view is fitted, zoomed or panned.
+export function positionHeadsetTarget(svg) {
+  const target = svg.querySelector("[data-headset-target]");
+  const source = svg.querySelector('[data-component="headset"]:not([display="none"])');
+  if (!target || !source) return;
+  const matrix = svg.getScreenCTM();
+  if (!matrix?.a) return;
+  const part = source.getBoundingClientRect();
+  const view = svg.getBoundingClientRect();
+  const tip = new DOMPoint(part.x+part.width/2,part.y+part.height/2);
+  const outside = tip.x < view.left || tip.x > view.right || tip.y < view.top || tip.y > view.bottom;
+  target.setAttribute("visibility",outside ? "hidden" : "visible");
+  if (outside) return;
+  const origin = tip.matrixTransform(matrix.inverse());
+  const label = target.querySelector("text");
+  const width = Math.ceil(label.getComputedTextLength())+16;
+  const height = 28;
+  const gap = 22;
+  const left = tip.x+gap+width > view.right-4 ? -gap-width : gap;
+  const top = Math.max(view.top+4-tip.y,Math.min(-height/2,view.bottom-4-height-tip.y));
+  const edge = left > 0 ? left : left+width;
+  target.setAttribute("transform",`translate(${origin.x} ${origin.y}) scale(${1/matrix.a})`);
+  target.querySelector("line").setAttribute("x2",edge);
+  target.querySelector("line").setAttribute("y2",top+height/2);
+  const box = target.querySelector("rect");
+  box.setAttribute("x",left);
+  box.setAttribute("y",top);
+  box.setAttribute("width",width);
+  box.setAttribute("height",height);
+  label.setAttribute("x",left+8);
+  label.setAttribute("y",top+height/2);
+}
+
+function decorateHeadsetTarget(drawing) {
+  const svg = drawing.querySelector("svg");
+  if (drawing.dataset.projection !== "side" || !svg?.querySelector('[data-component="headset"]')) return false;
+  let target = svg.querySelector("[data-headset-target]");
+  if (!target) {
+    target = document.createElementNS(svg.namespaceURI,"g");
+    target.dataset.headsetTarget = "";
+    target.dataset.drawingComponent = "headset";
+    target.setAttribute("role","button");
+    target.setAttribute("tabindex","0");
+    for (const tag of ["line","rect","text"]) target.append(document.createElementNS(svg.namespaceURI,tag));
+    svg.append(target);
+  }
+  const name = componentName("headset");
+  target.setAttribute("aria-label",name);
+  target.querySelector("text").textContent = name;
+  positionHeadsetTarget(svg);
+  return true;
+}
+
 export function fieldName(id, field, doc) {
   if (/^(cassette|chainring):/.test(id)) return text("drive."+field.key);
   const control = componentControl(id,field,doc);
@@ -69,6 +122,7 @@ function catalogSlots(id) {
 export function componentInspector({current,change}) {
   function decorate(drawing) {
     const seen=new Set();
+    if (current()?.editable_parts?.headset?.component && decorateHeadsetTarget(drawing)) seen.add("headset");
     for (const el of drawing.querySelectorAll(selectors)) {
       const id=identity(el);
       if (!current()?.editable_parts?.[id]?.component) continue;

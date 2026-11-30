@@ -1,7 +1,7 @@
 const display = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 3});
 const zoomStep = 1.25;
 
-export function bindDrawingView(board, tools, cancelNodeDrag) {
+export function bindDrawingView(board, tools, cancelNodeDrag, onCamera) {
   const $ = id => tools?.querySelector("#drawing-" + id);
   const zoomIn = $("zoom-in");
   const zoomOut = $("zoom-out");
@@ -46,6 +46,7 @@ export function bindDrawingView(board, tools, cancelNodeDrag) {
     const w = width/scale;
     const h = height/scale;
     svg.setAttribute("viewBox", custom ? [cx-w/2,cy-h/2,w,h].join(" ") : baseAttribute);
+    onCamera?.(svg);
     if (!tools) return;
     const label = Math.round(scale/fit*100) + "% · " + display.format(scale) + " px/mm";
     if (scaleReadout.textContent !== label) scaleReadout.textContent = label;

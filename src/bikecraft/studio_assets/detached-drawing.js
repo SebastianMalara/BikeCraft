@@ -10,7 +10,7 @@ export function cloneSafeSvg(svg) {
     'radialgradient','stop','clippath','mask','marker','tspan','use']);
   for (const node of [...copy.querySelectorAll('*')]) {
     if (node.namespaceURI !== 'http://www.w3.org/2000/svg' ||
-        !allowed.has(node.localName.toLowerCase()) || node.hasAttribute('data-drag')) node.remove();
+        !allowed.has(node.localName.toLowerCase()) || node.matches('[data-drag], [data-headset-target]')) node.remove();
   }
   for (const node of [copy, ...copy.querySelectorAll('*')]) {
     for (const attr of [...node.attributes]) {
