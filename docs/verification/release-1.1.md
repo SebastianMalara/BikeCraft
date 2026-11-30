@@ -1,5 +1,21 @@
 # Gate locale BikeCraft 1.1.0
 
+## Portable evidence summary
+
+The recorded gates exercised commit `a145fab9f18e9c82e0773ae51634d2aa5ea1a9eb`.
+The detailed results below summarize the gate and preview checks. Raw logs, screenshots
+and local preview sessions are private maintainer evidence. The archived build manifests
+record the following artifact fingerprints for the tested candidate.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `Online build manifest (e4973f3761adbb6f8284)` | `81c01598490c5b8aae94d372e28ffc30ab61bbe7e8150de97a792fa44561f274` |
+| `Online bundle asset wasm/bikecraft_wasm_bg.wasm` | `e6b0c47edd01614da0968f160825d278b9b0c93c17dc08bd3d29c7214001c886` |
+| `bikecraft-selfhost-1.1.0-darwin-arm64-py3.12.tar.gz` | `556c01b5641e9900f9e8349fe5e366119548e006382f5e999b89c55a5dc668a5` |
+| `bikecraft-selfhost-1.1.0-linux-aarch64-py3.11.tar.gz` | `99eff8949f6c01f16250f3359c34b9af612a0eea05f70e4a12802f38074fa799` |
+| `bikecraft-selfhost-1.1.0-linux-x86_64-py3.11.tar.gz` | `cd121f7a4b5d79505c441ca617bc79af353807212b65b7e83d19d01d551ce88c` |
+| `bikecraft-corresponding-sources-a145fab9f18e.tar` | `4e72faacf9bc34dd4ef529e59d34222e3c9bfa9d349b01c7fd455ffcc208a220` |
+
 Verifica del 26 novembre 2026 sul ramo `ghostex/daf836c5`. Il fast-forward richiesto ha portato il worktree da `3984da82` a `70bbd8b0ab4a7c787d492e86db950daec8c2b413`. Il commit `b1fd6556ca32846331229545d66d513411990cae` adatta due smoke all'edizione Online. Il commit di prodotto **`a145fab9f18e9c82e0773ae51634d2aa5ea1a9eb`** corregge il layout di Trasmissione e aggiunge l'asserzione al runner delle schede montate. È lo SHA usato dai gate finali, dagli artefatti e dalle anteprime. Il commit del rapporto aggiunge questo file.
 
 ## Esiti dei gate
@@ -16,11 +32,11 @@ Verifica del 26 novembre 2026 sul ramo `ghostex/daf836c5`. Il fast-forward richi
 | Matrice Online | Verde | 3.367,87 cumulativi | 23/23 serie, 980 azioni inventariate, zero violazioni axe in 76 stati di Studio. |
 | Matrice Self-hosted | Verde | 2.683,50 cumulativi | 24/24 serie, 980 azioni inventariate, zero violazioni axe in 78 stati di Studio. |
 
-Ogni dry-run Online ha verificato 150 file con i rispettivi hash, 41 test passati e un test opzionale sul wheel saltato, quattro smoke del bundle, 443 risposte uguali al servizio Self-hosted e il dry-run di Wrangler 4.168.0. Il test del wheel della guida è poi passato sui pacchetti finali. Il gate generale ha scritto `PASSED` sullo SHA provato. [Gate generale](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/generale.log) · [Parità WASM](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/generale-dettaglio/wasm-parity.log) · [Online ordinaria](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/online-ordinaria.log) · [Online definitiva](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/online-definitiva.log)
+Ogni dry-run Online ha verificato 150 file con i rispettivi hash, 41 test passati e un test opzionale sul wheel saltato, quattro smoke del bundle, 443 risposte uguali al servizio Self-hosted e il dry-run di Wrangler 4.168.0. Il test del wheel della guida è poi passato sui pacchetti finali. Il gate generale ha scritto `PASSED` sullo SHA provato.
 
-Lo zoom effettivo di Chrome al 200% ha verificato le 18 schede di ciascuna edizione. La finestra è passata da 1750 × 1013 a 875 × 506 CSS px, con DPR da 1 a 2 e 0 px di overflow orizzontale. L'inventario conta 490 azioni per viewport e per edizione. Gli smoke Self-hosted hanno generato e riaperto nove corpi SolidCraft sul desktop e sul telefono. L'editor web `0.50.0-4d87fc3dcda68362` ha riaperto nove corpi con rete disattivata dopo il caricamento dell'editor. [Audit Online](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/accessibility_audit/studio-accessibility.json) · [Audit Self-hosted](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/accessibility_audit/studio-accessibility.json) · [Modello aperto nell'editor](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/solidcraft_web_reale/)
+Lo zoom effettivo di Chrome al 200% ha verificato le 18 schede di ciascuna edizione. La finestra è passata da 1750 × 1013 a 875 × 506 CSS px, con DPR da 1 a 2 e 0 px di overflow orizzontale. L'inventario conta 490 azioni per viewport e per edizione. Gli smoke Self-hosted hanno generato e riaperto nove corpi SolidCraft sul desktop e sul telefono. L'editor web `0.50.0-4d87fc3dcda68362` ha riaperto nove corpi con rete disattivata dopo il caricamento dell'editor.
 
-Per Equipaggiamento Self-hosted il primo tentativo ha atteso 30 s la chiusura della libreria sul telefono. Il runner preme «Chiudi» appena si apre il dialogo, quando la libreria può ancora tenere il pulsante disabilitato mentre carica il catalogo. La ripetizione invariata è passata a 1366 × 768, 390 × 844 e 1650 × 962. Il riepilogo conta l'esecuzione riuscita. Le riprese della coda locale hanno completato tutti i runner programmati dopo due errori dello script di orchestrazione con Bash 3.2. [Primo tentativo Equipaggiamento](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/equipment_panels.202119.log) · [Ripetizione Equipaggiamento](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/equipment_panels.log) · [Riepilogo delle matrici](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/matrici-riepilogo.tsv)
+Per Equipaggiamento Self-hosted il primo tentativo ha atteso 30 s la chiusura della libreria sul telefono. Il runner preme «Chiudi» appena si apre il dialogo, quando la libreria può ancora tenere il pulsante disabilitato mentre carica il catalogo. La ripetizione invariata è passata a 1366 × 768, 390 × 844 e 1650 × 962. Il riepilogo conta l'esecuzione riuscita. Le riprese della coda locale hanno completato tutti i runner programmati dopo due errori dello script di orchestrazione con Bash 3.2.
 
 ## Diagnosi dei tre punti aperti
 
@@ -32,13 +48,13 @@ Le prove comparative hanno servito le risorse di `5600356219ffa5f34931ffdb27a1fb
 | `studio_mounted_panels_smoke.cjs --commands-only`, 1650 × 962 | 491 azioni, 83,34 s | 489 azioni, 93,28 s | Timeout intermittente del runner. Il log di sviluppo registra 30 s in `locator.press("Enter")` su «Blocca Stack». Il comando è stato attivato nelle due ripetizioni. Sulla scheda larga i salti alla corona da 40 denti e al pignone da 24 denti scompaiono perché gli elementi sono già visibili. La matrice finale riesegue l'inventario a 1366 × 768 e 390 × 844. |
 | `studio_ux_smoke.cjs` e `studio_vendor_reference_smoke.cjs` su Online | Stessi errori, 4,01 e 31,50 s | Stessi errori, 2,11 e 32,01 s | Limiti dei runner. Nella 1.0 il runner UX completo girava sul servizio Self-hosted nel gate generale, dove «Genera 3D» esiste. Il bundle Online era coperto dagli smoke statici e dalle serie dedicate. La nuova modalità `--online` esercita la modifica, il recupero da errore e il giro salva/riapri a entrambe le misure, verificando esplicitamente l'assenza del CAD. Per i riferimenti commerciali il runner ora rimuove il catalogo dalla prima risposta dell'adattatore Online, richiede esattamente un retry e conserva i controlli di filtro, fonti e ricerca senza rete. Il mock HTTP Self-hosted e il runner UX completo continuano a essere verificati nel gate generale. |
 
-[Log comparativi](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/) · [Schermate e risultati precedenti alla correzione](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/diagnosi/) · [Procedura 1.0](release-1.0.md)
+[Procedura 1.0](release-1.0.md)
 
-La prova mirata su `b1fd6556` ha rilevato anche un difetto reale a 1366 × 768 in Self-hosted. Con il progetto Mixte, la riga aggiunta dal pulsante della guida insieme ai comandi CAD lasciava 26 px di scorrimento nel corpo di Trasmissione. La correzione aumenta di 30 px il budget massimo della sola scheda Trasmissione orizzontale agganciata. Lo smoke controlla il disegno separato dalla scheda e lo scorrimento verticale a zero sullo stesso assieme montato. I gate sono ripartiti sul commit della correzione. [Misure a confronto](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/fit-trasmissione.log) · [Riproduzione Self-hosted prima della correzione](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/diagnosi/layout-selfhost-b1fd6556/1366x768-03-trasmissione.png)
+La prova mirata su `b1fd6556` ha rilevato anche un difetto reale a 1366 × 768 in Self-hosted. Con il progetto Mixte, la riga aggiunta dal pulsante della guida insieme ai comandi CAD lasciava 26 px di scorrimento nel corpo di Trasmissione. La correzione aumenta di 30 px il budget massimo della sola scheda Trasmissione orizzontale agganciata. Lo smoke controlla il disegno separato dalla scheda e lo scorrimento verticale a zero sullo stesso assieme montato. I gate sono ripartiti sul commit della correzione.
 
 ## Perimetro CAD
 
-`git diff --stat 56003562..70bbd8b0` elenca 38 file. Il delta contiene Studio, guida, specifiche, smoke e changelog. Nei manifest Cargo cambia la versione di workspace da 1.0.0 a 1.1.0 e il lockfile aggiorna le sei crate del progetto. Le due correzioni del gate toccano CSS e runner JavaScript. Il perimetro esclude codice Python, geometria e CAD. Il gate ha comunque esercitato la generazione STEP sulle tre piattaforme e il percorso SolidCraft e FreeCAD previsto dagli smoke. [Delta originale](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/delta-1.0-1.1.txt)
+`git diff --stat 56003562..70bbd8b0` elenca 38 file. Il delta contiene Studio, guida, specifiche, smoke e changelog. Nei manifest Cargo cambia la versione di workspace da 1.0.0 a 1.1.0 e il lockfile aggiorna le sei crate del progetto. Le due correzioni del gate toccano CSS e runner JavaScript. Il perimetro esclude codice Python, geometria e CAD. Il gate ha comunque esercitato la generazione STEP sulle tre piattaforme e il percorso SolidCraft e FreeCAD previsto dagli smoke.
 
 ## Layout, riapertura e menu
 
@@ -51,16 +67,11 @@ Misure in italiano sul progetto `examples/mixte-mounted-assembly-study.json`, in
 | Self-hosted | 1366 × 768 | 1334 × 286,80 px | 0 px | 156 px | 4,02 px | 0 px |
 | Self-hosted | 1920 × 1080 | 1438 × 286,80 px | 0 px | 504 px | 4,02 px | 0 px |
 
-A 390 × 844 il disegno iniziale è alto 295,390625 CSS px a progetto aperto in entrambe le edizioni. È il 35,00% arrotondato e coincide con la misura su `56003562` alla precisione di layout di Chromium (1/64 px). L'avviso Online era chiuso. L'overflow della pagina è di 0 px. [Misure Online](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/layout/misure.json) · [Misure Self-hosted](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/layout/misure.json)
+A 390 × 844 il disegno iniziale è alto 295,390625 CSS px a progetto aperto in entrambe le edizioni. È il 35,00% arrotondato e coincide con la misura su `56003562` alla precisione di layout di Chromium (1/64 px). L'avviso Online era chiuso. L'overflow della pagina è di 0 px.
 
-La 1.0 ha salvato il JSON tramite «Salva JSON» e ha memorizzato quattro schede spostate da tastiera verso i bordi. La 1.1 è partita con quello stesso valore di `sessionStorage` e ha riaperto il file. Le schede Topologia, Dimensioni primarie, Trasmissione e Ruote sono rimaste interamente entro la finestra, con almeno 8 px dal bordo più vicino, in tutte e quattro le combinazioni di edizione e risoluzione desktop. A 390 × 844 la stessa sessione salvata su desktop ha permesso di alternare le quattro schede con il selettore. Tutte rientravano con 8 px a sinistra, a destra e in basso. [Prova di migrazione su telefono](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/migrazione-telefono.log)
+La 1.0 ha salvato il JSON tramite «Salva JSON» e ha memorizzato quattro schede spostate da tastiera verso i bordi. La 1.1 è partita con quello stesso valore di `sessionStorage` e ha riaperto il file. Le schede Topologia, Dimensioni primarie, Trasmissione e Ruote sono rimaste interamente entro la finestra, con almeno 8 px dal bordo più vicino, in tutte e quattro le combinazioni di edizione e risoluzione desktop. A 390 × 844 la stessa sessione salvata su desktop ha permesso di alternare le quattro schede con il selettore. Tutte rientravano con 8 px a sinistra, a destra e in basso.
 
-| Edizione | Trasmissione 1366 × 768 | Trasmissione 1920 × 1080 | Progetto 390 × 844 | Altro |
-| --- | --- | --- | --- | --- |
-| Online | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/layout/1366x768-03-trasmissione.png) | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/layout/1920x1080-03-trasmissione.png) | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/layout/390x844-02-progetto.png) | [Desktop](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/view_more/menu-altro-1366x768-aperto.png) · [Telefono](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/view_more/menu-altro-390x844-aperto.png) |
-| Self-hosted | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/layout/1366x768-03-trasmissione.png) | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/layout/1920x1080-03-trasmissione.png) | [Schermata](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/layout/390x844-02-progetto.png) | [Desktop](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/view_more/menu-altro-1366x768-aperto.png) · [Telefono](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/view_more/menu-altro-390x844-aperto.png) |
-
-In entrambe le edizioni il menu «Altro» presenta cinque voci su una riga. In italiano il menu è alto 170 px a 1366 × 768 e 1920 × 1080, con righe da 32 px. A 390 × 844 è alto 230 px, con righe da 44 px. Hanno passato 18 combinazioni per edizione, tre risoluzioni in sei lingue, con apertura da tastiera, chiusura e ripristino del focus. Tempo 26,00 s Online e 17,37 s Self-hosted. Il percorso UX Online è passato in 33,75 s. Il retry dei riferimenti commerciali è passato a 390 e 1440 CSS px, rispettivamente in 13,51 e 15,43 s. [Altro Online](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/view_more.log) · [Altro Self-hosted](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/view_more.log)
+In entrambe le edizioni il menu «Altro» presenta cinque voci su una riga. In italiano il menu è alto 170 px a 1366 × 768 e 1920 × 1080, con righe da 32 px. A 390 × 844 è alto 230 px, con righe da 44 px. Hanno passato 18 combinazioni per edizione, tre risoluzioni in sei lingue, con apertura da tastiera, chiusura e ripristino del focus. Tempo 26,00 s Online e 17,37 s Self-hosted. Il percorso UX Online è passato in 33,75 s. Il retry dei riferimenti commerciali è passato a 390 e 1440 CSS px, rispettivamente in 13,51 e 15,43 s.
 
 ## Pacchetti Self-hosted
 
@@ -72,7 +83,7 @@ I tre archivi dichiarano la versione 1.1.0 nel manifest e nel wheel. In ciascuna
 | Linux arm64, Python 3.11 | 83.981.762 | 723.632.512 | 146.964 | 9 |
 | Linux amd64, Python 3.11 | 89.643.783 | 834.676.276 | 146.789 | 9 |
 
-Ricalcolati 11 hash di consegna e 409 hash nel tar delle fonti da 1.159.219.200 byte. Gli avvisi, l'inventario e le fonti coincidono fra bundle, archivi, wheel e immagini. I 19 asset di guida, informativa e favicon corrispondono ai sorgenti nei tre wheel e sono serviti in HTTP dalle due immagini senza rete Docker. I cinque test della guida con bundle e wheel macOS sono passati. Linux amd64 è stato eseguito in emulazione sul Mac. [Manifest](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/manifest-selfhost.json) · [Log del gate](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/selfhost.log) · [Rilettura indipendente STEP](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/ocp.log) · [Tre sessioni browser](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/pacchetti/)
+Ricalcolati 11 hash di consegna e 409 hash nel tar delle fonti da 1.159.219.200 byte. Gli avvisi, l'inventario e le fonti coincidono fra bundle, archivi, wheel e immagini. I 19 asset di guida, informativa e favicon corrispondono ai sorgenti nei tre wheel e sono serviti in HTTP dalle due immagini senza rete Docker. I cinque test della guida con bundle e wheel macOS sono passati. Linux amd64 è stato eseguito in emulazione sul Mac.
 
 ## Caricamento Online a freddo
 
@@ -85,11 +96,11 @@ Lo stesso driver della 1.0 ha aperto tre contesti nuovi a 1650 × 962 e ha segui
 | 1.1 `a145fab9` | Fredda | 306,8 ms | 1,5 ms | 60 ms | 204 ms | 0,01464 | 110 | 9.774.706 |
 | 1.1 `a145fab9` | Reload | 252,3 ms | 2,1 ms | 32 ms | 148 ms | 0,01464 | 110 | 9.774.706 |
 
-Il primo disegno arriva in 306,8 ms, 6,2 ms più tardi dei 300,6 ms documentati nel gate 1.0 e 0,9 ms prima di `56003562` rimisurato nella stessa sessione. Il confronto affianca il bundle 1.0 con impostazione ordinaria al bundle 1.1 con informativa definitiva. Le serie sono durate 9,47 s e 8,50 s. [Campioni e tracce CDP](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/prestazioni/) · [Mediane e differenze](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/perf.json)
+Il primo disegno arriva in 306,8 ms, 6,2 ms più tardi dei 300,6 ms documentati nel gate 1.0 e 0,9 ms prima di `56003562` rimisurato nella stessa sessione. Il confronto affianca il bundle 1.0 con impostazione ordinaria al bundle 1.1 con informativa definitiva. Le serie sono durate 9,47 s e 8,50 s.
 
 ## Comandi e ambiente
 
-Esecuzione nel worktree `/Volumes/Workspace/Repos/BikeCraft-daf836c5`, con gli strumenti configurati da `build/final-gate/env.sh`. L'host è macOS arm64. Rust e Cargo 1.93.0, Python 3.11.13 e 3.12.13, Node 22.23.4, wasm-bindgen 0.2.106, Playwright 1.62.1 e Chromium 151.0.7922.34. Chrome 158.0.8127.38 per lo zoom reale. SolidCraft CLI e server MCP headless 0.48.1. Il launcher Node locale serializza gli script browser. Il tempo di parete dei gate e i tempi cumulativi delle matrici includono l'attesa del browser. [Verifica ambiente SolidCraft](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/ambiente.json)
+Esecuzione nel worktree `/Volumes/Workspace/Repos/BikeCraft-daf836c5`, con gli strumenti configurati da `build/final-gate/env.sh`. L'host è macOS arm64. Rust e Cargo 1.93.0, Python 3.11.13 e 3.12.13, Node 22.23.4, wasm-bindgen 0.2.106, Playwright 1.62.1 e Chromium 151.0.7922.34. Chrome 158.0.8127.38 per lo zoom reale. SolidCraft CLI e server MCP headless 0.48.1. Il launcher Node locale serializza gli script browser. Il tempo di parete dei gate e i tempi cumulativi delle matrici includono l'attesa del browser.
 
 ```bash
 git merge --ff-only release/1.0
@@ -114,18 +125,18 @@ node "$BC11/mobile-migration.cjs"
 bash "$BC11/perf-release.sh" "$sha"
 ```
 
-Le matrici impiegano i driver della 1.0 per l'inventario, l'audit axe, lo zoom, la guida, gli studi, la galleria e il passaggio a SolidCraft. Le righe dei TSV riportano il runner, il codice di uscita e i secondi di parete. Il runner generale resta quello del repository con `--browser-first`. Le utilità di collaudo risiedono sotto `build/final-gate` nel worktree. [Matrice Online](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/online-matrice-verificata.tsv) · [Matrice Self-hosted](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/selfhost-matrice-verificata.tsv)
+Le matrici impiegano i driver della 1.0 per l'inventario, l'audit axe, lo zoom, la guida, gli studi, la galleria e il passaggio a SolidCraft. Le righe dei TSV riportano il runner, il codice di uscita e i secondi di parete. Il runner generale resta quello del repository con `--browser-first`. Le utilità di collaudo risiedono sotto `build/final-gate` nel worktree.
 
-## Anteprime attive
+## Anteprime locali durante il collaudo
 
 Entrambe le porte rispondono con HTTP 200. `version.json` restituisce 1.1.0 e il commit `a145fab9f18e9c82e0773ae51634d2aa5ea1a9eb` in entrambe le edizioni. Il browser ha aperto Studio sulle due porte definitive. Il launcher locale Self-hosted serve i metadati e usa il runtime installato offline dall'archivio macOS arm64. Il suo ID di build è lo SHA-256 dell'archivio.
 
-| Edizione | Studio | Build |
-| --- | --- | --- |
-| Online con informativa definitiva | [39880](http://127.0.0.1:39880/) · [version.json](http://127.0.0.1:39880/version.json) | `e4973f3761adbb6f8284` |
-| Self-hosted macOS arm64 | [39881](http://127.0.0.1:39881/) · [version.json](http://127.0.0.1:39881/version.json) | `556c01b5641e9900f9e8349fe5e366119548e006382f5e999b89c55a5dc668a5` |
+| Edizione | Build |
+| --- | --- |
+| Online con informativa definitiva | `e4973f3761adbb6f8284` |
+| Self-hosted macOS arm64 | `556c01b5641e9900f9e8349fe5e366119548e006382f5e999b89c55a5dc668a5` |
 
-I processi restano in ascolto sulle porte definitive. Il cambio ha richiesto 0,216 s Online e 0,688 s Self-hosted. [Cambio delle anteprime](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/prove/anteprime.log) · [Apertura Online](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/online/anteprima/) · [Apertura Self-hosted](/Users/Jeby/.local/share/ghostex/i/bikecraft-1.1-schede/gate/selfhost/anteprima/)
+Il cambio ha richiesto 0,216 s Online e 0,688 s Self-hosted.
 
 ## Prove escluse
 
