@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A new project Studio names for you is titled in the interface language (for example "Blank / custom" in English, "Vuoto / personalizzato" in Italian), on first launch and from the wizards, in both editions. A name you typed, or the name of a project you open, is never translated.
+- More › "Back to <field>" names the field it returns to and is hidden until there is one; it replaces the generic "Return to editor".
+- The bike wizard describes each ordinary topology by its tube layout (diamond, step-through, mixte, branched) in six languages; the note about the front of a special frame appears only for special frames.
 - Workshop downloads are named in the interface language: scaled drawing sheets (sheet-side.pdf), miter templates in SVG, PDF and DXF (miter-top-tube-head-tube-a4.pdf), the frame-bag template, the cut list and the fixture dimensions.
 
 ## 1.3.0

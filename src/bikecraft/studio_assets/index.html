@@ -655,7 +655,7 @@
               <button id="open-detached-drawing" type="button" aria-describedby="detached-status" data-l10n="detached.open">Apri vista separata</button>
               <button id="open-uci" type="button" disabled data-l10n="metrics.uci">Controlli UCI</button>
               <button id="open-lean" type="button" disabled data-l10n="metrics.lean">Studia l’inclinazione</button>
-              <button id="resume-editor" type="button" data-l10n="tasks.resume">Torna all’editor</button>
+              <button id="resume-editor" type="button" hidden></button>
             </div>
           </div>
         </div>
@@ -2004,6 +2004,7 @@
         <fieldset>
           <legend data-l10n="bikeWizard.topologyLegend">Affina la topologia</legend>
           <p id="bike-wizard-topology-default"></p>
+          <p id="bike-wizard-topology-special" data-l10n="special.catalog.variantHelp" hidden>La variante definisce il frontale dello stesso progetto speciale.</p>
           <div id="bike-wizard-topologies" class="wizard-choices"></div>
         </fieldset>
       </section>

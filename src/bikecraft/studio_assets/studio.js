@@ -1021,12 +1021,26 @@ moreViews.addEventListener("click", event => {
   moreViews.hidePopover();
   moreViewsButton.focus({preventScroll: true});
 }, true);
-$("#resume-editor").addEventListener("click", () => {
-  if (lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled")) {
-    revealControl(lastEditorControl, true);
-    if (document.activeElement === lastEditorControl) return;
-  }
-  $("#geometry-title").focus();
+// "Back to <field>" names the last edited field it returns to; with no such
+// field there is nothing to return to and the command is hidden.
+const resumeEditor = $("#resume-editor");
+const resumableControl = () => lastEditorControl?.isConnected && !lastEditorControl.matches(":disabled") ? lastEditorControl : undefined;
+function controlName(control) {
+  const labelled = control.getAttribute("aria-labelledby")?.split(/\s+/).map(id => document.getElementById(id)?.textContent).filter(Boolean).join(" ");
+  const label = control.getAttribute("aria-label") || labelled || control.labels?.[0]?.textContent || "";
+  return label.replace(/\s+/g, " ").trim();
+}
+function syncResumeEditor() {
+  const control = resumableControl(), name = control && controlName(control);
+  resumeEditor.hidden = !name;
+  if (name) bindMessage(resumeEditor, "tasks.resumeField", {field: name});
+}
+moreViews.addEventListener("beforetoggle", event => {
+  if (event.newState === "open") syncResumeEditor();
+});
+resumeEditor.addEventListener("click", () => {
+  const control = resumableControl();
+  if (control) revealControl(control, true);
 });
 $("#focus-invalid-geometry").addEventListener("click", () => revealControl(invalidGeometryControl, true));
 openStudioTasks.addEventListener("click", () => studioTasks.showModal());

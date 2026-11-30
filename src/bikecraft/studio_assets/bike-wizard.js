@@ -136,7 +136,8 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     const {draft, summary} = state, answers = draft.answers;
     if (!TOPOLOGIES.length) {
       TOPOLOGIES=state.special_frames.variants.map(v=>[v.id,v.label_key.split('.')[2]]);
-      for(const v of state.special_frames.variants)get('topologies').append(radio('bike-topology',v.id,v.label_key,'special.catalog.variantHelp'));
+      // Each ordinary layout says what it changes in the tubes.
+      for(const v of state.special_frames.variants)get('topologies').append(radio('bike-topology',v.id,v.label_key,v.label_key.replace(/\.label$/,'.description')));
     }
     for (const name of Object.keys(STEP_KEYS)) get(name).hidden = draft.step !== name;
     const position = state.steps.indexOf(draft.step) + 1;
@@ -156,6 +157,8 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     syncUseDetails();
     if (['tandem','longtail'].includes(summary.use)) station.show(state.special_frames.families.find(f=>f.id===summary.use),summary.topology,answers[summary.use]??summary[summary.use]?.inputs);
     check('bike-topology', answers.topology ?? summary.topology);
+    // For a special frame the layout is the front of the same project: say so only there.
+    get('topology-special').hidden = !state.special_frames.families.some(f=>f.id===summary.use);
     bindMessage(get('topology-default'), 'bikeWizard.topologyDefault', {
       use: text(state.special_frames.families.find(f=>f.id===summary.use)?.label_key ?? 'bikeWizard.use.' + summary.use),
       name: text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology_default)[1] + '.label')});
