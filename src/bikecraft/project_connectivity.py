@@ -3,6 +3,7 @@
 from typing import Literal
 
 from . import native_runtime
+from .diagnostics import PublicInputError
 from .core_contract import ConnectivityKind
 
 
@@ -13,22 +14,22 @@ def query_project_connectivity(payload):
     document = payload['document']
     if isinstance(document, dict) and document.get('graph_version') == 1 and document.get('kind') == 'graph':
         if 'kind' in payload and payload['kind'] != 'graph':
-            raise ValueError('Requested connectivity kind does not match the saved graph')
+            raise PublicInputError('Requested connectivity kind does not match the saved graph')
         if 'configuration' in payload or 'handlebar_deg' in payload:
-            raise ValueError('Saved graphs already contain their datums and joints; remove overrides')
+            raise PublicInputError('Saved graphs already contain their datums and joints; remove overrides')
         return native_runtime.run('project.connectivity', {**payload, 'kind': 'graph'})
     if not isinstance(document, dict) or 'study_document_version' not in document:
         if 'kind' not in payload:
-            raise ValueError('Select a connectivity kind for a frame or assembly document')
+            raise PublicInputError('Select a connectivity kind for a frame or assembly document')
         if payload['kind'] == 'beam':
-            raise ValueError('Beam connectivity requires a saved beam study')
+            raise PublicInputError('Beam connectivity requires a saved beam study')
         return native_runtime.run('project.connectivity', payload)
 
     kind = document.get('kind')
     if 'kind' in payload and payload['kind'] != kind:
-        raise ValueError('Requested connectivity kind does not match the saved study')
+        raise PublicInputError('Requested connectivity kind does not match the saved study')
     if 'configuration' in payload or 'handlebar_deg' in payload:
-        raise ValueError('Saved studies already contain their configuration and pose; remove overrides')
+        raise PublicInputError('Saved studies already contain their configuration and pose; remove overrides')
 
     graph_field = 'frame_connectivity'
     if kind == 'bakfiets':
@@ -45,10 +46,10 @@ def query_project_connectivity(payload):
         _, solved = load_beam_document(document)
         graph_field = 'connectivity'
     else:
-        raise ValueError('Expected a saved bakfiets, tandem, power_unit or beam study')
+        raise PublicInputError('Expected a saved bakfiets, tandem, power_unit or beam study')
 
     if graph_field not in solved:
-        raise ValueError('Study connectivity requires a native core with frame connectivity support')
+        raise PublicInputError('Study connectivity requires a native core with frame connectivity support')
     graph = solved[graph_field]
     result = {'kind': kind, 'state': 'unavailable' if graph is None else 'available', 'graph': graph}
     if kind in ('tandem', 'bakfiets', 'power_unit'):
