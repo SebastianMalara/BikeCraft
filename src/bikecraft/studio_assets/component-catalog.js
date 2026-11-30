@@ -325,13 +325,17 @@ export function bindComponentCatalog({current, commit}) {
       if (button.disabled || !snapshot) return;
       bindMessage(failure, null);
       const {doc, slot} = display();
+      const hadFocus = document.activeElement === button;
       try {
         const rows = gearRows(doc, slot, snapshot.parameters);
         await commit(doc, {slot, snapshot, ...(rows && {gear_rows:rows})}, error =>
           bindMessage(failure, catalogErrorMessage(error).id));
-        if (button === restore && restore.hidden) variant.focus();
       } catch (error) {
         bindMessage(failure, catalogErrorMessage(error).id);
+      }
+      if (hadFocus && (document.activeElement === document.body || document.activeElement === button)) {
+        const target = button.hidden || button.disabled ? variant.disabled ? summary : variant : button;
+        target.focus();
       }
     }
     apply.addEventListener("click", () => use(desired, apply));
