@@ -1,5 +1,6 @@
 """Cross-account boundaries exercised through HTTP and the real MCP transport."""
 from contextlib import closing
+import copy
 import http.client
 import json
 import os
@@ -222,9 +223,30 @@ def test_migration_from_132_is_private_atomic_and_idempotent(tmp_path):
     assert backup.stat().st_mode & 0o777 == 0o600
     with closing(sqlite3.connect(backup)) as database:
         assert database.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
-        assert database.execute('PRAGMA user_version').fetchone()[0] == 1
+        assert database.execute('PRAGMA user_version').fetchone()[0] == 2
         assert database.execute('SELECT count(*) FROM credentials').fetchone()[0] == 0
         assert database.execute('SELECT count(*) FROM revisions').fetchone()[0] == 1
+
+
+def test_revision_notes_and_changes_stay_within_the_caller_projects(workspace):
+    """#162 in multi-user mode: the note and the dimensions changed since the
+    previous revision with the same name, scoped to the project or the caller's own projects."""
+    _, _, _, alice, bob, document = workspace
+    first = alice.post('archive/save', {'document': document, 'note': 'Baseline'})['entry']
+    assert first['note'] == 'Baseline' and first['changes'] is None
+    changed = copy.deepcopy(document)
+    geometry = changed.get('frame', changed)['geometry']
+    geometry['reach'] = geometry['reach'] + 7
+    second = alice.post('archive/save', {'revision': first['revision'], 'document': changed, 'note': 'Reach +7'})['entry']
+    assert second['note'] == 'Reach +7' and second['changes']['against'] == first['revision']
+    assert [row['field'] for row in second['changes']['fields']] == ['reach']
+    repeated = alice.post('archive/save', {'revision': second['revision'], 'document': changed, 'note': 'ignored'})
+    assert repeated['created'] is False and repeated['entry']['note'] == 'Reach +7'
+    listed = alice.post('archive/list', {})['entries']
+    assert [(row['note'], row['changes'] is None) for row in listed] == [('Reach +7', False), ('Baseline', True)]
+    # Bob's same-name project is compared with his own revisions only.
+    assert bob.post('archive/save', {'document': changed})['entry']['changes'] is None
+    alice.post('archive/save', {'document': document, 'note': 'line\nbreak'}, status=422)
 
 
 def test_profile_and_library_are_authorized(workspace):

@@ -693,6 +693,15 @@ input[aria-invalid="true"] { border-color: var(--warning); box-shadow: inset 3px
 .archive-list { list-style: none; padding: 0; margin: 6px 0; }
 .archive-row { display: grid; gap: 4px; padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .archive-row small { color: var(--muted); }
+/* A revision note and the changed dimensions tell same-name revisions apart (#162). */
+.archive-snapshot { display: grid; gap: 4px; }
+.archive-snapshot label { font-weight: 600; }
+.archive-snapshot-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.archive-snapshot-row input { flex: 1 1 14em; min-width: 0; width: auto; }
+.archive-snapshot-row button { flex: 0 0 auto; max-width: 100%; }
+.archive-snapshot small { color: var(--muted); font-size: 12.5px; }
+.archive-note { margin: 0; font-style: italic; }
+.archive-changes { margin: 0; font-size: 12.5px; }
 
 #uci-profile label { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 10px; min-height: 32px; }
 #uci-profile input { width: auto; min-height: 0; margin: 0; accent-color: var(--accent); }
@@ -2357,3 +2366,16 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
 .export-choice { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-weight: 600; }
 .export-choice input { width: auto; margin: 0; flex: none; }
 #export-standard-summary, #sheet-standard-summary { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+/* One workshop destination for sheets, construction dimensions and 1:1 miters (#159). */
+.fabrication-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.fabrication-list li { display: grid; gap: 3px; }
+.fabrication-list button { justify-self: start; text-align: start; min-height: 42px; max-width: 100%; overflow-wrap: anywhere; }
+.fabrication-list small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+#fabrication-unavailable:empty { display: none; }
+button.inline-link { display: inline; min-height: 0; padding: 0 2px; border: 0; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; text-align: start; }
+button.inline-link:hover:not(:disabled) { background: none; color: var(--ink); }
+button.inline-link:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+@media (pointer: coarse) { button.inline-link { padding: 12px 2px; } }
+/* Each cable line's routing is chosen in its row (#122). */
+select.cable-routing-choice { width: auto; max-width: 100%; padding: 4px 6px; }
+#cable-routing-help { color: var(--muted); font-size: 12.5px; margin: 4px 0 8px; }

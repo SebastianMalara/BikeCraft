@@ -249,6 +249,7 @@ def _main():
     archive_commands=p.add_subparsers(dest='archive_command', required=True)
     archive_save=archive_commands.add_parser('save', help='Archive a project JSON')
     archive_save.add_argument('spec', type=Path)
+    archive_save.add_argument('--note', help='Short label stored with a new revision (up to 120 characters)')
     archive_list=archive_commands.add_parser('list', help='Search archived revisions')
     archive_list.add_argument('--query', default='')
     archive_list.add_argument('--limit', type=int, default=20)
@@ -1069,7 +1070,7 @@ def _main():
     elif args.command=='archive':
         archive = ProjectArchive()
         if args.archive_command=='save':
-            result = archive.save(json.loads(args.spec.read_text(encoding='utf-8')))
+            result = archive.save(json.loads(args.spec.read_text(encoding='utf-8')), note=args.note)
         elif args.archive_command=='list':
             result = archive.list(args.query, args.limit, args.before)
         else:

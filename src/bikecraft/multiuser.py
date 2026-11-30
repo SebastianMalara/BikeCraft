@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from . import native_runtime
 from .diagnostics import PublicInputError
-from .project_archive import ArchiveNotFound, ArchiveUnavailable, MAX_PAGE, _encode, _revision
+from .project_archive import ArchiveNotFound, ArchiveUnavailable, MAX_PAGE, _encode, _note, _revision, changed_dimensions
 from .solidcraft import output_root
 
 DATABASE = 'studio-multiuser.sqlite'
@@ -77,6 +77,11 @@ MIGRATIONS = (
         document BLOB NOT NULL
     );
     """,
+    # Revision notes and changed dimensions (#162), as in the single-user archive.
+    """
+    ALTER TABLE revisions ADD COLUMN note TEXT;
+    ALTER TABLE revisions ADD COLUMN changes TEXT
+    """,
 )
 
 
@@ -137,7 +142,8 @@ def _account(row):
 
 def _entry(row):
     return dict(revision=row['id'], project_id=row['project_id'], name=row['name'],
-                archived_at=row['archived_at'], kind=row['kind'], role=row['role'])
+                archived_at=row['archived_at'], kind=row['kind'], role=row['role'], note=row['note'],
+                changes=json.loads(row['changes']) if row['changes'] else None)
 
 
 class MultiUserStore:
@@ -184,15 +190,19 @@ class MultiUserStore:
             legacy = self.root / 'project-archive-v1.sqlite'
             if legacy.is_file():
                 with closing(_readonly(legacy)) as source:
-                    for sequence, digest, name, search, kind, archived, raw in source.execute(
-                        'SELECT sequence,revision,name,name_search,kind,archived_at,document FROM revisions ORDER BY sequence'
+                    columns = {row[1] for row in source.execute('PRAGMA table_info(revisions)')}
+                    # Archives written since #162 carry a note and a change summary.
+                    extra = ','.join(c if c in columns else 'NULL' for c in ('note', 'changes'))
+                    for sequence, digest, name, search, kind, archived, raw, note, changes in source.execute(
+                        f'SELECT sequence,revision,name,name_search,kind,archived_at,document,{extra} FROM revisions ORDER BY sequence'
                     ):
                         if not _IDENTIFIER.fullmatch(digest) or _revision(raw) != digest:
                             raise ArchiveUnavailable('Legacy project archive failed integrity verification.')
                         project = secrets.token_hex(16)
                         db.execute('INSERT INTO projects VALUES (?,?)', (project, owner.id))
-                        db.execute('INSERT INTO revisions VALUES (?,?,?,?,?,?,?,?,?)',
-                                   (sequence, digest, project, digest, name, search, kind, archived, raw))
+                        db.execute('INSERT INTO revisions(sequence,id,project_id,digest,name,name_search,kind,archived_at,document,note,changes) '
+                                   'VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                                   (sequence, digest, project, digest, name, search, kind, archived, raw, note, changes))
 
     def _insert_user(self, db, username, password, admin):
         name = _username(username)
@@ -414,7 +424,7 @@ class UserArchive:
         with self.store.database() as db:
             self.store._active(db, self.actor)
             rows = db.execute(f"""
-                SELECT r.id,r.sequence,r.project_id,r.name,r.kind,r.archived_at,{self._ROLE}
+                SELECT r.id,r.sequence,r.project_id,r.name,r.kind,r.archived_at,r.note,r.changes,{self._ROLE}
                 {self._JOIN}
                 WHERE {self._ALLOWED} AND (:before IS NULL OR r.sequence<:before)
                     AND instr(r.name_search,:query)>0
@@ -432,9 +442,10 @@ class UserArchive:
             raise ArchiveUnavailable('Archived revision failed integrity verification.')
         return {'entry': _entry(row), 'document': json.loads(raw)}
 
-    def save(self, document, revision=None):
+    def save(self, document, revision=None, note=None):
         if not isinstance(document, dict):
             raise PublicInputError('Invalid project document.')
+        note = _note(note)
         _encode(document)
         with self.store.database() as db:
             self.store._active(db, self.actor)
@@ -462,9 +473,25 @@ class UserArchive:
                     return {'entry': _entry(self._read(db, head['id'])), 'created': False}
                 if head['id'] != revision:
                     raise Conflict('This project changed. Open the latest revision or save a private copy.')
+            # Changes since the previous revision with the same name and kind: in this
+            # project when appending to it, otherwise among the caller's own projects.
+            scope = 'r.project_id=:project' if revision is not None else 'p.owner=:user'
+            previous = db.execute(f"""
+                SELECT r.id,r.document FROM revisions r JOIN projects p ON p.id=r.project_id
+                WHERE {scope} AND r.name_search=:name AND r.kind=:kind AND r.digest<>:digest
+                ORDER BY r.sequence DESC LIMIT 1
+            """, dict(project=project, user=self.actor.id, name=name.casefold(), kind=kind, digest=digest)).fetchone()
+            changes = None
+            if previous is not None:
+                try:
+                    changes = json.dumps(changed_dimensions(previous['id'], json.loads(previous['document']), normalized),
+                                         ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+                except ValueError:
+                    changes = None
             new_id = secrets.token_hex(16)
-            db.execute('INSERT INTO revisions(id,project_id,digest,name,name_search,kind,archived_at,document) '
-                       'VALUES (?,?,?,?,?,?,?,?)', (new_id, project, digest, name, name.casefold(), kind, now, raw))
+            db.execute('INSERT INTO revisions(id,project_id,digest,name,name_search,kind,archived_at,document,note,changes) '
+                       'VALUES (?,?,?,?,?,?,?,?,?,?)',
+                       (new_id, project, digest, name, name.casefold(), kind, now, raw, note, changes))
             return {'entry': _entry(self._read(db, new_id)), 'created': True}
 
     def sharing(self, revision, username=None, role=None):

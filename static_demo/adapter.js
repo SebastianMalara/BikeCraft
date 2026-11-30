@@ -107,6 +107,7 @@
     archiveStorage: ["Archivio del browser pieno o non disponibile. Esporta i progetti JSON e cancella i dati del sito.", "Browser storage is full or unavailable. Export your projects as JSON, then clear the site data.", "Der Browserspeicher ist voll oder nicht verfügbar. Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.", "El almacenamiento del navegador está lleno o no está disponible. Exporta tus proyectos como JSON y luego borra los datos del sitio.", "Le stockage du navigateur est plein ou indisponible. Exportez vos projets en JSON, puis effacez les données du site.", "O armazenamento do navegador está cheio ou indisponível. Exporte os projetos como JSON e depois limpe os dados do site."],
     archiveFull: ["Archivio del browser pieno (24 revisioni o 4 MB). Esporta i progetti JSON e cancella i dati del sito.", "The browser archive is full (24 revisions or 4 MB). Export your projects as JSON, then clear the site data.", "Das Browserarchiv ist voll (24 Revisionen oder 4 MB). Exportieren Sie Ihre Projekte als JSON und löschen Sie dann die Websitedaten.", "El archivo del navegador está lleno (24 revisiones o 4 MB). Exporta tus proyectos como JSON y luego borra los datos del sitio.", "Les archives du navigateur sont pleines (24 révisions ou 4 Mo). Exportez vos projets en JSON, puis effacez les données du site.", "O arquivo do navegador está cheio (24 revisões ou 4 MB). Exporte os projetos como JSON e depois limpe os dados do site."],
     archiveDocumentSize: ["Il progetto supera il limite di 512 kB dell'archivio.", "The project exceeds the archive limit of 512 kB.", "Das Projekt überschreitet die Archivgrenze von 512 kB.", "El proyecto supera el límite del archivo de 512 kB.", "Le projet dépasse la limite d’archivage de 512 ko.", "O projeto excede o limite de 512 kB do arquivo."],
+    archiveNote: ["La nota può contenere fino a 120 caratteri, senza a capo né caratteri di controllo.", "An archive note can contain up to 120 characters, without line breaks or control characters.", "Eine Archivnotiz darf bis zu 120 Zeichen ohne Zeilenumbrüche oder Steuerzeichen enthalten.", "Una nota de archivo admite hasta 120 caracteres, sin saltos de línea ni caracteres de control.", "Une note d’archive peut contenir jusqu’à 120 caractères, sans retour à la ligne ni caractère de contrôle.", "Uma nota de arquivo pode conter até 120 caracteres, sem quebras de linha nem caracteres de controlo."],
     archiveDocumentName: ["Il progetto non ha un nome valido.", "The project does not have a valid name.", "Das Projekt hat keinen gültigen Namen.", "El proyecto no tiene un nombre válido.", "Le projet n’a pas de nom valide.", "O projeto não tem um nome válido."],
     badSession: ["Sessione locale non valida. Ricarica l'editor.", "The local session is invalid. Reload the editor.", "Die lokale Sitzung ist ungültig. Laden Sie den Editor neu.", "La sesión local no es válida. Vuelve a cargar el editor.", "La session locale est invalide. Actualisez l’éditeur.", "A sessão local é inválida. Recarregue o editor."],
     error: ["Errore di BikeCraft online. Ricarica la pagina.", "BikeCraft Online encountered an error. Reload the page.", "In BikeCraft Online ist ein Fehler aufgetreten. Laden Sie die Seite neu.", "BikeCraft Online ha encontrado un error. Vuelve a cargar la página.", "BikeCraft Online a rencontré une erreur. Actualisez la page.", "Ocorreu um erro no BikeCraft Online. Recarregue a página."],
@@ -784,13 +785,69 @@
       name: row.name,
       archived_at: row.archived_at,
       kind: row.kind,
+      note: row.note ?? null,
+      changes: row.changes ?? null,
     };
   }
 
+  // Same summary as changed_dimensions in src/bikecraft/project_archive.py:
+  // numeric top-level frame geometry fields that differ from the previous
+  // revision with the same name (at most twelve, count is the total) and
+  // whether anything else differs apart from the evidence of an edit.
+  const ARCHIVE_NOTE_MAX = 120;
+  const ARCHIVE_CHANGED_FIELDS = 12;
+  function archiveGeometry(document) {
+    const frame = document.frame !== undefined ? document.frame : document;
+    const geometry = frame && typeof frame === "object" ? frame.geometry : undefined;
+    return geometry && typeof geometry === "object" && !Array.isArray(geometry) ? geometry : {};
+  }
+  function archiveScalar(value) {
+    return value === null || value === undefined || typeof value === "number";
+  }
+  function archiveChanges(previousRevision, previous, current) {
+    const before = archiveGeometry(previous);
+    const after = archiveGeometry(current);
+    const fields = [];
+    for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
+      const old = before[key] ?? null;
+      const value = after[key] ?? null;
+      if (archiveScalar(old) && archiveScalar(value) && old !== value) fields.push({ field: key, before: old, after: value });
+    }
+    const changed = new Set(fields.map((row) => row.field));
+    const rest = (document) => {
+      const copy = { ...document };
+      delete copy.evidence;
+      const trimmed = Object.fromEntries(Object.entries(archiveGeometry(document)).filter(([key]) => !changed.has(key)));
+      if (copy.frame && typeof copy.frame === "object") {
+        copy.frame = { ...copy.frame, geometry: trimmed };
+        delete copy.frame.evidence;
+      } else {
+        copy.geometry = trimmed;
+      }
+      return canonicalJson(copy);
+    };
+    return {
+      against: previousRevision,
+      fields: fields.slice(0, ARCHIVE_CHANGED_FIELDS),
+      count: fields.length,
+      other: rest(previous) !== rest(current),
+    };
+  }
+  function archiveNote(note) {
+    if (note === undefined || note === null) return null;
+    // eslint-disable-next-line no-control-regex
+    if (typeof note !== "string" || note.length > ARCHIVE_NOTE_MAX || /[\u0000-\u001f\u007f-\u009f]/.test(note)) {
+      throw new DemoError(422, diagnostic("archiveNote"), "archive_invalid");
+    }
+    return note.trim() || null;
+  }
+
   async function archiveSave(payload) {
-    if (!payload || Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "document")) {
+    if (!payload || !Object.prototype.hasOwnProperty.call(payload, "document")
+        || Object.keys(payload).some((key) => key !== "document" && key !== "note")) {
       throw new DemoError(422, diagnostic("archiveInvalid"), "archive_invalid");
     }
+    const note = archiveNote(payload.note);
     if (!payload.document || typeof payload.document !== "object" || Array.isArray(payload.document)) {
       throw new DemoError(422, diagnostic("archiveDocumentType"), "archive_invalid");
     }
@@ -812,6 +869,17 @@
     if (state.entries.length >= ARCHIVE_MAX_ENTRIES || bytes + raw.length > ARCHIVE_MAX_BYTES) {
       throw new DemoError(507, diagnostic("archiveFull"), "archive_full");
     }
+    const previous = state.entries
+      .filter((entry) => entry.name_search === name.toLocaleLowerCase() && entry.kind === kind)
+      .sort((left, right) => right.sequence - left.sequence)[0];
+    let changes = null;
+    if (previous) {
+      try {
+        changes = archiveChanges(previous.revision, JSON.parse(previous.document), JSON.parse(stored));
+      } catch {
+        changes = null;
+      }
+    }
     const row = {
       sequence: state.next_sequence,
       revision,
@@ -820,6 +888,8 @@
       kind,
       archived_at: new Date().toISOString(),
       document: stored,
+      note,
+      changes,
     };
     state.next_sequence += 1;
     state.entries.push(row);

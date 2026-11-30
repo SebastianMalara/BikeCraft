@@ -14,7 +14,7 @@ from .selfhost import FailedLogins, validate_network
 CSRF_HEADER = 'X-BikeCraft-Intent'
 CSRF_VALUE = 'studio'
 ARCHIVE = {
-    'save': ({'document', 'revision'}, {'document'}),
+    'save': ({'document', 'revision', 'note'}, {'document'}),
     'list': ({'query', 'limit', 'before'}, set()),
     'get': ({'revision'}, {'revision'}),
     'sharing': ({'revision', 'username', 'role'}, {'revision'}),

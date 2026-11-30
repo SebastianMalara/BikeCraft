@@ -1166,6 +1166,12 @@ def main():
     routing = json.loads((ROOT / 'tests/fixtures/cable-routing.json').read_text())
     routed = seat_control_step('cables-routing-mixed-clip', 'assembly.cables', {'document': road, 'changes': routing})
     add('cables-routing-sections-drillings-inventory', 'assembly.solve', {'document': routed})
+    clip_on = json.loads(json.dumps(routing))
+    clip_on['routes'][2]['routing'] = 'clip_on'
+    clipped = seat_control_step('cables-routing-clip-on', 'assembly.cables', {'document': road, 'changes': clip_on})
+    add('cables-routing-clip-on-schedule-inventory', 'assembly.solve', {'document': clipped})
+    clip_on['routes'][2]['waypoints'][0] = {'guide': 'port-a', 'channel': 1}
+    add('cables-routing-clip-on-refuses-port', 'assembly.cables', {'document': road, 'changes': clip_on})
     cable_sweep = json.loads((ROOT / 'examples/cable-steering-study.json').read_text())['payload']
     add('cable-steering-five-housings', 'project.cable_steering', cable_sweep)
     sweep_bottle_document = seat_control_step('cable-steering-mounted-bottle', 'assembly.accessories', {

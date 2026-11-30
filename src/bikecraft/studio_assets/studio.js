@@ -64,6 +64,7 @@ import {annotationErrorId, bindAnnotations} from "./annotations.js";
 import {bindRearTriangle} from "./rear-triangle.js";
 import {bindSeatSleeve} from "./seat-sleeve.js";
 import {bindProjectArchive} from "./project-archive.js";
+import {bindFabrication} from "./fabrication.js";
 import {bindProjectTemplates} from "./project-templates.js";
 import {bindFrameAppearance} from "./frame-appearance.js";
 import {bindFrameEvidence} from "./frame-evidence.js";
@@ -766,7 +767,7 @@ projectPanel.append($("label[for='field-name']"), nameInput, projectChecks, $("#
 projectPanel.append($("#open-frame-appearance"), $("#open-project-templates"), $("#project-use-variant-entry"), $("#open-project-archive"), $("#open-encrypted-share"), $("#open-frame-evidence"));
 const projectArchive = bindProjectArchive({
   entry: $("#open-project-archive"), dialog: $("#project-archive-dialog"),
-  current: () => documentState,
+  current: () => documentState, fieldLabel,
   request: (action, payload) => api("/api/archive/" + action, payload),
   workspace: multiUser ? {
     local: key => workspace?.local(key),
@@ -1190,6 +1191,9 @@ for (const button of taskButtons) {
         entry.click();
         break;
       }
+      case "fabrication":
+        fabrication.open(openStudioTasks);
+        break;
     }
   });
 }
@@ -1354,6 +1358,10 @@ const workshop = bindWorkshop({
     }
   },
   download: (csv, filename) => download(csv, "text/csv;charset=utf-8", filename),
+});
+const fabrication = bindFabrication({
+  dialog: $("#fabrication-dialog"), entries: [...document.querySelectorAll("[data-open-fabrication]")],
+  exportSheetLink: $("#export-open-sheet"),
 });
 const miterCnc = bindMiterCnc({
   entry: $("#open-miter-cnc"), dialog: $("#miter-cnc-dialog"), current: () => documentState, download,
@@ -2871,6 +2879,10 @@ function massCsv(report) {
     "row_type", "id", "label", "category", "variant", "quantity", "status", "unit_mass_g", "known_mass_g",
     "mass_min_g", "mass_max_g", "center_x_mm", "center_y_mm", "center_z_mm", "record_json",
   ];
+  // Cable fittings and lines add the same columns as the Self-hosted BOM.csv.
+  const cableColumns = report.inventory.some(row => "preset_id" in row)
+    ? ["preset_id", "preset_revision", "nominal_length_mm", "route_status", "routing"] : [];
+  columns.push(...cableColumns);
   const quote = (value) => {
     let text = value == null ? "" : String(value);
     if (typeof value === "string" && (/[\t\r\n]/.test(text.match(/^\s*/u)[0]) || /^[=+\-@−]/u.test(text.trimStart()))) {
@@ -2884,6 +2896,7 @@ function massCsv(report) {
       lines.push([
         type, row.id, row.label, row.category, row.variant, row.quantity, row.status, row.unit_mass_g, row.known_mass_g,
         ...(row.mass_interval_g ?? [null, null]), ...(row.center_mm ?? [null, null, null]), row.record && JSON.stringify(row.record),
+        ...cableColumns.map(key => row[key]),
       ].map(quote).join(","));
     }
   }
@@ -3950,7 +3963,7 @@ function syncControls() {
   $("#restore-geometry").hidden = !invalid;
   openStudioTasks.disabled = locked || Boolean(drag);
   for (const button of taskButtons) {
-    const needsValidPreview = ["steering", "export"].includes(button.dataset.studioTask);
+    const needsValidPreview = ["steering", "export", "fabrication"].includes(button.dataset.studioTask);
     button.disabled = needsValidPreview ? !ready : locked || Boolean(drag);
   }
   $("#restore-geometry").disabled = locked;

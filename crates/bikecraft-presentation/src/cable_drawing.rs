@@ -34,6 +34,8 @@ pub(super) fn lines(svg: &mut String, layout: &Value, side: bool, extent: &mut V
                 ("#a44228", r#" stroke-dasharray="7 4""#)
             } else if mode == "internal" {
                 ("#15556d", r#" stroke-dasharray="12 3 2 3""#)
+            } else if mode == "clip_on" {
+                ("#2f6f4e", r#" stroke-dasharray="3 3""#)
             } else {
                 ("#765288", "")
             };
@@ -81,14 +83,44 @@ fn cell(svg: &mut String, x: f64, y: f64, style: Style, value: &Cell) {
     .unwrap();
 }
 
+/// Lays out a table of localized cells from `y` and returns the next free line.
+fn table(
+    svg: &mut String,
+    rows: &[Vec<Cell>],
+    x: f64,
+    y: f64,
+    style: Style,
+    font: f64,
+    bounds: &mut [f64; 4],
+) -> f64 {
+    let line_height = font * 1.5;
+    let mut left = x;
+    for i in 0..rows[0].len() {
+        let mut width = 0;
+        for (j, row) in rows.iter().enumerate() {
+            cell(svg, left, y + j as f64 * line_height, style, &row[i]);
+            width = width.max(row[i].iter().map(|s| s.chars().count()).max().unwrap());
+        }
+        left += (width as f64 * 0.68 + 1.) * font;
+    }
+    bounds[2] = bounds[2].max(left - bounds[0]);
+    y + rows.len() as f64 * line_height
+}
+
 pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &mut [f64; 4]) {
     let holes = layout["drillings"].as_array().unwrap();
     let routes = layout["routes"].as_array().unwrap();
     let internal = routes
         .iter()
         .any(|r| r["routing"] == "internal" || r["routing"] == "mixed");
+    let clip_on = routes.iter().any(|r| r["routing"] == "clip_on");
     let failed = routes.iter().any(|r| r["status"] != "feasible");
-    if holes.is_empty() && !internal && !failed {
+    // Lines with a declared routing are listed with their fittings.
+    let classified: Vec<_> = routes
+        .iter()
+        .filter(|r| r.get("routing").is_some())
+        .collect();
+    if holes.is_empty() && !internal && !clip_on && !failed && classified.is_empty() {
         return;
     }
     let font = style.scale.map_or(11., |scale| 2.0 * f64::from(scale));
@@ -98,6 +130,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
     write!(svg,r##"<g data-cable-schedule="true" font-family="system-ui" font-size="{font}" fill="#24342d">"##).unwrap();
     for (present, key, color, dash) in [
         (internal, "legend", "#15556d", "12 3 2 3"),
+        (clip_on, "clip_legend", "#2f6f4e", "3 3"),
         (failed, "error", "#a44228", "7 4"),
     ] {
         if present {
@@ -110,7 +143,8 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
         let mut rows = vec![[
             "port", "line", "purpose", "mode", "tube", "station", "clock", "size", "status",
         ]
-        .map(label)];
+        .map(label)
+        .to_vec()];
         for h in holes {
             let refs = h["routes"].as_array().unwrap();
             let empty = [Value::Null];
@@ -119,7 +153,7 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
             } else {
                 refs.as_slice()
             } {
-                rows.push([
+                rows.push(vec![
                     raw(h["id"].as_str().unwrap()),
                     raw(r["id"].as_str().unwrap_or("—")),
                     label(r["purpose"].as_str().unwrap_or("—")),
@@ -132,17 +166,37 @@ pub(super) fn schedule(svg: &mut String, layout: &Value, style: Style, bounds: &
                 ]);
             }
         }
-        let mut left = x;
-        for i in 0..9 {
-            let mut width = 0;
-            for (j, row) in rows.iter().enumerate() {
-                cell(svg, left, y + j as f64 * line_height, style, &row[i]);
-                width = width.max(row[i].iter().map(|s| s.chars().count()).max().unwrap());
-            }
-            left += (width as f64 * 0.68 + 1.) * font;
+        y = table(svg, &rows, x, y, style, font, bounds);
+    }
+    if !classified.is_empty() {
+        if !holes.is_empty() {
+            y += line_height / 2.;
         }
-        bounds[2] = bounds[2].max(left - bounds[0]);
-        y += rows.len() as f64 * line_height;
+        let mut rows = vec![["line", "purpose", "mode", "fittings", "length"]
+            .map(label)
+            .to_vec()];
+        for r in classified {
+            let fittings: Vec<_> = r["fittings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            rows.push(vec![
+                raw(r["id"].as_str().unwrap()),
+                label(r["purpose"].as_str().unwrap()),
+                label(r["routing"].as_str().unwrap()),
+                raw(&if fittings.is_empty() {
+                    "—".to_owned()
+                } else {
+                    fittings.join(", ")
+                }),
+                raw(&r["length_mm"]
+                    .as_f64()
+                    .map_or("—".to_owned(), |v| format!("{v:.1}"))),
+            ]);
+        }
+        y = table(svg, &rows, x, y, style, font, bounds);
     }
     bounds[3] = y - bounds[1];
     svg.push_str("</g>");

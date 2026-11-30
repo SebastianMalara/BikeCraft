@@ -64,9 +64,13 @@ def make_mcp(bridge, server_type):
     server = server_type('BikeCraft', instructions='Manage saved BikeCraft projects with your named account.')
 
     @server.tool()
-    def project_archive_save(document: dict, revision: str | None = None) -> dict:
-        """Save a private project or append to an editable project at its current revision."""
-        return bridge.call('save', {'document': document, 'revision': revision})
+    def project_archive_save(document: dict, revision: str | None = None, note: str | None = None) -> dict:
+        """Save a private project or append to an editable project at its current revision.
+
+        note is an optional label of up to 120 characters kept with a new revision. Each
+        entry also reports changes: the frame dimensions that differ from the previous
+        revision with the same name (null for the first one)."""
+        return bridge.call('save', {'document': document, 'revision': revision, 'note': note})
 
     @server.tool()
     def project_archive_list(query: str = '', limit: int = 20, before: int | None = None) -> dict:
