@@ -121,7 +121,7 @@ def _dispatch(operation, payload):
         if updated.accessories:
             resolve_assembly(updated)
         return {'document': updated.model_dump(mode='json')}
-    if operation.startswith('project.special_frame.') or operation in ('project.longtail.apply', 'project.use_variant'):
+    if operation.startswith('project.special_frame.') or operation in ('project.longtail.apply', 'project.use_variant', 'import.bikegeocalc'):
         from . import native_runtime
         return native_runtime.run(operation,payload.model_dump(mode='json',exclude_unset=True))
     if operation == 'project.crank_sweep':

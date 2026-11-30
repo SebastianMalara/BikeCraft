@@ -72,6 +72,11 @@ class ImportBCAD(ContractModel):
     name: StrictStr | None = None
 
 
+class ImportBikegeocalc(ContractModel):
+    kind: Literal['file', 'link']
+    source: StrictStr
+
+
 class DocumentCompare(ContractModel):
     before: dict[str, Any]
     after: dict[str, Any]
@@ -308,7 +313,7 @@ PAYLOAD_MODELS = {'project.new': ProjectNew, 'project.use_variant': ProjectUseVa
              'component.catalog_apply': CatalogComponentApplyPayload,
              'frame.solve': SpatialDocument, 'frame.interfaces': SpatialDocument, 'frame.connectivity': DocumentPayload, 'frame.connectivity_geometry': DocumentPayload, 'project.connectivity': ProjectConnectivityPayload, 'frame.miter': FrameMiter, 'frame.miter_cnc': FrameMiterCnc, 'frame.workshop': FrameWorkshop, 'project.geometry': ProjectGeometry,
              'assembly.solve': SpatialDocument, 'project.frame_bag_template': DocumentPayload, 'assembly.front_end': AssemblyFrontEnd, 'assembly.seating': AssemblyFrontEnd, 'assembly.drivetrain': AssemblyFrontEnd, 'assembly.brakes': AssemblyFrontEnd, 'assembly.mass_properties': AssemblyFrontEnd,
-             'import.csv': ImportCSV, 'import.bcad': ImportBCAD}
+             'import.csv': ImportCSV, 'import.bcad': ImportBCAD, 'import.bikegeocalc': ImportBikegeocalc}
 
 
 def operation_schemas():
