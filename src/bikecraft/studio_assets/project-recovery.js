@@ -1,7 +1,7 @@
-// A browser copy of the open design that a download or a reload could lose.
-// A browser cannot report whether a download reached the disk, and a reload
-// starts from the host's project. Studio keeps one copy here until the user
-// confirms the file, reopens it, restores it or discards it (#138, #142).
+// A browser copy of the design that a download or a reload could lose. A
+// browser cannot report whether a download reached the disk, and a reload
+// starts from the host's project. Each save replaces the one copy here; it
+// stays until the next save or until the user discards it (#138, #142).
 const copyKey = "bikecraft:studio-recovery:v1";
 const reloadKey = "bikecraft:studio-recovery-reload:v1";
 const format = "bikecraft-recovery-v1";
@@ -15,7 +15,8 @@ function valid(record) {
 
 // Returns the stored record, or undefined when the browser refuses storage.
 export function keepCopy(document, {reason, dirty, name}) {
-  const record = {format, reason, dirty:Boolean(dirty), name:String(name ?? ""), saved_at:new Date().toISOString(), document};
+  const record = {format, reason, dirty:Boolean(dirty), name:String(name ?? ""), saved_at:new Date().toISOString(),
+    reopened:false, document};
   try {
     const serialized = JSON.stringify(record);
     if (serialized.length > maxCharacters) return undefined;
@@ -32,6 +33,20 @@ export function readCopy() {
     if (valid(record)) return {...record, key:JSON.stringify(record.document)};
   } catch {}
   return undefined;
+}
+
+// Records what happened to the copy: reopened (the user has this revision or
+// a newer file) or offered at a start. The copy itself stays.
+export function markCopy(fields) {
+  const record = readCopy();
+  if (!record) return undefined;
+  try {
+    const {key, ...stored} = record;
+    localStorage.setItem(copyKey, JSON.stringify({...stored, ...fields}));
+    return {...record, ...fields};
+  } catch {
+    return undefined;
+  }
 }
 
 export function clearCopy() {

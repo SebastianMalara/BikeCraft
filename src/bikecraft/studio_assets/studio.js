@@ -72,7 +72,7 @@ import {bindSpecialFrames} from "./special-frames.js";
 import {bindTopologyPresets, confirmFrameType} from "./topology-preset-ui.js";
 import {bindFrameConnectivity} from "./frame-connectivity.js";
 import {bindMassSupport} from "./mass-support.js";
-import {clearCopy, keepCopy, markReload, readCopy, takeReload} from "./project-recovery.js";
+import {clearCopy, keepCopy, markCopy, markReload, readCopy, takeReload} from "./project-recovery.js";
 
 const $ = (selector) => document.querySelector(selector);
 const drawing = $("#drawing");
@@ -213,11 +213,14 @@ let dirty = false;
 let lastValidDirty = false;
 let documentKey, savedDocumentKey, projectKey;
 // A browser download cannot report whether the file reached the disk (#138).
-// pendingDownload is the requested save, failedDownloadKey a save the browser
-// refused to start. recoveryCopy mirrors the browser copy of project-recovery.js.
-let pendingDownload, failedDownloadKey;
+// Each save keeps a safety copy in the browser (project-recovery.js), offered
+// after a restart or another project. failedDownloadKey is a save the browser
+// refused to start, uncopiedKey a save without the copy: both stay unsaved.
+let failedDownloadKey, uncopiedKey;
 let recoveryCopy = readCopy();
-let recoveryOffered = Boolean(recoveryCopy);
+// A start offers a copy once: after a crash, not at every visit.
+let recoveryOffered = Boolean(recoveryCopy && !recoveryCopy.reopened && !recoveryCopy.start_offered);
+if (recoveryOffered) recoveryCopy = markCopy({start_offered:true}) ?? recoveryCopy;
 let lazyFailure = false;
 const undoHistory = [];
 const redoHistory = [];
@@ -739,16 +742,15 @@ const projectArchive = bindProjectArchive({
     if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("invalid project");
     if (dirty && !window.confirm(text("archive.discard"))) return;
     await replaceProject((view, ticket) => core.request(ticket, {documentJson, view:viewForProject(view, imported)}),
-      {unsaved:false, message:{id:"archive.opened"}, dialog:projectArchive.dialog, reportError});
+      {unsaved:false, message:{id:"archive.opened"}, dialog:projectArchive.dialog, reportError, opened:true});
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
   saved: document => {
     if (document !== documentState) return;
     savedDocumentKey = documentKey;
-    // The archive is a confirmed copy: it ends a pending download of the same revision.
-    if (pendingDownload?.key === documentKey) pendingDownload = undefined;
+    // The archive keeps this revision: a failed download of it no longer threatens the design.
     if (failedDownloadKey === documentKey) failedDownloadKey = undefined;
-    if (recoveryCopy?.key === documentKey) forgetCopy();
+    if (uncopiedKey === documentKey) uncopiedKey = undefined;
     syncDocumentDirty();
     syncControls();
     status({id:"archive.saved"});
@@ -760,7 +762,7 @@ const projectArchive = bindProjectArchive({
     await replaceProject(async (view, ticket) => {
       const {document} = await api("/api/archive/get", {revision});
       return core.request(ticket, {payload: {document}, view: viewForProject(view, document)});
-    }, {unsaved: false, message: {id:"archive.opened"}, dialog: projectArchive.dialog, reportError});
+    }, {unsaved: false, message: {id:"archive.opened"}, dialog: projectArchive.dialog, reportError, opened: true});
     if (coreState === "ready" && !projectArchive.dialog.open) $("#panel-geometry > summary").focus();
   },
   download,
@@ -4494,6 +4496,8 @@ function resetHistory(document, unsaved) {
 
 function recordEdit(document) {
   const nextKey = JSON.stringify(document);
+  // Working on the open project answers an offered copy: it stays stored, unoffered.
+  recoveryOffered = false;
   if (nextKey !== documentKey) {
     undoHistory.push({document: documentState, key: documentKey});
     if (undoHistory.length > historyLimit) undoHistory.shift();
@@ -4977,7 +4981,7 @@ function viewForProject(requestedView, document) {
 }
 
 async function replaceProject(load, options) {
-  const {unsaved, message, dialog, reportError, projectView = renderedView} = options;
+  const {unsaved, message, dialog, reportError, projectView = renderedView, opened, modified, restoring} = options;
   replacing++;
   syncControls();
   if (!dialog?.open) status({id: "project.loading"});
@@ -4991,7 +4995,7 @@ async function replaceProject(load, options) {
     selectedSeating = "post";
     selectedDrivetrain = "crankset";
     resetHistory(result.document, unsaved);
-    projectReplaced(result.document);
+    projectReplaced(result.document, {opened, modified, restoring});
     render(result, true);
     previewState = "ready";
     if (dialog?.open) dialog.close();
@@ -5127,7 +5131,7 @@ async function shareOpenBytes(bytes, keyText = shareImportKey.value) {
     if (!imported || typeof imported !== "object" || Array.isArray(imported)) throw new Error("invalid project");
     if (!window.confirm(text("share.confirm"))) return;
     await replaceProject((view, ticket) => core.request(ticket, {documentJson, view:viewForProject(view, imported)}),
-      {unsaved:false, message:{id:"project.opened"}, dialog:shareDialog, reportError:message => {
+      {unsaved:false, opened:true, message:{id:"project.opened"}, dialog:shareDialog, reportError:message => {
         shareMessage(message);
         shareError.focus();
       }});
@@ -5288,7 +5292,7 @@ $("#file").addEventListener("change", async (event) => {
     }
     // Keep the source text so invalid numbers and nesting reach the core validator intact.
     return core.request(ticket, {documentJson, view: viewForProject(view, imported)});
-  }, {unsaved: false, message: {id: "project.opened"}});
+  }, {unsaved: false, message: {id: "project.opened"}, opened: true, modified: file.lastModified});
 });
 
 const csvDialog = $("#csv-dialog");
@@ -5506,21 +5510,17 @@ function recoveryTime(record) {
 
 function syncRecovery() {
   const failed = failedDownloadKey !== undefined && failedDownloadKey === documentKey;
-  const pending = !failed && pendingDownload !== undefined && pendingDownload.key === documentKey;
-  const copy = !failed && !pending && recoveryOffered && recoveryCopy && recoveryCopy.key !== documentKey ? recoveryCopy : undefined;
+  const uncopied = !failed && uncopiedKey !== undefined && uncopiedKey === documentKey;
+  const copy = !failed && !uncopied && recoveryOffered && recoveryCopy && recoveryCopy.key !== documentKey ? recoveryCopy : undefined;
   const textNode = $("#project-recovery-text");
-  $("#project-recovery").hidden = !(failed || pending || copy);
-  $("#save-confirm").hidden = !pending;
-  $("#save-retry").hidden = $("#save-copy").hidden = !(failed || pending);
+  $("#project-recovery").hidden = !(failed || uncopied || copy);
+  $("#save-retry").hidden = $("#save-copy").hidden = !(failed || uncopied);
   $("#recovery-restore").hidden = $("#recovery-discard").hidden = !copy;
   $("#recovery-restore").disabled = Boolean(replacing) || coreState !== "ready" || Boolean(drag);
   if (failed) bindMessage(textNode, "recovery.failed");
-  else if (pending) bindMessage(textNode, pendingDownload.kept ? "recovery.pending" : "recovery.pendingNoCopy");
+  else if (uncopied) bindMessage(textNode, "recovery.noCopy");
   else if (copy) bindMessage(textNode, "recovery.available", () => ({name:copy.name || "BikeCraft", time:recoveryTime(copy)}));
-  const state = $("#project-state");
-  const stateMessage = pending ? "shell.downloadUnconfirmed" : "shell.unsaved";
-  state.hidden = !dirty && !pending;
-  if (state.getAttribute("data-l10n") !== stateMessage) bindMessage(state, stateMessage);
+  $("#project-state").hidden = !dirty;
   $("#keep-reload").hidden = !(lazyFailure || coreState === "unavailable");
 }
 
@@ -5530,12 +5530,26 @@ function forgetCopy() {
   recoveryOffered = false;
 }
 
-// A project that replaces the open one ends the pending download. A reopened
-// file equal to the browser copy proves the round trip, so the copy goes.
-function projectReplaced(document) {
-  pendingDownload = failedDownloadKey = undefined;
-  if (recoveryCopy?.key === JSON.stringify(document)) forgetCopy();
-  else if (recoveryCopy) recoveryOffered = true;
+// The copy is the last saved revision. Reopening it, or a file written after
+// it, shows the user has their work: Studio stops offering it (#138).
+function copyReopened() {
+  recoveryOffered = false;
+  if (recoveryCopy && !recoveryCopy.reopened) recoveryCopy = markCopy({reopened:true}) ?? {...recoveryCopy, reopened:true};
+}
+
+// Opening another existing project offers the copy only when the copy is the
+// newer work; a new, imported or restored project does not.
+function projectReplaced(document, {opened = false, modified, restoring = false} = {}) {
+  failedDownloadKey = uncopiedKey = undefined;
+  if (!recoveryCopy) return;
+  // A restored copy is open but not yet on disk: it stays offerable after a crash.
+  if (restoring) {
+    recoveryOffered = false;
+    return;
+  }
+  const copyTime = Date.parse(recoveryCopy.saved_at);
+  if (recoveryCopy.key === JSON.stringify(document) || (Number.isFinite(modified) && modified >= copyTime)) copyReopened();
+  else recoveryOffered = opened && !recoveryCopy.reopened;
 }
 
 function saveProjectJson() {
@@ -5545,34 +5559,27 @@ function saveProjectJson() {
   } catch {
     // The browser refused before a download existed: the changes stay unsaved.
     failedDownloadKey = key;
-    pendingDownload = undefined;
+    uncopiedKey = undefined;
     syncControls();
     status({id: "project.saveFailed"}, true);
     return;
   }
   failedDownloadKey = undefined;
+  // The safety copy replaces the previous one. Without it a download that
+  // never reaches the disk would lose the design, so the changes stay unsaved.
   const kept = keepCopy(snapshot, {reason:"download", dirty, name});
   if (kept) {
     recoveryCopy = kept;
     recoveryOffered = false;
-    // The browser copy keeps the design, so replacing the project no longer asks.
+    uncopiedKey = undefined;
     savedDocumentKey = key;
+  } else {
+    uncopiedKey = key;
   }
-  pendingDownload = {key, kept:Boolean(kept)};
   syncDocumentDirty();
   syncControls();
-  status({id: "project.saved"});
-}
-
-function confirmSave() {
-  if (pendingDownload?.key !== documentKey) return;
-  pendingDownload = undefined;
-  if (recoveryCopy?.key === documentKey) forgetCopy();
-  savedDocumentKey = documentKey;
-  syncDocumentDirty();
-  syncControls();
-  status({id: "project.saveConfirmed"});
-  $("#save").focus();
+  if (kept) status({id: "project.saved"});
+  else status({id: "project.savedWithoutCopy"}, true);
 }
 
 async function copyProjectJson() {
@@ -5589,10 +5596,10 @@ async function restoreCopy({automatic = false} = {}) {
   if (!copy || replacing || coreState !== "ready") return;
   if (!automatic && dirty && !window.confirm(text("recovery.restoreConfirm"))) return;
   const generation = projectGeneration;
+  // A restored download may never have reached the disk: it opens as unsaved.
   await replaceProject((view, ticket) => core.request(ticket, {payload:{document:copy.document}, view:viewForProject(view, copy.document)}),
-    {unsaved:copy.dirty || copy.reason === "download", message:{id:automatic ? "recovery.reloaded" : "recovery.restored"}});
-  // The copy is open again; the unsaved-changes guard protects it from here.
-  if (projectGeneration !== generation) forgetCopy();
+    {unsaved:copy.dirty || copy.reason === "download", restoring:true, message:{id:automatic ? "recovery.reloaded" : "recovery.restored"}});
+  if (projectGeneration !== generation) recoveryOffered = false;
   syncControls();
   if (!automatic) $("#save").focus();
 }
@@ -5613,7 +5620,6 @@ function keepAndReload() {
 
 $("#save").addEventListener("click", saveProjectJson);
 $("#save-retry").addEventListener("click", saveProjectJson);
-$("#save-confirm").addEventListener("click", confirmSave);
 $("#save-copy").addEventListener("click", copyProjectJson);
 $("#recovery-restore").addEventListener("click", () => restoreCopy());
 $("#recovery-discard").addEventListener("click", () => {

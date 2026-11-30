@@ -2,10 +2,11 @@
 /*
  * Project safety in Studio (#138, #142), on either edition:
  *
- *   - a download the browser refuses or cancels leaves "Download not
- *     confirmed", keeps a browser copy and restores it after another project;
- *   - a download the browser cannot start keeps the changes unsaved; a retry,
- *     the downloaded file reopened and "I have the file" end the pending state;
+ *   - a saved project keeps a safety copy in the browser; when the browser
+ *     cancelled the download, the copy comes back after an older project and
+ *     once after a restart, but not after a normal save and reopen;
+ *   - a download the browser cannot start, or a browser without storage for
+ *     the copy, keeps the changes unsaved with Download again and Copy JSON;
  *   - a lazily loaded import module or engine that fails to load keeps the
  *     design, shows the browser's reason, retries with the same file (Online)
  *     and "Keep the project and reload" reopens the edited design;
@@ -43,7 +44,15 @@ async function newPage(browser, options = {}) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('dialog', dialog => { errors.push('unexpected dialog: ' + dialog.message()); dialog.dismiss(); });
+  // A dialog fails the run unless the step announced it (page.expectDialog).
+  page.on('dialog', dialog => {
+    if (page.expectDialog) {
+      page.expectDialog = false;
+      return dialog.accept();
+    }
+    errors.push('unexpected dialog: ' + dialog.message());
+    return dialog.dismiss();
+  });
   await page.addInitScript(() => {
     document.addEventListener('bikecraft:preview', ({detail}) => { window.__preview = detail; });
   });
@@ -84,9 +93,12 @@ async function openFile(page, file) {
     before, {timeout:60_000});
 }
 
-// A browser that refuses or cancels the download: Studio cannot know, so it
-// keeps a browser copy and restores it after another project replaced it.
-async function refusedDownload(browser) {
+const offered = page => visible(page, '#recovery-restore');
+
+// A browser that cancels the download reports nothing: the project counts as
+// saved, and the safety copy brings the design back after an older project
+// and once after a restart.
+async function cancelledDownload(browser) {
   const page = await newPage(browser, {downloads:false});
   try {
     await page.goto(studioUrl.href);
@@ -95,44 +107,90 @@ async function refusedDownload(browser) {
     assert.deepEqual(await state(page), {visible:true, message:'shell.unsaved', text:'Modifiche da salvare'});
     await shot(page, '138-01-dirty');
     await page.locator('#save').click();
-    await page.locator('#project-recovery:not([hidden])').waitFor();
-    const pending = await state(page);
-    assert.equal(pending.visible, true, 'the indicator stays visible after the download request');
-    assert.equal(pending.message, 'shell.downloadUnconfirmed');
+    await page.waitForFunction(() => document.querySelector('#project-state').hidden);
     assert.equal(await page.locator('#status').getAttribute('data-l10n'), 'project.saved');
-    for (const id of ['#save-confirm', '#save-retry', '#save-copy']) assert.equal(await visible(page, id), true, id);
-    assert.equal(await visible(page, '#recovery-restore'), false);
-    assert.deepEqual((await stored(page)).document, edited, 'the browser copy is the downloaded revision');
+    assert.equal(await visible(page, '#project-recovery'), false, 'a normal save shows no warning');
+    const copy = await stored(page);
+    assert.deepEqual(copy.document, edited, 'the safety copy is the saved revision');
+    assert.equal(copy.reopened, false);
     await noHorizontalScroll(page);
-    await shot(page, '138-02-download-unconfirmed');
+    await shot(page, '138-02-saved');
 
-    // Another project replaces it without a prompt: the copy keeps the design.
+    // An older project: the copy is newer, so Studio offers it.
     await openFile(page, OTHER);
     assert.notDeepEqual(await current(page), edited);
-    assert.equal(await visible(page, '#recovery-restore'), true);
-    assert.match(await page.locator('#project-recovery-text').innerText(), /copia non confermata/);
+    assert.equal(await offered(page), true);
+    assert.match(await page.locator('#project-recovery-text').innerText(), /copia di sicurezza di «.+».*più recente del progetto aperto/);
+    await noHorizontalScroll(page);
     await shot(page, '138-03-copy-offered');
     await page.locator('#recovery-restore').press('Enter');
-    await page.waitForFunction(key => !localStorage.getItem(key), RECOVERY_KEY);
+    await page.waitForFunction(() => document.querySelector('#status').getAttribute('data-l10n') === 'recovery.restored');
     await ready(page);
-    assert.deepEqual(await current(page), edited, 'the restored design equals the unconfirmed download');
+    assert.deepEqual(await current(page), edited, 'the restored design equals the saved revision');
     assert.deepEqual(await state(page), {visible:true, message:'shell.unsaved', text:'Modifiche da salvare'});
     assert.equal(await visible(page, '#project-recovery'), false);
+    assert.deepEqual((await stored(page)).document, edited, 'the copy stays until the next save');
     await shot(page, '138-04-restored');
+
+    // A restart (as after a crash) offers the copy once.
+    await page.reload();
+    await ready(page);
+    assert.equal(await offered(page), true, 'offered at the first start');
+    await shot(page, '138-05-offered-at-start');
+    await page.reload();
+    await ready(page);
+    assert.equal(await offered(page), false, 'not at every start');
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
   }
 }
 
-// A download the browser cannot start, then a retry that works, the file
-// reopened, and the explicit confirmation.
-async function failedThenConfirmed(browser) {
+// A normal save and reopen, a new project, and a later start offer nothing.
+async function quietRoundTrip(browser) {
   const page = await newPage(browser);
   try {
     await page.goto(studioUrl.href);
     await ready(page);
     const edited = await editReach(page, -2);
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
+    assert.equal(file.suggestedFilename(), 'bikecraft.json');
+    const saved = JSON.parse(await fs.readFile(await file.path(), 'utf8'));
+    assert.deepEqual(saved, edited, 'the download carries the design');
+    assert.equal((await state(page)).visible, false);
+    await openFile(page, {name:'bikecraft.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(saved))});
+    assert.deepEqual(await current(page), edited, 'the round trip preserves the design');
+    assert.equal(await visible(page, '#project-recovery'), false, 'no offer after reopening the saved revision');
+    assert.equal((await stored(page)).reopened, true);
+    await shot(page, '138-06-round-trip');
+    await openFile(page, OTHER);
+    assert.equal(await offered(page), false, 'a reopened copy is not offered after another project');
+    await page.reload();
+    await ready(page);
+    assert.equal(await offered(page), false, 'nor at the next start');
+    await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
+    await page.locator('#new').click();
+    await page.locator('#create-project').click();
+    await page.waitForFunction(() => document.querySelector('#status').getAttribute('data-l10n') === 'project.created');
+    await ready(page);
+    assert.equal(await offered(page), false, 'a new project does not bring up the copy');
+    const again = await editReach(page, 1);
+    assert.equal(await visible(page, '#project-recovery'), false, 'editing never shows a warning');
+    assert.notDeepEqual(again, edited);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+}
+
+// A download the browser cannot start, and a browser without local storage:
+// the changes stay unsaved with Download again and Copy JSON.
+async function visibleFailures(browser) {
+  const page = await newPage(browser);
+  try {
+    await page.goto(studioUrl.href);
+    await ready(page);
+    const edited = await editReach(page, 2);
     await page.evaluate(() => {
       window.__createObjectURL = URL.createObjectURL;
       URL.createObjectURL = () => { throw new DOMException('Blocked by the test', 'SecurityError'); };
@@ -142,37 +200,42 @@ async function failedThenConfirmed(browser) {
     assert.equal(await page.locator('#status').getAttribute('data-l10n'), 'project.saveFailed');
     assert.equal(await page.locator('#status').evaluate(node => node.classList.contains('error')), true);
     assert.deepEqual(await state(page), {visible:true, message:'shell.unsaved', text:'Modifiche da salvare'});
-    assert.equal(await visible(page, '#save-confirm'), false, 'nothing to confirm when no download started');
-    assert.equal(await stored(page), null, 'no copy claims a download that never started');
+    assert.equal(await visible(page, '#save-copy'), true);
+    assert.equal(await stored(page), null, 'no copy for a download that never started');
     await noHorizontalScroll(page);
-    await shot(page, '138-05-download-failed');
-
+    await shot(page, '138-07-download-failed');
     await page.evaluate(() => { URL.createObjectURL = window.__createObjectURL; });
-    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save-retry').press('Enter')]);
-    assert.equal(file.suggestedFilename(), 'bikecraft.json');
-    const saved = JSON.parse(await fs.readFile(await file.path(), 'utf8'));
-    assert.deepEqual(saved, edited, 'the retried download carries the design');
-    assert.equal((await state(page)).message, 'shell.downloadUnconfirmed');
-    await shot(page, '138-06-retried');
-
-    // Reopening the downloaded file proves the round trip and ends the copy.
-    await openFile(page, {name:'bikecraft.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(saved))});
-    assert.deepEqual(await current(page), edited, 'the round trip preserves the design');
-    assert.equal((await state(page)).visible, false);
-    assert.equal(await stored(page), null);
+    await Promise.all([page.waitForEvent('download'), page.locator('#save-retry').press('Enter')]);
+    assert.equal((await state(page)).visible, false, 'the retry saves');
     assert.equal(await visible(page, '#project-recovery'), false);
-    await shot(page, '138-07-round-trip');
+    assert.deepEqual((await stored(page)).document, edited);
 
-    // The explicit confirmation.
-    const again = await editReach(page, 1);
-    await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
-    assert.deepEqual((await stored(page)).document, again);
-    await page.locator('#save-confirm').press('Enter');
-    assert.equal((await state(page)).visible, false);
-    assert.equal(await page.locator('#status').getAttribute('data-l10n'), 'project.saveConfirmed');
-    assert.equal(await stored(page), null);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'save');
-    await shot(page, '138-08-confirmed');
+    // No room for the safety copy: the download starts, the changes stay unsaved.
+    const next = await editReach(page, 1);
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('bikecraft:studio-recovery')) throw new DOMException('Full', 'QuotaExceededError');
+        return setItem.call(this, key, value);
+      };
+    });
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
+    await page.locator('#save-retry:not([hidden])').waitFor();
+    assert.equal(await page.locator('#status').getAttribute('data-l10n'), 'project.savedWithoutCopy');
+    assert.deepEqual(await state(page), {visible:true, message:'shell.unsaved', text:'Modifiche da salvare'});
+    assert.match(await page.locator('#project-recovery-text').innerText(), /Riaprire il file scaricato/);
+    await noHorizontalScroll(page);
+    await shot(page, '138-08-no-storage');
+    const saved = JSON.parse(await fs.readFile(await file.path(), 'utf8'));
+    assert.deepEqual(saved, next);
+    // The changes are unsaved, so opening the file asks first.
+    page.expectDialog = true;
+    await openFile(page, {name:'bikecraft.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(saved))});
+    assert.deepEqual(await current(page), next);
+    assert.equal((await state(page)).visible, false, 'reopening the file saves the project');
+    assert.equal(await visible(page, '#project-recovery'), false);
+    await shot(page, '138-09-reopened');
+    assert.equal(page.expectDialog, false, 'the replace prompt appeared');
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
@@ -212,7 +275,7 @@ async function engineRestartFailure(browser) {
     await page.waitForFunction(() => document.querySelector('#status').getAttribute('data-l10n') === 'recovery.reloaded');
     assert.deepEqual(await current(page), edited, 'the reload reopens the edited design');
     assert.deepEqual(await state(page), {visible:true, message:'shell.unsaved', text:'Modifiche da salvare'});
-    assert.equal(await stored(page), null, 'the copy is consumed once the design is open again');
+    assert.equal(await visible(page, '#project-recovery'), false, 'the reopened design is not offered again');
     await shot(page, '142-06-engine-reloaded');
     assert.deepEqual(page.errors.filter(message => !/dialog/.test(message)), []);
   } finally {
@@ -285,8 +348,9 @@ async function lazyImportFailure(browser) {
   try {
     for (const viewport of viewports) {
       size = viewport;
-      await refusedDownload(browser);
-      await failedThenConfirmed(browser);
+      await cancelledDownload(browser);
+      await quietRoundTrip(browser);
+      await visibleFailures(browser);
       if (online) await lazyImportFailure(browser);
       await engineRestartFailure(browser);
       console.log(`project safety ${edition} ${size.width}×${size.height}: ok`);
