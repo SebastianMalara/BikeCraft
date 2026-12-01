@@ -71,8 +71,10 @@ const base=process.env.BIKECRAFT_STUDIO_URL||'http://127.0.0.1:8773';
   await page.locator('#redo-edit').press('Enter');await page.waitForFunction(()=>window.__preview.document.geometry.seat_sleeve?.length_mm===82);
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#save').press('Enter')]);
   const data=await require('node:fs/promises').readFile(await download.path());
+  const beforeReopen=await page.evaluate(()=>window.__sequence);
   await page.locator('#file').setInputFiles({name:'guarded.json',mimeType:'application/json',buffer:data});
-  await page.waitForFunction(()=>document.querySelector('#undo-edit').disabled && window.__preview.document.geometry.seat_sleeve?.length_mm===82);
+  await page.waitForFunction(sequence=>window.__sequence>sequence && !document.querySelector('#save').disabled &&
+    document.querySelector('#undo-edit').disabled && window.__preview.document.geometry.seat_sleeve?.length_mm===82,beforeReopen);
   // A newer real document transaction supersedes a held response.
   const oldReach=await page.evaluate(()=>window.__preview.document.geometry.reach);
   await page.evaluate(()=>{window.__ok=true;window.__hold=true;window.__start(86);});
