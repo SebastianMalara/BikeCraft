@@ -11,7 +11,9 @@ const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8827';
 const python = process.env.BIKECRAFT_PYTHON || 'python3';
-const out = path.resolve('build/issue121');
+const proof = path.resolve('build/issue121');
+const out = path.resolve(process.env.BIKECRAFT_UX_ARTIFACTS || proof);
+fs.mkdirSync(out, {recursive:true});
 const resources = {tubes:JSON.parse(fs.readFileSync('src/bikecraft/data/catalog.json')).tubes};
 const source = `import json,sys
 from pathlib import Path
@@ -56,7 +58,10 @@ async function parity(browser) {
  await page.route('**/studio.js',route=>route.abort());
  await page.goto(base,{waitUntil:'domcontentloaded'});
  const results=await page.evaluate(async({cases,resources})=>{
-  const m=await import('/wasm/bikecraft_wasm.js');await m.default();const engine=new m.Engine(JSON.stringify(resources));
+  const studio=document.querySelector('script[src$="/studio.js"]');
+  const {default:init, Engine}=await import(new URL('wasm/bikecraft_wasm.js',studio.src));
+  await init();
+  const engine=new Engine(JSON.stringify(resources));
   const check=r=>{const v=JSON.parse(r);if(!v.ok)throw Error(JSON.stringify(v.errors));return v.result;};
   const parts=svg=>{const xml=new DOMParser().parseFromString(svg,'image/svg+xml');return [...xml.querySelectorAll('[data-brake-part]')].map(g=>g.outerHTML);};
   let views=0;
@@ -81,7 +86,7 @@ async function ux(page,label) {
  await page.addInitScript(()=>document.addEventListener('bikecraft:preview',e=>{window.__p=e.detail;window.__seq=(window.__seq||0)+1;}));
  await page.goto(base);await page.waitForFunction(()=>window.__p && !document.querySelector('#save').disabled);
  async function edit(action) {const n=await page.evaluate(()=>window.__seq);await action();await page.waitForFunction(n=>window.__seq>n,n);await page.locator('#save:enabled').waitFor();return page.evaluate(()=>window.__p);}
- const bytes=fs.readFileSync(path.join(out,'after/gravel-flat_mount-160.json'));
+ const bytes=fs.readFileSync(path.join(proof,'after/gravel-flat_mount-160.json'));
  await edit(()=>page.locator('#file').setInputFiles({name:'brakes.json',mimeType:'application/json',buffer:bytes}));
  await page.locator('#panel-brakes > summary').press('Enter');
  if (!await page.locator('#brake-front').evaluate(el=>el.open)) await page.locator('#brake-front > summary').press('Enter');
@@ -112,7 +117,12 @@ async function ux(page,label) {
  try {
   const result=await parity(browser);
   console.log('Brake geometry parity passed: '+JSON.stringify(result));
-  for(const width of [1366,390,720]){const page=await browser.newPage({locale:'it-IT',viewport:{width,height:844}});await ux(page,String(width));await page.close();}
+  for(const [width,height] of [[1366,768],[390,844],[720,844]]){
+   const deviceScaleFactor=Math.ceil(Math.max(1650/width,962/height));
+   const page=await browser.newPage({locale:'it-IT',viewport:{width,height},deviceScaleFactor});
+   await ux(page,String(width));
+   await page.close();
+  }
   let zoom;
   if(process.env.BIKECRAFT_BRAKE_ZOOM==='1'){
    const profile=fs.mkdtempSync(path.join(os.tmpdir(),'brake-zoom-'));
