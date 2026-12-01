@@ -125,7 +125,11 @@ async function run(browser,width,height) {
     if(touch) await page.touchscreen.tap(hit.x,hit.y); else await page.mouse.click(hit.x,hit.y);
     await page.locator('#drawing-tube-card[data-component="wheel.front"]:visible').waitFor();
     await shot('ruota-puntatore');
-    for (const record of cards) await drag(...record);
+    for (const record of cards) {
+      // Earlier drags preserve their camera. Fit the tall rider for this separate edit.
+      if (record[0] === 'rider') await page.locator('#drawing').press('0');
+      await drag(...record);
+    }
     await select('stem');
     const before=await doc();
     const input=card.locator('[data-component-field="stem_length_mm"]');
