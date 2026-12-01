@@ -18,7 +18,12 @@ async function exercise(page) {
   }));
   await page.goto(base);
   await page.waitForFunction(() => window.__preview && !document.querySelector('#save').disabled);
-  assert.equal(await page.locator('select option[value="MTQ380B806"]').first().count(), 1);
+  await page.locator('#panel-tubes > summary').press('Enter');
+  await page.locator('#field-down_tube-supplier').selectOption('dedacciai');
+  await page.locator('#field-down_tube-series').selectOption('Dedacciai Steel (2025)');
+  const tube = page.locator('#field-down_tube option[value="MTQ380B806"]');
+  assert.equal(await tube.count(), 1);
+  await page.locator('#field-down_tube').press('Escape');
   const count = await page.evaluate(() => window.__count);
   await page.locator('#file').setInputFiles({name:'disc.json',mimeType:'application/json',buffer:Buffer.from(fixture)});
   await page.waitForFunction(n => window.__count > n, count);
@@ -59,10 +64,11 @@ async function exercise(page) {
 (async () => {
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const width of [1366, 720, 390]) {
-      const page = await browser.newPage({viewport:{width,height:844}});
+    for (const [width, height] of [[1366,768], [720,844], [390,844]]) {
+      const page = await browser.newPage({viewport:{width,height}});
       await exercise(page);
       await page.close();
+      console.log(`Vendor component library passed at ${width} × ${height}.`);
     }
     console.log('Vendor component library browser witness passed.');
   } finally {
