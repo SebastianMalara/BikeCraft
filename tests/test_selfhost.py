@@ -82,7 +82,11 @@ def test_network_login_does_not_log_or_echo_password(tmp_path, monkeypatch):
             responses.append(bad_method)
         finally:
             server.terminate()
-            server.wait(timeout=10)
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                raise
     assert server.returncode == 0
     log_text = server_log.read_bytes()
     assert b'BikeCraft' in log_text
@@ -90,6 +94,60 @@ def test_network_login_does_not_log_or_echo_password(tmp_path, monkeypatch):
         assert all(secret.encode() not in data for data in [log_text, *responses])
     assert session.encode() not in log_text
     assert sum(session.encode() in data for data in responses) == 1  # Authenticated bootstrap.
+
+
+def test_sigterm_while_dispatching_request_stops_cleanly(tmp_path, monkeypatch):
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
+    monkeypatch.delenv('BIKECRAFT_MULTI_USER', raising=False)
+    script = '''
+import os
+import signal
+from socketserver import ThreadingMixIn
+from threading import Event
+
+from bikecraft.selfhost import main
+from bikecraft.selfhost_http import BoundedHTTPServer
+
+handled = Event()
+dispatch = ThreadingMixIn.process_request
+handle = BoundedHTTPServer.process_request_thread
+
+def handle_and_notify(self, request, address):
+    handle(self, request, address)
+    handled.set()
+
+def dispatch_and_stop(self, request, address):
+    dispatch(self, request, address)
+    assert handled.wait(timeout=5)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+BoundedHTTPServer.process_request_thread = handle_and_notify
+ThreadingMixIn.process_request = dispatch_and_stop
+main()
+'''
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        port = listener.getsockname()[1]
+    arguments = [sys.executable, '-c', script, '--port', str(port),
+                 '--origin', f'http://127.0.0.1:{port}', '--password-file', str(tmp_path / 'password')]
+    with subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as server:
+        try:
+            deadline = time.monotonic() + 15
+            while True:
+                try:
+                    with closing(http.client.HTTPConnection('127.0.0.1', port, timeout=5)) as connection:
+                        connection.request('GET', '/api/project')
+                        assert connection.getresponse().status == 401
+                    break
+                except ConnectionRefusedError:
+                    assert server.poll() is None and time.monotonic() < deadline
+                    time.sleep(0.05)
+            _, stderr = server.communicate(timeout=5)
+        finally:
+            if server.poll() is None:
+                server.kill()
+        assert server.returncode == 0
+        assert stderr == ''
 
 
 def test_archive_internal_diagnostic_redacts_credentials(network, monkeypatch, caplog):

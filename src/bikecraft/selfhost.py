@@ -175,8 +175,15 @@ def main():
     from . import native_runtime
     from .studio import make_server
     document = None if args.multi_user else native_runtime.run('project.new', {})['document']
-    # Match Ctrl-C for Docker's stop signal; close the socket on the main thread.
-    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+    stopping = False
+
+    def request_stop(*_):
+        nonlocal stopping
+        stopping = True
+
+    # Finish dispatching a request before closing the socket and releasing the data lock.
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
     with ExitStack() as stack:
         if args.multi_user:
             from . import file_lock
@@ -192,10 +199,9 @@ def main():
             print(redact(f'BikeCraft · {access.origin} · utente: bikecraft', [access.password]), flush=True)
             print(redact(f'Password nel file {args.password_file} (non viene stampata nei log).',
                          [access.password]), flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+        server.timeout = 0.5
+        while not stopping:
+            server.handle_request()
     return 0
 
 
