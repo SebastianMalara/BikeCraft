@@ -8,6 +8,7 @@ const productName = row => [row.brand, row.model ?? row.name, row.variant || row
 const toothList = rows => rows.map(row => row.teeth).join(" / ");
 const productLine = row => row?.drivetrain?.product_line;
 const partNumber = row => row?.sku ?? row?.model ?? row?.id;
+const beltLine = line => line?.startsWith("CDX:") ? "CDX" : line;
 const isClassified = row => /classified|powershift/i.test([row.brand, row.drivetrain?.family,
   row.interfaces?.drive_system, row.interfaces?.driver_interface, row.interfaces?.freehub].join(" "));
 
@@ -82,8 +83,10 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
   };
   const branch = () => draft.configs.get(draft.type);
   const singleFront = () => draft.type !== "derailleur";
-  const singleRear = () => singleFront() && draft.type !== "powershift";
   const recordById = id => records.find(row => row.id === id);
+  const selectedProduct = () => recordById(branch()?.product);
+  const singleRear = () => singleFront() && (draft.type !== "powershift" ||
+    selectedProduct()?.drivetrain?.fit?.single_sprocket_pair === true);
   const typeOf = drive => driveType(drive, recordById(stageId(drive)));
   const products = type => records.filter(row => row.kind === "internal_drive" &&
     driveType({catalog:{internal_drive:{id:row.id}}}, row) === type);
@@ -136,7 +139,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const front = slot === "crankset";
     const choices = catalog.choices(slot).filter(row => {
       const classified = isClassified(recordById(row.id) ?? row);
-      if (draft.type === "powershift" && !front) return classified;
+      if (draft.type === "powershift" && !front) return !single && classified;
       if (classified) return false;
       const teeth = row.parameters[front ? "chainring_teeth" : "cassette_teeth"];
       return draft.type !== "belt" && (!single || (front && teeth?.length === 1));
@@ -145,7 +148,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const names = new Map(choices.map((row, i) => [String(i), row]));
     const desired = config[slot];
     const value = [...names.entries()].find(([, row]) => row.id === desired?.id && row.variant === desired.variant)?.[0];
-    const requiresCassette = !front && draft.type === "powershift";
+    const requiresCassette = !front && draft.type === "powershift" && !single;
     const picker = names.size ? options(slot + "Choice", "catalogPreset.title", [...names].map(([id, row]) =>
       ({id, name:productName(row)})), requiresCassette ? "catalogPreset.choose" : "driveWizard.manual", selected => {
       config[slot] = names.get(selected);
@@ -160,9 +163,12 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const beltProduct = front ? config.beltFront : config.beltRear;
     const input = field(key, draft.type === "belt" ? (front ? "driveWizard.beltFront" : "driveWizard.beltRear")
       : front ? "drive.chainrings" : single ? "driveWizard.rearCog" : "drive.cassette");
+    const integratedRing = front && draft.type === "schlumpf"
+      ? selectedProduct()?.drivetrain?.fit?.chainring_teeth : undefined;
+    if (integratedRing) config[key] = String(integratedRing);
     input.value = config[key];
     input.required = true;
-    input.readOnly = Boolean(desired?.parameters[toothKey] || beltProduct);
+    input.readOnly = Boolean(desired?.parameters[toothKey] || beltProduct || integratedRing);
     input.addEventListener("input", () => { input.setCustomValidity(""); config[key] = input.value; });
     if (front) {
       const length = field("length", "drive.crank_length_mm");
@@ -176,19 +182,26 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     }
   }
 
+  function observation(store, key, copy, values) {
+    const node = options(key, copy, values, "driveWizard.unknown", value => {
+      if (value) store[key] = value;
+      else delete store[key];
+    });
+    node.value = store[key] ?? "";
+  }
+
   function beltSprocket(front, teethKey) {
     const config = branch();
     const key = front ? "beltFront" : "beltRear";
     const rows = records.filter(row => row.kind === "belt_sprocket" &&
       [front ? "front" : "rear", "both", undefined].includes(row.interfaces?.position) &&
-      (front || !config.beltFront || productLine(config.beltFront) === productLine(row)) &&
-      Number.isInteger(row.drivetrain?.sprocket_teeth ?? Number(row.interfaces?.teeth)));
+      Number.isInteger(row.drivetrain?.teeth));
     if (!rows.length) return;
     const node = options(key + "Choice", "catalogPreset.title", rows.map(row => ({id:row.id, name:productName(row)})),
       "driveWizard.manual", value => {
         config[key] = recordById(value);
-        if (config[key]) config[teethKey] = String(config[key].drivetrain?.sprocket_teeth ?? config[key].interfaces.teeth);
-        if (front) config.beltRear = config.belt = undefined;
+        if (config[key]) config[teethKey] = String(config[key].drivetrain.teeth);
+        config.belt = undefined;
         render(false);
         fields.querySelector(`[data-drive-wizard="${key}Choice"]`)?.focus();
       });
@@ -201,6 +214,10 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const picker = options("product", "catalogPreset.model", rows.map(row => ({id:row.id, name:productName(row)})),
       "catalogPreset.choose", () => {
         branch().internalGear = undefined;
+        if (type === "powershift" && singleRear()) {
+          branch().cassette = undefined;
+          branch().rearTeeth = branch().rearTeeth.split(/[/,]/)[0].trim();
+        }
         render(false);
         fields.querySelector('[data-drive-wizard="product"]')?.focus();
       });
@@ -246,13 +263,12 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
         gearbox_mount:specs.fit?.gearbox_mount, rear_dropout:specs.fit?.rear_dropout,
         rear_axle:specs.fit?.rear_axle, rear_torque_reaction:specs.fit?.rear_torque_reaction,
         bb_shell_standard:specs.fit?.bb_shell_standard, bb_mount_mode:specs.fit?.bb_mount_modes,
+        rear_sprocket_interface:draft.type === "powershift" && singleRear() ? ["9_spline"] : null,
       })) {
         if (!values?.length) continue;
-        const control = options(key, "driveWizard." + key, [...values, "none"].map(id =>
-          ({id, name:id === "none" ? text("driveWizard.none") : id})), "driveWizard.unknown", value => {
-            config.frameFit[key] = value;
-          });
-        control.value = config.frameFit[key] ?? "";
+        observation(config.frameFit, key,
+          key === "rear_sprocket_interface" ? "driveWizard.rearCog" : "driveWizard." + key,
+          [...values, "none"].map(id => ({id, name:id === "none" ? text("driveWizard.none") : id})));
       }
       if (draft.type === "internal") {
         for (const key of ["frontLine", "rearLine"]) {
@@ -275,11 +291,17 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     const config = branch();
     const line = productLine(config.beltFront) ?? productLine(config.beltRear) ?? config.gates?.product_line;
     if (!line) return;
-    const candidates = records.filter(row => row.kind === "belt" && productLine(row) === line && partNumber(row));
+    const candidates = records.filter(row => row.kind === "belt" && productLine(row) === beltLine(line) && partNumber(row));
     if (candidates.length) {
       const node = options("beltChoice", "driveWizard.beltProduct", candidates.map(row => ({id:row.id, name:productName(row)})),
         "driveWizard.unknown", id => { config.belt = recordById(id); });
       node.value = config.belt?.id ?? "";
+    }
+    config.gates ??= {};
+    for (const [key, row] of [["front_mount", config.beltFront], ["rear_mount", config.beltRear]]) {
+      const mount = row?.interfaces?.mount;
+      if (mount) observation(config.gates, key, key === "front_mount" ? "driveWizard.beltFront" : "driveWizard.beltRear",
+        [{id:mount, name:mount}]);
     }
     for (const [key, values] of [
       ["frame_opening", ["none", "frame_split", "splittable_stay", "elevated_chainstay"]],
@@ -340,7 +362,8 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       frameFit:same ? {...catalogBinding.frame_fit} : {},
     };
     if (same) Object.assign(config, {
-      crankset:source.component_presets?.crankset, cassette:source.component_presets?.cassette,
+      crankset:source.component_presets?.crankset,
+      cassette:source.component_presets?.cassette ?? catalog.choices("cassette").find(row => row.id === catalogBinding.cassette_id),
       product:stageId(drive), internalGear:String(catalogBinding.internal_drive?.gear_index ?? 0),
       front_derailleur:catalogBinding.front_derailleur_id, rear_derailleur:catalogBinding.rear_derailleur_id,
       front_derailleur_mount:catalogBinding.front_derailleur_mount,
@@ -389,9 +412,13 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     }
     if (type === "belt") {
       const line = productLine(config.beltFront) ?? productLine(config.beltRear);
-      if (line) changes.sizing.gates = {...config.gates, product_line:line,
-        belt_part_number:partNumber(config.belt), front_sprocket_part_number:partNumber(config.beltFront),
-        rear_sprocket_part_number:partNumber(config.beltRear)};
+      if (line) {
+        changes.sizing.belt_pitch_mm = config.beltFront?.drivetrain?.belt_pitch_mm ??
+          config.beltRear?.drivetrain?.belt_pitch_mm ?? Number(config.pitch);
+        changes.sizing.gates = {...config.gates, product_line:line,
+          belt_part_number:partNumber(config.belt), front_sprocket_part_number:partNumber(config.beltFront),
+          rear_sprocket_part_number:partNumber(config.beltRear)};
+      }
       else if (changes.sizing.gates) delete changes.sizing.gates;
     }
     if (["internal", "powershift", "schlumpf"].includes(type)) {
@@ -399,7 +426,10 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       changes.catalog = {...(same && drive.catalog), internal_drive:{id:config.product,
         ...(gears?.length && {gear_index:Number(config.internalGear ?? 0)})},
         frame_fit:{drive_line:"chain", ...Object.fromEntries(Object.entries(config.frameFit).filter(([, value]) => value !== ""))}};
-      if (type === "powershift") changes.catalog.cassette_id = config.cassette.id;
+      if (type === "powershift") {
+        if (singleRear()) delete changes.catalog.cassette_id;
+        else changes.catalog.cassette_id = config.cassette.id;
+      }
     }
     const previous = source.drivetrain && snapshot(source);
     if (!same) doc = replaceBindings(doc, {});
@@ -483,7 +513,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       }
       return false;
     }
-    say(reports.length && reports.every(report => report.status === "compatible")
+    say(reports.length && reports.every(report => ["compatible", "verified"].includes(report.status))
       ? "driveWizard.compatible" : "driveWizard.fitUnknown");
     return true;
   }
@@ -529,7 +559,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
         if (!product.disabled) product.focus();
         return;
       }
-      if (!front && draft.type === "powershift" && !config.cassette) {
+      if (!front && draft.type === "powershift" && !singleRear() && !config.cassette) {
         say("driveWizard.chooseProduct");
         fields.querySelector('[data-drive-wizard="cassetteChoice"]')?.focus();
         return;
