@@ -45,6 +45,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
   let current;
   let currentDocument;
+  let currentGear;
   let ready = false;
   let busy = false;
   let gesture;
@@ -427,10 +428,10 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     restoreFocus();
     const ring = current.chainrings[current.selected_chainring];
     const cog = current.cassette[current.selected_cog];
-    ratio.hidden = cleared.chainrings || cleared.cassette || !ring || !cog;
+    ratio.hidden = cleared.chainrings || cleared.cassette || !ring || !cog || currentGear === null;
     if (!ratio.hidden) {
       bindMessage(ratio, "quickDrive.ratio", () => ({
-        front: ring.teeth, rear: cog.teeth, ratio: decimal(ring.teeth / cog.teeth, 2),
+        front: ring.teeth, rear: cog.teeth, ratio: decimal(currentGear?.ratio ?? ring.teeth / cog.teeth, 2),
       }));
     }
     root.toggleAttribute("aria-busy", busy);
@@ -657,7 +658,8 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
   return {
     rememberFocus,
-    render(next) {
+    render(next, gear) {
+      currentGear = gear;
       if (next !== currentDocument) {
         if (!busy) {
           // Undo/redo from the keyboard replaces the chips: keep the focus on the same part.

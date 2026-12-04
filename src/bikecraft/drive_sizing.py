@@ -163,14 +163,14 @@ def resolve_sizing(spec, frame, rear_axle):
             "candidates": candidates}
 
 
-def _gates_application(config, rear_teeth):
+def _gates_application(config, rear_teeth, uses_cdn_sprocket):
     app, line = config.application, config.product_line
     pedal = ("urban", "commuter", "single_speed", "igh", "hub_motor_ebike")
     if app is None:
         return None
     if app in ("gravel", "tandem", "cargo"):
         return None  # The exact Gates application category is required.
-    if line in ("CDN", "ST"):
+    if line in ("CDN", "ST") or uses_cdn_sprocket:
         return app in pedal and rear_teeth >= 22
     if line == "CDC":
         if rear_teeth < 20:
@@ -223,6 +223,7 @@ def _resolve_gates(config, frame, base):
              and (config.belt_part_number is None or config.belt_part_number == row["sku"])]
     check("belt", bool(belts), "Belt part number must belong to the selected line.")
     selected = {}
+    uses_cdn_sprocket = False
     for position, sku, observed, teeth in (
         ("front", config.front_sprocket_part_number, config.front_mount, f),
         ("rear", config.rear_sprocket_part_number, config.rear_mount, r),
@@ -233,6 +234,7 @@ def _resolve_gates(config, frame, base):
         if row:
             selected[position] = row["id"]
             metadata = row["drivetrain"]
+            uses_cdn_sprocket |= metadata["product_line"] == "CDN"
             published_width = row.get("dimensions_mm", {}).get("bb_width")
             if (metadata["product_line"] not in supported_lines or metadata["tracking_profile"] != profile
                     or metadata["teeth"] != teeth or (published_width is not None and frame.bb_width != published_width)):
@@ -247,7 +249,7 @@ def _resolve_gates(config, frame, base):
     check("frame_opening", True if opening in ("frame_split", "splittable_stay") else False if opening == "none" else None,
           "The continuous belt requires a confirmed opening in the rear triangle.")
     check("beltline", abs(offset) <= 1e-6, "Modeled front and rear beltlines must be coplanar.")
-    check("application", _gates_application(config, r), "Check the selected product line against Gates application limits.")
+    check("application", _gates_application(config, r, uses_cdn_sprocket), "Check the selected product line against Gates application limits.")
 
     mechanism = config.tensioner_kind
     if mechanism is None and travel["kind"] == "slider":

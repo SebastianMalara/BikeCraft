@@ -546,12 +546,23 @@ fn evaluate_hub_fit(
     let req_dropouts = str_list(&fit["rear_dropout"]);
     let req_axles = str_list(&fit["rear_axle"]);
     if req_axle.is_some() || !req_dropouts.is_empty() || !req_axles.is_empty() {
-        let obs_axle = frame_fit
-            .and_then(|f| f.rear_axle_diameter_mm)
-            .or_else(|| ctx.and_then(|c| c.rear_axle_diameter_mm));
+        let frame_axle = frame_fit.and_then(|f| f.rear_axle_diameter_mm);
+        let wheel_axle = ctx.and_then(|c| c.rear_axle_diameter_mm);
+        let obs_axle = frame_axle.or(wheel_axle);
         let obs_dropout = frame_fit.and_then(|f| f.rear_dropout.as_deref());
         let obs_rear_axle = frame_fit.and_then(|f| f.rear_axle.as_deref());
-        if let (Some(req), Some(obs)) = (req_axle, obs_axle) {
+        if frame_axle
+            .zip(wheel_axle)
+            .is_some_and(|(frame, wheel)| (frame - wheel).abs() > 1e-6)
+        {
+            checks.insert(
+                "axle_interface".into(),
+                check_entry(
+                    "incompatible",
+                    "Declared frame and modeled rear wheel axle diameters disagree.",
+                ),
+            );
+        } else if let (Some(req), Some(obs)) = (req_axle, obs_axle) {
             if (obs - req).abs() > 1e-6 {
                 checks.insert(
                     "axle_interface".into(),
@@ -776,8 +787,7 @@ fn evaluate_hub_fit(
         }
     } else if let Some(max_cass) = fit["max_cassette_teeth"].as_u64() {
         let max_ebike = fit["max_cassette_teeth_ebike"].as_u64();
-        if ebike == Some(true) && max_ebike.is_some() {
-            let lim = max_ebike.unwrap();
+        if let (Some(true), Some(lim)) = (ebike, max_ebike) {
             if max_cog > lim {
                 checks.insert(
                     "cassette_range_and_ebike".into(),
@@ -840,7 +850,15 @@ fn evaluate_hub_fit(
             ),
         );
     }
-    if ebike.is_none() && ebike_supported == Some(false) {
+    if ebike == Some(true) && ebike_supported.is_none() {
+        checks.insert(
+            "ebike_application".into(),
+            check_entry(
+                "unknown",
+                "Electric compatibility is unconfirmed for this hub variant.",
+            ),
+        );
+    } else if ebike.is_none() && ebike_supported == Some(false) {
         checks.insert(
             "ebike_application".into(),
             check_entry(

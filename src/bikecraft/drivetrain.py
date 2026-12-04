@@ -144,11 +144,14 @@ def _evaluate_hub_fit(spec, record, cassette_record, frame_fit, context):
     req_dropouts = fit.get('rear_dropout') or []
     req_axles = fit.get('rear_axle') or []
     if req_axle is not None or req_dropouts or req_axles:
-        obs_axle = (frame_fit.rear_axle_diameter_mm if frame_fit and frame_fit.rear_axle_diameter_mm is not None
-                    else ctx.get('rear_axle_diameter_mm'))
+        frame_axle = frame_fit.rear_axle_diameter_mm if frame_fit else None
+        wheel_axle = ctx.get('rear_axle_diameter_mm')
+        obs_axle = frame_axle if frame_axle is not None else wheel_axle
         obs_dropout = frame_fit.rear_dropout if frame_fit else None
         obs_rear_axle = frame_fit.rear_axle if frame_fit else None
-        if req_axle is not None and obs_axle is not None and abs(obs_axle - req_axle) > 1e-6:
+        if frame_axle is not None and wheel_axle is not None and abs(frame_axle - wheel_axle) > 1e-6:
+            checks['axle_interface'] = {'status': 'incompatible', 'reason': 'Declared frame and modeled rear wheel axle diameters disagree.'}
+        elif req_axle is not None and obs_axle is not None and abs(obs_axle - req_axle) > 1e-6:
             checks['axle_interface'] = {'status': 'incompatible', 'reason': f'Rear axle diameter {obs_axle:.1f} mm does not match required {req_axle:.1f} mm.'}
         elif req_dropouts and obs_dropout is not None and obs_dropout not in req_dropouts:
             checks['axle_interface'] = {'status': 'incompatible', 'reason': f"Rear dropout '{obs_dropout}' is incompatible; requires {', '.join(req_dropouts)}."}
@@ -227,7 +230,9 @@ def _evaluate_hub_fit(spec, record, cassette_record, frame_fit, context):
         torque = frame_fit.motor_torque_nm if frame_fit else None
         status = 'unknown' if torque is None else 'compatible' if torque <= motor_limit else 'incompatible'
         checks['motor_torque'] = {'status': status, 'reason': f'Mid-drive motor torque limit is {motor_limit:g} Nm.'}
-    if ebike is None and ebike_supported is False:
+    if ebike is True and ebike_supported is None:
+        checks['ebike_application'] = {'status': 'unknown', 'reason': 'Electric compatibility is unconfirmed for this hub variant.'}
+    elif ebike is None and ebike_supported is False:
         checks['ebike_application'] = {'status': 'unknown', 'reason': 'Specify whether the frame is for an electric bicycle.'}
 
     if fit.get('brake_compatibility') == 'disc_only':

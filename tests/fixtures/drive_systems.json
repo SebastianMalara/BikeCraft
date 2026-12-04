@@ -654,11 +654,11 @@
           "mode": "belt",
           "gates": {
             "product_line": "CDN",
-            "belt_part_number": "11M-115T-12CTS CDN BLACK",
+            "belt_part_number": "11M-115T-12CT CDN BLACK",
             "front_sprocket_part_number": "CT11465CN",
-            "rear_sprocket_part_number": "CT1122SMN",
+            "rear_sprocket_part_number": "NA1122XUSE",
             "front_mount": "5_bolt_130_bcd",
-            "rear_mount": "9_spline",
+            "rear_mount": "shimano_surefit_3_lobe",
             "application": "urban",
             "frame_opening": "splittable_stay",
             "tensioner_kind": "eccentric_bb",
@@ -699,7 +699,7 @@
           "mode": "belt",
           "gates": {
             "product_line": "CDC",
-            "belt_part_number": "11M-115T-12CTS CDC BLACK",
+            "belt_part_number": "11M-115T-12CT CDC BLACK",
             "front_sprocket_part_number": "CF11465AT-D",
             "rear_sprocket_part_number": "CT1122SVN",
             "front_mount": "5_bolt_130_bcd",

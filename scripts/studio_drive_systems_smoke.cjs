@@ -34,6 +34,10 @@ async function exercise(browser, width, height, scenarios) {
   await fs.mkdir(folder, { recursive: true });
   const shot = name => page.screenshot({ path: path.join(folder, name + ".png") });
   const ready = () => page.locator("#save:not([disabled])").waitFor();
+  const openDetails = async id => {
+    const details = page.locator(id);
+    if (!await details.evaluate(element => element.open)) await details.locator(":scope > summary").press("Enter");
+  };
   const open = async file => {
     const revision = await page.evaluate(() => window.driveRevision);
     await page.locator("#file").setInputFiles(file);
@@ -70,21 +74,36 @@ async function exercise(browser, width, height, scenarios) {
       assert.equal(await submit("project.geometry", scenario.edits), true, scenario.name);
       await checkResult(page, scenario);
       await shot(prefix + "-applied");
-      if (scenario.name === "gates-cdx") {
-        await page.locator("#panel-drivetrain > summary").press("Enter");
+      if (drive.catalog || scenario.name === "gates-cdx") {
+        await openDetails("#panel-drivetrain");
         await shot(prefix + "-drivetrain");
-        await page.locator("#drive-grid > summary").press("Enter");
+        await openDetails("#drive-grid");
         await shot(prefix + "-rings");
-        await page.locator("[data-drive-more]").press("Enter");
-        await shot(prefix + "-advanced");
-        await page.locator("#drive-sizing > summary").press("Enter");
-        await page.locator("#drive-sizing-result").scrollIntoViewIfNeeded();
-        assert.match(await page.locator("#drive-sizing-result").textContent(), /Gates CDX/);
-        assert.match(await page.locator("#drive-sizing-candidates").textContent(), /11M-115T-12CTS BLUE/);
-        await shot(prefix + "-candidate");
+        if (drive.catalog) {
+          await page.locator("[data-drive-ratio]").waitFor();
+          const ratio = await page.evaluate(() => window.drivePreview.drivetrain.metrics.selected.ratio);
+          assert.ok((await page.locator("[data-drive-ratio]").textContent()).endsWith(ratio.toFixed(2)));
+          await page.locator("[data-drive-more]").press("Enter");
+          await shot(prefix + "-advanced");
+          assert.equal((await page.locator("#drivetrain-ratio").textContent()).trim(), ratio.toFixed(2));
+          await openDetails("#drivetrain-gears");
+          await page.locator("#drivetrain-gears td[data-selected]").scrollIntoViewIfNeeded();
+          assert.ok((await page.locator("#drivetrain-gears td[data-selected]").textContent()).startsWith(ratio.toFixed(2)));
+          await shot(prefix + "-gear-table");
+        } else {
+          await page.locator("[data-drive-more]").press("Enter");
+          await shot(prefix + "-advanced");
+          await openDetails("#drive-sizing");
+          await page.locator("#drive-sizing-result").scrollIntoViewIfNeeded();
+          assert.match(await page.locator("#drive-sizing-result").textContent(), /Gates CDX/);
+          assert.match(await page.locator("#drive-sizing-candidates").textContent(), /11M-115T-12CTS BLUE/);
+          await shot(prefix + "-candidate");
+        }
+        await page.locator("#panel-drivetrain > summary").press("Enter");
+        await shot(prefix + "-closed");
       }
       const download = page.waitForEvent("download");
-      await page.locator("#save").click();
+      await page.locator("#save").press("Enter");
       const saved = path.join(folder, prefix + ".json");
       await (await download).saveAs(saved);
       await shot(prefix + "-saved");
@@ -107,7 +126,7 @@ async function main() {
   const browser = await chromium.launch();
   const selected = cases.filter(scenario => [
     "powershift-1", "schlumpf-mountain-drive-arm-130-1", "gates-cdx",
-    "gates-cdx-no-opening", "gates-cdx-missing-travel",
+    "gates-cdx-no-opening", "gates-cdx-missing-travel", "gates-cdn", "gates-cdc",
   ].includes(scenario.name));
   try {
     for (const [width, height] of [[1366, 768], [844, 390], [390, 844]]) {

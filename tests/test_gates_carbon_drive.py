@@ -14,8 +14,8 @@ from bikecraft.server import catalog_search
 
 PRODUCTS = [
     ("CDX", "11M-115T-12CTS BLUE", "CT11465AA", "CT1122SMN"),
-    ("CDN", "11M-115T-12CTS CDN BLACK", "CT11465CN", "CT1122SMN"),
-    ("CDC", "11M-115T-12CTS CDC BLACK", "CF11465AT-D", "CT1122SVN"),
+    ("CDN", "11M-115T-12CT CDN BLACK", "CT11465CN", "NA1122XUSE"),
+    ("CDC", "11M-115T-12CT CDC BLACK", "CF11465AT-D", "CT1122SVN"),
     ("ST", "11M-115T-12 SIDETRACK BLACK", "FC S050 JIS 170BM 46T", "ST1122SSE"),
     ("CDX:BLACK", "11M-115T-12CTS BLUE", "CT11465AA", "CT1122RSSBS"),
     ("CDX:EXP", "11M-115T-12CTS BLUE", "CT1146MBA-5.8", "CT1122SMN"),
@@ -55,7 +55,7 @@ def _tested_sizing(doc):
 @pytest.mark.parametrize("line, belt, front, rear", PRODUCTS)
 def test_verified_products(line, belt, front, rear):
     front_mount = {"ST": "jis_square_taper", "CDX:EXP": "gates_s550"}.get(line, "5_bolt_130_bcd")
-    rear_mount = "rohloff_splined" if line == "CDX:BLACK" else "9_spline"
+    rear_mount = {"CDX:BLACK": "rohloff_splined", "CDN": "shimano_surefit_3_lobe"}.get(line, "9_spline")
     doc = project({**DEFAULT_GATES, "product_line": line, "belt_part_number": belt,
                    "front_sprocket_part_number": front, "rear_sprocket_part_number": rear,
                    "front_mount": front_mount, "rear_mount": rear_mount})
@@ -80,8 +80,9 @@ def test_verified_products(line, belt, front, rear):
     ({"rear_sprocket_part_number": "ST1122SSE"}, 0, 445, "rear_sprocket", "incompatible"),
     ({"rear_sprocket_part_number": "CT1124SMN"}, 0, 445, "rear_sprocket", "incompatible"),
     ({"rear_mount": "pinion"}, 0, 445, "rear_sprocket", "incompatible"),
-    ({"belt_part_number": "11M-115T-12CTS CDN BLACK"}, 0, 445, "belt", "incompatible"),
-    ({"product_line": "CDC", "belt_part_number": "11M-115T-12CTS CDC BLACK",
+    ({"front_sprocket_part_number": "CT11465CN", "application": "mtb"}, 0, 445, "application", "incompatible"),
+    ({"belt_part_number": "11M-115T-12CT CDN BLACK"}, 0, 445, "belt", "incompatible"),
+    ({"product_line": "CDC", "belt_part_number": "11M-115T-12CT CDC BLACK",
       "front_sprocket_part_number": "CF11465AT-D", "rear_sprocket_part_number": "CT1122SVN",
       "application": "mid_motor_ebike", "motor_torque_nm": 76}, 0, 445, "application", "incompatible"),
 ])

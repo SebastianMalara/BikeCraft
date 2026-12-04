@@ -347,7 +347,11 @@ pub(super) fn resolve(
     base
 }
 
-fn gates_application(config: &GatesBeltConfig, rear_teeth: u64) -> Option<bool> {
+fn gates_application(
+    config: &GatesBeltConfig,
+    rear_teeth: u64,
+    uses_cdn_sprocket: bool,
+) -> Option<bool> {
     let app = config.application.as_deref()?;
     let pedal = matches!(
         app,
@@ -355,6 +359,9 @@ fn gates_application(config: &GatesBeltConfig, rear_teeth: u64) -> Option<bool> 
     );
     if matches!(app, "gravel" | "tandem" | "cargo") {
         return None;
+    }
+    if uses_cdn_sprocket {
+        return Some(pedal && rear_teeth >= 22);
     }
     match config.product_line.as_str() {
         "CDN" | "ST" => Some(pedal && rear_teeth >= 22),
@@ -432,6 +439,7 @@ fn resolve_gates(
         "Belt part number must belong to the selected line.",
     );
     let mut selected = serde_json::Map::new();
+    let mut uses_cdn_sprocket = false;
     for (position, sku, observed, teeth) in [
         (
             "front",
@@ -456,6 +464,7 @@ fn resolve_gates(
         let passed = if let Some(row) = row {
             selected.insert(position.into(), row["id"].clone());
             let metadata = &row["drivetrain"];
+            uses_cdn_sprocket |= metadata["product_line"] == "CDN";
             if !metadata["product_line"].as_str().is_some_and(allowed_line)
                 || metadata["tracking_profile"] != profile
                 || metadata["teeth"] != teeth
@@ -495,7 +504,7 @@ fn resolve_gates(
     );
     check(
         "application",
-        gates_application(config, r),
+        gates_application(config, r, uses_cdn_sprocket),
         "Check the selected product line against Gates application limits.",
     );
 

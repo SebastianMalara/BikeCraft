@@ -70,8 +70,10 @@ has a published `sku`, a `drivetrain.product_line`, `tracking_profile`,
 pitch and tooth count, with sprocket side and mounting interface under
 `interfaces`. CDX:BLACK, CDX:EXP and CDX:SL are sprocket lines using CDX
 belts. The catalog also includes SideTrack, which cannot use CenterTrack parts.
-The documented CDX rear option for CDN uses the CenterTrack compatibility
-published by Gates and remains subject to CDN application limits.
+The Gates MY27 components module identifies CDN rear sprockets for three-lobe,
+nine-spline/ISO six-bolt hybrid, and threaded freewheel interfaces. The
+CDX/CDN pairings remain subject to CDN application limits whenever a CDN
+belt or sprocket is selected.
 
 Save the selection under `drivetrain.sizing` with `mode: "belt"` and
 `gates.product_line`. Supply `belt_part_number` to limit the result to one
@@ -92,8 +94,7 @@ Gates's 10 mm of installation slack and 2 mm of tensioning travel.
 tension, clearance and runout still require checking on the actual frame.
 Without `sizing.gates`, use the generic sizing inputs and results.
 
-The 2023 Gates price list misaligns several CDC belt description and length
-rows. The catalog uses the tooth counts printed in the belt identifiers and
-the separately listed pitch-length entries for those counts. The 128T CDX
-length follows the 2021 technical manual. An OEM part number for the
-next-generation CDN rear sprocket remains unpublished in the reviewed tables.
+The MY27 components module supplies the CDN and CDC belt descriptions and
+confirms sizes through 143T. CDX sizes and lengths agree with the MY27 module.
+The 2023 price sheet supplies the blue jacket descriptions for those CDX rows.
+At 128T the pitch length follows the technical manual and MY27 module.

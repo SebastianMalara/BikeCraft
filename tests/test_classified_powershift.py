@@ -251,3 +251,27 @@ def test_powershift_validation_errors():
     with pytest.raises((NativeCoreError, ValueError), match="out of range"):
         doc = _powershift_doc(gear_index=2)
         resolve_assembly(doc)
+
+
+def test_axle_diameter_and_dropout_are_checked_independently():
+    fit = {"rear_dropout": "closed_thru", "rear_axle": "thru_bolt",
+           "rear_torque_reaction": "classified_flat_mount", "ebike": False}
+    for overrides, diameter in (
+        ({"rear_dropout": "open"}, 12),
+        ({}, 10),
+        ({"rear_axle_diameter_mm": 12}, 10),
+    ):
+        doc = _powershift_doc(frame_fit={**fit, **overrides}, rear_axle_d=diameter,
+                              rear_brake={"mount_family": "flat_mount"})
+        result = resolve_assembly(doc)["drivetrain"]["catalog"]["internal_drive"]
+        assert result["checks"]["axle_interface"]["status"] == "incompatible"
+        assert result == py_resolve_assembly(doc)["drivetrain"]["catalog"]["internal_drive"]
+
+
+def test_t_type_12_speed_is_a_separately_sourced_variant():
+    records = {row["id"]: row for row in load_catalog()["components"]}
+    standard = records["classified-cassette-12s-10-40"]
+    t_type = records["classified-cassette-12s-10-40-t-type"]
+    assert t_type["drivetrain"]["cassette_teeth"] == standard["drivetrain"]["cassette_teeth"]
+    assert t_type["mass_g"] == 288 and standard["mass_g"] == 275
+    assert t_type["field_sources"]["variant"] == ["classified-cassette-features"]
