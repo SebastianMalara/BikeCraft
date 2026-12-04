@@ -22,6 +22,7 @@ async function changed(page, action) {
   } catch (error) {
     const state = await page.evaluate(() => ({status: document.querySelector('[data-drive-status]').textContent,
       error: document.querySelector('#drivetrain-error').textContent, app: document.querySelector('#status').textContent, busy: document.querySelector('#drive-grid').hasAttribute('aria-busy'),
+      wizard: document.querySelector('#drivetrain-wizard[open] [role=alert]')?.textContent,
       chips: [...document.querySelectorAll('.drive-chip')].map((node) => node.dataset.teeth)}));
     throw new Error(`Gesture produced no edit: ${JSON.stringify(state)}`, {cause: error});
   }
@@ -233,7 +234,7 @@ async function witness(page, mode) {
   await shot('add');
   const dialog = page.locator('#drivetrain-wizard');
   const next = dialog.locator('button[data-l10n="wizard.next"]');
-  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]');
+  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]:enabled');
   const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
   const advance = async name => { await next.press('Enter'); await shot(name); };
   const cancel = async () => { await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'}); };
