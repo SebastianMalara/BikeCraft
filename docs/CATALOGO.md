@@ -375,12 +375,27 @@ runs along the middle straight datum. The fit and conversion are specified in
 
 | Dedacciai code | PDF page | Published section applied in the model |
 | --- | ---: | --- |
-| MPO240C2024 | 11 | Oval 30 × 16 mm recorded. The configured round model section is retained. |
+| MPO240C2024 | 11 | Ø12.5 mm round tip widening linearly over 270 mm to a 30 × 16 mm oval, 30 mm in the side view (#166) |
 | MPV160B207 | 12 | Round Ø16 × 0.7 mm |
 | MPV160B206 | 13 | Round Ø16 × 0.7 mm |
-| MPO240C2022 | 14 | Oval 30 × 16 mm recorded. The configured round model section is retained. |
+| MPO240C2022 | 14 | Ø12.5 mm round tip widening linearly over 270 mm to a 30 × 16 mm oval, 30 mm in the side view (#166) |
 | MPV160B208 | 14 | Round Ø16 × 0.7 mm |
 | MPV190B6022 | 14 | Round Ø19 × 0.6 mm |
+
+The two oval rows record `oval_axes: "side_plan"` (the side view dimensions
+the 30 mm axis) and `taper_length_mm: 270`, both as drawn on pages 11 and 14.
+The four round rows print a Ø12.5 mm tip but no taper length, so their round
+section is applied without a taper. Butting is not modelled.
+
+Applying a Columbus row (#166) models its section the same way: the printed
+taper from the tip diameter, and the oval where one is printed. The tables
+print the round OD and the oval dimensions separately, without saying where
+the oval starts, how it is reached or how it is oriented. The model places the
+larger axis in the side view, reaches the oval linearly at the end of the
+printed taper and keeps it to the joint end, and the stay records these three
+properties in `section.assumed` (`orientation`, `transition`, `extent`). Studio
+lists them under Section shape. 13 Columbus rows carry all three; the 10 round
+rows with a printed taper declare none.
 
 All six have partial dimensions. The 557 and 554 mm pair spans are plan
 projections. They cannot establish either blank length or stock trim. The 2025

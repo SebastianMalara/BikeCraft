@@ -5989,6 +5989,8 @@
           30,
           16
         ],
+        "oval_axes": "side_plan",
+        "taper_length_mm": 270,
         "butt_wall_mm": 1.0,
         "butt_length_mm": 180,
         "pair_axis": {
@@ -6121,6 +6123,8 @@
           30,
           16
         ],
+        "oval_axes": "side_plan",
+        "taper_length_mm": 270,
         "butt_wall_mm": 1.0,
         "butt_length_mm": 180,
         "pair_axis": {

@@ -3,6 +3,7 @@ import {measureField} from "./diagram.js";
 
 import {populateBendFields} from "../rear-triangle.js";
 import {catalogStayControls} from "./catalog-stay.js";
+import {stayProfileControls} from "./stay-section.js";
 
 function bendControls(context, side, family) {
   const {content, rearTriangle, applyBends} = context;
@@ -410,12 +411,14 @@ export function prepareStayCard(context, family) {
     perSide.focus();
   });
   const catalog = catalogStayControls(context, side, family);
+  const profile = stayProfileControls(context, side, family);
   const bends = bendControls(context, side, family);
   const attachment = attachmentControls(context, side, family);
   return {
     update(result, reset) {
       bends.update(result, reset);
       catalog.update(result, reset);
+      profile.update(result, reset);
       attachment.update(result, reset);
       current = result;
       if (reset) {
@@ -429,13 +432,14 @@ export function prepareStayCard(context, family) {
     refreshLanguage() {
       if (clearance) rearTriangle.renderClearance(side.value, clearance);
     },
-    setReady(value) { ready = value; sync(); bends.setReady(value); catalog.setReady(value); attachment.setReady(value); },
+    setReady(value) { ready = value; sync(); bends.setReady(value); catalog.setReady(value); profile.setReady(value); attachment.setReady(value); },
     select(role) {
       if (role === family + "_left" || role === family + "_drive") side.value = role;
       if (clearance) rearTriangle.renderClearance(role, clearance);
       sync();
       bends.sync();
       catalog.sync();
+      profile.sync();
       attachment.sync();
       refreshDiagrams();
     },

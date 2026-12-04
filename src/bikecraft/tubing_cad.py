@@ -43,9 +43,9 @@ def _local_placement(station):
     return origin, local, axis, angle
 
 
-def loft_commands(role, tube):
+def loft_commands(role, tube, name=None):
     """Select only the annular profile: selecting both regions fills the bore."""
-    name = body_name(role)
+    name = name or body_name(role)
     sections = tube['sections']
     if len(sections) < 2:
         raise ValueError('Custom tube requires at least two resolved sections')

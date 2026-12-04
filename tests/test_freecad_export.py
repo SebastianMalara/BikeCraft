@@ -60,25 +60,49 @@ def _constant_fillet_frame():
     return document
 
 
-@pytest.mark.parametrize('scenario', ['taper','cut_extends_past_stock','ambiguous'])
-def test_freecad_rejects_unverified_curved_profile(scenario):
+def test_freecad_rejects_a_cut_past_the_stock():
     document = _constant_fillet_frame()
     stock = document['geometry']['tube_overrides']['top_tube']
-    if scenario == 'taper':
-        stock['stations'][1]['width_mm'] += 1
-    elif scenario == 'cut_extends_past_stock':
-        solved = run('frame.solve', {'document':document})
-        length = solved['tubing']['top_tube']['path']['length_mm']
-        # The geometry kernel can still render this sub-tolerance overrun,
-        # but the analytic sweep is inconclusive outside the exact stock.
-        stock['trim_start_mm'] = stock['stock_length_mm'] - length + 5e-9
-        result = run('frame.solve', {'document':document})['tubing']['top_tube']
-        assert result['continuous_envelope']['reason'] == 'cut_extends_past_stock'
-    else:
-        for station in stock['stations']:
-            station['height_mm'] = 26.0000001
-    with pytest.raises(ValueError, match='certified planar bends'):
+    solved = run('frame.solve', {'document':document})
+    length = solved['tubing']['top_tube']['path']['length_mm']
+    # The geometry kernel can still render this sub-tolerance overrun,
+    # but the analytic sweep is inconclusive outside the exact stock.
+    stock['trim_start_mm'] = stock['stock_length_mm'] - length + 5e-9
+    result = run('frame.solve', {'document':document})['tubing']['top_tube']
+    assert result['continuous_envelope']['reason'] == 'cut_extends_past_stock'
+    with pytest.raises(ValueError, match='separated planar sweep'):
         make_freecad_plan(document)
+
+
+def _curved_profile_cases():
+    taper = _constant_fillet_frame()
+    taper['geometry']['tube_overrides']['top_tube']['stations'][1]['width_mm'] += 1
+    near_round = _constant_fillet_frame()
+    for station in near_round['geometry']['tube_overrides']['top_tube']['stations']:
+        station['height_mm'] = 26.0000001
+    return {'taper': taper, 'near_round': near_round}
+
+
+@pytest.mark.parametrize('scenario', ['taper', 'near_round'])
+def test_freecad_lofts_curved_profiles_the_exact_sweeps_cannot_describe(scenario):
+    # #166: a taper along a bend, or an oval with no distinct major axis, is
+    # lofted through the resolved planes instead of being refused.
+    document = _curved_profile_cases()[scenario]
+    body = next(b for b in make_freecad_plan(document)['bodies'] if b['name'] == 'top_tube')
+    assert body['kind'] == 'section_loft'
+    tube = run('frame.solve', {'document':document})['tubing']['top_tube']
+    assert body['volume_mm3'] == tube['volume_mm3']
+    assert {piece['mode'] for piece in body['pieces']} <= {'ruled', 'revolve', 'smooth'}
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',
+                    reason='Requires a local FreeCAD Python runtime')
+@pytest.mark.parametrize('scenario', ['taper', 'near_round'])
+def test_freecad_builds_lofted_curved_profiles(tmp_path, scenario):
+    document = _curved_profile_cases()[scenario]
+    report = build_freecad(document, tmp_path / f'{scenario}.FCStd')
+    tube = run('frame.solve', {'document':document})['tubing']['top_tube']
+    assert report['bodies']['top_tube']['volume_mm3'] == pytest.approx(tube['volume_mm3'], rel=1e-3)
 
 
 @pytest.mark.asyncio
@@ -240,11 +264,15 @@ def test_freecad_existing_destination_is_preserved(tmp_path):
     assert path.read_bytes() == b'existing file'
 
 
-def test_freecad_custom_profile_rejects_an_oval_that_changes_major_axis():
+def test_freecad_custom_profile_lofts_an_oval_that_changes_major_axis():
     document = _custom_profile_frame()
     document['geometry']['tube_overrides']['top_tube']['stations'][-1]['height_mm'] = 44
-    with pytest.raises(ValueError, match='fixed major axis'):
-        make_freecad_plan(document)
+    body = next(b for b in make_freecad_plan(document)['bodies'] if b['name'] == 'top_tube')
+    assert body['kind'] == 'section_loft'
+    assert {piece['mode'] for piece in body['pieces']} == {'ruled'}
+    # Each plane keeps its own axes: the larger one switches between u and v.
+    outers = [plane['outer'][0] for plane in body['sections']]
+    assert any(e['a'] > e['b'] for e in outers) and any(e['a'] < e['b'] for e in outers)
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1',

@@ -204,7 +204,8 @@ field is equal except the transverse coordinate, which changes sign:
 `start_offset_mm[1]`, `end_offset_mm[1]` and every `bends[].offset_y_mm`.
 Diameter, wall, `start_host`, `start_at_seat_stay_joint`, `end_on_dropout`,
 `dropout_flange` (expressed inward/outward per side) and `catalog_tube`
-(whose fit already mirrors by side) are compared as they are. Numbers match
+(whose fit already mirrors by side) are compared as they are; a `section`
+mirrors with the opposite `clock_deg`. Numbers match
 within 1e-9 mm. The relation concerns the stay declarations; the two dropout
 reference planes stay separately declared, so mirrored stays on asymmetric
 dropouts remain the same shape at different positions.
@@ -224,10 +225,10 @@ side in the same revision:
 | --- | --- |
 | `set_per_side: true` | Sets the family flag. Geometry is unchanged. |
 | `set_per_side: false` | Copies the member stay, mirrored, onto the other side and removes the flag. |
-| `set_section` | `diameter_mm`, `wall_mm`. |
+| `set_section` | `diameter_mm`, `wall_mm`, and optionally `profile`: a stay section (see [Non-round stay sections](#non-round-stay-sections)), or `null` to return to round. |
 | `set_attachment` | `start_offset_mm` (BB or seat cluster) and `end_offset_mm` (dropout), in frame coordinates for the member side. |
 | `set_bends`, bend add and remove, bend drags | Bends (position, offsets, radius). |
-| `set_catalog`, `unlock_catalog` | A catalogue bent stay, or its unlocking, for one side or both. |
+| `set_catalog`, `unlock_catalog` | A catalogue bent stay, or its unlocking, for one side or both. With `published` (the catalogue record) the core applies the record's section. |
 | `set_catalog_fit` | `tip_cut_mm` and `plane_deg` of the catalogue stay. |
 
 An explicit `link_stays` boolean still overrides the derived linking for one
@@ -258,3 +259,52 @@ Verification: Rust `rear_triangle::tests` and `tube_bend::rear_tests`,
 real OCP STEP, WASM parity cases `asymmetric-stays-*`, and
 `scripts/studio_asymmetric_stays_smoke.cjs` on each edition at 1366 × 768 and
 390 × 844.
+
+## Non-round stay sections
+
+Issue #166. A stay without `section` keeps its round `diameter_mm` along the
+developed centreline. `section` declares an elliptic outer shape, dimensioned
+as a catalogue drawing prints it:
+
+- `stations`: one to eight `{from_tip_mm, side_mm, plan_mm}`, strictly
+  increasing from the uncut tip at the dropout end (0–2000 mm). `side_mm`
+  lies in the side view, normal to the centreline; `plan_mm` across it. Both
+  lie in (2, 80) mm and exceed twice the stay wall. Between stations the axes
+  vary linearly; beyond the first and last they are held.
+- `clock_deg` (±90°): rotation of the side axis about the centreline towards
+  the plan axis. The drive stay of a mirrored pair carries the opposite sign.
+- `source` and `assumed` (`orientation`, `transition`, `extent`): where the
+  section comes from and which of its properties the source does not publish.
+
+The wall is the stay's `wall_mm`. With a catalogue tube, stations are offset by
+its `tip_cut_mm`. The section frame at each plane is `u = unit(ref × t)` with
+`ref = y` (or `z` when `|t_y| ≥ 0.9`), `v = t × u`, then rotated by
+`clock_deg`; `u` carries `side_mm`. The resolved stay keeps its envelope
+(the largest axis) in `diameter_mm` and adds:
+
+- `sections[].section` on every drawing plane, with `width_mm` along `axis_u`
+  and `height_mm` along `axis_v`. The side, chain-plane and seat-plane views,
+  and the tyre, chainring, crank and brake clearances read these per-plane
+  axes; the seat-cluster clearance uses the envelope, which is conservative;
+- `section_profile`: the stations at their developed position, the start
+  (joint) and end (tip) sections, the envelope, the exact material volume
+  (Simpson on each interval between path joints and stations, exact for the
+  linear elliptic annulus of a centred section) and `loft`, a sparse set of
+  planes at the path joints, stations and every 5° of each arc (at most 150).
+
+**CAD.** SolidCraft lofts the stay through `loft` in pieces split at path
+joints and stations. OCP STEP and FreeCAD build a `section_loft` body: each
+plane has explicit outer and inner outlines in its own `(u, v)` (ellipse,
+line, arc or spline, seam at `+u`, counter-clockwise), and each piece is
+`ruled` (straight, exact), `revolve` (constant section on an arc, exact) or
+`smooth` (a varying section on an arc, a sampled approximation). The body
+declares the core volume and analytic bounds; both backends validate within
+1e-3 relative volume and 0.25 mm bounds, and the OCP plan validator checks an
+independent polygon estimate. The same body describes custom tube profiles the
+exact sweeps cannot (rectangular and teardrop sections, ovals whose larger axis
+changes, tapers along a bend) and round or oval bridges without a brake hole.
+
+**Limits.** Butting is not modelled. A miter at a profiled stay end requires a
+constant section along the terminal straight. The wall self-intersection
+witness is skipped for profiled stays. FreeCAD and OCP still refuse bridges
+with a brake hole and stays with a dropout flange.

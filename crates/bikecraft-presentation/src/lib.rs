@@ -586,15 +586,14 @@ fn rear_projection(
             "chain_stays"
         };
         let color = look.color(target, color);
-        let radius = n(&stay["diameter_mm"]) / 2.;
-        let normal_radius = stay["normal_diameter_mm"]
-            .as_f64()
-            .map_or(radius, |value| value / 2.);
         let rings: Vec<Vec<(f64, f64)>> = stay["sections"]
             .as_array()
             .unwrap()
             .iter()
             .map(|station| {
+                // Each plane carries its own oriented section (#166).
+                let (radius, normal_radius) =
+                    bikecraft_core::stay_section::semi_axes(stay, station);
                 let origin = p(&station["origin_mm"]);
                 let u = p(&station["axis_u"]);
                 let v = p(&station["axis_v"]);

@@ -153,6 +153,8 @@ class BentStay(StrictModel):
     butt_wall_mm: Positive | None = None
     butt_length_mm: Positive | None = None
     oval_mm: tuple[Positive, Positive] | None = None
+    # 'side_plan': the drawing prints the first oval dimension in the side view.
+    oval_axes: Literal['side_plan'] | None = None
     taper_length_mm: Positive | None = None
     tip_diameter_mm: Positive | None = None
     bends: list[CatalogStayBend] = Field(default_factory=list, max_length=3)

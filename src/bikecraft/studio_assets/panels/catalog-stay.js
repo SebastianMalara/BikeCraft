@@ -206,7 +206,9 @@ export function catalogStayControls(context, side, family) {
         {amount:mm(issue.amount_mm ?? 0), straight:mm(Math.max(issue.straight_mm ?? 0, 0)), zone:mm(issue.zone_mm ?? 0)});
       return item;
     }));
-    bindMessage(section, sourceAxes ? "rear.catalog.sectionNominal" : "rear.catalog.section",
+    // A published oval or taper is modelled (#166); its summary sits with the section shape controls.
+    bindMessage(section, stay.section_profile ? "rear.catalog.sectionProfile"
+      : sourceAxes ? "rear.catalog.sectionNominal" : "rear.catalog.section",
       {od:mm(stay.diameter_mm), wall:mm(stay.wall_mm)});
   }
 
@@ -222,7 +224,7 @@ export function catalogStayControls(context, side, family) {
     const tube = {code:row.code, source:`${row.source_id} p. ${row.bend_page}`, stock_length_mm:row.length_mm ?? null};
     if (row.pair_axis) tube.pair_axis = row.pair_axis;
     else tube.bends = row.bends.map(({from_tip_mm, radius_mm, angle_deg, turn, angle_label}) => ({from_tip_mm, radius_mm, angle_deg, turn, angle_label}));
-    await applyBends(member(), {set_catalog:{tube, diameter_mm:row.od_mm, wall_mm:row.wall_mm}}, fail, current.document);
+    await applyBends(member(), {set_catalog:{tube, diameter_mm:row.od_mm, wall_mm:row.wall_mm, published:row}}, fail, current.document);
   });
   update.addEventListener("click", async () => {
     const value = cut.valueAsNumber;

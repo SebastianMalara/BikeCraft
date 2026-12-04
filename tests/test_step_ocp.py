@@ -555,10 +555,11 @@ def test_refused_document_names_the_field_to_change_without_freecad():
     message = str(refused.value)
     assert 'geometry.chainstay_layout' in message and '"tubular"' in message
     assert 'FreeCAD' not in message
+    # #166: the tapered rectangular down tube is now lofted, not refused.
     advanced = json.loads((ROOT / 'examples/advanced-tubing.json').read_text())
-    with pytest.raises(UnsupportedStepData, match=r'tube_overrides\.down_tube') as refused:
-        step_ocp.plan_from_document(advanced)
-    assert 'FreeCAD' not in str(refused.value)
+    kinds = {body['name']: body['kind'] for body in step_ocp.plan_from_document(advanced)['bodies']}
+    assert kinds['down_tube'] == 'section_loft'
+
 
 
 def test_export_rejects_a_non_object_source(tmp_path):

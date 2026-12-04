@@ -107,20 +107,21 @@ fn row(
         return json!({"stay_id":name,"target_id":id,"target_kind":kind,"basis":basis,"pose":pose,"status":"unknown","lower_mm":null,"upper_mm":null,"witness_center_mm":null,"sample_max_interval_mm":null});
     };
     let sections = stay["sections"].as_array().unwrap();
-    let radial = stay["diameter_mm"].as_f64().unwrap() / 2.;
-    let normal = stay["normal_diameter_mm"]
-        .as_f64()
-        .map_or(radial, |value| value / 2.);
-    let radius = radial.max(normal);
-    let inner = radial.min(normal);
+    // Each plane bounds its own section (#166): the outer semi-axes there.
+    let axes: Vec<_> = sections
+        .iter()
+        .map(|section| crate::stay_section::semi_axes(stay, section))
+        .collect();
     let distances: Vec<_> = sections
         .iter()
-        .map(|section| distance(vec3(&section["origin_mm"]), target) - radius)
+        .zip(&axes)
+        .map(|(section, (a, b))| distance(vec3(&section["origin_mm"]), target) - a.max(*b))
         .collect();
     let best = distances.iter().copied().fold(f64::INFINITY, f64::min);
     // Keep the first tied witness on symmetric parts without changing the lower bound.
     let index = distances.iter().position(|&d| d <= best + 1e-8).unwrap();
-    let upper = distances[index] + (radius - inner);
+    let (a, b) = axes[index];
+    let upper = distances[index] + (a.max(b) - a.min(b));
     let gap = sections
         .windows(2)
         .map(|w| w[1]["s_mm"].as_f64().unwrap() - w[0]["s_mm"].as_f64().unwrap())
@@ -209,8 +210,6 @@ pub fn stay_brake(rear: &Value, brakes: Option<&Value>, roles: &[&str]) -> Value
         let Some(sections) = stay["sections"].as_array() else {
             continue;
         };
-        let radial = stay["diameter_mm"].as_f64().unwrap() / 2.;
-        let normal = stay["normal_diameter_mm"].as_f64().unwrap_or(2. * radial) / 2.;
         let mut lower = f64::INFINITY;
         let mut upper = f64::INFINITY;
         for target in brakes
@@ -238,6 +237,7 @@ pub fn stay_brake(rear: &Value, brakes: Option<&Value>, roles: &[&str]) -> Value
             );
             lower = lower.min(bound["lower_mm"].as_f64().unwrap());
             for station in sections {
+                let (radial, normal) = crate::stay_section::semi_axes(stay, station);
                 let origin = vec3(&station["origin_mm"]);
                 if distance(origin, target) - radial.max(normal) >= upper {
                     continue;

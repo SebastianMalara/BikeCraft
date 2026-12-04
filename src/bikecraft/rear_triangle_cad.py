@@ -96,6 +96,10 @@ def arc_path_commands(name, segment, line=None):
 
 def stay_commands(role, stay):
     name = 'rear_' + role
+    if stay.get('section_profile'):
+        # A non-round or tapered stay (#166): loft its resolved section planes.
+        from .tubing_cad import loft_commands
+        return loft_commands(role, stay['section_profile']['loft'], name=name)
     if 'normal_diameter_mm' in stay and stay['normal_diameter_mm'] != stay['diameter_mm']:
         return oval_bridge_commands(name, stay)
     commands = []
@@ -468,6 +472,11 @@ def clear_outside_span(stay, target, lo, hi):
 
 
 def miter_bounds(stay, cuts):
+    if stay.get('section_profile'):
+        # A profiled stay (#166) is checked against its uncut envelope only.
+        from .section_loft import profiled_stay_bounds
+        bounds = profiled_stay_bounds(stay)
+        return {**bounds, 'min_anchored': [False] * 3, 'max_anchored': [False] * 3}
     bounds = stay_bounds(stay)
     lo, hi = 0., stay['length_mm']
     for cut in cuts:
@@ -511,8 +520,13 @@ def expected_bodies(rear):
     for role, stay in {**rear['stays'], **rear.get('bridges', {})}.items():
         radius, wall = stay['diameter_mm']/2, stay['wall_mm']
         normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
-        expected = {'volume_mm3': math.pi*(radius*normal-(radius-wall)*(normal-wall))*stay['length_mm'],
-                    'bbox': stay_bounds(stay)}
+        if profile := stay.get('section_profile'):
+            from .section_loft import profiled_stay_bounds
+            expected = {'volume_mm3': profile['volume_mm3'], 'bbox': profiled_stay_bounds(stay),
+                        'section_profile': True}
+        else:
+            expected = {'volume_mm3': math.pi*(radius*normal-(radius-wall)*(normal-wall))*stay['length_mm'],
+                        'bbox': stay_bounds(stay)}
         if hole := stay.get('brake_hole'):
             removed = bridge_hole_volume(stay)
             edge = normal * math.sqrt(1 - (hole['diameter_mm'] / (2*radius))**2)

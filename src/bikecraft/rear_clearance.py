@@ -56,15 +56,16 @@ def _row(stay, stay_id, target_id, kind, target, basis, pose):
     if target is None:
         return {**base,'status':'unknown','lower_mm':None,'upper_mm':None,
                      'witness_center_mm':None,'sample_max_interval_mm':None}
+    from .stay_section import semi_axes
     samples = stay['sections']
-    radial = stay['diameter_mm']/2
-    normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
-    radius = max(radial, normal)
-    distances = [_distance(s['origin_mm'], target)-radius for s in samples]
+    # Each plane bounds its own section (#166).
+    axes = [semi_axes(stay, s) for s in samples]
+    distances = [_distance(s['origin_mm'], target)-max(a, b) for s, (a, b) in zip(samples, axes)]
     best = min(distances)
     index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
     interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
-    upper = distances[index] + (radius - min(radial, normal))
+    radial, normal = axes[index]
+    upper = distances[index] + (max(radial, normal) - min(radial, normal))
     lower = best-interval/2
     status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
     return {**base,'status':status,'lower_mm':lower,'upper_mm':upper,

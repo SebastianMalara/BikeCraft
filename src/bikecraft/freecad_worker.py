@@ -61,6 +61,61 @@ def _oval_loft(body):
     return outer.cut(inner).removeSplitter()
 
 
+def _outline_wire(plane, key):
+    origin, u, v, tangent = (V(*plane[k]) for k in ('origin_mm', 'axis_u', 'axis_v', 'tangent'))
+
+    def world(point):
+        return origin + u * point[0] + v * point[1]
+
+    edges = []
+    for edge in plane[key]:
+        if edge['kind'] == 'ellipse':
+            a, b = edge['a'], edge['b']
+            # Every outline starts at +u and runs towards +v, so lofts pair seams.
+            if abs(a - b) <= 1e-9:
+                curve, first = Part.Circle(origin, tangent, a), 0.
+                curve.XAxis = u
+            elif a > b:
+                curve, first = Part.Ellipse(origin + u * a, origin + v * b, origin), 0.
+            else:
+                curve, first = Part.Ellipse(origin + v * b, origin - u * a, origin), -math.pi / 2
+            edges.append(curve.toShape(first, first + 2 * math.pi))
+        elif edge['kind'] == 'line':
+            edges.append(Part.LineSegment(world(edge['start']), world(edge['end'])).toShape())
+        elif edge['kind'] == 'arc':
+            circle = Part.Circle(world(edge['center']), tangent, edge['radius'])
+            circle.XAxis = u
+            start = math.radians(edge['start_deg'])
+            edges.append(circle.toShape(start, start + math.radians(edge['sweep_deg'])))
+        else:
+            spline = Part.BSplineCurve()
+            spline.interpolate([world(point) for point in edge['points']], PeriodicFlag=True)
+            edges.append(spline.toShape())
+    return Part.Wire(edges)
+
+
+def _section_loft(body):
+    planes = body['sections']
+    solids = []
+    for piece in body['pieces']:
+        chain = planes[piece['first']:piece['last'] + 1]
+        if piece['mode'] == 'revolve':
+            outer = Part.Face(_outline_wire(chain[0], 'outer'))
+            inner = Part.Face(_outline_wire(chain[0], 'inner'))
+            solid = outer.cut(inner).Faces[0].revolve(V(*piece['center_mm']), V(*piece['normal']),
+                                                      math.degrees(piece['angle_rad']))
+        else:
+            ruled = piece['mode'] == 'ruled'
+            outer, inner = (Part.makeLoft([_outline_wire(plane, key) for plane in chain], True, ruled)
+                            for key in ('outer', 'inner'))
+            solid = outer.cut(inner)
+        solids.append(solid)
+    fused = solids[0]
+    for solid in solids[1:]:
+        fused = fused.fuse(solid)
+    return fused.removeSplitter()
+
+
 def _custom_fillet(body):
     solids = []
     for segment in body['segments']:
@@ -199,6 +254,7 @@ def build(plan, path):
         else:
             shape = {'fitted_tube': _fitted_tube, 'revolution': _revolution, 'bent_tube': _bent_tube, 'oval_loft': _oval_loft,
                      'custom_fillet': _custom_fillet, 'open_bucket': _open_bucket,
+                     'section_loft': _section_loft,
                      'dropout_plate': _dropout_plate,
                      'mounting_plate': _mounting_plate}[body['kind']](body)
             feature = document.addObject('Part::Feature', name)

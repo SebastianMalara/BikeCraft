@@ -258,6 +258,21 @@ def main():
                                             'stock_length_mm':None, 'pair_axis':row['pair_axis'], 'plane_deg':plane}
     for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
         add('asymmetric-pair-axis-' + op, op, {'document':asymmetric_pair_axis})
+    # Non-round stays (#166): the published Dedacciai oval taper on the chain
+    # stays and a clocked constant oval on the seat stays.
+    from bikecraft.stay_section import published as published_section
+    oval_stays = copy.deepcopy(catalog_rear)
+    oval_config = oval_stays['geometry']['rear_triangle']['stays']
+    nominal, oval_section = published_section(bend_rows['MPO240C2024'])
+    for role in ('chain_left', 'chain_drive'):
+        oval_config[role].pop('catalog_tube', None)
+        oval_config[role].update(diameter_mm=nominal, wall_mm=bend_rows['MPO240C2024']['wall_mm'],
+                                 section=oval_section.model_dump(mode='json', exclude_none=True))
+    for role, clock in (('seat_left', 15), ('seat_drive', -15)):
+        oval_config[role]['section'] = {'stations': [{'from_tip_mm': 0, 'side_mm': 18, 'plan_mm': 13}],
+                                        'clock_deg': clock}
+    for op in ('frame.solve', 'frame.workshop', 'document.normalize'):
+        add('oval-stays-' + op, op, {'document':oval_stays})
     add('asymmetric-pair-axis-configure', 'project.rear_triangle',
         {'document':catalog_rear, 'configuration':rear_pair})
     curved_mixte = json.loads((ROOT / 'examples/mixte-curved-host-study.json').read_text())
@@ -2164,6 +2179,8 @@ def main():
     for view in ('side', 'top', 'seat_plan'):
         previews.append({'label':'asymmetric-pair-axis-'+view, 'document':asymmetric_pair_axis, 'view':view,
                          'reference':native_preview(asymmetric_pair_axis, view), 'reference_engine':'rust-native'})
+        previews.append({'label':'oval-stays-'+view, 'document':oval_stays, 'view':view,
+                         'reference':native_preview(oval_stays, view), 'reference_engine':'rust-native'})
     for label,document in special_documents.items():
         previews.append({'label':label+'-side','document':document,'view':'side',
                          'reference':native_preview(document,'side'),'reference_engine':'rust-native'})

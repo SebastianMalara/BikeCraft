@@ -240,8 +240,20 @@ pub struct Stay {
     pub catalog_tube: Option<CatalogTube>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropout_flange: Option<DropoutFlange>,
+    /// A non-round or tapered outer section (#166); `diameter_mm` then only
+    /// names the nominal round stock and the section owns the shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<crate::stay_section::StaySection>,
 }
 impl Stay {
+    /// Largest outer dimension of the stay: its round diameter or the
+    /// envelope of its declared section.
+    pub fn envelope_mm(&self) -> f64 {
+        self.section
+            .as_ref()
+            .map_or(self.diameter_mm, |section| section.envelope())
+    }
+
     fn validate(&self) -> CoreResult<()> {
         if !self.diameter_mm.is_finite()
             || self.diameter_mm <= 2.
@@ -302,6 +314,9 @@ impl Stay {
                 return invalid("A catalogue stay takes its bends from the catalogue shape");
             }
             tube.validate()?;
+        }
+        if let Some(section) = &self.section {
+            section.validate(self.wall_mm)?;
         }
         Ok(())
     }
@@ -423,6 +438,9 @@ pub fn mirror_stay(stay: &Stay) -> Stay {
     copy.end_offset_mm[1] = 0. - copy.end_offset_mm[1];
     for bend in &mut copy.bends {
         bend.offset_y_mm = 0. - bend.offset_y_mm;
+    }
+    if let Some(section) = &mut copy.section {
+        section.clock_deg = 0. - section.clock_deg;
     }
     copy
 }
@@ -643,6 +661,7 @@ pub fn defaults(spec: &FrameSpec) -> CoreResult<RearTriangle> {
                 bends: vec![],
                 catalog_tube: None,
                 dropout_flange: None,
+                section: None,
             },
         );
     }
@@ -670,6 +689,7 @@ pub(crate) fn proxy_seat_stays(frame: &Value) -> CoreResult<Value> {
             bends: Vec::new(),
             catalog_tube: None,
             dropout_flange: None,
+            section: None,
         };
         let point = crate::interfaces::vector;
         stays[role] = resolve_stay(&stay, point(&tube["start"])?, point(&tube["end"])?, 1.)?.0;
@@ -888,7 +908,7 @@ fn resolve_stay(spec: &Stay, start: P, end: P, side: f64) -> CoreResult<(Value, 
         .collect::<CoreResult<_>>()?;
     let mut fillets = vec![];
     for (i, b) in bends.iter().enumerate() {
-        if b.radius_mm <= spec.diameter_mm / 2. + 1e-8 {
+        if b.radius_mm <= spec.envelope_mm() / 2. + 1e-8 {
             return geometry("Stay bend radius is too small for its section");
         }
         let a = directions[i];
@@ -959,8 +979,14 @@ fn resolve_stay(spec: &Stay, start: P, end: P, side: f64) -> CoreResult<(Value, 
     });
     let mut resolved = circular_path(&segments, spec.diameter_mm, spec.wall_mm)?;
     resolved["points"] = json!(points);
-    let envelope = stay_envelope(&segments, spec.diameter_mm);
-    let witness = if envelope["status"] == "inconclusive" {
+    if let Some(section) = &spec.section {
+        let tip_cut = spec.catalog_tube.as_ref().map_or(0., |tube| tube.tip_cut_mm);
+        crate::stay_section::apply(&mut resolved, section, spec.wall_mm, tip_cut)?;
+    }
+    let envelope = stay_envelope(&segments, spec.envelope_mm());
+    // The annulus witness models a round section; a profiled stay keeps the
+    // conservative envelope report only.
+    let witness = if envelope["status"] == "inconclusive" && spec.section.is_none() {
         stay_wall_intersection(&segments, spec.diameter_mm, spec.wall_mm)
     } else {
         None

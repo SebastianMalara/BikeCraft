@@ -14,6 +14,10 @@ shapes OCP represents exactly:
 * ``custom_fillet``: a constant round or oval annulus swept along declared
   line and circular-arc segments;
 * ``oval_loft``: a straight ruled loft of coaxial elliptic annuli;
+* ``section_loft``: round, oval, rectangular, teardrop or outline sections
+  lofted between resolved planes: ruled along straights and revolved along
+  constant bends (exact), smoothly lofted along a bend whose section changes
+  (a sampled approximation checked to 0.1 % of volume);
 * ``dropout_plate`` / ``mounting_plate``: rectangular plates with through
   holes;
 * ``open_bucket``: an open rectangular box with a constant wall.
@@ -61,7 +65,7 @@ SUPPORTED_PLAN_PROFILES = frozenset({
 # Kept for callers of the first version of this module.
 SUPPORTED_PLAN_PROFILE = 'explicit-general-graph-v1'
 SUPPORTED_BODY_KINDS = ('revolution', 'fitted_tube', 'bb_shell', 'bent_tube', 'custom_fillet',
-                        'oval_loft', 'dropout_plate', 'mounting_plate', 'open_bucket')
+                        'oval_loft', 'section_loft', 'dropout_plate', 'mounting_plate', 'open_bucket')
 SUPPORTED_SUFFIXES = ('.step', '.stp')
 
 _geometry_tolerance_mm = 1e-6
@@ -609,6 +613,108 @@ def _validate_oval_loft(name, label, body):
     return spec
 
 
+def _outline_closed(edges, label):
+    from .section_loft import edge_points
+
+    def ends(edge):
+        if edge['kind'] in ('ellipse', 'spline'):
+            return None
+        if edge['kind'] == 'line':
+            return edge['start'], edge['end']
+        cx, cy = edge['center']
+        a0 = math.radians(edge['start_deg'])
+        a1 = math.radians(edge['start_deg'] + edge['sweep_deg'])
+        return ((cx + edge['radius'] * math.cos(a0), cy + edge['radius'] * math.sin(a0)),
+                (cx + edge['radius'] * math.cos(a1), cy + edge['radius'] * math.sin(a1)))
+
+    if not isinstance(edges, list) or not edges:
+        _unsupported(f'{label}: expected a list of outline edges.')
+    for edge in edges:
+        if not isinstance(edge, dict) or edge.get('kind') not in ('ellipse', 'line', 'arc', 'spline'):
+            _unsupported(f'{label}: unsupported outline edge.')
+        if edge['kind'] == 'ellipse':
+            if len(edges) != 1 or min(_number(edge.get('a'), label, positive=True),
+                                      _number(edge.get('b'), label, positive=True)) <= 0:
+                _unsupported(f'{label}: an ellipse outline is one closed edge.')
+        elif edge['kind'] == 'spline':
+            points = edge.get('points')
+            if len(edges) != 1 or not isinstance(points, list) or len(points) < 8:
+                _unsupported(f'{label}: a spline outline is one closed edge through at least 8 points.')
+        elif edge['kind'] == 'arc':
+            _number(edge.get('radius'), label, positive=True)
+    if len(edges) > 1:
+        for first, second in zip(edges, edges[1:] + edges[:1]):
+            if math.dist(ends(first)[1], ends(second)[0]) > 1e-6:
+                _unsupported(f'{label}: the outline is not closed.')
+    from .section_loft import area_centroid
+    area, _ = area_centroid([point for edge in edges for point in edge_points(edge)])
+    if area <= 0:
+        _unsupported(f'{label}: the outline must enclose a positive, counter-clockwise area.')
+    return area
+
+
+def _validate_section_loft(name, label, body):
+    from .section_loft import sampled_volume
+
+    planes = body.get('sections')
+    pieces = body.get('pieces')
+    if not isinstance(planes, list) or len(planes) < 2 or not isinstance(pieces, list) or not pieces:
+        _unsupported(f'{label}: a section loft needs planes and pieces.')
+    frames = []
+    for index, plane in enumerate(planes):
+        plabel = f'{label} plane {index}'
+        origin, u, v = _station_frame(plane, plabel)
+        tangent = _unit_direction(plane.get('tangent'), f'{plabel} tangent')
+        if abs(_dot(tangent, u)) > 1e-9 or abs(_dot(tangent, v)) > 1e-9 or \
+                not _close_points(_cross(u, v), tangent, 1e-7):
+            _unsupported(f'{plabel}: the section axes must be a right-handed frame normal to the path.')
+        outer = _outline_closed(plane.get('outer'), f'{plabel} outer')
+        inner = _outline_closed(plane.get('inner'), f'{plabel} inner')
+        if inner >= outer:
+            _unsupported(f'{plabel}: the wall leaves no material.')
+        frames.append((origin, u, v, tangent))
+    expected = 0
+    for index, piece in enumerate(pieces):
+        plabel = f'{label} piece {index}'
+        if not isinstance(piece, dict) or piece.get('first') != expected or \
+                not isinstance(piece.get('last'), int) or piece['last'] <= piece['first'] or \
+                piece['last'] >= len(planes):
+            _unsupported(f'{plabel}: pieces must cover the planes in order.')
+        mode = piece.get('mode')
+        if mode == 'revolve':
+            if any(planes[i][key] != planes[piece['first']][key]
+                   for i in range(piece['first'], piece['last'] + 1) for key in ('outer', 'inner')):
+                _unsupported(f'{plabel}: a revolved piece keeps one section.')
+            angle = _number(piece.get('angle_rad'), f'{plabel} angle_rad', positive=True)
+            if angle >= math.pi:
+                _unsupported(f'{plabel}: a bend must turn by less than 180 degrees.')
+            _point(piece.get('center_mm'), f'{plabel} center_mm')
+            _unit_direction(piece.get('normal'), f'{plabel} normal')
+        elif mode not in ('ruled', 'smooth'):
+            _unsupported(f'{plabel}: unsupported piece mode {mode!r}.')
+        expected = piece['last']
+    if expected != len(planes) - 1:
+        _unsupported(f'{label}: pieces must reach the last plane.')
+    volume = _number(body.get('volume_mm3'), f'{label} volume_mm3', positive=True)
+    tolerance = _number(body.get('volume_tolerance'), f'{label} volume_tolerance', positive=True)
+    bbox_tolerance = _number(body.get('bbox_tolerance_mm'), f'{label} bbox_tolerance_mm', positive=True)
+    if tolerance > 1e-3 or bbox_tolerance > .25:
+        _unsupported(f'{label}: section loft tolerances exceed 0.1 % of volume or 0.25 mm.')
+    estimate = sampled_volume(body)
+    if not math.isclose(estimate, volume, rel_tol=tolerance):
+        _unsupported(f'{label}: the declared volume differs from the sampled sections '
+                     f'({volume:.3f} vs {estimate:.3f} mm3).')
+    bbox = body.get('bbox_mm')
+    if not isinstance(bbox, list) or len(bbox) != 2:
+        _unsupported(f'{label}: expected declared bounds.')
+    lower, upper = (_point(corner, f'{label} bbox_mm') for corner in bbox)
+    return SolidSpec(name, 'section_loft', {'planes': planes, 'pieces': pieces}, volume,
+                     [list(lower), list(upper)], bbox_tolerance_mm=bbox_tolerance,
+                     volume_tolerance=tolerance,
+                     notes=['Sampled loft: volume and bounds are checked against the resolved sections '
+                            'within the declared tolerances.'])
+
+
 def _box_corners(origin, x, y, normal, half_x, half_y, thickness):
     return [_add(_add(_add(origin, _scale(x, sx * half_x)), _scale(y, sy * half_y)), _scale(normal, t))
             for sx in (-1, 1) for sy in (-1, 1) for t in (0, thickness)]
@@ -714,6 +820,7 @@ _VALIDATORS = {
     'bent_tube': _validate_bent_tube,
     'custom_fillet': _validate_custom_fillet,
     'oval_loft': _validate_oval_loft,
+    'section_loft': _validate_section_loft,
     'dropout_plate': _validate_dropout_plate,
     'mounting_plate': _validate_mounting_plate,
     'open_bucket': _validate_open_bucket,
@@ -953,6 +1060,85 @@ def _make_oval_loft(ocp, spec):
     return _single_solid(ocp, _checked(cut, spec.name, 'hollow the elliptic loft'), spec.name)
 
 
+def _outline_wire(ocp, plane, key):
+    origin, u, v, tangent = (plane[k] for k in ('origin_mm', 'axis_u', 'axis_v', 'tangent'))
+
+    def world(point):
+        return _add(_add(origin, _scale(u, point[0])), _scale(v, point[1]))
+
+    wire = ocp['BRepBuilderAPI_MakeWire']()
+    for edge in plane[key]:
+        if edge['kind'] == 'ellipse':
+            a, b = edge['a'], edge['b']
+            # Keep the seam at +u and the direction u to v for every plane.
+            if a >= b:
+                curve, first = _ellipse(ocp, origin, tangent, u, v, a, b), 0.
+            else:
+                curve, first = _ellipse(ocp, origin, tangent, u, v, a, b), -math.pi / 2
+            made = ocp['BRepBuilderAPI_MakeEdge'](curve, first, first + 2 * math.pi)
+        elif edge['kind'] == 'line':
+            made = ocp['BRepBuilderAPI_MakeEdge'](_pnt(ocp, world(edge['start'])), _pnt(ocp, world(edge['end'])))
+        elif edge['kind'] == 'arc':
+            axes = ocp['gp_Ax2'](_pnt(ocp, world(edge['center'])), _dir(ocp, tangent), _dir(ocp, u))
+            circle = ocp['gp_Circ'](axes, edge['radius'])
+            start = math.radians(edge['start_deg'])
+            made = ocp['BRepBuilderAPI_MakeEdge'](circle, start, start + math.radians(edge['sweep_deg']))
+        else:
+            from OCP.GeomAPI import GeomAPI_Interpolate
+            from OCP.TColgp import TColgp_HArray1OfPnt
+            points = edge['points']
+            array = TColgp_HArray1OfPnt(1, len(points))
+            for index, point in enumerate(points, start=1):
+                array.SetValue(index, _pnt(ocp, world(point)))
+            interpolate = GeomAPI_Interpolate(array, True, 1e-7)
+            interpolate.Perform()
+            if not interpolate.IsDone():
+                raise StepOcpError('OCP could not interpolate a section outline.')
+            made = ocp['BRepBuilderAPI_MakeEdge'](interpolate.Curve())
+        if not made.IsDone():
+            raise StepOcpError('OCP could not build a section outline edge.')
+        wire.Add(made.Edge())
+    if not wire.IsDone():
+        raise StepOcpError('OCP could not close a section outline.')
+    return wire.Wire()
+
+
+def _make_section_loft(ocp, spec):
+    planes = spec.data['planes']
+
+    def face(plane):
+        maker = ocp['BRepBuilderAPI_MakeFace'](_outline_wire(ocp, plane, 'outer'), True)
+        inner = _outline_wire(ocp, plane, 'inner')
+        inner.Reverse()
+        maker.Add(inner)
+        return _checked(maker, spec.name, 'build a section face')
+
+    def loft(chain, key, ruled):
+        maker = ocp['BRepOffsetAPI_ThruSections'](True, ruled)
+        maker.CheckCompatibility(False)
+        for plane in chain:
+            maker.AddWire(_outline_wire(ocp, plane, key))
+        maker.Build()
+        return _checked(maker, spec.name, 'loft the section planes')
+
+    solids = []
+    for piece in spec.data['pieces']:
+        chain = planes[piece['first']:piece['last'] + 1]
+        if piece['mode'] == 'revolve':
+            axis = ocp['gp_Ax1'](_pnt(ocp, piece['center_mm']), _dir(ocp, piece['normal']))
+            solid = _checked(ocp['BRepPrimAPI_MakeRevol'](face(chain[0]), axis, piece['angle_rad']),
+                             spec.name, 'revolve a constant bend')
+        else:
+            ruled = piece['mode'] == 'ruled'
+            solid = _checked(ocp['BRepAlgoAPI_Cut'](loft(chain, 'outer', ruled), loft(chain, 'inner', ruled)),
+                             spec.name, 'hollow a lofted piece')
+        solids.append(solid)
+    shape = solids[0]
+    for solid in solids[1:]:
+        shape = _checked(ocp['BRepAlgoAPI_Fuse'](shape, solid), spec.name, 'join the lofted pieces')
+    return _single_solid(ocp, shape, spec.name)
+
+
 def _make_plate(ocp, spec):
     data = spec.data
     corners = [_add(_add(data['origin'], _scale(data['x'], sx * data['length'] / 2)),
@@ -1003,6 +1189,7 @@ _BUILDERS = {
     'bent_tube': _make_sweep,
     'custom_fillet': _make_sweep,
     'oval_loft': _make_oval_loft,
+    'section_loft': _make_section_loft,
     'dropout_plate': _make_plate,
     'mounting_plate': _make_plate,
     'open_bucket': _make_open_bucket,
