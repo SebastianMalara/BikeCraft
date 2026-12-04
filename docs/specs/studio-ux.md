@@ -431,6 +431,17 @@ Percorsi equivalenti senza trascinamento: premere il punto di partenza (Invio, s
 
 I **preset** sono in **Avanzate** sotto ciascuna barra e separati: corone (1× 40 gravel, 1× 32 MTB, 2× 50/34, 2× 46/30, 3× 48/36/26) e cassette (11–32, 11–42, 11–50, 10–52). Si applicano in un solo passo e i pezzi restano modificabili. Le quote di studio dell’elemento attivo (linea catena, spessore, ingombro esterno, bulloni) stanno in un dettaglio chiuso sotto le griglie; **Pedivelle, deragliatori, pedali e altre regolazioni** richiude le griglie e porta il focus alla lunghezza della pedivella. [Contratto](drivetrain-assembly.md#griglie-di-corone-e-pignoni)
 
+The drivetrain card opens on **Add drivetrain** for a bare frame. Setup uses a
+dialog with type, front and rear gearing, and applicable catalog and frame
+interface steps. The review resolves the draft through the same engine as the
+drawing and prevents applying known incompatible choices. Cancel and Back
+preserve the open project. Apply creates one undoable edit. The installed card
+opens the gear editor with direct tooth count fields. **Change configuration**
+starts from the installed setup. **Restore previous configuration** swaps the two
+drivetrain setups from the project JSON and leaves unrelated edits in place.
+Cable routing is in the installed drivetrain's advanced settings, and the
+independent motor and battery study opens from Topology.
+
 Lo smoke `scripts/studio_drivetrain_grid_smoke.cjs` verifica su desktop, 390 px con tocco reale e Chrome a zoom 200% l’aggiunta per trascinamento 50 poi 42, la scala fissa, modifica, rimozione, rifiuti, tastiera, pignoni, preset, annulla/ripristina, salvataggio/riapertura e un progetto con linee catena e bulloni personalizzati. Screen reader e dispositivi touch fisici restano non verificati. [Desktop](../images/drivetrain-grid-desktop.png) · [390 px](../images/drivetrain-grid-mobile.png) · [Preset a 390 px](../images/drivetrain-grid-presets-mobile.png) · [Zoom 200%](../images/drivetrain-grid-zoom200.png) · [Cassetta a 200%](../images/drivetrain-grid-cassette-zoom200.png).
 
 ## Incremento trasmissione

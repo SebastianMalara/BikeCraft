@@ -262,6 +262,18 @@ struct Assembly {
     cargo: Option<crate::cargo::Cargo>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     component_presets: std::collections::BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    previous_drivetrain: Option<PreviousDrivetrain>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PreviousDrivetrain {
+    drivetrain: Drivetrain,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    component_presets: std::collections::BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rear_axle_diameter_mm: Option<f64>,
 }
 
 fn parse<T: serde::de::DeserializeOwned>(value: Value) -> CoreResult<T> {
@@ -333,6 +345,7 @@ impl Assembly {
             cables: None,
             cargo: None,
             component_presets: Default::default(),
+            previous_drivetrain: None,
         };
         assembly.validate()?;
         Ok(assembly)

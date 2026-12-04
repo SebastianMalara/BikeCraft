@@ -34,7 +34,6 @@ const cellLeft = (teeth) => PAD + (teeth - MIN_TEETH) * CELL;
 export function bindDrivetrainGrid({root, commit, advanced}) {
   const $ = (selector) => root.querySelector(selector);
   const body = $("[data-drive-body]");
-  const attach = $("[data-drive-attach]");
   const status = $("[data-drive-status]");
   const ratio = $("[data-drive-ratio]");
   const ghost = element("div", "drive-ghost", {"aria-hidden": "true"});
@@ -44,6 +43,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
   root.style.setProperty("--drive-pad", PAD + "px");
 
   let current;
+  let selectedGear;
   let currentDocument;
   let ready = false;
   let busy = false;
@@ -385,12 +385,9 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
   function sync() {
     const present = Boolean(current);
-    attach.hidden = present;
-    attach.disabled = !ready;
     body.hidden = !present;
     $("[data-drive-more]").disabled = !ready;
     if (!present) {
-      if (pendingFocus && ready && root.open) attach.focus();
       if (ready) pendingFocus = undefined;
       return;
     }
@@ -406,6 +403,8 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       bar.source.disabled = locked || rows.length >= PARTS[key].limit;
       bar.less.disabled = bar.more.disabled = bar.remove.disabled = locked || index < 0;
       bar.remove.disabled ||= rows.length <= 1;
+      bar.edit.disabled = locked || index < 0;
+      if (document.activeElement !== bar.edit) bar.edit.value = rows[index]?.teeth ?? "";
       bar.limit.hidden = rows.length !== PARTS[key].limit;
       bar.minimum.hidden = rows.length !== 1;
       bar.source.setAttribute("aria-describedby", bar.limit.hidden ? bar.sourceHelp.id : bar.limit.id);
@@ -429,9 +428,14 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     const cog = current.cassette[current.selected_cog];
     ratio.hidden = cleared.chainrings || cleared.cassette || !ring || !cog;
     if (!ratio.hidden) {
-      bindMessage(ratio, "quickDrive.ratio", () => ({
-        front: ring.teeth, rear: cog.teeth, ratio: decimal(ring.teeth / cog.teeth, 2),
-      }));
+      if (current.catalog?.internal_drive || current.hub_drive || current.crank_drive) {
+        bindMessage(ratio, null);
+        ratio.textContent = text("drive.ratio") + " · " + (selectedGear ? decimal(selectedGear.ratio, 2) : "—");
+      } else {
+        bindMessage(ratio, "quickDrive.ratio", () => ({
+          front: ring.teeth, rear: cog.teeth, ratio: decimal(selectedGear?.ratio ?? ring.teeth / cog.teeth, 2),
+        }));
+      }
     }
     root.toggleAttribute("aria-busy", busy);
   }
@@ -486,6 +490,10 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     const title = message(element("h3", "", {id: `${id}-title`}), `driveGrid.${info.name}.title`);
     const count = element("p", "drive-count");
     heading.append(title, count);
+    const edit = element("input", "drive-edit-teeth", {type:"number", min:MIN_TEETH, max:MAX_TEETH, step:1,
+      inputmode:"numeric", form:"drive-placement"});
+    bindAriaLabel(edit, `driveWizard.edit.${info.name}`);
+    edit.addEventListener("input", event => event.stopPropagation());
 
     const tools = element("div", "drive-tools");
     const source = element("button", "drive-source", {type: "button", "aria-describedby": `${id}-source-help`});
@@ -575,7 +583,20 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
     const options = element("details", "advanced-controls");
     options.append(message(element("summary"), "diagram.advanced"), tools, presetGroup, hint, scrollHelp);
-    section.append(heading, source, sourceHelp, limit, track, nav, form, clearedNote, options);
+    section.append(heading, edit, source, sourceHelp, limit, track, nav, form, clearedNote, options);
+    const editSelected = async () => {
+      const index = selectedOf(key);
+      if (index >= 0) await move(key, index, edit.valueAsNumber);
+      edit.value = rowsOf(key)[selectedOf(key)]?.teeth ?? "";
+      if (document.activeElement === document.body) edit.focus();
+    };
+    edit.addEventListener("change", editSelected);
+    edit.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        editSelected();
+      }
+    });
 
     source.addEventListener("pointerdown", (event) => beginGesture(event, key, "add", -1, source, text(`driveGrid.${info.name}.source`)));
     source.addEventListener("pointermove", moveGesture);
@@ -640,7 +661,7 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
     for (const jump of [jumpLeft, jumpRight]) {
       jump.addEventListener("click", () => track.scrollTo({left: Math.max(0, cellLeft(Number(jump.dataset.teeth)) - track.clientWidth / 2)}));
     }
-    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, cursor, cursorValue, count, source, sourceHelp, limit, minimum, less, more, remove: removeButton, reset, undoReset,
+    bars[key] = {jumpLeft, jumpRight, scrollLeftButton, scrollRightButton, section, track, chips, cursor, cursorValue, count, edit, source, sourceHelp, limit, minimum, less, more, remove: removeButton, reset, undoReset,
       clearedNote, form, input, formState, presets, hintId};
     return section;
   }
@@ -657,7 +678,8 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
 
   return {
     rememberFocus,
-    render(next) {
+    render(next, gear) {
+      selectedGear = gear;
       if (next !== currentDocument) {
         if (!busy) {
           // Undo/redo from the keyboard replaces the chips: keep the focus on the same part.
@@ -679,9 +701,6 @@ export function bindDrivetrainGrid({root, commit, advanced}) {
       const bar = bars[key];
       const chip = index == null ? null : bar.chips.querySelector('[data-index="'+CSS.escape(String(index))+'"]');
       (chip ?? bar.chips.querySelector("[aria-pressed='true']") ?? bar.source).focus();
-    },
-    focusAttach() {
-      (attach.hidden ? bars.chainrings.source : attach).focus();
     },
     // Used by acceptance tests: the fixed scale and the cells it exposes.
     scale: {cell: CELL, min: MIN_TEETH, max: MAX_TEETH},

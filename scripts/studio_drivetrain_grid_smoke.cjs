@@ -109,7 +109,7 @@ async function dragNew(page, drag, source, key, teeth) {
 }
 
 async function witness(page, mode) {
-  const touch = mode === 'mobile';
+  const touch = ['mobile', 'landscape'].includes(mode);
   const drag = touch ? touchDrag : mouseDrag;
   const undo = page.locator('#undo-edit'), redo = page.locator('#redo-edit');
   const status = page.locator('[data-drive-status]');
@@ -133,26 +133,95 @@ async function witness(page, mode) {
   const drawingBefore = await drawingState();
   await page.locator('#panel-drivetrain > summary').press('Enter');
   await shot('card');
-  await page.locator('#drive-grid > summary').press('Space');
   await page.locator('#attach-drivetrain:visible').waitFor();
+  assert.equal(await page.locator('#drive-grid').isHidden(), true);
+  assert.equal(await page.locator('[data-catalog-panel=drivetrain]').isHidden(), true);
+  assert.equal(await page.locator('#open-power-unit').isHidden(), true);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const placement = await page.locator('#panel-drivetrain').evaluate(panel => {
     const {x,y,width,height,right,bottom} = panel.getBoundingClientRect();
     return {width,x,right,bottom,layout:panel.dataset.panelLayout,innerWidth,innerHeight,
       centred:Math.abs(x+width/2-innerWidth/2)<1 && Math.abs(y+height/2-innerHeight/2)<1};
   });
-  const wide = placement.innerWidth >= 900;
-  assert.equal(placement.layout, wide ? 'wide' : 'tall');
-  const widthOk = wide ? placement.width > 420 : placement.width <= 420;
+  assert.equal(placement.layout, 'tall');
+  const widthOk = placement.width <= 420;
   assert.ok(widthOk && placement.x >= 0 && placement.right <= placement.innerWidth
     && placement.bottom <= placement.innerHeight && (placement.innerWidth <= 760 || placement.centred), JSON.stringify(placement));
   assert.deepEqual(await drawingState(),drawingBefore);
   await shot('add');
-  // Mounting uses the generic default; both bars are populated from the document.
-  let doc = await changed(page, () => page.locator('#attach-drivetrain').press('Enter'));
+  const dialog = page.locator('#drivetrain-wizard');
+  const next = dialog.locator('button[data-l10n="wizard.next"]');
+  const apply = dialog.locator('button[data-l10n="special.catalog.apply"]');
+  const field = key => dialog.locator(`[data-drive-wizard="${key}"]`);
+  const advance = async name => { await next.press('Enter'); await shot(name); };
+  const cancel = async () => { await page.keyboard.press('Escape'); await dialog.waitFor({state:'hidden'}); };
+  for (const [type, nextCount] of [['internal', 2], ['powershift', 2], ['schlumpf', 1]]) {
+    await page.locator('#attach-drivetrain').press('Enter');
+    await field('type').selectOption(type);
+    for (let step = 0; step < nextCount; step++) await next.press('Enter');
+    if (await field('product').isDisabled()) {
+      await next.press('Enter');
+      await dialog.locator('[role=status]').filter({hasText:'Scegli un prodotto'}).waitFor();
+    }
+    await shot(type);
+    await cancel();
+    assert.equal(await page.locator('#attach-drivetrain:focus').count(), 1);
+    assert.ok(!(await page.evaluate(() => window.__grid.document)).drivetrain);
+  }
+
+  if (touch) await page.locator('#attach-drivetrain').tap();
+  else await page.locator('#attach-drivetrain').press('Enter');
+  await shot('type');
+  await advance('front');
+  await field('frontTeeth').fill('40 / 40');
+  await next.press('Enter');
+  assert.equal(await field('frontTeeth').evaluate(input => input.validity.customError), true);
+  await field('frontTeeth').fill('40 / 24');
+  await advance('rear');
+  await dialog.locator('button[data-l10n="wizard.back"]').press('Enter');
+  assert.equal(await field('frontTeeth').inputValue(), '40 / 24');
+  await next.press('Enter');
+  await next.press('Enter');
+  await advance('review');
+  await apply.waitFor();
+  let doc = await changed(page, () => apply.press('Enter'));
   assert.deepEqual(rings(doc), [40, 24]);
   assert.equal(doc.drivetrain.cassette.length, 10);
   const original = doc;
+  const edit = bar(page, 'chainrings').locator('.drive-edit-teeth');
+  await edit.fill('41');
+  doc = await changed(page, () => edit.press('Enter'));
+  assert.deepEqual(rings(doc), [41, 24]);
+  assert.match(await page.locator('[data-drive-ratio]').innerText(), /41 \/ 19/);
+  const updated = doc;
+  await shot('direct-edit');
+
+  for (const type of ['single_speed', 'belt']) {
+    await page.locator('#change-drivetrain').press('Enter');
+    assert.equal(await field('type').inputValue(), 'derailleur');
+    await field('type').selectOption(type);
+    await advance(type + '-front');
+    assert.equal(await field('frontTeeth').inputValue(), '41');
+    await advance(type + '-rear');
+    await next.press('Enter');
+    if (type === 'belt') await next.press('Enter');
+    await apply.waitFor();
+    doc = await changed(page, () => apply.press('Enter'));
+    assert.equal(doc.drivetrain.sizing.mode, type);
+    assert.equal(doc.drivetrain.cassette.length, 1);
+    assert.deepEqual(doc.previous_drivetrain.drivetrain, updated.drivetrain);
+    await shot(type + '-installed');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save').press('Enter')]);
+    const buffer = fs.readFileSync(await download.path());
+    await changed(page, () => page.locator('#file').setInputFiles({name:'setup.json', mimeType:'application/json', buffer}));
+    doc = await changed(page, () => page.locator('#restore-drivetrain').press('Enter'));
+    assert.deepEqual(doc.drivetrain, updated.drivetrain);
+    assert.equal(doc.previous_drivetrain.drivetrain.sizing.mode, type);
+    await shot(type + '-restored');
+  }
+  await edit.fill('40');
+  doc = await changed(page, () => edit.press('Enter'));
+
 
   assert.equal(await page.locator('#panel-drivetrain[open] #drive-grid[open] [data-drive-bar]').count(), 2);
   assert.equal(await page.locator('.board #drive-grid').count(), 0);
@@ -414,7 +483,7 @@ async function witness(page, mode) {
     const context = zoom
       ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null,
           args: ['--window-size=1440,1000', '--force-device-scale-factor=2']})
-      : await browser.newContext({locale: 'it-IT', viewport: {width: mode === 'mobile' ? 390 : 1366, height: mode === 'mobile' ? 844 : 768}, deviceScaleFactor: mode === 'mobile' ? 5 : 2, hasTouch: mode === 'mobile'});
+      : await browser.newContext({locale: 'it-IT', viewport: mode === 'mobile' ? {width:390, height:844} : mode === 'landscape' ? {width:844, height:390} : {width:1366, height:768}, deviceScaleFactor: mode === 'mobile' ? 5 : mode === 'landscape' ? 3 : 2, hasTouch: ['mobile', 'landscape'].includes(mode)});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
       if (zoom) {

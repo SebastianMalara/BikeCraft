@@ -333,7 +333,7 @@ export function bindComponentCatalog({current, commit}) {
         }
         if (reset) bindMessage(failure, null);
       }
-      details.hidden = !rows.length || Boolean(doc?.special_frame);
+      details.hidden = !rows.length || Boolean(doc?.special_frame) || (panel === "drivetrain" && !doc?.drivetrain);
       update();
     }
     function change(level) {
@@ -367,6 +367,11 @@ export function bindComponentCatalog({current, commit}) {
   });
 
   return {
+    choices(slot) {
+      return rows.filter(row => row.family === familyOf(slot) &&
+        (!row.position || row.position === sideOf(slot)));
+    },
+    gearRows,
     load(references, library) {
       const sources = new Map((references?.sources ?? []).map(source => [source.id, source]));
       const referencesById = new Map((references?.components ?? []).map(row => [row.id, row]));

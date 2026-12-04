@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium} = require('playwright');
-const {clickDrawingPart} = require('./studio_smoke_input.cjs');
+const {addDefaultDrivetrain, clickDrawingPart} = require('./studio_smoke_input.cjs');
 
 const fixture = path.resolve(__dirname, '../examples/mixte-mounted-assembly-study.json');
 const cards = [
@@ -290,15 +290,14 @@ async function verifyHeaderLayout(browser, url, directory) {
         await page.locator('#save:enabled').waitFor();
         await checkDrawing('first-visit');
         await page.locator('#panel-drivetrain > summary').press('Enter');
-        await page.locator('#drive-grid > summary').press('Space');
         await check('clean');
-        await page.locator('#attach-drivetrain').press('Enter');
+        await addDefaultDrivetrain(page);
         await page.locator('#project-state:visible').waitFor();
         await check('dirty');
         await page.locator('#file').setInputFiles({name:'checks.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(review))});
         await page.locator('#review-project-checks:visible').waitFor();
         await check('review');
-        await page.locator('#attach-drivetrain').press('Enter');
+        await addDefaultDrivetrain(page);
         await page.locator('#project-state:visible').waitFor();
         await page.locator('#review-project-checks:visible').waitFor();
         await check('review-dirty');

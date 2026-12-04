@@ -68,4 +68,16 @@ async function setStudioLanguage(page, language) {
     {moduleUrl, language});
 }
 
-module.exports = {clickDrawingPart, tabTo, studioEntryUrl, setStudioLanguage};
+async function addDefaultDrivetrain(page) {
+  const wizard = page.locator('#drivetrain-wizard');
+  await page.locator('#attach-drivetrain').press('Enter');
+  for (let step = 0; step < 4; step++) {
+    await wizard.locator('button[data-l10n="wizard.next"]').press('Enter');
+  }
+  const apply = wizard.locator('button[data-l10n="special.catalog.apply"]');
+  await page.waitForFunction(() => document.querySelector('#drivetrain-wizard button[data-l10n="special.catalog.apply"]:enabled'));
+  await apply.press('Enter');
+  await wizard.waitFor({state:'hidden'});
+}
+
+module.exports = {addDefaultDrivetrain, clickDrawingPart, tabTo, studioEntryUrl, setStudioLanguage};

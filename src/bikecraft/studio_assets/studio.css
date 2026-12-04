@@ -766,8 +766,27 @@ body.detached-drawing #drawing { flex: 1; width: 100%; height: 0; min-height: 20
 
 #archive-public-document { display: block; width: 100%; max-width: 100%; box-sizing: border-box; }
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-#drive-grid[open] + #drivetrain-missing { display: none; }
 #drive-grid { position: relative; min-width: 0; padding: 0; border-top: 0; }
+#attach-drivetrain, #drivetrain-configuration button { min-height: 44px; }
+#drivetrain-configuration { justify-content: flex-start; margin: 0 0 6px; }
+#drivetrain-wizard { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#drivetrain-wizard[open] { display: flex; flex-direction: column; }
+#drivetrain-wizard h2, #drivetrain-wizard h3 { margin: 0 0 8px; }
+.drive-wizard-body { min-height: 0; overflow: auto; overflow-wrap: anywhere; }
+.drive-wizard-body label { display: grid; gap: 4px; margin-block: 8px; }
+.drive-wizard-body :is(input, select) { min-width: 0; min-height: 44px; width: 100%; }
+.drive-wizard-body a { display: block; }
+.drive-wizard-body dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+.drive-wizard-body dd { margin: 0; }
+.drive-wizard-body p:empty { display: none; }
+#drivetrain-wizard > .actions { margin-top: 8px; }
+#drivetrain-wizard button { min-height: 44px; }
+.drive-edit-teeth { width: 6rem; min-height: 44px; margin-block: 4px; }
+@media (min-width: 900px) {
+  #panel-drivetrain[open]:has(#drive-grid:not([hidden])) {
+    width: var(--palette-width, min(780px, calc(100vw - 16px)));
+  }
+}
 .drive-bar .drive-source { margin-block: 4px; }
 .drive-bar .drive-track { margin-top: 2px; }
 .drive-grid p { margin:.4rem 0; }
@@ -1894,16 +1913,6 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   /* The mounted controls fit with the extra project-header row in Self-hosted. */
   #panel-drivetrain[open][data-panel-layout="wide"] {
     --wide-drawing-reserve: 180px;
-  }
-  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 14px;
-    row-gap: 4px;
-    align-items: center;
-  }
-  #panel-drivetrain[open][data-panel-layout="wide"] > .section-content > #drivetrain-panel {
-    grid-column: 1 / -1;
   }
   #panel-drivetrain[open][data-panel-layout="wide"] #drive-grid {
     margin: 0 0 4px;

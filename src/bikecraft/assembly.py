@@ -53,6 +53,12 @@ class WheelPair(StrictModel):
     rear: WheelSpec
 
 
+class PreviousDrivetrain(StrictModel):
+    drivetrain: DrivetrainSpec
+    component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    rear_axle_diameter_mm: float | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 class AssemblyDocument(StrictModel):
     assembly_version: Literal[1] = 1
     frame: SpecDocument
@@ -70,6 +76,7 @@ class AssemblyDocument(StrictModel):
     fenders: Fenders | None = Field(default=None, exclude_if=lambda value: value is None)
     accessories: list[AccessoryMount] = Field(default_factory=list, exclude_if=lambda value: not value)
     component_presets: dict[str, dict] = Field(default_factory=dict, exclude_if=lambda value: not value)
+    previous_drivetrain: PreviousDrivetrain | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def check_rear_spacing(self):

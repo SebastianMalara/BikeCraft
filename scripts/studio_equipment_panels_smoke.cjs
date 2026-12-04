@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {chromium} = require('playwright');
+const {addDefaultDrivetrain} = require('./studio_smoke_input.cjs');
 
 const base = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
@@ -177,8 +178,7 @@ async function exercise(browser, width, height) {
     await pair('#mass-editor', 'mass-center-z');
     await press('#cancel-mass-edit');
     await openCard('drivetrain');
-    await press('#drive-grid > summary');
-    await press('#attach-drivetrain');
+    await addDefaultDrivetrain(page);
     await page.waitForFunction(() => window.equipmentDocument.drivetrain);
     await openCard('rider');
     for (const [side, mounting] of [['left','clipless'],['right','platform']]) {

@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {createHash} = require('node:crypto');
 const { chromium } = require('playwright');
-const {clickDrawingPart, studioEntryUrl, setStudioLanguage} = require('./studio_smoke_input.cjs');
+const {addDefaultDrivetrain, clickDrawingPart, studioEntryUrl, setStudioLanguage} = require('./studio_smoke_input.cjs');
 
 const studioUrl = new URL(process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773');
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS || '/tmp';
@@ -74,8 +74,10 @@ async function openDriveEditor(page) {
   await expand(page, '#drive-grid');
 }
 async function mountDrivetrain(page) {
-  await openDriveEditor(page);
-  await page.locator('#attach-drivetrain').press('Enter');
+  if (!await page.locator('#panel-drivetrain.palette-front[open]').count()) {
+    await openPanel(page, 'panel-drivetrain', 'Enter');
+  }
+  await addDefaultDrivetrain(page);
 }
 async function selectGear(page, part, index) {
   await openDriveEditor(page);
@@ -4645,7 +4647,7 @@ async function exerciseAppearance(page) {
 }
 
 async function exercisePowerUnit(page, layout = 'mobile') {
-  await openPanel(page,'panel-drivetrain','Enter');
+  await openPanel(page,'panel-topology','Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
@@ -4742,7 +4744,7 @@ async function exercisePowerUnitStudyDocument(page, label = "mobile") {
   const entry = page.locator('#open-power-unit');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   async function open() {
-    if (await page.locator('#panel-drivetrain').getAttribute('open') === null) await openPanel(page,'panel-drivetrain','Enter');
+    if (await page.locator('#panel-topology').getAttribute('open') === null) await openPanel(page,'panel-topology','Enter');
     const group = page.getByText('Motore e gearbox',{exact:true});
     if (!await entry.isVisible()) await group.press('Enter');
     await entry.press('Enter');
@@ -5635,7 +5637,7 @@ async function exerciseSpecialStudiesEnglish(page) {
   await tandem.locator('#tandem-plot .chain.timing').waitFor();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
-  await openPanel(page, 'panel-drivetrain', 'Enter');
+  await openPanel(page, 'panel-topology', 'Enter');
   await page.getByText('Motor and gearbox', {exact:true}).press('Enter');
   await page.locator('#open-power-unit').press('Enter');
   const power = page.getByRole('dialog', {name:'Motor and battery study'});
@@ -5666,7 +5668,7 @@ async function exerciseLean(page) {
   await assertOpenPanel(page, 'panel-drivetrain');
   const mount = page.locator('#attach-drivetrain');
   assert.equal(await mount.evaluate((button) => button === document.activeElement), true);
-  const mounted = await editAndReadPreview(page, () => mount.press('Enter'));
+  const mounted = await editAndReadPreview(page, () => addDefaultDrivetrain(page));
 
   await page.locator('#view-more').press('Enter');
   await entry.press('Enter');
