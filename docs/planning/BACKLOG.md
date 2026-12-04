@@ -1,6 +1,6 @@
 # Backlog BikeCraft
 
-Stato aggiornato al 6 novembre 2026. Geometria e vincoli, import CSV, ruote, forcella/cockpit, sella/reggisella, trasmissione, distinta/masse e Studio sono implementati nei rispettivi perimetri documentati. Il backend include job persistenti, revisioni native con identità verificate ed export SolidCraft/STEP. Each entry records its remaining acceptance criteria.
+Stato aggiornato al 6 novembre 2026. Geometria e vincoli, import CSV, ruote, forcella/cockpit, sella/reggisella, trasmissione, distinta/masse e Studio sono implementati nei rispettivi perimetri documentati. Il backend include job persistenti, revisioni native con identità verificate ed export SolidCraft/STEP.
 
 Il [piano per i componenti 2D/3D](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi.
 
@@ -18,7 +18,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | Integrata (#23) |
 | [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
 | [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Validazione analitica dei tre tubi principali planari, manicotti e ponticelli nei casi documentati. Validità generale dei loft CAD e percorsi fuori piano ancora aperti. |
-| [BC-004 — CSV import e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
+| [BC-004 — CSV import and versioned specifications](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
 | [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Implementata: job, revisioni isolate, identità native ed export verificati |
 | [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Consegna tecnica chiusa. Copertura di altre famiglie e asset commerciali nel [follow-up #114](https://github.com/SebastianMalara/BikeCraft/issues/114). |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
@@ -96,7 +96,7 @@ Il passaggio al nuovo motore richiede parità, compatibilità dei JSON, prove CA
 
 [Issue e criteri di accettazione](https://github.com/SebastianMalara/BikeCraft/issues/3)
 
-### BC-004 — CSV import e specifiche versionate (P0)
+### BC-004 — CSV import and versioned specifications (P0)
 
 - CSV singolo e multi-modello; input e quote derivate
 - Mapping salvabili, unità, campi mancanti e conflitti
