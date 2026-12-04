@@ -4650,8 +4650,10 @@ async function exerciseAppearance(page) {
 
 async function exercisePowerUnit(page, layout = 'mobile') {
   await openPanel(page,'panel-topology','Enter');
+  const studyControls = page.locator('#frame-topology-advanced');
+  if (!await studyControls.evaluate(details => details.open)) await studyControls.locator(':scope > summary').press('Enter');
   await page.getByText('Motore e gearbox',{exact:true}).press('Enter');
-  await page.locator('#open-power-unit').press('Enter');
+  await page.locator('#open-power-unit:visible:enabled').press('Enter');
   const dialog = page.getByRole('dialog',{name:'Studio gruppo motore e batteria'});
   const plot = dialog.locator('#power-unit-plot');
   const solve = dialog.getByRole('button',{name:'Calcola ingombri'});
@@ -5640,8 +5642,10 @@ async function exerciseSpecialStudiesEnglish(page) {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.id === 'open-tandem');
   await openPanel(page, 'panel-topology', 'Enter');
+  const studyControls = page.locator('#frame-topology-advanced');
+  if (!await studyControls.evaluate(details => details.open)) await studyControls.locator(':scope > summary').press('Enter');
   await page.getByText('Motor and gearbox', {exact:true}).press('Enter');
-  await page.locator('#open-power-unit').press('Enter');
+  await page.locator('#open-power-unit:visible:enabled').press('Enter');
   const power = page.getByRole('dialog', {name:'Motor and battery study'});
   await power.locator('#power-unit-plot').waitFor();
   await power.getByText('Battery position and envelope', {exact:true}).press('Enter');
