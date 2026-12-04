@@ -893,7 +893,7 @@ fn evaluate_bottom_bracket_fit(
     fit: &Value,
     obs: Option<&drivetrain_catalog::FrameFit>,
 ) -> serde_json::Map<String, Value> {
-    let absent = FrameFit::default();
+    let absent = drivetrain_catalog::FrameFit::default();
     let obs = obs.unwrap_or(&absent);
     let mut checks = serde_json::Map::new();
     let mut check = |key: &str, status: Option<bool>, reason: &str| {
