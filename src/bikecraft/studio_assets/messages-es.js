@@ -1,5 +1,7 @@
 // Spanish interface copy. Keys and placeholders follow messages.js.
 export const spanish = {
+  "orientation.title": "Gira el dispositivo",
+  "orientation.help": "Usa BikeCraft Studio en horizontal.",
   "catalogPreset.title": "Del catálogo",
   "catalogPreset.component": "Componente",
   "catalogPreset.vendor": "Fabricante",

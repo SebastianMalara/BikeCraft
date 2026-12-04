@@ -2,6 +2,8 @@
 import {panelMessages} from "./panels/catalogs.js";
 
 export const messages = {
+  "orientation.title": {"it": "Ruota il dispositivo", "en": "Rotate your device"},
+  "orientation.help": {"it": "Usa BikeCraft Studio in orizzontale.", "en": "Use BikeCraft Studio in landscape orientation."},
   "catalogPreset.title": {"it": "Da catalogo", "en": "From catalog"},
   "catalogPreset.component": {"it": "Componente", "en": "Component"},
   "catalogPreset.vendor": {"it": "Produttore", "en": "Vendor"},

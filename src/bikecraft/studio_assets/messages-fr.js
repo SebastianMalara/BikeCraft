@@ -1,5 +1,7 @@
 // French interface copy. Keys and placeholders follow messages.js.
 export const french = {
+  "orientation.title": "Tournez votre appareil",
+  "orientation.help": "Utilisez BikeCraft Studio en mode paysage.",
   "catalogPreset.title": "Depuis le catalogue",
   "catalogPreset.component": "Composant",
   "catalogPreset.vendor": "Fabricant",

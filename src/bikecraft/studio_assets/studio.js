@@ -58,6 +58,7 @@ import {bindStandardDimensions, standardCode, withStandardAnnotations} from "./s
 import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
+import {bindOrientation} from "./orientation.js";
 import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {annotationErrorId, bindAnnotations} from "./annotations.js";
@@ -120,6 +121,7 @@ const preferences = bindPreferences({
     }
   },
 });
+bindOrientation($("#studio-rotate-device"));
 // Every numeric field takes the decimal separator Studio displays.
 acceptDecimalComma(document, {
   language: () => preferences.current().ui_language,

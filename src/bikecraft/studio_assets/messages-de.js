@@ -1,5 +1,7 @@
 // German interface copy. Keys and placeholders follow messages.js.
 export const german = {
+  "orientation.title": "Gerät drehen",
+  "orientation.help": "Verwende BikeCraft Studio im Querformat.",
   "catalogPreset.title": "Aus dem Katalog",
   "catalogPreset.component": "Komponente",
   "catalogPreset.vendor": "Hersteller",

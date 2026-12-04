@@ -270,6 +270,11 @@ dialog { width: min(400px, calc(100% - 24px)); padding: 20px; color: inherit; ba
 .leptos-sleeve-dialog #host-sleeve-error { color: var(--warning); white-space: pre-line; }
 :root[data-large-text="true"] .leptos-sleeve-dialog .sleeve-grid label { font-size: 15px; }
 dialog::backdrop { background: rgb(16 29 44 / 55%); }
+#studio-rotate-device { box-sizing: border-box; text-align: center; }
+#studio-rotate-device::backdrop { background: var(--workspace); }
+#studio-rotate-device h1 { margin: 0; font-size: 1.35rem; }
+#studio-rotate-device p { margin-bottom: 0; font-size: 1rem; }
+
 dialog p { color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
 dialog .actions { justify-content: flex-end; margin-top: 16px; }
 #cad-preview-dialog { width: min(920px, calc(100% - 24px)); }

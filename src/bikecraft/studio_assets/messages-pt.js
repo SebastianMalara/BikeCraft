@@ -1,5 +1,7 @@
 // European Portuguese translations for editor-owned Studio text.
 export const portuguese = {
+  "orientation.title": "Rode o dispositivo",
+  "orientation.help": "Use o BikeCraft Studio na horizontal.",
   "catalogPreset.title": "Do catálogo",
   "catalogPreset.component": "Componente",
   "catalogPreset.vendor": "Fabricante",
