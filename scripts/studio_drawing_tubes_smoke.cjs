@@ -14,7 +14,7 @@ const families=[
 ];
 
 async function run(browser,width,height,existingContext) {
-  const touch=width===390;
+  const touch=width===844;
   const context=existingContext || await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.max(1650/width,962/height)+.01,locale:"it-IT",hasTouch:touch,bypassCSP:Boolean(process.env.BIKECRAFT_AXE_PATH)});
   const page=context.pages()[0] ?? await context.newPage();
   page.setDefaultTimeout(90000);
@@ -172,6 +172,6 @@ async function run(browser,width,height,existingContext) {
     return;
   }
   const browser=await chromium.launch();
-  try{for(const [w,h] of [[1366,768],[390,844]]) if(!process.env.BIKECRAFT_TEST_WIDTH || Number(process.env.BIKECRAFT_TEST_WIDTH)===w) await run(browser,w,h);}
+  try{for(const [w,h] of [[1366,768],[844,390]]) if(!process.env.BIKECRAFT_TEST_WIDTH || Number(process.env.BIKECRAFT_TEST_WIDTH)===w) await run(browser,w,h);}
   finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

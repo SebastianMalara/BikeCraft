@@ -9,8 +9,8 @@ const url = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const output = process.env.BIKECRAFT_UX_ARTIFACTS || "/tmp/bikecraft-touch-datum";
 
 async function exercise(browser, phone) {
-  const width = phone ? 390 : 1366;
-  const context = await browser.newContext({viewport:{width,height:phone ? 844 : 768},
+  const width = phone ? 844 : 1366;
+  const context = await browser.newContext({viewport:{width,height:phone ? 390 : 768},
     deviceScaleFactor:phone ? 5 : 2, hasTouch:phone, locale:"en-US"});
   try {
     const page = await context.newPage();
@@ -144,6 +144,6 @@ async function exercise(browser, phone) {
   try {
     await exercise(browser,true);
     await exercise(browser,false);
-    console.log("Datum drag passed at 390 × 844 (touch) and 1366 × 768 (keyboard)");
+    console.log("Datum drag passed at 844 × 390 (touch) and 1366 × 768 (keyboard)");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

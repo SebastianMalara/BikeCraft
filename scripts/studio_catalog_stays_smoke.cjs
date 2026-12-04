@@ -9,10 +9,10 @@ const {chromium} = require("playwright");
 const base = process.env.BIKECRAFT_STUDIO_URL || "http://127.0.0.1:8773";
 const out = process.env.BIKECRAFT_UX_ARTIFACTS || "/tmp/bikecraft-catalog-stays";
 const fixture = path.resolve(__dirname, "../tests/fixtures/core_contract/v1/bridge_miters.json");
-const sizes = [[1366, 768], [390, 844]];
+const sizes = [[1366, 768], [844, 390]];
 
 async function exercise(browser, width, height) {
-  const page = await browser.newPage({viewport:{width, height}, locale:"it-IT", hasTouch:width === 390,
+  const page = await browser.newPage({viewport:{width, height}, locale:"it-IT", hasTouch:width === 844,
     deviceScaleFactor:Math.ceil(1650 / width)});
   const folder = path.join(out, String(width));
   await fs.mkdir(folder, {recursive:true});

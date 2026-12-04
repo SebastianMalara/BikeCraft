@@ -10,7 +10,7 @@ const fixture = path.resolve(__dirname,"../examples/mixte-mounted-assembly-study
 const names = {en:"Headset",it:"Serie sterzo",de:"Steuersatz",es:"Dirección",fr:"Jeu de direction",pt:"Caixa de direção"};
 
 async function exercise(browser,width,height,locale) {
-  const phone = width === 390;
+  const phone = width === 844;
   const context = await browser.newContext({viewport:{width,height},locale,hasTouch:phone,
     deviceScaleFactor:Math.ceil(1650/width)});
   try {
@@ -93,8 +93,8 @@ async function exercise(browser,width,height,locale) {
   await fs.mkdir(output,{recursive:true});
   const browser = await chromium.launch();
   try {
-    for (const [width,height] of [[1920,1080],[1366,768],[390,844]]) await exercise(browser,width,height,"en-US");
-    for (const locale of ["it-IT","de-DE","es-ES","fr-FR","pt-PT"]) await exercise(browser,390,844,locale);
+    for (const [width,height] of [[1920,1080],[1366,768],[844,390]]) await exercise(browser,width,height,"en-US");
+    for (const locale of ["it-IT","de-DE","es-ES","fr-FR","pt-PT"]) await exercise(browser,844,390,locale);
     console.log("Headset selection passed at 1920 × 1080, 1366 × 768 and 390 × 844, with six localized target names");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

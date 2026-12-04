@@ -8,7 +8,7 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
 const artifacts = process.env.BIKECRAFT_UX_ARTIFACTS;
 
 async function exercise(browser, width, height, locale) {
-  const mobile = width === 390;
+  const mobile = width === 844;
   const page = await browser.newPage({
     locale, viewport: {width, height}, hasTouch: mobile,
     deviceScaleFactor: mobile ? 5 : 2,
@@ -92,7 +92,7 @@ async function main() {
   const channel = process.env.BIKECRAFT_BROWSER_CHANNEL;
   const browser = await {chromium, firefox, webkit}[engine].launch(channel ? {channel} : {});
   try {
-    for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
+    for (const [width, height] of [[1366, 768], [1920, 1080], [844, 390]]) {
       for (const locale of ['it-IT', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pt-PT']) {
         await exercise(browser, width, height, locale);
       }

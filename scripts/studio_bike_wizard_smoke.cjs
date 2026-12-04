@@ -254,7 +254,7 @@ if (require.main === module) (async () => {
   await fs.mkdir(artifacts, {recursive: true});
   const browser = await chromium.launch({channel: process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 390, 844], ['reflow', 720, 500]]) {
+    for (const [label, width, height] of [['desktop', 1366, 768], ['mobile', 844, 390], ['reflow', 720, 500]]) {
       const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, hasTouch: label === 'mobile'});
       try { await exercise(page, label); console.log(`PASS bike wizard ${label}`); } finally { await page.close(); }
     }

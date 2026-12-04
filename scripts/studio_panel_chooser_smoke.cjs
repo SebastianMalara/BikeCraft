@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Touch identification of design panels (#143): at 390 × 844 a labelled chooser names
+// Touch identification of design panels (#143): at 720 × 500 a labelled chooser names
 // every panel before it opens; wider screens keep the captioned strip.
 //   BIKECRAFT_STUDIO_URL=http://127.0.0.1:8773/ node scripts/studio_panel_chooser_smoke.cjs
 const assert = require('node:assert/strict');
@@ -11,8 +11,8 @@ const url = process.env.BIKECRAFT_STUDIO_URL || 'http://127.0.0.1:8773/';
   const browser = await chromium.launch();
   try {
     for (const locale of ['it-IT', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'pt-PT']) {
-      for (const [width, height] of [[390, 844], [1366, 768]]) {
-        const page = await browser.newPage({locale, viewport: {width, height}, hasTouch: width < 500});
+      for (const [width, height] of [[720, 500], [844, 390], [1366, 768]]) {
+        const page = await browser.newPage({locale, viewport: {width, height}, hasTouch: width < 900});
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.goto(url);

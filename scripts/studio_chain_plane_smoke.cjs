@@ -18,7 +18,7 @@ const config = result => geometry(result).rear_triangle;
 
 async function exercise(browser,width,height) {
   const context = await browser.newContext({viewport:{width,height}, locale:"it-IT",
-    hasTouch:width===390, deviceScaleFactor:Math.ceil(1650/width)});
+    hasTouch:width===844, deviceScaleFactor:Math.ceil(1650/width)});
   const page = await context.newPage();
   page.on("dialog", d => d.accept());
   const errors = [];
@@ -207,7 +207,7 @@ async function exercise(browser,width,height) {
       const center=new DOMPoint(e.cx.baseVal.value,e.cy.baseVal.value).matrixTransform(e.getScreenCTM());
       return {x:center.x,y:center.y,scale:e.getScreenCTM().a};
     });
-    const touch=width===390 ? await context.newCDPSession(page) : null;
+    const touch=width===844 ? await context.newCDPSession(page) : null;
     const gesture=(type,x,y)=>touch.send("Input.dispatchTouchEvent",{type,
       touchPoints:type==="touchEnd"?[]:[{x,y,radiusX:2,radiusY:2}]});
     if(touch) await gesture("touchStart",point.x,point.y);
@@ -303,7 +303,7 @@ async function exercise(browser,width,height) {
 (async()=>{
   const browser=await chromium.launch();
   try {
-    for(const [w,h] of [[1366,768],[390,844]])
+    for(const [w,h] of [[1366,768],[844,390]])
       if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await exercise(browser,w,h);
   }
   finally {await browser.close();}

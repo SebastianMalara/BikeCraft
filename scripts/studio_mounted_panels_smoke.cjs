@@ -229,8 +229,8 @@ async function verifyHeaderLayout(browser, url, directory) {
   const review = {...sample, fenders:{rear:{fixed_inner_radius_mm:320}}, rack:{deck_height_mm:315}};
   const moreLabels = {it:'Altro', en:'More', de:'Mehr', es:'Más', fr:'Plus', pt:'Mais'};
   for (const [locale, moreLabel] of Object.entries(moreLabels)) {
-    for (const [width,height] of [[1366,768],[390,844]]) {
-      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width === 390, deviceScaleFactor:width === 390 ? 5 : 2});
+    for (const [width,height] of [[1366,768],[844,390],[390,844]]) {
+      const page = await browser.newPage({locale, viewport:{width,height}, hasTouch:width === 844, deviceScaleFactor:width === 390 ? 5 : 2});
       page.on('dialog', dialog => dialog.accept());
       const shot = state => page.screenshot({path:path.join(directory,`header-${locale}-${width}-${state}.png`)});
       async function checkFlyout(tool) {
@@ -370,7 +370,7 @@ async function main() {
     if (process.argv.includes('--header-only')) return;
     const {auditPanelCommands} = require('./studio_panel_commands.cjs');
     if (!process.argv.includes('--commands-only')) {
-      for (const [width,height] of [[1366,768],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
+      for (const [width,height] of [[1366,768],[844,390],[390,844],[1650,962]]) await exercise(browser,width,height,directory);
     }
     await auditPanelCommands(browser, url, fixture, directory);
   } finally {

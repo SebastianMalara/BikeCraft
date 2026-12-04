@@ -620,7 +620,7 @@ async function witness(page, mode) {
 
 (async () => {
   fs.mkdirSync(artifacts, {recursive: true});
-  const modes = (process.env.GRID_MODES || "desktop,mobile,zoom").split(",");
+  const modes = (process.env.GRID_MODES || "desktop,landscape,mobile,zoom").split(",");
   for (const mode of modes) {
     const zoom = mode === 'zoom';
     const profile = zoom ? fs.mkdtempSync(path.join(os.tmpdir(), 'bikecraft-grid-')) : null;
@@ -628,7 +628,7 @@ async function witness(page, mode) {
     const context = zoom
       ? await chromium.launchPersistentContext(profile, {locale: 'it-IT', channel: 'chrome', viewport: null,
           args: ['--window-size=1440,1000', '--force-device-scale-factor=2']})
-      : await browser.newContext({locale: 'it-IT', viewport: mode === 'mobile' ? {width:390, height:844} : mode === 'landscape' ? {width:844, height:390} : {width:1366, height:768}, deviceScaleFactor: mode === 'mobile' ? 5 : mode === 'landscape' ? 3 : 2, hasTouch: ['mobile', 'landscape'].includes(mode)});
+      : await browser.newContext({locale: 'it-IT', viewport: mode === 'mobile' ? {width:720, height:500} : mode === 'landscape' ? {width:844, height:390} : {width:1366, height:768}, deviceScaleFactor: mode === 'mobile' ? 5 : mode === 'landscape' ? 3 : 2, hasTouch: ['mobile', 'landscape'].includes(mode)});
     try {
       const page = zoom ? context.pages()[0] : await context.newPage();
       if (zoom) {

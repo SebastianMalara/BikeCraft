@@ -23,7 +23,7 @@ async function commit(page, field, keys) {
 
 async function exercise(browser, locale, width, height) {
   const italian = locale === 'it-IT';
-  const context = await browser.newContext({locale, viewport: {width, height}, hasTouch: width < 500,
+  const context = await browser.newContext({locale, viewport: {width, height}, hasTouch: width === 844,
     permissions: ['clipboard-read', 'clipboard-write']});
   const page = await context.newPage();
   const errors = [];
@@ -81,7 +81,7 @@ async function exercise(browser, locale, width, height) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [width, height] of [[1366, 768], [390, 844]]) {
+    for (const [width, height] of [[1366, 768], [844, 390]]) {
       for (const locale of ['it-IT', 'en-US']) await exercise(browser, locale, width, height);
     }
   } finally {

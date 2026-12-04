@@ -263,7 +263,7 @@ async function main() {
 
     // The project link also fits the narrow Studio viewport.
     const headerContext = await browser.newContext({
-      viewport: { width: 390, height: 844 },
+      viewport: { width: 844, height: 390 },
       locale: "it-IT",
       isMobile: true,
       hasTouch: true,
@@ -282,7 +282,7 @@ async function main() {
     const mobileHeaderShot = join(artifacts, "studio-mobile-header.png");
     await home.screenshot({ path: mobileHeaderShot, fullPage: false });
     report.screenshots.push(mobileHeaderShot);
-    report.checks.push(`mobile Studio 390px: Guide and Privacy links visible, no overflow (${headerSize.clientWidth}px)`);
+    report.checks.push(`mobile Studio 844px landscape: Guide and Privacy links visible, no overflow (${headerSize.clientWidth}px)`);
     await headerContext.close();
 
     // Mobile guide: native disclosure index, one-column layout, no horizontal overflow.

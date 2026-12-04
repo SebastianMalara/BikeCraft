@@ -36,7 +36,7 @@ async function run(browser,width,height) {
   const ctx=await browser.newContext({locale:'it-IT', viewport:{width,height}, hasTouch:true,
     deviceScaleFactor:Math.ceil(1650/width)});
   const page=await ctx.newPage();
-  const touch=width===390 ? await ctx.newCDPSession(page) : null;
+  const touch=width===844 ? await ctx.newCDPSession(page) : null;
   const dir=path.join(output,String(width));
   await fs.mkdir(dir,{recursive:true});
   const errors=[];
@@ -181,7 +181,7 @@ async function run(browser,width,height) {
     await next(()=>page.locator('[data-view="cockpit"]').click());
     await drag('handlebar','handlebar_width_mm',0,-4);
     const sideView = page.locator('[data-view="side"]');
-    await next(()=>width===390 ? sideView.tap() : sideView.click());
+    await next(()=>width===844 ? sideView.tap() : sideView.click());
     assert.equal(await page.locator('#drawing').getAttribute('data-projection'),'side');
     for(const [config,records] of equipment) {
       await open({...base,...config},records[0][0]+'-montato');
@@ -199,7 +199,7 @@ async function run(browser,width,height) {
 (async()=>{
   const browser=await chromium.launch();
   try {
-    for(const [w,h] of [[1366,768],[390,844]])
+    for(const [w,h] of [[1366,768],[844,390]])
       if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await run(browser,w,h);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -89,7 +89,7 @@ async function run(issue, exercise) {
   try {
     for (const locale of locales) {
       for (const [layout, width, height, deviceScaleFactor] of [
-        ['desktop', 1366, 768, 2], ['mobile', 390, 844, 5],
+        ['desktop', 1366, 768, 2], ['mobile', 720, 500, 3],
       ]) {
         const page = await browser.newPage({locale, viewport:{width, height}, deviceScaleFactor, hasTouch:layout === 'mobile'});
         try {

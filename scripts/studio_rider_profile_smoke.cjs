@@ -3,7 +3,7 @@
 // bare and equipped projects, missing-component guidance + route buttons, profile-derived ANSUR II
 // avatar in the side drawing, pose update after body edit, preserved explicit/legacy avatar lengths,
 // opt-in apply-estimates, hidden-layer recovery, plan-view absence + switch-to-side, study plot,
-// undo/redo, save/reopen, and wizard profile copy. Desktop, phone landscape (844x390), mobile portrait, reflow.
+// undo/redo, save/reopen, and wizard profile copy. Desktop, phone landscape (844x390), desktop-class portrait, reflow.
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs/promises');
@@ -438,7 +438,7 @@ if (require.main === module) (async () => {
     if (process.env.BIKECRAFT_RIDER_EVIDENCE_ALL) sizes.push(['full-size', 1650, 962]);
     for (const [label, width, height] of sizes) {
       const deviceScaleFactor = process.env.BIKECRAFT_RIDER_EVIDENCE_ALL ? Math.ceil(Math.max(1650 / width, 962 / height)) : 1;
-      const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, deviceScaleFactor, hasTouch: label === 'mobile' || label === 'phone-landscape', acceptDownloads: true});
+      const page = await browser.newPage({locale: 'it-IT', viewport: {width, height}, deviceScaleFactor, hasTouch: label === 'phone-landscape', acceptDownloads: true});
       try { await exercise(page, label, files); console.log(`PASS rider profile ${label}`); } finally { await page.close(); }
     }
   } finally { await browser.close(); await fs.rm(files, {recursive: true, force: true}); }

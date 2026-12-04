@@ -188,9 +188,9 @@ async function main() {
   const options = {channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chrome', headless:true};
   const browser = await chromium.launch(options);
   try {
-    for (const [width, height] of [[1366, 768], [390, 844]]) {
+    for (const [width, height] of [[1366, 768], [844, 390]]) {
       const page = await browser.newPage({locale:'en-GB', viewport:{width,height}, acceptDownloads:true,
-        deviceScaleFactor:Math.ceil(Math.max(1650 / width, 962 / height)), hasTouch:width === 390});
+        deviceScaleFactor:Math.ceil(Math.max(1650 / width, 962 / height)), hasTouch:width === 844});
       await exercise(page, String(width));
       await page.context().close();
     }

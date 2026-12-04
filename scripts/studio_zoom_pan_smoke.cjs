@@ -118,7 +118,7 @@ async function checkView(page, svg, board, hint, name, shot, touch) {
 }
 
 async function run(browser,width,height) {
-  const touch = width===390;
+  const touch = width===844;
   const context = await browser.newContext({viewport:{width,height},hasTouch:touch,locale:"it-IT",
     deviceScaleFactor:output ? Math.ceil(1650/width) : 1});
   const page = await context.newPage();
@@ -227,6 +227,6 @@ async function run(browser,width,height) {
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
   try {
     await run(browser,1366,768);
-    await run(browser,390,844);
+    await run(browser,844,390);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

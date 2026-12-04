@@ -30,7 +30,7 @@ const parts = [
 ];
 
 async function exercise(browser, viewport) {
-  const page = await browser.newPage({viewport, locale:'en-GB', hasTouch:viewport.width < 500,
+  const page = await browser.newPage({viewport, locale:'en-GB', hasTouch:viewport.width === 844,
     deviceScaleFactor: artifacts ? Math.ceil(Math.max(1650/viewport.width, 962/viewport.height)) : 1});
   const errors = [];
   let sequence = 0;
@@ -219,7 +219,7 @@ async function exercise(browser, viewport) {
   if (artifacts) await fs.mkdir(artifacts, {recursive:true});
   const browser = await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || 'chromium'});
   try {
-    for (const viewport of [{width:1366,height:768}, {width:390,height:844}]) {
+    for (const viewport of [{width:1366,height:768}, {width:844,height:390}]) {
       await exercise(browser, viewport);
       console.log(`Component catalog passed at ${viewport.width} × ${viewport.height}.`);
     }

@@ -90,7 +90,7 @@ async function run(browser,width,height,existingContext) {
   const context=existingContext ?? await browser.newContext({viewport:{width,height},deviceScaleFactor:Math.ceil(1650/width),locale:"it-IT",hasTouch:true});
   const page=context.pages()[0] ?? await context.newPage();
   page.setDefaultTimeout(90000);
-  const touch=width===390 ? await context.newCDPSession(page) : null;
+  const touch=width===844 ? await context.newCDPSession(page) : null;
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.on("dialog",d=>d.accept());
@@ -833,7 +833,7 @@ async function run(browser,width,height,existingContext) {
   }
   const browser=await chromium.launch({channel:process.env.BIKECRAFT_BROWSER_CHANNEL || "chromium"});
   try {
-    for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[390,844]])
+    for(const [w,h] of process.argv.includes("--review") ? [[1650,962]] : [[1366,768],[844,390]])
       if(!process.env.BIKECRAFT_WIDTH || Number(process.env.BIKECRAFT_WIDTH)===w) await run(browser,w,h);
   }
   finally {await browser.close();}

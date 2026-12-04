@@ -68,7 +68,7 @@ async function clearance(page,selector,pointer) {
 }
 
 async function exercise(browser,width,height) {
-  const ctx=await browser.newContext({locale:"it-IT",viewport:{width,height},hasTouch:width===390,
+  const ctx=await browser.newContext({locale:"it-IT",viewport:{width,height},hasTouch:width===844,
     deviceScaleFactor:Math.ceil(1650/width)});
   const page=await ctx.newPage(), board=page.locator("#drawing");
   const card=page.locator("#drawing-tube-card"), context=page.locator("#drawing-side-dimensions");
@@ -160,7 +160,7 @@ async function exercise(browser,width,height) {
       if(document.elementFromPoint(p.x,p.y)!==e)throw Error("Handle covered "+ e.dataset.drag);
       return {x:p.x,y:p.y};
     });
-    const touch=width===390 ? await ctx.newCDPSession(page) : null;
+    const touch=width===844 ? await ctx.newCDPSession(page) : null;
     const finger=(type,p)=>touch.send("Input.dispatchTouchEvent",{type,
       touchPoints:type==="touchEnd"?[]:[{...p,radiusX:2,radiusY:2}]});
     if(touch)await finger("touchStart",point);
@@ -285,6 +285,6 @@ async function exercise(browser,width,height) {
 
 (async()=>{
   const browser=await chromium.launch();
-  try {for(const size of [[1366,768],[390,844]])await exercise(browser,...size);}
+  try {for(const size of [[1366,768],[844,390]])await exercise(browser,...size);}
   finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
