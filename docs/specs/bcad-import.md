@@ -16,7 +16,7 @@ Run `bikecraft import-bcad model.bcad --preset road` to print the import report,
 
 Imported dimensions include a SHA-256 reference to the source file. The report marks dimensions derived from both source data and preset values as assumptions. This includes tyre height and bottom bracket drop derived from height. A property with multiple meanings requires a supported mode selector.
 
-BikeCAD originally used this format. The parser accepts UTF-8 Java XML properties up to 500 kB. It recognises the standard Java DTD declaration without loading it and rejects other document types, custom entities, duplicate properties and nested content.
+The parser accepts UTF-8 Java XML properties up to 500 kB. It recognises the standard Java DTD declaration without loading it and rejects other document types, custom entities, duplicate properties and nested content.
 
 ## Evidenza
 
