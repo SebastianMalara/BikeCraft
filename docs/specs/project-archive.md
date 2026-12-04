@@ -126,7 +126,7 @@ loopback del relay si applicano all'archivio.
 
 ## Copertura
 
-P88 è parziale. Sono disponibili archivio locale, condivisione privata
+Sono disponibili archivio locale, condivisione privata
 cifrata, permessi di lettura revocabili per copia e un archivio pubblico
 facoltativo. Studio può cercare e aprire copie dal relay scelto all’avvio.
 Restano gli account individuali e i ruoli di pubblicazione per più

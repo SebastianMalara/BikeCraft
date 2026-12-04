@@ -11,7 +11,7 @@ failure stops the release:
   3. Bundle tests (manifest, headers, build identity, configuration).
   4. Browser proofs on the bundled static host: the main smoke, language,
      privacy and guide.
-  5. Host parity: the in-page host against the self-hosted Python service.
+  5. Compare the in-page host with the Self-hosted Python service.
   6. The publication check: commit, clean tree, every file against its
      SHA-256 in the manifest, one build id everywhere.
   7. wrangler deploy --dry-run.

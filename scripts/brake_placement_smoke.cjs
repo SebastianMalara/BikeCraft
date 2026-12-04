@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Issue 121: real-browser WASM/native/reference parity and Studio placement UX.
+/* Issue 121: real-browser WASM, native and reference comparisons and Studio placement UX.
  * First generate build/issue121/after with brake_placement_proof.py and build WASM.
  * Start Studio on BIKECRAFT_STUDIO_URL. No network services other than loopback.
  */

@@ -212,7 +212,7 @@ async function exercise(browser, width, height) {
   await noHorizontalScroll("Dedacciai partial dimensions");
 
   // A synthetic two-plane snapshot checks the views without supplying
-  // invented Dedacciai measurements. It is also used in STEP and parity tests.
+  // invented Dedacciai measurements. It is also used in STEP tests and engine comparisons.
   const twoPlane = require("../tests/fixtures/catalog_two_plane_pair_axis.json");
   const spatialDoc = JSON.parse(await fs.readFile(fixture, "utf8"));
   for (const side of ["left", "drive"]) {

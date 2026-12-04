@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Real-browser WASM parity and descriptive measurements. Start the studio first. */
+/* Compare WASM results in the browser and record measurements. Start the studio first. */
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs');

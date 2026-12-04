@@ -1,4 +1,4 @@
-"""CAD parity for the hosted beam and mixte fixtures already in the matrix."""
+"""Compare CAD output for the hosted beam and mixte fixtures."""
 import hashlib
 import json
 import math

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize existing comparison reports without asserting complete parity."""
+"""Summarize evidence from the recorded engine and host comparisons."""
 import argparse
 import hashlib
 import json

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic Python and native reference cases for browser WASM parity."""
+"""Generate deterministic Python and native reference cases for comparison with WASM in the browser."""
 import base64
 import copy
 import json

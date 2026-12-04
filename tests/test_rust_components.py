@@ -1,4 +1,4 @@
-"""Exercise native assembly and placement parity beyond the baseline fixtures."""
+"""Exercise native assembly and placement agreement beyond the baseline fixtures."""
 import math
 import random
 

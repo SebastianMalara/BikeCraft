@@ -1,4 +1,4 @@
-"""Pre-bent catalogue stays (#135): transcription, schema and engine parity."""
+"""Pre-bent catalogue stays (#135): transcription, schema and engine comparisons."""
 import copy
 import json
 import math

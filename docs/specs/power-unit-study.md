@@ -141,7 +141,7 @@ filetti, saldature, interferenze, resistenza o fabbricabilità. La piastra è un
 modello nominale, non una verifica di montaggio o compatibilità con un prodotto
 commerciale.
 
-P84 resta parziale. Restano interfacce di prodotto con staffe e forature
+Restano interfacce di prodotto con staffe e forature
 specifiche, corpi reali o integrati nell’obliquo, verifiche di montaggio.
 
 ### Involucro riutilizzabile

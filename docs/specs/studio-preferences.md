@@ -22,7 +22,7 @@ Il PDF incorpora il carattere DejaVu scelto. Le immagini usano gli stessi font d
 
 ## Copertura
 
-P87 è parziale. Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli.
+Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli.
 
 ## Vista disegno separata
 

@@ -18,4 +18,4 @@ Il tool MCP `project_appearance(document, appearance)` restituisce il documento 
 
 Colori e decal compaiono nel disegno laterale e nei relativi export 2D. La pianta usa i colori delle parti visibili. Il confronto geometrico usa contorni neutri. Il piano SolidCraft applica i colori ai corpi CAD supportati. Le decal restano in 2D. Il renderer Python di riferimento conserva il campo nel documento e usa la resa precedente.
 
-P85 è parziale. Restano effetti di verniciatura, decal su altre viste o superfici 3D e librerie di loghi e stili.
+Restano effetti di verniciatura, decal su altre viste o superfici 3D e librerie di loghi e stili.

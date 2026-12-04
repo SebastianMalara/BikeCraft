@@ -102,4 +102,4 @@ Lo screen reader resta da provare.
 
 ## Copertura
 
-P89 è parziale. Restano altri profili e revisioni, lunghezza sella con tolleranza, dime per telaio e cockpit, verifiche di omologazione, deroghe e prove fisiche.
+Restano altri profili e revisioni, lunghezza sella con tolleranza, dime per telaio e cockpit, verifiche di omologazione, deroghe e prove fisiche.
