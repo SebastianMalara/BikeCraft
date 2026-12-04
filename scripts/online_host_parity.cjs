@@ -340,6 +340,14 @@ const wizards = [
     { action: "update", move: "next" },
     { action: "confirm" },
   ]],
+  ["bike wizard: City step-through default", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "city" }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", answers: { thigh_mm: 420, shank_mm: 430, torso_mm: 520, upper_arm_mm: 300, forearm_mm: 280 }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "confirm" },
+  ]],
   ["bike wizard: tandem study", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "tandem", name: "Tandem" }, move: "next" },

@@ -208,6 +208,21 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
         markup.append("</g>")
         return points
 
+    def step_through_plan():
+        if not (spec.topology and spec.topology.step_through):
+            return []
+        extents = []
+        for role in ('down_tube', 'top_tube'):
+            if tube := geometry['tubes'].get(role):
+                path = [tube['start'], tube['end']]
+                diameter = tube['stock']['od']
+                extents.extend(tube_projection(role, path, diameter))
+                if role not in geometry.get('tubing', {}):
+                    for point in path:
+                        x, y = project(point)
+                        extents.extend([(x - diameter/2, y - diameter/2), (x + diameter/2, y + diameter/2)])
+        return extents
+
     def rear_dimension(identifier, label, x, drive, left, color):
         markup.append(f'<g data-rear-measure="{identifier}">')
         polyline([[x, drive, 0], [x, left, 0]], color, 1.5)
@@ -610,6 +625,9 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
             extents = rear_projection()
         else:
             extents = implicit_stay_projection()
+        if spec.topology and spec.topology.step_through:
+            extents.extend(step_through_plan())
+            extents.extend(extra_tube_projection())
         if brakes:
             extents.extend(mechanical_projection({"primitives":[p for p in brakes["primitives"] if p["id"].startswith("rear_")]}, "brake"))
         x0, x1, half = rear[0]-50, rear[0]+rear_radius+25, spec.rear_old/2+50
@@ -658,7 +676,7 @@ def draw_frame(spec, view="side", *, geometry=None, wheels=None, front_end=None,
                       f'fill="#324539" font-family="system-ui" font-size="13">BB {_plan_length(spec.bb_width)}</text>')
         markup.append("</g>")
         half = max(spec.rear_old/2, spec.bb_width/2, width/2+16) + 50
-        for x, y in rear_extents + extra_tube_projection() + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
+        for x, y in rear_extents + step_through_plan() + extra_tube_projection() + seating_projection() + mechanical_projection(drivetrain, 'drivetrain') + mechanical_projection(brakes, 'brake') + mechanical_projection(accessories, 'accessory') + mechanical_projection(fenders, 'fender') + mechanical_projection(pump, 'pump') + mechanical_projection(rack, 'rack') + cable_projection() + mechanical_projection(cargo, 'cargo'):
             x0, x1, half = min(x0, x-25), max(x1, x+25), max(half, abs(y)+25)
         if drivetrain and (metrics := drivetrain.get("metrics")):
             label_base = max(spec.rear_old / 2 + 24, spec.bb_width / 2 + 44)

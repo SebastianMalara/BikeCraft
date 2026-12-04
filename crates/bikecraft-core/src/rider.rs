@@ -400,7 +400,7 @@ fn cycle(foot: &Foot, offset: f64, crank: f64, hip: Point, config: &Configuratio
         "unreachable_samples":unreachable})
 }
 
-fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
+fn bicycle(solved: &Value, omit_top_tube: bool, step_through: bool) -> CoreResult<Value> {
     let geometry = &solved["geometry"];
     let points = &geometry["points"];
     let path = |names: &[&str]| {
@@ -409,7 +409,7 @@ fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
             .map(|name| xz(&points[*name]))
             .collect::<CoreResult<Vec<_>>>()
     };
-    let mut paths = if geometry["tubes"]["down_tube"].is_object() {
+    let mut paths = if !step_through && geometry["tubes"]["down_tube"].is_object() {
         vec![path(&[
             "head_top",
             "head_bottom",
@@ -424,7 +424,24 @@ fn bicycle(solved: &Value, omit_top_tube: bool) -> CoreResult<Value> {
         ]
     };
     paths.push(path(&["head_bottom", "fork_crown", "front_axle"])?);
-    if !omit_top_tube {
+    if step_through {
+        for tube in ["top_tube", "down_tube"] {
+            if let Some(path) = geometry["tubing"][tube]["sections"].as_array() {
+                paths.push(
+                    path.iter()
+                        .map(|section| xz(&section["origin_mm"]))
+                        .collect::<CoreResult<_>>()?,
+                );
+            } else if let Some(member) = geometry["tubes"].get(tube) {
+                paths.push(vec![xz(&member["start"])?, xz(&member["end"])?]);
+            }
+        }
+        if let Some(members) = geometry["extra_tubes"].as_array() {
+            for member in members {
+                paths.push(vec![xz(&member["start"])?, xz(&member["end"])?]);
+            }
+        }
+    } else if !omit_top_tube {
         paths.push(path(&["top_head_joint", "seat_top"])?);
     }
     let seat = geometry["seat_curve"]["samples"]
@@ -515,7 +532,8 @@ pub fn study(
             "right":right.leg(phase, crank, hip, &config)},
         "cycle":{"samples_per_leg":CYCLE_SAMPLES,"step_deg":step,
             "left":cycle(&left,180.,crank,hip,&config),"right":cycle(&right,0.,crank,hip,&config)},
-        "bicycle":bicycle(&solved, omit_top_tube)?});
+        "bicycle":bicycle(&solved, omit_top_tube,
+            doc["frame"]["geometry"]["topology"]["step_through"].is_object())?});
     if let Some(count) = frame_count {
         let step = 360. / f64::from(count);
         let frames: Vec<_> = (0..count)

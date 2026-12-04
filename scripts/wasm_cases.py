@@ -601,6 +601,19 @@ def main():
     invalid_chain['extra_tubes'][1]['start']['tube'] = 'rinforzo'
     add('chained-reinforcement-cycle', 'project.geometry', {'document':chained,
         'changes':{'topology':invalid_chain}})
+    twin = copy.deepcopy(road)
+    twin['geometry']['topology'] = {'step_through': {}}
+    add('step-through-twin-default', 'frame.solve', {'document': twin})
+    bridge = copy.deepcopy(twin)
+    bridge['geometry']['topology'] = {'step_through': {'spacing_diameters': 1.6,
+        'head_offset_mm': 6, 'seat_offset_mm': 9}, 'extra_tubes': [
+        {'id': 'step-through-bridge', 'start': {'tube': 'top_tube', 'fraction': .5},
+         'end': {'tube': 'down_tube', 'fraction': .55}, 'diameter_mm': 16, 'wall_mm': 1}]}
+    add('step-through-twin-workshop', 'frame.workshop', {'document': bridge})
+    for view in ('side', 'top', 'seat_plan'):
+        add('step-through-twin-' + view, 'studio.preview', {'document': bridge, 'view': view})
+    add('step-through-twin-remove', 'project.geometry', {'document': bridge,
+        'changes': {'topology': {'step_through': {}, 'omit_top_tube': True}}})
     add('step-through-bent-host', 'frame.solve', {'document':bent_step})
     add('step-through-bag', 'assembly.cargo', {'document':documents['step_through'],
         'changes':{'frame_bag':{'outline_mm':[[0,240],[250,240],[250,340],[0,340]]}}})

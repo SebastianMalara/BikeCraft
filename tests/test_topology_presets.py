@@ -93,7 +93,7 @@ def test_every_preset_is_applicable_to_a_normalized_frame(tmp_path):
     assert set(transactions) == set(PRESETS)
     expected = {
         'diamond': (None, {'top_tube', 'down_tube'}, []),
-        'step-through': ({'omit_top_tube': True}, {'down_tube'}, []),
+        'step-through': ({'step_through': {}}, {'top_tube', 'down_tube'}, []),
         'mixte': ({'omit_top_tube': True, 'extra_tubes': [
             {'id': 'longherone-destro', 'start': {'tube': 'head_tube', 'fraction': 0.45},
              'end': {'tube': 'rear_axle', 'fraction': 0}, 'diameter_mm': 16, 'wall_mm': 0.8},
@@ -140,7 +140,7 @@ def test_presets_apply_to_an_assembly_without_touching_its_components(tmp_path):
         assert_preserved(strip_topology(document), strip_topology(updated))
         assert set(document) <= set(updated)
         solved = native_runtime.run('assembly.solve', {'document': updated})
-        assert 'top_tube' not in solved['geometry']['tubes'] or preset == 'diamond'
+        assert ('top_tube' in solved['geometry']['tubes']) == (preset in ('diamond', 'step-through'))
         if preset == 'branched':
             assert 'down_tube' not in solved['geometry']['tubes']
             assert [member['id'] for member in solved['geometry']['extra_tubes']] == [
@@ -177,7 +177,7 @@ def test_compatible_components_survive_a_preset_in_the_core(tmp_path):
         payload['operation'], {'document': document, 'changes': payload['changes']})['document']
     assert_preserved(strip_topology(document), strip_topology(updated))
     solved = native_runtime.run('assembly.solve', {'document': updated})
-    assert 'top_tube' not in solved['geometry']['tubes']
+    assert 'top_tube' in solved['geometry']['tubes']
     assert_preserved(source['accessories'], updated['accessories'])
     assert updated['pump']['tube'] == 'seat_tube'
     assert updated['cables']['guides'][0]['tube'] == 'seat_tube'

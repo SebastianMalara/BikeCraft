@@ -199,6 +199,7 @@ fn tube_projection(
     diameter: f64,
     color: &str,
     style: Style,
+    side: bool,
 ) -> Vec<(f64, f64)> {
     let painted = if color == "#24392d" {
         ""
@@ -207,10 +208,21 @@ fn tube_projection(
     };
     write!(markup, "<g data-tube=\"{role}\"{painted}>").unwrap();
     let Some(sections) = resolved["sections"].as_array() else {
-        poly(markup, legacy_path, true, color, diameter);
-        centerline(markup, legacy_path.iter().copied(), true, style);
+        poly(markup, legacy_path, side, color, diameter);
+        centerline(markup, legacy_path.iter().copied(), side, style);
         markup.push_str("</g>");
-        return Vec::new();
+        return if side {
+            Vec::new()
+        } else {
+            legacy_path
+                .iter()
+                .flat_map(|point| {
+                    let (x, y) = project(*point, false);
+                    let r = diameter / 2.;
+                    [(x - r, y - r), (x + r, y + r)]
+                })
+                .collect()
+        };
     };
     let rings: Vec<Vec<(f64, f64)>> = sections
         .iter()
@@ -225,7 +237,7 @@ fn tube_projection(
                 .map(|q| {
                     project(
                         [0, 1, 2].map(|i| origin[i] + n(&q[0]) * u[i] + n(&q[1]) * v[i]),
-                        true,
+                        side,
                     )
                 })
                 .collect()
@@ -236,11 +248,43 @@ fn tube_projection(
     centerline(
         markup,
         sections.iter().map(|s| p(&s["origin_mm"])),
-        true,
+        side,
         style,
     );
     markup.push_str("</g>");
     rings.into_iter().flatten().collect()
+}
+
+fn step_through_plan(
+    markup: &mut String,
+    spec: &FrameSpec,
+    geometry: &Value,
+    look: &Appearance,
+    style: Style,
+) -> Vec<(f64, f64)> {
+    if !spec
+        .topology
+        .as_ref()
+        .is_some_and(|t| t.step_through.is_some())
+    {
+        return Vec::new();
+    }
+    ["down_tube", "top_tube"]
+        .into_iter()
+        .filter_map(|role| geometry["tubes"].get(role).map(|tube| (role, tube)))
+        .flat_map(|(role, tube)| {
+            tube_projection(
+                markup,
+                role,
+                &geometry["tubing"][role],
+                &[p(&tube["start"]), p(&tube["end"])],
+                n(&tube["stock"]["od"]),
+                look.color(role, "#24392d"),
+                style,
+                false,
+            )
+        })
+        .collect()
 }
 
 fn extra_tube_projection(
@@ -1487,6 +1531,7 @@ fn render(
                 },
                 look.color(role, "#24392d"),
                 style,
+                true,
             ));
         }
         tube_extents.extend(tube_projection(
@@ -1497,6 +1542,7 @@ fn render(
             spec.seat_od,
             look.color("seat_tube", "#24392d"),
             style,
+            true,
         ));
         for (key, labels) in [
             (
@@ -1666,6 +1712,14 @@ fn render(
         } else {
             rear_projection(&mut m, rear_triangle, view, style, look)
         };
+        if spec
+            .topology
+            .as_ref()
+            .is_some_and(|t| t.step_through.is_some())
+        {
+            extents.extend(step_through_plan(&mut m, spec, g, look, style));
+            extents.extend(extra_tube_projection(&mut m, g, false, look, style));
+        }
         let rear_brake = brakes.map(|b| json!({"primitives": b["primitives"].as_array().into_iter().flatten().filter(|p|p["id"].as_str().is_some_and(|id| id.starts_with("rear_"))).collect::<Vec<_>>() }));
         extents.extend(mechanical_projection(
             &mut m,
@@ -1755,6 +1809,7 @@ fn render(
         }
         for (x, y) in rear_extents
             .into_iter()
+            .chain(step_through_plan(&mut m, spec, g, look, style))
             .chain(extra_tube_projection(&mut m, g, false, look, style))
             .chain(seating_projection(&mut m, seating, false)?)
             .chain(mechanical_projection(

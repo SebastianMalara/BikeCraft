@@ -557,7 +557,7 @@
   function topologyChanges(choice) {
     const row=variantDefinitions.find(v=>v.id===choice);
     if(!row) invalid(diagnostic("wizardTopologyChoice"));
-    return structuredClone(row.topology);
+    return structuredClone(row.ordinary_topology ?? row.topology);
   }
 
   async function resolveBike(values, language) {

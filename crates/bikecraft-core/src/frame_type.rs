@@ -275,13 +275,15 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
     }
     let mut target = if family == "ordinary" {
         let catalog = special_frames::catalog();
-        let topology = catalog["variants"]
+        let definition = catalog["variants"]
             .as_array()
             .unwrap()
             .iter()
             .find(|v| v["id"] == *variant && v["id"] != "study")
-            .ok_or_else(|| CoreError::validation("Unknown frame topology"))?["topology"]
-            .clone();
+            .ok_or_else(|| CoreError::validation("Unknown frame topology"))?;
+        let topology = definition
+            .get("ordinary_topology")
+            .unwrap_or(&definition["topology"]);
         let edit = json!({"changes":{"topology":topology}});
         if before["special_frame"].is_null()
             && before["geometry"]["longtail"].is_null()

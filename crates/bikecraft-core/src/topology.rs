@@ -82,10 +82,30 @@ impl JointReference {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StepThrough {
+    pub spacing_diameters: f64,
+    pub head_offset_mm: f64,
+    pub seat_offset_mm: f64,
+}
+
+impl Default for StepThrough {
+    fn default() -> Self {
+        Self {
+            spacing_diameters: 1.5,
+            head_offset_mm: 0.,
+            seat_offset_mm: 0.,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FrameTopology {
     pub omit_top_tube: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step_through: Option<StepThrough>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub omit_down_tube: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -108,6 +128,21 @@ impl FrameTopology {
     }
 
     pub(crate) fn validate(&self) -> CoreResult<()> {
+        if let Some(layout) = &self.step_through {
+            if self.omit_down_tube || self.omit_seat_tube {
+                return Err(CoreError::validation(
+                    "Step-through requires down and seat tubes",
+                ));
+            }
+            if !(0.1..=10.).contains(&layout.spacing_diameters)
+                || !(-500. ..=500.).contains(&layout.head_offset_mm)
+                || !(-500. ..=500.).contains(&layout.seat_offset_mm)
+            {
+                return Err(CoreError::validation(
+                    "Invalid step-through spacing or joint offset",
+                ));
+            }
+        }
         if self.omit_seat_tube && !self.omit_top_tube {
             return Err(CoreError::validation(
                 "A seat-tube-less topology requires omitting the top tube",

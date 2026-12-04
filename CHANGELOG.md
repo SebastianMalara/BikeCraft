@@ -1,5 +1,9 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Step-through frames (#180): new frames use a low top tube parallel to the down tube at 1.5 top-tube diameters, measured centre to centre. Topology lets you change the spacing and both joins, add a bridge, or choose No top tube. Saved single-tube frames reopen with their original layout.
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.

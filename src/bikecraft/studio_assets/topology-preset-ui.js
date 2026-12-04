@@ -12,7 +12,10 @@ export function sameTopology(current, target) {
         && !(Array.isArray(item) && item.length === 0);
     }).map(key => [key, canonical(value[key])]));
   };
-  return JSON.stringify(canonical(current ?? {})) === JSON.stringify(canonical(target ?? {}));
+  const expanded = value => value?.step_through
+    ? {...value, step_through:{spacing_diameters:1.5, head_offset_mm:0, seat_offset_mm:0, ...value.step_through}}
+    : value ?? {};
+  return JSON.stringify(canonical(expanded(current))) === JSON.stringify(canonical(expanded(target)));
 }
 
 export function bindTopologyPresets({root, current, commit}) {

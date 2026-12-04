@@ -122,7 +122,7 @@ function assertTopologyValid(topology) {
   const before = JSON.stringify(road);
   const expectedTopology = {
     diamond: null,
-    'step-through': {omit_top_tube: true},
+    'step-through': {step_through: {}},
   };
   for (const preset of presets) {
     const payload = topologyPresetPayload(road, preset.id);
@@ -204,11 +204,12 @@ function assertTopologyValid(topology) {
   const topAccessory = copy(assembly);
   topAccessory.accessories = [{id: 'top-bag', tube: 'top_tube', equipment: 'bosses'}];
   assert.equal(blocked(topAccessory, 'diamond').available, true);
-  assert.equal(blocked(topAccessory, 'step-through').available, false);
-  assert.equal(blocked(topAccessory, 'step-through').blockers[0].code,
+  assert.equal(blocked(topAccessory, 'step-through').available, true);
+  assert.equal(blocked(topAccessory, 'mixte').available, false);
+  assert.equal(blocked(topAccessory, 'mixte').blockers[0].code,
     TOPOLOGY_PRESET_REASONS.accessoryHost);
-  assert.equal(blocked(topAccessory, 'step-through').blockers[0].values.tube, 'top_tube');
-  assert.equal(blocked(topAccessory, 'step-through').blockers[0].values.tubeKey, 'tube.role.top_tube');
+  assert.equal(blocked(topAccessory, 'mixte').blockers[0].values.tube, 'top_tube');
+  assert.equal(blocked(topAccessory, 'mixte').blockers[0].values.tubeKey, 'tube.role.top_tube');
 
   const downAccessory = copy(assembly);
   downAccessory.accessories = [{id: 'down-bag', tube: 'down_tube', equipment: 'bosses'}];
@@ -220,30 +221,30 @@ function assertTopologyValid(topology) {
   const autoBag = copy(assembly);
   autoBag.cargo = {frame_bag: {}};
   assert.equal(blocked(autoBag, 'diamond').available, true);
-  assert.equal(blocked(autoBag, 'step-through').available, false);
-  assert.equal(blocked(autoBag, 'step-through').blockers[0].code,
+  assert.equal(blocked(autoBag, 'mixte').available, false);
+  assert.equal(blocked(autoBag, 'mixte').blockers[0].code,
     TOPOLOGY_PRESET_REASONS.frameBagOutline);
   const customBag = copy(autoBag);
   customBag.cargo.frame_bag.outline_mm = [[70, 140], [140, 270], [-10, 280]];
-  assert.equal(blocked(customBag, 'step-through').available, true);
+  assert.equal(blocked(customBag, 'mixte').available, true);
 
   const marked = copy(road);
   marked.appearance = {marks: [{tube: 'top_tube', station_pct: 20}]};
   assert.equal(blocked(marked, 'diamond').available, true);
-  assert.equal(blocked(marked, 'step-through').available, false);
-  assert.equal(blocked(marked, 'step-through').blockers[0].code,
+  assert.equal(blocked(marked, 'mixte').available, false);
+  assert.equal(blocked(marked, 'mixte').blockers[0].code,
     TOPOLOGY_PRESET_REASONS.appearanceMark);
 
   const pump = copy(assembly);
   pump.pump = {tube: 'top_tube'};
   assert.equal(blocked(pump, 'diamond').available, true);
-  assert.equal(blocked(pump, 'step-through').available, false);
-  assert.equal(blocked(pump, 'step-through').blockers[0].code, TOPOLOGY_PRESET_REASONS.pumpHost);
+  assert.equal(blocked(pump, 'mixte').available, false);
+  assert.equal(blocked(pump, 'mixte').blockers[0].code, TOPOLOGY_PRESET_REASONS.pumpHost);
 
   const topGuide = copy(assembly);
   topGuide.cables = {guides: [{id: 'guide-a', tube: 'top_tube'}]};
-  assert.equal(blocked(topGuide, 'step-through').available, false);
-  assert.equal(blocked(topGuide, 'step-through').blockers[0].code,
+  assert.equal(blocked(topGuide, 'mixte').available, false);
+  assert.equal(blocked(topGuide, 'mixte').blockers[0].code,
     TOPOLOGY_PRESET_REASONS.cableGuideHost);
   const downGuide = copy(assembly);
   downGuide.cables = {guides: [{id: 'guide-a', tube: 'down_tube'}]};
@@ -255,8 +256,8 @@ function assertTopologyValid(topology) {
   const overridden = copy(road);
   overridden.geometry.tube_overrides = {top_tube: {code: 'custom', trim_start: 0, reverse: false}};
   assert.equal(blocked(overridden, 'diamond').available, true);
-  assert.equal(blocked(overridden, 'step-through').available, false);
-  assert.equal(blocked(overridden, 'step-through').blockers[0].code,
+  assert.equal(blocked(overridden, 'mixte').available, false);
+  assert.equal(blocked(overridden, 'mixte').blockers[0].code,
     TOPOLOGY_PRESET_REASONS.customTube);
 
   // 7. Separate study types are refused as a whole, never offered as a frame preset.

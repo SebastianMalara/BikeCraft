@@ -14,14 +14,18 @@ function member(a, b, width) {
 }
 
 const node = ([x, y]) => `M${x-6} ${y} a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z`;
-function frameParts(topology = {}, bounds = [0, 0, 306, 152]) {
+const interpolate = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+function frameParts(topology = {}, bounds = [0, 0, 306, 152], joints = {}) {
+  const upper = [joints.seat ?? seat, joints.head ?? head];
+  const down = joints.down ?? lower;
   const members = new Map(Object.entries({seat_tube:[bb, seat], head_tube:[lower, head], rear_axle:[axle, axle], bb_shell:[bb, bb],
-    top_tube:[seat, head], down_tube:[bb, lower], rear_chain_left:[bb, axle], rear_chain_drive:[bb, axle],
+    top_tube:upper, down_tube:[bb, down], rear_chain_left:[bb, axle], rear_chain_drive:[bb, axle],
     rear_seat_left:[seat, axle], rear_seat_drive:[seat, axle]}));
   const parts = [member(axle, seat, 6), member(axle, bb, 8), member(lower, head, 13)];
   if (!topology.omit_seat_tube) parts.push(member(bb, seat, 10));
-  if (!topology.omit_top_tube) parts.push(member(seat, head, 9));
-  if (!topology.omit_down_tube) parts.push(member(bb, lower, 12));
+  if (!topology.omit_top_tube) parts.push(member(...upper, 9));
+  if (!topology.omit_down_tube) parts.push(member(bb, down, 12));
   // Resolve member-on-member anchors without depending on their order in the document.
   const pending = new Map((topology.extra_tubes ?? []).map(tube => [tube.id, tube]));
   function anchor(ref) {
@@ -64,6 +68,7 @@ export const topology = {
     const stack = measureField(refs, "topology-stack", "geometry.field.stack");
     const wheelbase = measureField(refs, "topology-wheelbase", "construction.field.wheelbase_ground_mm");
     content.prepend(refs);
+    refs.after(document.getElementById("step-through-layout"));
     const details = document.createElement("details");
     details.id = "frame-topology-advanced";
     details.className = "advanced-controls";
@@ -82,7 +87,34 @@ export const topology = {
       wheelbase.hidden = wheelbase.parentElement.hidden = !special;
       if (special) wheelbase.value = Number(result.metrics.wheelbase_ground_mm.toFixed(2));
       const bounds = [0, 0, 306, 152];
-      const parts = special ? specialParts(svg) : frameParts(geometry.topology ?? {}, bounds);
+      const joints = {};
+      if (geometry.topology?.step_through && !geometry.topology.omit_top_tube) {
+        const points = result.ground_points;
+        function along(a, b, joint, start, end) {
+          const axis = b.map((v, i) => v - a[i]);
+          const distance = axis.reduce((sum, v, i) => sum + v * (joint[i] - a[i]), 0);
+          return interpolate(start, end, distance / axis.reduce((sum, v) => sum + v * v, 0));
+        }
+        joints.seat = along(points.bb, points.seat_top, points.top_seat_joint, bb, seat);
+        joints.head = along(points.head_bottom, points.head_top, points.top_head_joint, lower, head);
+        joints.down = along(points.head_bottom, points.head_top, points.down_head_joint, lower, head);
+        const mid = interpolate(joints.seat, joints.head, .5);
+        const low = interpolate(bb, joints.down, .53);
+        for (const [field, a, b, label] of [
+          ["spacing", mid, low, [mid[0], low[1] + 13]],
+          ["head", joints.head, [joints.head[0] + 22, joints.head[1]], [joints.head[0] + 28, joints.head[1]]],
+          ["seat", joints.seat, [joints.seat[0] - 22, joints.seat[1]], [joints.seat[0] - 28, joints.seat[1]]],
+        ]) {
+          const mark = svg.querySelector(`[data-for="step-through-${field}"]`);
+          mark.querySelector("path").setAttribute("d", `M${a.join(" ")} L${b.join(" ")} L${label.join(" ")}`);
+          for (const [tag, x, y] of [["circle", "cx", "cy"], ["text", "x", "y"]]) {
+            const node = mark.querySelector(tag);
+            node.setAttribute(x, label[0]);
+            node.setAttribute(y, label[1]);
+          }
+        }
+      }
+      const parts = special ? specialParts(svg) : frameParts(geometry.topology ?? {}, bounds, joints);
       const [x, y, right, bottom] = bounds;
       svg.setAttribute("viewBox", `${x} ${y} ${right-x} ${bottom-y}`);
       if (!special) svg.querySelector(".diagram-guides").setAttribute("d", frameGuides);
@@ -104,6 +136,9 @@ export const topology = {
       ["topology-reach", "M129 15 H230 M129 11 v8 M230 11 v8", 177, 15],
       ["topology-wheelbase", "M20 139 H286", 153, 139],
       ["topology-stack", "M272 34 V119 M268 34 h8 M268 119 h8", 272, 77],
+      ["step-through-spacing", "", 0, 0],
+      ["step-through-head", "", 0, 0],
+      ["step-through-seat", "", 0, 0],
     ],
   }],
 };

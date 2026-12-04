@@ -3,6 +3,7 @@
 Version 1 is the four-step new-project flow (preset, wheels, geometry, review).
 Version 2 is the Studio bike wizard (use, topology, rider profile, declared posture, review).
 """
+from copy import deepcopy
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
@@ -154,7 +155,8 @@ for _family in APPLICABLE:
 
 
 def topology_changes(choice):
-    return variant_topology('long_john', choice)
+    definition = VARIANTS[choice]
+    return deepcopy(definition.get('ordinary_topology', definition['topology']))
 
 
 def tandem_topology_changes(choice):

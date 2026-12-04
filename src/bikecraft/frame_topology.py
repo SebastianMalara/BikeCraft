@@ -44,8 +44,15 @@ class NominalJoint(StrictModel):
         return self
 
 
+class StepThrough(StrictModel):
+    spacing_diameters: float = Field(default=1.5, ge=.1, le=10, strict=True)
+    head_offset_mm: float = Field(default=0, ge=-500, le=500, strict=True)
+    seat_offset_mm: float = Field(default=0, ge=-500, le=500, strict=True)
+
+
 class FrameTopology(StrictModel):
     omit_top_tube: bool = Field(default=False, strict=True)
+    step_through: StepThrough | None = Field(default=None, exclude_if=lambda value: value is None)
     omit_down_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     omit_seat_tube: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
     extra_tubes: list[ExtraTube] = Field(default_factory=list, max_length=32)
@@ -59,6 +66,8 @@ class FrameTopology(StrictModel):
         ids = {tube.id for tube in self.extra_tubes}
         if ids & STANDARD_HOSTS or len(ids) != len(self.extra_tubes):
             raise ValueError('Extra tube IDs must be unique lowercase slugs')
+        if self.step_through and (self.omit_down_tube or self.omit_seat_tube):
+            raise ValueError('Step-through requires down and seat tubes')
         if self.omit_seat_tube and not self.omit_top_tube:
             raise ValueError('A seat-tube-less topology requires omitting the top tube')
         for tube in self.extra_tubes:

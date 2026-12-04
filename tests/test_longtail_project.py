@@ -218,7 +218,7 @@ def test_longtail_workshop_drawings_and_cad_share_tail_coordinates():
 
 
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD')
-@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',16), ('mixte',18), ('branched',17)])
+@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',17), ('mixte',18), ('branched',17)])
 def test_real_longtail_freecad_native_and_step_roundtrip(tmp_path, topology, count):
     from bikecraft.freecad_export import build_freecad, build_freecad_step
     document = make(topology, deck_length_mm=900., deck_top_from_axle_mm=330.)['document']
@@ -231,7 +231,7 @@ def test_real_longtail_freecad_native_and_step_roundtrip(tmp_path, topology, cou
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(os.environ.get('BIKECRAFT_SOLIDCRAFT_INTEGRATION') != '1', reason='Requires local SolidCraft')
-@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',16), ('mixte',18), ('branched',17)])
+@pytest.mark.parametrize('topology,count', [('diamond',17), ('step-through',17), ('mixte',18), ('branched',17)])
 async def test_real_longtail_solidcraft_native_and_step_roundtrip(tmp_path, topology, count):
     from bikecraft.solidcraft import build_frame
     document = load_project(make(topology, deck_length_mm=900., deck_top_from_axle_mm=330.)['document'])

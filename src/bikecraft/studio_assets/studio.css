@@ -44,7 +44,29 @@ body { margin: 0; }
 #studio-account:focus-visible { outline-color: var(--signal); }
 #account-sharing-dialog { max-width: min(420px, calc(100vw - 24px)); }
 #account-sharing-dialog h2, #account-sharing-dialog li { overflow-wrap: anywhere; }
-#account-sharing-dialog fieldset { display: grid; gap: .75rem; min-width: 0; }
+#account-sharing-dialog #step-through-layout {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+#step-through-layout legend { font-weight: 600; }
+#step-through-layout label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+#step-through-layout input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#step-through-layout .hint { margin: 0 0 6px; }
+#step-through-layout .measure-unit { white-space: nowrap; }
+#step-through-layout button[type="submit"] { margin-top: 6px; }
+fieldset { display: grid; gap: .75rem; min-width: 0; }
 #account-sharing-dialog input, #account-sharing-dialog select { width: 100%; }
 #account-sharing-dialog input, #account-sharing-dialog select, #account-sharing-dialog button { min-height: 44px; }
 #account-sharing-dialog label { display: grid; gap: .25rem; }
@@ -1726,6 +1748,13 @@ dialog:has(form > .component-diagram) .input-grid > label:has(.measure-letter) {
   #panel-topology[open][data-panel-layout="wide"] > .section-content > #frame-topology-advanced[open] {
     grid-column: 1 / -1;
     grid-row: 5;
+  }
+  #panel-topology[open][data-panel-layout="wide"] > .section-content > #step-through-layout {
+    grid-column: 1 / -1;
+    grid-row: 6;
+  }
+  #step-through-layout .input-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
   #panel-topology[open][data-panel-layout="wide"] > .section-content > #topology-presets {
     grid-column: 2;
