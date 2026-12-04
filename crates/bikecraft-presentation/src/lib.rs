@@ -273,12 +273,12 @@ fn tube_projection(
     markup: &mut String,
     role: &str,
     resolved: &Value,
-    legacy_path: &[[f64; 3]],
-    diameter: f64,
+    legacy_outline: (&[[f64; 3]], f64),
     color: &str,
     style: Style,
     side: bool,
 ) -> Vec<(f64, f64)> {
+    let (legacy_path, diameter) = legacy_outline;
     let painted = if color == "#24392d" {
         ""
     } else {
@@ -340,10 +340,10 @@ fn step_through_plan(
     look: &Appearance,
     style: Style,
 ) -> Vec<(f64, f64)> {
-    if !spec
+    if spec
         .topology
         .as_ref()
-        .is_some_and(|t| t.step_through.is_some())
+        .is_none_or(|t| t.step_through.is_none())
     {
         return Vec::new();
     }
@@ -355,8 +355,10 @@ fn step_through_plan(
                 markup,
                 role,
                 &geometry["tubing"][role],
-                &[p(&tube["start"]), p(&tube["end"])],
-                n(&tube["stock"]["od"]),
+                (
+                    &[p(&tube["start"]), p(&tube["end"])],
+                    n(&tube["stock"]["od"]),
+                ),
                 look.color(role, "#24392d"),
                 style,
                 false,
@@ -1618,12 +1620,7 @@ fn render(
                 &mut m,
                 role,
                 resolved,
-                &[p(&t["start"]), p(&t["end"])],
-                if resolved.is_null() {
-                    n(&t["stock"]["od"])
-                } else {
-                    0.
-                },
+                (&[p(&t["start"]), p(&t["end"])], n(&t["stock"]["od"])),
                 look.color(role, "#24392d"),
                 style,
                 true,
@@ -1633,8 +1630,7 @@ fn render(
             &mut m,
             "seat_tube",
             &g["tubing"]["seat_tube"],
-            &samples(&g["seat_curve"]["samples"]),
-            spec.seat_od,
+            (&samples(&g["seat_curve"]["samples"]), spec.seat_od),
             look.color("seat_tube", "#24392d"),
             style,
             true,
