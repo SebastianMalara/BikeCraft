@@ -205,3 +205,100 @@ fn pannier_height_moves_the_free_edge_below_the_hooks() {
                 + 4.
     );
 }
+
+#[test]
+fn rider_side_drawing_uses_profile_estimates_omits_plan_views_and_respects_ground_pitch() {
+    let res = resources();
+    let mut doc = mounted();
+    // Sloped ground (different tire heights) ensures rider_point does not double-rotate.
+    doc["wheels"]["front"]["tire_height_mm"] = json!(52.);
+    doc["wheels"]["rear"]["tire_height_mm"] = json!(32.);
+    let est = bikecraft_core::anthropometry::estimate_avatar_from_body(
+        bikecraft_core::anthropometry::BodyInputs {
+            height_mm: Some(1780.),
+            inseam_mm: Some(842.),
+            torso_mm: Some(610.),
+            arm_mm: Some(640.),
+            foot_mm: Some(271.),
+            reference_group: None,
+        },
+    );
+    doc["rider"] = json!({
+        "avatar_basis": "profile_estimated",
+        "thigh_mm": est.thigh_mm.unwrap(),
+        "shank_mm": est.shank_mm.unwrap(),
+        "torso_mm": est.torso_mm.unwrap(),
+        "upper_arm_mm": est.upper_arm_mm.unwrap(),
+        "forearm_mm": est.forearm_mm.unwrap(),
+        "nominal_foot_mm": est.nominal_foot_mm.unwrap(),
+        "nominal_heel_to_pedal_mm": est.nominal_heel_to_pedal_mm.unwrap(),
+        "ankle_above_sole_mm": est.ankle_above_sole_mm.unwrap(),
+        "body_measurements": {
+            "protocol": "bikecraft-body-v1",
+            "provenance": "self_measured",
+            "height_mm": 1780.,
+            "inseam_mm": 842.,
+            "torso_mm": 610.,
+            "arm_mm": 640.,
+            "foot_mm": 271.
+        }
+    });
+    let side = preview_switchable(&doc, "side", &res).unwrap();
+    assert!(side["svg"]
+        .as_str()
+        .unwrap()
+        .contains(r#"data-rider="rider" data-rider-basis="profile_estimated""#));
+    assert_eq!(side["rider_drawing"]["status"], "ready");
+    assert_eq!(side["rider_drawing"]["avatar_basis"], "profile_estimated");
+    assert_eq!(side["rider_drawing"]["view_supported"], true);
+
+    // Shoulder in preview matches rider_study ground coordinates exactly (no double pitch rotation).
+    let study = bikecraft_core::rider_study(&doc, None, None, None, &res).unwrap();
+    let study_shoulder = study["pose"]["shoulder_xz_mm"].as_array().unwrap();
+    let preview_shoulder = side["rider_shoulder"].as_array().unwrap();
+    assert!(
+        (preview_shoulder[0].as_f64().unwrap() - study_shoulder[0].as_f64().unwrap()).abs() < 1e-9
+    );
+    assert!(
+        (preview_shoulder[2].as_f64().unwrap() - study_shoulder[1].as_f64().unwrap()).abs() < 1e-9
+    );
+
+    // Plan views never draw the rider and report view_supported = false.
+    for view in ["top", "seat_plan", "cockpit"] {
+        let plan = preview_switchable(&doc, view, &res).unwrap();
+        assert!(
+            !plan["svg"].as_str().unwrap().contains("data-rider="),
+            "{view} omits rider"
+        );
+        assert_eq!(plan["rider_drawing"]["view_supported"], false);
+    }
+
+    // Taller profile updates rendered shoulder coordinates.
+    let mut taller = doc.clone();
+    let tall = bikecraft_core::anthropometry::estimate_avatar_from_body(
+        bikecraft_core::anthropometry::BodyInputs {
+            torso_mm: Some(710.),
+            inseam_mm: Some(920.),
+            arm_mm: Some(700.),
+            foot_mm: Some(285.),
+            ..Default::default()
+        },
+    );
+    taller["rider"]["torso_mm"] = json!(tall.torso_mm.unwrap());
+    taller["rider"]["thigh_mm"] = json!(tall.thigh_mm.unwrap());
+    taller["rider"]["shank_mm"] = json!(tall.shank_mm.unwrap());
+    let side_tall = preview_switchable(&taller, "side", &res).unwrap();
+    assert_ne!(side_tall["rider_shoulder"], side["rider_shoulder"]);
+
+    // Missing contact points report exact missing list and draw no avatar.
+    let mut bare = doc.clone();
+    bare["seating"] = Value::Null;
+    bare["drivetrain"] = Value::Null;
+    let missing = preview_switchable(&bare, "side", &res).unwrap();
+    assert!(!missing["svg"].as_str().unwrap().contains("data-rider="));
+    assert_eq!(missing["rider_drawing"]["status"], "missing_components");
+    assert_eq!(
+        missing["rider_drawing"]["missing"],
+        json!(["seating", "drivetrain"])
+    );
+}

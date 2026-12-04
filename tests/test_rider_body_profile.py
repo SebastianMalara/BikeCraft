@@ -131,3 +131,113 @@ async def test_mcp_saves_and_reads_the_profile():
             assert not study.isError
     assert document['rider']['body_measurements'] == BODY
     assert decode_result(study)['configuration']['body_measurements'] == BODY
+
+
+@requires_core
+def test_profile_estimated_avatar_draws_in_side_view_and_reports_missing_or_plan_views():
+    from bikecraft.rider import estimate_avatar_from_body
+    est = estimate_avatar_from_body(BODY)
+    assert est['values']['upper_arm_mm'] + est['values']['forearm_mm'] == BODY['arm_mm']
+    assert est['values']['nominal_foot_mm'] == BODY['foot_mm']
+    assert not est['example_fields']
+
+    config = {**est['values'], 'avatar_basis': 'profile_estimated', 'body_measurements': BODY}
+    # Bare frame: reports missing components and draws no rider SVG.
+    bare = run('assembly.rider', {'document': road(), 'configuration': config})['document']
+    bare_study = run('project.rider', {'document': bare})
+    assert bare_study['status'] == 'missing_components'
+    assert bare_study['missing'] == ['seating', 'front_end', 'drivetrain']
+    assert bare_study['avatar_source']['basis'] == 'profile_estimated'
+    bare_preview = native_runtime.preview(bare, 'side')
+    assert 'data-rider=' not in bare_preview['svg']
+    assert bare_preview['rider_drawing']['status'] == 'missing_components'
+    assert bare_preview['rider_drawing']['missing'] == ['seating', 'front_end', 'drivetrain']
+
+    # Equipped bike: side view draws profile_estimated rider; plan views omit it.
+    complete = run('assembly.drivetrain', {
+        'document': json.loads((ROOT / 'examples/gravel-seating.json').read_text(encoding='utf-8'))
+    })['document']
+    equipped = run('assembly.rider', {'document': complete, 'configuration': config})['document']
+    side = native_runtime.preview(equipped, 'side')
+    assert 'data-rider="rider" data-rider-basis="profile_estimated"' in side['svg']
+    assert side['rider_drawing'] == {
+        'status': 'ready', 'missing': [], 'avatar_basis': 'profile_estimated', 'view_supported': True,
+    }
+    for plan_view in ('top', 'seat_plan', 'cockpit'):
+        plan = native_runtime.preview(equipped, plan_view)
+        assert 'data-rider=' not in plan['svg']
+        assert plan['rider_drawing']['view_supported'] is False
+
+    # Changing body measurements updates the rendered rider shoulder geometry.
+    taller_body = {**BODY, 'inseam_mm': 920.0, 'torso_mm': 700.0, 'arm_mm': 700.0}
+    taller_est = estimate_avatar_from_body(taller_body)
+    taller = run('assembly.rider', {'document': complete, 'configuration': {
+        **taller_est['values'], 'avatar_basis': 'profile_estimated', 'body_measurements': taller_body,
+    }})['document']
+    assert native_runtime.preview(taller, 'side')['rider_shoulder'] != side['rider_shoulder']
+
+
+@pytest.mark.parametrize('group,height_mm,expected', [
+    # Source-backed ANSUR II (NATICK/TR-15/007, Dec 2014) linear conditional-median fixtures
+    # computed independently from ANSUR_II_MALE_Public.csv (n=4082) and ANSUR_II_FEMALE_Public.csv (n=1986).
+    ('male', 1491.0, {'inseam_mm': 690.0, 'torso_mm': 514.0, 'arm_mm': 557.0, 'foot_mm': 234.0}),
+    ('male', 1648.0, {'inseam_mm': 782.0, 'torso_mm': 561.0, 'arm_mm': 618.0, 'foot_mm': 256.0}),
+    ('male', 1756.0, {'inseam_mm': 845.0, 'torso_mm': 593.0, 'arm_mm': 660.0, 'foot_mm': 271.0}),
+    ('male', 1870.0, {'inseam_mm': 912.0, 'torso_mm': 627.0, 'arm_mm': 704.0, 'foot_mm': 287.0}),
+    ('male', 1993.0, {'inseam_mm': 984.0, 'torso_mm': 664.0, 'arm_mm': 752.0, 'foot_mm': 304.0}),
+    ('female', 1409.0, {'inseam_mm': 653.0, 'torso_mm': 483.0, 'arm_mm': 519.0, 'foot_mm': 215.0}),
+    ('female', 1525.0, {'inseam_mm': 721.0, 'torso_mm': 517.0, 'arm_mm': 565.0, 'foot_mm': 232.0}),
+    ('female', 1628.0, {'inseam_mm': 781.0, 'torso_mm': 547.0, 'arm_mm': 606.0, 'foot_mm': 246.0}),
+    ('female', 1740.0, {'inseam_mm': 847.0, 'torso_mm': 580.0, 'arm_mm': 650.0, 'foot_mm': 262.0}),
+    ('female', 1829.0, {'inseam_mm': 899.0, 'torso_mm': 606.0, 'arm_mm': 686.0, 'foot_mm': 274.0}),
+])
+def test_ansur2_prefill_matches_source_backed_fixtures(group, height_mm, expected):
+    from bikecraft.rider import PREFILL_METHOD, estimate_body_from_height
+    result = estimate_body_from_height(height_mm, group)
+    assert result['reference_group'] == group
+    assert result['prefill_method'] == PREFILL_METHOD
+    assert result['height_mm'] == height_mm
+    for key, value in expected.items():
+        assert result[key] == value, f'{group}@{height_mm} {key}: {result[key]} != {value}'
+
+
+@pytest.mark.parametrize('group,bad_height', [
+    ('male', 1490.0), ('male', 1994.0), ('female', 1408.0), ('female', 1830.0),
+])
+def test_ansur2_prefill_refuses_out_of_range_statures(group, bad_height):
+    from bikecraft.rider import estimate_body_from_height
+    with pytest.raises(ValueError, match='ANSUR II'):
+        estimate_body_from_height(bad_height, group)
+
+
+@requires_core
+def test_prefill_provenance_and_manual_overrides_round_trip_native_and_python():
+    from bikecraft.rider import PREFILL_METHOD, estimate_avatar_from_body, estimate_body_from_height
+    est = estimate_body_from_height(1680.0, 'female')
+    # Builder manually overrides inseam_mm while keeping torso, arm and foot as ANSUR II estimates.
+    body = {
+        'protocol': BODY_PROTOCOL,
+        'provenance': 'self_measured',
+        'height_mm': 1680.0,
+        'inseam_mm': 825.0,
+        'torso_mm': est['torso_mm'],
+        'arm_mm': est['arm_mm'],
+        'foot_mm': est['foot_mm'],
+        'reference_group': 'female',
+        'prefill_method': PREFILL_METHOD,
+        'estimated_fields': ['torso_mm', 'arm_mm', 'foot_mm'],
+    }
+    avatar = estimate_avatar_from_body(body)['values']
+    saved = run('assembly.rider', {'document': road(), 'configuration': {
+        **avatar, 'avatar_basis': 'profile_estimated', 'body_measurements': body,
+    }})['document']
+    assert saved['rider']['body_measurements'] == body
+    assert run('document.normalize', {'document': json.loads(json.dumps(saved))})['document'] == saved
+    assert RiderConfiguration.model_validate(saved['rider']).model_dump(mode='json') == saved['rider']
+
+    # Invalid prefill provenance rejected identically by native and Python.
+    bad = {**body, 'estimated_fields': ['torso_mm', 'torso_mm']}
+    with pytest.raises(NativeCoreError):
+        run('assembly.rider', {'document': road(), 'configuration': {'body_measurements': bad}})
+    with pytest.raises(ValidationError):
+        RiderConfiguration.model_validate({'body_measurements': bad})

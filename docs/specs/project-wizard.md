@@ -60,13 +60,18 @@ documento viene restituito prima di `confirm` dal riepilogo.
   usano gli attacchi dedicati della famiglia.
 - **Misure del corpo**: `body_height_mm`, `body_inseam_mm`, `body_torso_mm`,
   `body_arm_mm`, `body_foot_mm`, tutte facoltative, con `body_provenance`
-  obbligatoria se ce n'è almeno una. Diventano `rider.body_measurements` con
-  protocollo `bikecraft-body-v1`, senza conversioni
-  ([Profilo del ciclista](rider-study.md#profilo-del-ciclista)).
+  obbligatoria se ce n'è almeno una, più i metadati facoltativi di
+  precompilazione `body_reference_group` (`male` / `female`),
+  `body_prefill_method` (`ansur2-height-quantile-p50-v1`) e
+  `body_estimated_fields`. Diventano `rider.body_measurements` con protocollo
+  `bikecraft-body-v1`; senza lunghezze avatar esplicite, guidano le stime
+  ANSUR II dell'avatar (`avatar_basis: "profile_estimated"`) senza modificare
+  la geometria del telaio ([Profilo del ciclista](rider-study.md#profilo-del-ciclista)).
 - **Avatar (avanzato)**: `thigh_mm`, `shank_mm`, `torso_mm`, `upper_arm_mm`,
   `forearm_mm`, tutte o nessuna: lunghezze fra centri articolari dello studio di
-  postura, applicate con il rilievo diretto del [Fit assistito](fit-advisor.md).
-  Non sono misure del fit. Senza di esse l'avatar resta l'esempio del manichino,
+  postura, applicate con il rilievo diretto del [Fit assistito](fit-advisor.md)
+  e protette da sostituzioni silenziose (`avatar_basis: "entered"`). Senza
+  misure corporee né avatar esplicito l'avatar resta l'esempio del manichino,
   marcato `avatar_basis: "example"`.
 - **Postura** (`posture`): `aero`, `sport`, `endurance`, `upright` o assente.
   È salvata come `rider.posture_preference`; non imposta angoli né modifica la

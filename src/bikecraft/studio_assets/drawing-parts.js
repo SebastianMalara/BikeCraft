@@ -87,7 +87,7 @@ function hasOnlyKeys(value, keys) {
     Object.keys(value).every(key => keys.includes(key));
 }
 
-export function bindDrawingParts(drawing, panel, applyWheels) {
+export function bindDrawingParts(drawing, panel, applyWheels, onVisibilityChange) {
   const parts = [];
   const wheels = new Map();
   let shared = {hidden: new Set(), wheelDetails: new Map()};
@@ -193,6 +193,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     else activeProfile().hidden.add(part.id);
     if (part.wheel) syncVisibility();
     else apply(part);
+    onVisibilityChange?.();
   }
 
   function applyAll() {
@@ -280,6 +281,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     }
     applyAll();
     bindMessage(status, "drawingLayers.frameApplied");
+    onVisibilityChange?.();
   });
 
   reset.addEventListener("click", () => {
@@ -287,6 +289,7 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
     for (const profile of separateProfiles.values()) resetProfile(profile);
     applyAll();
     bindMessage(status, "drawingLayers.reset");
+    onVisibilityChange?.();
   });
 
   function snapshot() {
@@ -371,5 +374,10 @@ export function bindDrawingParts(drawing, panel, applyWheels) {
       applyAll();
     },
     setWheelVisible: (position, visible) => setPartVisible(wheels.get(position), visible),
+    isPartHidden: id => activeProfile().hidden.has(id),
+    setPartVisibleById: (id, visible) => {
+      const part = parts.find(entry => entry.id === id);
+      if (part) setPartVisible(part, visible);
+    },
   };
 }

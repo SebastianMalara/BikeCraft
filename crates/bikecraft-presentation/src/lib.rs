@@ -2391,7 +2391,7 @@ fn preview_inner(
         mark.origin = pose.place(mark.origin);
         mark.tangent = pose.place(mark.tangent);
     }
-    let rider = if view == "side" && doc["rider"].is_object() {
+    let rider = if doc["rider"].is_object() {
         Some(bikecraft_core::rider_study(
             &doc, None, None, None, resources,
         )?)
@@ -2410,8 +2410,10 @@ fn preview_inner(
         } else {
             annotations::Layer::default()
         };
-        if let Some(report) = &rider {
-            component_edit::draw_rider(&mut layer, report, pose);
+        if view == "side" {
+            if let Some(report) = &rider {
+                component_edit::draw_rider(&mut layer, report);
+            }
         }
         if style.interactive() {
             // A free joint need not have incident tubes yet. It must still be
@@ -2549,10 +2551,17 @@ fn preview_inner(
     result["ground_controls"] =
         bikecraft_core::ground::controls(&spec, &geometry, resolved.as_ref());
     if let Some(report) = &rider {
-        if let Some(shoulder) = component_edit::rider_point(&report["pose"]["shoulder_xz_mm"], pose)
-        {
-            result["rider_shoulder"] = json!(shoulder);
+        if view == "side" {
+            if let Some(shoulder) = component_edit::rider_point(&report["pose"]["shoulder_xz_mm"]) {
+                result["rider_shoulder"] = json!(shoulder);
+            }
         }
+        result["rider_drawing"] = json!({
+            "status": report["status"],
+            "missing": report.get("missing").cloned().unwrap_or_else(|| json!([])),
+            "avatar_basis": report["avatar_source"]["basis"],
+            "view_supported": view == "side",
+        });
     }
     let component_projection = plane_pose
         .map(|plane| bikecraft_core::ground::GroundPose::from_pitch(plane.pitch - pose.pitch));

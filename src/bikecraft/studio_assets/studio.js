@@ -714,8 +714,13 @@ const drivetrainInspector = inspectorPanels.get("panel-drivetrain").content;
 const massInspector = inspectorPanels.get("panel-mass").content;
 const riderInspector = inspectorPanels.get("panel-rider").content;
 riderInspector.append($("#rider-panel"));
+const openRiderComponent = part => {
+  const target = {seating: "panel-seating", front_end: "panel-handlebar", drivetrain: "panel-drivetrain"}[part];
+  if (target) openInspector(target);
+};
 const rider = bindRider({
   openPalette: () => openInspector("panel-rider"),
+  openComponent: openRiderComponent,
   panel: inspectorPanels.get("panel-rider").panel, viewEntry: $("#open-rider-view"), dialog: $("#rider-dialog"),
   current: () => documentState, download,
   language: () => preferences.current().ui_language,
@@ -742,6 +747,12 @@ const rider = bindRider({
 });
 const riderProfile = bindRiderProfile({
   root: $("#rider-panel"), current: () => documentState,
+  currentView: () => view,
+  switchToSide: () => document.querySelector('[data-view="side"]')?.click(),
+  isRiderHidden: () => drawingParts.isPartHidden("rider"),
+  showRiderLayer: () => drawingParts.setPartVisibleById("rider", true),
+  openComponent: openRiderComponent,
+  onSaved: () => rider.refresh(),
   save: (configuration, onError) => commitProjectEdit(
     "assembly.rider", {configuration}, {id:"riderProfile.projectUpdated"}, undefined, onError),
 });
@@ -1810,7 +1821,7 @@ const drawingParts = bindDrawingParts(drawing, $("#drawing-parts"), visibility =
     wheelVisibility[position].checked = visible;
   }
   applyWheelView();
-});
+}, () => riderProfile.sync(false));
 let selectedWheel = "rear";
 
 for (const [component, entries] of frontEndGroups) {

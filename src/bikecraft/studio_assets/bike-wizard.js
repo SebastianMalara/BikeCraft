@@ -18,7 +18,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
   const get = id => dialog.querySelector('#bike-wizard-' + id);
   const form = get('form');
   const roadSetup = get('road-setup');
-  const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-');
+  const body = bodyFieldset(get('body-fields'), 'bike-wizard-body-', {prefillContainer: get('body-prefill-box')});
   const station = bindStationLaunch(get('station'),cargoPreview);
   const cargo=bindFrontCargo(get('cargo'),cargoPreview);
   let state, ticket = 0, pending = false, committing = false, original, opener;
@@ -132,15 +132,26 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       rows.push(['bikeWizard.summary.study', text(summary.special_study === 'tandem' ? 'special.tandem.entry' : 'special.bakfiets.entry')]);
     } else {
       const measured = summary.body_measurements;
+      const estimatedSet = new Set(measured?.estimated_fields ?? []);
+      const groupCode = measured?.reference_group === 'male' ? 'M' : measured?.reference_group === 'female' ? 'F' : '';
       rows.push(['bikeWizard.summary.body', measured
         ? BODY_FIELDS.filter(([key]) => measured[key] != null)
-          .map(([key]) => text('riderProfile.field.' + key) + ' ' + number(measured[key], 0) + ' mm').join(' · ')
+          .map(([key]) => {
+            const base = text('riderProfile.field.' + key) + ' ' + number(measured[key], 0) + ' mm';
+            return estimatedSet.has(key) && groupCode
+              ? base + ' (' + text('riderProfile.badge.estimated', {code: groupCode}) + ')'
+              : base;
+          }).join(' · ')
           + ' · ' + text('riderProfile.provenance.' + measured.provenance)
         : text('bikeWizard.summary.none')]);
       rows.push(['bikeWizard.summary.posture', summary.posture_preference
         ? text('bikeWizard.posture.' + summary.posture_preference) : text('riderProfile.posture.none')]);
       rows.push(['bikeWizard.summary.avatar', !summary.avatar ? text('bikeWizard.summary.none')
         : summary.avatar_basis === 'example' ? text('riderProfile.avatar.example')
+        : summary.avatar_basis === 'profile_estimated'
+          ? text('bikeWizard.summary.avatarEstimated', {
+            values: RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm',
+          })
         : RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm']);
       rows.push(['bikeWizard.summary.document', text(summary.road_setup === 'equipped'
         ? (summary.rider_saved ? 'bikeWizard.road.withRider' : 'bikeWizard.road.equipped')
@@ -180,7 +191,12 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       use: text(state.special_frames.families.find(f=>f.id===summary.use)?.label_key ?? 'bikeWizard.use.' + summary.use),
       name: text('topology.preset.' + TOPOLOGIES.find(([id]) => id === summary.topology_default)[1] + '.label')});
     for (const key of RIDER) get(key).value = answers[key] ?? '';
-    body.write(Object.fromEntries(BODY_FIELDS.map(([key]) => [key, answers['body_' + key]])));
+    body.write({
+      ...Object.fromEntries(BODY_FIELDS.map(([key]) => [key, answers['body_' + key]])),
+      reference_group: answers.body_reference_group ?? null,
+      prefill_method: answers.body_prefill_method ?? null,
+      estimated_fields: answers.body_estimated_fields ?? null,
+    });
     get('provenance').value = answers.body_provenance ?? 'self_measured';
     if (RIDER.some(key => answers[key] != null)) get('avatar').open = true;
     // The open project's profile is offered, never copied implicitly, into the new project.
@@ -223,10 +239,14 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
       }
       case 'rider': {
         const values = body.read();
+        const meta = body.readMeta();
         const given = Object.values(values).some(value => value !== null);
         return {
           ...Object.fromEntries(Object.entries(values).map(([key, value]) => ['body_' + key, value])),
           body_provenance: given ? get('provenance').value : null,
+          body_reference_group: given ? meta.reference_group : null,
+          body_prefill_method: given ? meta.prefill_method : null,
+          body_estimated_fields: given ? meta.estimated_fields : null,
           ...Object.fromEntries(RIDER.map(key => [key, get(key).value === '' ? null : get(key).valueAsNumber])),
         };
       }
@@ -299,7 +319,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     body.write(saved.body);
     get('provenance').value = saved.provenance ?? 'self_measured';
     if (saved.posture) state = {...state, draft: {...state.draft, answers: {...state.draft.answers, posture: saved.posture}}};
-    if (rider && saved.avatarBasis !== 'example') {
+    if (rider && (saved.avatarBasis === 'entered' || saved.avatarBasis === 'unknown')) {
       for (const key of RIDER) get(key).value = rider[key];
       get('avatar').open = true;
     }

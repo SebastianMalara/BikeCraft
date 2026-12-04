@@ -49,11 +49,13 @@ pub(crate) struct Configuration {
     nominal_foot_mm: f64,
     nominal_heel_to_pedal_mm: f64,
     foot_motion: Option<FootMotion>,
-    /// Whether the avatar lengths above are the mannequin example or values someone entered.
+    /// Whether the avatar lengths above are the mannequin example, derived from the saved body
+    /// profile via ANSUR II (`profile_estimated`), or values someone entered directly (`entered`).
     /// Absent in documents saved before the body profile existed.
     #[serde(skip_serializing_if = "Option::is_none")]
     avatar_basis: Option<AvatarBasis>,
-    /// Body measurements of the person (not avatar joint centres). Never converted to avatar lengths.
+    /// Body measurements of the person (not avatar joint centres). Can be mapped to
+    /// `profile_estimated` avatar segments via `anthropometry::estimate_avatar_from_body`.
     #[serde(skip_serializing_if = "Option::is_none")]
     body_measurements: Option<BodyMeasurements>,
     /// Declared riding-posture preference. It records intent only and drives no angle or geometry.
@@ -65,6 +67,7 @@ pub(crate) struct Configuration {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AvatarBasis {
     Example,
+    ProfileEstimated,
     Entered,
 }
 
@@ -85,6 +88,15 @@ enum Provenance {
     Fitter,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum EstimatedBodyField {
+    InseamMm,
+    TorsoMm,
+    ArmMm,
+    FootMm,
+}
+
 /// Optional body measurements in mm, each taken with the method named by `protocol`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -101,6 +113,15 @@ struct BodyMeasurements {
     arm_mm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     foot_mm: Option<f64>,
+    /// Optional ANSUR II M/F reference group used when prefilling from stature.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference_group: Option<crate::anthropometry::ReferenceGroup>,
+    /// Versioned anthropometric prefill method identifier (when prefill was used).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prefill_method: Option<String>,
+    /// Subset of body fields currently holding estimates from `prefill_method` (not manual edits).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    estimated_fields: Option<Vec<EstimatedBodyField>>,
 }
 
 pub(crate) const BODY_PROTOCOL: &str = "bikecraft-body-v1";
@@ -132,6 +153,41 @@ impl BodyMeasurements {
             .any(|&(value, min, max)| value.is_some_and(|v| !(min..=max).contains(&v)))
         {
             return invalid("Controlla le misure del corpo: un valore è fuori intervallo.");
+        }
+        if let Some(method) = &self.prefill_method {
+            if method != crate::anthropometry::PREFILL_METHOD {
+                return invalid("Metodo di precompilazione antropometrica non riconosciuto.");
+            }
+        }
+        if let Some(fields) = &self.estimated_fields {
+            for (i, field) in fields.iter().enumerate() {
+                if fields[..i].contains(field) {
+                    return invalid("Campi stimati duplicati nel profilo del ciclista.");
+                }
+            }
+            if !fields.is_empty() {
+                if self.reference_group.is_none()
+                    || self.prefill_method.as_deref() != Some(crate::anthropometry::PREFILL_METHOD)
+                    || self.height_mm.is_none()
+                {
+                    return invalid(
+                        "I campi stimati richiedono altezza, gruppo M/F e metodo ANSUR II.",
+                    );
+                }
+                for field in fields {
+                    let present = match field {
+                        EstimatedBodyField::InseamMm => self.inseam_mm.is_some(),
+                        EstimatedBodyField::TorsoMm => self.torso_mm.is_some(),
+                        EstimatedBodyField::ArmMm => self.arm_mm.is_some(),
+                        EstimatedBodyField::FootMm => self.foot_mm.is_some(),
+                    };
+                    if !present {
+                        return invalid(
+                            "Ogni campo stimato deve avere un valore numerico salvato.",
+                        );
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -203,6 +259,37 @@ impl Configuration {
             body.validate()?;
         }
         Ok(())
+    }
+
+    pub(crate) fn avatar_source(&self) -> Value {
+        let basis = match self.avatar_basis {
+            Some(AvatarBasis::Example) => "example",
+            Some(AvatarBasis::ProfileEstimated) => "profile_estimated",
+            Some(AvatarBasis::Entered) => "entered",
+            None => "unknown",
+        };
+        if self.avatar_basis == Some(AvatarBasis::ProfileEstimated) {
+            if let Some(body) = &self.body_measurements {
+                let estimate = crate::anthropometry::estimate_avatar_from_body(
+                    crate::anthropometry::BodyInputs {
+                        height_mm: body.height_mm,
+                        inseam_mm: body.inseam_mm,
+                        torso_mm: body.torso_mm,
+                        arm_mm: body.arm_mm,
+                        foot_mm: body.foot_mm,
+                        reference_group: body.reference_group,
+                    },
+                );
+                return json!({
+                    "basis": basis,
+                    "method": estimate.method,
+                    "derived_fields": estimate.derived_fields,
+                    "example_fields": estimate.example_fields,
+                    "height_out_of_range": estimate.height_out_of_range,
+                });
+            }
+        }
+        json!({"basis": basis})
     }
 
     pub(crate) fn read(value: &Value) -> CoreResult<Self> {
@@ -481,7 +568,7 @@ pub fn study(
         .collect();
     if !missing.is_empty() {
         return Ok(
-            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some()}),
+            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some(),"avatar_source":config.avatar_source()}),
         );
     }
     let solved = assembly::solve(&doc, resources)?;
@@ -509,6 +596,7 @@ pub fn study(
         .as_bool()
         .unwrap_or(false);
     let mut report = json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
+        "avatar_source":config.avatar_source(),
         "phase_deg":phase,"contacts":{"saddle_xz_mm":saddle,"hand_xz_mm":hand},
         "pose":{"hip_xz_mm":hip,"shoulder_xz_mm":shoulder,"arm":arm,
             "left":left.leg(phase + 180., crank, hip, &config),
@@ -601,5 +689,62 @@ mod tests {
         assert_eq!(profile.pitch(30.), 20.);
         assert!((profile.pitch(0.) - 5.).abs() < 1e-12);
         assert_eq!(profile.pitch(0.), profile.pitch(360.));
+    }
+
+    #[test]
+    fn prefill_provenance_validates_overrides_and_refuses_inconsistent_metadata() {
+        let valid = Configuration::read(&json!({
+            "avatar_basis": "profile_estimated",
+            "body_measurements": {
+                "protocol": "bikecraft-body-v1",
+                "provenance": "self_measured",
+                "height_mm": 1756.,
+                "inseam_mm": 855.,
+                "torso_mm": 593.,
+                "arm_mm": 660.,
+                "foot_mm": 271.,
+                "reference_group": "male",
+                "prefill_method": "ansur2-height-quantile-p50-v1",
+                "estimated_fields": ["torso_mm", "arm_mm", "foot_mm"]
+            }
+        }))
+        .unwrap();
+        assert_eq!(valid.avatar_source()["basis"], "profile_estimated");
+
+        // Unknown method rejected.
+        assert!(Configuration::read(&json!({
+            "body_measurements": {
+                "protocol": "bikecraft-body-v1",
+                "provenance": "self_measured",
+                "height_mm": 1756.,
+                "prefill_method": "unknown-v0"
+            }
+        }))
+        .is_err());
+
+        // Estimated field missing numeric value or missing reference group rejected.
+        assert!(Configuration::read(&json!({
+            "body_measurements": {
+                "protocol": "bikecraft-body-v1",
+                "provenance": "self_measured",
+                "height_mm": 1756.,
+                "reference_group": "male",
+                "prefill_method": "ansur2-height-quantile-p50-v1",
+                "estimated_fields": ["inseam_mm"]
+            }
+        }))
+        .is_err());
+
+        assert!(Configuration::read(&json!({
+            "body_measurements": {
+                "protocol": "bikecraft-body-v1",
+                "provenance": "self_measured",
+                "height_mm": 1756.,
+                "inseam_mm": 845.,
+                "prefill_method": "ansur2-height-quantile-p50-v1",
+                "estimated_fields": ["inseam_mm"]
+            }
+        }))
+        .is_err());
     }
 }

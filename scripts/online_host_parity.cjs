@@ -22,7 +22,7 @@
 const assert = require("node:assert/strict");
 const { spawn, spawnSync } = require("node:child_process");
 const { createServer } = require("node:net");
-const { existsSync, readFileSync } = require("node:fs");
+const { existsSync, mkdirSync, readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 
 const root = resolve(__dirname, "..");
@@ -31,6 +31,7 @@ function argument(name, fallback) {
   return index === -1 ? fallback : process.argv[index + 1];
 }
 const bundle = resolve(argument("bundle", join(root, "dist", "bikecraft-static")));
+const [width, height] = argument("viewport", "1366x768").split("x").map(Number);
 const python = process.env.BIKECRAFT_PYTHON || "python3";
 const example = (name) => JSON.parse(readFileSync(join(root, "examples", name), "utf8"));
 const text = (...parts) => readFileSync(join(root, ...parts), "utf8");
@@ -300,6 +301,14 @@ const wizards = [
     { action: "update", answers: { posture: "endurance" }, move: "next" },
     { action: "confirm" },
   ]],
+  ["bike wizard: equipped road, ANSUR II prefill with manual override", [
+    { action: "start", version: 2 },
+    { action: "update", answers: { use: "road", road_setup: "equipped", name: "Strada precompilata" }, move: "next" },
+    { action: "update", move: "next" },
+    { action: "update", answers: { body_height_mm: 1680, body_inseam_mm: 825, body_torso_mm: 562, body_arm_mm: 626, body_foot_mm: 253, body_provenance: "self_measured", body_reference_group: "female", body_prefill_method: "ansur2-height-quantile-p50-v1", body_estimated_fields: ["torso_mm", "arm_mm", "foot_mm"] }, move: "next" },
+    { action: "update", answers: { posture: "sport" }, move: "next" },
+    { action: "confirm" },
+  ]],
   ["bike wizard: equipped road", [
     { action: "start", version: 2 },
     { action: "update", answers: { use: "road", road_setup: "equipped" }, move: "next" },
@@ -417,6 +426,7 @@ function difference(left, right, path = "$") {
 }
 
 async function main() {
+  assert.ok(Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0, "Use --viewport WIDTHxHEIGHT");
   if (!existsSync(join(bundle, "index.html"))) throw new Error(`Bundle not found: ${bundle}`);
   const [referencePort, onlinePort] = [await freePort(), await freePort()];
   const referenceUrl = `http://127.0.0.1:${referencePort}`;
@@ -426,38 +436,41 @@ async function main() {
   let browser;
   try {
     await Promise.all([reference.ready, online.ready]);
-    const bootstrap = await (await fetch(`${referenceUrl}/api/project`)).json();
-    const askReference = async (path, payload) => {
-      const response = await fetch(referenceUrl + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-BikeCraft-Token": bootstrap.token, Origin: referenceUrl },
-        body: JSON.stringify(payload),
-      });
-      return { status: response.status, body: await response.json() };
-    };
-
     const { chromium } = playwright();
     try {
       browser = await chromium.launch();
     } catch {
       browser = await chromium.launch({ channel: "chrome" });
     }
-    const page = await browser.newPage();
+    const options = { viewport: { width, height }, deviceScaleFactor: Math.ceil(Math.max(1650 / width, 962 / height)), hasTouch: width < 900 };
+    const page = await browser.newPage(options);
+    const referencePage = await browser.newPage(options);
     const hostRequests = [];
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.startsWith("/api/")) hostRequests.push(request.url());
     });
-    await page.goto(onlineUrl, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#save:not([disabled])", { timeout: 120000 });
-    const askOnline = (path, payload) => page.evaluate(async ([target, body]) => {
-      const project = await (await fetch("/api/project")).json();
+    await Promise.all([[page, onlineUrl], [referencePage, referenceUrl]].map(async ([tab, url]) => {
+      await tab.goto(url, { waitUntil: "domcontentloaded" });
+      await tab.waitForSelector("#save:not([disabled])", { timeout: 120000 });
+    }));
+    if (process.env.BIKECRAFT_UX_ARTIFACTS) {
+      const directory = process.env.BIKECRAFT_UX_ARTIFACTS;
+      mkdirSync(directory, { recursive: true });
+      await page.screenshot({path: join(directory, `host-parity-online-${width}x${height}.png`)});
+      await referencePage.screenshot({path: join(directory, `host-parity-selfhost-${width}x${height}.png`)});
+    }
+    const ask = (tab, path, payload, token) => tab.evaluate(async ([target, body, knownToken]) => {
+      const token = knownToken ?? (await (await fetch("/api/project")).json()).token;
       const response = await fetch(target, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-BikeCraft-Token": project.token },
+        headers: { "Content-Type": "application/json", "X-BikeCraft-Token": token },
         body: JSON.stringify(body),
       });
       return { status: response.status, body: await response.json() };
-    }, [path, payload]);
+    }, [path, payload, token]);
+    const bootstrap = await referencePage.evaluate(async () => (await fetch("/api/project")).json());
+    const askReference = (path, payload) => ask(referencePage, path, payload, bootstrap.token);
+    const askOnline = (path, payload) => ask(page, path, payload);
 
     const failures = [];
     let compared = 0;

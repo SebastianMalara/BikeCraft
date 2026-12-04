@@ -6,42 +6,93 @@ use serde_json::{json, Value};
 
 type Point = [f64; 3];
 
-pub(super) fn rider_point(value: &Value, pose: ground::GroundPose) -> Option<Point> {
+/// Coordinates in `rider::study()` are already placed into horizontal ground axes.
+pub(super) fn rider_point(value: &Value) -> Option<Point> {
     let [x, z]: [f64; 2] = serde_json::from_value(value.clone()).ok()?;
-    Some(pose.place([x, 0., z]))
+    Some([x, 0., z])
 }
 
-pub(super) fn draw_rider(
-    layer: &mut super::annotations::Layer,
-    report: &Value,
-    ground: ground::GroundPose,
-) {
+pub(super) fn draw_rider(layer: &mut super::annotations::Layer, report: &Value) {
     if report["status"] != "ready" {
         return;
     }
     let pose = &report["pose"];
     let hip = &pose["hip_xz_mm"];
     let shoulder = &pose["shoulder_xz_mm"];
-    layer.svg.push_str(r##"<g data-rider="rider" fill="none" stroke="#6a5164" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">"##);
-    let mut limb = |joints: &[&Value]| {
-        let points: Option<Vec<_>> = joints.iter().map(|v| rider_point(v, ground)).collect();
+    let basis = report["avatar_source"]["basis"]
+        .as_str()
+        .unwrap_or("unknown");
+    layer.svg.push_str(&format!(
+        r##"<g data-rider="rider" data-rider-basis="{basis}" fill="none" stroke="#6a5164" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">"##
+    ));
+    let mut limb = |joints: &[&Value], stroke: &str, dashed: bool| {
+        let points: Option<Vec<_>> = joints.iter().map(|v| rider_point(v)).collect();
         if let Some(points) = points {
             for [x, _, z] in &points {
                 layer.include([*x, -z]);
             }
-            super::poly(&mut layer.svg, &points, true, "#6a5164", 9.);
+            if dashed {
+                layer.svg.push_str(r#"<g stroke-dasharray="14 10">"#);
+                super::poly(&mut layer.svg, &points, true, stroke, 9.);
+                layer.svg.push_str("</g>");
+            } else {
+                super::poly(&mut layer.svg, &points, true, stroke, 9.);
+            }
         }
     };
-    limb(&[hip, shoulder]);
-    limb(&[
-        shoulder,
-        &pose["arm"]["joint_xz_mm"],
-        &report["contacts"]["hand_xz_mm"],
-    ]);
-    for end in ["left", "right"] {
-        let leg = &pose[end];
-        limb(&[hip, &leg["knee"]["joint_xz_mm"], &leg["ankle_xz_mm"]]);
-        limb(&[&leg["heel_xz_mm"], &leg["toe_xz_mm"]]);
+    // Far (left) leg first, dashed and lighter so the near (right) leg reads clearly on top.
+    let left = &pose["left"];
+    limb(
+        &[hip, &left["knee"]["joint_xz_mm"], &left["ankle_xz_mm"]],
+        "#947f8f",
+        true,
+    );
+    limb(&[&left["heel_xz_mm"], &left["toe_xz_mm"]], "#947f8f", true);
+    // Torso, arm, and near (right) leg.
+    limb(&[hip, shoulder], "#6a5164", false);
+    limb(
+        &[
+            shoulder,
+            &pose["arm"]["joint_xz_mm"],
+            &report["contacts"]["hand_xz_mm"],
+        ],
+        "#6a5164",
+        false,
+    );
+    let right = &pose["right"];
+    limb(
+        &[hip, &right["knee"]["joint_xz_mm"], &right["ankle_xz_mm"]],
+        "#6a5164",
+        false,
+    );
+    limb(
+        &[&right["heel_xz_mm"], &right["toe_xz_mm"]],
+        "#6a5164",
+        false,
+    );
+    // Joint markers and a schematic head reference along the torso extension.
+    for joint in [hip, shoulder] {
+        if let Some([x, _, z]) = rider_point(joint) {
+            layer.svg.push_str(&format!(
+                r##"<circle cx="{x:.3}" cy="{:.3}" r="11" fill="#6a5164" stroke="none"/>"##,
+                -z
+            ));
+        }
+    }
+    if let (Some([hx, _, hz]), Some([sx, _, sz])) = (rider_point(hip), rider_point(shoulder)) {
+        let (dx, dz) = (sx - hx, sz - hz);
+        let len = dx.hypot(dz);
+        if len > 1e-6 {
+            let head_x = sx + dx / len * 150.;
+            let head_z = sz + dz / len * 150.;
+            let r = 82.;
+            layer.include([head_x - r, -(head_z + r)]);
+            layer.include([head_x + r, -(head_z - r)]);
+            layer.svg.push_str(&format!(
+                r##"<circle data-rider-part="head" cx="{head_x:.3}" cy="{:.3}" r="{r:.1}" fill="none" stroke="#6a5164" stroke-width="7"/>"##,
+                -head_z
+            ));
+        }
     }
     layer.svg.push_str("</g>");
 }
@@ -484,6 +535,12 @@ fn apply(
         ("rider", _) => {
             let mut config = doc["rider"].clone();
             config[key] = value;
+            if matches!(
+                key,
+                "thigh_mm" | "shank_mm" | "torso_mm" | "upper_arm_mm" | "forearm_mm"
+            ) {
+                config["avatar_basis"] = json!("entered");
+            }
             assembly::set_rider(doc, &config)?
         }
         ("fender", side) => assembly::set_fenders(doc, &json!({side:edit}), res)?,

@@ -1,5 +1,6 @@
 import {bindDrawingView} from "./drawing-view.js";
 import {bindMessage, number, text} from "./i18n.js";
+import {avatarNotice} from "./rider-profile.js";
 
 const ns = "http://www.w3.org/2000/svg";
 const revolutionMs = 5000;
@@ -111,7 +112,7 @@ function fieldGroup(container, definitions) {
 // The rider study lives in the Ciclista category panel. The dialog element is shown non-modally
 // inside that panel, so opening the panel opens the study and closing the panel closes it.
 export function bindRider({
-  panel, viewEntry, dialog, current, language, request, requestAnimation, save, download, openPalette,
+  panel, viewEntry, dialog, current, language, request, requestAnimation, save, download, openPalette, openComponent,
 }) {
   const get = id => dialog.querySelector("#rider-" + id);
   const summary = panel.querySelector(":scope > summary");
@@ -215,8 +216,22 @@ export function bindRider({
 
   function show(data) {
     get("study").hidden = data.status !== "ready";
+    const basisNote = get("basis-note");
+    if (basisNote) avatarNotice(basisNote, data.saved ? data.configuration : null);
+    const missingActions = get("missing-actions");
+    if (missingActions) missingActions.replaceChildren();
     if (data.status !== "ready") {
       get("status").textContent = text("rider.missing", {parts:data.missing.map(id => text("rider.part." + id)).join(", ")});
+      if (missingActions) {
+        for (const part of data.missing) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.riderRoute = part;
+          bindMessage(button, "riderProfile.drawing.openPart." + part);
+          button.addEventListener("click", () => openComponent?.(part));
+          missingActions.append(button);
+        }
+      }
       return;
     }
     showPose(data);

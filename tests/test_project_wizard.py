@@ -117,20 +117,52 @@ def test_bike_wizard_walks_use_topology_rider_posture_review_without_a_document(
 
 
 @requires_core
-def test_bike_wizard_body_values_are_never_converted_into_avatar_or_geometry():
+def test_bike_wizard_body_values_estimate_avatar_without_changing_frame_geometry():
+    from bikecraft.rider import estimate_avatar_from_body
     plain = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': {'use': 'road'}})
     measured = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': {
         'use': 'road', 'body_inseam_mm': 900.0, 'body_provenance': 'fitter'}})
     assert 'assembly_version' not in plain['document'] and plain['summary']['rider_saved'] is False
     rider = measured['document']['rider']
-    assert rider['avatar_basis'] == 'example' and measured['summary']['avatar_basis'] == 'example'
-    assert {key: rider[key] for key in AVATAR} == {'thigh_mm': 450.0, 'shank_mm': 430.0, 'torso_mm': 490.0,
-                                                   'upper_arm_mm': 310.0, 'forearm_mm': 295.0}
+    expected = estimate_avatar_from_body({'inseam_mm': 900.0})['values']
+    assert rider['avatar_basis'] == 'profile_estimated' and measured['summary']['avatar_basis'] == 'profile_estimated'
+    assert rider['thigh_mm'] == expected['thigh_mm'] and rider['shank_mm'] == expected['shank_mm']
+    # Unmapped segments remain at mannequin example values.
+    assert rider['torso_mm'] == 490.0 and rider['upper_arm_mm'] == 310.0 and rider['forearm_mm'] == 295.0
     assert rider['body_measurements'] == {'protocol': 'bikecraft-body-v1', 'provenance': 'fitter', 'inseam_mm': 900.0}
     assert 'posture_preference' not in rider and rider['torso_deg'] == 40.0
     assert measured['document']['frame']['geometry'] == plain['document']['geometry']
     assert measured['document']['seating'] is None and measured['document']['front_end'] is None
     assert measured['document']['drivetrain'] is None
+
+
+@requires_core
+def test_bike_wizard_preserves_prefill_provenance_and_manual_overrides():
+    from bikecraft.rider import PREFILL_METHOD, estimate_body_from_height
+    est = estimate_body_from_height(1756.0, 'male')
+    confirmed = wizard_action('confirm', {'wizard_version': 2, 'step': 'review', 'answers': {
+        'use': 'road', 'road_setup': 'equipped',
+        'body_height_mm': 1756.0,
+        'body_inseam_mm': 860.0,  # manual override
+        'body_torso_mm': est['torso_mm'],
+        'body_arm_mm': est['arm_mm'],
+        'body_foot_mm': est['foot_mm'],
+        'body_provenance': 'self_measured',
+        'body_reference_group': 'male',
+        'body_prefill_method': PREFILL_METHOD,
+        'body_estimated_fields': ['torso_mm', 'arm_mm', 'foot_mm'],
+    }})
+    body = confirmed['document']['rider']['body_measurements']
+    assert body['reference_group'] == 'male'
+    assert body['prefill_method'] == PREFILL_METHOD
+    assert body['estimated_fields'] == ['torso_mm', 'arm_mm', 'foot_mm']
+    assert body['inseam_mm'] == 860.0
+    assert confirmed['document']['rider']['avatar_basis'] == 'profile_estimated'
+    with pytest.raises(ValueError, match='Estimated body fields'):
+        wizard_action('update', wizard_action('start', version=2)['draft'], {
+            'body_height_mm': 1756.0, 'body_inseam_mm': 845.0, 'body_provenance': 'self_measured',
+            'body_estimated_fields': ['inseam_mm'],
+        })
 
 
 @requires_core

@@ -204,12 +204,12 @@ async function exercise(page, label) {
   await next(page, 'posture');
   await page.locator('input[name="bike-posture"][value="upright"]').check();
   await next(page, 'review');
-  assert.ok((await page.locator('#bike-wizard-summary').innerText()).includes('valori di esempio'), 'example avatar shown as such');
+  assert.ok((await page.locator('#bike-wizard-summary').innerText()).includes('ANSUR II'), 'profile-estimated avatar shown as such');
   const city = await edit(page, () => page.locator('#bike-wizard-confirm').click());
   assert.equal(city.frame.geometry.topology.omit_top_tube, true);
   assert.deepEqual(city.rider.body_measurements, {protocol: 'bikecraft-body-v1', provenance: 'fitter', ...BODY});
   assert.equal(city.rider.posture_preference, 'upright');
-  assert.equal(city.rider.avatar_basis, 'example');
+  assert.equal(city.rider.avatar_basis, 'profile_estimated');
   assert.equal(city.rider.torso_deg, 40, 'posture preference sets no angle');
   assert.equal(city.seating, null); assert.equal(city.front_end, null); assert.equal(city.drivetrain, null);
 
