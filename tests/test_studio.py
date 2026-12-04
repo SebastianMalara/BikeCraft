@@ -72,7 +72,7 @@ def test_new_projects_and_failed_creation_preserve_current_project(studio):
     catalog = load_catalog()
     references = initial['catalog_references']
     assert references['components'] == catalog['components']
-    assert references['sources'] == [{'id':s['id'], 'title':s['title'], 'url':s.get('url')} for s in catalog['sources']]
+    assert references['sources'] == catalog['sources']
     token = initial['token']
     assert {p['id'] for p in initial['presets']} >= {'blank', 'road', 'gravel', 'rigid_mtb'}
     assert {'reach', 'stack', 'effective_top_tube'} <= initial['controls'].keys()
