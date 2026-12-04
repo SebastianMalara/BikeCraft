@@ -8,6 +8,42 @@ from .models import FrameSpec
 from .tubing import resolve_tube
 
 
+def _step_through_joints(spec, layout, down, head_bottom, head_axis, seat_frame):
+    from .accessories import dot, tube_path
+    from .geometry import unit
+    from .tubing import _at
+
+    stock = spec.tube_overrides.get('top_tube')
+    od = stock.stations[0].height_mm if stock else get_tube(spec.top_tube.code).od
+    axis = unit(down)
+    normal = [-axis[2], 0, axis[0]]
+    spacing = layout.spacing_diameters * od
+    head_projection = dot(normal, head_axis)
+    along_head = (spacing - dot(normal, head_bottom)) / head_projection + layout.head_offset_mm
+    error = 'Step-through joints must lie on the head and seat tubes, above the down tube'
+    if not 0 <= along_head <= spec.head_length:
+        raise ValueError(error)
+    head = add(head_bottom, scale(head_axis, along_head))
+    path, _, _ = tube_path(seat_frame, spec, None, 'seat_tube')
+    length = path[-1]['s1_mm']
+    if dot(normal, _at(path, length)[0]) < spacing:
+        raise ValueError(error)
+    lower, upper = 0, length
+    for _ in range(44):
+        middle = (lower + upper) / 2
+        if dot(normal, _at(path, middle)[0]) < spacing:
+            lower = middle
+        else:
+            upper = middle
+    along_seat = (lower + upper) / 2 + layout.seat_offset_mm
+    if not 0 <= along_seat <= length:
+        raise ValueError(error)
+    seat = _at(path, along_seat)[0]
+    if min(dot(normal, seat), dot(normal, head)) <= 0:
+        raise ValueError(error)
+    return head, seat
+
+
 def solve(spec: FrameSpec):
     ha=math.radians(spec.head_angle)
     u=[-math.cos(ha),0,math.sin(ha)]; f=[math.sin(ha),0,math.cos(ha)]
@@ -20,12 +56,24 @@ def solve(spec: FrameSpec):
             "rear_axle":rear,"fork_crown":crown,"front_axle":axle,
             "top_head_joint":sub(ht,scale(u,spec.top_joint_inset)),
             "down_head_joint":add(hb,scale(u,spec.down_joint_inset))}
-    top_seat=top_seat_joint(spec)
+    nominal_top_seat = top_seat = top_seat_joint(spec)
     stay_seat=seat_stay_joint(spec)
     if not (spec.topology and spec.topology.omit_seat_tube):
         points["seat_stay_joint"] = stay_seat
     tubes={}
     tubing={}
+    seat = rounded_path([points["bb"], bend, st], 80)
+    seat_path=[points['bb'],bend,st]
+    if 'seat_tube' in spec.tube_overrides:
+        custom=resolve_tube(spec.tube_overrides['seat_tube'],points['bb'],st)
+        tubing['seat_tube']=custom
+        seat_path=custom['path']['points']
+        seat={'points':seat_path,'samples':[section['origin_mm'] for section in custom['sections']],'radius':None}
+    layout = spec.topology.step_through if spec.topology else None
+    if layout is not None and spec.has_top_tube:
+        seat_frame = {'points': points, 'seat_curve': seat, 'tubing': tubing}
+        points['top_head_joint'], top_seat = _step_through_joints(
+            spec, layout, points['down_head_joint'], hb, u, seat_frame)
     for name,start,end,assignment in [("top_tube",top_seat,points["top_head_joint"],spec.top_tube),
                                        ("down_tube",points["bb"],points["down_head_joint"],spec.down_tube)]:
         if (name == "top_tube" and not spec.has_top_tube) or (name == "down_tube" and not spec.has_down_tube):
@@ -79,13 +127,6 @@ def solve(spec: FrameSpec):
                       'wheelbase_mm':front_ground[0]-rear_ground[0],
                       'trail_mm':trail, 'effective_head_angle_deg':math.degrees(math.atan2(steering_z,-steering_x)),
                       'front_center_ground_mm':front_ground[0], 'rear_center_ground_mm':-rear_ground[0]}
-    seat = rounded_path([points["bb"], bend, st], 80)
-    seat_path=[points['bb'],bend,st]
-    if 'seat_tube' in spec.tube_overrides:
-        custom=resolve_tube(spec.tube_overrides['seat_tube'],points['bb'],st)
-        tubing['seat_tube']=custom
-        seat_path=custom['path']['points']
-        seat={'points':seat_path,'samples':[section['origin_mm'] for section in custom['sections']],'radius':None}
     chainstays = {}
     for side, sign in [('Left', 1), ('Drive', -1)]:
         start = [-15, sign*(spec.bb_width/2-8), 0]
@@ -130,11 +171,11 @@ def solve(spec: FrameSpec):
     if tubing: result['tubing']=tubing
     if not spec.has_down_tube:
         result['theoretical_datums'] = ['down_head_joint']
-    if not spec.has_top_tube:
+    if not spec.has_top_tube or layout is not None:
         points['top_seat_joint'] = top_seat
     if spec.rear_triangle is not None:
         result['rear_triangle']=rear_triangle.resolve(spec.rear_triangle, points['bb'], st, rear, spec.rear_old,
-            seat_joint=stay_seat, seat_shift=sub(stay_seat, top_seat))
+            seat_joint=stay_seat, seat_shift=sub(stay_seat, nominal_top_seat))
         from .catalog_stay import zone_issues
         for role, stay in result['rear_triangle']['stays'].items():
             joint = ((points['bb'], [0, 1, 0], spec.bb_od / 2) if role.startswith('chain_')

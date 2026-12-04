@@ -51,7 +51,7 @@ const PRESET_DEFINITIONS = Object.freeze([
     applyKey: 'topology.preset.diamond.apply',
   }),
   Object.freeze({
-    id: 'step-through', order: 20, omits: Object.freeze(['top_tube']),
+    id: 'step-through', order: 20, omits: Object.freeze([]),
     labelKey: 'topology.preset.stepThrough.label',
     descriptionKey: 'topology.preset.stepThrough.description',
     applyKey: 'topology.preset.stepThrough.apply',
@@ -100,8 +100,8 @@ export const TOPOLOGY_PRESET_MESSAGES = Object.freeze({
 
   'topology.preset.stepThrough.label': Object.freeze({it: 'Step-through', en: 'Step-through'}),
   'topology.preset.stepThrough.description': Object.freeze({
-    it: 'Omette l’orizzontale standard e mantiene il piantone materiale. Misure e componenti fuori dalla topologia restano invariati.',
-    en: 'Omits the standard top tube and keeps the material seat tube. Dimensions and components outside the topology stay unchanged.',
+    it: 'Il tubo superiore segue l’obliquo per mantenere basso il passaggio. Puoi regolare o rimuovere il tubo superiore.',
+    en: 'The top tube follows the down tube for a low step-over. You can adjust or remove the top tube.',
   }),
   'topology.preset.stepThrough.apply': Object.freeze({
     it: 'Applica il preset Step-through', en: 'Apply the Step-through preset',
@@ -228,7 +228,7 @@ function topologyFor(id) {
     case 'diamond':
       return null;
     case 'step-through':
-      return {omit_top_tube: true};
+      return {step_through: {}};
     case 'mixte':
       return {
         omit_top_tube: true,

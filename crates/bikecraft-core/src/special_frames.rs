@@ -111,7 +111,7 @@ pub fn resolve(document: &Value, resources: &Resources) -> CoreResult<Value> {
             })
         {
             "mixte"
-        } else if front.is_some_and(|t| t.omit_top_tube) {
+        } else if front.is_some_and(|t| t.omit_top_tube || t.step_through.is_some()) {
             "step-through"
         } else {
             "diamond"
@@ -236,7 +236,7 @@ pub fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         return crate::front_cargo::apply(payload, &f, variant, resources);
     }
     if family == "longtail" {
-        let mut p = json!({"topology":v["topology"]});
+        let mut p = json!({"topology":v.get("ordinary_topology").unwrap_or(&v["topology"])});
         for key in ["configuration", "geometry"] {
             if let Some(value) = payload.get(key) {
                 p[key] = value.clone();

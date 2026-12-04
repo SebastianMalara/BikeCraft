@@ -250,6 +250,10 @@ pub(crate) fn apply(payload: &Value, resources: &Resources) -> CoreResult<Value>
             g.insert(key.clone(), value.clone());
         }
     }
+    if payload.get("document").is_none() && topology["step_through"].is_object() {
+        // The default low chord needs the catalog blank's full usable length.
+        g.get_mut("top_tube").expect("longtail stock assignment")["trim_start"] = json!(0.);
+    }
     material_rear(g);
     g.insert("topology".into(), topology);
     g.insert("longtail".into(), configuration.clone());

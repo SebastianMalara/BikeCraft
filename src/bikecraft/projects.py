@@ -213,6 +213,46 @@ def _inverse_bb_height(data, target, rear_horizontal):
     return candidates[0]
 
 
+def _step_through_angle_stack(geometry, ett, angle, cot, chord_stack):
+    def residual(stack):
+        tube = solve(FrameSpec.model_validate({**geometry, 'stack': stack, 'reach': ett-stack*cot}))['tubes']['top_tube']
+        x = tube['end'][0] - tube['start'][0]
+        z = tube['end'][2] - tube['start'][2]
+        return math.degrees(math.atan2(z, x)) - angle
+
+    stack = chord_stack
+    try:
+        error = residual(stack)
+    except ValueError:
+        stack = geometry['stack']
+        error = residual(stack)
+    for _ in range(12):
+        if abs(error) < 1e-8:
+            return stack
+        for delta in (.1, -.1):
+            try:
+                slope = (residual(stack + delta) - error) / delta
+            except ValueError:
+                continue
+            if abs(slope) > 1e-9:
+                break
+        else:
+            break
+        step = max(-100, min(100, -error / slope))
+        for factor in (1, .5, .25, .125):
+            trial = stack + factor * step
+            try:
+                value = residual(trial)
+            except ValueError:
+                continue
+            if abs(value) < abs(error):
+                stack, error = trial, value
+                break
+        else:
+            break
+    raise ValueError('Cannot satisfy the top tube angle with these step-through joints')
+
+
 def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=None, values=None, constraints=None,
                                crank_lengths=None, front_ends=None, saddle_references=None) -> SpecDocument:
     """Apply geometry and state changes atomically, enforcing the original locks."""
@@ -326,10 +366,17 @@ def apply_geometry_transaction(document: SpecDocument, *, changes=None, mode=Non
             t = math.tan(math.radians(angle)); cot = 1/math.tan(sa)
             denominator = 1+t*cot
             if abs(denominator) < 1e-9: raise ValueError('Top tube angle has no unique solution')
-            sx, _, sz = top_seat_joint(FrameSpec.model_validate(geometry))
-            inset = geometry['top_joint_inset']
-            stack = (inset*math.sin(ha) + sz + t*(values['effective_top_tube'] + inset*math.cos(ha) - sx))/denominator
-            geometry.update(stack=stack, reach=values['effective_top_tube']-stack*cot)
+            ett = values['effective_top_tube']
+            topology = geometry.get('topology') or {}
+            if topology.get('step_through') is not None and not topology.get('omit_top_tube'):
+                inset = geometry['head_length'] - geometry['down_joint_inset']
+                chord_stack = (inset*math.sin(ha) + t*(ett + inset*math.cos(ha)))/denominator
+                stack = _step_through_angle_stack(geometry, ett, angle, cot, chord_stack)
+            else:
+                sx, _, sz = top_seat_joint(FrameSpec.model_validate(geometry))
+                inset = geometry['top_joint_inset']
+                stack = (inset*math.sin(ha) + sz + t*(ett + inset*math.cos(ha) - sx))/denominator
+            geometry.update(stack=stack, reach=ett-stack*cot)
         elif mode == 'front_center_head_length':
             geometry['head_length'] = values['head_length']
             # Axle X is linear in reach; stack is held fixed.

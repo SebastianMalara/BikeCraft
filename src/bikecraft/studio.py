@@ -145,6 +145,7 @@ ASSETS = {
     "/fabrication.js": ("fabrication.js", "text/javascript; charset=utf-8"),
     "/project-templates.js": ("project-templates.js", "text/javascript; charset=utf-8"),
     "/frame-topology.js": ("frame-topology.js", "text/javascript; charset=utf-8"),
+    "/step-through.js": ("step-through.js", "text/javascript; charset=utf-8"),
     "/topology-presets.js": ("topology-presets.js", "text/javascript; charset=utf-8"),
     "/special-frames.js": ("special-frames.js", "text/javascript; charset=utf-8"),
     "/topology-preset-ui.js": ("topology-preset-ui.js", "text/javascript; charset=utf-8"),

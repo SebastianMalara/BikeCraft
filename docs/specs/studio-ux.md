@@ -1738,3 +1738,26 @@ al passaggio del puntatore, al focus e durante la modifica sul posto.
 Run `scripts/studio_drawing_display_smoke.cjs` on both editions with
 `BIKECRAFT_STUDIO_URL` for dimension choices and exports at the desktop and phone
 landscape sizes, and for English labels at 200% Chrome zoom.
+### Step-through front tubes
+
+In **Topology**, the **Step-through** preset creates a low upper tube. The
+**Step-through layout** editor exposes **No top tube**, spacing, head joint
+offset and seat joint offset beside the dimensioned topology sketch. The
+optional bridge opens its attachment and section fields. Apply is one undoable
+edit. Invalid joins leave the previous drawing and the entered values available
+for correction.
+
+The default spacing is 1.5 nominal upper-tube outside diameters, measured
+perpendicularly between the two straight endpoint chords in the nominal frame
+plane. For a custom tube the reference size is the height at its first
+declared stock station. Positive offsets move each join up its own host from
+the parallel position, along the head axis or seat centreline. Bridge stations
+are percentages of developed length, measured from the seat end of the upper
+tube and the bottom-bracket end of the down tube. The bridge uses the
+standard declared extra-member section and attachment contract. Saved frames
+without a step-through layout continue to use their declared topology.
+New longtail step-through frames use the same front layout. Material tandem
+and front-cargo variants use their family-specific member and joint layouts.
+
+Run `scripts/studio_step_through_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL`, `BIKECRAFT_EDITION` and `BIKECRAFT_UX_ARTIFACTS`.

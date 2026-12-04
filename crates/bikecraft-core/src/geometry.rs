@@ -253,6 +253,62 @@ pub fn hold_legacy_seat_stays(
     Ok(changed.then_some(rear))
 }
 
+/// Intersect the parallel offset of the down-tube chord with the head axis
+/// and the seat centreline. Positive joint offsets move upward along each host.
+fn step_through_joints(
+    spec: &FrameSpec,
+    resources: &Resources,
+    layout: &crate::topology::StepThrough,
+    down: P,
+    head_bottom: P,
+    head_axis: P,
+    seat_frame: &Value,
+) -> CoreResult<(P, P)> {
+    let od = if let Some(stock) = spec.tube_overrides.get("top_tube") {
+        stock.stations[0].height_mm
+    } else {
+        resources.tube(&spec.top_tube.code)?.od
+    };
+    let axis = unit(down)?;
+    let normal = [-axis[2], 0., axis[0]];
+    let spacing = layout.spacing_diameters * od;
+    let along_head =
+        (spacing - dot(normal, head_bottom)) / dot(normal, head_axis) + layout.head_offset_mm;
+    let error = || {
+        CoreError::new(
+            "geometry_error",
+            "/payload/changes/topology/step_through",
+            "Step-through joints must lie on the head and seat tubes, above the down tube",
+        )
+    };
+    if !(0. ..=spec.head_length).contains(&along_head) {
+        return Err(error());
+    }
+    let head = add(head_bottom, scale(head_axis, along_head));
+    let seat = crate::accessories::Host::for_tube("seat_tube", seat_frame, spec, &Value::Null)?;
+    let (mut lower, mut upper) = (0., seat.length());
+    if dot(normal, seat.sample(upper)?.origin) < spacing {
+        return Err(error());
+    }
+    for _ in 0..44 {
+        let middle = (lower + upper) / 2.;
+        if dot(normal, seat.sample(middle)?.origin) < spacing {
+            lower = middle;
+        } else {
+            upper = middle;
+        }
+    }
+    let along_seat = (lower + upper) / 2. + layout.seat_offset_mm;
+    if !(0. ..=seat.length()).contains(&along_seat) {
+        return Err(error());
+    }
+    let seat = seat.sample(along_seat)?.origin;
+    if dot(normal, seat).min(dot(normal, head)) <= 0. {
+        return Err(error());
+    }
+    Ok((head, seat))
+}
+
 pub fn solve(spec: &FrameSpec, resources: &Resources) -> CoreResult<Value> {
     solve_with_seat_policy(spec, resources, false)
 }
@@ -304,16 +360,38 @@ fn solve_with_seat_policy(
         ),
         scale(f, spec.fork_offset),
     );
-    let top = sub(ht, scale(u, spec.top_joint_inset));
     let down = add(hb, scale(u, spec.down_joint_inset));
-    let top_seat = top_seat_joint(spec)?;
+    let nominal_top_seat = top_seat_joint(spec)?;
     let stay_seat = if spec.seat_stay_drop == 0. {
-        top_seat
+        nominal_top_seat
     } else {
         seat_stay_joint(spec)?
     };
     let mut tubes = serde_json::Map::new();
     let mut tubing = serde_json::Map::new();
+    let mut seat = rounded_path([bb, bend, st], 80.)?;
+    let mut seat_path = json!([bb, bend, st]);
+    if let Some(custom_spec) = spec.tube_overrides.get("seat_tube") {
+        let custom = crate::tubing::resolve(custom_spec, bb, st)?;
+        seat_path = custom["path"]["points"].clone();
+        let samples: Vec<Value> = custom["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["origin_mm"].clone())
+            .collect();
+        seat = json!({"points":seat_path,"samples":samples,"radius":null});
+        tubing.insert("seat_tube".into(), custom);
+    }
+    let step_through = spec.topology.as_ref().and_then(|t| t.step_through.as_ref());
+    let (top, top_seat) = match step_through.filter(|_| spec.has_top_tube()) {
+        Some(layout) => {
+            let seat_frame =
+                json!({"points":{"bb":bb,"seat_top":st},"seat_curve":seat,"tubing":tubing});
+            step_through_joints(spec, resources, layout, down, hb, u, &seat_frame)?
+        }
+        None => (sub(ht, scale(u, spec.top_joint_inset)), nominal_top_seat),
+    };
     for (name, start, end, assignment) in [
         ("top_tube", top_seat, top, &spec.top_tube),
         ("down_tube", bb, down, &spec.down_tube),
@@ -414,20 +492,6 @@ fn solve_with_seat_policy(
         "wheelbase_mm":front_ground[0]-rear_ground[0],
         "effective_head_angle_deg":steering_z.atan2(-steering_x).to_degrees(),
         "front_center_ground_mm":front_ground[0],"rear_center_ground_mm":-rear_ground[0]});
-    let mut seat = rounded_path([bb, bend, st], 80.)?;
-    let mut seat_path = json!([bb, bend, st]);
-    if let Some(custom_spec) = spec.tube_overrides.get("seat_tube") {
-        let custom = crate::tubing::resolve(custom_spec, bb, st)?;
-        seat_path = custom["path"]["points"].clone();
-        let samples: Vec<Value> = custom["sections"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| s["origin_mm"].clone())
-            .collect();
-        seat = json!({"points":seat_path,"samples":samples,"radius":null});
-        tubing.insert("seat_tube".into(), custom);
-    }
     let mut stays = serde_json::Map::new();
     for (side, sign) in [("Left", 1.), ("Drive", -1.)] {
         let start = [-15., sign * (spec.bb_width / 2. - 8.), 0.];
@@ -498,7 +562,7 @@ fn solve_with_seat_policy(
     if !spec.has_down_tube() {
         result["theoretical_datums"] = json!(["down_head_joint"]);
     }
-    if !spec.has_top_tube() {
+    if !spec.has_top_tube() || step_through.is_some() {
         result["points"]["top_seat_joint"] = json!(top_seat);
     }
     if let Some(custom) = &spec.rear_triangle {
@@ -526,7 +590,7 @@ fn solve_with_seat_policy(
         let rear_result = crate::rear_triangle::resolve(
             custom,
             bb,
-            add(st, sub(stay_seat, top_seat)),
+            add(st, sub(stay_seat, nominal_top_seat)),
             stay_seat,
             rear,
             spec.rear_old,

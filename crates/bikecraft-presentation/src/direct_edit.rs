@@ -132,6 +132,18 @@ pub(super) fn nodes(doc: &Value, spec: &FrameSpec, g: &Value, view: &str) -> Cor
                 pts.get(key)
             };
             if let Some(pt) = pt {
+                let driver = match (
+                    key,
+                    spec.topology.as_ref().and_then(|t| t.step_through.as_ref()),
+                ) {
+                    ("top_head_joint", Some(_)) if spec.has_top_tube() => {
+                        "topology/step_through/head_offset_mm"
+                    }
+                    ("top_seat_joint", Some(_)) if spec.has_top_tube() => {
+                        "topology/step_through/seat_offset_mm"
+                    }
+                    _ => driver,
+                };
                 add(key.into(), p(pt), vec![driver.into()]);
             }
         }
@@ -584,7 +596,7 @@ pub fn preview(input: &Value, resources: &Resources) -> CoreResult<Value> {
                 put(&mut changes, key, value)?;
             }
         }
-        if id == "top_seat_joint" {
+        if id == "top_seat_joint" && drivers[0] == "seat_joint_inset" {
             let inset = q[0];
             let drop = base.spec.seat_joint_inset + base.spec.seat_stay_drop - inset;
             if drop < -1e-8 {

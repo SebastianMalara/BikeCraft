@@ -24,6 +24,7 @@
 - Studio on phones and tablets (#169): a localized portrait prompt keeps the open project and returns to the current controls when the device rotates to landscape.
 
 - Drawing settings (#176): the side-view dimension choices have readable names and abbreviations, grouped by fit, frame and front end.
+- Step-through frames (#180): new frames use a low top tube parallel to the down tube at 1.5 top-tube diameters, measured centre to centre. Topology lets you change the spacing and both joins, add a bridge, or choose No top tube. Saved single-tube frames reopen with their original layout.
 
 ## 1.4.0
 

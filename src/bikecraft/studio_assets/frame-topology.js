@@ -282,7 +282,8 @@ export function bindFrameTopology({entry, dialog, current, rearHostAvailable, ap
     busy = true;
     showError();
     update();
-    await apply(omit.checked || omitDown.checked || extra_tubes.length || nominalJoints.length ? {omit_top_tube: omit.checked, ...(omitDown.checked && {omit_down_tube:true}), extra_tubes, ...(nominalJoints.length && {joints:nominalJoints})} : null,
+    const stepThrough = omitDown.checked ? null : current()?.step_through;
+    await apply(omit.checked || omitDown.checked || extra_tubes.length || nominalJoints.length || stepThrough ? {...(stepThrough && {step_through:stepThrough}), omit_top_tube: omit.checked, ...(omitDown.checked && {omit_down_tube:true}), extra_tubes, ...(nominalJoints.length && {joints:nominalJoints})} : null,
       close, failure => {
         showError(failure.message);
         error.focus();

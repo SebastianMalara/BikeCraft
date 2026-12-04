@@ -786,6 +786,36 @@
       <p data-l10n="build.modelScope">Modello di studio con tubi cavi. Sgolature, filetti e verifiche di interferenza richiedono lavoro in CAD.</p>
     </section>
   </main>
+  <form id="step-through-layout" hidden>
+    <fieldset>
+      <legend data-l10n="stepThrough.layout"></legend>
+      <label><input name="single" type="checkbox"> <span data-l10n="stepThrough.single"></span></label>
+      <div data-step-through-twin>
+        <p class="hint" data-l10n="stepThrough.help"></p>
+        <div class="input-grid">
+          <label><span data-l10n="stepThrough.spacing"></span>
+            <input id="step-through-spacing" data-measure-unit="× D" name="spacing" type="number" step="any" min="0.1" max="10" required></label>
+          <label><span data-l10n="stepThrough.head"></span>
+            <input id="step-through-head" name="head" type="number" step="any" min="-500" max="500" required></label>
+          <label><span data-l10n="stepThrough.seat"></span>
+            <input id="step-through-seat" name="seat" type="number" step="any" min="-500" max="500" required></label>
+        </div>
+        <label><input name="bridge" type="checkbox"> <span data-l10n="stepThrough.bridge"></span></label>
+        <div class="input-grid" data-step-through-bridge hidden>
+          <label><span data-l10n="stepThrough.upper"></span>
+            <input name="upper" type="number" step="any" min="0" max="100" required></label>
+          <label><span data-l10n="stepThrough.lower"></span>
+            <input name="lower" type="number" step="any" min="0" max="100" required></label>
+          <label><span data-l10n="stepThrough.diameter"></span>
+            <input name="diameter" type="number" step="any" min="6" max="90" required></label>
+          <label><span data-l10n="stepThrough.wall"></span>
+            <input name="wall" type="number" step="any" min="0.2" max="5" required></label>
+        </div>
+      </div>
+      <button type="submit" data-l10n="stepThrough.apply"></button>
+      <p class="status error" data-step-through-error role="alert" hidden></p>
+    </fieldset>
+  </form>
   <form id="drive-placement" hidden></form>
   <form id="rider-fields" hidden></form>
   <form id="rider-profile-form" hidden novalidate></form>

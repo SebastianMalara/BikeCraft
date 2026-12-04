@@ -9,6 +9,7 @@
     {
       "id": "step-through",
       "label_key": "topology.preset.stepThrough.label",
+      "ordinary_topology": {"step_through": {}},
       "topology": {
         "omit_top_tube": true
       }

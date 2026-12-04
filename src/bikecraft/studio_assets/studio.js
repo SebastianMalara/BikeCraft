@@ -15,6 +15,7 @@ import {bindRearDerailleur} from "./rear-derailleur.js";
 import {bindFrontDerailleur} from "./front-derailleur.js";
 import {bindPedalFit} from "./pedal-fit.js";
 import {panelGroups, panels, primary} from "./panels/index.js";
+import {bindStepThrough} from "./step-through.js";
 import {mountDiagrams, mountEditorDiagrams} from "./panels/diagram.js";
 import {bindPalettes} from "./palettes.js";
 import {bindBrakes} from "./brakes.js";
@@ -907,6 +908,9 @@ const topologyPresetUI = bindTopologyPresets({
   root: $("#topology-presets"), current: () => documentState,
   commit: changeFrameType,
 });
+const stepThroughUI = bindStepThrough($("#step-through-layout"), (topology, snapshot, failure) =>
+  commitProjectEdit("project.geometry", {changes: {topology}}, {id:"topology.updated"},
+    undefined, failure, snapshot));
 const cargoPreview = payload => core.request(++revision,{operation:"project.special_frame.apply",payload,resultOnly:true});
 const cargoDialog = $("#front-cargo-dialog");
 const stationFields = bindStationLaunch($("#station-fields"),cargoPreview);
@@ -3140,6 +3144,7 @@ function geometryErrorMessage(error) {
   if (message === "Longtail deck does not provide the requested rear tyre clearance") return text("longtail.edit.clearance");
   if (message === "A deck ahead of the bottom bracket is a long-john layout; use project.bakfiets") return text("longtail.edit.position");
   if (message === "The deck underside must stay above the frame origin") return text("longtail.edit.position");
+  if (message.includes("Step-through joints must lie") || message.startsWith("Cannot satisfy the top tube angle with these step-through joints")) return text("stepThrough.invalid");
   if (message === "Extra tube attachments contain a cycle") return text("topology.cycle");
   if (/^rear_(chain|seat)_(drive|left) requires a declared stay$/.test(message)) return text("topology.rearStayRequired");
   if (message === "An open frame requires a custom frame bag outline.") return text("topology.customBagRequired");
@@ -3908,7 +3913,10 @@ function status(message, error = false) {
 }
 
 function frameFieldLocked(key) {
-  return (Boolean(documentState?.special_frame) && key !== "seat_joint_inset") || (constraints.frame_locked && !frameLockExceptions.has(key));
+  const topology = lastResult?.effective_geometry.topology;
+  return (key === "top_joint_inset" && Boolean(topology?.step_through)) ||
+    (Boolean(documentState?.special_frame) && key !== "seat_joint_inset") ||
+    (constraints.frame_locked && !frameLockExceptions.has(key));
 }
 
 function syncControls() {
@@ -3978,6 +3986,7 @@ function syncControls() {
   $("#open-encrypted-share").disabled = !ready;
   frameTopology.setReady(ready && !frameFieldLocked("topology"));
   topologyPresetUI.setReady(ready);
+  stepThroughUI.sync(documentState, ready && !constraints.frame_locked);
   frameConnectivity.setReady(ready && !appliedSpecial);
   seatSleeve.setReady(key => ready && !frameFieldLocked(key));
   experimentalSleeve?.notify();
@@ -4509,6 +4518,7 @@ function render(result, resetInputs, originalDrawing) {
   syncTubeInspector(resetInputs);
   frameTopology.sync(spec.topology);
   topologyPresetUI.sync();
+  stepThroughUI.sync(documentState);
   specialFrames.sync();
   frameConnectivity.sync();
   rearTriangle.sync(result, resetInputs, renderedView);
