@@ -229,9 +229,10 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
     describeSource(row, fields);
     const ratios = row?.drivetrain?.ratios ?? row?.interfaces?.internal_ratios?.split(",");
     if (ratios?.length) {
+      const unofficial = row.unofficial_values?.["drivetrain.ratios"]?.note_only === false;
       const gear = options("internalGear", "driveWizard.gear", ratios.map((ratio, i) =>
         ({id:String(i), name:`${i + 1} · ${decimal(row.drivetrain?.ratio_convention === "input_over_output"
-          ? 1 / Number(ratio) : Number(ratio), 3)}`})), "catalogPreset.choose");
+          ? 1 / Number(ratio) : Number(ratio), 3)}${unofficial ? " · " + text("catalogEvidence.unofficial") : ""}`})), "catalogPreset.choose");
       gear.remove(0);
       gear.value = branch().internalGear ?? "0";
     }
@@ -368,7 +369,7 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       front_derailleur:catalogBinding.front_derailleur_id, rear_derailleur:catalogBinding.rear_derailleur_id,
       front_derailleur_mount:catalogBinding.front_derailleur_mount,
       rear_derailleur_mount:catalogBinding.rear_derailleur_mount,
-      gates:drive?.sizing?.gates,
+      gates:{...drive?.sizing?.gates},
       beltFront:records.find(row => row.kind === "belt_sprocket" && partNumber(row) === drive?.sizing?.gates?.front_sprocket_part_number),
       beltRear:records.find(row => row.kind === "belt_sprocket" && partNumber(row) === drive?.sizing?.gates?.rear_sprocket_part_number),
       belt:records.find(row => row.kind === "belt" && partNumber(row) === drive?.sizing?.gates?.belt_part_number),
@@ -480,7 +481,8 @@ export function bindDrivetrainWizard({attach, grid, catalog, current, request, c
       ["drive.crank_length_mm", decimal(drive.crank_length_mm)],
       [draft.type === "belt" ? "driveWizard.beltFront" : "drive.chainrings", toothList(drive.chainrings)],
       [draft.type === "belt" ? "driveWizard.beltRear" : singleRear() ? "driveWizard.rearCog" : "drive.cassette", toothList(drive.cassette)],
-      ["drive.ratio", selected ? decimal(selected.ratio, 2) : "—"],
+      ["drive.ratio", selected ? decimal(selected.ratio, 2) + (selected.internal_ratio_provenance === "third_party"
+        ? " · " + text("catalogEvidence.unofficial") : "") : "—"],
     ]) {
       element(summary, "dt", label);
       element(summary, "dd").textContent = value;
