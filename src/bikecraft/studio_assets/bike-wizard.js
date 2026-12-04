@@ -141,6 +141,10 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
         ? text('bikeWizard.posture.' + summary.posture_preference) : text('riderProfile.posture.none')]);
       rows.push(['bikeWizard.summary.avatar', !summary.avatar ? text('bikeWizard.summary.none')
         : summary.avatar_basis === 'example' ? text('riderProfile.avatar.example')
+        : summary.avatar_basis === 'profile_estimated'
+          ? text('bikeWizard.summary.avatarEstimated', {
+            values: RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm',
+          })
         : RIDER.map(key => text('fit.axis.' + key) + ' ' + number(summary.avatar[key], 0)).join(' · ') + ' mm']);
       rows.push(['bikeWizard.summary.document', text(summary.road_setup === 'equipped'
         ? (summary.rider_saved ? 'bikeWizard.road.withRider' : 'bikeWizard.road.equipped')
@@ -299,7 +303,7 @@ export function bindBikeWizard({entries, dialog, request, current, isDirty, repl
     body.write(saved.body);
     get('provenance').value = saved.provenance ?? 'self_measured';
     if (saved.posture) state = {...state, draft: {...state.draft, answers: {...state.draft.answers, posture: saved.posture}}};
-    if (rider && saved.avatarBasis !== 'example') {
+    if (rider && (saved.avatarBasis === 'entered' || saved.avatarBasis === 'unknown')) {
       for (const key of RIDER) get(key).value = rider[key];
       get('avatar').open = true;
     }

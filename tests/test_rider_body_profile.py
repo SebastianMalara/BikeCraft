@@ -131,3 +131,47 @@ async def test_mcp_saves_and_reads_the_profile():
             assert not study.isError
     assert document['rider']['body_measurements'] == BODY
     assert decode_result(study)['configuration']['body_measurements'] == BODY
+
+
+@requires_core
+def test_profile_estimated_avatar_draws_in_side_view_and_reports_missing_or_plan_views():
+    from bikecraft.rider import estimate_avatar_from_body
+    est = estimate_avatar_from_body(BODY)
+    assert est['values']['upper_arm_mm'] + est['values']['forearm_mm'] == BODY['arm_mm']
+    assert est['values']['nominal_foot_mm'] == BODY['foot_mm']
+    assert not est['example_fields']
+
+    config = {**est['values'], 'avatar_basis': 'profile_estimated', 'body_measurements': BODY}
+    # Bare frame: reports missing components and draws no rider SVG.
+    bare = run('assembly.rider', {'document': road(), 'configuration': config})['document']
+    bare_study = run('project.rider', {'document': bare})
+    assert bare_study['status'] == 'missing_components'
+    assert bare_study['missing'] == ['seating', 'front_end', 'drivetrain']
+    assert bare_study['avatar_source']['basis'] == 'profile_estimated'
+    bare_preview = native_runtime.preview(bare, 'side')
+    assert 'data-rider=' not in bare_preview['svg']
+    assert bare_preview['rider_drawing']['status'] == 'missing_components'
+    assert bare_preview['rider_drawing']['missing'] == ['seating', 'front_end', 'drivetrain']
+
+    # Equipped bike: side view draws profile_estimated rider; plan views omit it.
+    complete = run('assembly.drivetrain', {
+        'document': json.loads((ROOT / 'examples/gravel-seating.json').read_text(encoding='utf-8'))
+    })['document']
+    equipped = run('assembly.rider', {'document': complete, 'configuration': config})['document']
+    side = native_runtime.preview(equipped, 'side')
+    assert 'data-rider="rider" data-rider-basis="profile_estimated"' in side['svg']
+    assert side['rider_drawing'] == {
+        'status': 'ready', 'missing': [], 'avatar_basis': 'profile_estimated', 'view_supported': True,
+    }
+    for plan_view in ('top', 'seat_plan', 'cockpit'):
+        plan = native_runtime.preview(equipped, plan_view)
+        assert 'data-rider=' not in plan['svg']
+        assert plan['rider_drawing']['view_supported'] is False
+
+    # Changing body measurements updates the rendered rider shoulder geometry.
+    taller_body = {**BODY, 'inseam_mm': 920.0, 'torso_mm': 700.0, 'arm_mm': 700.0}
+    taller_est = estimate_avatar_from_body(taller_body)
+    taller = run('assembly.rider', {'document': complete, 'configuration': {
+        **taller_est['values'], 'avatar_basis': 'profile_estimated', 'body_measurements': taller_body,
+    }})['document']
+    assert native_runtime.preview(taller, 'side')['rider_shoulder'] != side['rider_shoulder']

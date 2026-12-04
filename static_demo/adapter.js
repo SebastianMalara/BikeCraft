@@ -620,7 +620,17 @@
       const configuration = { ...(document.rider || { avatar_basis: "example" }) };
       delete configuration.body_measurements;
       delete configuration.posture_preference;
-      if (body !== null) configuration.body_measurements = body;
+      if (body !== null) {
+        configuration.body_measurements = body;
+        if (!avatar) {
+          const anthropometry = await hostModule("rider-anthropometry.js");
+          const estimate = anthropometry.estimateAvatarFromBody(body);
+          if (Object.keys(estimate.values).length) {
+            Object.assign(configuration, estimate.values);
+            configuration.avatar_basis = "profile_estimated";
+          }
+        }
+      }
       if (values.posture !== null) configuration.posture_preference = values.posture;
       document = (await execute("assembly.rider", { document, configuration })).document;
     }

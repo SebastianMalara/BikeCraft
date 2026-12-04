@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-// Pure checks of the rider profile helpers shared by the wizard and the Ciclista section.
+// Pure checks of the rider profile and ANSUR II anthropometry helpers shared by the wizard and Ciclista.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 
 (async () => {
   const profile = await import(pathToFileURL(path.join(__dirname, '../src/bikecraft/studio_assets/rider-profile.js')));
-  const {withProfile, withAvatar, bodyMeasurements, profileOf, AVATAR_EXAMPLE} = profile;
+  const anthro = await import(pathToFileURL(path.join(__dirname, '../src/bikecraft/studio_assets/rider-anthropometry.js')));
+  const jsonData = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/bikecraft/data/rider_anthropometry.json'), 'utf8'));
+
+  // Embedded JS anthropometry dataset must match the canonical JSON table bit-for-bit.
+  assert.deepEqual(anthro.RIDER_ANTHROPOMETRY, jsonData);
+
+  const {withProfile, withAvatar, bodyMeasurements, profileOf, AVATAR_EXAMPLE, AVATAR_ESTIMATE_DEFAULTS} = profile;
   const legacy = {thigh_mm: 470, shank_mm: 430, torso_mm: 490, upper_arm_mm: 310, forearm_mm: 295, hip_x_mm: -28,
     hip_z_mm: 90, torso_deg: 33, ankle_from_heel_mm: 65, ankle_above_sole_mm: 65, nominal_foot_mm: 270,
     nominal_heel_to_pedal_mm: 170, foot_motion: {phase_a_deg: 90, pitch_a_deg: 10, phase_b_deg: 270, pitch_b_deg: -10}};
   const body = {protocol: 'bikecraft-body-v1', provenance: 'fitter', inseam_mm: 842, foot_mm: 271};
+  const fullBody = {protocol: 'bikecraft-body-v1', provenance: 'fitter', height_mm: 1780, inseam_mm: 842, torso_mm: 610, arm_mm: 640, foot_mm: 271};
 
   // Empty values give no profile; given values keep protocol and provenance and nothing else is invented.
   assert.equal(bodyMeasurements({height_mm: null, inseam_mm: null}, 'fitter'), null);
@@ -19,27 +27,63 @@ const {pathToFileURL} = require('node:url');
   // Saving the profile preserves every other saved field, including a legacy avatar without a basis.
   const saved = withProfile(legacy, body, 'endurance');
   assert.deepEqual(saved, {...legacy, body_measurements: body, posture_preference: 'endurance'});
-  assert.equal(saved.avatar_basis, undefined, 'legacy avatar keeps its unknown basis');
+  assert.equal(saved.avatar_basis, undefined, 'legacy avatar keeps its unknown basis and explicit lengths');
   assert.equal(saved.torso_deg, 33, 'posture preference assigns no torso angle');
-  // Clearing the profile removes only the profile fields.
+  // Clearing the profile removes only the profile fields on a legacy avatar.
   assert.deepEqual(withProfile(saved, null, null), legacy);
-  // A new rider keeps the mannequin example, marked as such.
-  assert.deepEqual(withProfile(null, body, null), {avatar_basis: 'example', body_measurements: body});
 
-  // The posture study keeps the profile; unchanged example lengths stay examples, edits become entered.
-  const example = {...withProfile(null, body, 'aero')};
-  const study = {...AVATAR_EXAMPLE, hip_x_mm: -18, hip_z_mm: 90, torso_deg: 52, foot_motion: null};
-  assert.deepEqual(withAvatar(example, study), {...study, avatar_basis: 'example', body_measurements: body, posture_preference: 'aero'});
-  assert.equal(withAvatar(example, {...study, thigh_mm: 461}).avatar_basis, 'entered');
+  // A new rider with body measurements derives ANSUR II avatar estimates and labels them profile_estimated.
+  const estimated = withProfile(null, body, null);
+  const partialEst = anthro.estimateAvatarFromBody(body);
+  assert.equal(estimated.avatar_basis, 'profile_estimated');
+  assert.deepEqual(estimated.body_measurements, body);
+  assert.equal(estimated.thigh_mm, partialEst.values.thigh_mm);
+  assert.equal(estimated.shank_mm, partialEst.values.shank_mm);
+  assert.equal(estimated.nominal_foot_mm, 271);
+  assert.equal(estimated.torso_mm, AVATAR_ESTIMATE_DEFAULTS.torso_mm, 'unmapped torso keeps example');
+  assert.equal(estimated.upper_arm_mm, AVATAR_ESTIMATE_DEFAULTS.upper_arm_mm, 'unmapped arm keeps example');
+
+  // Updating body measurements refreshes profile_estimated avatar lengths.
+  const fullSaved = withProfile(estimated, fullBody, 'aero');
+  const fullEst = anthro.estimateAvatarFromBody(fullBody);
+  assert.equal(fullSaved.avatar_basis, 'profile_estimated');
+  assert.equal(fullSaved.torso_mm, fullEst.values.torso_mm);
+  assert.equal(fullSaved.upper_arm_mm + fullSaved.forearm_mm, 640, 'upper_arm + forearm == arm_mm');
+
+  // Explicit entered avatar is never silently replaced when saving a body profile.
+  const entered = {...fullSaved, thigh_mm: 461, avatar_basis: 'entered'};
+  const afterProfileEdit = withProfile(entered, {...fullBody, inseam_mm: 910}, 'sport');
+  assert.equal(afterProfileEdit.avatar_basis, 'entered');
+  assert.equal(afterProfileEdit.thigh_mm, 461, 'explicit thigh_mm protected from silent replacement');
+
+  // Opt-in applyEstimates replaces entered avatar with profile-derived ANSUR II values.
+  const reEstimated = withProfile(afterProfileEdit, afterProfileEdit.body_measurements, 'sport', {applyEstimates: true});
+  assert.equal(reEstimated.avatar_basis, 'profile_estimated');
+  assert.equal(reEstimated.thigh_mm, anthro.estimateAvatarFromBody(afterProfileEdit.body_measurements).values.thigh_mm);
+
+  // Clearing body measurements on a profile_estimated rider reverts to example values.
+  const clearedBody = withProfile(fullSaved, null, 'aero');
+  assert.equal(clearedBody.avatar_basis, 'example');
+  assert.equal(clearedBody.thigh_mm, AVATAR_EXAMPLE.thigh_mm);
+
+  // Posture study keeps profile_estimated when unchanged, switches to entered when edited.
+  const study = {...AVATAR_EXAMPLE, ...fullEst.values, hip_x_mm: -18, hip_z_mm: 90, torso_deg: 52, foot_motion: null};
+  assert.equal(withAvatar(fullSaved, study).avatar_basis, 'profile_estimated');
+  assert.equal(withAvatar(fullSaved, {...study, thigh_mm: 461}).avatar_basis, 'entered');
   assert.equal(withAvatar(null, {...study, thigh_mm: 461}).avatar_basis, 'entered');
-  assert.equal(withAvatar(null, study).avatar_basis, 'example');
+  assert.equal(withAvatar(null, {...AVATAR_EXAMPLE, hip_x_mm: -18, hip_z_mm: 90, torso_deg: 40, foot_motion: null}).avatar_basis, 'example');
   assert.equal(withAvatar(legacy, {...legacy}).avatar_basis, undefined, 'legacy file left as it was');
-  // Removing the avatar keeps a saved profile and returns the avatar to the example.
-  assert.deepEqual(withAvatar(saved, null), {avatar_basis: 'example', body_measurements: body, posture_preference: 'endurance'});
+
+  // Removing explicit avatar while a body profile is saved restores profile_estimated.
+  const removedToProfile = withAvatar(saved, null);
+  assert.equal(removedToProfile.avatar_basis, 'profile_estimated');
+  assert.equal(removedToProfile.thigh_mm, partialEst.values.thigh_mm);
+  assert.deepEqual(removedToProfile.body_measurements, body);
   assert.equal(withAvatar(legacy, null), null);
 
   assert.equal(profileOf(null).avatarBasis, 'none');
   assert.equal(profileOf(legacy).avatarBasis, 'unknown');
+  assert.equal(profileOf(fullSaved).avatarBasis, 'profile_estimated');
   assert.equal(profileOf(saved).posture, 'endurance');
   console.log('rider profile tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

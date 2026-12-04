@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator,
 from .diagnostics import PublicInputError
 from . import native_runtime
 from .projects import STARTER_LANGUAGES
-from .rider import BODY_PROTOCOL
+from .rider import BODY_PROTOCOL, estimate_avatar_from_body
 from .special_frames import CATALOG, FAMILIES, VARIANTS, APPLICABLE, STUDY_ONLY, variant_topology, catalog_data
 
 
@@ -298,13 +298,19 @@ def _resolve_bike(answers, language=None):
             'document': document, 'scheme': 'rider-direct', 'measurements': measurements,
             'target': 'rider_anatomy'})['document']
     if saves_rider:
-        # Body values and the posture preference are stored as given: nothing is converted into
-        # avatar lengths or angles. Without avatar answers the avatar keeps the example values, marked so.
+        # When body measurements are given without explicit avatar lengths, derive the documented
+        # ANSUR II avatar segment estimates so the side drawing reflects the saved profile.
+        # Explicit avatar lengths (from rider-direct above) are preserved untouched.
         configuration = dict(document.get('rider') or {'avatar_basis': 'example'})
         configuration.pop('body_measurements', None)
         configuration.pop('posture_preference', None)
         if body is not None:
             configuration['body_measurements'] = body
+            if not avatar:
+                estimate = estimate_avatar_from_body(body)
+                if estimate['values']:
+                    configuration.update(estimate['values'])
+                    configuration['avatar_basis'] = 'profile_estimated'
         if answers.posture is not None:
             configuration['posture_preference'] = answers.posture
         document = native_runtime.run('assembly.rider', {'document': document,

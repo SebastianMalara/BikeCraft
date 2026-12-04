@@ -70,8 +70,8 @@ function assertProfile(document) {
   if (rider.posture_preference !== PROFILE.posture) {
     throw new Error(`Rider posture not preserved: ${rider.posture_preference}`);
   }
-  if (rider.avatar_basis !== "example") {
-    throw new Error(`Expected example avatar basis, got ${rider.avatar_basis}`);
+  if (rider.avatar_basis !== "profile_estimated") {
+    throw new Error(`Expected profile_estimated avatar basis, got ${rider.avatar_basis}`);
   }
 }
 

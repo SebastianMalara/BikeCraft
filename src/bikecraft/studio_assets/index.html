@@ -805,6 +805,11 @@
       </select>
       <small id="rider-profile-posture-help" data-l10n="riderProfile.postureHelp">Preferenza registrata, non un adattamento: non cambia angoli dell’avatar né quote della bici.</small>
       <p id="rider-profile-avatar"></p>
+      <div id="rider-profile-drawing-guide" class="rider-drawing-guide">
+        <p id="rider-profile-drawing-status" role="status"></p>
+        <div id="rider-profile-drawing-actions" class="actions"></div>
+        <button id="rider-profile-apply-estimates" type="button" hidden data-l10n="riderProfile.applyEstimates">Applica stime dal profilo all’avatar</button>
+      </div>
       <p id="rider-profile-frame-note" hidden data-l10n="riderProfile.frameNote">Il progetto è solo telaio: il salvataggio lo trasforma in un assieme con ruote generiche. Non vengono aggiunti sella, cockpit o trasmissione.</p>
       <p id="rider-profile-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div class="actions">
@@ -821,7 +826,9 @@
     <dialog id="rider-dialog" class="rider-panel-body" aria-labelledby="rider-heading">
     <h2 id="rider-heading" data-l10n="rider.title">Postura e pedalata</h2>
     <p data-l10n="rider.help">Studio in vista laterale con la sella, la presa e i pedali del progetto. Sostituisci le misure di esempio con quelle del ciclista.</p>
+    <p id="rider-basis-note" class="rider-basis-note"></p>
     <p id="rider-status" role="status"></p>
+    <div id="rider-missing-actions" class="actions rider-missing-actions"></div>
     <p id="rider-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
     <div class="rider-workspace">
       <div id="rider-study" hidden>

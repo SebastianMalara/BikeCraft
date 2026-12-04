@@ -2,6 +2,7 @@
 //! File access, transport, CSV import and CAD execution belong to host adapters.
 mod accessories;
 pub mod annotations;
+pub mod anthropometry;
 pub mod appearance;
 pub mod assembly;
 mod bakfiets;

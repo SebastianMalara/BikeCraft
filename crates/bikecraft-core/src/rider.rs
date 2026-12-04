@@ -49,11 +49,13 @@ pub(crate) struct Configuration {
     nominal_foot_mm: f64,
     nominal_heel_to_pedal_mm: f64,
     foot_motion: Option<FootMotion>,
-    /// Whether the avatar lengths above are the mannequin example or values someone entered.
+    /// Whether the avatar lengths above are the mannequin example, derived from the saved body
+    /// profile via ANSUR II (`profile_estimated`), or values someone entered directly (`entered`).
     /// Absent in documents saved before the body profile existed.
     #[serde(skip_serializing_if = "Option::is_none")]
     avatar_basis: Option<AvatarBasis>,
-    /// Body measurements of the person (not avatar joint centres). Never converted to avatar lengths.
+    /// Body measurements of the person (not avatar joint centres). Can be mapped to
+    /// `profile_estimated` avatar segments via `anthropometry::estimate_avatar_from_body`.
     #[serde(skip_serializing_if = "Option::is_none")]
     body_measurements: Option<BodyMeasurements>,
     /// Declared riding-posture preference. It records intent only and drives no angle or geometry.
@@ -65,6 +67,7 @@ pub(crate) struct Configuration {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum AvatarBasis {
     Example,
+    ProfileEstimated,
     Entered,
 }
 
@@ -203,6 +206,36 @@ impl Configuration {
             body.validate()?;
         }
         Ok(())
+    }
+
+    pub(crate) fn avatar_source(&self) -> Value {
+        let basis = match self.avatar_basis {
+            Some(AvatarBasis::Example) => "example",
+            Some(AvatarBasis::ProfileEstimated) => "profile_estimated",
+            Some(AvatarBasis::Entered) => "entered",
+            None => "unknown",
+        };
+        if self.avatar_basis == Some(AvatarBasis::ProfileEstimated) {
+            if let Some(body) = &self.body_measurements {
+                let estimate =
+                    crate::anthropometry::estimate_avatar_from_body(crate::anthropometry::BodyInputs {
+                        height_mm: body.height_mm,
+                        inseam_mm: body.inseam_mm,
+                        torso_mm: body.torso_mm,
+                        arm_mm: body.arm_mm,
+                        foot_mm: body.foot_mm,
+                        reference_group: None,
+                    });
+                return json!({
+                    "basis": basis,
+                    "method": estimate.method,
+                    "derived_fields": estimate.derived_fields,
+                    "example_fields": estimate.example_fields,
+                    "height_out_of_range": estimate.height_out_of_range,
+                });
+            }
+        }
+        json!({"basis": basis})
     }
 
     pub(crate) fn read(value: &Value) -> CoreResult<Self> {
@@ -481,7 +514,7 @@ pub fn study(
         .collect();
     if !missing.is_empty() {
         return Ok(
-            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some()}),
+            json!({"status":"missing_components","missing":missing,"configuration":config,"saved":doc.get("rider").is_some(),"avatar_source":config.avatar_source()}),
         );
     }
     let solved = assembly::solve(&doc, resources)?;
@@ -509,6 +542,7 @@ pub fn study(
         .as_bool()
         .unwrap_or(false);
     let mut report = json!({"status":"ready","configuration":config,"saved":doc.get("rider").is_some(),
+        "avatar_source":config.avatar_source(),
         "phase_deg":phase,"contacts":{"saddle_xz_mm":saddle,"hand_xz_mm":hand},
         "pose":{"hip_xz_mm":hip,"shoulder_xz_mm":shoulder,"arm":arm,
             "left":left.leg(phase + 180., crank, hip, &config),
