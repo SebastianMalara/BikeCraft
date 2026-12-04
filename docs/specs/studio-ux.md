@@ -1700,6 +1700,17 @@ explanation before the user applies it. After application, the group shows the
 developed length and shape rotation. The slide and stock trim fields are absent
 from keyboard navigation. The same source snapshot is retained in project JSON.
 
+### Orientamento di Studio
+
+Phones and tablets use Studio in landscape. A localized
+modal pauses Studio while the viewport is portrait. Rotating back keeps the project,
+unsaved edits and active dialog, and returns focus to the previous control. Narrow
+desktop windows keep their responsive layout, including at 200% zoom. Paper
+orientation remains available in Scaled sheet and the sheet defaults.
+
+Run `scripts/studio_orientation_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL` to check the six languages, rotation and focus restoration.
+
 ### Mezzerie e quote standard nel disegno
 
 In **Parti visibili**, **Mezzerie dei tubi** attiva le linee tratto-punto in
@@ -1708,16 +1719,22 @@ per le tavole SVG e PDF. Le sfumature dei tubi aiutano a distinguerli in Studio.
 Gli export usano la verniciatura del progetto.
 
 **Quote standard** accende le quote di geometria nella vista laterale.
-**Scegli le quote** permette di spegnerle singolarmente. Le due opzioni
-principali partono accese e le scelte di visualizzazione restano nel browser.
-Sul telefono compaiono stack, reach, BB drop, passo, angolo sella (SA) e angolo
+Le due opzioni principali partono accese. **Impostazioni disegno** apre la
+finestra con le quote individuali, raggruppate per posizione, telaio e
+avantreno. Ogni casella mostra sigla e nome, anche nel layout a colonna
+singola. Le scelte di visualizzazione restano nel browser.
+Sul telefono in orizzontale compaiono stack, reach, BB drop, passo, angolo sella (SA) e angolo
 sterzo (HA), dove applicabili. Una quota utente sugli stessi riferimenti ha
 precedenza. Per modificare una quota del telaio sul posto, seleziona il tubo o
 la maniglia come nelle altre viste.
-Il disegno usa le stesse sigle della tabella sotto il disegno e di **Scegli le
-quote** in tutte le lingue. Le lunghezze sono in mm, come indicato nella legenda,
+Il disegno usa le stesse sigle della tabella sotto il disegno e di
+**Impostazioni disegno** in tutte le lingue. Le lunghezze sono in mm, come indicato nella legenda,
 e gli angoli mantengono il simbolo °. Le sigle sono ETT, TT, ST, HT, HA, SA, CS,
 WB, FC, BBD, Stack, Reach, Trail, A-C, Rake e LHS (stack inferiore della serie
 sterzo). Il nome tradotto resta nel suggerimento e nel nome accessibile.
 Testo, linee e richiami delle quote standard hanno opacità 0,8, che torna piena
 al passaggio del puntatore, al focus e durante la modifica sul posto.
+
+Run `scripts/studio_drawing_display_smoke.cjs` on both editions with
+`BIKECRAFT_STUDIO_URL` for dimension choices and exports at the desktop and phone
+landscape sizes, and for English labels at 200% Chrome zoom.

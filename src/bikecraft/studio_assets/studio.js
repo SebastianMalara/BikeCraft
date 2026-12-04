@@ -59,6 +59,7 @@ import {bindStandardDimensions, standardCode, withStandardAnnotations} from "./s
 import {applyTubeShades} from "./tube-shades.js";
 import {bindDrawingView} from "./drawing-view.js";
 import {bindDrawingExport} from "./drawing-export.js";
+import {bindOrientation} from "./orientation.js";
 import {bindPreferences} from "./preferences.js";
 import {bindDrawingSheet} from "./drawing-sheet.js";
 import {annotationErrorId, bindAnnotations} from "./annotations.js";
@@ -83,7 +84,7 @@ let workspace, workspaceModule, accountName, activeArchive;
 
 const drawing = $("#drawing");
 const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
-  $("#drawing-standard-details"), $("#drawing-standard-list"));
+  $("#open-drawing-settings"), $("#drawing-settings"));
 const centerlines = $("#drawing-centerlines");
 const centerlinePreference = "bikecraft.drawing.centerlines";
 try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}
@@ -121,6 +122,7 @@ const preferences = bindPreferences({
     }
   },
 });
+bindOrientation($("#studio-rotate-device"));
 // Every numeric field takes the decimal separator Studio displays.
 acceptDecimalComma(document, {
   language: () => preferences.current().ui_language,

@@ -170,6 +170,7 @@ ASSETS = {
     "/core-client.js": ("core-client.js", "text/javascript; charset=utf-8"),
     "/construction-export.js": ("construction-export.js", "text/javascript; charset=utf-8"),
     "/drawing-comparison.js": ("drawing-comparison.js", "text/javascript; charset=utf-8"),
+    "/orientation.js": ("orientation.js", "text/javascript; charset=utf-8"),
     "/standard-dimensions.js": ("standard-dimensions.js", "text/javascript; charset=utf-8"),
     "/tube-shades.js": ("tube-shades.js", "text/javascript; charset=utf-8"),
     "/drawing-parts.js": ("drawing-parts.js", "text/javascript; charset=utf-8"),

@@ -16,11 +16,39 @@ const codes = {effective_top_tube:"ETT", top_tube:"TT", stack:"Stack", reach:"Re
   head_length:"HT", lower_headset_stack:"LHS", fork_length:"A-C", fork_offset:"Rake", bb_drop:"BBD",
   chainstay:"CS", wheelbase:"WB", front_center:"FC", trail:"Trail", seat_angle:"SA", head_angle:"HA"};
 const keys = Object.keys(codes);
+const settings = page => page.locator("#drawing-settings");
+const settingsEntry = page => page.locator("#open-drawing-settings");
+
+async function checkSettings(page, title, groups) {
+  const panel = page.getByRole("dialog", {name: title});
+  await panel.waitFor();
+  assert.deepEqual(await panel.locator("legend").allTextContents(), groups);
+  const names = new Set();
+  for (const [id, code] of Object.entries(codes)) {
+    const input = panel.locator(`[data-standard-dimension-option="${id}"]`);
+    const label = input.locator("..");
+    await label.scrollIntoViewIfNeeded();
+    const name = await label.innerText();
+    assert.ok(name.includes(code) && name.trim().length > code.length + 2, id);
+    const accessibleName = name.replace(/\s+/g, " ").trim();
+    assert.equal(await panel.getByRole("checkbox", {name: accessibleName, exact: true}).count(), 1);
+    names.add(accessibleName);
+    const check = await input.boundingBox();
+    const abbreviation = await label.locator("[data-standard-dimension-code]").boundingBox();
+    const description = await label.locator("span").last().boundingBox();
+    const container = await panel.locator("#drawing-standard-list").boundingBox();
+    assert.ok(check.width >= 12 && check.width <= 24, id);
+    assert.ok(check.x + check.width < abbreviation.x, id);
+    assert.ok(abbreviation.x + abbreviation.width < description.x && description.width > 0, id);
+    assert.ok(description.x + description.width <= container.x + container.width, id);
+  }
+  assert.equal(names.size, keys.length);
+}
 
 async function run(browser, width, height) {
-  const phone = width === 390;
+  const phone = width === 844;
   const page = await browser.newPage({viewport:{width,height}, locale:"it-IT",
-    deviceScaleFactor:Math.max(1650/width,962/height)+.02, hasTouch:phone, bypassCSP:Boolean(axe)});
+    deviceScaleFactor:Math.max(1650/width,962/height)+.02, hasTouch:phone, isMobile:phone, bypassCSP:Boolean(axe)});
   const dir = path.join(output, String(width));
   await fs.mkdir(dir,{recursive:true});
   let count = 0;
@@ -38,7 +66,12 @@ async function run(browser, width, height) {
   const standards = page.locator("#drawing-standard-dimensions");
   const layer = page.locator("#drawing [data-standard-dimension]");
   const axis = page.locator("#drawing [data-tube-centerline]");
-  const dropdown = page.locator("#drawing-standard-details > summary");
+  const dropdown = settingsEntry(page);
+  const closeSettings = async () => {
+    await page.keyboard.press("Escape");
+    await settings(page).waitFor({state:"hidden"});
+    assert.equal(await page.locator(":focus").getAttribute("id"), "open-drawing-settings");
+  };
   const reading = id => page.locator(`#drawing [data-standard-dimension="${id}"]`);
   const line = id => page.locator(`#drawing [data-standard-dimension-line="${id}"]`);
   const option = id => page.locator(`[data-standard-dimension-option="${id}"]`);
@@ -131,17 +164,20 @@ async function run(browser, width, height) {
     })).violations.map(v => [v.id,v.nodes.map(n => n.target)]));
     assert.deepEqual(violations, []);
   }
-  async function svgExport(hasAxes) {
+  async function svgExport(hasAxes, excludesStack = false) {
     await page.locator("#open-drawing-export").press("Enter");
     await capture(hasAxes ? "export-con-mezzerie" : "export-senza-mezzerie");
     // The chosen standard dimensions travel with the file by default (#139).
     assert.equal(await page.locator("#export-standard").isChecked(), true);
-    assert.match(await page.locator("#export-standard-summary").innerText(), /Nel file: WB, Stack, Reach/);
+    assert.match(await page.locator("#export-standard-summary").innerText(),
+      excludesStack ? /Nel file: WB, Reach/ : /Nel file: WB, Stack, Reach/);
     const [file] = await Promise.all([page.waitForEvent("download"),page.locator("#export-svg").press("Enter")]);
     const xml = await fs.readFile(await file.path(),"utf8");
     assert.equal(xml.includes("data-tube-centerline"),hasAxes);
     assert.doesNotMatch(xml, /data-studio-shade|role="button"|tabindex=|data-drag=/);
-    assert.equal((xml.match(/data-standard-dimension="/g) ?? []).length, (await layer.count()));
+    if (!phone) assert.equal((xml.match(/data-standard-dimension="/g) ?? []).length, (await layer.count()));
+    assert.ok(xml.includes('data-standard-dimension="reach"'));
+    assert.equal(xml.includes('data-standard-dimension="stack"'), !excludesStack);
     assert.doesNotMatch(xml, />BB \d/, "the standard set owns the BB reading, as on screen");
     await page.locator("#export-standard").press("Space");
     const [plain] = await Promise.all([page.waitForEvent("download"),page.locator("#export-svg").press("Enter")]);
@@ -227,10 +263,15 @@ async function run(browser, width, height) {
     await layer.first().waitFor({state:"hidden"});
     await standards.click();
     await dropdown.click();
-    await option("stack").click();
+    await capture("impostazioni-disegno");
+    await checkSettings(page, "Impostazioni disegno", ["Posizione", "Telaio", "Avantreno"]);
+    const stackLabel = option("stack").locator("..").locator("span").last();
+    if (phone) await stackLabel.tap();
+    else await stackLabel.click();
     await checkReadings(expected.filter(id => id !== "stack"));
     await capture("scheda-e-opzioni-quote");
-    await option("stack").click();
+    await option("stack").press("Space");
+    await closeSettings();
     await parts.click();
     await drivetrain.press("Escape");
     await page.locator("#panel-drivetrain[open]").waitFor({state:"hidden"});
@@ -271,10 +312,12 @@ async function run(browser, width, height) {
     assert.equal(await option("stack").isChecked(), false);
     await checkReadings(expected.filter(id => id !== "stack"));
     await capture("stack-nascosto-ricordato");
+    await svgExport(true, true);
     await parts.press("Enter");
     await dropdown.press("Enter");
     await option("stack").press("Space");
     await capture("stack-ripristinato");
+    await closeSettings();
     await parts.press("Enter");
 
     await open(mixte);
@@ -394,7 +437,41 @@ async function run(browser, width, height) {
 async function main() {
   const browser = await chromium.launch();
   try {
-    for (const [width,height] of [[1366,768],[390,844]]) await run(browser,width,height);
+    for (const [width,height] of [[1366,768],[844,390]]) await run(browser,width,height);
   } finally { await browser.close(); }
+
+  const context = await chromium.launchPersistentContext("", {
+    channel: "chrome", viewport: null, locale: "en", args: ["--window-size=1280,1400", "--force-device-scale-factor=2"],
+  });
+  const page = context.pages()[0];
+  const metrics = () => page.evaluate(() => ({width: innerWidth, height: innerHeight, dpr: devicePixelRatio}));
+  const outputZoom = path.join(output, "zoom");
+  await fs.mkdir(outputZoom, {recursive:true});
+  const capture = name => page.screenshot({path: path.join(outputZoom, name + ".png")});
+  try {
+    await page.goto(url);
+    const initial = await metrics();
+    await page.goto("chrome://settings");
+    await page.evaluate(() => new Promise(resolve => chrome.settingsPrivate.setDefaultZoom(2, resolve)));
+    await page.goto(url);
+    const zoom = await metrics();
+    assert.equal(zoom.dpr, initial.dpr * 2);
+    assert.ok(Math.abs(initial.width / 2 - zoom.width) < 2);
+    await page.locator("#save:enabled").waitFor();
+    assert.equal(await page.locator("#studio-rotate-device").isVisible(), false);
+    await capture("studio");
+    await page.locator("#drawing-parts > summary").press("Enter");
+    await capture("visible-parts");
+    await settingsEntry(page).press("Enter");
+    await capture("drawing-settings");
+    await checkSettings(page, "Drawing settings", ["Fit", "Frame", "Front end"]);
+    await page.getByRole("checkbox", {name: /LHS /}).press("Space");
+    assert.equal(await page.getByRole("checkbox", {name: /LHS /}).isChecked(), false);
+    await capture("dimension-unchecked");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(":focus").getAttribute("id"), "open-drawing-settings");
+    await capture("settings-closed");
+    console.log(`PASS English Drawing settings at real 200% zoom (${zoom.width} × ${zoom.height}) ${url}`);
+  } finally { await context.close(); }
 }
 main().catch(error => { console.error(error); process.exitCode=1; });

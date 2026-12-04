@@ -21,6 +21,11 @@ const labels = {
   seat_angle: ["SA", field + "seat_angle"],
   head_angle: ["HA", field + "head_angle", "ground-head-angle"],
 };
+const groups = {
+  fit: ["stack", "reach", "effective_top_tube", "seat_angle"],
+  frame: ["top_tube", "seat_length", "bb_drop", "chainstay", "wheelbase"],
+  frontEnd: ["head_length", "head_angle", "lower_headset_stack", "fork_length", "fork_offset", "front_center", "trail"],
+};
 const memberEdits = {
   top_tube: {length:"top_tube"},
   seat_tube: {length:"seat_length", angle:"seat_angle"},
@@ -318,7 +323,7 @@ export function withStandardAnnotations(document, rows, ground) {
   return {document:copy, codes:included.map(row => labels[row.id][0]), excluded:excluded.map(row => labels[row.id][0])};
 }
 
-export function bindStandardDimensions(drawing, toggle, details, list) {
+export function bindStandardDimensions(drawing, toggle, entry, settings) {
   let preferences;
   try { preferences = JSON.parse(localStorage.getItem(preference)); } catch {}
   const hidden = new Set(Array.isArray(preferences?.hidden) ? preferences.hidden : []);
@@ -326,7 +331,7 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
   let scene, queued = false, readings = new Map();
   const inputs = new Map(), table = new Map();
   const geometry = document.getElementById("standard-geometry-metrics");
-  const phone = matchMedia("(max-width: 600px)");
+  const phone = matchMedia("(max-width: 600px), (pointer: coarse) and (max-height: 600px)");
 
   function syncEmphasis() {
     const edit = document.activeElement?.closest("[data-standard-dimension-edit]")?.dataset.standardDimensionEdit;
@@ -374,10 +379,11 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
     requestAnimationFrame(refresh);
   }
   function changed() {
-    details.hidden = !toggle.checked;
     try { localStorage.setItem(preference, JSON.stringify({active:toggle.checked, hidden:[...hidden]})); } catch {}
     schedule();
   }
+  const destinations = new Map(Object.entries(groups).flatMap(([group, ids]) =>
+    ids.map(id => [id, settings.querySelector(`[data-dimension-group="${group}"]`)])));
   for (const [id, [code, message, existing]] of Object.entries(labels)) {
     const label = document.createElement("label"), input = document.createElement("input"), name = document.createElement("span");
     input.type = "checkbox";
@@ -390,7 +396,7 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
     });
     bindMessage(name, message);
     label.append(input, codeLabel(id, code), name);
-    list.append(label);
+    destinations.get(id).append(label);
     inputs.set(id, input);
     if (existing) {
       document.getElementById(existing).previousElementSibling.append(" ", codeLabel(id, code));
@@ -411,7 +417,7 @@ export function bindStandardDimensions(drawing, toggle, details, list) {
     if (event.target.closest("[data-standard-dimension], [data-standard-dimension-edit]")) requestAnimationFrame(syncEmphasis);
   });
   toggle.addEventListener("change", changed);
-  details.hidden = !toggle.checked;
+  entry.addEventListener("click", () => settings.showModal());
   phone.addEventListener("change", schedule);
   new ResizeObserver(schedule).observe(drawing);
   new MutationObserver(schedule).observe(drawing, {attributes:true, subtree:true, attributeFilter:["viewBox", "display"]});
