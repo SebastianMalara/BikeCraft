@@ -9,7 +9,8 @@ The SQLite projection uses the same component and source IDs.
 
 An internal transmission is a component of kind `internal_drive`.
 `drivetrain.family` names its manufacturer family. The ordered
-`drivetrain.ratios` array is the output revolutions per input revolution.
+`drivetrain.ratios` array uses output revolutions per input revolution by default.
+An explicit `ratio_convention` can preserve the manufacturer’s inverse data.
 `drivetrain.gear_count` may be present with or without a full ratio table.
 
 Save `drivetrain.catalog.internal_drive = { "id": "<component id>",
@@ -19,7 +20,7 @@ The engine resolves published values by ID. A gear index is zero-based and
 optional. Defaults to the first published ratio. An unknown ID or an explicit
 index outside the published table is rejected.
 
-Gearing multiplies the ring-to-cog ratio by the selected internal ratio.
+Gearing multiplies the ring-to-cog ratio by the selected internal speed multiplier.
 `metrics.combinations` expands each external pair across the published gears,
 adding `internal_gear_index` and `internal_ratio` to each row. When the selected
 record has no discrete ratios, `metrics.selected` is null,
@@ -106,3 +107,55 @@ full mechanical and discontinued range are incomplete. Campagnolo mechanical
 inventory, and some numeric installation constraints remain coverage gaps.
 The Shimano handbook has conditional tooth counts and variant combinations.
 Only single, unambiguous fields were imported from mixed cells.
+
+## Internal drive fit
+
+`drivetrain.system_type` identifies `hub`, `cvt_hub`, or `gearbox`.
+`drivetrain.ratio_range_percent` is the published total range. For a record
+with `ratio_convention: "input_over_output"`, the engine divides by each
+published ratio. The computed `internal_ratio` always uses output per input.
+This preserves the original units and precision of manufacturer tables, such
+as Pinion's calculator.
+
+Declare the frame side of those requirements under project
+`drivetrain.catalog.frame_fit`:
+
+| Field | Frame-side declaration |
+| --- | --- |
+| `rear_dropout` | `open_slot`, `closed_thru`, `rohloff_oem_slot` or another documented profile |
+| `rear_axle` | `solid_nut`, `thru_bolt` or `quick_release` |
+| `rear_axle_diameter_mm` | Declared nominal axle fit. A modeled closed dropout bore takes precedence. |
+| `rear_torque_reaction` | Installed provision, e.g. `shimano_non_turn_washers`, `rohloff_oem2`, `kindernay_universal`, or `none`. For Shimano this means the matching washer pair for the actual dropout geometry. |
+| `gearbox_mount` | Mounted frame interface, e.g. `pinion_classic`, `pinion_mgu` or `none` |
+| `gearbox_clearance_verified` | True or false after checking the matching manufacturer envelope against the frame, otherwise omit |
+| `drive_line` | `chain` or `belt` for line comparisons |
+| `gearbox_stock_sprocket` | True when the nominal manufacturer sprocket referenced by the published chainline is used |
+
+The engine checks OLD against the geometry. Axle fixing and dropout profile
+are distinct checks even when OLD matches. Torque provisions are evaluated
+against the catalog variant. The clearance field records the project author's
+check. Its result has reason `project_clearance_check` when supplied. Hub
+sprocket chainline or gearbox sprocket chainline is checked when one external
+pair is configured and the manufacturer has published the applicable line.
+Missing data returns an unknown result per check.
+
+### Internal drive coverage and gaps
+
+The JSON catalog groups selectable variants by brand and family. Read the
+individual source links there to match a model code, installation option,
+physical dimension or ratio table.
+
+| Manufacturer | References | Gaps |
+| --- | --- | --- |
+| Shimano | Current 2026–2027 ALFINE and NEXUS, including Di2 and INTER-5E, plus 2021–2022, 2015–2016 and 2013–2014 handbook variants, the 2006 line-up and legacy exploded diagrams | This is not a complete historical model census. Regional and older exploded views may lack complete ratios, axle fit, washer type and chainline. |
+| Pinion | Classic P-Line and C-Line with published discrete ratios, Ci-Line Smart.Shift, E1.9/E1.12 MGU including S variants | The public classic calculator does not identify Ci or MGU ratio tables. Clearance against model-specific mounting drawings remains a declared check. |
+| Rohloff | Standard CC/TS and A12, XL/XXL variants, OEM and OEM2 selections and published 14-speed ratios | PM, standard torque-arm variants and sprocket/carrier-specific chainline are incomplete. An OEM2 anchor still requires the approved frame arrangement. |
+| Enviolo | Urban, City, Trekking, Heavy Duty, Extreme and Utility hub families, by applicable model year and axle width | Continuously variable ranges have no discrete gears. Modular axle/thread and retention combinations and some sprocket configurations require variant-specific confirmation. |
+| Kindernay | VII integrated torque arm and 148 mm universal torque arm, XIV 12 mm hub, both official ratio tables | Remaining XIV widths and every OEM mount option are not enumerated. |
+| Sturmey-Archer | S-RF3 published variants and F30 CS-RF3 | Some axle-part variants and other Sturmey-Archer series are outside the current inventory. |
+| SRAM | Automatix coaster, freewheel, disc, and roller-brake variants | The cited service documents do not provide full ratio and OLD tables. |
+| Effigear | MIMIC Evo 6- and 9-speed, legacy Mimic and Original | Legacy individual ratios and installation dimensions are incomplete. |
+
+For a combined catalog after integrating parallel work, regenerate both
+SQLite files from the merged JSON with `bikecraft export-db <new-path>`.
+The CLI deliberately refuses to overwrite an existing destination.

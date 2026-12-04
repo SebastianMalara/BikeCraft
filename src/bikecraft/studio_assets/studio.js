@@ -2497,7 +2497,10 @@ function showDrivetrainGears(drivetrain, metrics) {
     labels.append(label);
   }
   head.replaceChildren(labels);
-  const ratios = new Map(metrics.combinations.map((gear) => [gear.chainring_index + ":" + gear.cog_index, gear]));
+  const selectedInternalGear = metrics.selected?.internal_gear_index;
+  const ratios = new Map(metrics.combinations
+    .filter((gear) => gear.internal_gear_index === selectedInternalGear)
+    .map((gear) => [gear.chainring_index + ":" + gear.cog_index, gear]));
   body.replaceChildren(...drivetrain.cassette.map((cog, cogIndex) => {
     const row = document.createElement("tr");
     const label = document.createElement("th");
@@ -2507,10 +2510,14 @@ function showDrivetrainGears(drivetrain, metrics) {
     for (const ringIndex of drivetrain.chainrings.keys()) {
       const gear = ratios.get(ringIndex + ":" + cogIndex);
       const cell = document.createElement("td");
-      bindMessage(cell, "equipment.decimal", () => ({value:decimal(gear.ratio, 2), unit:""}));
-      const rollout = document.createElement("small");
-      bindMessage(rollout, "equipment.decimal", () => ({value:decimal(gear.rollout_mm / 1000, 2), unit:" m"}));
-      cell.append(rollout);
+      if (gear) {
+        bindMessage(cell, "equipment.decimal", () => ({value:decimal(gear.ratio, 2), unit:""}));
+        const rollout = document.createElement("small");
+        bindMessage(rollout, "equipment.decimal", () => ({value:decimal(gear.rollout_mm / 1000, 2), unit:" m"}));
+        cell.append(rollout);
+      } else {
+        cell.textContent = "—";
+      }
       if (ringIndex === drivetrain.selected_chainring && cogIndex === drivetrain.selected_cog) {
         cell.dataset.selected = "true";
         cell.setAttribute("aria-current", "true");
@@ -2545,10 +2552,12 @@ function syncDrivetrain(resolved, resetInputs) {
     const {metrics} = resolved;
     const gear = metrics.selected;
     for (const [id, value, digits, unit] of [
-      ["ratio", gear.ratio, 2, ""], ["rollout", gear.rollout_mm / 1000, 2, " m"],
-      ["gear-inches", gear.gear_inches, 1, "″"], ["gain", gear.gain_ratio, 2, ""],
-      ["speed", gear.speed_kph, 1, " km/h"],
-    ]) bindMessage($("#drivetrain-" + id), "equipment.decimal", () => ({value:decimal(value, digits), unit}));
+      ["ratio", gear?.ratio, 2, ""], ["rollout", gear && gear.rollout_mm / 1000, 2, " m"],
+      ["gear-inches", gear?.gear_inches, 1, "″"], ["gain", gear?.gain_ratio, 2, ""],
+      ["speed", gear?.speed_kph, 1, " km/h"],
+    ]) bindMessage($("#drivetrain-" + id), "equipment.decimal", () => (
+      gear ? {value:decimal(value, digits), unit} : {value:"—", unit:""}
+    ));
     bindMessage($("#drivetrain-speed-label"), "drive.speedAt", {cadence:drivetrain.cadence_rpm});
     bindMessage($("#drivetrain-chainline"), "drive.selectedChainline", () => ({
       front:decimal(metrics.front_chainline_selected_mm), rear:decimal(metrics.rear_chainline_selected_mm),

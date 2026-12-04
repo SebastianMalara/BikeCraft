@@ -1,4 +1,6 @@
 //! Published component constraints, evaluated separately from generic study geometry.
+use crate::models::FrameSpec;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 pub(super) fn check(ok: Option<bool>) -> Value {
@@ -174,5 +176,145 @@ pub(super) fn derailleur(
     let mut result = report(record, checks);
     result["study_preset"] = json!(preset);
     result["manufacturer_geometry_status"] = json!("unknown");
+    result
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct FrameFit {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear_dropout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear_axle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear_axle_diameter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear_torque_reaction: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gearbox_mount: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gearbox_clearance_verified: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gearbox_stock_sprocket: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drive_line: Option<DriveLine>,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum DriveLine {
+    Chain,
+    Belt,
+}
+
+pub(super) fn internal_drive(
+    record: &Value,
+    declaration: &FrameFit,
+    frame: &FrameSpec,
+    rear_line: f64,
+    drive: SurroundingDrive,
+    gearing_known: bool,
+) -> Value {
+    let specs = &record["drivetrain"];
+    let fit = &specs["fit"];
+    let dims = &record["dimensions_mm"];
+    let mut checks = Map::new();
+    let matches = |field: &str, observed: Option<&str>| {
+        member(observed, list(&fit[field]).filter_map(Value::as_str))
+    };
+    let single = drive.ring_count == 1 && drive.cog_count == 1;
+    if fit["single_sprocket_pair"] == true {
+        checks.insert("external_sprockets".into(), check(Some(single)));
+    }
+    if let Some(minimum) = fit["minimum_primary_ratio"].as_f64() {
+        checks.insert(
+            "primary_ratio".into(),
+            check(single.then(|| {
+                f64::from(drive.largest_ring) / f64::from(drive.largest_cog) >= minimum - 1e-8
+            })),
+        );
+    }
+    let gearbox = specs["system_type"] == "gearbox";
+    let rear_hub = matches!(specs["system_type"].as_str(), Some("hub" | "cvt_hub"));
+    if gearbox {
+        checks.insert(
+            "gearbox_mount".into(),
+            matches("gearbox_mount", declaration.gearbox_mount.as_deref()),
+        );
+        let mut clearance = check(declaration.gearbox_clearance_verified);
+        if declaration.gearbox_clearance_verified.is_some() {
+            clearance["reason"] = json!("project_clearance_check");
+        }
+        checks.insert("gearbox_clearance".into(), clearance);
+    }
+    if rear_hub {
+        checks.insert(
+            "rear_old".into(),
+            range(frame.rear_old, &dims["old"], &dims["old"]),
+        );
+        checks.insert(
+            "rear_dropout".into(),
+            matches("rear_dropout", declaration.rear_dropout.as_deref()),
+        );
+        checks.insert(
+            "rear_axle".into(),
+            matches("rear_axle", declaration.rear_axle.as_deref()),
+        );
+        checks.insert(
+            "rear_torque_reaction".into(),
+            matches(
+                "rear_torque_reaction",
+                declaration.rear_torque_reaction.as_deref(),
+            ),
+        );
+        let modeled_bore = || {
+            (declaration.rear_dropout.as_deref() == Some("closed_thru"))
+                .then(|| {
+                    frame
+                        .rear_triangle
+                        .as_ref()
+                        .map(|rear| rear.dropouts.axle_diameter_mm)
+                })
+                .flatten()
+        };
+        let observed_bore = modeled_bore().or(declaration.rear_axle_diameter_mm);
+        checks.insert(
+            "rear_axle_diameter".into(),
+            check(
+                observed_bore
+                    .zip(dims["axle_diameter"].as_f64())
+                    .map(|(actual, expected)| (actual - expected).abs() <= 1e-8),
+            ),
+        );
+    }
+    if gearbox || rear_hub {
+        let field = match declaration.drive_line {
+            Some(DriveLine::Chain) => "chainline",
+            Some(DriveLine::Belt) => "beltline",
+            None => "",
+        };
+        let measured = if gearbox {
+            drive.front_chainline_mm
+        } else {
+            rear_line
+        };
+        let tolerance = dims["line_tolerance"].as_f64().unwrap_or_default();
+        let compatibility = dims[field]
+            .as_f64()
+            .filter(|_| {
+                single
+                    && (!gearbox
+                        || record["interfaces"]["chainline_configuration"].is_null()
+                        || declaration.gearbox_stock_sprocket == Some(true))
+            })
+            .map(|expected| (measured - expected).abs() <= tolerance + 1e-8);
+        checks.insert("drive_line".into(), check(compatibility));
+    }
+    let mut result = report(record, checks);
+    result["gearing_status"] = json!(if gearing_known {
+        "published"
+    } else {
+        "unknown"
+    });
     result
 }

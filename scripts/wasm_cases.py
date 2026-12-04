@@ -1798,6 +1798,23 @@ def main():
     add('catalog-component-stem-clamp-rejected', 'component.catalog_apply', {
         'document': documents['assembly_flat'], 'slot': 'stem', 'snapshot': incompatible,
     })
+    catalog_drive = json.loads((ROOT / 'examples/gravel-drivetrain.json').read_text())
+    add('catalog-component-derailleur-apply', 'component.catalog_apply', {
+        'document': catalog_drive, 'slot': 'rear_derailleur', 'snapshot': {'id': 'shimano-rd-r9250'},
+    })
+    for name, binding in [
+        ('pinion', {'internal_drive': {'id': 'pinion-p1.18', 'gear_index': 17},
+                    'frame_fit': {'gearbox_mount': 'pinion_classic', 'gearbox_clearance_verified': True,
+                                  'drive_line': 'chain', 'gearbox_stock_sprocket': True}}),
+        ('alfine', {'internal_drive': {'id': 'shimano-sg-s7001-11', 'gear_index': 8},
+                    'frame_fit': {'rear_axle': 'thru_bolt', 'rear_dropout': 'closed_thru'}}),
+        ('enviolo', {'internal_drive': {'id': 'enviolo-utility-148-2026'}}),
+        ('derailleur', {'front_derailleur_id': 'shimano-fd-r9250', 'front_derailleur_mount': 'braze_on',
+                        'rear_derailleur_id': 'sram-rd-gx-e-b1', 'rear_derailleur_mount': 'hanger'}),
+    ]:
+        bound = copy.deepcopy(catalog_drive)
+        bound['drivetrain']['catalog'] = binding
+        add(f'drivetrain-catalog-{name}', 'assembly.solve', {'document': bound})
     binary = binary_path()
     data = ''.join(json.dumps(case['request'], allow_nan=False)+'\n' for case in requests)
     result = subprocess.run([str(binary), '--catalog', str(CATALOG)], input=data, capture_output=True, text=True, check=True)
@@ -1825,7 +1842,7 @@ def main():
             if response['ok'] != (case['label'] != 'use-variant-invalid'):
                 raise RuntimeError('Unexpected use variant result: ' + case['label'])
         elif case['request']['operation'] == 'component.catalog_apply':
-            if response['ok'] != (case['label'] == 'catalog-component-stem-apply'):
+            if response['ok'] != (case['label'] in ('catalog-component-stem-apply', 'catalog-component-derailleur-apply')):
                 raise RuntimeError('Unexpected component catalog result: ' + case['label'])
         elif case['label'] in native_rear_cases:
             if response['ok'] != native_rear_cases[case['label']]:

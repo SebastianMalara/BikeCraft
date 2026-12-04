@@ -47,3 +47,108 @@ def test_derailleur_selection_and_fit_round_trip():
     reopened = load_project(json.loads(json.dumps(document)))
     assert reopened.drivetrain.catalog.rear_derailleur_id == 'shimano-rd-r9250'
     assert resolve_assembly(reopened)['drivetrain']['catalog'] == solved
+
+
+def single_drive(component_id, old=135, gear=None, fit=None):
+    document = json.loads(Path('examples/gravel-drivetrain.json').read_text())
+    document['frame']['geometry']['rear_old'] = old
+    document['wheels']['rear']['hub_old_mm'] = old
+    drive = document['drivetrain']
+    drive['chainrings'] = [dict(teeth=40, chainline_mm=54, thickness_mm=3)]
+    drive['cassette'] = [dict(teeth=20, chainline_mm=54, thickness_mm=2)]
+    drive['selected_cog'] = drive['selected_chainring'] = 0
+    drive['catalog'] = {'internal_drive': {'id': component_id}}
+    if gear is not None:
+        drive['catalog']['internal_drive']['gear_index'] = gear
+    if fit is not None:
+        drive['catalog']['frame_fit'] = fit
+    return document
+
+
+@pytest.mark.parametrize(('component_id', 'index', 'ratio', 'count'), [
+    ('pinion-p1.18', 0, 1 / 1.82, 18),
+    ('pinion-c1.9xr', 8, 1 / .32, 9),
+    ('shimano-sg-s7001-11', 10, 2.153, 11),
+    ('shimano-sg-c3001-7r', 0, .632, 7),
+    ('shimano-sg-c7002-5cd', 4, 2.63, 5),
+    ('rohloff-speedhub-135-cc-oem2', 13, 1.467, 14),
+    ('kindernay-vii-142-integrated', 5, 1.623, 7),
+    ('kindernay-xiv', 13, 1.478, 14),
+    ('effigear-mimic-evo-9', 8, 4, 9),
+])
+def test_internal_ratio_metrics_native_and_reference(component_id, index, ratio, count):
+    document = single_drive(component_id, gear=index)
+    native = native_runtime.run('assembly.solve', {'document': document})['drivetrain']
+    reopened = load_project(json.loads(json.dumps(document)))
+    reference = resolve_assembly(reopened)['drivetrain']
+    assert reopened.drivetrain.catalog.internal_drive.id == component_id
+    assert native['catalog'] == reference['catalog']
+    for drive in (reference, native):
+        selected = drive['metrics']['selected']
+        assert len(drive['metrics']['combinations']) == count
+        assert selected['internal_gear_index'] == index
+        assert selected['internal_ratio'] == pytest.approx(ratio)
+        assert selected['ratio'] == pytest.approx(2 * ratio)
+
+
+def test_matching_old_cannot_mask_incompatible_dropouts():
+    fit = {'rear_axle': 'thru_bolt', 'rear_dropout': 'closed_thru', 'rear_torque_reaction': 'none'}
+    document = single_drive('shimano-sg-s7001-11', fit=fit)
+    selected = native_runtime.run('assembly.solve', {'document': document})['drivetrain']['catalog']['internal_drive']
+    assert selected['status'] == 'incompatible'
+    assert selected['checks']['rear_old']['status'] == 'compatible'
+    for field in ('rear_axle', 'rear_dropout', 'rear_torque_reaction'):
+        assert selected['checks'][field]['status'] == 'incompatible'
+    assert selected['checks']['rear_axle_diameter']['status'] == 'unknown'
+
+
+@pytest.mark.parametrize(('mount', 'verified', 'status'), [
+    ('pinion_classic', True, 'compatible'),
+    ('pinion_mgu', True, 'incompatible'),
+    ('pinion_classic', None, 'unknown'),
+])
+def test_gearbox_mount_and_clearance_fit(mount, verified, status):
+    fit = {'gearbox_mount': mount, 'gearbox_clearance_verified': verified,
+           'drive_line': 'chain', 'gearbox_stock_sprocket': True}
+    document = single_drive('pinion-p1.18', fit=fit)
+    selected = native_runtime.run('assembly.solve', {'document': document})['drivetrain']['catalog']['internal_drive']
+    assert selected['status'] == status
+    assert selected['checks']['drive_line']['status'] == 'compatible'
+
+
+def test_continuously_variable_uses_published_range_without_synthetic_gears():
+    row = search('enviolo-utility-148', 'internal_drive')[0]
+    document = single_drive(row['id'], old=148)
+    drive = native_runtime.run('assembly.solve', {'document': document})['drivetrain']
+    assert row['drivetrain']['ratio_range_percent'] == 400
+    assert drive['catalog']['internal_drive']['gearing_status'] == 'unknown'
+    assert drive['metrics']['selected'] is None
+    assert drive['metrics']['combinations'] == []
+    document['drivetrain']['catalog']['internal_drive']['gear_index'] = 0
+    with pytest.raises(native_runtime.NativeCoreError, match='internal gear index is out of range'):
+        native_runtime.run('assembly.solve', {'document': document})
+
+
+@pytest.mark.asyncio
+async def test_mcp_lists_and_binds_an_internal_drive():
+    import os
+    import sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from bikecraft.solidcraft import decode_result
+
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'bikecraft.server'], env=dict(os.environ))
+    async with stdio_client(params) as (reader, writer):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            response = await session.call_tool('catalog_search', {'query': 'SG-C7000-5D', 'kind': 'internal_drive'})
+            assert not response.isError
+            row = decode_result(response)['records'][0]
+            assert row['drivetrain']['ratios'] == [1, 1.277, 1.622, 2.07, 2.63]
+            document = single_drive(row['id'])
+            binding = document['drivetrain'].pop('catalog')
+            result = await session.call_tool('project_geometry', {
+                'document': document, 'drivetrain_changes': {'catalog': binding},
+            })
+            assert not result.isError
+            assert decode_result(result)['document']['drivetrain']['catalog'] == binding

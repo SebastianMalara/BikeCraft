@@ -1,6 +1,7 @@
 """Generic drivetrain envelopes and gearing; not manufacturer fit data."""
 import math
-from pydantic import Field, StrictInt, field_validator, model_validator
+from typing import Literal
+from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator
 from .models import StrictModel
 from .drive_sizing import DriveSizing, resolve_sizing
 from .rear_derailleur import RearDerailleurSpec, resolve_rear_derailleur
@@ -58,6 +59,17 @@ class InternalDrive(StrictModel):
     gear_index: StrictInt | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
 
 
+class DrivetrainFrameFit(StrictModel):
+    rear_dropout: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    rear_torque_reaction: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_clearance_verified: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    gearbox_stock_sprocket: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+    drive_line: Literal['chain', 'belt'] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 class DrivetrainCatalogSelection(StrictModel):
     internal_drive: InternalDrive | None = Field(default=None, exclude_if=lambda value: value is None)
     front_derailleur_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -65,6 +77,7 @@ class DrivetrainCatalogSelection(StrictModel):
     front_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
     rear_derailleur_mount: str | None = Field(default=None, exclude_if=lambda value: value is None)
     front_clamp_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    frame_fit: DrivetrainFrameFit | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def catalog_component(kind, component_id):
@@ -84,6 +97,8 @@ def internal_gearing(selection):
     ratios = record['drivetrain'].get('ratios', [])
     if drive.gear_index is not None and drive.gear_index >= len(ratios):
         raise ValueError('Selected internal gear index is out of range')
+    if record['drivetrain'].get('ratio_convention') == 'input_over_output':
+        ratios = [1 / ratio for ratio in ratios]
     return record, ratios, drive.gear_index or 0
 
 
@@ -204,8 +219,10 @@ def resolve_drivetrain(spec, geometry, frame):
         length=2*math.sqrt(distance*distance-diff*diff)+math.pi*(r1+r2)+2*diff*math.asin(diff/distance)
     derailleur = {}
     if record:
-        derailleur['catalog'] = {'internal_drive': {'id': record['id'],
-                                'gearing_status': 'published' if ratios else 'unknown'}}
+        from .drivetrain_catalog import internal_drive as internal_fit
+        derailleur['catalog'] = {'internal_drive': internal_fit(
+            record, spec.catalog.frame_fit, frame, spec.chainrings, spec.cassette, spec.selected_cog, bool(ratios),
+        )}
     if spec.catalog:
         from .drivetrain_catalog import derailleur as derailleur_fit
         for kind in ('front_derailleur', 'rear_derailleur'):

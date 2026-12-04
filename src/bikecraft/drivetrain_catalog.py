@@ -64,3 +64,48 @@ def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette):
         )
         preset.update({field: specs[field] for field in ('guide_teeth', 'tension_teeth') if field in specs})
     return {**report(record, checks), 'study_preset': preset, 'manufacturer_geometry_status': 'unknown'}
+
+
+def internal_drive(record, declaration, frame, chainrings, cassette, selected_cog, gearing_known):
+    specs = record['drivetrain']
+    dims = record.get('dimensions_mm', {})
+    fit = specs.get('fit', {})
+    checks = {}
+    single = len(chainrings) == len(cassette) == 1
+    if fit.get('single_sprocket_pair'):
+        checks['external_sprockets'] = check(single)
+    if 'minimum_primary_ratio' in fit:
+        ok = chainrings[0].teeth / cassette[0].teeth >= fit['minimum_primary_ratio'] - 1e-8 if single else None
+        checks['primary_ratio'] = check(ok)
+
+    def matches(field):
+        return member(getattr(declaration, field, None), fit.get(field, []))
+
+    gearbox = specs.get('system_type') == 'gearbox'
+    rear_hub = specs.get('system_type') in ('hub', 'cvt_hub')
+    if gearbox:
+        checks['gearbox_mount'] = matches('gearbox_mount')
+        verified = getattr(declaration, 'gearbox_clearance_verified', None)
+        checks['gearbox_clearance'] = check(verified)
+        if verified is not None:
+            checks['gearbox_clearance']['reason'] = 'project_clearance_check'
+    if rear_hub:
+        checks['rear_old'] = bounded(frame.rear_old, dims.get('old'), dims.get('old'))
+        for field in ('rear_dropout', 'rear_axle', 'rear_torque_reaction'):
+            checks[field] = matches(field)
+        actual = getattr(declaration, 'rear_axle_diameter_mm', None)
+        if getattr(declaration, 'rear_dropout', None) == 'closed_thru' and frame.rear_triangle:
+            actual = frame.rear_triangle.dropouts.axle_diameter_mm
+        expected = dims.get('axle_diameter')
+        checks['rear_axle_diameter'] = check(abs(actual - expected) <= 1e-8
+                                            if actual is not None and expected is not None else None)
+    if gearbox or rear_hub:
+        line = {'chain': 'chainline', 'belt': 'beltline'}.get(getattr(declaration, 'drive_line', None))
+        measured = chainrings[0].chainline_mm if gearbox else cassette[selected_cog].chainline_mm
+        expected = dims.get(line)
+        applicable = not gearbox or 'chainline_configuration' not in record.get('interfaces', {}) or (
+            getattr(declaration, 'gearbox_stock_sprocket', None) is True
+        )
+        checks['drive_line'] = check(abs(measured - expected) <= dims.get('line_tolerance', 0) + 1e-8
+                                     if expected is not None and single and applicable else None)
+    return {**report(record, checks), 'gearing_status': 'published' if gearing_known else 'unknown'}
