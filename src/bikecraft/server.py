@@ -1769,7 +1769,7 @@ def catalog_export_database() -> dict:
 
 @mcp.tool()
 def geometry_import_bcad(bcad_text: str, preset: str, name: str | None = None) -> dict:
-    """Preview supported frame controls from BikeCAD UTF-8 BCAD properties XML.
+    """Preview supported frame controls from a UTF-8 .bcad properties file.
 
     Choose an explicit BikeCraft preset for unmapped fields. Returns a native
     document, original property names and numbers, source version and hash,
@@ -1781,7 +1781,7 @@ def geometry_import_bcad(bcad_text: str, preset: str, name: str | None = None) -
 
 @mcp.tool()
 def geometry_import_bikegeocalc(source: str, kind: Literal['file', 'link']) -> dict:
-    """Preview a new BikeCraft project from a bikegeocalc export or share link.
+    """Preview a new BikeCraft project from a geometry calculator export or share link.
 
     Supply the UTF-8 JSON contents for kind='file' or a full share URL for
     kind='link'. Returns the document and a review of imported, derived and
@@ -1793,7 +1793,7 @@ def geometry_import_bikegeocalc(source: str, kind: Literal['file', 'link']) -> d
 
 @mcp.tool()
 def geometry_import_csv(csv_text: str, column_map: dict[str,str], row: int = 0, delimiter: str = ",") -> dict:
-    """Import a tabular BikeCAD-style CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
+    """Import a tabular CSV using explicit column-to-field mapping, mm and degrees. Does not parse BCAD files."""
     return import_geometry_csv(csv_text,column_map,row,delimiter)
 
 

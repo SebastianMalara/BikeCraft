@@ -334,9 +334,9 @@ sostegno della vite, piano rotore e compatibilità restano distinti.
 [Disegno SRAM Rev J, p. 84](https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=84) ·
 [Prove CAD, CLI e MCP](../../tests/test_front_flat_thru_slots.py)
 
-## Confronto con BikeCAD
+## Model scope
 
-La guida descrive attivazione separata, pinza, rotore e adattatore, angolo regolabile e inseguimento dello slider. Questo incremento copre il flusso di studio e l’interasse nominale. Quote complete di interfaccia, catalogo, adattatori vincolati allo standard e confronto diretto restano aperti. [Guida BikeCAD](https://www.bikecad.ca/disc_brakes) · [Prove](../../tests/test_brakes.py)
+The study models nominal mounting spacing and component positions. Detailed interfaces, a parts catalogue and standard-specific adapters remain outside this scope. [Tests](../../tests/test_brakes.py)
 
 
 ### Profondità di filetto dei supporti Post Mount posteriori SRAM
@@ -610,7 +610,7 @@ In **Ruote e freni → Freni** scegliere **Pattino** per la ruota interessata. I
 
 La posa usa l’asse ruota risolto, con angolo crescente da +X verso +Z. Il raggio del centro del pattino è `BSD/2 − pad_drop_mm`. La posizione laterale segue metà della larghezza del cerchio più la luce impostata e metà dello spessore del pattino. L’inviluppo di ogni pattino è lungo la tangente. La fascia radiale del cerchio è `[BSD/2 − profondità, BSD/2]`. Il controllo di sporgenza confronta il bordo radiale interno del pattino e i suoi due angoli esterni con questa fascia. La distanza radiale asse–attacco resta impostata quando cambia il diametro ruota, mentre raggio dei pattini e portata si aggiornano. Il riferimento si sposta con l’asse quando si regola lo slider.
 
-La **portata radiale** è raggio dell’attacco meno raggio del centro del pattino. È negativa per i perni sotto al pattino. I produttori possono indicare la portata con riferimenti diversi, per esempio una misura diagonale fino al bordo del pattino. Il confronto con l’inviluppo del cerchio è geometrico. Restano da verificare pista reale, fori della forcella o dei ponticelli, sede e filettatura dei perni, interferenze con gomma e telaio, cinematica e compatibilità del componente. [Guida BikeCAD al fissaggio centrale](https://www.bikecad.ca/locating_front_caliper_brake) · [Guida BikeCAD ai perni](https://bikecad.ca/canti_bosses) · [Portata Paul Racer](https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/)
+La **portata radiale** è raggio dell’attacco meno raggio del centro del pattino. È negativa per i perni sotto al pattino. I produttori possono indicare la portata con riferimenti diversi, per esempio una misura diagonale fino al bordo del pattino. Il confronto con l’inviluppo del cerchio è geometrico. Restano da verificare pista reale, fori della forcella o dei ponticelli, sede e filettatura dei perni, interferenze con gomma e telaio, cinematica e compatibilità del componente. [Portata Paul Racer](https://www.paulcomp.com/shop/components/brakes/center-pull-brakes/racer/)
 
 Studio, SVG, SolidCraft e STEP condividono due pattini, due bracci e il ponte centrale o i perni. Per aggiungere un lato via MCP inviare `{"rear":{"kind":"rim","mount_family":"cantilever"}}` come `changes` ad `assembly_brakes`. Lo stesso oggetto funziona in `project_geometry.brake_changes` e con `bikecraft brakes --changes`. Una modifica a un freno esistente eredita il tipo se non indicato. `kind: "disc"` passa al disco e il documento usa la forma implicita precedente. Il cambio di tipo riparte dalle quote del nuovo modello.
 

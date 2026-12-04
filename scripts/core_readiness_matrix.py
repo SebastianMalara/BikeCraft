@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize existing comparison reports without asserting complete parity."""
+"""Summarize evidence from the recorded engine and host comparisons."""
 import argparse
 import hashlib
 import json
@@ -112,7 +112,7 @@ def build_matrix(inventory, parity=None, installed=None, *, worker=None, expecte
             {'path':'src/bikecraft/reference_engine.py','scope':'explicit Python reference and comparison oracle'},
         ],
         'limits':[
-            'No blanket parity, solver retirement or physical BikeCAD equivalence follows from these reports.',
+            'The reports cover the recorded cases. Solver retirement and physical validation require separate evidence.',
             'Standard installed-wheel reports omit the source revision. Runtime-only reports declare a build ID and commit. Matching WASM hashes alone do not prove common provenance.',
             'Host adapters, other projects, operations and platforms outside the supplied reports remain unproven.',
         ],

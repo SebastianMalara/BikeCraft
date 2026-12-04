@@ -24,7 +24,7 @@ SolidCraft e STEP includono borsa nel triangolo, carico sulla piattaforma e bors
 
 Via CLI, `bikecraft cargo progetto.json --changes '{"frame_bag":{"width_mm":68}}'`. Il tool MCP `assembly_cargo` accetta `document` e `changes`. Le chiavi `frame_bag`, `rack_load`, `pannier_left` e `pannier_right` aggiornano la rispettiva parte. Le borse laterali usano anche `rail_gap_mm` e `drop_mm`. `outline_mm: null` ripristina la sagoma automatica. Il valore `null` rimuove la parte o, a livello di `changes`, tutti gli ingombri. Rimuovere carico e borse laterali prima di rimuovere il portapacchi.
 
-P34 resta parziale. La guida pubblica BikeCAD descrive un caso distinto di verifica del volume esterno di una valigia da viaggio. Il registro dei confronti diretti resta a **1/90**. [Prove](../../tests/test_cargo.py) · [Guida BikeCAD sulle valigie](https://www.bikecad.ca/boxes) · [Registro](bikecad-parity-ledger-v1.md)
+[Cargo envelope and clearance tests](../../tests/test_cargo.py)
 
 ### Area della sagoma automatica
 

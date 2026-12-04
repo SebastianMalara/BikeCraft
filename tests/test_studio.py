@@ -217,7 +217,7 @@ def test_csv_import_preview_with_mapping_and_provenance(studio):
     assert request(studio, 'POST', '/api/import-csv', payload, initial['token'])[0] == 422
 
 
-def test_real_bikecad_vertical_csv_through_studio(studio):
+def test_real_vertical_csv_through_studio(studio):
     from pathlib import Path
     root = Path('examples/import-presets')
     _, initial = request(studio, 'GET', '/api/project')

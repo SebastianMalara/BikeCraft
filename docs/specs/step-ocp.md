@@ -1,7 +1,7 @@
 # Backend STEP diretto con OCP
 
 Il backend facoltativo `bikecraft.step_ocp` scrive STEP usando Open CASCADE
-(OCP), senza avviare FreeCAD, SolidCraft o BikeCAD. In Studio è il percorso
+(OCP), senza avviare FreeCAD o SolidCraft. In Studio è il percorso
 della scelta **STEP** nel dialogo **Genera 3D** e nei pannelli di esportazione
 degli studi tandem e cargo; l'FCStd resta generato da FreeCAD. Il percorso
 `freecad-step` (CLI, MCP e `/api/freecad-build` con `format: "step"`) resta
@@ -137,7 +137,7 @@ Il comando stampa il report JSON su stdout e gli errori su stderr, con codice 2.
   copy aggiornata in tutte le lingue.
 - `scripts/studio_step_smoke.cjs`: smoke browser del dialogo Genera 3D.
 
-Nessuno di questi avvia FreeCAD, SolidCraft o BikeCAD.
+Nessuno di questi avvia FreeCAD o SolidCraft.
 
 ## Limiti
 

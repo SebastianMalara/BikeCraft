@@ -19,8 +19,7 @@ reopened and exported as SVG. No CAD or structural verification is claimed.
 
 The inherited UI/docs and four untracked files were transferred from HEAD `af3543a`
 (parent `9230f45`) into a new independent clone. The source's tracked diff was compared
-byte-for-byte with the transferred patch and remained unchanged. No source edits,
-BikeCAD use, upload, push or publication were performed. One owner completed the work.
+byte-for-byte with the transferred patch and remained unchanged.
 
 Additional fixes made during verification:
 
@@ -28,7 +27,7 @@ Additional fixes made during verification:
 - Re-enable longtail fields and reveal their disclosure before focusing a core-rejected field.
 - Record the CLI-selected `--wasm-bindgen` in static bundle provenance.
 - Allow one CSS pixel of anchor rounding in the guide's active-index threshold.
-- Add four longtail WASM/native parity fixtures and SVG/real-zoom browser coverage.
+- Add four longtail WASM and native comparison fixtures and SVG/real-zoom browser coverage.
 
 ## Verification and evidence
 

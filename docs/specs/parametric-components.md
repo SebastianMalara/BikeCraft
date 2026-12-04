@@ -131,7 +131,7 @@ Entrare o uscire dalla modalità conserva la posa corrente. Il JSON salva il mod
 
 In MCP, passare l’assieme completo a `project_geometry` con `mode: "handlebar_xy"` e `values: {"handlebar_x": 465.25, "handlebar_z": 638.75}` in millimetri. In seguito, omettere la coppia per mantenerla. `front_end_changes` permette di variare l’attacco nella stessa transazione. In CLI, `geometry --mode handlebar_xy --values …` imposta le quote e `front-end --changes …` aggiorna il componente. La preview espone entrambe le quote anche negli altri modi, quando è presente il cockpit. Per imporre simultaneamente un’altezza del BB da terra in MCP, inviare anche `values.bb_height`; le regole già documentate per i modi posteriori e BB continuano ad applicarsi.
 
-Le quote dirette sella–manubrio e BB–manubrio sono trattate separatamente qui sotto. La guida pubblica descrive il mantenimento delle coordinate del manubrio quando cambiano attacco o angolo sterzo. Il riferimento esatto e l’equivalenza numerica in BikeCAD Pro restano da confrontare. [Guida BikeCAD](https://www.bikecad.ca/toptube_frontcenter) · [Prove del core](../../tests/test_handlebar_controls.py).
+Le quote dirette sella–manubrio e BB–manubrio sono trattate separatamente qui sotto. [Prove del core](../../tests/test_handlebar_controls.py)
 
 ### Distanze pilotanti sella–manubrio e BB–manubrio
 
@@ -141,7 +141,7 @@ L’intersezione dei due cerchi determina il punto del manubrio. Fra le soluzion
 
 In MCP, usare `project_geometry` con `mode: "handlebar_distances"` e i campi `values.bb_to_handlebar` e `values.saddle_to_handlebar` in mm. Passare il documento aggiornato e omettere la coppia negli edit successivi per conservare i valori. In CLI usare `geometry --mode handlebar_distances --values …` e poi `front-end` o `seating`. Le normali regole delle quote BB e carro continuano ad applicarsi. La preview include le distanze quando sono montati entrambi i componenti.
 
-Il modo è descritto a partire da BikeCAD Pro 16. La scelta della soluzione speculare e il riferimento a piena estensione sono convenzioni BikeCraft da confrontare con Pro. La posizione delle mani ha il proprio modo, descritto nella sezione seguente. [Guida BikeCAD](https://www.bikecad.ca/front_end_6_ways) · [Riferimento sella](https://www.bikecad.ca/rider_compartment).
+La posizione delle mani ha il proprio modo, descritto nella sezione seguente.
 
 ### Distanza e angolo BB–mani
 
@@ -151,17 +151,15 @@ Il manubrio piatto usa le estremità del modello generico come riferimento per l
 
 Via MCP, passare l’assieme a `project_geometry` con `mode: "hand_polar"` e `values.bb_to_hands` e `values.bb_to_hands_angle`. La preview espone la coppia e i datumi `front_end.datums.hand_left` e `hand_right`. Omettere la coppia negli edit successivi per mantenere la posizione. `front_end_changes` accetta `drop_hand_position` (`tops`, `hoods`, `drops`) e `hand_offset_x_mm` / `hand_offset_z_mm`. In CLI usare `geometry --mode hand_polar --values …` e `front-end --changes …`. Il modo, il cockpit e la geometria risolta si salvano nel JSON. Il valore predefinito sul drop è `hoods` e le correzioni predefinite sono zero, anche nei file precedenti.
 
-BikeCAD Pro 16 documenta un modo polare con prese selezionabili e correzioni relative all’angolo del manubrio. I riferimenti di contatto generici, gli assi di correzione e le misure BikeCraft restano da confrontare direttamente con Pro. [Modo BB–mani](https://www.bikecad.ca/front_end_6_ways) · [Correzioni di presa](https://www.bikecad.ca/hand_position).
-
 ## Forcella sospesa
 
 In Studio, apri **Forcella e cockpit → Forcella → Tipo e sospensione**. Seleziona **Sospesa** e imposta corsa totale e compressione. Zero mostra l’estensione. Un valore pari alla corsa mostra il fine corsa. Il riepilogo riporta la percentuale e le distanze dirette asse–corona in estensione, nella posa scelta e a fine corsa. Il JSON conserva i valori. Passare a **Rigida** rimuove la configurazione della sospensione.
 
-La quota `frame.geometry.fork_length` è la distanza diretta asse–corona a forcella estesa. Con distanza estesa (L), offset perpendicolare (O) e compressione (C), la distanza lungo il cannotto nella posa è `sqrt(L² − O²) − C`. Il motore usa la sua ipotenusa con l’offset per posizionare la ruota. La corsa deve essere positiva, la compressione rientrare nella corsa e la distanza diretta a fine corsa superare 200 mm, limite inferiore del modello telaio. Le quote pilotanti restano riferite all’estensione. Le misure a terra, lo sterzo, i freni e il disegno seguono la posa. [Convenzioni BikeCAD](https://www.bikecad.ca/fork_length) · [Sag in BikeCAD](https://www.bikecad.ca/sag)
+La quota `frame.geometry.fork_length` è la distanza diretta asse–corona a forcella estesa. Con distanza estesa (L), offset perpendicolare (O) e compressione (C), la distanza lungo il cannotto nella posa è `sqrt(L² − O²) − C`. Il motore usa la sua ipotenusa con l’offset per posizionare la ruota. La corsa deve essere positiva, la compressione rientrare nella corsa e la distanza diretta a fine corsa superare 200 mm, limite inferiore del modello telaio. Le quote pilotanti restano riferite all’estensione. Le misure a terra, lo sterzo, i freni e il disegno seguono la posa.
 
 In MCP usa `assembly_front_end` con `changes.suspension = {"travel_mm": 100, "compression_mm": 25}`. In CLI usa `bikecraft front-end progetto.json --changes '{"suspension":{"travel_mm":100,"compression_mm":25}}'`. Trasmetti l’oggetto intero a ogni modifica. Omettere la compressione significa estensione. Invia `null` per tornare a rigida. Il report `assembly_solve` espone la posa in `front_end.suspension`.
 
-L’assieme usa ingombri cilindrici generici per steli, foderi e attacchi asse, anche nel piano CAD. Lo [studio della corsa](steering-study.md#corsa-completa-della-forcella) riproduce la traslazione e verifica le distanze gomma–obliquo e gomma–corona con la ruota dritta. I profili commerciali e il confronto diretto con Pro restano aperti.
+L’assieme usa ingombri cilindrici generici per steli, foderi e attacchi asse, anche nel piano CAD. Lo [studio della corsa](steering-study.md#corsa-completa-della-forcella) riproduce la traslazione e verifica le distanze gomma–obliquo e gomma–corona con la ruota dritta. Commercial suspension profiles need separate models.
 
 ## Famiglie e campi minimi
 

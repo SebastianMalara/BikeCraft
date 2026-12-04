@@ -23,7 +23,7 @@ Per ricavare le distanze da un rilievo diretto o da formule personalizzate, usa 
 - **Scarpe**. Dove montate, si usano lunghezza, posizione longitudinale e spessore della tacchetta, imbardata e inclinazione del modello. Senza scarpa si usa il piede nominale appoggiato sopra il pedale. Il profilo opzionale sostituisce l’inclinazione statica con una transizione periodica a mezzo coseno fra due fasi distinte, riferite alla pedivella di ogni lato.
 - **Giro**. Il motore controlla 72 pose per lato ogni 5°. Gli intervalli sono gli estremi dei campioni raggiungibili. La vista della fase scelta è calcolata separatamente.
 
-La vista mostra un manichino sagittale schematico. Restano anatomia completa, asimmetrie del corpo, modellazione laterale, contatti dinamici, interferenze, stime di carico e confronto diretto con BikeCAD Pro. [Anatomia in BikeCAD](https://www.bikecad.ca/rider_anatomy) · [Postura](https://www.bikecad.ca/rider_position) · [Pedalata](https://www.bikecad.ca/pedal_stroke)
+La vista mostra un manichino sagittale schematico. Restano anatomia completa, asimmetrie del corpo, modellazione laterale, contatti dinamici, interferenze, stime di carico.
 
 ## CLI e MCP
 

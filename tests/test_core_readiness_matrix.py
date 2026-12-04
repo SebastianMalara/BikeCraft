@@ -1,4 +1,4 @@
-"""The matrix summarizes evidence and never upgrades missing proof to parity."""
+"""The matrix reports the available evidence for engine agreement."""
 import copy
 import importlib.util
 import json

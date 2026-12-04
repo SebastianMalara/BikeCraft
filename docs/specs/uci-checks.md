@@ -102,4 +102,4 @@ Lo screen reader resta da provare.
 
 ## Copertura
 
-P89 è parziale. Restano altri profili e revisioni, lunghezza sella con tolleranza, dime per telaio e cockpit, verifiche di omologazione, deroghe e prove fisiche. I confronti diretti con BikeCAD Pro restano a 1/90. [Controlli in BikeCAD Pro](https://www.bikecad.ca/uci_regulations)
+Restano altri profili e revisioni, lunghezza sella con tolleranza, dime per telaio e cockpit, verifiche di omologazione, deroghe e prove fisiche.

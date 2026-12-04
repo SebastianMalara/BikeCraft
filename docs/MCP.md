@@ -140,11 +140,9 @@ Per un tubo il lato iniziale corrisponde all’estremità verniciata Columbus; c
 
 Il server non espone shell, codice Python libero o comandi CAD arbitrari. I comandi CAD sono prodotti internamente. Una build crea sempre una cartella nuova, ha un timeout di cinque minuti e registra lo stato di fallimento; gli artefatti parziali non sono risultati validati.
 
-## CSV e BikeCAD
+## CSV imports
 
-BikeCAD permette di configurare le colonne esportate: [documentazione ufficiale CSV](https://www.bikecad.ca/tabulate). Ha anche un [export Python per FreeCAD](https://www.bikecad.ca/freecad_export); questo prototipo non lo esegue né lo converte.
-
-L’importatore BikeCraft accetta **una tabella con intestazioni e una bici per riga**. Il percorso con preset supporta anche l’export verticale italiano BikeCAD Pro 20.1, verificato su una fixture reale: [prova CSV](research/bikecad-csv-validation.md). Numeri senza suffissi, millimetri e gradi, punto decimale; separatore virgola, punto e virgola o tab.
+BikeCraft accepts tables with headers and one bicycle per row. Mapping presets also support vertical tables keyed by measurement label. Use millimetres and degrees, a decimal point, and comma, semicolon or tab delimiters. Enter numeric values without unit suffixes.
 
 Mappa di esempio per `examples/geometry-table.csv`:
 
@@ -158,7 +156,7 @@ Il contratto dei nuovi datum e del posizionamento è descritto in [INTERFACES.md
 
 Gli strumenti `spec_normalize`, `spec_compare` e `document_build` gestiscono documenti versionati e preservano la provenienza. Vedere [SPECIFICATIONS.md](SPECIFICATIONS.md). I vecchi strumenti che ricevono `FrameSpec` restano disponibili.
 
-`geometry_import_bikegeocalc(source, kind)` previews a new project from a bikegeocalc JSON export (`kind: "file"`) or a complete share link (`kind: "link"`), decoded locally, with the measurements read, derived and assumed. It is a single-user tool: see [Multi-user Self-hosted](#multi-user-self-hosted). [Import contract](specs/bikegeocalc-import.md)
+`geometry_import_bikegeocalc(source, kind)` previews a new project from a geometry calculator JSON export (`kind: "file"`) or a complete share link (`kind: "link"`), decoded locally, with the measurements read, derived and assumed. It is a single-user tool: see [Multi-user Self-hosted](#multi-user-self-hosted). [Import contract](specs/geometry-calculator-import.md)
 
 `import_preset_save`, `import_preset_list` e `geometry_import_preset` aggiungono preset persistenti, conversioni di unità esplicite e import multi-riga. Formato e limiti: [IMPORT_PRESETS.md](IMPORT_PRESETS.md).
 
@@ -166,7 +164,7 @@ I [job persistenti](specs/build-jobs.md) espongono cancellazione, ripetizione e 
 
 ## Multi-user Self-hosted
 
-In a multi-user installation (`--multi-user`, [#126](specs/selfhost-multiuser.md)) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and BikeCAD imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import from bikegeocalc** runs in the browser and then saves to the account archive.
+In a multi-user installation (`--multi-user`, [#126](specs/selfhost-multiuser.md)) the `bikecraft-mcp` stdio process is a bridge to the server. It authenticates with the account's personal token (`BIKECRAFT_MCP_ORIGIN`, `BIKECRAFT_MCP_TOKEN_FILE`) and exposes **only the project archive**: `project_archive_list`, `project_archive_get` and `project_archive_save(document, revision, note)`, with the same grants as Studio. Saving a document the account already keeps in one of its own projects without `revision` returns that revision (`created: false`). The other tools in this page, including `geometry_import_bikegeocalc`, the CSV and `.bcad` imports, drawings and CAD builds, are available only in a single-user installation. In multi-user Studio, **Import geometry** runs in the browser and then saves to the account archive.
 
 ## Libreria e provenienza
 
@@ -245,7 +243,7 @@ Il valore OLD del mozzo e i piani dei forcellini sono distinti; i valori inizial
 
 Per un protocollo versionato con errori strutturati, `core_execute` riceve l'oggetto `{"request": {"contract_version": 1, "request_id": "rear-1", "operation": "project.rear_triangle", "payload": {"document": document}}}`; `document` è l'oggetto JSON del progetto, non una stringa o un percorso. Il risultato mantiene ID richiesta, motore ed errori nell'envelope. `tools/list` rimane la fonte degli schemi effettivi.
 
-`project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py). La suite complessiva è documentata nel [rapporto di parità](specs/bikecad-parity-report.md).
+`project_geometry` accetta sia un documento telaio sia un assieme; l’agente può usare `changes` per aggiornare il carro esistente e `constraints` per i blocchi. La regressione CLI e stdio di scoperta, modifica e recupero ha passato 2 test in [test_rear_triangle_channels.py](../tests/test_rear_triangle_channels.py).
 
 Per mantenere insieme distanza ruota–piantone e altezza da terra, passa `values.rear_wheel_gap` e `values.bb_height` a `project_geometry`. Con trasmissione montata puoi usare `values.pedal_axle_height` al posto di `values.bb_height`. Negli edit successivi puoi omettere i target per mantenere quelli del documento, anche con BB drop. Usa `wheel_changes.rear.tire_height_mm` per modificare lo pneumatico montato. [Geometria, esempio e limiti](specs/rear-wheel-gap.md)
 

@@ -113,8 +113,8 @@ remapping. This is not a performance measurement. No GitHub Actions were used.
 | New minivelo browser smoke | Desktop, 390 px, 720 px passed; both wheels, crank mounting/phase, JSON save/reopen, V1 unsafe-default recovery and six locales | `minivelo-smoke.log` |
 | Same new smoke in packaged online edition | Desktop/mobile/reflow passed | `online-minivelo-smoke.log`, `online-proof/` |
 | Real Chrome zoom 200%, isolated temporary profile | Passed | `zoom-smoke.log` |
-| Official online/Python host parity | 235 answers identical | `online-host-parity.log` |
-| Full native/WASM parity | 870 cases, 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
+| Online and Self-hosted comparison | 235 answers identical | `online-host-parity.log` |
+| Full native and WASM comparison | 870 cases, 282 previews passed | `wasm-parity.log`, `wasm-parity-report.json` |
 | Packaged online bundle checks | 9 passed | `static-bundle-tests.log` |
 | Source boundary / whitespace checks | Clean | Scoped excluded-file diff and `git diff --check` |
 
@@ -126,7 +126,7 @@ analytic result with 0.25° crank/pedal sampling on deliberately pitched geometr
 and reconstruct each reported extremal pose from its vertices. The dense grid
 is test evidence only; the shipping calculation is analytic.
 
-Parity cases cover both new `project.new` IDs, all eight v2 minivelo variants,
+Comparison cases cover both new `project.new` IDs, all eight v2 minivelo variants,
 v1 default/error/recovery flows, the old unsafe geometry and mounted long-crank /
 thick-pedal cases. They compare actual Python-host and browser/WASM answers.
 

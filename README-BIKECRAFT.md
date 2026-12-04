@@ -35,7 +35,7 @@ Gli strumenti si scoprono con `tools/list`; il flusso del carro usa `project_rea
 Non è una modifica a SolidCraft e non richiede accesso al documento attualmente aperto. Il flusso è:
 
 ```text
-Agente / CSV BikeCAD
+Agent / CSV geometry table
         ↓
 BikeCraft MCP → catalogo e provenienza → geometria e taglio tubi
         ↓

@@ -82,7 +82,7 @@ def test_unsupported_modes_do_not_reinterpret_overloaded_values():
     '<properties><entry key="a">1</entry><entry key="a">1</entry></properties>',
     '<properties><entry key="a"><entry key="b">1</entry></entry></properties>',
     '<?xml version="1.0" encoding="UTF-16"?><properties/>',
-    '<bikecad/>', 'x'*(MAX_BYTES+1), '\x00<properties/>',
+    '<unsupported/>', 'x'*(MAX_BYTES+1), '\x00<properties/>',
 ])
 def test_bcad_rejects_unsafe_or_invalid_xml(source):
     with pytest.raises(ValueError):

@@ -1,6 +1,6 @@
 # Inclinazione e luce a terra
 
-In **Quote a terra → Studia l’inclinazione**, scegli lato interno, posa delle pedivelle e angolo da 0° a 80°. **Interna in basso** porta l’asse del pedale interno al punto più basso nella posa dritta e conserva quella fase mentre la bici si inclina. **Fase del progetto** conserva la fase del documento. Lo studio restituisce l’altezza del movimento centrale, la distanza firmata dal suolo per ciascun pedale e ciascuna pedivella e il primo contatto lungo l’intervallo. Il risultato distingue una trasmissione mancante dall’assenza di contatto nell’intervallo. [Definizione pubblica di BikeCAD Pro](https://www.bikecad.ca/lean_angle)
+In **Quote a terra → Studia l’inclinazione**, scegli lato interno, posa delle pedivelle e angolo da 0° a 80°. **Interna in basso** porta l’asse del pedale interno al punto più basso nella posa dritta e conserva quella fase mentre la bici si inclina. **Fase del progetto** conserva la fase del documento. Lo studio restituisce l’altezza del movimento centrale, la distanza firmata dal suolo per ciascun pedale e ciascuna pedivella e il primo contatto lungo l’intervallo. Il risultato distingue una trasmissione mancante dall’assenza di contatto nell’intervallo.
 
 ## Modello
 

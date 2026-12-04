@@ -1,11 +1,15 @@
 # Novità di BikeCraft
 
+## Unreleased
+
+- Use format names in Studio import labels and documentation.
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.
 - Drawing on phones and the headset (#152, #153): a one-finger drag of a datum handle commits as one undoable edit, while page scrolling and two-finger pan and pinch keep working. In Side view the fitted headset has its own target, so the headset, the head tube and the head datums can each be selected by pointer or keyboard.
 - Palettes and arrangement (#157, #158): Primary dimensions, Headset and Fork open compact beside the frame. On narrow screens Show drawing folds the sheet and Resume editing returns to the same field and scroll position, and the sheet keeps room for its controls at 200% browser zoom. Reset panel layout takes effect when Preferences is saved, and the header lock explains movement and resizing.
-- bikegeocalc import (#127): Studio opens a bikegeocalc JSON export or share link in both editions, decoded locally, and shows the measurements read, derived and assumed before creating the project. Self-hosted offers the same import in the CLI (`bikecraft import-bikegeocalc`) and in single-user MCP (`geometry_import_bikegeocalc`).
+- Geometry calculator import (#127): Studio reads supported JSON exports and share links locally in both editions, then shows which dimensions were read, derived or assumed. The CLI and single-user MCP also support this import.
 - Catalogue bent stays (#165): six Dedacciai 2025 steel stays apply as documented shapes, with angles measured from the pair axis, bends in two planes, the developed length and a rotation. Rows without a published blank length are labelled as partial dimensions, without cuts or slide.
 - Different stays per side (#136, #137): the chain and seat stay cards and the plan views offer **Different stays per side**. Off, every edit reaches both stays, mirrored; on, the drive and non-drive stays each get their own section, bends, attachment points, catalogue stay (Columbus or Dedacciai) with its slide, cuts or rotation. Turning it off copies the selected side onto the other. Tyre, chainring and disc or caliper clearances are given for each side, and the construction table adds the drive-side cuts and the developed length of each stay. Earlier projects open unchanged; projects whose stays already differ open with the option on.
 - Road wizard and use variants (#155, #156): the Road wizard creates a frame or a starter assembly with fork, cockpit, saddle and drivetrain. Use variant previews Gravel tyres or touring mudguards and rack on the open project, keeping the frame and the existing equipment; Apply archives the original once and makes one undoable edit. Also in CLI and MCP.

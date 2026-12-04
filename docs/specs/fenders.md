@@ -14,4 +14,4 @@ La vista laterale approssima la sagoma del guscio con stazioni angolari a passo 
 
 `bikecraft fenders progetto.json --changes '{"front":{"gap_mm":10,"inner_width_mm":64,"stay":{}}}'` restituisce il documento aggiornato. Via MCP, `assembly_fenders(document, changes)` restituisce anche le misure e i solidi. Una modifica parziale conserva gli altri campi e l’altro lato. `stay` sostituisce la configurazione delle aste, `stay: null` le rimuove. `front: null` o `rear: null` rimuove il parafango corrispondente.
 
-La guida BikeCAD documenta angoli di inizio e fine, luce sopra gomma, copertura laterale e occhielli. BikeCraft adotta le proprie convenzioni angolari e un proprio profilo di studio. Il confronto numerico diretto resta aperto. [Geometria dei parafanghi in BikeCAD](https://www.bikecad.ca/fenders)
+The study uses its own angle conventions and nominal fender profiles.

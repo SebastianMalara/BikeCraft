@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Host parity for BikeCraft online.
+ * Compare the BikeCraft Online and Self-hosted implementations.
  *
  * The online edition answers Studio's host contract inside the page
  * (static_demo/adapter.js with the WebAssembly core). This check sends the

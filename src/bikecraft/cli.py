@@ -594,13 +594,13 @@ def _main():
     sub.add_parser('preset-schema')
     sub.add_parser('preset-list')
     p=sub.add_parser('preset-save'); p.add_argument('preset',type=Path)
-    p=sub.add_parser('import-bcad',help='Import supported frame controls from BikeCAD XML')
+    p=sub.add_parser('import-bcad',help='Import supported frame controls from a .bcad file')
     p.add_argument('bcad',type=Path); p.add_argument('--preset',required=True)
     p.add_argument('--name'); p.add_argument('--document',action='store_true')
-    p=sub.add_parser('import-bikegeocalc', help='Import a bikegeocalc JSON export or share link locally')
+    p=sub.add_parser('import-bikegeocalc', help='Import a geometry calculator JSON export or share link locally')
     source=p.add_mutually_exclusive_group(required=True)
-    source.add_argument('--file', type=Path, help='JSON export from bikegeocalc (including bikecalc.txt)')
-    source.add_argument('--link', help='Complete bikegeocalc share URL')
+    source.add_argument('--file', type=Path, help='Geometry calculator JSON export (including bikecalc.txt)')
+    source.add_argument('--link', help='Complete geometry calculator share URL')
     p.add_argument('--document', action='store_true', help='Emit only the BikeCraft project')
     p=sub.add_parser('import-csv'); p.add_argument('csv',type=Path); p.add_argument('--preset',required=True,type=Path)
     p.add_argument('--row',action='append',type=int); p.add_argument('--document',action='store_true',help='Emit one buildable document; requires exactly one imported row')
@@ -1284,11 +1284,11 @@ def _main():
             with args.file.open('rb') as stream:
                 raw = stream.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
-                parser.error('The bikegeocalc export exceeds 64 kB.')
+                parser.error('The geometry calculator export exceeds 64 kB.')
             try:
                 source = raw.decode('utf-8-sig')
             except UnicodeDecodeError:
-                parser.error('The bikegeocalc export must be UTF-8 JSON.')
+                parser.error('The geometry calculator export must be UTF-8 JSON.')
             result = import_bikegeocalc(source, 'file')
         else:
             result = import_bikegeocalc(args.link, 'link')

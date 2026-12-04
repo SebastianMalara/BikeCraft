@@ -1,8 +1,8 @@
 # Importazione offline di quote BCAD
 
-In Studio aprire **Importa**, scegliere **BikeCAD (.bcad)** e selezionare un preset per le quote mancanti. **Verifica importazione** mostra la vista laterale del candidato, la versione dichiarata, le quote lette dal file, le assunzioni e il numero di proprietà non convertite. Il progetto aperto viene sostituito solo dopo conferma. Il progetto importato si salva e si riapre come normale JSON BikeCraft.
+In Studio, open **Import**, choose **.bcad file** and select a preset for missing dimensions. **Check import** shows the candidate side view, declared version, recognised dimensions, assumptions and count of properties that could not be converted. Confirm to replace the open project. Save and reopen the imported project as BikeCraft JSON.
 
-Via CLI, `bikecraft import-bcad modello.bcad --preset road` produce il rapporto. Con `--document` produce il solo progetto. In MCP, `geometry_import_bcad` accetta il testo UTF-8, il preset e un nome opzionale. La lettura XML è un’operazione dell’adapter locale. Il risolutore nativo e quello del browser ricevono il documento normalizzato. Non serve avviare BikeCAD né collegarsi a Internet.
+Run `bikecraft import-bcad model.bcad --preset road` to print the import report, or add `--document` for the project alone. The MCP tool `geometry_import_bcad` accepts UTF-8 text, a preset and an optional name. The adapter parses XML locally and sends a normalised document to the solver.
 
 ## Quote e modalità
 
@@ -14,10 +14,10 @@ Via CLI, `bikecraft import-bcad modello.bcad --preset road` produce il rapporto.
 | Ruote | Diametri esterni e larghezza posteriore dal file quando presenti. Il diametro interno di riferimento del cerchio rimane quello del preset. |
 | Altre proprietà | Angolo sterzo diretto. Tubi sagomati, componenti, grafiche e informazioni personali restano fuori dall’importazione. |
 
-Il progetto BikeCraft conserva il riferimento SHA-256 nelle quote importate. I valori calcolati da una quota sorgente insieme a dati del preset, come l’altezza del pneumatico o il BB drop ricavato dall’altezza, sono dichiarati assunzioni. Un campo sovraccarico senza selettore supportato non viene interpretato automaticamente. [Mappatura del produttore](https://www.bikecad.ca/node/108965) · [Definizione dell’angolo del piantone](https://www.bikecad.ca/angle_from_bb_to_top_of_seat_tube)
+Imported dimensions include a SHA-256 reference to the source file. The report marks dimensions derived from both source data and preset values as assumptions. This includes tyre height and bottom bracket drop derived from height. A property with multiple meanings requires a supported mode selector.
 
-Il parser accetta proprietà Java XML in UTF-8 fino a 500 kB, incluso il riferimento standard al DTD Java, che non viene caricato. Altre dichiarazioni di tipo, entità personalizzate, proprietà duplicate o strutture annidate sono rifiutate. Il file sorgente è trattato come dati locali.
+BikeCAD originally used this format. The parser accepts UTF-8 Java XML properties up to 500 kB. It recognises the standard Java DTD declaration without loading it and rejects other document types, custom entities, duplicate properties and nested content.
 
 ## Evidenza
 
-Il campione stradale pubblico usato localmente dichiara versione **15.0** e contiene 6.193 proprietà. Importa 392,3 mm di reach, 565,6 mm di stack, 73° di sterzo, 405 mm di carro e 70 mm di BB drop. Il file non è incluso nel repository. Le prove ripetibili usano una fixture ridotta con quote numeriche e selettori. Questo prova l’importazione BikeCraft e lascia **P07** senza confronto riproducibile con un’edizione Pro identificata. Il registro rimane a **1/90**. [Campione BIKED++](https://github.com/Lyleregenwetter/BIKED_multimodal/blob/cb6796a29d7c3d0d8365cde34897d065f710ac52/BikeCAD_17.1_configuration/BIKE/Road.bcad) · [Prove](../../tests/test_bcad.py) · [Registro](bikecad-parity-ledger-v1.md)
+The reduced fixture exercises numeric dimensions and mode selectors. [Parser tests](../../tests/test_bcad.py) · [Studio fixture](../../tests/fixtures/core_contract/v1/bcad_geometry.bcad)

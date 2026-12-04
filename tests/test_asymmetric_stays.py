@@ -1,4 +1,4 @@
-"""Different stays per side (#136, #137): document, engine parity, exports and STEP."""
+"""Different stays per side (#136, #137): document, engine comparisons, exports and STEP."""
 import copy
 import importlib.util
 import json

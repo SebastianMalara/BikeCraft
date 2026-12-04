@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic Python and native reference cases for browser WASM parity."""
+"""Generate deterministic Python and native reference cases for comparison with WASM in the browser."""
 import base64
 import copy
 import json
@@ -287,8 +287,8 @@ def main():
     add('bcad-frame', 'frame.solve', {'document':documents['bcad_import']})
     add('bcad-normalize', 'document.normalize', {'document':documents['bcad_import']})
     imported_csv = execute({'contract_version':1, 'operation':'import.csv', 'payload':{
-        'csv_text':(FIXTURES/'bikecad_numeric.csv').read_text(),
-        'preset':json.loads((FIXTURES/'bikecad_preset.json').read_text()), 'rows':[0]}})
+        'csv_text':(FIXTURES/'vertical_geometry.csv').read_text(),
+        'preset':json.loads((FIXTURES/'vertical_geometry_preset.json').read_text()), 'rows':[0]}})
     if not imported_csv['ok'] or len(imported_csv['result']['results']) != 1:
         raise RuntimeError('The CSV fixture must import exactly one document')
     documents['csv_import'] = imported_csv['result']['results'][0]['document']

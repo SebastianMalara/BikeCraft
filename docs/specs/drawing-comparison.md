@@ -55,4 +55,4 @@ Per riusare il template, apri la foto originale nel progetto di destinazione e p
 }
 ```
 
-Le operazioni native sono `studio.compare` e `studio.calibrate_photo`. La calibrazione è verificata su un caso sintetico con scala e rotazione note. Il confronto diretto con BikeCAD Pro e le prove su una fotografia misurata restano aperti. [Test BikeCraft](../../tests/test_drawing_comparison.py) · [Snapshot in BikeCAD](https://www.bikecad.ca/snapshot) · [Foto in BikeCAD](https://www.bikecad.ca/import_photo)
+Le operazioni native sono `studio.compare` e `studio.calibrate_photo`. La calibrazione è verificata su un caso sintetico con scala e rotazione note. Restano da eseguire le prove su una fotografia misurata. [Test BikeCraft](../../tests/test_drawing_comparison.py)

@@ -22,4 +22,4 @@ bikecraft construction progetti/ --fields head_angle_deg,wheelbase_frame_mm,whee
 
 `--fields` usa gli ID nell’ordine richiesto. Se omesso, usa le colonne predefinite. MCP `construction_fields` restituisce l’elenco con unità, gruppi e selezione predefinita. MCP `construction_table` accetta `documents` e l’elenco facoltativo `fields`. Restituisce il CSV e le righe strutturate nello stesso ordine, con i valori allineati alle definizioni delle colonne. Le operazioni native sono `studio.construction_fields` e `studio.construction`.
 
-La tabella BikeCraft usa un insieme esplicito di quote risolte. Il confronto con i CSV e con le configurazioni di BikeCAD Pro resta aperto. [Test BikeCraft](../../tests/test_construction_table.py) · [CSV singolo BikeCAD](https://www.bikecad.ca/exporting_csv_file) · [CSV multiprogetto BikeCAD](https://www.bikecad.ca/tabulate)
+The table lists resolved dimensions. [Tests](../../tests/test_construction_table.py)

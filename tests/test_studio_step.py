@@ -1,6 +1,6 @@
 """Studio direct STEP route (/api/step-build) and the Genera 3D / study STEP UI wiring.
 
-No FreeCAD, SolidCraft or BikeCAD process is started: the route uses the
+No FreeCAD or SolidCraft process is started: the route uses the
 optional OCP backend and the local native core only.
 """
 import hashlib

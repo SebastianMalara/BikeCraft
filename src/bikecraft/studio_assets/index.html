@@ -131,7 +131,7 @@
         <button id="open-bike-wizard" class="with-icon" type="button" aria-haspopup="dialog" disabled data-l10n="bikeWizard.entry"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-wizard"/></svg>Wizard</button>
         <button id="open" class="with-icon" type="button" disabled data-l10n="project.open"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-open"/></svg>Apri JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
-        <button id="open-bikegeocalc" type="button" aria-haspopup="dialog" disabled data-l10n="bikegeocalc.title">Importa da bikegeocalc</button>
+        <button id="open-bikegeocalc" type="button" aria-haspopup="dialog" disabled data-l10n="bikegeocalc.title">Importa geometria</button>
         <button id="open-csv" class="with-icon" type="button" disabled data-l10n="project.import"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-table"/></svg>Importa</button>
         <button id="save" class="with-icon" type="button" disabled data-l10n="project.save"><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-save"/></svg>Salva JSON</button>
         <button id="build" class="primary with-icon" type="button" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-cube"/></svg><span id="build-action-label" data-l10n="build.generate">Genera 3D</span></button>
@@ -2118,7 +2118,7 @@
   </dialog>
   <dialog id="bikegeocalc-dialog" aria-labelledby="bikegeocalc-title">
     <form id="bikegeocalc-form">
-      <h2 id="bikegeocalc-title" data-l10n="bikegeocalc.title">Importa da bikegeocalc</h2>
+      <h2 id="bikegeocalc-title" data-l10n="bikegeocalc.title">Importa geometria</h2>
       <fieldset id="bikegeocalc-controls">
         <legend class="editor-label" data-l10n="bikegeocalc.source">Sorgente delle misure</legend>
         <div class="bikegeocalc-sources">
@@ -2134,7 +2134,7 @@
           <input id="bikegeocalc-file" type="file" accept=".json,.txt,application/json,text/plain" required>
         </div>
         <div id="bikegeocalc-link-source" hidden>
-          <label class="editor-label" for="bikegeocalc-link" data-l10n="bikegeocalc.linkLabel">Link completo di bikegeocalc</label>
+          <label class="editor-label" for="bikegeocalc-link" data-l10n="bikegeocalc.linkLabel">Link di condivisione completo</label>
           <input id="bikegeocalc-link" type="text" inputmode="url" autocomplete="off" spellcheck="false"
                  maxlength="64000" aria-describedby="bikegeocalc-link-help" required disabled>
           <p id="bikegeocalc-link-help" data-l10n="bikegeocalc.local">Il link viene letto nel browser, senza aprire il sito.</p>
@@ -2212,7 +2212,7 @@
     <form id="csv-form">
       <h2 id="csv-title" data-l10n="import.title">Importa quote</h2>
       <label class="editor-label" for="import-format" data-l10n="common.format">Formato</label>
-      <select id="import-format"><option value="csv">CSV</option><option value="bcad">BikeCAD (.bcad)</option></select>
+      <select id="import-format"><option value="csv">CSV</option><option value="bcad" data-l10n="import.bcad">File .bcad</option></select>
       <label class="editor-label" for="csv-file" id="import-file-label" data-l10n="import.csv">Tabella CSV</label>
       <input id="csv-file" type="file" accept=".csv,text/csv" required>
       <div id="csv-options">
@@ -2226,7 +2226,7 @@
       <div id="bcad-options" hidden>
         <label class="editor-label" for="bcad-preset" data-l10n="import.bcadPreset">Preset per le quote mancanti</label>
         <select id="bcad-preset" aria-describedby="bcad-preset-help" disabled></select>
-        <p id="bcad-preset-help" data-l10n="import.bcadHelp">Le quote supportate vengono lette dal BCAD. Le altre partono dal preset selezionato.</p>
+        <p id="bcad-preset-help" data-l10n="import.bcadHelp">Le quote supportate vengono lette dal file .bcad. Le altre partono dal preset selezionato.</p>
       </div>
       <p id="csv-error" class="dialog-error" role="alert" tabindex="-1" hidden></p>
       <div id="csv-recovery" class="dialog-recovery" hidden>

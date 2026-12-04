@@ -9,7 +9,7 @@ Le due edizioni condividono Studio con 18 schede, schemi quotati e modifica sul 
 
 ## Cronologia del lavoro precedente
 
-Obiettivo attivo richiesto dall’utente: «finisci questo prodotto cercando di chiudere la maggior parte degli issue». La roadmap di copertura BikeCAD resta il perimetro di riferimento. Una chiusura GitHub richiede implementazione e prove dei criteri dell’issue; non trasforma automaticamente una famiglia in equivalente verificato di BikeCAD.
+Close issues when their implementation and acceptance checks are complete.
 
 ## Edizioni di BikeCraft 1.0
 
@@ -23,7 +23,7 @@ La precedente attività ha prodotto codice, verifiche e una PR integrata: è pro
 
 ## Mappa di completamento
 
-Le issue GitHub e la [roadmap](../specs/bikecad-pro-roadmap.md) conservano i criteri dettagliati. Questa tabella serve a mantenere l’intero obiettivo visibile durante gli incrementi.
+Le issue GitHub conservano i criteri dettagliati. Questa tabella serve a mantenere l’intero obiettivo visibile durante gli incrementi.
 
 | Issue | Lavoro ancora da provare o completare |
 | --- | --- |
@@ -32,7 +32,7 @@ Le issue GitHub e la [roadmap](../specs/bikecad-pro-roadmap.md) conservano i cri
 | #6 Libreria | Parti riutilizzabili per le famiglie, asset con permessi/provenienza/unità/datum, livelli geometrici e aggiornamento riproducibile. |
 | #7 Avantreno | Varianti e componenti documentati richiesti dall’issue, interfacce complete e quote mancanti esplicite. |
 | #8 Carro | Yoke/forcellini con datum, slider, varianti foderi e verifiche gomma/corona/pedivella. |
-| #9 Ruote e assetto | Chiusa con PR #46: criteri BikeCraft verificati; parità numerica BikeCAD non estesa. |
+| #9 Ruote e assetto | Chiusa con PR #46: criteri verificati. |
 | #10 Interferenze | Sterzo campionato ±70°, distanza minima e posa, bici/mani/accessori; distinguere campionamento da verifica continua. |
 | #11 Accessori | Cage/rack/borse, guide e guaine con movimento, bulloneria e accessibilità. |
 | #12 Quote | Modi guidati dai contatti, sella XY/altezza e gap reale al piantone; preservare geometria nei cambi di modo. |
@@ -52,7 +52,7 @@ Le issue GitHub e la [roadmap](../specs/bikecad-pro-roadmap.md) conservano i cri
 
 Il primo blocco completa assetto ruote e affidabilità della generazione, aggiungendo annulla/ripristina nello Studio. Riprende poi l’assieme R2 con trasmissione e freni, seguito da analisi degli ingombri, accessori, libreria e strumenti di officina. Gli incrementi successivi continuano la roadmap, senza considerare il solo primo blocco come completamento del prodotto.
 
-Ogni funzione deve attraversare dominio, canali pertinenti, interfaccia, persistenza ed export applicabili. La [UX-SOP](../specs/studio-ux.md) e il [parity report](../specs/bikecad-parity-report.md) accompagnano ogni consegna. Una prova numerica interna verifica BikeCraft; una dichiarazione di equivalenza Pro richiede un confronto diretto identificato.
+Verify each feature through the applicable domain, interfaces, persistence and export paths. Use the [Studio UX checklist](../specs/studio-ux.md) for user-facing changes.
 
 ## Registro delle chiusure
 

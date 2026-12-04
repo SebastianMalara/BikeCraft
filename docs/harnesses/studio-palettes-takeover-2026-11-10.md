@@ -128,7 +128,7 @@ locali di archivio: non costituisce una prova reale dei generatori CAD.
 - I 25 test Python saltati restano distinti dai passati; non viene dichiarata
   verde l'intera suite del repository.
 - Nessuna prova CAD reale, macchina, screen reader o dispositivo touch fisico.
-  Il touch è input emulato del browser. Nessun uso di BikeCAD.
+  Il touch è input emulato del browser.
 - I primi log non verdi sono conservati per diagnosi; i log nella tabella sono
   quelli conclusivi. La prima esecuzione ampia aveva l'interprete Python errato;
   il candidato finale è verificato con interprete dev e `PYTHONPATH=src`.

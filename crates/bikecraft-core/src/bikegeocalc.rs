@@ -46,18 +46,18 @@ fn bad_file() -> CoreError {
     CoreError::new(
         "bikegeocalc_file",
         "/payload/source",
-        "Expected a bikegeocalc JSON export with frame coordinates.",
+        "Expected a geometry calculator JSON export with frame coordinates.",
     )
 }
 fn bad_link() -> CoreError {
     CoreError::new(
         "bikegeocalc_link",
         "/payload/source",
-        "The bikegeocalc share link is invalid or uses an unsupported format.",
+        "The geometry calculator share link is invalid or uses an unsupported format.",
     )
 }
 fn no_state() -> CoreError {
-    CoreError::new("bikegeocalc_no_state", "/payload/source", "This link contains no measurements. Copy the full bikegeocalc share link or use a JSON export.")
+    CoreError::new("bikegeocalc_no_state", "/payload/source", "This link contains no measurements. Copy the full share link or use a JSON export.")
 }
 
 // Use the share link's five decimal places for the base measurements in both
@@ -456,7 +456,7 @@ pub(crate) fn import(payload: &Value, resources: &Resources) -> CoreResult<Value
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|name| !name.is_empty());
-    let name = source_name.unwrap_or("bikegeocalc");
+    let name = source_name.unwrap_or("Imported geometry");
     if name.chars().count() > 200 || name.chars().any(char::is_control) {
         return Err(invalid());
     }

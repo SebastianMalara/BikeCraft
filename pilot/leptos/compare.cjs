@@ -121,7 +121,7 @@ async function measure(browser,kind,index) {
     revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
     dirty=Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim());
   }catch{}
-  const report={scope:'Descriptive same-machine measurements of one edit and undo; interfaces have different scope. Startup uses new contexts in one running browser, with uncontrolled host load and OS/browser caches. Worker times include message roundtrip, not isolated CPU. Page heap is nonstandard, includes instrumentation and does not independently measure the Worker; no total-memory, accessibility, framework-causality or BikeCAD parity claim. Ten default samples are insufficient for a stable tail estimate.',
+  const report={scope:'Descriptive same-machine measurements of one edit and undo; interfaces have different scope. Startup uses new contexts in one running browser, with uncontrolled host load and OS/browser caches. Worker times include message roundtrip, not isolated CPU. Page heap is nonstandard, includes instrumentation and does not independently measure the Worker; no total-memory, accessibility, framework-causality claim. Ten default samples are insufficient for a stable tail estimate.',
     conditions:{revision,dirty,browser_version:browser.version(),browser_channel:process.env.BIKECRAFT_BROWSER_CHANNEL||'chromium',
       host_platform:os.platform(),host_arch:os.arch(),node_version:process.version,
       viewport:{width:1100,height:844},device_scale_factor:1,locale:'it-IT',samples_per_frontend:samples,

@@ -1,4 +1,4 @@
-"""Studio longtail study: preset parity, served assets, worker operation and saved-study shape."""
+"""Studio longtail study: preset agreement, served assets, worker operation and saved-study shape."""
 import json
 from pathlib import Path
 import shutil

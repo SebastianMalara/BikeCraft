@@ -18,7 +18,7 @@ Dopo il calcolo di una dima allo sterzo, aprire **Quote per il pretaglio allo st
 
 Per un contatto laterale continuo sullo stesso lato, il rapporto indica l’angolo acuto fra l’asse del tubo da sgolare e la generatrice dello sterzo che passa per i due punti. Il diametro minimo è il minore campionato lungo le tracce interna ed esterna e può cadere fuori dai due bordi laterali. Il riferimento non comprende posizione della sega, zero della macchina o margine di finitura. Controllare la dima sul pezzo. Un contatto con la faccia terminale o un taglio che inizia all’interno del tubo lascia il riferimento vuoto.
 
-La CLI e MCP restituiscono gli stessi dati in `head_setup`, con stazioni misurate dalla base dello sterzo, diametri locali e `precut_reference`. I profili incompleti e le giunzioni ad altri bersagli non hanno questo blocco. [Documentazione BikeCAD](https://bikecad.ca/mitering_to_tapered_ht)
+La CLI e MCP restituiscono gli stessi dati in `head_setup`, con stazioni misurate dalla base dello sterzo, diametri locali e `precut_reference`. I profili incompleti e le giunzioni ad altri bersagli non hanno questo blocco.
 
 ## Dima per un tubo tondo rastremato
 
@@ -55,7 +55,7 @@ Con un carro dichiarato, **Studia una giunzione** mostra quattro opzioni distint
 
 Si sviluppa il tratto diritto dall’attacco alla prima curva o all’altra estremità. Una curva a valle del taglio è ammessa. Se una generatrice richiede un taglio oltre il tratto rettilineo o entra nel bersaglio solo dopo l’estremo del fodero, la dima risulta incompleta e il download viene sospeso. La modifica dell’attacco si fa nel pannello del carro. Le sagome illustrative del carro dei progetti precedenti non producono queste dime.
 
-CLI e MCP usano `seat_left_seat`, `seat_drive_seat`, `chain_left_bb` e `chain_drive_bb`. Il rapporto distingue lunghezza del tratto studiato, corda e lunghezza sviluppata dell’intero fodero. Studio, CLI e MCP esportano SVG, PDF e DXF. La distinta riporta il taglio anteriore per lato. Il CNC X/A dei foderi resta fuori dal flusso. [Sgolature del carro documentate in BikeCAD](https://www.bikecad.ca/miter_templates_at_motor_mount)
+CLI e MCP usano `seat_left_seat`, `seat_drive_seat`, `chain_left_bb` e `chain_drive_bb`. Il rapporto distingue lunghezza del tratto studiato, corda e lunghezza sviluppata dell’intero fodero. Studio, CLI e MCP esportano SVG, PDF e DXF. La distinta riporta il taglio anteriore per lato. Il CNC X/A dei foderi resta fuori dal flusso.
 
 Dopo aver calcolato una dima del carro, aprire **Applica sgolature al modello 3D** e selezionare i foderi da tagliare. CLI e MCP accettano gli stessi identificativi nei comandi di build. Il cilindro viene sottratto solo al fodero selezionato. Il compilatore rifiuta un bersaglio che potrebbe raggiungere il percorso dopo il primo tratto rettilineo, anche se la dima locale è calcolabile. I controlli confrontano volume rimosso, superficie di taglio, inviluppo e porzioni intatte. Le prove riaprono nativo e STEP e verificano la revisione con una selezione diversa.
 
@@ -121,7 +121,7 @@ Per controllare una stampante, esporta la dima PDF, stampa sul formato scelto us
 
 L’inviluppo del bersaglio è pieno ai fini del calcolo. I fori delle facce, i giochi di montaggio e i margini di lavorazione richiedono un’analisi separata. Restano da fare le giunzioni ai forcellini, sorgenti con conicità a tratti, ovali variabili o curve, altre quote e una distinta di taglio completa. Le [quote d’officina e la distinta attuale](workshop-report.md) coprono il perimetro geometrico disponibile. Le build CAD ordinarie non applicano questi tagli. Le build con sgolature sono descritte sotto.
 
-Un caso ortogonale con estremi noti 16 e 20 mm verifica il calcolo su cilindri. Un tubo ovale 26 × 34 mm ruotato di 35° verifica sviluppo, riferimenti e superfici di contatto con uno sterzo conico. L’integrazione indipendente misura 94,667 mm di sviluppo e verifica che il riferimento sinistro non cada a un quarto della larghezza. Una bisezione indipendente verifica un bersaglio conico e lo spessore variabile. Altre prove controllano la faccia finita dello sterzo, lo stock personalizzato, la larghezza SVG e il riferimento di stampa. La scala è verificata nel file, con controllo fisico demandato alla stampa. Nessuna equivalenza con una versione di BikeCAD Pro è attestata per P50 o P51. [Prove](../../tests/test_rust_miters.py) · [Registro](bikecad-parity-ledger-v1.md) · [Documentazione pubblica di riferimento](https://www.bikecad.ca/miter_templates)
+Un caso ortogonale con estremi noti 16 e 20 mm verifica il calcolo su cilindri. Un tubo ovale 26 × 34 mm ruotato di 35° verifica sviluppo, riferimenti e superfici di contatto con uno sterzo conico. L’integrazione indipendente misura 94,667 mm di sviluppo e verifica che il riferimento sinistro non cada a un quarto della larghezza. Una bisezione indipendente verifica un bersaglio conico e lo spessore variabile. Altre prove controllano la faccia finita dello sterzo, lo stock personalizzato, la larghezza SVG e il riferimento di stampa. La scala è verificata nel file, con controllo fisico demandato alla stampa. [Prove](../../tests/test_rust_miters.py)
 
 ## Tagli opzionali nel modello CAD
 

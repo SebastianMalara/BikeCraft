@@ -1,8 +1,8 @@
-# Bike Geometry Calculator import
+# Geometry calculator import
 
-Studio's **Import from bikegeocalc** button is next to **Open JSON**. Choose the export file or paste the full share link, then check the import. The review groups measurements read directly, measurements calculated from source coordinates, and BikeCraft defaults. The current project stays open through review and can be replaced only on confirmation. The new project can be saved as BikeCraft JSON and reopened normally.
+Studio's **Import geometry** button is next to **Open JSON**. Choose the export file or paste the full share link, then check the import. The review groups measurements read directly, measurements calculated from source coordinates, and BikeCraft defaults. The current project stays open through review and can be replaced only on confirmation. The new project can be saved as BikeCraft JSON and reopened normally.
 
-Both editions decode and convert the source inside Studio's WebAssembly worker. An address without embedded measurements produces a distinct error. A link with a comparison bike imports the main bike and explains that choice in the review. The address and file never go to bikegeocalc or the BikeCraft host. The Online privacy notice's description of project data staying in the browser still applies.
+Both editions decode and convert the source inside Studio's WebAssembly worker. An address without embedded measurements produces a distinct error. A link with a comparison bike imports the main bike and explains that choice in the review. The address and file stay in the browser. The Online privacy notice's description of project data staying in the browser still applies.
 
 Self-hosted also exposes the review and project through these entry points.
 
@@ -15,13 +15,11 @@ The MCP tool `geometry_import_bikegeocalc` takes `kind="file"` with the UTF-8 ex
 
 ## Verified format
 
-On 30 November 2026 three test geometries were entered through the site's interface in headless Chrome. **Save…** downloaded UTF-8 flat JSON as `bikecalc.txt`. The top-level object contains a name, base coordinates and dimensions, and redundant calculated measurements. Lengths and angles use millimetres and degrees. The test exports and captured URLs are in [the fixture directory](../../tests/fixtures/bikegeocalc).
+The file format uses a flat UTF-8 JSON object with a name, base coordinates and dimensions, and calculated measurements. Lengths and angles use millimetres and degrees. [Import fixtures](../../tests/fixtures/bikegeocalc)
 
-The root page's fragment contains the main bike and, when present, a second record for the comparison bike. Each record starts with the decimal length of the encoded name. The encoded name uses percent-escaped UTF-8 and `+` for spaces. The name is followed by 34 tagged decimal values in order (`a`–`z`, `A`–`H`) and a closing `Z`. The URL stores these base values with up to five decimal places. The JSON path uses the same precision and recomputes redundant dimensions for identical results. Field order is defined in [the converter](../../crates/bikecraft-core/src/bikegeocalc.rs). The captured links were reopened on the site to verify round trips.
+The share link fragment contains the main bike and, when present, a second record for the comparison bike. Each record starts with the decimal length of the encoded name. The encoded name uses percent-escaped UTF-8 and `+` for spaces. The name is followed by 34 tagged decimal values in order (`a`–`z`, `A`–`H`) and a closing `Z`. The URL stores these base values with up to five decimal places. The JSON path uses the same precision and recomputes redundant dimensions for identical results. Field order is defined in [the converter](../../crates/bikecraft-core/src/bikegeocalc.rs).
 
 The observed JSON contains the 34 base fields in the fragment mapping plus `name` and 20 calculated fields: `bottomBracketDrop`, `bottomBracketHeight`, `bottomBracketToFrontHub`, `chainStayLength`, `handlebarAndHoodsReach`, `headTubeAngle`, `headTubeLength`, `headsetSpacersStack`, `reach`, `saddleTopToBottomBracket`, `seatTubeAngle`, `seatTubeCenterToTop`, `stack`, `stemLength`, `stemToHoodsAngle`, `topTubeCenterToCenter`, `topTubeHorizontal`, `trail`, `wheelBase`, and `wheelRadius`. The latter values serve as independent expectations in the fixture tests.
-
-The site displayed a copyright notice for Anders Torger. No separate licence or terms of use were visible. The fixtures contain test measurements entered for this work. BikeCraft uses its own parser and drawing. [Bike Geometry Calculator](https://www.bikegeocalc.com/)
 
 ## Project mapping and limits
 

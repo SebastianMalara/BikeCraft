@@ -40,9 +40,9 @@ Viste e CAD consumano le stesse sezioni risolte e gli stessi rail, senza una sag
 
 ## Verifica
 
-Le prove coprono asse del piantone piegato, movimento lungo la corsa, convenzioni di altezza e setback, stato della profondità, rigetto di input impossibili, conservazione del telaio, normalizzazione e riapertura. Il confronto fra Python, Rust nativo e WASM verifica la coerenza interna; non dimostra parità BikeCAD.
+Le prove coprono asse del piantone piegato, movimento lungo la corsa, convenzioni di altezza e setback, stato della profondità, rigetto di input impossibili, conservazione del telaio, normalizzazione e riapertura. Il confronto fra Python, Rust nativo e WASM verifica la coerenza interna.
 
-Per la GUI si applica la [UX-SOP](studio-ux.md): gruppo dedicato, dettagli progressivi, campi dropper condizionali, icona con testo, errori recuperabili, tastiera, layout stretto e persistenza. Risultati effettivamente eseguiti e limiti vengono registrati nella PR e nel [parity report](bikecad-parity-report.md).
+Per la GUI si applica la [UX-SOP](studio-ux.md): gruppo dedicato, dettagli progressivi, campi dropper condizionali, icona con testo, errori recuperabili, tastiera, layout stretto e persistenza. Risultati effettivamente eseguiti e limiti vengono registrati nella PR.
 
 Prove finali locali: **357 test Python** con Rust nativo, MCP reale, SolidCraft e percorso HTTP editor–STEP; **21 test Rust**, formattazione e lint; **32 casi WASM e 20 anteprime** contro i riferimenti nativo/Python. Le prove CAD includono sella inclinata, dropper completamente compresso e un inviluppo estremo 499 × 31 × 149 mm a 44°. STEP riaperto e misurato; corpi chiusi e ingombri verificati con le tolleranze dichiarate sopra.
 
@@ -92,8 +92,8 @@ Tutti i target sono riferiti al reggisella esteso. Le coordinate `extended_saddl
 
 In MCP chiamare `assembly_seating` con il documento e `changes.position_control`, oppure `project_geometry` con `seating_changes` per modifiche di sella e telaio insieme. In CLI usare `seating --changes` con lo stesso oggetto. Il valore `null` in una modifica cancella il target e conserva la posa, salvo altri cambi richiesti esplicitamente.
 
-## Gap rispetto a BikeCAD
+## Coordinate conventions
 
-Nella 20.1 sono state osservate le tre voci di selezione nel pannello **Dimensioni primarie**. La documentazione Pro descrive altezza e angolo del reggisella e modi XY sella/morsetto. BikeCraft usa X/Z del telaio, misura di default dal centro superiore della propria scocca, e nel modo altezza conserva la corda del piantone. L’angolo di corda non coincide necessariamente con la tangente del reggisella su un tubo curvo. Non è stato eseguito un confronto numerico con input equivalenti per questi modi. Il [fit assistito](fit-advisor.md) applica quote ricavate da formule affini alla sella e al cockpit. Lo [studio di postura](rider-study.md) usa l’appoggio della sella corrente. Anatomia completa, seatmast, preset commerciali e geometria dettagliata restano aperti. [Altezza](https://www.bikecad.ca/saddle_height) · [Riferimento](https://www.bikecad.ca/saddle_reference_point) · [Posizionamento](https://www.bikecad.ca/saddle_position).
+BikeCraft uses frame X/Z coordinates and measures from the top centre of the saddle shell by default. Radial saddle height preserves the seat tube chord, which can differ from the seatpost tangent on a curved tube. Il [fit assistito](fit-advisor.md) applica quote ricavate da formule affini alla sella e al cockpit. Lo [studio di postura](rider-study.md) usa l’appoggio della sella corrente. Anatomia completa, seatmast, preset commerciali e geometria dettagliata restano aperti.
 
 La revisione del generatore 0.3.0 è inclusa nella suite finale di 413 test Python con CAD/HTTP/MCP, 22 Rust e 52 casi WASM/47 anteprime. Il controllo visivo usa il disegno effettivo dello Studio, in laterale e dall’alto; la riapertura nativa/STEP comprende anche il profilo finale. I limiti rispetto a componenti commerciali e fit rimangono invariati.

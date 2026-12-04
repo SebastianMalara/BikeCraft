@@ -260,9 +260,9 @@ def test_assembly_wheels_and_handlebar_witnesses(kind):
     assert run('assembly.front_end', {'document':rebuilt})['document'] == rebuilt
 
 
-def test_real_bikecad_csv_import_reference_values():
-    csv_text = (FIXTURES / 'bikecad_numeric.csv').read_text()
-    preset = fixture('bikecad_preset')
+def test_real_vertical_csv_import_reference_values():
+    csv_text = (FIXTURES / 'vertical_geometry.csv').read_text()
+    preset = fixture('vertical_geometry_preset')
     result = run('import.csv', {'csv_text':csv_text, 'preset':preset, 'rows':[0]})
     doc = result['results'][0]['document']; g = doc['geometry']
     assert [g[k] for k in ('reach','stack','head_angle','seat_angle','chainstay','bb_drop')] == [392,566,73,74,405,70]

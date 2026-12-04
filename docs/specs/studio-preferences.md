@@ -22,7 +22,7 @@ Il PDF incorpora il carattere DejaVu scelto. Le immagini usano gli stessi font d
 
 ## Copertura
 
-P87 è parziale. Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli. Il registro dei confronti diretti rimane a 1/90. [Personalizzazione di BikeCAD Pro](https://bikecad.ca/customize)
+Restano lingua dell’intera interfaccia, temi, impostazioni delle finestre e una scelta più ampia di caratteri per interfaccia, quote e cartigli.
 
 ## Vista disegno separata
 

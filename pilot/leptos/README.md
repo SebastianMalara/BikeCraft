@@ -14,8 +14,7 @@ Il prototipo viene servito solo dal lanciatore esplicito: lo Studio normale
 risponde 404 a `/pilot`. L'avvio carica il catalogo e le versioni dal normale
 bootstrap locale; `CoreClient` verifica il Worker e la versione del motore.
 Input non valido o fallimento del calcolo lasciano visibile l'ultimo disegno
-valido. Usare un valore maggiore di 100 e minore di 700 mm. La prova non è una
-misurazione di parità con BikeCAD Pro.
+valido. Usare un valore maggiore di 100 e minore di 700 mm.
 
 ## Avvio riproducibile
 
@@ -109,8 +108,7 @@ una coda stabile. Studio espone molti più controlli del pilot (in questa prova
 678 input contro uno), quindi non si può attribuire la differenza al solo
 framework. Questo confronto non giustifica da solo una migrazione: restano
 memoria complessiva, uso prolungato, accessibilità con tecnologie assistive,
-manutenzione e flussi equivalenti da verificare. Non è una misura di parità
-con BikeCAD Pro.
+manutenzione e flussi equivalenti da verificare.
 
 ## Due controlli minimi equivalenti
 
@@ -193,8 +191,7 @@ riapre il dettaglio e porta il focus al messaggio o al campo da correggere.
 Questo è un esperimento isolato, non un pannello migrato: non apre o salva il
 progetto della sessione Studio, non offre il manicotto inferiore, la cronologia
 Studio, le altre lingue o il recupero completo da interruzione del Worker. Il
-progetto di Studio e MCP non sono modificati. Non è una prova di parità con
-BikeCAD Pro né una base sufficiente per una decisione di migrazione.
+progetto di Studio e MCP non sono modificati.
 
 A server pilota avviato, confrontare con il vero dialogo Studio sulla stessa
 configurazione iniziale:
@@ -555,8 +552,7 @@ operazioni (manicotto superiore, errore, applica, annulla, poi altri nove
 cicli) girano nello stesso Studio con e senza l'opzione, in coppie alternate,
 con un processo Chrome nuovo per campione, `ForceEagerMeasureMemory`,
 server `--memory-isolation` e Chrome headless; documenti e SVG sono
-confrontati in ogni coppia. Non usa desktop, VoiceOver, BikeCAD né byte
-trasferiti (Resource Timing non è memoria).
+confrontati in ogni coppia. Resource Timing misura il trasferimento. La memoria viene stimata separatamente.
 
 ```sh
 BIKECRAFT_PILOT_URL=http://127.0.0.1:8777 BIKECRAFT_BROWSER_CHANNEL=chrome \

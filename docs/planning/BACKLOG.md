@@ -1,8 +1,8 @@
 # Backlog BikeCraft
 
-Stato aggiornato al 6 novembre 2026. Geometria e vincoli, import CSV, ruote, forcella/cockpit, sella/reggisella, trasmissione, distinta/masse e Studio sono implementati nei rispettivi perimetri documentati. Il backend include job persistenti, revisioni native con identità verificate ed export SolidCraft/STEP. La copertura complessiva resta parziale: ogni riga sotto conserva i criteri mancanti, e il [parity report](../specs/bikecad-parity-report.md) distingue capacità BikeCraft da confronti numerici realmente eseguiti con BikeCAD. Il caso Albarda è una regressione, non l’unico progetto supportato.
+Stato aggiornato al 6 novembre 2026. Geometria e vincoli, import CSV, ruote, forcella/cockpit, sella/reggisella, trasmissione, distinta/masse e Studio sono implementati nei rispettivi perimetri documentati. Il backend include job persistenti, revisioni native con identità verificate ed export SolidCraft/STEP.
 
-La [roadmap di copertura di BikeCAD Pro](../specs/bikecad-pro-roadmap.md) raggruppa le issue per consegna di prodotto e definisce le prove di uscita. Il [piano per i componenti 2D/3D](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi.
+Il [piano per i componenti 2D/3D](../specs/README.md) dettaglia il percorso dalla prima coppia di ruote parametriche alla libreria di assiemi.
 
 ## Sequenza
 
@@ -18,7 +18,7 @@ Le priorità sono scelte BikeCraft. Le 73 voci qui sotto sono raggruppamenti fun
 | [BC-001 — Convenzioni geometriche e CI riproducibile](https://github.com/SebastianMalara/BikeCraft/issues/1) | P0 | — | Integrata (#23) |
 | [BC-002 — Datum e posizionamento orientato dei componenti](https://github.com/SebastianMalara/BikeCraft/issues/2) | P0 | BC-001 | Integrata (#23) |
 | [BC-003 — Tubazioni reali: butting, curve e sezioni](https://github.com/SebastianMalara/BikeCraft/issues/3) | P0 | BC-001 | Validazione analitica dei tre tubi principali planari, manicotti e ponticelli nei casi documentati. Validità generale dei loft CAD e percorsi fuori piano ancora aperti. |
-| [BC-004 — Import BikeCAD e specifiche versionate](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
+| [BC-004 — CSV import and versioned specifications](https://github.com/SebastianMalara/BikeCraft/issues/4) | P0 | BC-001 | Integrata, issue chiusa |
 | [BC-005 — Build SolidCraft affidabili e artefatti riproducibili](https://github.com/SebastianMalara/BikeCraft/issues/5) | P0 | BC-001 | Implementata: job, revisioni isolate, identità native ed export verificati |
 | [BC-006 — Catalogo curato e import di asset autorizzati](https://github.com/SebastianMalara/BikeCraft/issues/6) | P0 | BC-001, BC-002 | Consegna tecnica chiusa. Copertura di altre famiglie e asset commerciali nel [follow-up #114](https://github.com/SebastianMalara/BikeCraft/issues/114). |
 | [BC-007 — Forcella, headset e cockpit del caso Albarda](https://github.com/SebastianMalara/BikeCraft/issues/7) | P1 | BC-002, BC-006 | Primo assieme generico implementato, copertura parziale |
@@ -57,7 +57,7 @@ L’inglese ha la priorità P0 e introduce l’infrastruttura comune. Le lingue 
 
 ## Percorso architetturale Rust / WebAssembly
 
-Direzione approvata il 6 novembre 2026; le attività seguenti avanzano per incrementi verificati. La [specifica bikecraft-core](../specs/bikecraft-core.md) definisce un nucleo condiviso per Studio, CLI e MCP, con SolidCraft come backend CAD. Proa è escluso. Queste attività accompagnano le tappe funzionali senza sostituirle o dichiarare nuova copertura.
+Direzione approvata il 6 novembre 2026; le attività seguenti avanzano per incrementi verificati. La [specifica bikecraft-core](../specs/bikecraft-core.md) definisce un nucleo condiviso per Studio, CLI e MCP, con SolidCraft come backend CAD. Queste attività accompagnano le tappe funzionali senza sostituirle o dichiarare nuova copertura.
 
 | Issue | Dipendenze | Stato |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ Il passaggio al nuovo motore richiede parità, compatibilità dei JSON, prove CA
 
 [Issue e criteri di accettazione](https://github.com/SebastianMalara/BikeCraft/issues/3)
 
-### BC-004 — Import BikeCAD e specifiche versionate (P0)
+### BC-004 — CSV import and versioned specifications (P0)
 
 - CSV singolo e multi-modello; input e quote derivate
 - Mapping salvabili, unità, campi mancanti e conflitti
@@ -257,4 +257,4 @@ Il passaggio al nuovo motore richiede parità, compatibilità dei JSON, prove CA
 
 ## Copertura e fonti
 
-Vedere [analisi BikeCAD](../research/BIKECAD.md) e [inventario delle 271 voci FAQ](../research/bikecad-inventory.json). La fonte di verità del backlog strutturato è [backlog.json](backlog.json); lo stato operativo aggiornato resta su GitHub.
+La fonte di verità del backlog strutturato è [backlog.json](backlog.json); lo stato operativo aggiornato resta su GitHub.

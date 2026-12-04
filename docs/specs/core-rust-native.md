@@ -33,7 +33,7 @@ Richiesta minima, da salvare su una riga in `requests.jsonl`:
 | Transazioni | `project.geometry` | Quattro modalità anteriori, due carro e due BB, blocchi diretti/indiretti/globali, modifiche atomiche di telaio, ruote e avantreno. |
 | Assieme | `assembly.solve`, `assembly.front_end` | Pneumatici/cerchi/mozzi, contatti a terra, forcella, headset, distanziali, attacco, manubri flat/drop. |
 | Pose e tubi | `component.place`, `tube.cut` | Rotazioni proprie, offset e facce opposte, profili tagliati/invertiti, volume analitico, metadati dello stock. |
-| Host | `import.csv` rimane Python | Il documento normalizzato entra nel solver Rust; prova sull'export numerico reale BikeCAD Pro 20.1. |
+| Host | `import.csv` rimane Python | Il documento normalizzato entra nel solver Rust; prova su un export numerico verticale. |
 
 Il modello risolto conserva chiavi dei punti, nomi dei tubi/datum, `wheel.front`/`wheel.rear` e ID delle primitive dell'avantreno. Profili, centerline e parametri sono dati geometrici indipendenti da renderer e mesh. Gli ingombri generici e gli accoppiamenti non verificati mantengono le avvertenze del riferimento. Non vengono aggiunte famiglie commerciali o verifiche costruttive.
 

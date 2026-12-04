@@ -1,6 +1,6 @@
 # Job di generazione SolidCraft
 
-I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft e **non aggiunge parità funzionale BikeCAD**. Gli [aggiornamenti di revisione](cad-revision-updates.md) estendono il percorso a copie verificate dei modelli nativi, con evidenza delle identità conservate o sostituite.
+I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft. Gli [aggiornamenti di revisione](cad-revision-updates.md) estendono il percorso a copie verificate dei modelli nativi, con evidenza delle identità conservate o sostituite.
 
 ## Identità e ciclo di vita
 

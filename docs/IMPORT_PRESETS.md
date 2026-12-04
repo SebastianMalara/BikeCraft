@@ -2,11 +2,11 @@
 
 Un preset è un JSON versionato che collega le intestazioni CSV ai campi di FrameSpec. Ogni colonna ha un’unità esplicita: `mm`, `cm`, `m`, `in` per lunghezze; `deg` o `rad` per angoli. Il risultato è sempre un documento v1 in millimetri e gradi.
 
-L’esempio [geometry-table-v1.json](../examples/import-presets/geometry-table-v1.json) corrisponde alle fixture **sintetiche** del repository. Non è un preset ufficiale o già verificato su un export BikeCAD reale.
+L’esempio [geometry-table-v1.json](../examples/import-presets/geometry-table-v1.json) corrisponde alle fixture **sintetiche** del repository.
 
 ## Convenzioni e numeri
 
-Il preset richiede `seat_angle_reference=bb_to_seat_top_chord`. BikeCAD può mostrare l’angolo del tratto superiore del piantone: quella colonna non va associata alla corda BB–sommità senza un’altra quota o una conversione geometrica documentata. Il preset rifiuta una convenzione non supportata.
+Il preset richiede `seat_angle_reference=bb_to_seat_top_chord`. Una colonna che indica l’angolo del tratto superiore del piantone non va associata alla corda BB–sommità senza un’altra quota o una conversione geometrica documentata. Il preset rifiuta una convenzione non supportata.
 
 `delimiter` può essere virgola, punto e virgola o tab; `decimal_mark` punto oppure virgola. Sono accettati segno e notazione scientifica; non suffissi di unità o separatori delle migliaia. Nessun formato viene indovinato. Numeri non finiti, celle mancanti, unità dimensionalmente errate e più colonne assegnate allo stesso campo sono rifiutati.
 

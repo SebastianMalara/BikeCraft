@@ -45,11 +45,11 @@ def native_witness_engine(monkeypatch, native):
     monkeypatch.setattr(witnesses, 'execute', native)
 
 
-def test_real_bikecad_csv_import_reference_values(native):
+def test_real_vertical_csv_import_reference_values(native):
     # CSV parsing is intentionally outside the pure core. Its normalized result
     # enters Rust for solving, retaining imported evidence and units.
-    csv_text = (witnesses.FIXTURES/'bikecad_numeric.csv').read_text()
-    payload = {'csv_text':csv_text, 'preset':witnesses.fixture('bikecad_preset'), 'rows':[0]}
+    csv_text = (witnesses.FIXTURES/'vertical_geometry.csv').read_text()
+    payload = {'csv_text':csv_text, 'preset':witnesses.fixture('vertical_geometry_preset'), 'rows':[0]}
     request = witnesses.request('import.csv', payload)
     host_result = python_execute(request)
     assert host_result['ok']
