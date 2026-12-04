@@ -98,6 +98,25 @@ class InternalDriveFit(StrictModel):
     gearbox_mount: list[Name] | None = None
     single_sprocket_pair: bool | None = None
     minimum_primary_ratio: float | None = Field(default=None, gt=0)
+    driver_interface: Name | None = None
+    compatible_cassette_drivers: list[Name] | None = None
+    brake_compatibility: Literal['disc_only', 'disc_or_rim'] | None = None
+    min_chainring_teeth: Annotated[int, Field(ge=1, le=255)] | None = None
+    max_cassette_teeth: Annotated[int, Field(ge=1, le=255)] | None = None
+    max_cassette_teeth_ebike: Annotated[int, Field(ge=1, le=255)] | None = None
+    max_rear_sprocket_teeth: Annotated[int, Field(ge=1, le=255)] | None = None
+    ebike_supported: bool | None = None
+    max_motor_torque_nm: Annotated[float, Field(gt=0)] | None = None
+    bb_shell_standard: list[Name] | None = None
+    bb_shell_width_mm: tuple[float, float] | None = None
+    bb_shell_id_mm: tuple[float, float] | None = None
+    bb_shell_id_limit_mm: Annotated[float, Field(gt=0)] | None = None
+    bb_chamfer_od_mm: tuple[float, float] | None = None
+    bb_chamfer_od_limit_mm: Annotated[float, Field(gt=0)] | None = None
+    bb_mount_modes: list[Name] | None = None
+    chainring_bcd_mm: Annotated[float, Field(gt=0)] | None = None
+    chainring_teeth: Annotated[int, Field(ge=8, le=255)] | None = None
+    max_chainrings: Annotated[int, Field(ge=1, le=3)] | None = None
 
 
 class DrivetrainComponent(StrictModel):
@@ -128,6 +147,15 @@ class DrivetrainComponent(StrictModel):
     smallest_cog_max_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
     guide_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
     tension_teeth: Annotated[int, Field(ge=0, le=255)] | None = None
+    product_line: Name | None = None
+    tracking_profile: Literal['center_track', 'side_track'] | None = None
+    teeth: Annotated[int, Field(ge=8, le=1000)] | None = None
+    belt_pitch_mm: Annotated[float, Field(gt=0)] | None = None
+    belt_teeth_options: list[Annotated[int, Field(ge=8, le=1000)]] | None = None
+    min_rear_sprocket_teeth: Annotated[int, Field(ge=8, le=100)] | None = None
+    max_motor_torque_nm: Annotated[float, Field(gt=0)] | None = None
+    cassette_drivers: list[Name] | None = None
+    cassette_teeth: list[Annotated[int, Field(ge=8, le=100)]] | None = None
 
     @model_validator(mode='after')
     def ratio_count(self):
@@ -138,7 +166,7 @@ class DrivetrainComponent(StrictModel):
 
 class Component(StrictModel):
     id: Name
-    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive', 'front_derailleur', 'rear_derailleur']
+    kind: Literal['frame', 'fork', 'handlebar', 'headset', 'yoke', 'dropout', 'brake_lever', 'brake_rotor', 'rim_brake_caliper', 'disc_brake_caliper', 'hub', 'crankset', 'bb_shell', 'stem', 'seatpost', 'cassette', 'internal_drive', 'front_derailleur', 'rear_derailleur', 'belt', 'belt_sprocket']
     brand: Name
     name: Name
     model: Name | None = None

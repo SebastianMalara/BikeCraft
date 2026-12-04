@@ -80,6 +80,8 @@ struct CatalogSelection {
     #[serde(skip_serializing_if = "Option::is_none")]
     internal_drive: Option<InternalDrive>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    cassette_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     front_derailleur_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rear_derailleur_id: Option<String>,
@@ -210,14 +212,57 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                 }
             }
         } else if key == "sizing" {
-            if let Some(pitch) = v
-                .as_object_mut()
-                .and_then(|data| data.get_mut("belt_pitch_mm"))
-            {
-                if pitch.is_boolean() {
-                    return Err(CoreError::validation("Belt pitch must be numeric"));
+            if let Some(data) = v.as_object_mut() {
+                if let Some(pitch) = data.get_mut("belt_pitch_mm") {
+                    if pitch.is_boolean() {
+                        return Err(CoreError::validation("Belt pitch must be numeric"));
+                    }
+                    coerce_number(pitch);
                 }
-                coerce_number(pitch);
+                if let Some(gates) = data.get_mut("gates").and_then(Value::as_object_mut) {
+                    for name in [
+                        "adjustment_shorter_mm",
+                        "adjustment_longer_mm",
+                        "motor_torque_nm",
+                    ] {
+                        if let Some(val) = gates.get_mut(name) {
+                            if val.is_boolean() {
+                                return Err(CoreError::validation(
+                                    "Gates belt numeric parameters must not be boolean",
+                                ));
+                            }
+                            if !val.is_null() {
+                                coerce_number(val);
+                            }
+                        }
+                    }
+                }
+            }
+        } else if key == "catalog" {
+            if let Some(fit) = v
+                .as_object_mut()
+                .and_then(|cat| cat.get_mut("frame_fit"))
+                .and_then(Value::as_object_mut)
+            {
+                for name in [
+                    "rear_axle_diameter_mm",
+                    "bb_shell_chamfer_od_mm",
+                    "motor_torque_nm",
+                    "bb_shell_id_mm",
+                    "chainring_bcd_mm",
+                    "installed_chainline_mm",
+                ] {
+                    if let Some(val) = fit.get_mut(name) {
+                        if val.is_boolean() {
+                            return Err(CoreError::validation(
+                                "Frame fit numeric dimensions must not be boolean",
+                            ));
+                        }
+                        if !val.is_null() {
+                            coerce_number(val);
+                        }
+                    }
+                }
             }
         } else if key == "pedal_fit" {
             pedal_fit::PedalFit::coerce(v)?;
@@ -300,6 +345,41 @@ impl Drivetrain {
         if let Some(fit) = &self.pedal_fit {
             fit.validate()?;
         }
+        if let Some(fit) = self.catalog.as_ref().and_then(|c| c.frame_fit.as_ref()) {
+            if fit
+                .rear_axle_diameter_mm
+                .is_some_and(|d| !d.is_finite() || d <= 0.)
+            {
+                return Err(CoreError::validation("Rear axle diameter must be positive"));
+            }
+            if fit
+                .motor_torque_nm
+                .is_some_and(|d| !d.is_finite() || d <= 0.)
+            {
+                return Err(CoreError::validation("Motor torque must be positive"));
+            }
+            if [
+                fit.bb_shell_id_mm,
+                fit.chainring_bcd_mm,
+                fit.installed_chainline_mm,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|d| !d.is_finite() || d <= 0.)
+            {
+                return Err(CoreError::validation(
+                    "Bottom bracket fit dimensions must be positive",
+                ));
+            }
+            if fit
+                .bb_shell_chamfer_od_mm
+                .is_some_and(|d| !d.is_finite() || !(20. ..=80.).contains(&d))
+            {
+                return Err(CoreError::validation(
+                    "BB shell chamfer OD is out of bounds",
+                ));
+            }
+        }
         let exclusive = [
             (self.crank_length_mm, 50., 260.),
             (self.q_factor_mm, 40., 300.),
@@ -376,11 +456,530 @@ pub(crate) fn open_loop_length(distance: f64, r1: f64, r2: f64) -> f64 {
         + 2. * diff * (diff / distance).asin()
 }
 
+pub(crate) struct DriveFitContext {
+    pub(crate) rear_hub_old_mm: Option<f64>,
+    pub(crate) rear_axle_diameter_mm: Option<f64>,
+    pub(crate) rear_brake_kind: Option<&'static str>,
+    pub(crate) rear_brake_mount: Option<&'static str>,
+}
+
+fn str_list(value: &Value) -> Vec<&str> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect()
+}
+
+fn check_entry(status: &str, reason: impl Into<String>) -> Value {
+    json!({"status": status, "reason": reason.into()})
+}
+
+fn summarize_checks(checks: &serde_json::Map<String, Value>) -> &'static str {
+    if checks.is_empty() {
+        return "unknown";
+    }
+    if checks.values().any(|v| v["status"] == "incompatible") {
+        "incompatible"
+    } else if checks.values().any(|v| v["status"] == "unknown") {
+        "unknown"
+    } else {
+        "compatible"
+    }
+}
+
+fn evaluate_hub_fit(
+    s: &Drivetrain,
+    record: &Value,
+    cassette_record: Option<&Value>,
+    frame_fit: Option<&drivetrain_catalog::FrameFit>,
+    ctx: Option<&DriveFitContext>,
+) -> serde_json::Map<String, Value> {
+    let mut checks = serde_json::Map::new();
+    let fit = &record["drivetrain"]["fit"];
+    let dims = &record["dimensions_mm"];
+
+    // 1. Rear O.L.D.
+    if let Some(req_old) = dims["hub_spacing"].as_f64() {
+        match ctx.and_then(|c| c.rear_hub_old_mm) {
+            Some(obs) if (obs - req_old).abs() <= 1e-6 => {
+                checks.insert(
+                    "rear_old".into(),
+                    check_entry(
+                        "compatible",
+                        format!("Rear hub O.L.D. {obs:.1} mm matches {req_old:.1} mm."),
+                    ),
+                );
+            }
+            Some(obs) => {
+                checks.insert(
+                    "rear_old".into(),
+                    check_entry(
+                        "incompatible",
+                        format!(
+                            "Rear hub O.L.D. {obs:.1} mm does not match required {req_old:.1} mm."
+                        ),
+                    ),
+                );
+            }
+            None => {
+                checks.insert(
+                    "rear_old".into(),
+                    check_entry(
+                        "unknown",
+                        format!("Rear hub O.L.D. not specified; hub requires {req_old:.1} mm."),
+                    ),
+                );
+            }
+        }
+    }
+
+    // 2. Axle and dropout interface
+    let req_axle = dims["axle_diameter"].as_f64();
+    let req_dropouts = str_list(&fit["rear_dropout"]);
+    let req_axles = str_list(&fit["rear_axle"]);
+    if req_axle.is_some() || !req_dropouts.is_empty() || !req_axles.is_empty() {
+        let frame_axle = frame_fit.and_then(|f| f.rear_axle_diameter_mm);
+        let wheel_axle = ctx.and_then(|c| c.rear_axle_diameter_mm);
+        let obs_axle = frame_axle.or(wheel_axle);
+        let obs_dropout = frame_fit.and_then(|f| f.rear_dropout.as_deref());
+        let obs_rear_axle = frame_fit.and_then(|f| f.rear_axle.as_deref());
+        if frame_axle
+            .zip(wheel_axle)
+            .is_some_and(|(frame, wheel)| (frame - wheel).abs() > 1e-6)
+        {
+            checks.insert(
+                "axle_interface".into(),
+                check_entry(
+                    "incompatible",
+                    "Declared frame and modeled rear wheel axle diameters disagree.",
+                ),
+            );
+        } else if let (Some(req), Some(obs)) = (req_axle, obs_axle) {
+            if (obs - req).abs() > 1e-6 {
+                checks.insert(
+                    "axle_interface".into(),
+                    check_entry(
+                        "incompatible",
+                        format!(
+                            "Rear axle diameter {obs:.1} mm does not match required {req:.1} mm."
+                        ),
+                    ),
+                );
+            }
+        }
+        if !checks.contains_key("axle_interface") {
+            if !req_dropouts.is_empty() && obs_dropout.is_some_and(|d| !req_dropouts.contains(&d)) {
+                let d = obs_dropout.unwrap();
+                checks.insert(
+                    "axle_interface".into(),
+                    check_entry(
+                        "incompatible",
+                        format!(
+                            "Rear dropout '{d}' is incompatible; requires {}.",
+                            req_dropouts.join(", ")
+                        ),
+                    ),
+                );
+            } else if !req_axles.is_empty()
+                && obs_rear_axle.is_some_and(|a| !req_axles.contains(&a))
+            {
+                let a = obs_rear_axle.unwrap();
+                checks.insert(
+                    "axle_interface".into(),
+                    check_entry(
+                        "incompatible",
+                        format!(
+                            "Rear axle '{a}' is incompatible; requires {}.",
+                            req_axles.join(", ")
+                        ),
+                    ),
+                );
+            } else if (req_axle.is_none() || obs_axle.is_some())
+                && (req_dropouts.is_empty() || obs_dropout.is_some())
+                && (req_axles.is_empty() || obs_rear_axle.is_some())
+            {
+                checks.insert(
+                    "axle_interface".into(),
+                    check_entry(
+                        "compatible",
+                        "Rear dropout and axle interface match hub requirements.",
+                    ),
+                );
+            } else {
+                checks.insert(
+                    "axle_interface".into(),
+                    check_entry(
+                        "unknown",
+                        "Rear dropout or axle retention standard is not specified in frame_fit.",
+                    ),
+                );
+            }
+        }
+    }
+
+    // 3. Cassette / sprocket driver pairing
+    let single_sprocket = fit["single_sprocket_pair"].as_bool() == Some(true);
+    let hub_driver = fit["driver_interface"].as_str().unwrap_or("hub driver");
+    let compat_drivers = str_list(&fit["compatible_cassette_drivers"]);
+    if single_sprocket {
+        if let Some(cass) = cassette_record {
+            let cid = cass["id"].as_str().unwrap_or("");
+            checks.insert(
+                "cassette_pairing".into(),
+                check_entry(
+                    "incompatible",
+                    format!("{hub_driver} accepts a single sprocket only; cassette {cid} is incompatible."),
+                ),
+            );
+        } else if s.cassette.len() > 1 {
+            checks.insert(
+                "cassette_pairing".into(),
+                check_entry(
+                    "incompatible",
+                    format!("{hub_driver} accepts a single rear sprocket only, not a {}-speed cassette.", s.cassette.len()),
+                ),
+            );
+        } else {
+            let status = match frame_fit.and_then(|f| f.rear_sprocket_interface.as_deref()) {
+                Some("9_spline") => "compatible",
+                Some(_) => "incompatible",
+                None => "unknown",
+            };
+            checks.insert(
+                "cassette_pairing".into(),
+                check_entry(
+                    status,
+                    "A single rear sprocket must have the 9-spline interface.",
+                ),
+            );
+        }
+    } else if !compat_drivers.is_empty() {
+        match cassette_record {
+            None => {
+                checks.insert(
+                    "cassette_pairing".into(),
+                    check_entry(
+                        "unknown",
+                        format!(
+                            "No catalog cassette selected; verify compatibility with {hub_driver}."
+                        ),
+                    ),
+                );
+            }
+            Some(cass) => {
+                let cid = cass["id"].as_str().unwrap_or("");
+                let cass_drivers = str_list(&cass["drivetrain"]["cassette_drivers"]);
+                if cass_drivers.is_empty() {
+                    checks.insert(
+                        "cassette_pairing".into(),
+                        check_entry(
+                            "incompatible",
+                            format!("Cassette {cid} does not support {hub_driver}."),
+                        ),
+                    );
+                } else if compat_drivers.iter().any(|d| cass_drivers.contains(d)) {
+                    let mut modeled: Vec<_> =
+                        s.cassette.iter().map(|c| u64::from(c.teeth)).collect();
+                    let mut published: Vec<_> = cass["drivetrain"]["cassette_teeth"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_u64)
+                        .collect();
+                    modeled.sort_unstable();
+                    published.sort_unstable();
+                    let check = if modeled == published {
+                        check_entry(
+                            "compatible",
+                            format!("Cassette {cid} matches {hub_driver}."),
+                        )
+                    } else {
+                        check_entry(
+                            "incompatible",
+                            "Modeled teeth differ from the selected catalog cassette.",
+                        )
+                    };
+                    checks.insert("cassette_pairing".into(), check);
+                } else {
+                    checks.insert(
+                        "cassette_pairing".into(),
+                        check_entry(
+                            "incompatible",
+                            format!(
+                                "Cassette {cid} requires {}, incompatible with {hub_driver}.",
+                                cass_drivers.join(" / ")
+                            ),
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
+    // 4. Minimum front chainring teeth
+    if let Some(min_ring_req) = fit["min_chainring_teeth"].as_u64() {
+        let min_ring = s
+            .chainrings
+            .iter()
+            .map(|r| u64::from(r.teeth))
+            .min()
+            .unwrap_or(0);
+        if min_ring < min_ring_req {
+            checks.insert(
+                "front_chainring_min".into(),
+                check_entry(
+                    "incompatible",
+                    format!("Smallest chainring {min_ring}T is below minimum {min_ring_req}T."),
+                ),
+            );
+        } else {
+            checks.insert(
+                "front_chainring_min".into(),
+                check_entry(
+                    "compatible",
+                    format!("Smallest chainring {min_ring}T meets minimum {min_ring_req}T."),
+                ),
+            );
+        }
+    }
+
+    // 5. Rear cog maximum and e-bike suitability
+    let max_cog = s
+        .cassette
+        .iter()
+        .map(|c| u64::from(c.teeth))
+        .max()
+        .unwrap_or(0);
+    let ebike = frame_fit.and_then(|f| f.ebike);
+    let ebike_supported = fit["ebike_supported"].as_bool();
+    if ebike == Some(true) && ebike_supported == Some(false) {
+        checks.insert(
+            "cassette_range_and_ebike".into(),
+            check_entry("incompatible", "Hub is not approved for electric bicycles."),
+        );
+    } else if single_sprocket {
+        if let Some(max_sprocket) = fit["max_rear_sprocket_teeth"].as_u64() {
+            if max_cog > max_sprocket {
+                checks.insert(
+                    "cassette_range_and_ebike".into(),
+                    check_entry(
+                        "incompatible",
+                        format!("Rear sprocket {max_cog}T exceeds maximum {max_sprocket}T."),
+                    ),
+                );
+            } else {
+                checks.insert(
+                    "cassette_range_and_ebike".into(),
+                    check_entry(
+                        "compatible",
+                        format!("Rear sprocket {max_cog}T is within maximum {max_sprocket}T."),
+                    ),
+                );
+            }
+        }
+    } else if let Some(max_cass) = fit["max_cassette_teeth"].as_u64() {
+        let max_ebike = fit["max_cassette_teeth_ebike"].as_u64();
+        if let (Some(true), Some(lim)) = (ebike, max_ebike) {
+            if max_cog > lim {
+                checks.insert(
+                    "cassette_range_and_ebike".into(),
+                    check_entry(
+                        "incompatible",
+                        format!("Largest rear cog {max_cog}T exceeds e-bike limit {lim}T."),
+                    ),
+                );
+            } else {
+                checks.insert(
+                    "cassette_range_and_ebike".into(),
+                    check_entry(
+                        "compatible",
+                        format!("Largest rear cog {max_cog}T is within e-bike limit {lim}T."),
+                    ),
+                );
+            }
+        } else if max_cog > max_cass {
+            checks.insert(
+                "cassette_range_and_ebike".into(),
+                check_entry(
+                    "incompatible",
+                    format!("Largest rear cog {max_cog}T exceeds maximum {max_cass}T."),
+                ),
+            );
+        } else if ebike.is_none() && max_ebike.is_some_and(|lim| max_cog > lim) {
+            let lim = max_ebike.unwrap();
+            checks.insert(
+                "cassette_range_and_ebike".into(),
+                check_entry(
+                    "unknown",
+                    format!("Largest rear cog {max_cog}T fits non-electric limit ({max_cass}T) but exceeds e-bike limit ({lim}T); specify frame_fit.ebike."),
+                ),
+            );
+        } else {
+            checks.insert(
+                "cassette_range_and_ebike".into(),
+                check_entry(
+                    "compatible",
+                    format!("Largest rear cog {max_cog}T is within maximum {max_cass}T."),
+                ),
+            );
+        }
+    }
+
+    if let Some(limit) = fit["max_motor_torque_nm"]
+        .as_f64()
+        .filter(|_| ebike != Some(false))
+    {
+        let status = match frame_fit.and_then(|f| f.motor_torque_nm) {
+            Some(torque) if torque <= limit => "compatible",
+            Some(_) => "incompatible",
+            None => "unknown",
+        };
+        checks.insert(
+            "motor_torque".into(),
+            check_entry(
+                status,
+                format!("Mid-drive motor torque limit is {limit} Nm."),
+            ),
+        );
+    }
+    if ebike == Some(true) && ebike_supported.is_none() {
+        checks.insert(
+            "ebike_application".into(),
+            check_entry(
+                "unknown",
+                "Electric compatibility is unconfirmed for this hub variant.",
+            ),
+        );
+    } else if ebike.is_none() && ebike_supported == Some(false) {
+        checks.insert(
+            "ebike_application".into(),
+            check_entry(
+                "unknown",
+                "Specify whether the frame is for an electric bicycle.",
+            ),
+        );
+    }
+
+    if fit["brake_compatibility"] == "disc_only" {
+        let rear_brake = ctx.and_then(|c| c.rear_brake_kind);
+        let mount = ctx.and_then(|c| c.rear_brake_mount);
+        let requirements = str_list(&fit["rear_torque_reaction"]);
+        let support = frame_fit.and_then(|f| f.rear_torque_reaction.as_deref());
+        let status =
+            if rear_brake == Some("rim") || support.is_some_and(|tr| !requirements.contains(&tr)) {
+                "incompatible"
+            } else if rear_brake == Some("disc") && support.is_some() {
+                match (support, mount) {
+                    (Some("classified_flat_mount"), Some("flat_mount"))
+                    | (Some("classified_post_mount"), Some("post_mount"))
+                    | (Some("classified_its"), _) => "compatible",
+                    _ => "incompatible",
+                }
+            } else {
+                "unknown"
+            };
+        checks.insert("brake_and_torque_support".into(),
+            check_entry(status, "Confirm the rear disc brake and a matching Classified external arm or internal torque support."));
+    }
+
+    checks
+}
+
+fn evaluate_bottom_bracket_fit(
+    spec: &Drivetrain,
+    frame: &FrameSpec,
+    fit: &Value,
+    obs: Option<&drivetrain_catalog::FrameFit>,
+) -> serde_json::Map<String, Value> {
+    let absent = FrameFit::default();
+    let obs = obs.unwrap_or(&absent);
+    let mut checks = serde_json::Map::new();
+    let mut check = |key: &str, status: Option<bool>, reason: &str| {
+        let status = match status {
+            Some(true) => "compatible",
+            Some(false) => "incompatible",
+            None => "unknown",
+        };
+        checks.insert(key.into(), check_entry(status, reason));
+    };
+    check(
+        "shell_standard",
+        obs.bb_shell_standard
+            .as_deref()
+            .map(|v| str_list(&fit["bb_shell_standard"]).contains(&v)),
+        "The drive requires a BSA bottom bracket shell.",
+    );
+    for (key, measured, requirement) in [
+        ("shell_width", Some(frame.bb_width), "bb_shell_width_mm"),
+        ("shell_bore", obs.bb_shell_id_mm, "bb_shell_id_mm"),
+        (
+            "chamfer_diameter",
+            obs.bb_shell_chamfer_od_mm,
+            "bb_chamfer_od_mm",
+        ),
+    ] {
+        if let (Some(low), Some(high)) =
+            (fit[requirement][0].as_f64(), fit[requirement][1].as_f64())
+        {
+            check(
+                key,
+                measured.map(|v| (low..=high).contains(&v)),
+                &format!("Required dimension is {low}–{high} mm."),
+            );
+        }
+    }
+    let modes = str_list(&fit["bb_mount_modes"]);
+    check(
+        "mount_mode",
+        obs.bb_mount_mode.as_deref().map(|v| modes.contains(&v)),
+        "Confirm the selected torque-reaction mount.",
+    );
+    if modes.contains(&"toothed_cone") {
+        check(
+            "torque_reaction",
+            obs.bb_shell_chamfered,
+            "The toothed cone requires a right-side shell chamfer.",
+        );
+    }
+    if modes.contains(&"torque_arm") {
+        check(
+            "torque_reaction",
+            obs.bb_torque_arm_attached,
+            "The torque arm requires an attachment on the frame.",
+        );
+    }
+    if let Some(bcd) = fit["chainring_bcd_mm"].as_f64() {
+        check(
+            "chainring_interface",
+            obs.chainring_bcd_mm.map(|v| (v - bcd).abs() <= 1e-6),
+            "The mounted chainring must match the published spider BCD.",
+        );
+    }
+    if let Some(expected) = fit["chainring_teeth"].as_u64() {
+        check(
+            "chainring_interface",
+            Some(spec.chainrings.len() == 1 && u64::from(spec.chainrings[0].teeth) == expected),
+            &format!("The selected drive has a single integrated {expected}T ring."),
+        );
+    }
+    let chainline = spec.chainrings[spec.selected_chainring].chainline_mm;
+    check(
+        "chainline",
+        obs.installed_chainline_mm
+            .map(|v| (v - chainline).abs() <= 1e-6),
+        "Match the modeled chainline to the fitted drive with its axle, ring and spacers.",
+    );
+    checks
+}
+
 pub(crate) fn resolve(
     s: &Drivetrain,
     geometry: &Value,
     frame: &FrameSpec,
     resources: &Resources,
+    fit_ctx: Option<&DriveFitContext>,
 ) -> CoreResult<Value> {
     s.validate()?;
     let rear = vector(&geometry["points"]["rear_axle"])?;
@@ -461,34 +1060,11 @@ pub(crate) fn resolve(
     let internal_record = internal
         .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
         .transpose()?;
-    let ratios = match internal_record {
-        None => vec![1.],
-        Some(record) => record["drivetrain"]["ratios"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|value| {
-                value
-                    .as_f64()
-                    .filter(|v| v.is_finite() && *v > 0.)
-                    .ok_or_else(|| CoreError::validation("Invalid catalog internal gear ratio"))
-            })
-            .collect::<CoreResult<Vec<_>>>()?,
-    };
-    let gear = internal
-        .and_then(|drive| drive.gear_index)
-        .unwrap_or_default();
-    if internal.and_then(|drive| drive.gear_index).is_some() && gear >= ratios.len() {
-        return Err(CoreError::validation(
-            "Selected internal gear index is out of range",
-        ));
-    }
-    let internal = s
+    let cassette_record = s
         .catalog
         .as_ref()
-        .and_then(|catalog| catalog.internal_drive.as_ref());
-    let internal_record = internal
-        .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
+        .and_then(|catalog| catalog.cassette_id.as_deref())
+        .map(|cid| resources.drivetrain_component(cid, "cassette"))
         .transpose()?;
     let ratios = match internal_record {
         None => vec![1.],
@@ -592,8 +1168,12 @@ pub(crate) fn resolve(
         )
     });
     let mut result = json!({"parameters":s,"datums":{"bb_origin":[0,0,0],"spindle_axis":[0,1,0],"rear_axle":rear,"chainring_centers":rings,"cog_centers":cogs,"pedal_mount_left":mounts[0],"pedal_mount_right":mounts[1]},"primitives":primitives,
-        "metrics":{"selected":selected,"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear)},
+        "metrics":{"selected":selected,"combinations":combinations,"chainring_pitch_radii_mm":s.chainrings.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"cog_pitch_radii_mm":s.cassette.iter().map(|x|pitch_radius(x.teeth)).collect::<Vec<_>>(),"front_chainline_mean_mm":mean(&s.chainrings),"rear_chainline_mean_mm":mean(&s.cassette),"front_chainline_selected_mm":ring.chainline_mm,"rear_chainline_selected_mm":cog.chainline_mm,"chainline_offset_mm":offset,"ideal_loop_length_mm":ideal,"sizing":drive_sizing::resolve(s, frame, rear, resources)},
         "warnings":["Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.","Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.","Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."]});
+    let uses_drive_system_fit = internal_record.is_some_and(|record| {
+        let fit = &record["drivetrain"]["fit"];
+        fit["driver_interface"].is_string() || fit["bb_mount_modes"].is_array()
+    });
     if let Some(catalog) = &s.catalog {
         let limits = |sprockets: &[Sprocket]| {
             let teeth = sprockets.iter().map(|s| s.teeth);
@@ -616,7 +1196,7 @@ pub(crate) fn resolve(
             largest_cog,
             front_chainline_mm,
         };
-        if let Some(record) = internal_record {
+        if let Some(record) = internal_record.filter(|_| !uses_drive_system_fit) {
             result["catalog"]["internal_drive"] = drivetrain_catalog::internal_drive(
                 record,
                 catalog.frame_fit.as_ref().unwrap_or(&Default::default()),
@@ -651,6 +1231,51 @@ pub(crate) fn resolve(
                 );
             }
         }
+    }
+    if let Some(record) = internal_record.filter(|_| uses_drive_system_fit) {
+        let mut entry = json!({
+            "id": record["id"],
+            "gearing_status": if ratios.is_empty() { "unknown" } else { "published" }
+        });
+        if let Some(family) = record["drivetrain"]["family"].as_str() {
+            entry["family"] = json!(family);
+        }
+        if let Some(system_type) = record["drivetrain"]["system_type"].as_str() {
+            entry["system_type"] = json!(system_type);
+        }
+        if !combinations.is_empty() {
+            let mut min_r = f64::INFINITY;
+            let mut max_r = 0.0_f64;
+            for c in &combinations {
+                if let Some(r) = c["ratio"].as_f64() {
+                    min_r = min_r.min(r);
+                    max_r = max_r.max(r);
+                }
+            }
+            if min_r > 0. && min_r.is_finite() {
+                entry["calculated_range_percent"] =
+                    json!(((max_r / min_r) * 10000.).round() / 100.);
+            }
+        }
+        let frame_fit = s.catalog.as_ref().and_then(|cat| cat.frame_fit.as_ref());
+        let fit = &record["drivetrain"]["fit"];
+        let checks = match record["drivetrain"]["system_type"].as_str() {
+            Some("hub") if fit.is_object() => {
+                evaluate_hub_fit(s, record, cassette_record, frame_fit, fit_ctx)
+            }
+            Some("bottom_bracket") if fit["bb_mount_modes"].is_array() => {
+                evaluate_bottom_bracket_fit(s, frame, fit, frame_fit)
+            }
+            _ => Default::default(),
+        };
+        if !checks.is_empty() {
+            entry["status"] = json!(summarize_checks(&checks));
+            entry["checks"] = json!(checks);
+        }
+        result["catalog"]["internal_drive"] = entry;
+    }
+    if let Some(cass) = cassette_record {
+        result["catalog"]["cassette"] = json!({"id": cass["id"]});
     }
     if !bolt_sweeps.is_empty() {
         result["chainring_bolt_sweeps"] = json!(bolt_sweeps);

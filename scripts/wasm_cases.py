@@ -1396,6 +1396,15 @@ def main():
         'chainrings':[{'teeth':40,'chainline_mm':45,'thickness_mm':3}],
         'cassette':[{'teeth':22,'chainline_mm':45,'thickness_mm':2}], 'selected_cog':0,
         'sizing':{'mode':'belt','belt_teeth':[108,110,112]}}})
+    drive_systems = json.loads((ROOT / 'tests/fixtures/drive_systems.json').read_text())
+    for case in drive_systems:
+        payload = {'document': driven, **case['edits']}
+        add(case['name'] + '-select', 'project.geometry', payload)
+        request = {'contract_version': 1, 'operation': 'project.geometry', 'payload': payload}
+        fitted = native_execute(request)
+        if not fitted['ok']:
+            raise ValueError(f"{case['name']}: {fitted['errors']}")
+        add(case['name'] + '-reopen', 'assembly.solve', {'document': fitted['result']['document']})
     add('belt-sizing-offset', 'project.geometry', {'document':belt, 'drivetrain_changes':{
         'cassette':[{'teeth':22,'chainline_mm':46,'thickness_mm':2}]}})
     add('single-chain-sizing', 'assembly.drivetrain', {'document':belt,

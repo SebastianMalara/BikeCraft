@@ -210,6 +210,28 @@ pub(super) struct FrameFit {
     pub gearbox_stock_sprocket: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drive_line: Option<DriveLine>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear_sprocket_interface: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub motor_torque_nm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_shell_standard: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_shell_chamfered: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_shell_chamfer_od_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_shell_id_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chainring_bcd_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed_chainline_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_torque_arm_attached: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bb_mount_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ebike: Option<bool>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]

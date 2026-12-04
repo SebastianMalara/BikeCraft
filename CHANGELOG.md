@@ -9,6 +9,13 @@
 - Internal drives (#171): choose sourced Pinion gearboxes and internal-gear hubs, compute published internal gearing, and compare the selected variant with declared dropout, axle, torque reaction and gearbox mounts.
 - Drivetrain catalog sources (#170, #171): added older Campagnolo and SRAM mechanical groups, Platform 13 variants, historical Shimano and Sturmey-Archer hubs, and SRAM Automatix coaster gearing. The catalog includes published frame-fit dimensions, chainlines, and partial Pinion specifications with their own citations.
 - Drivetrain provenance (#170, #171): additional historical gearing and fit data retain their third-party citations, with localized marks in Studio and assembly exports. Official values take precedence.
+- Classified Powershift (#172): sourced 142 and 148 mm hub variants, cassettes, two-mode gearing and rear interface checks are available through the shared drivetrain catalog. Projects retain hub, cassette and gear selections.
+
+- Schlumpf (#173): sourced Speed, Mountain and High-Speed Drive variants apply both ratios and check bottom bracket, mount and chainring fit.
+
+
+- Gates Carbon Drive (#174): sourced belt and sprocket options feed branded sizing, with mounting, belt opening, beltline, centre distance and tensioning checks. The generic sizing mode stays available.
+
 
 ## 1.4.0
 

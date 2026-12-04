@@ -74,12 +74,13 @@ export function bindDriveSizing(parent, anchor) {
   }
 
   let mounted = false;
+  let branded = false;
   function availability() {
     const belt = mode.value === "belt";
     mode.disabled = !mounted;
     beltDiagram.hidden = !mounted || !belt;
     for (const input of [extra, pitch, counts]) {
-      const active = mounted && (input === extra ? !belt : belt);
+      const active = mounted && (input === extra ? !belt : belt && !branded);
       input.parentElement.hidden = !active;
       input.disabled = !active;
     }
@@ -103,7 +104,24 @@ export function bindDriveSizing(parent, anchor) {
       return;
     }
     const pair = () => text("sizing.pair", {front:result.front_teeth, rear:result.rear_teeth});
-    if (result.status === "not_coplanar") {
+    if (result.candidate_basis === "gates_catalog") {
+      const status = () => text(`sizing.gates.${result.status}`);
+      bindMessage(output, "sizing.gates.summary", () => ({
+        pair:pair(), line:result.gates.product_line, status:status(),
+      }));
+      for (const candidate of result.candidates) {
+        const row = document.createElement("li");
+        const range = candidate.tensioning_range_ok === true ? "verified"
+          : candidate.tensioning_range_ok === false ? "incompatible" : "unknown";
+        bindMessage(row, "sizing.gates.candidate", () => ({
+          part:candidate.part_number, length:number(candidate.length_mm),
+          fit:Number.isFinite(candidate.center_distance_mm)
+            ? text("sizing.fit", {distance:number(candidate.center_distance_mm), range:text(`sizing.gates.${range}`)})
+            : text("sizing.unresolved"),
+        }));
+        fits.append(row);
+      }
+    } else if (result.status === "not_coplanar") {
       bindMessage(output, "sizing.notCoplanar", () => ({pair:pair()}));
     } else if (result.status === "overlapping_sprockets") {
       bindMessage(output, "sizing.overlap", () => ({pair:pair()}));
@@ -130,6 +148,10 @@ export function bindDriveSizing(parent, anchor) {
         fits.append(row);
       }
     }
+    if (result.candidate_basis === "gates_catalog" && result.travel.kind === "fixed") {
+      bindMessage(travel);
+      return;
+    }
     bindMessage(travel, result.travel.kind === "slider" ? "sizing.slider" : "sizing.fixed", () => ({
       current:number(result.center_distance_mm), min:number(result.travel.min_mm),
       max:number(result.travel.max_mm), offset:number(result.chainline_offset_mm),
@@ -140,6 +162,7 @@ export function bindDriveSizing(parent, anchor) {
     sync(drivetrain, result) {
       mounted = Boolean(drivetrain);
       const settings = drivetrain?.sizing ?? defaults;
+      branded = Boolean(settings.gates);
       mode.value = settings.mode;
       extra.value = settings.extra_pairs ?? "";
       pitch.value = settings.belt_pitch_mm;

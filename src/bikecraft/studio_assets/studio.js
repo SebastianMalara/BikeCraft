@@ -4488,7 +4488,7 @@ function render(result, resetInputs, originalDrawing) {
   syncFrontEnd(result.front_end, result.front_hub_fit);
   syncSeating(result.seating, resetInputs);
   syncDrivetrain(result.drivetrain, resetInputs);
-  driveGrid.render(documentState);
+  driveGrid.render(documentState, result.drivetrain?.metrics?.selected);
   syncPlanChainline(result.drivetrain?.metrics, resetInputs);
   driveSizing.sync(documentState.drivetrain, result.drivetrain?.metrics.sizing);
   rearDerailleur.sync(documentState.drivetrain, result.drivetrain?.rear_derailleur);

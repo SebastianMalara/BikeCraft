@@ -1466,7 +1466,7 @@ def catalog_search(query: str = '', kind: str | None = None,
                    dimensions: list[DimensionFilter] | None = None,
                    interface: str | None = None, geometry_status: str | None = None,
                    geometry_quality: str | None = None) -> dict:
-    """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, headset, yoke, dropout, brake_lever, brake_rotor, rim_brake_caliper, disc_brake_caliper, hub, crankset, bb_shell, cassette, internal_drive, front_derailleur, rear_derailleur."""
+    """Find sourced tube/component records. Kinds: tube, frame, fork, handlebar, headset, yoke, dropout, brake_lever, brake_rotor, rim_brake_caliper, disc_brake_caliper, hub, crankset, bb_shell, stem, seatpost, cassette, internal_drive, belt, belt_sprocket, front_derailleur, rear_derailleur."""
     return {'records':search(query,kind,dimensions,interface,geometry_status,geometry_quality),
             'units':load_catalog()['units'], 'compatibility':'not_evaluated'}
 

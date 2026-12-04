@@ -1,0 +1,723 @@
+[
+  {
+    "name": "powershift-0",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 48,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 10,
+            "chainline_mm": 55.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 12,
+            "chainline_mm": 52.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 14,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 16,
+            "chainline_mm": 47.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 18,
+            "chainline_mm": 45.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 20,
+            "chainline_mm": 42.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 22,
+            "chainline_mm": 40.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 25,
+            "chainline_mm": 37.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 28,
+            "chainline_mm": 35.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 32,
+            "chainline_mm": 32.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 36,
+            "chainline_mm": 30.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 40,
+            "chainline_mm": 27.5,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "classified-powershift-hub-142-cd27",
+            "gear_index": 0
+          },
+          "cassette_id": "classified-cassette-12s-10-40",
+          "frame_fit": {
+            "rear_dropout": "closed_thru",
+            "rear_axle": "thru_bolt",
+            "rear_torque_reaction": "classified_flat_mount",
+            "ebike": false
+          }
+        }
+      },
+      "changes": {
+        "rear_old": 142
+      },
+      "wheel_changes": {
+        "rear": {
+          "hub_old_mm": 142,
+          "axle_diameter_mm": 12
+        }
+      },
+      "brake_changes": {
+        "rear": {
+          "kind": "disc",
+          "mount_family": "flat_mount"
+        }
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 1
+    }
+  },
+  {
+    "name": "powershift-1",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 48,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 10,
+            "chainline_mm": 55.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 12,
+            "chainline_mm": 52.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 14,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 16,
+            "chainline_mm": 47.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 18,
+            "chainline_mm": 45.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 20,
+            "chainline_mm": 42.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 22,
+            "chainline_mm": 40.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 25,
+            "chainline_mm": 37.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 28,
+            "chainline_mm": 35.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 32,
+            "chainline_mm": 32.5,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 36,
+            "chainline_mm": 30.0,
+            "thickness_mm": 2
+          },
+          {
+            "teeth": 40,
+            "chainline_mm": 27.5,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "classified-powershift-hub-142-cd27",
+            "gear_index": 1
+          },
+          "cassette_id": "classified-cassette-12s-10-40",
+          "frame_fit": {
+            "rear_dropout": "closed_thru",
+            "rear_axle": "thru_bolt",
+            "rear_torque_reaction": "classified_flat_mount",
+            "ebike": false
+          }
+        }
+      },
+      "changes": {
+        "rear_old": 142
+      },
+      "wheel_changes": {
+        "rear": {
+          "hub_old_mm": 142,
+          "axle_diameter_mm": 12
+        }
+      },
+      "brake_changes": {
+        "rear": {
+          "kind": "disc",
+          "mount_family": "flat_mount"
+        }
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 0.686
+    }
+  },
+  {
+    "name": "schlumpf-speed-drive-130-0",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-speed-drive-130",
+            "gear_index": 0
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "toothed_cone",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": true,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": false
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 1
+    }
+  },
+  {
+    "name": "schlumpf-speed-drive-130-1",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-speed-drive-130",
+            "gear_index": 1
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "toothed_cone",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": true,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": false
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 1.65
+    }
+  },
+  {
+    "name": "schlumpf-mountain-drive-arm-130-0",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-mountain-drive-arm-130",
+            "gear_index": 0
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "torque_arm",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": false,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": true
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 1
+    }
+  },
+  {
+    "name": "schlumpf-mountain-drive-arm-130-1",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-mountain-drive-arm-130",
+            "gear_index": 1
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "torque_arm",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": false,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": true
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 0.4
+    }
+  },
+  {
+    "name": "schlumpf-high-speed-drive-34t-0",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-high-speed-drive-34t",
+            "gear_index": 0
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "toothed_cone",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": true,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": false
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 1
+    }
+  },
+  {
+    "name": "schlumpf-high-speed-drive-34t-1",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 34,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 20,
+            "chainline_mm": 48.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "catalog": {
+          "internal_drive": {
+            "id": "schlumpf-high-speed-drive-34t",
+            "gear_index": 1
+          },
+          "frame_fit": {
+            "bb_shell_standard": "bsa",
+            "bb_mount_mode": "toothed_cone",
+            "bb_shell_id_mm": 33.9,
+            "bb_shell_chamfered": true,
+            "bb_shell_chamfer_od_mm": 39.2,
+            "chainring_bcd_mm": 130,
+            "installed_chainline_mm": 48,
+            "bb_torque_arm_attached": false
+          }
+        }
+      },
+      "changes": {
+        "bb_width": 68
+      }
+    },
+    "expectation": {
+      "status": "compatible",
+      "ratio": 2.5
+    }
+  },
+  {
+    "name": "gates-cdx",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 46,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 22,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "sizing": {
+          "mode": "belt",
+          "gates": {
+            "product_line": "CDX",
+            "belt_part_number": "11M-115T-12CTS BLUE",
+            "front_sprocket_part_number": "CT11465AA",
+            "rear_sprocket_part_number": "CT1122SMN",
+            "front_mount": "5_bolt_130_bcd",
+            "rear_mount": "9_spline",
+            "application": "urban",
+            "frame_opening": "splittable_stay",
+            "tensioner_kind": "eccentric_bb",
+            "adjustment_shorter_mm": 15,
+            "adjustment_longer_mm": 12
+          }
+        }
+      },
+      "changes": {
+        "chainstay": 445
+      }
+    },
+    "expectation": {
+      "status": "verified"
+    }
+  },
+  {
+    "name": "gates-cdx-no-opening",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 46,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 22,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "sizing": {
+          "mode": "belt",
+          "gates": {
+            "product_line": "CDX",
+            "belt_part_number": "11M-115T-12CTS BLUE",
+            "front_sprocket_part_number": "CT11465AA",
+            "rear_sprocket_part_number": "CT1122SMN",
+            "front_mount": "5_bolt_130_bcd",
+            "rear_mount": "9_spline",
+            "application": "urban",
+            "frame_opening": "none",
+            "tensioner_kind": "eccentric_bb",
+            "adjustment_shorter_mm": 15,
+            "adjustment_longer_mm": 12
+          }
+        }
+      },
+      "changes": {
+        "chainstay": 445
+      }
+    },
+    "expectation": {
+      "status": "incompatible"
+    }
+  },
+  {
+    "name": "gates-cdx-missing-travel",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 46,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 22,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "sizing": {
+          "mode": "belt",
+          "gates": {
+            "product_line": "CDX",
+            "belt_part_number": "11M-115T-12CTS BLUE",
+            "front_sprocket_part_number": "CT11465AA",
+            "rear_sprocket_part_number": "CT1122SMN",
+            "front_mount": "5_bolt_130_bcd",
+            "rear_mount": "9_spline",
+            "application": "urban",
+            "frame_opening": "splittable_stay",
+            "tensioner_kind": "eccentric_bb",
+            "adjustment_shorter_mm": null,
+            "adjustment_longer_mm": 12
+          }
+        }
+      },
+      "changes": {
+        "chainstay": 445
+      }
+    },
+    "expectation": {
+      "status": "unknown"
+    }
+  },
+  {
+    "name": "gates-cdn",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 46,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 22,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "sizing": {
+          "mode": "belt",
+          "gates": {
+            "product_line": "CDN",
+            "belt_part_number": "11M-115T-12CT CDN BLACK",
+            "front_sprocket_part_number": "CT11465CN",
+            "rear_sprocket_part_number": "NA1122XUSE",
+            "front_mount": "5_bolt_130_bcd",
+            "rear_mount": "shimano_surefit_3_lobe",
+            "application": "urban",
+            "frame_opening": "splittable_stay",
+            "tensioner_kind": "eccentric_bb",
+            "adjustment_shorter_mm": 15,
+            "adjustment_longer_mm": 12
+          }
+        }
+      },
+      "changes": {
+        "chainstay": 445
+      }
+    },
+    "expectation": {
+      "status": "verified"
+    }
+  },
+  {
+    "name": "gates-cdc",
+    "edits": {
+      "drivetrain_changes": {
+        "chainrings": [
+          {
+            "teeth": 46,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 22,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 0,
+        "sizing": {
+          "mode": "belt",
+          "gates": {
+            "product_line": "CDC",
+            "belt_part_number": "11M-115T-12CT CDC BLACK",
+            "front_sprocket_part_number": "CF11465AT-D",
+            "rear_sprocket_part_number": "CT1122SVN",
+            "front_mount": "5_bolt_130_bcd",
+            "rear_mount": "9_spline",
+            "application": "urban",
+            "frame_opening": "splittable_stay",
+            "tensioner_kind": "eccentric_bb",
+            "adjustment_shorter_mm": 15,
+            "adjustment_longer_mm": 12
+          }
+        }
+      },
+      "changes": {
+        "chainstay": 445
+      }
+    },
+    "expectation": {
+      "status": "verified"
+    }
+  }
+]
