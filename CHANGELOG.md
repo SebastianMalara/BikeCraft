@@ -4,6 +4,8 @@
 
 - Studio on phones and tablets (#169): a localized portrait prompt keeps the open project and returns to the current controls when the device rotates to landscape.
 
+- Drawing settings (#176): the side-view dimension choices have readable names and abbreviations, grouped by fit, frame and front end.
+
 ## 1.4.0
 
 - Geometry entry (#151): Primary dimensions takes reach, stack and the other driving dimensions on the ground or on the frame reference, shows both side by side, and lists previously entered targets that an edit moves, with the signed drift, Undo and a way back to the field. Field names state their reference.

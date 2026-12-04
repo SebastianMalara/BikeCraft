@@ -83,7 +83,7 @@ let workspace, workspaceModule, accountName, activeArchive;
 
 const drawing = $("#drawing");
 const standardDimensions = bindStandardDimensions(drawing, $("#drawing-standard-dimensions"),
-  $("#drawing-standard-details"), $("#drawing-standard-list"));
+  $("#open-drawing-settings"), $("#drawing-settings"));
 const centerlines = $("#drawing-centerlines");
 const centerlinePreference = "bikecraft.drawing.centerlines";
 try { centerlines.checked = localStorage.getItem(centerlinePreference) !== "off"; } catch {}

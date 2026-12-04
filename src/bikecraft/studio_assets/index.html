@@ -658,10 +658,7 @@
                 <label><input id="drawing-centerlines" type="checkbox" checked> <span data-l10n="drawing.centerlines">Mezzerie dei tubi</span></label>
                 <div id="drawing-standard-options">
                   <label><input id="drawing-standard-dimensions" type="checkbox" checked> <span data-l10n="drawing.standardDimensions">Quote standard</span></label>
-                  <details id="drawing-standard-details" class="advanced-controls">
-                    <summary data-l10n="drawing.standardDimensions.choose">Scegli le quote</summary>
-                    <div id="drawing-standard-list"></div>
-                  </details>
+                  <button id="open-drawing-settings" type="button" aria-haspopup="dialog" data-l10n="drawing.settings">Impostazioni disegno</button>
                 </div>
                 <p id="drawing-parts-overlay-hint" hidden data-l10n="drawing.partsOverlay">Per sella e trasmissione, attiva «Mostra sella e trasmissione in pianta» nel pannello del carro.</p>
                 <label id="drawing-parts-separate-row" hidden>
@@ -2613,6 +2610,23 @@
     </div>
   </dialog>
 
+  <dialog id="drawing-settings" aria-labelledby="drawing-settings-title">
+    <h2 id="drawing-settings-title" tabindex="-1" autofocus data-l10n="drawing.settings">Impostazioni disegno</h2>
+    <div id="drawing-standard-list">
+      <fieldset data-dimension-group="fit">
+        <legend data-l10n="drawing.settings.fit">Posizione</legend>
+      </fieldset>
+      <fieldset data-dimension-group="frame">
+        <legend data-l10n="drawing.settings.frame">Telaio</legend>
+      </fieldset>
+      <fieldset data-dimension-group="frontEnd">
+        <legend data-l10n="drawing.settings.frontEnd">Avantreno</legend>
+      </fieldset>
+    </div>
+    <form method="dialog" class="actions">
+      <button type="submit" data-l10n="common.close">Chiudi</button>
+    </form>
+  </dialog>
   <dialog id="drawing-export-dialog" aria-labelledby="drawing-export-title" aria-describedby="drawing-export-help">
     <h2 id="drawing-export-title" data-l10n="drawing.export">Esporta disegno</h2>
     <p id="drawing-export-help"><span data-l10n="export.help">Salva la vista attiva.</span> <span data-l10n="export.sheetLead">Per un foglio con scala e cartiglio della stessa vista, apri</span> <button id="export-open-sheet" class="inline-link" type="button" aria-haspopup="dialog" data-l10n="drawing.sheet">Tavola in scala</button></p>
