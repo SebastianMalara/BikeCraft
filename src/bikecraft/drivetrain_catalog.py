@@ -1,6 +1,25 @@
 """Evaluate published drivetrain fit requirements independently of study envelopes."""
 
 
+UNOFFICIAL_VALUE_LABELS = {
+    'it': 'Valore non ufficiale',
+    'en': 'Unofficial value',
+    'de': 'Inoffizieller Wert',
+    'es': 'Valor no oficial',
+    'fr': 'Valeur non officielle',
+    'pt': 'Valor não oficial',
+}
+
+
+def export_evidence(catalog, language):
+    """Flatten resolved evidence for the human-readable assembly artifacts."""
+    label = UNOFFICIAL_VALUE_LABELS[language]
+    return [dict(component_id=row['id'], component_name=row['name'], field=field,
+                 provenance='third_party', label=label, **evidence)
+            for row in catalog.values()
+            for field, evidence in row.get('unofficial_values', {}).items()]
+
+
 def check(ok):
     status, reason = {
         True: ('compatible', 'matches_published_requirement'),
@@ -25,7 +44,10 @@ def report(record, checks):
     statuses = {value['status'] for value in checks.values()}
     status = ('incompatible' if 'incompatible' in statuses else
               'compatible' if statuses == {'compatible'} else 'unknown')
-    return {'id': record['id'], 'status': status, 'checks': checks}
+    result = {'id': record['id'], 'status': status, 'checks': checks}
+    if fields := record.get('unofficial_values'):
+        result.update(name=record['name'], unofficial_values=fields)
+    return result
 
 
 def derailleur(record, mount, clamp_diameter_mm, chainrings, cassette):
@@ -91,6 +113,12 @@ def internal_drive(record, declaration, frame, chainrings, cassette, selected_co
             checks['gearbox_clearance']['reason'] = 'project_clearance_check'
     if rear_hub:
         checks['rear_old'] = bounded(frame.rear_old, dims.get('old'), dims.get('old'))
+        if record.get('unofficial_values', {}).get('dimensions_mm.old', {}).get('note_only') is False:
+            check_old = checks['rear_old']
+            check_old.update(provenance='third_party', reason=(
+                'matches_unofficial_requirement' if check_old['status'] == 'compatible'
+                else 'differs_from_unofficial_requirement'
+            ))
         for field in ('rear_dropout', 'rear_axle', 'rear_torque_reaction'):
             checks[field] = matches(field)
         actual = getattr(declaration, 'rear_axle_diameter_mm', None)
@@ -108,4 +136,6 @@ def internal_drive(record, declaration, frame, chainrings, cassette, selected_co
         )
         checks['drive_line'] = check(abs(measured - expected) <= dims.get('line_tolerance', 0) + 1e-8
                                      if expected is not None and single and applicable else None)
-    return {**report(record, checks), 'gearing_status': 'published' if gearing_known else 'unknown'}
+    unofficial = record.get('unofficial_values', {}).get('drivetrain.ratios', {}).get('note_only') is False
+    status = ('unofficial' if unofficial else 'published') if gearing_known else 'unknown'
+    return {**report(record, checks), 'gearing_status': status}

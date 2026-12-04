@@ -17,7 +17,8 @@ def load_catalog():
 
 def core_resources(catalog):
     return {'tubes': catalog['tubes'],
-            'components': [row for row in catalog['components'] if 'drivetrain' in row]}
+            'components': [row for row in catalog['components'] if 'drivetrain' in row],
+            'sources': [source for source in catalog['sources'] if source.get('official') is False]}
 
 
 def get_tube(code: str) -> Tube:

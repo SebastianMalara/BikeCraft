@@ -1045,13 +1045,13 @@ def make_server(document, port, shared_archive_relay=None, pilot_assets=None, *,
                                          'limitations':result['limitations']})
                     return
                 if self.path == "/api/build/start":
-                    if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study'} or not {'document','core'} <= set(payload):
+                    if set(payload) - {'document','core','idempotency_key','source_job_id','miter_joints','study','export_language'} or not {'document','core'} <= set(payload):
                         raise PublicInputError('La generazione accetta documento, versione del motore e opzioni del job.')
                     if (not isinstance(payload['core'], dict) or type(payload['core'].get('contract_version')) is not int or
                             payload['core'] != resource_metadata['core']):
                         raise PublicInputError('Versione del progetto incompatibile. Ricarica l’editor prima di generare.')
                     native_runtime.preview(payload['document'])
-                    options = {key:payload[key] for key in ('miter_joints','study') if key in payload}
+                    options = {key:payload[key] for key in ('miter_joints','study','export_language') if key in payload}
                     jobs, artifacts, job_downloads = self.cad_state()
                     job = jobs.start(payload['document'], payload.get('idempotency_key'),
                                      source_job_id=payload.get('source_job_id'), **options)

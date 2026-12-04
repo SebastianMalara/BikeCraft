@@ -7,6 +7,44 @@ Join `source_ids` and `field_sources` to source records by ID. Source records
 identify the document, URL, edition year when published, and page or section.
 The SQLite projection uses the same component and source IDs.
 
+### Source precedence and unofficial values
+
+Use an official manufacturer document first, then SheldonBrown.com, then
+another named third-party source. When both report the same quantity,
+the official value is the active value. A third-party figure can remain
+as a reference note. Cite independent measurements only for the identified
+configuration, and keep measurements with an unidentified variant as
+reference notes.
+
+An unofficial source record has `official: false`, `url`, `publisher`,
+`title`, and `reviewed_on` (access date), plus `published_on` when the
+publication date is known. Omitted `official` preserves older source records.
+Each component's `unofficial_values` object keys entries by the existing
+qualified catalog field, for example `drivetrain.ratios` or `dimensions_mm.old`.
+An entry contains `value`, `note_only`, and ordered `citations`. Each citation
+has a `source_id` and the exact `printed` number or numbers, including an
+approximation or units when the source provides them. Join the ID to the
+source record. The first citation is primary. A false `note_only` entry
+matches the active field and its `field_sources` in the same record.
+Reference notes are kept out of the active field and its citations.
+
+Resolved drivetrain catalog entries include the full source record in
+`citations[].source`. `gearing_status: "unofficial"` and
+`internal_ratio_provenance: "third_party"` mark computed gearing that uses
+such a table. The OLD check identifies a third-party fit input and uses an
+unofficial match reason. Partial Pinion endpoints and steps are shown as
+metadata. They leave the discrete gear table unfilled.
+
+Studio adds a localized **Unofficial value** mark beside affected
+values. The tooltip names the source and a keyboard-accessible disclosure
+provides the exact printed figure, publisher, date and source link.
+Self-hosted assembly exports keep the same evidence in the CAD plan and
+mass-report JSON. BOM CSV includes catalog rows with the value, localized
+notice and full citations. A reference-only row carries the
+`reference_only` status. Studio uses its interface language when
+generating the BOM. Machine identifiers and the original source wording
+stay stable across languages.
+
 An internal transmission is a component of kind `internal_drive`.
 `drivetrain.family` names its manufacturer family. The ordered
 `drivetrain.ratios` array uses output revolutions per input revolution by default.
@@ -201,13 +239,13 @@ physical dimension or ratio table.
 
 | Manufacturer | References | Gaps |
 | --- | --- | --- |
-| Shimano | Current ALFINE and NEXUS, plus SG-S500, historic INTER-7 and INTER-8 including VS and coaster variants, and the SG-4C35 exploded view | NEXUS INTER-4 ratios, some early and regional models, and model-specific washer/dropout fit and chainline remain open. |
-| Pinion | Classic P-Line and C-Line discrete tables, Ci-Line Smart.Shift end ratios and steps, and MGU E1.9/E1.12 ranges and mounting dimensions including S variants | Complete individual ratios for Ci Smart.Shift and E-Line MGU are unverified. Clearance against model-specific drawings remains a declared check. |
+| Shimano | Current ALFINE and NEXUS, plus SG-S500, historic INTER-7 and INTER-8 including VS and coaster variants, and the SG-4C35 exploded view | NEXUS INTER-4 uses Sheldon Brown. Some early and regional models and model-specific washer/dropout fit and chainline remain open. |
+| Pinion | Classic P-Line and C-Line discrete tables, Ci-Line Smart.Shift end ratios and steps, and MGU E1.9/E1.12 ranges and mounting dimensions including S variants | Complete individual ratios for Ci Smart.Shift and E-Line MGU remain unverified. E1.9 and E1.12 have press-published endpoints and steps. Clearance against model-specific drawings remains a declared check. |
 | Rohloff | Standard CC/TS and A12, XL/XXL variants, OEM and OEM2 selections and published 14-speed ratios | PM, standard torque-arm variants and sprocket/carrier-specific chainline are incomplete. An OEM2 anchor still requires the approved frame arrangement. |
 | Enviolo | Urban, City, Trekking, Heavy Duty, Extreme and Utility hub families, by applicable model year and axle width | Continuously variable ranges have no discrete gears. Modular axle/thread and retention combinations and some sprocket configurations require variant-specific confirmation. |
 | Kindernay | VII integrated torque arm and 148 mm universal torque arm, XIV 12 mm hub, both official ratio tables | Remaining XIV widths and every OEM mount option are not enumerated. |
 | Sturmey-Archer | S-RF3 and CS-RF3, S80 Wide, C50, rotary 3-speed, and S2/S2C, with ratio and axle/OLD variants where published | Earlier and regional hub series, and some axle-part, brake, chainline and torque-reaction combinations remain open. |
-| SRAM | Automatix coaster, freewheel, disc, and roller-brake variants, including both coaster ratios | The ratio table remains unverified for freewheel, disc and roller-brake versions. OLD and applicable axle lengths remain open. |
+| SRAM | Automatix coaster, freewheel, disc, and roller-brake variants, including both coaster ratios | Sheldon Brown supplies the unofficial freewheel, disc and roller-brake ratios. The 36-hole freewheel OLD and axle length are retail data for that configuration. |
 | Effigear | MIMIC Evo 6- and 9-speed, legacy Mimic and Original | Legacy individual ratios and installation dimensions are incomplete. |
 
 Shimano's archive tables are in the [2005 edition, p. 162](https://productinfo.shimano.com/pdfs/product/archive/2005_SPECIFICATION.pdf#page=162), the [2008 edition, pp. 167 and 170](https://productinfo.shimano.com/pdfs/product/archive/2008_SPECIFICATION.pdf#page=167), and the [2009 edition, p. 160](https://productinfo.shimano.com/pdfs/product/archive/2009_SPECIFICATION.pdf#page=160). The [SG-4C35 exploded view, 1855A, p. 1](https://si.shimano.com/en/pdfs/ev/SG-4C35-1855/EV-SG-4C35-1855A.pdf#page=1) gives axle length. Sturmey-Archer's new ratio and axle data come from its [2014–2015 catalogue, pp. 65, 68 and 77](https://www.sturmey-archer.com/files/catalogs/Sturmey-Archer-2014-2015-Catalogue.pdf#page=65) and [2016–2017 catalogue, p. 76](https://www.sturmey-archer.com/pdf/Sturmey-Archer-Catalogue-2016-2017.pdf#page=76). The latter prints a 242% total range for C50.
@@ -216,15 +254,23 @@ The [Pinion C-Line calculator](https://pinion.eu/en/c-line-calculator/) lists th
 
 The manufacturer-authored [SRAM Comfort Newsletter, 04/2011, p. 1](https://cx-sport.de/sites/default/files/PR_Comfort_Automatix_D.pdf#page=1), survives as a PDF hosted by CX-Sport. It explicitly gives the two coaster ratios as 1:1 and 1:1.37. The same page gives an inconsistent overall range of 124%, which is omitted. The [SRAM service manual, Rev. A, p. 5](https://www.sram.com/globalassets/document-hierarchy/service-manuals/sram-urban/automatix-service-manual.pdf#page=5) shows the other versions but gives no ratios or OLD.
 
-### Candidate third-party values (not imported)
+### Imported third-party values
 
 | Component or family | Candidate value | Source |
 | --- | --- | --- |
-| Shimano NEXUS INTER-4 | 1.000, 1.244, 1.500, 1.843. The sources give a family table, with exact model applicability unconfirmed. | [Sheldon Brown, Shimano Nexus 4-Speed Hubs, ratio table](https://sheldonbrown.com/nexus4.html), [BikeForums, 2011, post 3](https://www.bikeforums.net/12457152-post3.html) |
-| SRAM Automatix | 1.00 and 1.36 (64/47). This differs from SRAM's printed second ratio. | [Sheldon Brown, The SRAM Automatix 2-speed Bicycle Hub, Overview](https://www.sheldonbrown.com/automatix.html) |
-| SRAM Automatix freewheel, 36-hole | 130 mm OLD and 178 mm axle for one retail configuration. | [Vélo Station, SRAM Automatix 36H hub listing](https://www.velostation.com/shop/sram-moyeu-automatic-2-vit-roue-libre-36h-130-old-178-axle-50321) |
+| Shimano NEXUS INTER-4 | 1.000, 1.244, 1.500, 1.843. Applied to the SG-4R31, SG-4R35 and SG-4C35 covered by Sheldon Brown’s family table. | [Sheldon Brown, Shimano Nexus 4-Speed Hubs, ratio table](https://sheldonbrown.com/nexus4.html), [BikeForums, 2011, post 3](https://www.bikeforums.net/12457152-post3.html) |
+| SRAM Automatix | 1.00 and 1.36 (64/47). Active for disc, roller brake and freewheel. The coaster value remains an alternative to SRAM’s 1.37. | [Sheldon Brown, The SRAM Automatix 2-speed Bicycle Hub, Overview](https://www.sheldonbrown.com/automatix.html) |
+| SRAM Automatix freewheel, 36-hole | 130 mm OLD and 178 mm axle Scoped to the listed 36-hole freewheel configuration. | [Vélo Station, SRAM Automatix 36H hub listing](https://www.velostation.com/shop/sram-moyeu-automatic-2-vit-roue-libre-36h-130-old-178-axle-50321) |
 | Pinion MGU E1.9 and E1.12 | Both lowest ratios 1.82. Highest ratios 0.32 and 0.30 respectively. Pinkbike reports about 24% and 17.7% steps. | [Pinkbike first ride, 2023](https://www.pinkbike.com/news/first-ride-pinion-e-drive-system.html), [E-MOUNTAINBIKE first ride, 2023, specification table](https://ebike-mtb.com/en/pinion-mgu-e1-9-e1-12-motor-transmission-review-2/) |
-| SRAM Rival mechanical rear cage | About 75 mm pulley-centre spacing. The post gives no exact model code. | [Reddit measurement, August 2025](https://www.reddit.com/r/bicycling/comments/1mmdrwh) |
+| SRAM Rival mechanical rear cage | About 75 mm pulley-centre spacing. Reference-only measurement for a Rival long cage with an unidentified model code. | [Reddit measurement, August 2025](https://www.reddit.com/r/bicycling/comments/1mmdrwh) |
+
+The historical Sturmey-Archer additions include older two-, three-, four-,
+five-, seven- and eight-speed entries, with the original percentages
+recorded in each citation. The display and engine normalize the published
+percentages to output/input multipliers ordered from lowest gear. Later
+manufacturer tables take precedence where verified, including AW, AWC (II),
+SAB3, S-RK3 and S2K. The Shimano archives supply both SG-C6000-8CD and
+SG-C6061-8CD tables. [Sheldon Brown’s Sturmey-Archer cribsheet](https://www.sheldonbrown.com/cribsheet_s-a-hubs.html)
 
 For a combined catalog after integrating parallel work, regenerate both
 SQLite files from the merged JSON with `bikecraft export-db <new-path>`.

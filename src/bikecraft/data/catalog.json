@@ -2058,6 +2058,777 @@
       "reviewed_on": "2026-12-04",
       "page_numbering": "PDF page 10, clamp band position A and B, and clamp clearances C and D",
       "catalog_year": 2010
+    },
+    {
+      "id": "unofficial-sheldon-nexus4",
+      "url": "https://www.sheldonbrown.com/nexus4.html",
+      "publisher": "SheldonBrown.com",
+      "title": "Shimano Nexus 4-Speed Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Gear ratio table and models",
+      "official": false
+    },
+    {
+      "id": "unofficial-bikeforums-nexus4",
+      "url": "https://www.bikeforums.net/12457152-post3.html",
+      "publisher": "BikeForums",
+      "title": "Shimano Nexus 4 speed hub / Mezzo I4",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Post 3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-nexus8",
+      "url": "https://www.sheldonbrown.com/nexus8.shtml",
+      "publisher": "SheldonBrown.com",
+      "title": "Shimano Nexus and Alfine Eight Speed Internal-Gear Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Model table and output-ratio table",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-automatix",
+      "url": "https://www.sheldonbrown.com/automatix.html",
+      "publisher": "SheldonBrown.com",
+      "title": "The SRAM Automatix 2-speed Bicycle Hub",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Overview, gear ratios and brake versions",
+      "official": false
+    },
+    {
+      "id": "unofficial-velo-station-automatix",
+      "url": "https://www.velostation.com/shop/sram-moyeu-automatic-2-vit-roue-libre-36h-130-old-178-axle-50321",
+      "publisher": "Vélo Station",
+      "title": "Sram moyeu automatic 2 vit roue libre 36h 130 old 178 axle",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Freewheel 36-hole product title",
+      "official": false
+    },
+    {
+      "id": "unofficial-pinkbike-pinion",
+      "url": "https://www.pinkbike.com/news/first-ride-pinion-e-drive-system.html",
+      "publisher": "Pinkbike",
+      "title": "First Ride: Pinion’s E-Drive System – A New Motor With an Integrated Gearbox",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Gearbox and gear ratio discussion",
+      "official": false
+    },
+    {
+      "id": "unofficial-e-mountainbike-pinion",
+      "url": "https://ebike-mtb.com/en/pinion-mgu-e1-9-e1-12-motor-transmission-review-2/",
+      "publisher": "E-MOUNTAINBIKE Magazine",
+      "title": "First ride review of the Pinion MGU E1.9 and MGU E1.12 motor/gearbox units",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Specifications, easiest and hardest gear ratios",
+      "official": false,
+      "published_on": "2023-06-20"
+    },
+    {
+      "id": "unofficial-reddit-rival-cage",
+      "url": "https://www.reddit.com/r/bicycling/comments/1mmdrwh/",
+      "publisher": "Reddit / r/bicycling",
+      "title": "Can anyone do me a measuring favour? (Sram rival mechanical derailleur)",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Reply measuring a long cage, exact model unidentified",
+      "official": false,
+      "published_on": "2025-08-10"
+    },
+    {
+      "id": "shimano-igh-spec-2016-p232",
+      "url": "https://productinfo.shimano.com/pdfs/product/archive/2016-2017_Specifications_v023_en.pdf#page=232",
+      "publisher": "Shimano",
+      "title": "Shimano Specifications 2016–2017 v023",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "PDF p. 232, SG-C6061-8CD gear ratio table",
+      "official": true,
+      "catalog_year": 2016
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-b2c",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#b2c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, B2C",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s2k",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#s2k",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S2K",
+      "official": false
+    },
+    {
+      "id": "sturmey-archer-s20-s2s-2016-p1",
+      "url": "https://www.sturmey-archer.com/files/catalog/files/291/SPECIFICATIONS%20-%20IGH%20S20%20S2S.pdf#page=1",
+      "publisher": "Sturmey-Archer",
+      "title": "Specifications – IGH S20/S2S, 2016",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "PDF p. 1, S2K gear ratio table",
+      "official": true,
+      "catalog_year": 2016
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-t",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#t",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, T",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tb",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tb",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TB",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tbc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tbc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TBC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tbf",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tbf",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TBF",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tbfc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tbfc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TBFC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tf",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tf",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TF",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ab",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ab",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AB",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ab3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ab3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AB3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ab-c",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ab-c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AB/C",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ac",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ac",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ag",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ag",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AG",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-am",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#am",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AM",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ar",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ar",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AR",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-asc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#asc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, ASC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-at3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#at3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AT3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-aw",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#aw",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AW",
+      "official": false
+    },
+    {
+      "id": "sturmey-archer-catalogue-2014-p71",
+      "url": "https://www.sturmey-archer.com/files/catalogs/Sturmey-Archer-2014-2015-Catalogue.pdf#page=71",
+      "publisher": "Sturmey-Archer",
+      "title": "Product Catalogue 2014–2015",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "PDF p. 71, 3-speed ratio table",
+      "official": true,
+      "catalog_year": 2014
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-awc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#awc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AWC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-awc-ii",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#awcii",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AWC(II)",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-bwr",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#bwr",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, BWR",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-cs-rk3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#csrk3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, CS-RK3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-k",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#k",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, K",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-kb",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#kb",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KB",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-kbc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#kbc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KBC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ks",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ks",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KS",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ksw",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ksw",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KSW",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-kt",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#kt",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KT",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ktc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ktc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, KTC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sab3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sab3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SAB3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sbr",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sbr",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SBR",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s3c",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#s3c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S3C",
+      "official": false
+    },
+    {
+      "id": "sturmey-archer-catalogue-2014-p75",
+      "url": "https://www.sturmey-archer.com/files/catalogs/Sturmey-Archer-2014-2015-Catalogue.pdf#page=75",
+      "publisher": "Sturmey-Archer",
+      "title": "Product Catalogue 2014–2015",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "PDF p. 75, S3X ratio table",
+      "official": true
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s-rc3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#src3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S-RC3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s-rk3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#srk3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S-RK3",
+      "official": false
+    },
+    {
+      "id": "sturmey-archer-catalogue-2014-p69",
+      "url": "https://www.sturmey-archer.com/files/catalogs/Sturmey-Archer-2014-2015-Catalogue.pdf#page=69",
+      "publisher": "Sturmey-Archer",
+      "title": "Product Catalogue 2014–2015",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "PDF p. 69, 3-speed ratio table",
+      "official": true,
+      "catalog_year": 2014
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sw",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sw",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SW",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sx-rb3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sxrb3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SX-RB3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sx-rk3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sxrk3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SX-RK3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-tcw",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#tcw",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, TCW",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-xl-rd3",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xlrd3",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, XL-RD3",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-af",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#af",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AF",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-fb",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fb",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, FB",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-fc",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fc",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, FC",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-fg",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fg",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, FG",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-fm",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fm",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, FM",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-fw",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#4spd",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, FW",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-5-star",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fivestar",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, 5-Star",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-5-star-elite-drum-brake",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#fivestardrum",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, 5-Star Elite, drum brake",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-ab-5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#ab5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AB-5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-at5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#at5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AT5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#s5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s5-1",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#S51",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S5/1",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-s5-2",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#s5-2",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, S5-2",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sab-5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sab5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, SAB-5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sprinter-s5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sprinter5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Sprinter S5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sprinter-elite-at5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sprinterdrum",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Sprinter Elite AT5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sprinter-s5c-coaster",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sprinter5c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Sprinter S5C Coaster",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-summit-s5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#srf5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Summit S5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-summit-s5c",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#summits5c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Summit S5C",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rc5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrc5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RC5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rd5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrd5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RD5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rf5",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrf5",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RF5",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-at7-sprinter-7-elite",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#at7",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, AT7/Sprinter 7 Elite",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sprinter-7",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sprinter7",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Sprinter 7",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-sprinter-7-coaster",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#sprint7c",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Sprinter 7 Coaster",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-summit-x7",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xr7",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Summit X7",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-summit-s7c",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrc7",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Summit S7C",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-summit-x-rd7",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrd7",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, Summit X-RD7",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rd8",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrd8",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RD8",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rf8",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrf8",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RF8",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rk8",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrk8",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RK8",
+      "official": false
+    },
+    {
+      "id": "unofficial-sheldon-sturmey-x-rr8",
+      "url": "https://www.sheldonbrown.com/cribsheet_s-a-hubs.html#xrr8",
+      "publisher": "SheldonBrown.com",
+      "title": "Sturmey-Archer Bicycle Hubs",
+      "reviewed_on": "2026-12-04",
+      "page_numbering": "Internal-gear hubs table, X-RR8",
+      "official": false
     }
   ],
   "tubes": [
@@ -4721,6 +5492,4371 @@
           "resolution": "unresolved; measure actual frame"
         }
       ]
+    },
+    {
+      "id": "shimano-sg-4r31",
+      "kind": "internal_drive",
+      "brand": "Shimano",
+      "name": "NEXUS INTER-4 SG-4R31 (Freewheel / Rollerbrake)",
+      "model": "SG-4R31",
+      "variant": "Freewheel / Rollerbrake",
+      "source_ids": [
+        "unofficial-sheldon-nexus4",
+        "unofficial-bikeforums-nexus4"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-nexus4"
+        ],
+        "variant": [
+          "unofficial-sheldon-nexus4"
+        ],
+        "name": [
+          "unofficial-sheldon-nexus4"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-nexus4"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-nexus4",
+          "unofficial-bikeforums-nexus4"
+        ]
+      },
+      "drivetrain": {
+        "family": "NEXUS INTER-4",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          1,
+          1.244,
+          1.5,
+          1.843
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.244,
+            1.5,
+            1.843
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-nexus4",
+              "printed": "1.000, 1.244, 1.500, 1.843"
+            },
+            {
+              "source_id": "unofficial-bikeforums-nexus4",
+              "printed": "1.00 (1st), 1.244 (2nd), 1.50 (3rd), 1.843 (4th)"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sram-automatix-without-brake-36h-130",
+      "kind": "internal_drive",
+      "brand": "SRAM",
+      "name": "Automatix without brake (36H, 130 mm OLD)",
+      "model": "Automatix",
+      "variant": "Without brake, 36H, 130 mm OLD",
+      "source_ids": [
+        "sram-automatix-service-2012",
+        "unofficial-sheldon-automatix",
+        "unofficial-velo-station-automatix"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "sram-automatix-service-2012"
+        ],
+        "variant": [
+          "unofficial-velo-station-automatix"
+        ],
+        "name": [
+          "unofficial-velo-station-automatix"
+        ],
+        "drivetrain": [
+          "sram-automatix-service-2012"
+        ],
+        "drivetrain.gear_count": [
+          "unofficial-sheldon-automatix"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-automatix"
+        ],
+        "dimensions_mm.old": [
+          "unofficial-velo-station-automatix"
+        ],
+        "dimensions_mm.axle_length": [
+          "unofficial-velo-station-automatix"
+        ]
+      },
+      "drivetrain": {
+        "family": "Automatix",
+        "system_type": "hub",
+        "fit": {
+          "single_sprocket_pair": true
+        },
+        "gear_count": 2,
+        "ratios": [
+          1,
+          1.36
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.36
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-automatix",
+              "printed": "1.00 and 1.36 (64/47)"
+            }
+          ]
+        },
+        "dimensions_mm.old": {
+          "value": 130,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-velo-station-automatix",
+              "printed": "130 old"
+            }
+          ]
+        },
+        "dimensions_mm.axle_length": {
+          "value": 178,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-velo-station-automatix",
+              "printed": "178 axle"
+            }
+          ]
+        }
+      },
+      "dimensions_mm": {
+        "old": 130,
+        "axle_length": 178
+      }
+    },
+    {
+      "id": "sram-rival-mechanical-unidentified",
+      "kind": "rear_derailleur",
+      "brand": "SRAM",
+      "name": "Rival Mechanical Rival mechanical (Long cage, model unidentified)",
+      "model": "Rival mechanical",
+      "variant": "Long cage, model unidentified",
+      "source_ids": [
+        "unofficial-reddit-rival-cage"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-reddit-rival-cage"
+        ],
+        "variant": [
+          "unofficial-reddit-rival-cage"
+        ],
+        "name": [
+          "unofficial-reddit-rival-cage"
+        ],
+        "drivetrain": [
+          "unofficial-reddit-rival-cage"
+        ]
+      },
+      "drivetrain": {
+        "family": "Rival Mechanical"
+      },
+      "unofficial_values": {
+        "dimensions_mm.pulley_axle_spacing": {
+          "value": 75,
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-reddit-rival-cage",
+              "printed": "about 75 mm center to center"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-b2c",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear B2C (Table entry)",
+      "model": "B2C",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-b2c"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-b2c"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-b2c"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-b2c"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-b2c"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-b2c"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          1.0,
+          1.38
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.38
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-b2c",
+              "printed": "138, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s2k",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S2K (Table entry)",
+      "model": "S2K",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s2k",
+        "sturmey-archer-s20-s2s-2016-p1"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s2k"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s2k"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s2k"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s2k"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-s20-s2s-2016-p1"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "sturmey-archer-s20-s2s-2016-p1"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          1,
+          1.38
+        ],
+        "ratio_range_percent": 138
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.38
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s2k",
+              "printed": "138, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-t",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear T (Table entry)",
+      "model": "T",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-t"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-t"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-t"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-t"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-t"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-t"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-t",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tb",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TB (Table entry)",
+      "model": "TB",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tb"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tb"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tb"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tb"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tb"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tb"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tb",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tbc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TBC (Table entry)",
+      "model": "TBC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tbc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tbc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tbc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tbc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tbc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tbc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tbc",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tbf",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TBF (Table entry)",
+      "model": "TBF",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tbf"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tbf"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tbf"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tbf"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tbf"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tbf"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tbf",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tbfc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TBFC (Table entry)",
+      "model": "TBFC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tbfc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tbfc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tbfc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tbfc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tbfc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tbfc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tbfc",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TC (Table entry)",
+      "model": "TC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.8654,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.8654,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tc",
+              "printed": "100, 86.54 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tf",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TF (Table entry)",
+      "model": "TF",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tf"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tf"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tf"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tf"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tf"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tf"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 2,
+        "ratios": [
+          0.75,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tf",
+              "printed": "100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ab",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AB (Table entry)",
+      "model": "AB",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ab"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ab"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ab"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ab"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ab"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ab"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ab",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ab3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AB3 (Table entry)",
+      "model": "AB3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ab3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ab3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ab3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ab3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ab3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ab3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ab3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ab-c",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AB/C (Table entry)",
+      "model": "AB/C",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ab-c"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ab-c"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ab-c"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ab-c"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ab-c"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ab-c"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ab-c",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ac",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AC (Table entry)",
+      "model": "AC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ac"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ac"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ac"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ac"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ac"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ac"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.933,
+          1.0,
+          1.0666
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.933,
+            1.0,
+            1.0666
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ac",
+              "printed": "106.66, 100, 93.3 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ag",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AG (Table entry)",
+      "model": "AG",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ag"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ag"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ag"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ag"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ag"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ag"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ag",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-am",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AM (Table entry)",
+      "model": "AM",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-am"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-am"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-am"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-am"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-am"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-am"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.8654,
+          1.0,
+          1.1555
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.8654,
+            1.0,
+            1.1555
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-am",
+              "printed": "115.55, 100, 86.54 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ar",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AR (Table entry)",
+      "model": "AR",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ar"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ar"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ar"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ar"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ar"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ar"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.9324,
+          1.0,
+          1.0724
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.9324,
+            1.0,
+            1.0724
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ar",
+              "printed": "107.24, 100, 93.24 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-asc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear ASC (Table entry)",
+      "model": "ASC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-asc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-asc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-asc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-asc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-asc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-asc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          0.9,
+          1.0
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            0.9,
+            1.0
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-asc",
+              "printed": "100, 90, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-at3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AT3 (Table entry)",
+      "model": "AT3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-at3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-at3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-at3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-at3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-at3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-at3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-at3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-aw",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AW (Table entry)",
+      "model": "AW",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-aw",
+        "sturmey-archer-catalogue-2014-p71"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-aw"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-aw"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-aw"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-aw"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-catalogue-2014-p71"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "sturmey-archer-catalogue-2014-p71"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1,
+          1.33
+        ],
+        "ratio_range_percent": 177
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-aw",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-awc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AWC (Table entry)",
+      "model": "AWC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-awc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-awc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-awc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-awc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-awc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-awc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-awc",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-awc-ii",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AWC(II) (Table entry)",
+      "model": "AWC(II)",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-awc-ii",
+        "sturmey-archer-catalogue-2014-p71"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-awc-ii"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-awc-ii"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-awc-ii"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-awc-ii"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-catalogue-2014-p71"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "sturmey-archer-catalogue-2014-p71"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1,
+          1.33
+        ],
+        "ratio_range_percent": 177
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-awc-ii",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-bwr",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear BWR (Table entry)",
+      "model": "BWR",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-bwr"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-bwr"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-bwr"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-bwr"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-bwr"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-bwr"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.638,
+          1.0,
+          1.567
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.638,
+            1.0,
+            1.567
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-bwr",
+              "printed": "63.8, 100, 156.7 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-cs-rk3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear CS-RK3 (Table entry)",
+      "model": "CS-RK3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-cs-rk3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-cs-rk3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-cs-rk3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-cs-rk3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-cs-rk3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-cs-rk3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-cs-rk3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-k",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear K (Table entry)",
+      "model": "K",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-k"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-k"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-k"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-k"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-k"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-k"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-k",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-kb",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KB (Table entry)",
+      "model": "KB",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-kb"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-kb"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-kb"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-kb"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-kb"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-kb"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-kb",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-kbc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KBC (Table entry)",
+      "model": "KBC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-kbc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-kbc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-kbc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-kbc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-kbc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-kbc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-kbc",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ks",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KS (Table entry)",
+      "model": "KS",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ks"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ks"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ks"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ks"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ks"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ks"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.899,
+          1.0,
+          1.125
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.899,
+            1.0,
+            1.125
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ks",
+              "printed": "112.5, 100, 89.9 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ksw",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KSW (Table entry)",
+      "model": "KSW",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ksw"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ksw"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ksw"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ksw"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ksw"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ksw"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.857,
+          1.0,
+          1.166
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.857,
+            1.0,
+            1.166
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ksw",
+              "printed": "116.6, 100, 85.7 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-kt",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KT (Table entry)",
+      "model": "KT",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-kt"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-kt"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-kt"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-kt"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-kt"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-kt"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-kt",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ktc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear KTC (Table entry)",
+      "model": "KTC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ktc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ktc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ktc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ktc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ktc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ktc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ktc",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sab3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SAB3 (Table entry)",
+      "model": "SAB3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sab3",
+        "sturmey-archer-catalogue-2014-p71"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sab3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sab3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sab3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sab3"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-catalogue-2014-p71"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "sturmey-archer-catalogue-2014-p71"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1,
+          1.33
+        ],
+        "ratio_range_percent": 177
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sab3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sbr",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SBR (Table entry)",
+      "model": "SBR",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sbr"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sbr"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sbr"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sbr"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sbr"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sbr"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sbr",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s3c",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S3C (Table entry)",
+      "model": "S3C",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s3c"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s3c"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s3c"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s3c"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s3c"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-s3c"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s3c",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s3x",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S3X (Published gearing)",
+      "model": "S3X",
+      "variant": "Published gearing",
+      "source_ids": [
+        "sturmey-archer-catalogue-2014-p75"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "sturmey-archer-catalogue-2014-p75"
+        ],
+        "variant": [
+          "sturmey-archer-catalogue-2014-p75"
+        ],
+        "name": [
+          "sturmey-archer-catalogue-2014-p75"
+        ],
+        "drivetrain": [
+          "sturmey-archer-catalogue-2014-p75"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-catalogue-2014-p75"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.625,
+          0.75,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sturmey-archer-s-rc3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S-RC3 (Table entry)",
+      "model": "S-RC3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s-rc3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s-rc3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s-rc3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s-rc3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s-rc3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-s-rc3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s-rc3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s-rk3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S-RK3 (Table entry)",
+      "model": "S-RK3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s-rk3",
+        "sturmey-archer-catalogue-2014-p69"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s-rk3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s-rk3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s-rk3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s-rk3"
+        ],
+        "drivetrain.ratios": [
+          "sturmey-archer-catalogue-2014-p69"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "sturmey-archer-catalogue-2014-p69"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1,
+          1.33
+        ],
+        "ratio_range_percent": 177
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s-rk3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sw",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SW (Table entry)",
+      "model": "SW",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sw"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sw"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sw"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sw"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sw"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sw"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.7223,
+          1.0,
+          1.384
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.7223,
+            1.0,
+            1.384
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sw",
+              "printed": "138.4, 100, 72.23 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sx-rb3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SX-RB3 (Table entry)",
+      "model": "SX-RB3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sx-rb3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sx-rb3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sx-rb3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sx-rb3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sx-rb3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sx-rb3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sx-rb3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sx-rk3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SX-RK3 (Table entry)",
+      "model": "SX-RK3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sx-rk3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sx-rk3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sx-rk3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sx-rk3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sx-rk3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sx-rk3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sx-rk3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-tcw",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear TCW (Table entry)",
+      "model": "TCW",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-tcw"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-tcw"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-tcw"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-tcw"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-tcw"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-tcw"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-tcw",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-xl-rd3",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear XL-RD3 (Table entry)",
+      "model": "XL-RD3",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-xl-rd3"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-xl-rd3"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-xl-rd3"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-xl-rd3"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-xl-rd3"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-xl-rd3"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 3,
+        "ratios": [
+          0.75,
+          1.0,
+          1.333
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            1.0,
+            1.333
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-xl-rd3",
+              "printed": "133.3, 100, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-af",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AF (Table entry)",
+      "model": "AF",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-af"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-af"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-af"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-af"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-af"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-af"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.75,
+          0.9,
+          1.0,
+          1.091
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            0.9,
+            1.0,
+            1.091
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-af",
+              "printed": "109.1, 100, 90, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-fb",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear FB (Table entry)",
+      "model": "FB",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-fb"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-fb"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-fb"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-fb"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-fb"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-fb"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.6667,
+          0.799,
+          1.0,
+          1.266
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.799,
+            1.0,
+            1.266
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-fb",
+              "printed": "126.6, 100, 79.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-fc",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear FC (Table entry)",
+      "model": "FC",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-fc"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-fc"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-fc"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-fc"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-fc"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-fc"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.75,
+          0.9,
+          1.0,
+          1.091
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.75,
+            0.9,
+            1.0,
+            1.091
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-fc",
+              "printed": "109.1, 100, 90, 75 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-fg",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear FG (Table entry)",
+      "model": "FG",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-fg"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-fg"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-fg"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-fg"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-fg"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-fg"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.6667,
+          0.799,
+          1.0,
+          1.266
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.799,
+            1.0,
+            1.266
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-fg",
+              "printed": "126.6, 100, 79.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-fm",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear FM (Table entry)",
+      "model": "FM",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-fm"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-fm"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-fm"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-fm"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-fm"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-fm"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.667,
+          0.857,
+          1.0,
+          1.125
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.667,
+            0.857,
+            1.0,
+            1.125
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-fm",
+              "printed": "112.5, 100, 85.7, 66.7 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-fw",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear FW (Table entry)",
+      "model": "FW",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-fw"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-fw"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-fw"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-fw"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-fw"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-fw"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 4,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-fw",
+              "printed": "126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-5-star",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear 5-Star (Table entry)",
+      "model": "5-Star",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-5-star"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-5-star"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-5-star"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-5-star"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-5-star"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-5-star"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-5-star",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-5-star-elite-drum-brake",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear 5-Star Elite, drum brake (Table entry)",
+      "model": "5-Star Elite, drum brake",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-5-star-elite-drum-brake"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-5-star-elite-drum-brake",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-ab-5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AB-5 (Table entry)",
+      "model": "AB-5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-ab-5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-ab-5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-ab-5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-ab-5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-ab-5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-ab-5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-ab-5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-at5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AT5 (Table entry)",
+      "model": "AT5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-at5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-at5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-at5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-at5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-at5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-at5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-at5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S5 (Table entry)",
+      "model": "S5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-s5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s5-1",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S5/1 (Table entry)",
+      "model": "S5/1",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s5-1"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s5-1"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s5-1"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s5-1"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s5-1"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-s5-1"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s5-1",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-s5-2",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear S5-2 (Table entry)",
+      "model": "S5-2",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-s5-2"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-s5-2"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-s5-2"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-s5-2"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-s5-2"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-s5-2"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-s5-2",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sab-5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear SAB-5 (Table entry)",
+      "model": "SAB-5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sab-5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sab-5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sab-5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sab-5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sab-5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sab-5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sab-5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sprinter-s5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Sprinter S5 (Table entry)",
+      "model": "Sprinter S5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sprinter-s5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sprinter-s5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sprinter-s5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sprinter-s5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sprinter-s5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sprinter-s5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sprinter-s5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sprinter-elite-at5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Sprinter Elite AT5 (Table entry)",
+      "model": "Sprinter Elite AT5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sprinter-elite-at5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sprinter-elite-at5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sprinter-elite-at5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sprinter-elite-at5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sprinter-elite-at5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sprinter-elite-at5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sprinter-elite-at5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sprinter-s5c-coaster",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Sprinter S5C Coaster (Table entry)",
+      "model": "Sprinter S5C Coaster",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sprinter-s5c-coaster"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sprinter-s5c-coaster",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-summit-s5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Summit S5 (Table entry)",
+      "model": "Summit S5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-summit-s5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-summit-s5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-summit-s5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-summit-s5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-summit-s5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-summit-s5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-summit-s5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-summit-s5c",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Summit S5C (Table entry)",
+      "model": "Summit S5C",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-summit-s5c"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-summit-s5c"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-summit-s5c"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-summit-s5c"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-summit-s5c"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-summit-s5c"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-summit-s5c",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rc5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RC5 (Table entry)",
+      "model": "X-RC5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rc5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rc5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rc5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rc5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rc5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rc5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rc5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rd5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RD5 (Table entry)",
+      "model": "X-RD5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rd5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rd5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rd5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rd5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rd5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rd5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rd5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rf5",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RF5 (Table entry)",
+      "model": "X-RF5",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rf5"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rf5"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rf5"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rf5"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rf5"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rf5"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 5,
+        "ratios": [
+          0.6667,
+          0.789,
+          1.0,
+          1.266,
+          1.5
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6667,
+            0.789,
+            1.0,
+            1.266,
+            1.5
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rf5",
+              "printed": "150, 126.6, 100, 78.9, 66.67 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-at7-sprinter-7-elite",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear AT7/Sprinter 7 Elite (Table entry)",
+      "model": "AT7/Sprinter 7 Elite",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-at7-sprinter-7-elite"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-at7-sprinter-7-elite",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sprinter-7",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Sprinter 7 (Table entry)",
+      "model": "Sprinter 7",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sprinter-7"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sprinter-7"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sprinter-7"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sprinter-7"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sprinter-7"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sprinter-7"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sprinter-7",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-sprinter-7-coaster",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Sprinter 7 Coaster (Table entry)",
+      "model": "Sprinter 7 Coaster",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-sprinter-7-coaster"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-sprinter-7-coaster"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-sprinter-7-coaster"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-sprinter-7-coaster"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-sprinter-7-coaster"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-sprinter-7-coaster"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-sprinter-7-coaster",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-summit-x7",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Summit X7 (Table entry)",
+      "model": "Summit X7",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-summit-x7"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-summit-x7"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-summit-x7"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-summit-x7"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-summit-x7"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-summit-x7"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-summit-x7",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-summit-s7c",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Summit S7C (Table entry)",
+      "model": "Summit S7C",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-summit-s7c"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-summit-s7c"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-summit-s7c"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-summit-s7c"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-summit-s7c"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-summit-s7c"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-summit-s7c",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-summit-x-rd7",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear Summit X-RD7 (Table entry)",
+      "model": "Summit X-RD7",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-summit-x-rd7"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-summit-x-rd7"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-summit-x-rd7"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-summit-x-rd7"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-summit-x-rd7"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-summit-x-rd7"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 7,
+        "ratios": [
+          0.6,
+          0.69,
+          0.8,
+          1.0,
+          1.24,
+          1.45,
+          1.68
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.6,
+            0.69,
+            0.8,
+            1.0,
+            1.24,
+            1.45,
+            1.68
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-summit-x-rd7",
+              "printed": "168, 145, 124, 100, 80, 69, 60 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rd8",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RD8 (Table entry)",
+      "model": "X-RD8",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rd8"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rd8"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rd8"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rd8"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rd8"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rd8"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 8,
+        "ratios": [
+          1.0,
+          1.28,
+          1.45,
+          1.64,
+          1.86,
+          2.1,
+          2.38,
+          3.05
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.28,
+            1.45,
+            1.64,
+            1.86,
+            2.1,
+            2.38,
+            3.05
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rd8",
+              "printed": "305, 238, 210, 186, 164, 145, 128, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rf8",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RF8 (Table entry)",
+      "model": "X-RF8",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rf8"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rf8"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rf8"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rf8"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rf8"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rf8"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 8,
+        "ratios": [
+          1.0,
+          1.28,
+          1.45,
+          1.64,
+          1.86,
+          2.1,
+          2.38,
+          3.05
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.28,
+            1.45,
+            1.64,
+            1.86,
+            2.1,
+            2.38,
+            3.05
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rf8",
+              "printed": "305, 238, 210, 186, 164, 145, 128, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rk8",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RK8 (Table entry)",
+      "model": "X-RK8",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rk8"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rk8"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rk8"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rk8"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rk8"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rk8"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 8,
+        "ratios": [
+          1.0,
+          1.28,
+          1.45,
+          1.64,
+          1.86,
+          2.1,
+          2.38,
+          3.05
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.28,
+            1.45,
+            1.64,
+            1.86,
+            2.1,
+            2.38,
+            3.05
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rk8",
+              "printed": "305, 238, 210, 186, 164, 145, 128, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sturmey-archer-x-rr8",
+      "kind": "internal_drive",
+      "brand": "Sturmey-Archer",
+      "name": "Historic internal gear X-RR8 (Table entry)",
+      "model": "X-RR8",
+      "variant": "Table entry",
+      "source_ids": [
+        "unofficial-sheldon-sturmey-x-rr8"
+      ],
+      "geometry_status": "metadata_only",
+      "field_sources": {
+        "model": [
+          "unofficial-sheldon-sturmey-x-rr8"
+        ],
+        "variant": [
+          "unofficial-sheldon-sturmey-x-rr8"
+        ],
+        "name": [
+          "unofficial-sheldon-sturmey-x-rr8"
+        ],
+        "drivetrain": [
+          "unofficial-sheldon-sturmey-x-rr8"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-sturmey-x-rr8"
+        ]
+      },
+      "drivetrain": {
+        "family": "Historic internal gear",
+        "system_type": "hub",
+        "gear_count": 8,
+        "ratios": [
+          1.0,
+          1.28,
+          1.45,
+          1.64,
+          1.86,
+          2.1,
+          2.38,
+          3.05
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1.0,
+            1.28,
+            1.45,
+            1.64,
+            1.86,
+            2.1,
+            2.38,
+            3.05
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-sturmey-x-rr8",
+              "printed": "305, 238, 210, 186, 164, 145, 128, 100 (Gears(%))"
+            }
+          ]
+        }
+      }
     },
     {
       "id": "campagnolo-athena-11s-front-derailleur-double-2013",
@@ -10796,7 +15932,9 @@
       "model": "SG-4C35",
       "variant": "Coaster brake",
       "source_ids": [
-        "shimano-sg-4c35-1855a-p1"
+        "shimano-sg-4c35-1855a-p1",
+        "unofficial-sheldon-nexus4",
+        "unofficial-bikeforums-nexus4"
       ],
       "geometry_status": "published_dimensions_only",
       "field_sources": {
@@ -10814,6 +15952,10 @@
         ],
         "dimensions_mm.axle_length": [
           "shimano-sg-4c35-1855a-p1"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-nexus4",
+          "unofficial-bikeforums-nexus4"
         ]
       },
       "drivetrain": {
@@ -10825,10 +15967,37 @@
             "solid_nut"
           ],
           "single_sprocket_pair": true
-        }
+        },
+        "ratios": [
+          1,
+          1.244,
+          1.5,
+          1.843
+        ]
       },
       "dimensions_mm": {
         "axle_length": 174.5
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.244,
+            1.5,
+            1.843
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-nexus4",
+              "printed": "1.000, 1.244, 1.500, 1.843"
+            },
+            {
+              "source_id": "unofficial-bikeforums-nexus4",
+              "printed": "1.00 (1st), 1.244 (2nd), 1.50 (3rd), 1.843 (4th)"
+            }
+          ]
+        }
       }
     },
     {
@@ -25690,7 +30859,9 @@
         "pinion-mgu-oem-p14",
         "pinion-mgu-public-specs",
         "pinion-mgu-user-2024-p23",
-        "pinion-mgu-user-2024-p22"
+        "pinion-mgu-user-2024-p22",
+        "unofficial-pinkbike-pinion",
+        "unofficial-e-mountainbike-pinion"
       ],
       "geometry_status": "published_dimensions_only",
       "field_sources": {
@@ -25729,6 +30900,21 @@
         "interfaces.chainline_configuration": [
           "pinion-mgu-user-2024-p22",
           "pinion-mgu-user-2024-p23"
+        ],
+        "drivetrain.ratio_convention": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.first_gear_ratio": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.last_gear_ratio": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.gear_step_percent": [
+          "unofficial-pinkbike-pinion"
         ]
       },
       "drivetrain": {
@@ -25741,7 +30927,11 @@
           ],
           "single_sprocket_pair": true
         },
-        "ratio_range_percent": 600
+        "ratio_range_percent": 600,
+        "ratio_convention": "input_over_output",
+        "first_gear_ratio": 1.82,
+        "last_gear_ratio": 0.3,
+        "gear_step_percent": 17.7
       },
       "dimensions_mm": {
         "chainline": 55.7,
@@ -25751,6 +30941,46 @@
       },
       "interfaces": {
         "chainline_configuration": "Pinion MGU standard sprocket"
+      },
+      "unofficial_values": {
+        "drivetrain.first_gear_ratio": {
+          "value": 1.82,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "1.82"
+            },
+            {
+              "source_id": "unofficial-e-mountainbike-pinion",
+              "printed": "1.82"
+            }
+          ]
+        },
+        "drivetrain.last_gear_ratio": {
+          "value": 0.3,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "0.30"
+            },
+            {
+              "source_id": "unofficial-e-mountainbike-pinion",
+              "printed": "0.30"
+            }
+          ]
+        },
+        "drivetrain.gear_step_percent": {
+          "value": 17.7,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "about 17.7%"
+            }
+          ]
+        }
       }
     },
     {
@@ -25840,7 +31070,9 @@
         "pinion-mgu-oem-p14",
         "pinion-mgu-public-specs",
         "pinion-mgu-user-2024-p23",
-        "pinion-mgu-user-2024-p22"
+        "pinion-mgu-user-2024-p22",
+        "unofficial-pinkbike-pinion",
+        "unofficial-e-mountainbike-pinion"
       ],
       "geometry_status": "published_dimensions_only",
       "field_sources": {
@@ -25879,6 +31111,21 @@
         "interfaces.chainline_configuration": [
           "pinion-mgu-user-2024-p22",
           "pinion-mgu-user-2024-p23"
+        ],
+        "drivetrain.ratio_convention": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.first_gear_ratio": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.last_gear_ratio": [
+          "unofficial-pinkbike-pinion",
+          "unofficial-e-mountainbike-pinion"
+        ],
+        "drivetrain.gear_step_percent": [
+          "unofficial-pinkbike-pinion"
         ]
       },
       "drivetrain": {
@@ -25891,7 +31138,11 @@
           ],
           "single_sprocket_pair": true
         },
-        "ratio_range_percent": 568
+        "ratio_range_percent": 568,
+        "ratio_convention": "input_over_output",
+        "first_gear_ratio": 1.82,
+        "last_gear_ratio": 0.32,
+        "gear_step_percent": 24
       },
       "dimensions_mm": {
         "chainline": 55.7,
@@ -25901,6 +31152,46 @@
       },
       "interfaces": {
         "chainline_configuration": "Pinion MGU standard sprocket"
+      },
+      "unofficial_values": {
+        "drivetrain.first_gear_ratio": {
+          "value": 1.82,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "1.82"
+            },
+            {
+              "source_id": "unofficial-e-mountainbike-pinion",
+              "printed": "1.82"
+            }
+          ]
+        },
+        "drivetrain.last_gear_ratio": {
+          "value": 0.32,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "0.32"
+            },
+            {
+              "source_id": "unofficial-e-mountainbike-pinion",
+              "printed": "0.32"
+            }
+          ]
+        },
+        "drivetrain.gear_step_percent": {
+          "value": 24,
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-pinkbike-pinion",
+              "printed": "about 24%"
+            }
+          ]
+        }
       }
     },
     {
@@ -27127,7 +32418,8 @@
       "model": "Automatix",
       "variant": "Disc brake",
       "source_ids": [
-        "sram-automatix-service-2012"
+        "sram-automatix-service-2012",
+        "unofficial-sheldon-automatix"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -27142,6 +32434,12 @@
         ],
         "drivetrain": [
           "sram-automatix-service-2012"
+        ],
+        "drivetrain.gear_count": [
+          "unofficial-sheldon-automatix"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-automatix"
         ]
       },
       "drivetrain": {
@@ -27149,6 +32447,26 @@
         "system_type": "hub",
         "fit": {
           "single_sprocket_pair": true
+        },
+        "gear_count": 2,
+        "ratios": [
+          1,
+          1.36
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.36
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-automatix",
+              "printed": "1.00 and 1.36 (64/47)"
+            }
+          ]
         }
       }
     },
@@ -27160,7 +32478,8 @@
       "model": "Automatix",
       "variant": "Roller brake",
       "source_ids": [
-        "sram-automatix-service-2012"
+        "sram-automatix-service-2012",
+        "unofficial-sheldon-automatix"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -27175,6 +32494,12 @@
         ],
         "drivetrain": [
           "sram-automatix-service-2012"
+        ],
+        "drivetrain.gear_count": [
+          "unofficial-sheldon-automatix"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-automatix"
         ]
       },
       "drivetrain": {
@@ -27182,6 +32507,26 @@
         "system_type": "hub",
         "fit": {
           "single_sprocket_pair": true
+        },
+        "gear_count": 2,
+        "ratios": [
+          1,
+          1.36
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.36
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-automatix",
+              "printed": "1.00 and 1.36 (64/47)"
+            }
+          ]
         }
       }
     },
@@ -27193,7 +32538,8 @@
       "model": "Automatix",
       "variant": "Without brake",
       "source_ids": [
-        "sram-automatix-service-2012"
+        "sram-automatix-service-2012",
+        "unofficial-sheldon-automatix"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -27208,6 +32554,12 @@
         ],
         "drivetrain": [
           "sram-automatix-service-2012"
+        ],
+        "drivetrain.gear_count": [
+          "unofficial-sheldon-automatix"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-automatix"
         ]
       },
       "drivetrain": {
@@ -27215,6 +32567,26 @@
         "system_type": "hub",
         "fit": {
           "single_sprocket_pair": true
+        },
+        "gear_count": 2,
+        "ratios": [
+          1,
+          1.36
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.36
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-automatix",
+              "printed": "1.00 and 1.36 (64/47)"
+            }
+          ]
         }
       }
     },
@@ -27228,7 +32600,8 @@
       "source_ids": [
         "sram-automatix-cb",
         "sram-automatix-service-2012",
-        "sram-comfort-newsletter-automatix-2011-p1"
+        "sram-comfort-newsletter-automatix-2011-p1",
+        "unofficial-sheldon-automatix"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -27268,9 +32641,21 @@
           1.37
         ]
       },
-      "notes": [
-        "The newsletter gives per-gear ratios 1:1 and 1:1.37. Its separate range entry of 124% conflicts with those values."
-      ]
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.36
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-automatix",
+              "printed": "1.00 and 1.36 (64/47)"
+            }
+          ]
+        }
+      }
     },
     {
       "id": "shimano-sg-s700",
@@ -28281,7 +33666,9 @@
       "model": "SG-4R35",
       "variant": "Legacy",
       "source_ids": [
-        "shimano-legacy-sg-4r35"
+        "shimano-legacy-sg-4r35",
+        "unofficial-sheldon-nexus4",
+        "unofficial-bikeforums-nexus4"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -28296,12 +33683,43 @@
         ],
         "drivetrain": [
           "shimano-legacy-sg-4r35"
+        ],
+        "drivetrain.ratios": [
+          "unofficial-sheldon-nexus4",
+          "unofficial-bikeforums-nexus4"
         ]
       },
       "drivetrain": {
         "family": "NEXUS INTER-4",
         "system_type": "hub",
-        "gear_count": 4
+        "gear_count": 4,
+        "ratios": [
+          1,
+          1.244,
+          1.5,
+          1.843
+        ]
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            1,
+            1.244,
+            1.5,
+            1.843
+          ],
+          "note_only": false,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-nexus4",
+              "printed": "1.000, 1.244, 1.500, 1.843"
+            },
+            {
+              "source_id": "unofficial-bikeforums-nexus4",
+              "printed": "1.00 (1st), 1.244 (2nd), 1.50 (3rd), 1.843 (4th)"
+            }
+          ]
+        }
       }
     },
     {
@@ -29789,7 +35207,8 @@
       "model": "SG-C6000-8CD",
       "variant": "135 mm OLD (archived)",
       "source_ids": [
-        "shimano-igh-spec-2015-p126"
+        "shimano-igh-spec-2015-p126",
+        "unofficial-sheldon-nexus8"
       ],
       "geometry_status": "published_dimensions_only",
       "field_sources": {
@@ -29807,6 +35226,12 @@
         ],
         "dimensions_mm.old": [
           "shimano-igh-spec-2015-p126"
+        ],
+        "drivetrain.ratios": [
+          "shimano-igh-spec-2015-p126"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "shimano-igh-spec-2015-p126"
         ]
       },
       "drivetrain": {
@@ -29816,10 +35241,41 @@
         "fit": {
           "single_sprocket_pair": true
         },
-        "ratio_range_percent": 307
+        "ratio_range_percent": 307,
+        "ratios": [
+          0.527,
+          0.644,
+          0.748,
+          0.851,
+          1,
+          1.223,
+          1.419,
+          1.615
+        ]
       },
       "dimensions_mm": {
         "old": 135.0
+      },
+      "unofficial_values": {
+        "drivetrain.ratios": {
+          "value": [
+            0.527,
+            0.644,
+            0.748,
+            0.851,
+            1,
+            1.223,
+            1.419,
+            1.615
+          ],
+          "note_only": true,
+          "citations": [
+            {
+              "source_id": "unofficial-sheldon-nexus8",
+              "printed": "0.527, 0.644, 0.748, 0.851, 1.000, 1.223, 1.419, 1.615"
+            }
+          ]
+        }
       }
     },
     {
@@ -30848,7 +36304,8 @@
       "model": "SG-C6061-8CD",
       "variant": "Legacy",
       "source_ids": [
-        "shimano-legacy-sg-c6061-8cd"
+        "shimano-legacy-sg-c6061-8cd",
+        "shimano-igh-spec-2016-p232"
       ],
       "geometry_status": "metadata_only",
       "field_sources": {
@@ -30863,12 +36320,29 @@
         ],
         "drivetrain": [
           "shimano-legacy-sg-c6061-8cd"
+        ],
+        "drivetrain.ratios": [
+          "shimano-igh-spec-2016-p232"
+        ],
+        "drivetrain.ratio_range_percent": [
+          "shimano-igh-spec-2016-p232"
         ]
       },
       "drivetrain": {
         "family": "NEXUS INTER-8",
         "system_type": "hub",
-        "gear_count": 8
+        "gear_count": 8,
+        "ratios": [
+          0.527,
+          0.644,
+          0.748,
+          0.851,
+          1,
+          1.223,
+          1.419,
+          1.615
+        ],
+        "ratio_range_percent": 307
       }
     },
     {

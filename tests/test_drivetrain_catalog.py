@@ -1,5 +1,7 @@
 """Sourced selection, fit and catalog exports across the drivetrain entry points."""
 import copy
+import csv
+import io
 import json
 from pathlib import Path
 import sqlite3
@@ -9,7 +11,10 @@ import pytest
 from bikecraft import native_runtime
 from bikecraft.assembly import load_project
 from bikecraft.catalog import catalog_manifest, load_catalog, search
+from bikecraft.catalog_schema import Catalog
+from bikecraft.drivetrain_catalog import export_evidence, UNOFFICIAL_VALUE_LABELS
 from bikecraft._reference_assembly import resolve_assembly
+from bikecraft.solidcraft import mass_bom_csv
 
 
 @pytest.mark.parametrize(('kind', 'model'), [
@@ -18,6 +23,7 @@ from bikecraft._reference_assembly import resolve_assembly
     ('front_derailleur', 'FD26-13W'), ('rear_derailleur', 'RD25-EK13'),
     ('front_derailleur', 'FD03-IRE13WRL'), ('rear_derailleur', 'RD-APX-152-D1'),
     ('internal_drive', 'SG-8C45'), ('internal_drive', 'IG-ATM-CB-A1'),
+    ('internal_drive', 'SG-4R31'), ('internal_drive', 'SG-C6061-8CD'),
 ])
 def test_drivetrain_provenance_matches_both_sqlite_exports(kind, model):
     records = search(model, kind)
@@ -26,7 +32,9 @@ def test_drivetrain_provenance_matches_both_sqlite_exports(kind, model):
     for ref in record['field_sources']['drivetrain']:
         assert sources[ref]['url'].startswith('https://')
         assert sources[ref]['title'] and sources[ref]['page_numbering']
-        assert sources[ref].get('catalog_year') or 'year not stated' in sources[ref]['page_numbering']
+        source = sources[ref]
+        assert (source.get('catalog_year') or 'year not stated' in source['page_numbering']
+                or source.get('official') is False and source.get('reviewed_on'))
     for path in sorted(Path('data').glob('components-v0.*.sqlite')):
         with sqlite3.connect(path) as db:
             assert json.loads(db.execute('SELECT data FROM components WHERE id = ?', (record['id'],)).fetchone()[0]) == record
@@ -133,6 +141,75 @@ def test_partial_pinion_values_expose_provenance_without_creating_selectable_gea
         assert 'ratios' not in row['drivetrain']
         assert drive['catalog']['internal_drive']['gearing_status'] == 'unknown'
         assert drive['metrics']['combinations'] == []
+
+
+@pytest.mark.parametrize(('component_id', 'index', 'ratio', 'status'), [
+    ('shimano-sg-4r35', 3, 1.843, 'unofficial'),
+    ('sram-automatix-disc', 1, 1.36, 'unofficial'),
+    ('sram-automatix-roller', 1, 1.36, 'unofficial'),
+    ('sram-automatix-without-brake', 1, 1.36, 'unofficial'),
+    ('sram-ig-atm-cb-a1', 1, 1.37, 'published'),
+    ('sturmey-archer-am', 2, 1.1555, 'unofficial'),
+    ('sturmey-archer-aw', 2, 1.33, 'published'),
+    ('shimano-sg-c6000-8cd', 7, 1.615, 'published'),
+])
+def test_official_precedence_and_unofficial_gear_annotations(component_id, index, ratio, status):
+    document = single_drive(component_id, gear=index)
+    drive = native_runtime.run('assembly.solve', {'document': document})['drivetrain']
+    reference = resolve_assembly(load_project(document))['drivetrain']
+    assert drive['catalog'] == reference['catalog']
+    fit = drive['catalog']['internal_drive']
+    evidence = fit['unofficial_values']['drivetrain.ratios']
+    assert fit['gearing_status'] == status
+    assert evidence['note_only'] == (status == 'published')
+    citation = evidence['citations'][0]
+    assert citation['source']['official'] is False
+    assert citation['source']['publisher'] == 'SheldonBrown.com'
+    assert citation['source']['reviewed_on'] and citation['printed']
+    metrics = drive['metrics']['selected']
+    assert metrics['internal_ratio'] == pytest.approx(ratio)
+    assert metrics.get('internal_ratio_provenance') == ('third_party' if status == 'unofficial' else None)
+    assert 'ratio_range_percent' not in search('sram-ig-atm-cb-a1', 'internal_drive')[0]['drivetrain']
+
+
+def test_unofficial_fit_and_catalog_exports_keep_original_citations():
+    document = single_drive('sram-automatix-without-brake-36h-130', old=130, gear=1)
+    document['drivetrain']['catalog']['rear_derailleur_id'] = 'sram-rival-mechanical-unidentified'
+    result = native_runtime.run('assembly.solve', {'document': document})
+    catalog = result['drivetrain']['catalog']
+    assert catalog['internal_drive']['checks']['rear_old'] == {
+        'status': 'compatible', 'reason': 'matches_unofficial_requirement', 'provenance': 'third_party',
+    }
+    assert catalog['rear_derailleur']['unofficial_values']['dimensions_mm.pulley_axle_spacing']['note_only']
+    for locale, notice in UNOFFICIAL_VALUE_LABELS.items():
+        evidence = export_evidence(catalog, locale)
+        rows = list(csv.DictReader(io.StringIO(mass_bom_csv(result['mass_properties'], evidence))))
+        catalogs = {row['catalog_field']: row for row in rows if row['row_type'] == 'catalog'}
+        assert {row['catalog_notice'] for row in catalogs.values()} == {notice}
+        assert catalogs['dimensions_mm.old']['catalog_value'] == '130 old'
+        assert catalogs['dimensions_mm.axle_length']['catalog_value'] == '178 axle'
+        assert catalogs['dimensions_mm.pulley_axle_spacing']['status'] == 'reference_only'
+        citations = json.loads(catalogs['dimensions_mm.pulley_axle_spacing']['catalog_citations_json'])
+        assert citations[0]['printed'] == 'about 75 mm center to center'
+        assert citations[0]['source']['publisher'] == 'Reddit / r/bicycling'
+
+
+def test_pinion_press_figures_have_exact_precision_and_do_not_create_full_tables():
+    for component_id, highest, step in [('pinion-e1.9', '0.32', 'about 24%'), ('pinion-e1.12', '0.30', 'about 17.7%')]:
+        record = next(row for row in search(component_id, 'internal_drive') if row['id'] == component_id)
+        assert record['drivetrain']['first_gear_ratio'] == 1.82
+        assert 'ratios' not in record['drivetrain']
+        evidence = record['unofficial_values']
+        assert evidence['drivetrain.last_gear_ratio']['citations'][0]['printed'] == highest
+        assert evidence['drivetrain.gear_step_percent']['citations'][0]['printed'] == step
+
+
+def test_unofficial_catalog_evidence_requires_the_exact_active_value():
+    data = load_catalog()
+    record = next(row for row in data['components'] if row['id'] == 'shimano-sg-4r35')
+    record['unofficial_values']['drivetrain.ratios']['value'] = [1, 1.2, 1.4, 1.8]
+    with pytest.raises(ValueError, match='Unofficial value must match the active field'):
+        Catalog.model_validate(data)
 
 
 def test_matching_old_cannot_mask_incompatible_dropouts():

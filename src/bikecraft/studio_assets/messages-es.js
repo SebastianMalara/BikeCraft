@@ -1,5 +1,15 @@
 // Spanish interface copy. Keys and placeholders follow messages.js.
 export const spanish = {
+  "catalogEvidence.unofficial": "Valor no oficial",
+  "catalogEvidence.details": "Fuentes de los valores no oficiales",
+  "catalogEvidence.referenceOnly": "Solo como referencia",
+  "catalogEvidence.ratios": "Relaciones internas",
+  "catalogEvidence.first": "Relación de la primera marcha",
+  "catalogEvidence.last": "Relación de la última marcha",
+  "catalogEvidence.step": "Salto entre marchas",
+  "catalogEvidence.old": "Ancho del buje (OLD)",
+  "catalogEvidence.axle": "Longitud del eje",
+  "catalogEvidence.pulley": "Distancia entre roldanas",
   "catalogPreset.title": "Del catálogo",
   "catalogPreset.component": "Componente",
   "catalogPreset.vendor": "Fabricante",

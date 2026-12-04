@@ -19,6 +19,7 @@ from .specifications import SpecDocument, from_geometry
 from .geometry import add, scale, sub, unit, cross, norm, radial_axis
 from . import native_runtime
 from . import cad_updates, tubing_cad, rear_triangle_cad, cables_cad, miters_cad
+from .drivetrain_catalog import export_evidence
 
 
 class BuildValidationError(RuntimeError):
@@ -47,12 +48,13 @@ def _safe_csv_cell(value):
     return value
 
 
-def mass_bom_csv(properties):
+def mass_bom_csv(properties, catalog_evidence=()):
     """Export the returned inventory and loads, retaining records and unknowns."""
     stream=io.StringIO(newline=''); writer=csv.writer(stream,quoting=csv.QUOTE_ALL,lineterminator='\n')
     cable_columns = ('preset_id', 'preset_revision', 'nominal_length_mm', 'route_status', 'routing') if any(
         'preset_id' in row for row in properties['inventory']) else ()
-    writer.writerow((*MASS_CSV_COLUMNS, *cable_columns))
+    catalog_columns = ('catalog_field', 'catalog_value', 'catalog_notice', 'catalog_citations_json') if catalog_evidence else ()
+    writer.writerow((*MASS_CSV_COLUMNS, *cable_columns, *catalog_columns))
     for key,row_type in (('inventory','inventory'),('orphan_components','orphan'),('loads','load')):
         for row in properties[key]:
             interval=row.get('mass_interval_g') or [None,None]
@@ -61,7 +63,14 @@ def mass_bom_csv(properties):
             cells=[row_type,*(row.get(k) for k in ('id','label','category','variant','quantity','status',
                     'unit_mass_g','known_mass_g')), *interval, *center,record]
             cells.extend(row.get(k) for k in cable_columns)
+            cells.extend(None for _ in catalog_columns)
             writer.writerow([_safe_csv_cell(cell) for cell in cells])
+    for evidence in catalog_evidence:
+        summary = {'row_type':'catalog', 'id':evidence['component_id'], 'label':evidence['component_name'],
+                   'status':'reference_only' if evidence['note_only'] else 'active',
+                   'catalog_field':evidence['field'], 'catalog_value':evidence['citations'][0]['printed'],
+                   'catalog_notice':evidence['label'], 'catalog_citations_json':evidence['citations']}
+        writer.writerow([_safe_csv_cell(summary.get(column)) for column in (*MASS_CSV_COLUMNS, *cable_columns, *catalog_columns)])
     return stream.getvalue()
 
 
@@ -756,9 +765,10 @@ def compile_assembly(document, *, miter_joints=None):
     return plan
 
 
-async def build_assembly(document, *, root=None, source_bundle: Path | None = None, miter_joints=None):
+async def build_assembly(document, *, root=None, source_bundle: Path | None = None, miter_joints=None, export_language='en'):
     plan = compile_assembly(document, miter_joints=miter_joints)
-    return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root, source_bundle=source_bundle)
+    return await build_plan(FrameSpec.model_validate(plan['spec']), plan, document, root=root,
+                            source_bundle=source_bundle, export_language=export_language)
 
 
 def validate_custom_tubes(geometry, measurements, *, excluded=()):
@@ -1188,7 +1198,8 @@ def _revision():
         return {'head':None, 'dirty':None}
 
 
-async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | None = None, interfaces_override=None):
+async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | None = None, interfaces_override=None,
+                     export_language='en'):
     source = (cad_updates.verify_source(source_bundle, plan['engine_metadata'], backend_identity())
               if source_bundle is not None else None)
     root=(root or output_root()).resolve()
@@ -1196,6 +1207,10 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
     folder=Path(tempfile.mkdtemp(prefix='frame-',dir=root))
     def write(name,value):
         (folder/name).write_text(json.dumps(value,indent=2,allow_nan=False)+'\n')
+    assembly = plan.get('assembly', {})
+    evidence = export_evidence((assembly.get('drivetrain') or {}).get('catalog', {}), export_language)
+    if evidence:
+        plan['catalog_evidence'] = evidence
     write('plan.json',plan)
     write('spec.json',spec.model_dump())
     write('document.json',document.model_dump(mode='json'))
@@ -1475,8 +1490,9 @@ async def build_plan(spec, plan, document, *, root=None, source_bundle: Path | N
         mass = plan.get('assembly',{}).get('mass_properties')
         if mass is not None:
             write('mass-report.json',{'schema_version':1,'document_sha256':_sha256(folder/'document.json'),
-                                      'engine_metadata':plan['engine_metadata'],'mass_properties':mass})
-            (folder/'BOM.csv').write_text(mass_bom_csv(mass),encoding='utf-8',newline='')
+                                      'engine_metadata':plan['engine_metadata'],'mass_properties':mass,
+                                      **({'catalog_evidence': evidence} if evidence else {})})
+            (folder/'BOM.csv').write_text(mass_bom_csv(mass, evidence),encoding='utf-8',newline='')
             artifact_names += ['mass-report.json','BOM.csv']
         manifest = {'schema_version':1, 'cad_identity_version':1, 'document_sha256':_sha256(folder/'document.json'),
                     'revision':_revision(), 'solidcraft_backend':backend_identity(), **plan['engine_metadata'],

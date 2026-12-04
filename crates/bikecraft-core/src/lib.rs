@@ -121,12 +121,40 @@ impl Resources {
                 return Err(CoreError::validation("Duplicate tube code"));
             }
         }
+        let sources: std::collections::BTreeMap<_, _> = catalog["sources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|source| source["official"] == false)
+            .filter_map(|source| Some((source["id"].as_str()?, source)))
+            .collect();
         let drivetrain_components = catalog["components"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|record| record["drivetrain"].is_object())
-            .filter_map(|record| Some((record["id"].as_str()?.to_owned(), record.clone())))
+            .filter_map(|record| {
+                let id = record["id"].as_str()?.to_owned();
+                let mut record = record.clone();
+                if let Some(fields) = record
+                    .get_mut("unofficial_values")
+                    .and_then(Value::as_object_mut)
+                {
+                    for evidence in fields.values_mut() {
+                        if let Some(citations) = evidence["citations"].as_array_mut() {
+                            for citation in citations {
+                                if let Some(source) = citation["source_id"]
+                                    .as_str()
+                                    .and_then(|id| sources.get(id))
+                                {
+                                    citation["source"] = (*source).clone();
+                                }
+                            }
+                        }
+                    }
+                }
+                Some((id, record))
+            })
             .collect();
         Ok(Self {
             tubes,

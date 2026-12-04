@@ -82,10 +82,16 @@ class DrivetrainCatalogSelection(StrictModel):
 
 def catalog_component(kind, component_id):
     from .catalog import load_catalog
-    record = next((r for r in load_catalog()['components']
+    catalog = load_catalog()
+    record = next((r for r in catalog['components']
                    if r['kind'] == kind and r['id'] == component_id), None)
     if record is None:
         raise ValueError(f'Unknown {kind} catalog reference: {component_id}')
+    if fields := record.get('unofficial_values'):
+        sources = {source['id']: source for source in catalog['sources'] if source.get('official') is False}
+        for evidence in fields.values():
+            for citation in evidence['citations']:
+                citation['source'] = sources[citation['source_id']]
     return record
 
 
@@ -208,6 +214,8 @@ def resolve_drivetrain(spec, geometry, frame):
                                'speed_kph': rollout * spec.cadence_rpm * 60 / 1e6}
                 if record:
                     combination.update(internal_gear_index=g, internal_ratio=internal_ratio)
+                    if record.get('unofficial_values', {}).get('drivetrain.ratios', {}).get('note_only') is False:
+                        combination['internal_ratio_provenance'] = 'third_party'
                 if (i, j, g) == (spec.selected_chainring, spec.selected_cog, gear):
                     selected = combination
                 combinations.append(combination)

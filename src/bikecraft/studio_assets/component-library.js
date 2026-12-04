@@ -202,6 +202,63 @@ export function sourceLink(reference, title) {
   return link;
 }
 
+export function unofficialMark(parent, evidence, sources) {
+  parent.querySelector(":scope > .catalog-unofficial")?.remove();
+  if (!evidence) return;
+  const mark = document.createElement("small");
+  mark.className = "catalog-unofficial";
+  mark.title = evidence.citations.map(({source, source_id, printed}) => {
+    const ref = source ?? sources?.get(source_id);
+    return ref ? `${ref.publisher} · ${ref.title} · ${ref.published_on ?? ref.reviewed_on} · ${printed}` : printed;
+  }).join("\n");
+  bindMessage(mark, "catalogEvidence.unofficial");
+  parent.append(mark);
+}
+
+const evidenceLabels = {
+  "drivetrain.ratios": "catalogEvidence.ratios",
+  "drivetrain.first_gear_ratio": "catalogEvidence.first",
+  "drivetrain.last_gear_ratio": "catalogEvidence.last",
+  "drivetrain.gear_step_percent": "catalogEvidence.step",
+  "dimensions_mm.old": "catalogEvidence.old",
+  "dimensions_mm.axle_length": "catalogEvidence.axle",
+  "dimensions_mm.pulley_axle_spacing": "catalogEvidence.pulley",
+};
+
+export function renderCatalogEvidence(details, rows, sources) {
+  const entries = rows.flatMap(row => Object.entries(row?.unofficial_values ?? {}).map(([field, evidence]) => ({row, field, evidence})));
+  details.hidden = entries.length === 0;
+  const content = details.querySelector("ul");
+  const signature = JSON.stringify(entries.map(({row, field, evidence}) => [row.id, field, evidence]));
+  if (content.dataset.evidence === signature) return;
+  content.dataset.evidence = signature;
+  content.replaceChildren(...entries.map(({row, field, evidence}) => {
+    const item = document.createElement("li");
+    const heading = document.createElement("span");
+    const label = document.createElement("span");
+    if (evidenceLabels[field]) bindMessage(label, evidenceLabels[field]);
+    else label.textContent = field;
+    if (rows.length > 1) heading.append(`${row.name} · `);
+    heading.append(label, ` · ${evidence.citations[0].printed}`);
+    unofficialMark(heading, evidence, sources);
+    if (evidence.note_only) {
+      const note = document.createElement("span");
+      bindMessage(note, "catalogEvidence.referenceOnly");
+      heading.append(" · ", note);
+    }
+    const citations = document.createElement("ul");
+    for (const {source, source_id, printed} of evidence.citations) {
+      const ref = source ?? sources?.get(source_id);
+      if (!ref) continue;
+      const line = document.createElement("li");
+      line.append(sourceLink(ref.url, ref.title), ` · ${ref.publisher} · ${ref.published_on ?? ref.reviewed_on} · ${printed}`);
+      citations.append(line);
+    }
+    item.append(heading, citations);
+    return item;
+  }));
+}
+
 function reviewRow(path, description, evidence) {
   const row = document.createElement("div");
   const label = document.createElement("dt");
@@ -332,6 +389,8 @@ function bindVendorReferences(reload) {
           else bindMessage(dt, "vendor.fieldOther", () => ({field}));
           const dd = document.createElement("dd");
           dd.textContent = number(value, 3) + " " + unit;
+          const evidence = row.unofficial_values?.[group + "." + field];
+          if (evidence?.note_only === false) unofficialMark(dd, evidence, sourceById);
           const refs = row.field_sources?.[group + "." + field];
           if (Array.isArray(refs) && refs.length) {
             const note = document.createElement("small");
@@ -363,7 +422,16 @@ function bindVendorReferences(reload) {
         if (index) sources.append(document.createTextNode(" · "));
         sources.append(sourceLink(source.url, source.title));
       });
-      item.append(heading,quality,dimensions,sources); list.append(item);
+      item.append(heading,quality,dimensions,sources);
+      if (row.unofficial_values) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        bindMessage(summary, "catalogEvidence.details");
+        details.append(summary, document.createElement("ul"));
+        renderCatalogEvidence(details, [row], sourceById);
+        item.append(details);
+      }
+      list.append(item);
     }
   }
   for (const control of [input, interfaceFilter, minimum, maximum]) control.addEventListener("input", render);

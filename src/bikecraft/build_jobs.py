@@ -21,6 +21,7 @@ import time
 import uuid
 
 from .diagnostics import PublicInputError, log_failure
+from .drivetrain_catalog import UNOFFICIAL_VALUE_LABELS
 from .solidcraft import output_root, _sha256, backend_identity, BuildValidationError
 from . import file_lock, miters_cad, native_runtime
 from .assembly import load_project
@@ -78,8 +79,9 @@ def _normalize_study(document, study):
     return normalized
 
 
-def _build_options(joints, study):
-    return {**({'miter_joints': joints} if joints else {}), **({'study': study} if study else {})}
+def _build_options(joints, study, export_language='en'):
+    return {**({'miter_joints': joints} if joints else {}), **({'study': study} if study else {}),
+            **({'export_language': export_language} if export_language != 'en' else {})}
 
 
 class JobConflict(PublicInputError): pass
@@ -136,7 +138,7 @@ class BuildJobs:
 
     def _verified_options(self, folder, job):
         selection = job.get('miter_joints', [])
-        options = _build_options(selection, job.get('study'))
+        options = _build_options(selection, job.get('study'), job.get('export_language', 'en'))
         path = folder / 'build-options.json'
         if not options:
             return not path.exists() and not path.is_symlink() and not job.get('build_options_sha256')
@@ -317,8 +319,11 @@ class BuildJobs:
                 'generator_versions':native_runtime.GENERATOR_VERSIONS, 'binary_sha256':binary, 'catalog_sha256':catalog,
                 'solidcraft_backend':backend_identity()}
 
-    def start(self, document, idempotency_key=None, source_job_id=None, *, miter_joints=None, study=None):
+    def start(self, document, idempotency_key=None, source_job_id=None, *, miter_joints=None, study=None,
+              export_language='en'):
         if not isinstance(document, dict): raise PublicInputError('Documento non valido.')
+        if not isinstance(export_language, str) or export_language not in UNOFFICIAL_VALUE_LABELS:
+            raise PublicInputError('Unsupported export language.')
         if idempotency_key is not None and (not isinstance(idempotency_key, str) or not 1 <= len(idempotency_key) <= 200):
             raise PublicInputError('Chiave di idempotenza non valida.')
         joints = miters_cad.selection(miter_joints)
@@ -343,7 +348,8 @@ class BuildJobs:
                 prior=job.get('source')
                 if (job['input_sha256'] != digest or job['runtime_identity'] != identity or
                     job['timeout_seconds'] != timeout or (prior['job_id'] if prior else None) != source_job_id
-                    or job.get('miter_joints', []) != joints or job.get('study') != study):
+                    or job.get('miter_joints', []) != joints or job.get('study') != study
+                    or job.get('export_language', 'en') != export_language):
                     raise JobConflict('La chiave identifica un documento, opzioni, sorgente o motore diversi.')
                 if prior:
                     if not self._verified_source_bundle(job):
@@ -381,7 +387,10 @@ class BuildJobs:
                 folder.rmdir()
             if folder.exists():
                 job = self._status(folder)
-                if job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout or (job.get('source'), job.get('miter_joints', []), job.get('study')) != (source, joints, study): raise JobConflict('La chiave identifica un documento o motore diverso.')
+                if (job['input_sha256'] != digest or job['runtime_identity'] != identity or job['timeout_seconds'] != timeout
+                    or (job.get('source'), job.get('miter_joints', []), job.get('study'), job.get('export_language', 'en'))
+                    != (source, joints, study, export_language)):
+                    raise JobConflict('La chiave identifica un documento o motore diverso.')
                 return job
             folder.mkdir()
             _atomic(folder / 'input.json', document)
@@ -399,7 +408,7 @@ class BuildJobs:
             job = {'schema_version':1,'job_id':job_id,'input_sha256':digest,'attempt':1,
                    'created_at':time.time(),'status':'queued','error':None,'result':None,'runtime_identity':identity,'timeout_seconds':timeout,
                    'normalized_input_sha256':normalized_digest,'source':source,'source_files':source_files}
-            options = _build_options(joints, study)
+            options = _build_options(joints, study, export_language)
             if options:
                 path = folder/'build-options.json'
                 _atomic(path, options)
@@ -485,7 +494,10 @@ class BuildJobs:
                     result = await build_bakfiets(snapshot, study['configuration'], study['handlebar_deg'], root=attempt_root, bucket_wall_mm=study.get('bucket_wall_mm'))
                 elif study:
                     result = await build_tandem(snapshot, study['configuration'], root=attempt_root)
-                elif isinstance(document, AssemblyDocument): result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle, **options)
+                elif isinstance(document, AssemblyDocument):
+                    if 'export_language' in job:
+                        options['export_language'] = job['export_language']
+                    result=await build_assembly(document, root=attempt_root, source_bundle=source_bundle, **options)
                 else: result=await build_frame(document.geometry, document=document, root=attempt_root, source_bundle=source_bundle, **options)
                 check_deadline()
                 return result

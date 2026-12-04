@@ -4,7 +4,7 @@ import {bindDrivetrainGrid} from "./drivetrain-grid.js";
 import {acceptDecimalComma} from "./decimal-input.js";
 import {limitFor, withinLimit} from "./geometry-limits.js";
 import {CoreClient, CoreUnavailableError} from "./core-client.js";
-import {bindComponentLibrary} from "./component-library.js";
+import {bindComponentLibrary, renderCatalogEvidence, unofficialMark} from "./component-library.js";
 import {bindDriveSizing} from "./drive-sizing.js";
 import {bindProjectWizard} from "./project-wizard.js";
 import {bindBikeWizard} from "./bike-wizard.js";
@@ -2482,7 +2482,7 @@ function syncDrivetrainRows(key, items) {
   }
 }
 
-function showDrivetrainGears(drivetrain, metrics) {
+function showDrivetrainGears(drivetrain, metrics, ratioEvidence) {
   const head = $("#drivetrain-gears thead");
   const body = $("#drivetrain-gears tbody");
   const labels = document.createElement("tr");
@@ -2515,6 +2515,7 @@ function showDrivetrainGears(drivetrain, metrics) {
         const rollout = document.createElement("small");
         bindMessage(rollout, "equipment.decimal", () => ({value:decimal(gear.rollout_mm / 1000, 2), unit:" m"}));
         cell.append(rollout);
+        if (gear.internal_ratio_provenance === "third_party") unofficialMark(cell, ratioEvidence);
       } else {
         cell.textContent = "—";
       }
@@ -2551,13 +2552,18 @@ function syncDrivetrain(resolved, resetInputs) {
   if (resolved) {
     const {metrics} = resolved;
     const gear = metrics.selected;
+    const ratioEvidence = resolved.catalog?.internal_drive?.unofficial_values?.["drivetrain.ratios"];
     for (const [id, value, digits, unit] of [
       ["ratio", gear?.ratio, 2, ""], ["rollout", gear && gear.rollout_mm / 1000, 2, " m"],
       ["gear-inches", gear?.gear_inches, 1, "″"], ["gain", gear?.gain_ratio, 2, ""],
       ["speed", gear?.speed_kph, 1, " km/h"],
-    ]) bindMessage($("#drivetrain-" + id), "equipment.decimal", () => (
-      gear ? {value:decimal(value, digits), unit} : {value:"—", unit:""}
-    ));
+    ]) {
+      const output = $("#drivetrain-" + id);
+      bindMessage(output, "equipment.decimal", () => (
+        gear ? {value:decimal(value, digits), unit} : {value:"—", unit:""}
+      ));
+      unofficialMark(output, gear?.internal_ratio_provenance === "third_party" ? ratioEvidence : null);
+    }
     bindMessage($("#drivetrain-speed-label"), "drive.speedAt", {cadence:drivetrain.cadence_rpm});
     bindMessage($("#drivetrain-chainline"), "drive.selectedChainline", () => ({
       front:decimal(metrics.front_chainline_selected_mm), rear:decimal(metrics.rear_chainline_selected_mm),
@@ -2568,8 +2574,9 @@ function syncDrivetrain(resolved, resetInputs) {
     }));
     bindMessage($("#drivetrain-loop"), metrics.ideal_loop_length_mm === null ? "drive.loopUnavailable" : "drive.loop",
       () => ({length:decimal(metrics.ideal_loop_length_mm)}));
-    showDrivetrainGears(drivetrain, metrics);
+    showDrivetrainGears(drivetrain, metrics, ratioEvidence);
   }
+  renderCatalogEvidence($("#drivetrain-catalog-evidence"), Object.values(resolved?.catalog ?? {}));
   setDrivetrainError();
   selectDrivetrain(selectedDrivetrain);
 }
@@ -6385,6 +6392,7 @@ function startBuild(source = null, joints = source?.record.miter_joints ?? [], s
     source: source ? {job_id: source.id, input_sha256: source.record.input_sha256} : null,
     payload: {
       document: snapshot, core: coreResources.core, idempotency_key: crypto.randomUUID(),
+      export_language: preferences.current().ui_language,
       ...(source && {source_job_id: source.id}),
       ...(joints.length && {miter_joints: joints}),
       ...(study && {study}),

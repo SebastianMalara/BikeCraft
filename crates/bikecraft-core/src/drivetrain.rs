@@ -530,6 +530,11 @@ pub(crate) fn resolve(
                 if internal.is_some() {
                     combination["internal_gear_index"] = json!(g);
                     combination["internal_ratio"] = json!(internal_ratio);
+                    if internal_record.is_some_and(|record| {
+                        drivetrain_catalog::unofficial(record, "drivetrain.ratios")
+                    }) {
+                        combination["internal_ratio_provenance"] = json!("third_party");
+                    }
                 }
                 if (i, j, g) == (s.selected_chainring, s.selected_cog, gear) {
                     selected = combination.clone();

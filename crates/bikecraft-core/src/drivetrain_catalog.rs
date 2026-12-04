@@ -42,7 +42,19 @@ pub(super) fn report(record: &Value, checks: Map<String, Value>) -> Value {
     } else {
         "compatible"
     };
-    json!({"id":record["id"],"status":status,"checks":checks})
+    let mut result = json!({"id":record["id"],"status":status,"checks":checks});
+    if record["unofficial_values"]
+        .as_object()
+        .is_some_and(|fields| !fields.is_empty())
+    {
+        result["unofficial_values"] = record["unofficial_values"].clone();
+        result["name"] = record["name"].clone();
+    }
+    result
+}
+
+pub(super) fn unofficial(record: &Value, field: &str) -> bool {
+    record["unofficial_values"][field]["note_only"] == false
 }
 
 #[derive(Clone, Copy)]
@@ -248,10 +260,16 @@ pub(super) fn internal_drive(
         checks.insert("gearbox_clearance".into(), clearance);
     }
     if rear_hub {
-        checks.insert(
-            "rear_old".into(),
-            range(frame.rear_old, &dims["old"], &dims["old"]),
-        );
+        let mut old = range(frame.rear_old, &dims["old"], &dims["old"]);
+        if unofficial(record, "dimensions_mm.old") {
+            old["provenance"] = json!("third_party");
+            old["reason"] = json!(if old["status"] == "compatible" {
+                "matches_unofficial_requirement"
+            } else {
+                "differs_from_unofficial_requirement"
+            });
+        }
+        checks.insert("rear_old".into(), old);
         checks.insert(
             "rear_dropout".into(),
             matches("rear_dropout", declaration.rear_dropout.as_deref()),
@@ -311,10 +329,12 @@ pub(super) fn internal_drive(
         checks.insert("drive_line".into(), check(compatibility));
     }
     let mut result = report(record, checks);
-    result["gearing_status"] = json!(if gearing_known {
-        "published"
-    } else {
+    result["gearing_status"] = json!(if !gearing_known {
         "unknown"
+    } else if unofficial(record, "drivetrain.ratios") {
+        "unofficial"
+    } else {
+        "published"
     });
     result
 }
