@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Use format names in Studio import labels and documentation.
+- Non-round stays (#166): a chain or seat stay can have an oval section or a round tip widening linearly into an oval, with a rotation about its centreline, from **Section shape** in the stay card; project files accept up to eight section stations per stay. The Dedacciai MPO240C2024 and MPO240C2022 chain stays now apply their published 30 × 16 mm oval and 270 mm taper; Columbus stays apply their printed taper and oval and list the properties the tables do not publish. The side, chain-plane and seat-plane views draw each section, tyre, chainring and brake clearances use both axes, and SolidCraft, the web handoff, OCP STEP and FreeCAD build the oval solid. OCP STEP and FreeCAD also export the custom tube profiles they used to refuse (rectangular and teardrop sections, ovals whose larger axis changes, tapers along a bend) and round or oval bridges. Round projects open and export unchanged.
+- Stay crimps and dimples (#167): the chain and seat stay cards add **Crimps and dimples**, up to four local pressings per stay with their position from the tip, length, depth, face and transition, as a flat crimp or a round-die dimple. Linked stays share them; per-side stays can be pressed on one side only. The views draw the pressed outline and mark each pressing, tyre, chainring and brake clearances measure the pressed tube, and SolidCraft, the web handoff, OCP STEP and FreeCAD build it. OCP STEP and FreeCAD now join profiled stays by sewing, which makes those exports several times faster. Tyre and chainring clearances of oval stays are now measured on the section outline. Projects without crimps or dimples open unchanged.
 
 ## 1.4.0
 

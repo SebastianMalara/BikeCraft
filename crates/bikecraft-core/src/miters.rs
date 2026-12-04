@@ -995,6 +995,54 @@ pub(crate) fn study_resolved(
             }
         }
     }
+    if rear && !bridge && stay["section_profile"].is_object() {
+        // A profiled stay (#166) is developed with the section at its joint,
+        // which must stay constant along the terminal straight.
+        let segments = stay["segments"].as_array().expect("resolved stay segments");
+        let segment = if dropout {
+            segments.last().unwrap()
+        } else {
+            &segments[0]
+        };
+        let (s0, s1) = (
+            segment["s0_mm"].as_f64().unwrap(),
+            segment["s1_mm"].as_f64().unwrap(),
+        );
+        let planes: Vec<&Value> = stay["sections"]
+            .as_array()
+            .expect("resolved stay sections")
+            .iter()
+            .filter(|plane| {
+                let s = plane["s_mm"].as_f64().unwrap();
+                s >= s0 - 1e-9 && s <= s1 + 1e-9
+            })
+            .collect();
+        let dims = |plane: &Value| {
+            ["width_mm", "height_mm"].map(|key| plane["section"][key].as_f64().unwrap())
+        };
+        let [width, height] = dims(planes[0]);
+        if planes.iter().any(|plane| {
+            let [w, h] = dims(plane);
+            (w - width).abs() > EPS || (h - height).abs() > EPS
+        }) {
+            return Err(CoreError::geometry(
+                "Stay miters require a constant section along the terminal straight",
+            ));
+        }
+        let first = planes[0];
+        section = if (width - height).abs() <= EPS {
+            Section::round(up, side, width / 2.)
+        } else {
+            Section {
+                axes: [
+                    decode_point(&first["axis_u"]),
+                    decode_point(&first["axis_v"]),
+                ],
+                radii: [width / 2., height / 2.],
+                oval: true,
+            }
+        };
+    }
     let mut taper = 0.;
     if let Some(stock) = spec.tube_overrides.get(role) {
         let stations = frame["tubing"][role]["stations"]

@@ -208,6 +208,7 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
     let keys = [
         "set_per_side",
         "set_section",
+        "set_deformations",
         "set_attachment",
         "set_catalog_fit",
     ];
@@ -256,6 +257,32 @@ fn side_change(base: &SolvedDrawing, input: &Value, role: &str) -> CoreResult<Op
             .ok_or_else(|| CoreError::validation("Invalid wall_mm"))?;
         stay["diameter_mm"] = json!(diameter);
         stay["wall_mm"] = json!(wall);
+        // An explicit `profile` replaces the non-round section (#166); null
+        // returns the stay to its round diameter. Absent keeps it.
+        match section.get("profile") {
+            None => {}
+            Some(Value::Null) => {
+                stay.as_object_mut().unwrap().remove("section");
+            }
+            Some(profile) => {
+                let parsed: bikecraft_core::stay_section::StaySection =
+                    serde_json::from_value(profile.clone())
+                        .map_err(|_| CoreError::validation("Invalid stay section"))?;
+                parsed.validate(wall)?;
+                stay["section"] = json!(parsed);
+            }
+        }
+    } else if let Some(list) = input.get("set_deformations") {
+        // The whole list of local crimps and dimples (#167); empty removes them.
+        let parsed: Vec<bikecraft_core::stay_deformation::Deformation> =
+            serde_json::from_value(list.clone())
+                .map_err(|_| CoreError::validation("Invalid stay deformations"))?;
+        bikecraft_core::stay_deformation::validate_all(&parsed)?;
+        if parsed.is_empty() {
+            stay.as_object_mut().unwrap().remove("deformations");
+        } else {
+            stay["deformations"] = json!(parsed);
+        }
     } else if let Some(attachment) = input.get("set_attachment") {
         let start = vector_field(attachment, "start_offset_mm")?;
         let end = vector_field(attachment, "end_offset_mm")?;
@@ -449,8 +476,16 @@ fn catalog_change(
     let tube: CatalogTube = serde_json::from_value(value["tube"].clone())
         .map_err(|_| CoreError::validation("Invalid catalogue tube"))?;
     tube.validate()?;
-    let diameter = value["diameter_mm"].as_f64();
+    let mut diameter = value["diameter_mm"].as_f64();
     let wall = value["wall_mm"].as_f64();
+    // The record's published section (#166): the core builds the profile so
+    // both editions apply the same shape and the same declared assumptions.
+    let mut section = None;
+    if value["published"].is_object() {
+        let (nominal, profile) = bikecraft_core::stay_section::published(&value["published"])?;
+        diameter = Some(nominal);
+        section = profile;
+    }
     for r in &roles {
         let stay = &mut rear["stays"][r];
         stay["bends"] = json!([]);
@@ -458,6 +493,12 @@ fn catalog_change(
         if let (Some(d), Some(w)) = (diameter, wall) {
             stay["diameter_mm"] = json!(d);
             stay["wall_mm"] = json!(w);
+            match &section {
+                Some(profile) => stay["section"] = json!(profile),
+                None => {
+                    stay.as_object_mut().unwrap().remove("section");
+                }
+            }
         }
     }
     if tube.stock_length_mm.is_none() {
@@ -998,6 +1039,36 @@ mod per_side_tests {
     }
 
     #[test]
+    fn deformations_mirror_when_linked_and_stay_on_one_side_otherwise() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../examples/mixte-hosted-joint-study.json"
+        ))
+        .unwrap();
+        let mut s = Session::new(doc);
+        let dimple = json!([{"from_tip_mm":200.,"length_mm":60.,"depth_mm":2.,"shape":"dimple","radius_mm":20.}]);
+        let out = s.edit("chainstay_left", "top", json!({"set_deformations":dimple}));
+        let r = rear(&out);
+        assert_eq!(r["stays"]["chain_drive"]["deformations"], dimple);
+        assert!(mirrored(&r, "chain"));
+        // The drawings mark the pressed stretch on both stays.
+        let svg = out["svg"].as_str().unwrap_or_default();
+        assert!(
+            svg.contains("data-stay-deformation=\"chain_left-0\""),
+            "{}",
+            &svg[..svg.len().min(200)]
+        );
+        assert!(svg.contains("data-stay-deformation=\"chain_drive-0\""));
+        let input = json!({"document":s.doc,"view":"top","member":"chainstay_left","values":s.values,
+            "set_deformations":[{"from_tip_mm":200.,"length_mm":60.,"depth_mm":2.,"shape":"flat","radius_mm":20.}]});
+        assert!(change(&input, &s.res).is_err());
+        s.edit("chainstay_drive", "side", json!({"set_per_side":true}));
+        let out = s.edit("chainstay_left", "top", json!({"set_deformations":[]}));
+        let r = rear(&out);
+        assert!(r["stays"]["chain_left"].get("deformations").is_none());
+        assert_eq!(r["stays"]["chain_drive"]["deformations"], dimple);
+    }
+
+    #[test]
     fn with_the_option_each_side_is_chosen_independently_and_reverts_by_mirroring() {
         let doc: Value = serde_json::from_str(include_str!(
             "../../../examples/mixte-hosted-joint-study.json"
@@ -1264,5 +1335,102 @@ mod per_side_tests {
         let r = rear(&on);
         assert_eq!(r["seat_stays_per_side"], true);
         assert!(mirrored(&r, "seat") && mirrored(&r, "chain"));
+    }
+
+    fn published_row(code: &str) -> Value {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        let row = catalog["bent_stays"]["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["code"] == code)
+            .unwrap()
+            .clone();
+        let source = format!(
+            "{} p. {}",
+            row["source_id"].as_str().unwrap(),
+            row["bend_page"]
+        );
+        let mut tube = json!({"code":code,"source":source,"stock_length_mm":row["length_mm"]});
+        if row["pair_axis"].is_object() {
+            tube["pair_axis"] = row["pair_axis"].clone();
+        } else {
+            tube["bends"] = row["bends"].clone();
+        }
+        json!({"set_catalog":{"tube":tube,"diameter_mm":row["od_mm"],"wall_mm":row["wall_mm"],
+            "published":row}})
+    }
+
+    /// Both Dedacciai ovals (#166) resolve their printed 30 × 16 mm section
+    /// with the side axis drawn vertical, tapered from Ø12.5 mm over 270 mm.
+    #[test]
+    fn dedacciai_ovals_apply_their_published_section() {
+        let doc: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        // The MPO240C2022 bends do not fit this fixture's stays; its
+        // published section is the same as MPO240C2024's.
+        let section = |code| {
+            bikecraft_core::stay_section::published(
+                &published_row(code)["set_catalog"]["published"],
+            )
+            .unwrap()
+            .1
+            .unwrap()
+            .stations
+        };
+        assert_eq!(section("MPO240C2022"), section("MPO240C2024"));
+        {
+            let mut s = Session::new(doc.clone());
+            let out = s.edit("chainstay_drive", "side", published_row("MPO240C2024"));
+            let declared = &rear(&out)["stays"]["chain_left"];
+            assert_eq!(declared["diameter_mm"], 30.);
+            assert_eq!(
+                declared["section"],
+                json!({"stations":[{"from_tip_mm":0.,"side_mm":12.5,"plan_mm":12.5},
+                    {"from_tip_mm":270.,"side_mm":30.,"plan_mm":16.}],
+                    "source":"dedacciai-steel-2025 p. 11"})
+            );
+            let stay = &out["rear_triangle"]["stays"]["chain_left"];
+            let profile = &stay["section_profile"];
+            assert_eq!(profile["kind"], "oval");
+            assert_eq!(profile["assumed"], json!([]));
+            assert_eq!(profile["start_section_mm"], json!([30., 16.]));
+            // The joint end is oval; the dropout end tapers towards the tip.
+            let first = &stay["sections"][0];
+            assert_eq!(first["section"]["width_mm"], 30.);
+            let u = p(&first["axis_u"]);
+            assert!(u[2].abs() > 0.95, "side axis vertical: {u:?}");
+            let last = stay["sections"].as_array().unwrap().last().unwrap();
+            assert!(last["section"]["width_mm"].as_f64().unwrap() < 30.);
+            // The left stay mirrors the drive stay's profile.
+            assert!(mirrored(&rear(&out), "chain"));
+        }
+    }
+
+    /// Columbus ovals print the round OD and the oval separately; the model
+    /// applies the oval and declares orientation, transition and extent
+    /// assumed. Round tapers apply exactly as printed.
+    #[test]
+    fn columbus_sections_declare_unpublished_properties() {
+        let (_, section) = bikecraft_core::stay_section::published(
+            &published_row("ZON114OV425133")["set_catalog"]["published"],
+        )
+        .unwrap();
+        let section = section.unwrap();
+        assert_eq!(section.assumed, ["orientation", "transition", "extent"]);
+        assert_eq!(section.stations.len(), 2);
+        assert_eq!(section.stations[1].side_mm, 30.);
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        for row in catalog["bent_stays"]["records"].as_array().unwrap() {
+            let (diameter, section) = bikecraft_core::stay_section::published(row).unwrap();
+            assert!(diameter > 0.);
+            if let Some(section) = section {
+                section.validate(row["wall_mm"].as_f64().unwrap()).unwrap();
+            }
+        }
     }
 }

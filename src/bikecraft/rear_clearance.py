@@ -50,21 +50,57 @@ def crank_sweep_envelope(box):
             'thickness_mm':thickness, 'radius_mm':math.hypot(length, width/2)}
 
 
+def outline_world(plane, a, b):
+    """Outer outline points of a non-round plane in world coordinates."""
+    from .stay_deformation import ellipse
+    section = plane['section']
+    points = section['outer'] if section['kind'] == 'outline' else ellipse(a, b)
+    origin, u, v = plane['origin_mm'], plane['axis_u'], plane['axis_v']
+    return [[origin[k] + p[0] * u[k] + p[1] * v[k] for k in range(3)] for p in points]
+
+
+def _outline_reach(plane, a, b, target):
+    """Nearest outline point (an upper bound) and, less half the largest point
+    spacing, a lower bound (1-Lipschitz)."""
+    points = outline_world(plane, a, b)
+    nearest = min(_distance(p, target) for p in points)
+    spacing = max(math.sqrt((p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2)
+                  for p, q in zip(points, points[1:] + points[:1]))
+    return nearest - spacing / 2, nearest
+
+
+def _sampled_plane(plane, a, b):
+    section = plane.get('section')
+    return isinstance(section, dict) and (section['kind'] == 'outline' or a != b)
+
+
 def _row(stay, stay_id, target_id, kind, target, basis, pose):
     base = {'stay_id':stay_id, 'target_id':target_id, 'target_kind':kind,
             'basis':basis, 'pose':pose}
     if target is None:
         return {**base,'status':'unknown','lower_mm':None,'upper_mm':None,
                      'witness_center_mm':None,'sample_max_interval_mm':None}
+    from .stay_section import semi_axes
     samples = stay['sections']
-    radial = stay['diameter_mm']/2
-    normal = stay.get('normal_diameter_mm', stay['diameter_mm'])/2
-    radius = max(radial, normal)
-    distances = [_distance(s['origin_mm'], target)-radius for s in samples]
-    best = min(distances)
-    index = next(i for i, distance in enumerate(distances) if distance <= best + 1e-8)
+    # Each plane bounds its own section (#166): a round one by its radius, a
+    # non-round or pressed one (#167) on the points of its outer outline.
+    axes = [semi_axes(stay, s) for s in samples]
+    distances = [_distance(s['origin_mm'], target)-max(a, b) for s, (a, b) in zip(samples, axes)]
+    lowers = list(distances)
+    uppers = [d + (max(a, b) - min(a, b)) for d, (a, b) in zip(distances, axes)]
+    sampled = [_sampled_plane(s, a, b) for s, (a, b) in zip(samples, axes)]
+    best = min((d for d, flag in zip(distances, sampled) if not flag), default=math.inf)
+
+    def reach(i):
+        return distances[i] - max(axes[i])
+    for i in sorted((i for i, flag in enumerate(sampled) if flag), key=reach):
+        if reach(i) > best + 1e-8:
+            break
+        lowers[i], uppers[i] = _outline_reach(samples[i], *axes[i], target)
+        best = min(best, lowers[i])
+    index = next(i for i, value in enumerate(lowers) if value <= best + 1e-8)
+    upper = uppers[index]
     interval = max((b['s_mm']-a['s_mm'] for a,b in zip(samples,samples[1:])), default=0)
-    upper = distances[index] + (radius - min(radial, normal))
     lower = best-interval/2
     status = 'clear' if lower > 1e-9 else 'overlap' if upper < -1e-9 else 'inconclusive'
     return {**base,'status':status,'lower_mm':lower,'upper_mm':upper,

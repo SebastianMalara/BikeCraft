@@ -43,9 +43,9 @@ def _local_placement(station):
     return origin, local, axis, angle
 
 
-def loft_commands(role, tube):
+def loft_commands(role, tube, name=None):
     """Select only the annular profile: selecting both regions fills the bore."""
-    name = body_name(role)
+    name = name or body_name(role)
     sections = tube['sections']
     if len(sections) < 2:
         raise ValueError('Custom tube requires at least two resolved sections')
@@ -93,6 +93,12 @@ def loft_commands(role, tube):
                 emit('sketch.line', points=[profile['end'],profile['tip'],profile['start']],
                      ids=ids, infer=False, connect=True)
                 entities.extend([f'a{arc_index}',*ids])
+        elif section['kind'] == 'outline':
+            # A pressed stay plane (#167): periodic cubic splines through the
+            # resolved outline points, outer then inner.
+            for key in ('outer', 'inner'):
+                emit('sketch.spline.fit_point', points=section[key], periodic=True)
+            entities = ['s1', 's2']
         else:
             raise ValueError('Unsupported custom tube section')
         emit('sketch.constraint.fix', entities=entities, fixed=True)

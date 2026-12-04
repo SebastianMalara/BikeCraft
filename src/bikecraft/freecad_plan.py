@@ -9,8 +9,8 @@ from .tubing_cad import section_envelope
 
 
 _FRAME_SCOPE = ('FreeCAD requires tubular chainstays without sleeves. '
-                'Custom round or oval profiles require distinct stations and a fixed major axis for ovals. '
-                'A curved profile must have a constant section and certified planar bends.')
+                'Custom profiles require distinct stations and a separated planar sweep; '
+                'sections the exact sweeps cannot describe are lofted through their resolved planes.')
 
 
 def _round_profile(length, diameter, walls):
@@ -79,7 +79,28 @@ def _custom_fillet(name, tube):
             'volume_mm3': tube['volume_mm3']}
 
 
+def _section_loft(name, tube):
+    from .section_loft import plan_body
+    try:
+        return plan_body(name, tube, section_envelope(tube))
+    except ValueError as exc:
+        raise PublicInputError(f'{name}: {exc}') from exc
+
+
 def _custom_tube(name, tube, stock):
+    try:
+        return _exact_custom_tube(name, tube, stock)
+    except _NotExact:
+        # Every other resolved profile (#166): rectangular and teardrop
+        # sections, ovals whose major axis changes, tapers along bends.
+        return _section_loft(name, tube)
+
+
+class _NotExact(PublicInputError):
+    """The exact revolution, sweep or elliptic loft does not describe this tube."""
+
+
+def _exact_custom_tube(name, tube, stock):
     path, stations = tube['path'], tube['stations']
     trim = tube['trim_start_mm']
     material_positions = [stock['stock_length_mm'] - station['s_mm'] if stock['reverse'] else station['s_mm']
@@ -88,9 +109,12 @@ def _custom_tube(name, tube, stock):
     if tube['continuous_envelope']['status'] != 'separated' or len(stations) != 2 + interior_count:
         raise PublicInputError(_FRAME_SCOPE)
     if len(path['segments']) != 1:
-        return _custom_fillet(name, tube)
+        try:
+            return _custom_fillet(name, tube)
+        except PublicInputError as exc:
+            raise _NotExact(str(exc)) from exc
     if path['segments'][0]['kind'] != 'line':
-        raise PublicInputError(_FRAME_SCOPE)
+        raise _NotExact(_FRAME_SCOPE)
     kind = stations[0]['section']['kind']
     if kind == 'round':
         outer = [[station['s_mm'], station['section']['width_mm'] / 2] for station in stations]
@@ -99,11 +123,14 @@ def _custom_tube(name, tube, stock):
         return _revolution(name, segment['start_mm'], segment['end_mm'], [*outer, *reversed(inner)])
     if kind == 'oval':
         sections = [station['section'] for station in stations]
-        major = _oval_major(sections)
+        try:
+            major = _oval_major(sections)
+        except PublicInputError as exc:
+            raise _NotExact(str(exc)) from exc
         bbox = section_envelope(tube)
         return {'name': name, 'kind': 'oval_loft', 'major': major, 'stations': stations,
                 'volume_mm3': tube['volume_mm3'], 'bbox_mm': [bbox['min'], bbox['max']]}
-    raise PublicInputError(_FRAME_SCOPE)
+    raise _NotExact(_FRAME_SCOPE)
 
 
 def _add_study_tubes(plan, source_plan, names):
@@ -321,8 +348,41 @@ def _beam_freecad_plan(document):
             'limitations': beam['limitations']}
 
 
+def _profiled_rear_stay(name, stay):
+    """Loft a non-round or tapered stay through its resolved section (#166)."""
+    from .section_loft import plan_body, profiled_stay_bounds
+    if stay.get('dropout_flange'):
+        raise PublicInputError('FreeCAD explicit rear stays require no dropout flange.')
+    try:
+        return plan_body(name, stay['section_profile']['loft'], profiled_stay_bounds(stay))
+    except ValueError as exc:
+        raise PublicInputError(f'{name}: {exc}') from exc
+
+
+def _rear_bridge(name, bridge):
+    """A round or oval bridge: a ruled straight or a revolved arc (#166)."""
+    from .rear_triangle_cad import stay_bounds
+    from .section_loft import plan_body
+    if bridge.get('brake_hole'):
+        raise PublicInputError('FreeCAD rear bridges with a brake hole or nut recess are not exported; '
+                               'remove the drilling in a study copy.')
+    a = bridge['diameter_mm']
+    b = bridge.get('normal_diameter_mm', a)
+    wall = bridge['wall_mm']
+    section = {'kind': 'round' if a == b else 'oval', 'width_mm': a, 'height_mm': b, 'wall_mm': wall}
+    ends = {key: segment[key] for segment in bridge['segments'] for key in ('s0_mm', 's1_mm')}
+    planes = [{**plane, 'section': section} for plane in bridge['sections']
+              if any(abs(plane['s_mm'] - value) < 1e-9 for value in ends.values())]
+    volume = math.pi * (a * b / 4 - (a / 2 - wall) * (b / 2 - wall)) * bridge['length_mm']
+    tube = {'path': {'segments': bridge['segments']}, 'sections': planes, 'stations': [],
+            'volume_mm3': volume}
+    return plan_body(name, tube, stay_bounds(bridge))
+
+
 def _explicit_rear_stay(name, stay):
     """Sweep round stays along the exact tangent lines and circular bends."""
+    if stay.get('section_profile'):
+        return _profiled_rear_stay(name, stay)
     segments = stay['segments']
     if (stay.get('normal_diameter_mm', stay['diameter_mm']) != stay['diameter_mm']
             or stay.get('dropout_flange') or stay.get('brake_hole')):
@@ -372,12 +432,13 @@ def _explicit_rear_bodies(rear):
     if (dropouts['mode'] != 'fixed'
             or dropouts['slider_min_mm'] != dropouts['slider_max_mm']
             or dropouts['hub_seat_diameter_mm'] is not None
-            or rear.get('bridges')
             or set(stays) != {'chain_drive', 'chain_left', 'seat_drive', 'seat_left'}):
-        raise PublicInputError('FreeCAD explicit rear triangle requires four round stays and fixed dropout plates without bridges, flanges, or hub seat recesses.')
+        raise PublicInputError('FreeCAD explicit rear triangle requires four stays and fixed dropout plates without flanges or hub seat recesses.')
     bodies = []
     for role, stay in sorted(stays.items()):
         bodies.append(_explicit_rear_stay('rear_' + role, stay))
+    for role, bridge in sorted((rear.get('bridges') or {}).items()):
+        bodies.append(_rear_bridge('rear_' + role, bridge))
     carrier = dropouts['carrier_origin_mm']
     for side, sign in (('left', 1), ('drive', -1)):
         bodies.append({
