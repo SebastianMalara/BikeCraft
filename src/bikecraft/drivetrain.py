@@ -53,6 +53,26 @@ def _cassette():
             for t,c in zip((11,13,15,17,19,21,24,28,32,36),(58,54,50,46,42,38,34,30,26,22))]
 
 
+class FrameFit(StrictModel):
+    rear_dropout: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_axle_diameter_mm: float | None = Field(default=None, gt=0, exclude_if=lambda value: value is None)
+    rear_torque_reaction: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    drive_line: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    bb_shell_standard: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    bb_shell_chamfered: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    bb_shell_chamfer_od_mm: float | None = Field(default=None, ge=20, le=80, exclude_if=lambda value: value is None)
+    bb_mount_mode: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    ebike: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @field_validator('rear_axle_diameter_mm', 'bb_shell_chamfer_od_mm', mode='before')
+    @classmethod
+    def no_bool_dims(cls, value):
+        if isinstance(value, bool):
+            raise ValueError('Frame fit numeric dimensions must not be boolean')
+        return value
+
+
 class InternalDrive(StrictModel):
     id: str
     gear_index: StrictInt | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
@@ -60,6 +80,8 @@ class InternalDrive(StrictModel):
 
 class DrivetrainCatalogSelection(StrictModel):
     internal_drive: InternalDrive | None = Field(default=None, exclude_if=lambda value: value is None)
+    cassette_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    frame_fit: FrameFit | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 def internal_gearing(selection):
@@ -171,11 +193,13 @@ def resolve_drivetrain(spec, geometry, frame):
           'x_axis':[1,0,0],'y_axis':[0,1,0],'z_axis':[0,0,1],
           'dimensions_mm':[spec.pedal_length_mm,spec.pedal_width_mm,spec.pedal_thickness_mm]})
     record, ratios, gear = internal_gearing(spec.catalog)
+    input_over_output = bool(record and record['drivetrain'].get('ratio_convention') == 'input_over_output')
     combinations = []
     selected = None
     for i, ring in enumerate(spec.chainrings):
         for j, cog in enumerate(spec.cassette):
-            for g, internal_ratio in enumerate(ratios):
+            for g, published_ratio in enumerate(ratios):
+                internal_ratio = 1.0 / published_ratio if input_over_output else published_ratio
                 ratio = ring.teeth / cog.teeth * internal_ratio
                 rollout = 2 * math.pi * radius * ratio
                 combination = {'chainring_index': i, 'cog_index': j, 'ratio': ratio, 'rollout_mm': rollout,

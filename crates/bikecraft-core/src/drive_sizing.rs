@@ -18,12 +18,113 @@ enum Mode {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GatesBeltConfig {
+    pub(super) product_line: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) belt_part_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) front_sprocket_part_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) rear_sprocket_part_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) frame_opening: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) tensioner_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) adjustment_shorter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) adjustment_longer_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) application: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) motor_torque_nm: Option<f64>,
+}
+
+impl GatesBeltConfig {
+    fn validate(&self) -> CoreResult<()> {
+        const LINES: &[&str] = &["CDX", "CDX:BLACK", "CDX:EXP", "CDX:SL", "CDC", "CDN", "ST"];
+        if !LINES.contains(&self.product_line.as_str()) {
+            return Err(CoreError::validation(
+                "Gates product_line must be one of CDX, CDX:BLACK, CDX:EXP, CDX:SL, CDC, CDN, ST",
+            ));
+        }
+        if let Some(opening) = &self.frame_opening {
+            const OPENINGS: &[&str] = &[
+                "none",
+                "frame_split",
+                "splittable_stay",
+                "elevated_chainstay",
+                "unknown",
+            ];
+            if !OPENINGS.contains(&opening.as_str()) {
+                return Err(CoreError::validation("Unsupported Gates frame_opening value"));
+            }
+        }
+        if let Some(tensioner) = &self.tensioner_kind {
+            const TENSIONERS: &[&str] = &[
+                "none",
+                "sliding_dropout",
+                "horizontal_dropout",
+                "eccentric_bb",
+                "eccentric_hub",
+                "unknown",
+            ];
+            if !TENSIONERS.contains(&tensioner.as_str()) {
+                return Err(CoreError::validation("Unsupported Gates tensioner_kind value"));
+            }
+        }
+        if let Some(app) = &self.application {
+            const APPS: &[&str] = &[
+                "urban",
+                "commuter",
+                "mtb",
+                "gravel",
+                "trekking",
+                "cargo",
+                "tandem",
+                "single_speed",
+                "igh",
+                "gearbox",
+                "mid_motor_ebike",
+                "hub_motor_ebike",
+            ];
+            if !APPS.contains(&app.as_str()) {
+                return Err(CoreError::validation("Unsupported Gates application value"));
+            }
+        }
+        for (value, label) in [
+            (self.adjustment_shorter_mm, "adjustment_shorter_mm"),
+            (self.adjustment_longer_mm, "adjustment_longer_mm"),
+        ] {
+            if let Some(v) = value {
+                if !v.is_finite() || !(0. ..=200.).contains(&v) {
+                    return Err(CoreError::validation(format!(
+                        "Gates {label} must be in [0, 200] mm"
+                    )));
+                }
+            }
+        }
+        if let Some(torque) = self.motor_torque_nm {
+            if !torque.is_finite() || !(0. ..=300.).contains(&torque) {
+                return Err(CoreError::validation(
+                    "Gates motor_torque_nm must be in [0, 300] Nm",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct DriveSizing {
     mode: Mode,
     extra_pairs: Option<i32>,
     belt_pitch_mm: f64,
     belt_teeth: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gates: Option<GatesBeltConfig>,
 }
 
 impl Default for DriveSizing {
@@ -33,6 +134,7 @@ impl Default for DriveSizing {
             extra_pairs: None,
             belt_pitch_mm: 11.,
             belt_teeth: vec![],
+            gates: None,
         }
     }
 }
@@ -54,6 +156,9 @@ impl DriveSizing {
             return Err(CoreError::validation(
                 "Belt tooth counts must be distinct integers from 8 to 1000",
             ));
+        }
+        if let Some(gates) = &self.gates {
+            gates.validate()?;
         }
         Ok(())
     }

@@ -7,11 +7,39 @@ from pydantic import Field, StrictInt, field_validator
 from .models import StrictModel
 
 
+class GatesBeltConfig(StrictModel):
+    product_line: Literal["CDX", "CDX:BLACK", "CDX:EXP", "CDX:SL", "CDC", "CDN", "ST"]
+    belt_part_number: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    front_sprocket_part_number: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    rear_sprocket_part_number: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    frame_opening: Literal["none", "frame_split", "splittable_stay", "elevated_chainstay", "unknown"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    tensioner_kind: Literal["none", "sliding_dropout", "horizontal_dropout", "eccentric_bb", "eccentric_hub", "unknown"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    adjustment_shorter_mm: float | None = Field(default=None, ge=0, le=200, exclude_if=lambda value: value is None)
+    adjustment_longer_mm: float | None = Field(default=None, ge=0, le=200, exclude_if=lambda value: value is None)
+    application: Literal[
+        "urban", "commuter", "mtb", "gravel", "trekking", "cargo",
+        "tandem", "single_speed", "igh", "gearbox", "mid_motor_ebike", "hub_motor_ebike"
+    ] | None = Field(default=None, exclude_if=lambda value: value is None)
+    motor_torque_nm: float | None = Field(default=None, ge=0, le=300, exclude_if=lambda value: value is None)
+
+    @field_validator("adjustment_shorter_mm", "adjustment_longer_mm", "motor_torque_nm", mode="before")
+    @classmethod
+    def reject_boolean_numbers(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Gates belt numeric parameters must not be boolean")
+        return value
+
+
 class DriveSizing(StrictModel):
     mode: Literal["derailleur", "single_speed", "belt"] = "derailleur"
     extra_pairs: StrictInt | None = Field(default=None, ge=-10, le=10)
     belt_pitch_mm: float = Field(default=11, gt=5, lt=30)
     belt_teeth: list[StrictInt] = Field(default_factory=list, max_length=30)
+    gates: GatesBeltConfig | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @field_validator("belt_pitch_mm", mode="before")
     @classmethod

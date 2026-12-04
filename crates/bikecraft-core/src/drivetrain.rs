@@ -64,6 +64,31 @@ struct Sprocket {
     #[serde(skip_serializing_if = "Option::is_none")]
     bolt_heads: Option<ChainringBoltHeads>,
 }
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct FrameFit {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rear_dropout: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rear_axle: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rear_axle_diameter_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) rear_torque_reaction: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) drive_line: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_shell_standard: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_shell_chamfered: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_shell_chamfer_od_mm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) bb_mount_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) ebike: Option<bool>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InternalDrive {
@@ -77,6 +102,10 @@ struct InternalDrive {
 struct CatalogSelection {
     #[serde(skip_serializing_if = "Option::is_none")]
     internal_drive: Option<InternalDrive>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cassette_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame_fit: Option<FrameFit>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -196,14 +225,50 @@ pub(crate) fn coerce_numbers(value: &mut Value) -> CoreResult<()> {
                 }
             }
         } else if key == "sizing" {
-            if let Some(pitch) = v
-                .as_object_mut()
-                .and_then(|data| data.get_mut("belt_pitch_mm"))
-            {
-                if pitch.is_boolean() {
-                    return Err(CoreError::validation("Belt pitch must be numeric"));
+            if let Some(data) = v.as_object_mut() {
+                if let Some(pitch) = data.get_mut("belt_pitch_mm") {
+                    if pitch.is_boolean() {
+                        return Err(CoreError::validation("Belt pitch must be numeric"));
+                    }
+                    coerce_number(pitch);
                 }
-                coerce_number(pitch);
+                if let Some(gates) = data.get_mut("gates").and_then(Value::as_object_mut) {
+                    for name in [
+                        "adjustment_shorter_mm",
+                        "adjustment_longer_mm",
+                        "motor_torque_nm",
+                    ] {
+                        if let Some(val) = gates.get_mut(name) {
+                            if val.is_boolean() {
+                                return Err(CoreError::validation(
+                                    "Gates belt numeric parameters must not be boolean",
+                                ));
+                            }
+                            if !val.is_null() {
+                                coerce_number(val);
+                            }
+                        }
+                    }
+                }
+            }
+        } else if key == "catalog" {
+            if let Some(fit) = v
+                .as_object_mut()
+                .and_then(|cat| cat.get_mut("frame_fit"))
+                .and_then(Value::as_object_mut)
+            {
+                for name in ["rear_axle_diameter_mm", "bb_shell_chamfer_od_mm"] {
+                    if let Some(val) = fit.get_mut(name) {
+                        if val.is_boolean() {
+                            return Err(CoreError::validation(
+                                "Frame fit numeric dimensions must not be boolean",
+                            ));
+                        }
+                        if !val.is_null() {
+                            coerce_number(val);
+                        }
+                    }
+                }
             }
         } else if key == "pedal_fit" {
             pedal_fit::PedalFit::coerce(v)?;
@@ -266,6 +331,22 @@ impl Drivetrain {
         }
         if let Some(fit) = &self.pedal_fit {
             fit.validate()?;
+        }
+        if let Some(fit) = self.catalog.as_ref().and_then(|c| c.frame_fit.as_ref()) {
+            if fit
+                .rear_axle_diameter_mm
+                .is_some_and(|d| !d.is_finite() || d <= 0.)
+            {
+                return Err(CoreError::validation("Rear axle diameter must be positive"));
+            }
+            if fit
+                .bb_shell_chamfer_od_mm
+                .is_some_and(|d| !d.is_finite() || !(20. ..=80.).contains(&d))
+            {
+                return Err(CoreError::validation(
+                    "BB shell chamfer OD is out of bounds",
+                ));
+            }
         }
         let exclusive = [
             (self.crank_length_mm, 50., 260.),
@@ -450,40 +531,18 @@ pub(crate) fn resolve(
             "Selected internal gear index is out of range",
         ));
     }
-    let internal = s
-        .catalog
-        .as_ref()
-        .and_then(|catalog| catalog.internal_drive.as_ref());
-    let internal_record = internal
-        .map(|drive| resources.drivetrain_component(&drive.id, "internal_drive"))
-        .transpose()?;
-    let ratios = match internal_record {
-        None => vec![1.],
-        Some(record) => record["drivetrain"]["ratios"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|value| {
-                value
-                    .as_f64()
-                    .filter(|v| v.is_finite() && *v > 0.)
-                    .ok_or_else(|| CoreError::validation("Invalid catalog internal gear ratio"))
-            })
-            .collect::<CoreResult<Vec<_>>>()?,
-    };
-    let gear = internal
-        .and_then(|drive| drive.gear_index)
-        .unwrap_or_default();
-    if internal.and_then(|drive| drive.gear_index).is_some() && gear >= ratios.len() {
-        return Err(CoreError::validation(
-            "Selected internal gear index is out of range",
-        ));
-    }
+    let input_over_output = internal_record
+        .is_some_and(|record| record["drivetrain"]["ratio_convention"] == "input_over_output");
     let mut combinations = Vec::new();
     let mut selected = Value::Null;
     for (i, ring) in s.chainrings.iter().enumerate() {
         for (j, cog) in s.cassette.iter().enumerate() {
-            for (g, &internal_ratio) in ratios.iter().enumerate() {
+            for (g, &published_ratio) in ratios.iter().enumerate() {
+                let internal_ratio = if input_over_output {
+                    published_ratio.recip()
+                } else {
+                    published_ratio
+                };
                 let ratio = f64::from(ring.teeth) / f64::from(cog.teeth) * internal_ratio;
                 let rollout = 2. * std::f64::consts::PI * radius * ratio;
                 let mut combination = json!({"chainring_index":i,"cog_index":j,"ratio":ratio,"rollout_mm":rollout,"gear_inches":2.*radius/25.4*ratio,"gain_ratio":radius/s.crank_length_mm*ratio,"speed_kph":rollout*s.cadence_rpm*60./1e6});
